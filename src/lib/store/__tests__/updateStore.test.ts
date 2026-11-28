@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   setUpdatePreferences: vi.fn(),
   skipUpdateVersion: vi.fn(),
   markUpdateNotified: vi.fn(),
+  snoozeUpdateReminder: vi.fn(),
   acknowledgeUpdateResult: vi.fn(),
 }));
 
@@ -83,6 +84,8 @@ beforeEach(() => {
   reset();
   mocks.updateStatus.mockResolvedValue(status());
   mocks.checkForUpdate.mockResolvedValue(status());
+  mocks.markUpdateNotified.mockResolvedValue(undefined);
+  mocks.snoozeUpdateReminder.mockResolvedValue(status());
   mocks.acknowledgeUpdateResult.mockResolvedValue(undefined);
 });
 
@@ -96,6 +99,46 @@ describe('updateStore', () => {
     expect(state.phase).toBe('available');
     expect(state.info?.latestVersion).toBe('0.2.0');
     expect(state.preferences.lastCheckAt).toBe(10);
+  });
+
+  it('opens the modal for a cached release that was never announced', async () => {
+    mocks.updateStatus.mockResolvedValue(status({ info: releaseInfo() }));
+    mocks.getUpdateNotes.mockResolvedValue({
+      notes: '## Novidades\n- Correções',
+      htmlUrl: releaseInfo().htmlUrl,
+    });
+    await useUpdateStore.getState().init();
+    expect(useUpdateStore.getState().modalOpen).toBe(true);
+    expect(mocks.markUpdateNotified).toHaveBeenCalledWith('0.2.0');
+  });
+
+  it('does not open the modal while the reminder is active', async () => {
+    mocks.updateStatus.mockResolvedValue(
+      status({
+        info: releaseInfo(),
+        preferences: {
+          ...status().preferences,
+          reminder: { version: '0.2.0', at: Date.now() + 60_000 },
+        },
+      }),
+    );
+    await useUpdateStore.getState().init();
+    expect(useUpdateStore.getState().modalOpen).toBe(false);
+    expect(mocks.markUpdateNotified).not.toHaveBeenCalled();
+  });
+
+  it('opens the modal again once the reminder expires', async () => {
+    mocks.updateStatus.mockResolvedValue(
+      status({
+        info: releaseInfo(),
+        preferences: {
+          ...status().preferences,
+          reminder: { version: '0.2.0', at: Date.now() - 1 },
+        },
+      }),
+    );
+    await useUpdateStore.getState().init();
+    expect(useUpdateStore.getState().modalOpen).toBe(true);
   });
 
   it('keeps a downloaded file in the ready phase after hydration', async () => {
@@ -114,7 +157,7 @@ describe('updateStore', () => {
     expect(mocks.checkForUpdate).not.toHaveBeenCalled();
   });
 
-  it('checks automatically when due and notifies once per version', async () => {
+  it('opens the notice modal when an automatic check finds a new version', async () => {
     useUpdateStore.setState({
       hydrated: true,
       preferences: { autoCheck: true, lastCheckAt: null, skippedVersion: null, notifiedVersion: null },
@@ -126,14 +169,15 @@ describe('updateStore', () => {
 
     expect(mocks.checkForUpdate).toHaveBeenCalledWith(false);
     expect(mocks.markUpdateNotified).toHaveBeenCalledWith('0.2.0');
-    expect(toast.info).toHaveBeenCalledWith(
-      'Zylara v0.2.0 disponível',
-      expect.objectContaining({ action: expect.anything() }),
-    );
-    expect(useUpdateStore.getState().preferences.notifiedVersion).toBe('0.2.0');
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(mocks.getUpdateNotes).toHaveBeenCalledWith('0.2.0');
+    const state = useUpdateStore.getState();
+    expect(state.modalOpen).toBe(true);
+    expect(state.open).toBe(false);
+    expect(state.preferences.notifiedVersion).toBe('0.2.0');
   });
 
-  it('does not repeat the toast for an already notified version', async () => {
+  it('does not reopen the modal for an already notified version', async () => {
     useUpdateStore.setState({
       hydrated: true,
       preferences: {
@@ -152,6 +196,7 @@ describe('updateStore', () => {
     await useUpdateStore.getState().checkIfDue();
     expect(toast.info).not.toHaveBeenCalled();
     expect(mocks.markUpdateNotified).not.toHaveBeenCalled();
+    expect(useUpdateStore.getState().modalOpen).toBe(false);
   });
 
   it('defaults automatic checks on for a fresh install', () => {
@@ -401,8 +446,48 @@ describe('updateStore', () => {
     expect(mocks.installUpdate).not.toHaveBeenCalled();
   });
 
+  it('snoozes the notice and applies the persisted preferences', async () => {
+    useUpdateStore.setState({
+      info: releaseInfo(),
+      phase: 'available',
+      modalOpen: true,
+      preferences: { ...status().preferences, notifiedVersion: '0.2.0' },
+    });
+    mocks.snoozeUpdateReminder.mockResolvedValue(
+      status({
+        info: releaseInfo(),
+        preferences: {
+          ...status().preferences,
+          notifiedVersion: null,
+          reminder: { version: '0.2.0', at: Date.now() + 60_000 },
+        },
+      }),
+    );
+    await useUpdateStore.getState().remindLater();
+
+    expect(mocks.snoozeUpdateReminder).toHaveBeenCalledWith('0.2.0');
+    const state = useUpdateStore.getState();
+    expect(state.modalOpen).toBe(false);
+    expect(state.preferences.notifiedVersion).toBeNull();
+    expect(state.preferences.reminder?.version).toBe('0.2.0');
+    expect(toast.info).toHaveBeenCalled();
+  });
+
+  it('keeps the modal open when snoozing fails', async () => {
+    useUpdateStore.setState({ info: releaseInfo(), phase: 'available', modalOpen: true });
+    mocks.snoozeUpdateReminder.mockRejectedValue('falha');
+    await useUpdateStore.getState().remindLater();
+    expect(useUpdateStore.getState().modalOpen).toBe(true);
+    expect(toast.error).toHaveBeenCalled();
+  });
+
   it('persists the ignored version and hides the update', async () => {
-    useUpdateStore.setState({ info: releaseInfo(), phase: 'available', open: true });
+    useUpdateStore.setState({
+      info: releaseInfo(),
+      phase: 'available',
+      open: true,
+      modalOpen: true,
+    });
     mocks.skipUpdateVersion.mockResolvedValue(
       status({
         preferences: { ...status().preferences, skippedVersion: '0.2.0' },
@@ -415,6 +500,7 @@ describe('updateStore', () => {
     expect(state.info).toBeNull();
     expect(state.phase).toBe('idle');
     expect(state.open).toBe(false);
+    expect(state.modalOpen).toBe(false);
     expect(state.preferences.skippedVersion).toBe('0.2.0');
   });
 

@@ -2719,14 +2719,23 @@ export interface UpdateInfo {
   stale?: boolean;
 }
 
+/** Notice postponed by "remind me later", valid for one version only. */
+export interface UpdateReminder {
+  version: string;
+  /** Epoch milliseconds when the notice may be shown again. */
+  at: number;
+}
+
 export interface UpdatePreferences {
   /** Verifica ao abrir e a cada hora enquanto o app estiver aberto. */
   autoCheck: boolean;
   lastCheckAt?: number | null;
   /** Versão ignorada pelo usuário; uma versão mais nova volta a aparecer. */
   skippedVersion?: string | null;
-  /** Última versão que já gerou um aviso (toast). */
+  /** Última versão que já gerou um aviso. */
   notifiedVersion?: string | null;
+  /** Postponed notice; newer versions ignore it. */
+  reminder?: UpdateReminder | null;
 }
 
 export interface DownloadedUpdate {

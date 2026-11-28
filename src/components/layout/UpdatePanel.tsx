@@ -34,7 +34,7 @@ export function updateCheckedLabel(timestamp?: number | null): string | null {
   });
 }
 
-function releasedLabel(value?: string | null): string | null {
+export function releasedLabel(value?: string | null): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
@@ -45,7 +45,7 @@ function releasedLabel(value?: string | null): string | null {
 
 /** Removes the heavier Markdown noise so GitHub-generated notes read well in a
  *  small popover. Notes are always rendered as plain text (never HTML). */
-function plainNotes(value: string): string {
+export function plainNotes(value: string): string {
   return value
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
@@ -54,7 +54,7 @@ function plainNotes(value: string): string {
     .trim();
 }
 
-function installHint(
+export function installHint(
   kind: UpdateAssetKind | undefined,
   managed: ManagedUpdateStatus,
   version: string,
@@ -77,13 +77,13 @@ function installHint(
   }
 }
 
-function primaryLabel(kind: UpdateAssetKind | undefined): string {
+export function primaryLabel(kind: UpdateAssetKind | undefined): string {
   return kind === 'setup'
     ? t('common:shell.update.downloadAction')
     : t('common:shell.update.downloadUpdate');
 }
 
-function installLabel(
+export function installLabel(
   kind: UpdateAssetKind | undefined,
   managed: ManagedUpdateStatus,
 ): string {
@@ -105,7 +105,7 @@ function installLabel(
   }
 }
 
-function ErrorBox() {
+export function ErrorBox() {
   const error = useUpdateStore((state) => state.error);
   const errorScope = useUpdateStore((state) => state.errorScope);
   if (!error || (errorScope !== 'download' && errorScope !== 'install')) return null;

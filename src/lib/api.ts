@@ -193,6 +193,8 @@ export const api = {
     invoke<UpdateStatus>('skip_update_version', { version }),
   markUpdateNotified: (version: string) =>
     invoke<void>('mark_update_notified', { version }),
+  snoozeUpdateReminder: (version: string) =>
+    invoke<UpdateStatus>('snooze_update_reminder', { version }),
   acknowledgeUpdateResult: () => invoke<void>('acknowledge_update_result'),
 
   /* -------- skills (gestão) -------- */

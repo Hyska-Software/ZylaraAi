@@ -61,6 +61,9 @@ fn normalize(file: &mut UpdateFile) {
     file.schema_version = file.schema_version.max(1);
     file.preferences.skipped_version = clean(file.preferences.skipped_version.take());
     file.preferences.notified_version = clean(file.preferences.notified_version.take());
+    file.preferences.reminder = file.preferences.reminder.take().filter(|reminder| {
+        !reminder.version.trim().is_empty() && reminder.at > 0
+    });
     file.cached = file
         .cached
         .take()
@@ -148,6 +151,10 @@ mod tests {
         file.preferences.last_check_at = Some(42);
         file.preferences.skipped_version = Some("0.2.0".into());
         file.preferences.notified_version = Some("0.2.0".into());
+        file.preferences.reminder = Some(crate::update::UpdateReminder {
+            version: "0.2.0".into(),
+            at: 9_999,
+        });
         file.cached = Some(info("0.2.0"));
         save_at(&path, &file).expect("gravar");
 
@@ -159,6 +166,9 @@ mod tests {
             loaded.preferences.notified_version.as_deref(),
             Some("0.2.0")
         );
+        let reminder = loaded.preferences.reminder.expect("reminder");
+        assert_eq!(reminder.version, "0.2.0");
+        assert_eq!(reminder.at, 9_999);
         let cached = loaded.cached.expect("cache");
         assert_eq!(cached.latest_version, "0.2.0");
         assert!(cached.asset.is_some());

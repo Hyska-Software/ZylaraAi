@@ -17,6 +17,7 @@ import { AgentPanel } from '@/components/agents/AgentPanel';
 import { CodePanel } from '@/components/code';
 import { SettingsDialog } from '@/components/settings/SettingsDialog';
 import { TrayPromptDialog } from '@/components/settings/TrayPromptDialog';
+import { UpdateDialog } from '@/components/layout/UpdateDialog';
 import { ModelPickerDialog } from '@/components/models/ModelPickerDialog';
 import { ArtifactPanel } from '@/components/artifacts/ArtifactPanel';
 import { SourcesPanel } from '@/components/chat/SourcesPanel';
@@ -689,6 +690,7 @@ export default function App() {
         <PluginUiRuntime />
         <Slot name="app.overlay" />
         <TrayPromptDialog />
+        <UpdateDialog />
         <ComponentSlot
           name="settings.dialog"
           fallback={SettingsDialog as unknown as PluginComponent}

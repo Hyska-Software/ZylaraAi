@@ -192,10 +192,18 @@
       "notesFallback": "See what changed in this version on GitHub.",
       "notNow": "Not now",
       "skip": "Skip this version",
+      "dialog": {
+        "title": "Update available — v{{version}}",
+        "description": "Zylara v{{current}} is installed. Review the improvements in v{{version}} before installing.",
+        "remindLater": "Remind me later"
+      },
       "toasts": {
         "availableTitle": "Zylara v{{version}} available",
         "availableDescription": "Open the notice in the title bar to download and install.",
         "availableAction": "View",
+        "remindedTitle": "Reminder scheduled",
+        "remindedDescription": "We'll remind you about v{{version}} later.",
+        "remindFailed": "Could not postpone the notice",
         "latestTitle": "You are on the latest version",
         "checkFailed": "Could not check for updates",
         "cancelled": "Download cancelled",

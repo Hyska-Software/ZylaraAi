@@ -405,6 +405,7 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::update::set_update_preferences,
             commands::update::skip_update_version,
             commands::update::mark_update_notified,
+            commands::update::snooze_update_reminder,
             commands::update::acknowledge_update_result,
             commands::skills::get_skills,
             commands::skills::set_skill_enabled,

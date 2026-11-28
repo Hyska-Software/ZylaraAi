@@ -212,6 +212,18 @@ pub fn mark_update_notified(state: State<'_, UpdateState>, version: String) -> R
 }
 
 #[tauri::command]
+pub fn snooze_update_reminder(
+    state: State<'_, UpdateState>,
+    version: String,
+) -> Result<UpdateStatus, String> {
+    if state.cached_for(version.trim()).is_none() {
+        return Err(crate::i18n::t("update.errors.updateNotFoundRetry"));
+    }
+    state.snooze_notice(&version).map_err(to_error)?;
+    Ok(status(&state))
+}
+
+#[tauri::command]
 pub fn acknowledge_update_result(state: State<'_, UpdateState>) -> Result<(), String> {
     state.acknowledge_install_result().map_err(to_error)
 }

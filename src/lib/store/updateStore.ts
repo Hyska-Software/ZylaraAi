@@ -61,6 +61,8 @@ export interface UpdateUiState {
   errorScope: UpdateErrorScope | null;
   /** Popover open state; kept in the store so a toast can open the panel. */
   open: boolean;
+  /** Modal notice state, independent from the popover. */
+  modalOpen: boolean;
   notes: Record<string, UpdateNotes>;
   notesLoading: string | null;
   /** True while a user-initiated check is running (keeps the chip visible). */
@@ -81,6 +83,8 @@ export interface UpdateStore extends UpdateUiState {
   dismiss: () => void;
   setOpen: (open: boolean) => void;
   openPanel: () => void;
+  hideModal: () => void;
+  remindLater: () => Promise<void>;
   loadNotes: () => Promise<void>;
   skip: () => Promise<void>;
   unskip: () => Promise<void>;
@@ -106,6 +110,7 @@ export function initialUpdateState(): UpdateUiState {
     error: null,
     errorScope: null,
     open: false,
+    modalOpen: false,
     notes: {},
     notesLoading: null,
     manualCheck: false,
@@ -151,6 +156,35 @@ function isBusy(phase: UpdatePhase): boolean {
 }
 
 /**
+ * True when a release deserves the modal. Each version is prompted once; a
+ * snooze only suppresses its own version until the deadline passes.
+ */
+export function shouldPromptUpdate(
+  info: UpdateInfo | null | undefined,
+  preferences: UpdatePreferences | null | undefined,
+): info is UpdateInfo {
+  if (!info?.available || info.stale || !preferences) return false;
+  const version = info.latestVersion;
+  if (!version) return false;
+  if (preferences.skippedVersion === version || preferences.notifiedVersion === version) {
+    return false;
+  }
+  const reminder = preferences.reminder;
+  return !(reminder?.version === version && reminder.at > Date.now());
+}
+
+/** Opens the notice once and persists the marker so later checks stay quiet. */
+function openNotice(info: UpdateInfo): void {
+  useUpdateStore.setState((state) => ({
+    modalOpen: true,
+    open: false,
+    preferences: { ...state.preferences, notifiedVersion: info.latestVersion },
+  }));
+  void useUpdateStore.getState().loadNotes();
+  void api.markUpdateNotified(info.latestVersion).catch(() => undefined);
+}
+
+/**
  * Shared hydration promise so a check that starts right after mount never
  * races the initial `update_status` response (which could overwrite a fresher
  * check result with the cached one).
@@ -168,6 +202,9 @@ export const useUpdateStore = create<UpdateStore>((set, get) => ({
         try {
           const status = await api.updateStatus();
           set({ ...fromStatus(status), hydrated: true, hydrating: false });
+          if (shouldPromptUpdate(status.info, status.preferences)) {
+            openNotice(status.info);
+          }
           if (status.lastInstall) {
             const result = status.lastInstall;
             if (result.status === 'installed') {
@@ -224,24 +261,9 @@ export const useUpdateStore = create<UpdateStore>((set, get) => ({
         next.downloaded ? 'ready' : next.info ? 'available' : silent ? 'idle' : 'up-to-date';
       set({ ...next, phase: nextPhase, manualCheck: false });
       const available = next.info;
-      if (available) {
-        if (silent && status.preferences.notifiedVersion !== available.latestVersion) {
-          toast.info(t('common:shell.update.toasts.availableTitle', { version: available.latestVersion }), {
-            description: t('common:shell.update.toasts.availableDescription'),
-            action: {
-              label: t('common:shell.update.toasts.availableAction'),
-              onClick: () => useUpdateStore.getState().openPanel(),
-            },
-          });
-          set({
-            preferences: {
-              ...status.preferences,
-              notifiedVersion: available.latestVersion,
-            },
-          });
-          void api.markUpdateNotified(available.latestVersion).catch(() => undefined);
-        }
-      } else if (!silent) {
+      if (shouldPromptUpdate(available, next.preferences)) {
+        openNotice(available);
+      } else if (!available && !silent) {
         toast.success(t('common:shell.update.toasts.latestTitle'), {
           description: `Zylara v${status.currentVersion}`,
         });
@@ -391,8 +413,32 @@ export const useUpdateStore = create<UpdateStore>((set, get) => ({
   },
 
   openPanel: () => {
-    set({ open: true });
+    set({ open: true, modalOpen: false });
     void get().loadNotes();
+  },
+
+  hideModal: () => set({ modalOpen: false }),
+
+  remindLater: async () => {
+    const version = get().info?.latestVersion;
+    if (!version) return;
+    try {
+      const status = await api.snoozeUpdateReminder(version);
+      set({
+        ...fromStatus(status),
+        preferences: status.preferences,
+        modalOpen: false,
+        error: null,
+        errorScope: null,
+      });
+      toast.info(t('common:shell.update.toasts.remindedTitle'), {
+        description: t('common:shell.update.toasts.remindedDescription', { version }),
+      });
+    } catch (error) {
+      toast.error(t('common:shell.update.toasts.remindFailed'), {
+        description: errorMessage(error),
+      });
+    }
   },
 
   loadNotes: async () => {
@@ -425,6 +471,7 @@ export const useUpdateStore = create<UpdateStore>((set, get) => ({
         downloaded: null,
         phase: 'idle',
         open: false,
+        modalOpen: false,
         progress: null,
         error: null,
         errorScope: null,

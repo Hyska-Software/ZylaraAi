@@ -19,6 +19,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::now_ms;
 
+/// Default delay for "remind me later" (24 hours, in milliseconds).
+pub const REMINDER_DELAY_MS: i64 = 24 * 60 * 60 * 1000;
+
 /// Selected release artifact for the current platform.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -70,8 +73,11 @@ pub struct UpdatePreferences {
     pub last_check_at: Option<i64>,
     /// Version the user chose to ignore. A newer version is shown again.
     pub skipped_version: Option<String>,
-    /// Last version that produced a toast (shown once per version).
+    /// Last version that produced a notice (shown once per version).
     pub notified_version: Option<String>,
+    /// Postponed notice, set by "remind me later".
+    #[serde(default)]
+    pub reminder: Option<UpdateReminder>,
 }
 
 impl Default for UpdatePreferences {
@@ -81,8 +87,18 @@ impl Default for UpdatePreferences {
             last_check_at: None,
             skipped_version: None,
             notified_version: None,
+            reminder: None,
         }
     }
+}
+
+/// A postponed notice for one specific version. A newer release ignores it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateReminder {
+    pub version: String,
+    /// Epoch milliseconds when the notice may be shown again.
+    pub at: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -251,7 +267,32 @@ impl UpdateState {
 
     pub fn mark_notified(&self, version: &str) -> anyhow::Result<()> {
         let mut file = self.file.lock();
-        file.preferences.notified_version = Some(version.trim().to_string());
+        let version = version.trim().to_string();
+        if file
+            .preferences
+            .reminder
+            .as_ref()
+            .is_some_and(|reminder| reminder.version == version)
+        {
+            file.preferences.reminder = None;
+        }
+        file.preferences.notified_version = Some(version);
+        store::save_at(&store::path_in(&self.data_dir), &file)
+    }
+
+    /// Postpones the notice for a cached version and clears its "seen" marker so
+    /// the renderer can prompt again once the delay elapses.
+    pub fn snooze_notice(&self, version: &str) -> anyhow::Result<()> {
+        let version = version.trim().to_string();
+        if self.cached_for(&version).is_none() {
+            anyhow::bail!("update notice not found for {version}");
+        }
+        let mut file = self.file.lock();
+        file.preferences.notified_version = None;
+        file.preferences.reminder = Some(UpdateReminder {
+            version,
+            at: now_ms().saturating_add(REMINDER_DELAY_MS),
+        });
         store::save_at(&store::path_in(&self.data_dir), &file)
     }
 
@@ -442,6 +483,38 @@ mod tests {
         assert!(state.status("0.1.0").info.is_none());
         state.set_skipped(None).expect("mostrar");
         assert!(state.status("0.1.0").info.is_some());
+    }
+
+    #[test]
+    fn snooze_clears_the_seen_marker_and_expires_after_a_day() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let state = state(&dir);
+        state
+            .record_check("0.1.0", Some(info("0.2.0")))
+            .expect("gravar");
+        state.mark_notified("0.2.0").expect("notificar");
+        state.snooze_notice("0.2.0").expect("adiar");
+
+        let preferences = state.preferences();
+        assert!(preferences.notified_version.is_none());
+        let reminder = preferences.reminder.expect("reminder");
+        assert_eq!(reminder.version, "0.2.0");
+        assert!(reminder.at > now_ms() + REMINDER_DELAY_MS - 5_000);
+
+        state.mark_notified("0.2.0").expect("notificar de novo");
+        assert_eq!(
+            state.preferences().notified_version.as_deref(),
+            Some("0.2.0")
+        );
+        assert!(state.preferences().reminder.is_none());
+    }
+
+    #[test]
+    fn snooze_rejects_unknown_versions() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let state = state(&dir);
+        assert!(state.snooze_notice("9.9.9").is_err());
+        assert!(state.preferences().reminder.is_none());
     }
 
     #[test]
