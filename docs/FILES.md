@@ -1224,7 +1224,7 @@ gerenciar os artefatos na interface da biblioteca”. Plano e evidências:
 | `submit_plan` | plano do modo Plano com revisão bloqueante e sem prazo | Ask |
 | `ask_user` | perguntas com opções (single/multi + texto livre); o card da timeline responde via `respond_question` (timeout/cancelamento = pulada) | Ask |
 | `run_checks` | roda a verificação detectada do projeto (test/lint/build) pelo pipeline do shell | ExecuteCommand |
-| `task` | subagente somente leitura (explore/review/general; profundidade 1; transcript filho retido/oculto com cascata; uma aba de chat read-only por subagente, com deduplicação; eventos ao vivo; modelo/effort opcionais; paralelismo limitado; sem MCP/escrita/shell; prompt único e session id do pai) | Read |
+| `task` | subagente (explore/review/general somente leitura, worker autônomo; profundidade 1; transcript filho retido/oculto com cascata; uma aba de chat read-only por subagente, com deduplicação; eventos ao vivo; modelo/effort opcionais; até 32 delegações simultâneas e 128 por turno; filhos sem teto de passos ou tempo; sem MCP/shell para leitores; prompt único e session id do pai) | Read |
 | `web_search` / `fetch_url` | reaproveitadas do Chat (documentação/erros) | Network (livre) |
 | `list_skills` / `read_skill` | reaproveitadas do Chat (skills instaladas) | Read (livre) |
 | `mcp__servidor__tool` | tools dinâmicas de servidores MCP (`<app-data>/mcp.json`, stdio JSON-RPC), descobertas por `tools/list` (indisponíveis em subagentes) | Ask fora do Autônomo |

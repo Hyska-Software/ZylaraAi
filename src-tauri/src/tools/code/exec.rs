@@ -2183,7 +2183,6 @@ async fn run_task(ctx: &ToolCtx, args: &Value) -> ToolOutcome {
             return outcome;
         }
     }
-    let timeout_secs = kind.timeout_secs();
     if !ctx.try_consume_subagent_budget() {
         return err(
             "SUBAGENT_LIMIT",
@@ -2231,12 +2230,9 @@ async fn run_task(ctx: &ToolCtx, args: &Value) -> ToolOutcome {
             });
             return err("SUBAGENT_CANCELLED", crate::i18n::t("tools.exec.turn.cancelled"));
         }
-        result = tokio::time::timeout(
-            Duration::from_secs(timeout_secs),
-            &mut run,
-        ) => match result {
-            Ok(Ok(outcome)) => outcome,
-            Ok(Err(error)) => {
+        result = &mut run => match result {
+            Ok(outcome) => outcome,
+            Err(error) => {
                 if ctx.cancel.is_cancelled() {
                     ctx.emit_event(crate::events::TurnEvent::SubagentFinished {
                         task_call_id: ctx.tool_call_id.clone(),
@@ -2249,32 +2245,6 @@ async fn run_task(ctx: &ToolCtx, args: &Value) -> ToolOutcome {
                     return err("SUBAGENT_CANCELLED", crate::i18n::t("tools.exec.turn.cancelled"));
                 }
                 return subagent_failure(error);
-            }
-            Err(_) => {
-                child_cancel.cancel();
-                let _ = tokio::time::timeout(
-                    Duration::from_secs(SUBAGENT_CANCEL_GRACE_SECS),
-                    &mut run,
-                )
-                .await;
-                ctx.emit_event(crate::events::TurnEvent::SubagentFinished {
-                    task_call_id: ctx.tool_call_id.clone(),
-                    conversation_id: None,
-                    status: "error".to_string(),
-                    usage: None,
-                    duration_ms: 0,
-                    error: Some(crate::i18n::t_args(
-                        "tools.exec.subagent.timeout",
-                        &[("minutes", &(timeout_secs / 60).to_string())],
-                    )),
-                });
-                return err(
-                    "SUBAGENT_TIMEOUT",
-                    crate::i18n::t_args(
-                        "tools.exec.subagent.timeout",
-                        &[("minutes", &(timeout_secs / 60).to_string())],
-                    ),
-                );
             }
         },
     };
@@ -5621,45 +5591,46 @@ mod tests {
         assert_eq!(error_code(&outcome), "PLAN_MODE_ACTIVE");
     }
 
-    #[tokio::test]
-    async fn worker_task_calls_do_not_overlap() {
-        use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
-        struct OverlapRunner {
-            active: Arc<AtomicUsize>,
-            max_active: Arc<AtomicUsize>,
-        }
-        impl crate::harness::code::subagent::SubagentRunner for OverlapRunner {
-            fn run(
-                &self,
-                _request: crate::harness::code::subagent::SubagentRequest,
-                _cancel: tokio_util::sync::CancellationToken,
-                _progress: Option<std::sync::Arc<dyn crate::harness::EventEmitter>>,
-            ) -> futures_util::future::BoxFuture<
-                'static,
-                anyhow::Result<crate::harness::code::subagent::SubagentOutcome>,
-            > {
-                let active = self.active.clone();
-                let max_active = self.max_active.clone();
-                Box::pin(async move {
-                    let now = active.fetch_add(1, Ordering::SeqCst) + 1;
-                    max_active.fetch_max(now, Ordering::SeqCst);
-                    tokio::time::sleep(Duration::from_millis(20)).await;
-                    active.fetch_sub(1, Ordering::SeqCst);
-                    Ok(crate::harness::code::subagent::SubagentOutcome {
-                        conversation_id: "child-conv".to_string(),
-                        provider_id: "opencode-go".to_string(),
-                        model_id: "deepseek-v4.1-flash".to_string(),
-                        effort: None,
-                        text: "ok".to_string(),
-                        usage: None,
-                        steps: 1,
-                        duration_ms: 1,
-                    })
+    struct OverlapRunner {
+        active: Arc<AtomicUsize>,
+        max_active: Arc<AtomicUsize>,
+    }
+
+    impl crate::harness::code::subagent::SubagentRunner for OverlapRunner {
+        fn run(
+            &self,
+            _request: crate::harness::code::subagent::SubagentRequest,
+            _cancel: tokio_util::sync::CancellationToken,
+            _progress: Option<std::sync::Arc<dyn crate::harness::EventEmitter>>,
+        ) -> futures_util::future::BoxFuture<
+            'static,
+            anyhow::Result<crate::harness::code::subagent::SubagentOutcome>,
+        > {
+            let active = self.active.clone();
+            let max_active = self.max_active.clone();
+            Box::pin(async move {
+                let now = active.fetch_add(1, Ordering::SeqCst) + 1;
+                max_active.fetch_max(now, Ordering::SeqCst);
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                active.fetch_sub(1, Ordering::SeqCst);
+                Ok(crate::harness::code::subagent::SubagentOutcome {
+                    conversation_id: "child-conv".to_string(),
+                    provider_id: "opencode-go".to_string(),
+                    model_id: "deepseek-v4.1-flash".to_string(),
+                    effort: None,
+                    text: "ok".to_string(),
+                    usage: None,
+                    steps: 1,
+                    duration_ms: 1,
                 })
-            }
+            })
         }
+    }
 
+    #[tokio::test]
+    async fn worker_task_calls_can_overlap() {
         let fixture = Fixture::new();
         fixture.attach_workspace();
         fixture.set_permission_mode(PermissionMode::Autonomous);
@@ -5679,7 +5650,34 @@ mod tests {
         let outcomes = crate::harness::code::tools::execute_batch(&ctx, &[first, second]).await;
         assert_eq!(outcomes.len(), 2);
         assert!(outcomes.iter().all(|outcome| !outcome.is_error), "{outcomes:?}");
-        assert_eq!(max_active.load(Ordering::SeqCst), 1);
+        assert_eq!(max_active.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn task_uses_the_full_concurrency_limit() {
+        let fixture = Fixture::new();
+        fixture.attach_workspace();
+        let active = Arc::new(AtomicUsize::new(0));
+        let max_active = Arc::new(AtomicUsize::new(0));
+        let mut ctx = fixture.ctx();
+        ctx.subagent = Some(Arc::new(OverlapRunner {
+            active: active.clone(),
+            max_active: max_active.clone(),
+        }));
+        let limit = crate::harness::code::subagent::MAX_CONCURRENT_SUBAGENTS;
+        let calls: Vec<_> = (0..limit + 1)
+            .map(|index| {
+                let mut call =
+                    crate::domain::ToolCallRecord::running(format!("task-{index}"), "task");
+                call.arguments =
+                    json!({ "description": "Explorar", "prompt": "Mapeie src/" }).to_string();
+                call
+            })
+            .collect();
+        let outcomes = crate::harness::code::tools::execute_batch(&ctx, &calls).await;
+        assert_eq!(outcomes.len(), limit + 1);
+        assert!(outcomes.iter().all(|outcome| !outcome.is_error), "{outcomes:?}");
+        assert_eq!(max_active.load(Ordering::SeqCst), limit);
     }
 
     #[tokio::test]

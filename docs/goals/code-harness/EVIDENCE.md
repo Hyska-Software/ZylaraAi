@@ -129,7 +129,7 @@ Pesquisa (5 documentos em `docs/research/`, ~190 KB): `dsh-harness-map.md` (DSH 
   spill, exit code), com `check` opcional e erros `NO_CHECKS`/`CHECK_NOT_FOUND`. Catálogo Code passou
   a 19 tools (23 com web/skills reaproveitadas); testes cobrem ausência de checks, modo Plano e execução real (pulado sem shell).
 - **`task` (subagente)**: delegação para um agente filho **somente leitura** (workspace do pai,
-  permissão `read_only`, catálogo reduzido a leitura sem MCP, 24 passos, transcript filho retido e
+  permissão `read_only`, catálogo reduzido a leitura sem MCP, sem teto de passos ou tempo, transcript filho retido e
   oculto da sidebar, eventos filtrados ao vivo, profundidade máxima 1 com guarda
   `DELEGATION_DEPTH`). O catálogo efetivo (`enabled_tools`) é a
   fronteira de execução: tools alucinadas/fora do turno retornam `TOOL_NOT_ENABLED`. O prompt do
@@ -306,7 +306,7 @@ configuração para MCP/servidores e "Verificações" no painel (backend exposto
   a linha ao vivo; cada subagente abre em uma **aba de chat read-only** (`SubagentChatView`,
   múltiplas abas com deduplicação por `conversationId` e aviso ao tentar duplicar); `task` aceita
   `model`/`effort` validados (`SUBAGENT_MODEL_INVALID`/`SUBAGENT_REASONING_*`); `task` é `Safe`
-  com semáforo de 4 e execução paralela de chamadas independentes.
+  com semáforo de 32, teto de 128 delegações por turno e execução paralela de chamadas independentes.
 - **Cancelamento**: `run_task` usa `cancel.child_token()`, propaga ao `run_turn` e espera um
   período de graça; o filho não cria token próprio.
 - **Contexto/prompt/cache**: `ParentTurnContext` usa provider/modelo/workspace efetivos; o pedido
@@ -314,7 +314,7 @@ configuração para MCP/servidores e "Verificações" no painel (backend exposto
   prompt-base read-only sem edição/`ask_user`.
 - **Uso**: `SubagentOutcome` leva `usage`/`steps`/`durationMs`; o turno pai agrega tokens/custo e a
   presentation `subagent` os persiste.
-- **Guardrails**: máximo 4 delegações por turno (`SUBAGENT_LIMIT`); `subagent_type` inválido →
+- **Guardrails**: máximo 128 delegações por turno (`SUBAGENT_LIMIT`) e 32 simultâneas; `subagent_type` inválido →
   `SUBAGENT_INVALID_TYPE`.
 - **Testes**: 18 testes de subagente (`cargo test --lib subagent`), `task_*` (6), allowlist (1),
   retenção/cascata, rota/modelo/effort, eventos ao vivo e transcript na UI; verificação final:

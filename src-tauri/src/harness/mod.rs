@@ -2261,13 +2261,8 @@ pub async fn run_turn(
     // GenUI is an opt-out capability: the renderer never sends this internal
     // flag, so the global setting is authoritative for both prompt profiles.
     options.genui_enabled = settings.genui_enabled;
-    // Child turns keep a short internal budget; user turns stay unbounded.
-    // The renderer cannot set this field (serde(skip)).
-    if profile == TurnProfile::Code && options.delegation_depth > 0 {
-        options.max_steps = options
-            .max_steps
-            .map(|budget| budget.min(code::subagent::SUBAGENT_MAX_STEPS));
-    }
+    // Child turns inherit the same unbounded step budget as user turns.
+    // The renderer cannot set `max_steps` (serde(skip)).
     // Gateway session/cache affinity: subagents use the stable parent
     // conversation id (F4.3b); normal turns use their own id.
     let wire_session_id = options
@@ -11018,6 +11013,79 @@ mod agent_loop_tests {
             ended.payload
         );
 
+        let _ = workspace_dir;
+    }
+
+    /// Delegated Code turns inherit the unbounded user-turn step budget: 25
+    /// tool steps must not stop at the old 24-step child cap.
+    #[tokio::test]
+    async fn delegated_code_turn_without_step_budget_runs_past_old_child_cap() {
+        let temp = TempDb::new();
+        let workspace_dir = std::env::temp_dir()
+            .join(format!("zylara-child-budget-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(workspace_dir.join("src")).expect("criar src");
+        std::fs::write(workspace_dir.join("src/app.ts"), "export const x = 1;\n")
+            .expect("arquivo");
+        let workspace = temp
+            .db
+            .create_workspace("demo", &workspace_dir.to_string_lossy())
+            .expect("workspace");
+        temp.db
+            .set_workspace_trusted(&workspace.id, true)
+            .expect("confiar");
+        let conversation = temp
+            .db
+            .create_conversation_with_mode(
+                "Sessão de código",
+                "opencode-go",
+                "deepseek-v4.1-flash",
+                crate::domain::CONVERSATION_MODE_CODE,
+            )
+            .expect("conversa code");
+        temp.db
+            .set_conversation_workspace(&conversation.id, Some(&workspace.id))
+            .expect("vincular workspace");
+
+        let step = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let streamer: ProviderStreamer = {
+            let step = step.clone();
+            Arc::new(move |_request, sink| {
+                let current = step.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Box::pin(async move {
+                    if current < 25 {
+                        tool_call_json_stream(
+                            &sink,
+                            &format!("call-read-{current}"),
+                            "read_file",
+                            r#"{"path":"src/app.ts"}"#,
+                        );
+                    } else {
+                        text_stream(&sink, "Pronto.");
+                    }
+                    Ok(())
+                })
+            })
+        };
+
+        let (channel, _events) = channel();
+        let mut payload = payload(&conversation, 1);
+        payload.profile = TurnProfile::Code;
+        payload.options.delegation_depth = 1;
+        payload.options.max_steps = None;
+        payload.content = "Leia src/app.ts.".to_string();
+
+        let result = run_turn(
+            deps(temp.db.clone(), streamer),
+            payload,
+            Settings::default(),
+            channel,
+            CancellationToken::new(),
+        )
+        .await
+        .expect("turno filho sem orçamento");
+
+        assert_eq!(step.load(std::sync::atomic::Ordering::SeqCst), 26);
+        assert_eq!(result.assistant_message.status, MessageStatus::Complete);
         let _ = workspace_dir;
     }
 

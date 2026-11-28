@@ -73,6 +73,7 @@ import {
   type ConversationRowTurn,
 } from '@/components/layout/conversationRowMeta';
 import { ConversationRowStatusChip } from '@/components/layout/ConversationRowStatusChip';
+import { ConversationSubagents } from '@/components/layout/ConversationSubagents';
 import { LayoutModeSwitch } from '@/components/layout/LayoutModeSwitch';
 import { FamilyAvatar } from '@/components/models/FamilyAvatar';
 import { useIsCompact } from '@/components/layout/hooks';
@@ -183,117 +184,159 @@ function SessionRow({
   const model = conversationRowModel(conversation, messages);
   const time = conversationRowTime(conversation.updatedAt);
   const running = turn !== null;
+  const liveSubagentCount = Object.keys(stream?.subagents ?? {}).length;
+  const [subagentsExpanded, setSubagentsExpanded] = useState(false);
+  const nestedId = `code-session-subagents-${conversation.id}`;
+
   return (
     <div
       {...sortable.dropProps(conversation.id)}
-      className={cn('group relative flex items-center', sortableDropClass)}
+      className={cn('group relative', sortableDropClass)}
     >
-      <button
-        type="button"
-        {...sortable.itemProps(conversation.id)}
-        onClick={onSelect}
-        aria-current={active ? 'true' : undefined}
-        aria-label={
-          shared
-            ? t('code:sidebar.session.sharedAria', { title: conversation.title })
-            : conversation.title
-        }
-        title={conversation.title}
-        className={cn(
-          'flex min-h-[52px] w-full min-w-0 flex-col gap-1 rounded-lg px-2 py-1.5 pr-2 text-left',
-          'transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-          !sortable.disabled && 'cursor-grab active:cursor-grabbing',
-          active
-            ? 'bg-surface-active text-foreground'
-            : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
-        )}
-      >
-        <span className="flex min-w-0 items-center gap-1.5">
-          {conversation.pinned ? (
-            <Pin aria-hidden className="size-3 shrink-0 text-foreground-subtle" strokeWidth={1.75} />
-          ) : null}
-          <span className="truncate text-xs font-medium">{conversation.title}</span>
-          <span className="ml-auto shrink-0 text-[11px] tabular-nums text-foreground-subtle">
-            {time}
+      <div className="relative flex items-center">
+        <button
+          type="button"
+          aria-label={
+            subagentsExpanded
+              ? t('common:shell.sidebar.collapseSubagents')
+              : t('common:shell.sidebar.expandSubagents')
+          }
+          aria-expanded={subagentsExpanded}
+          aria-controls={nestedId}
+          onClick={() => setSubagentsExpanded((value) => !value)}
+          className={cn(
+            'absolute left-0 top-1/2 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded-md text-foreground-subtle',
+            'transition-colors hover:bg-surface-hover hover:text-foreground',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+          )}
+        >
+          {subagentsExpanded ? (
+            <ChevronDown className="size-3.5" />
+          ) : (
+            <ChevronRight className="size-3.5" />
+          )}
+        </button>
+        {liveSubagentCount > 0 ? (
+          <span
+            title={t('common:shell.sidebar.subagentsTitle', { count: liveSubagentCount })}
+            className="shrink-0 rounded-full bg-accent-soft px-1 text-[9px] font-medium leading-4 text-accent"
+          >
+            {liveSubagentCount}
           </span>
-          {shared ? (
-            <span
-              title={t('code:sidebar.session.sharedTitle')}
-              className="flex shrink-0 items-center gap-1 text-foreground-subtle"
-            >
-              <MessageSquare aria-hidden className="size-3" strokeWidth={1.75} />
-              <span className="text-[10px] font-medium leading-none">
-                {t('code:sidebar.session.fromChat')}
-              </span>
+        ) : null}
+        <button
+          type="button"
+          {...sortable.itemProps(conversation.id)}
+          onClick={onSelect}
+          aria-current={active ? 'true' : undefined}
+          aria-label={
+            shared
+              ? t('code:sidebar.session.sharedAria', { title: conversation.title })
+              : conversation.title
+          }
+          title={conversation.title}
+          className={cn(
+            'flex min-h-[52px] w-full min-w-0 flex-col gap-1 rounded-lg py-1.5 pl-6 pr-2 text-left',
+            'transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+            !sortable.disabled && 'cursor-grab active:cursor-grabbing',
+            active
+              ? 'bg-surface-active text-foreground'
+              : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
+          )}
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
+            {conversation.pinned ? (
+              <Pin aria-hidden className="size-3 shrink-0 text-foreground-subtle" strokeWidth={1.75} />
+            ) : null}
+            <span className="truncate text-xs font-medium">{conversation.title}</span>
+            <span className="ml-auto shrink-0 text-[11px] tabular-nums text-foreground-subtle">
+              {time}
             </span>
-          ) : null}
-        </span>
-        <span className="flex min-w-0 items-center gap-1.5">
-          <FamilyAvatar family={model.family} name={model.name} size={12} title={model.name} />
-          <span className="min-w-0 flex-1 truncate text-[11px] text-foreground-muted">
-            {activity}
+            {shared ? (
+              <span
+                title={t('code:sidebar.session.sharedTitle')}
+                className="flex shrink-0 items-center gap-1 text-foreground-subtle"
+              >
+                <MessageSquare aria-hidden className="size-3" strokeWidth={1.75} />
+                <span className="text-[10px] font-medium leading-none">
+                  {t('code:sidebar.session.fromChat')}
+                </span>
+              </span>
+            ) : null}
           </span>
-          <ConversationRowStatusChip status={status} />
-        </span>
-      </button>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <FamilyAvatar family={model.family} name={model.name} size={12} title={model.name} />
+            <span className="min-w-0 flex-1 truncate text-[11px] text-foreground-muted">
+              {activity}
+            </span>
+            <ConversationRowStatusChip status={status} />
+          </span>
+        </button>
 
-      <span
-        aria-hidden
-        className={cn(
-          'pointer-events-none absolute inset-y-1 right-0 z-0 w-11 rounded-lg bg-linear-to-l to-transparent transition-opacity duration-150',
-          'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:group-has-[[data-state=open]]:opacity-100',
-          active ? 'from-surface-active' : 'from-surface group-hover:from-surface-hover',
-        )}
-      />
+        <span
+          aria-hidden
+          className={cn(
+            'pointer-events-none absolute inset-y-1 right-0 z-0 w-11 rounded-lg bg-linear-to-l to-transparent transition-opacity duration-150',
+            'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:group-has-[[data-state=open]]:opacity-100',
+            active ? 'from-surface-active' : 'from-surface group-hover:from-surface-hover',
+          )}
+        />
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            aria-label={t('code:sidebar.session.options', { title: conversation.title })}
-            onClick={(event) => event.stopPropagation()}
-            className={cn(
-              'absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md',
-              'text-foreground-subtle transition-colors duration-150 hover:bg-surface-active hover:text-foreground',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-              'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 lg:data-[state=open]:opacity-100',
-            )}
-          >
-            <Ellipsis className={cn('size-4', running && 'hidden lg:block')} />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
-          <DropdownMenuItem
-            icon={
-              conversation.pinned ? (
-                <PinOff className="size-3.5" />
-              ) : (
-                <Pin className="size-3.5" />
-              )
-            }
-            onSelect={onTogglePin}
-          >
-            {conversation.pinned
-              ? t('code:sidebar.session.unpin')
-              : t('code:sidebar.session.pin')}
-          </DropdownMenuItem>
-          <DropdownMenuItem icon={<Pencil className="size-3.5" />} onSelect={onStartRename}>
-            {t('code:sidebar.session.rename')}
-          </DropdownMenuItem>
-          <DropdownMenuItem icon={<Download className="size-3.5" />} onSelect={onExport}>
-            {t('code:sidebar.session.export')}
-          </DropdownMenuItem>
-          {shared ? (
-            <DropdownMenuItem icon={<Unlink className="size-3.5" />} onSelect={onRemoveFromCode}>
-              {t('code:sidebar.session.removeFromCode')}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={t('code:sidebar.session.options', { title: conversation.title })}
+              onClick={(event) => event.stopPropagation()}
+              className={cn(
+                'absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md',
+                'text-foreground-subtle transition-colors duration-150 hover:bg-surface-active hover:text-foreground',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 lg:data-[state=open]:opacity-100',
+              )}
+            >
+              <Ellipsis className={cn('size-4', running && 'hidden lg:block')} />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-44">
+            <DropdownMenuItem
+              icon={
+                conversation.pinned ? (
+                  <PinOff className="size-3.5" />
+                ) : (
+                  <Pin className="size-3.5" />
+                )
+              }
+              onSelect={onTogglePin}
+            >
+              {conversation.pinned
+                ? t('code:sidebar.session.unpin')
+                : t('code:sidebar.session.pin')}
             </DropdownMenuItem>
-          ) : null}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="danger" icon={<Trash2 className="size-3.5" />} onSelect={onDelete}>
-            {t('code:sidebar.session.delete')}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+            <DropdownMenuItem icon={<Pencil className="size-3.5" />} onSelect={onStartRename}>
+              {t('code:sidebar.session.rename')}
+            </DropdownMenuItem>
+            <DropdownMenuItem icon={<Download className="size-3.5" />} onSelect={onExport}>
+              {t('code:sidebar.session.export')}
+            </DropdownMenuItem>
+            {shared ? (
+              <DropdownMenuItem icon={<Unlink className="size-3.5" />} onSelect={onRemoveFromCode}>
+                {t('code:sidebar.session.removeFromCode')}
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="danger" icon={<Trash2 className="size-3.5" />} onSelect={onDelete}>
+              {t('code:sidebar.session.delete')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      {subagentsExpanded ? (
+        <div id={nestedId}>
+          <ConversationSubagents conversationId={conversation.id} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -544,7 +587,7 @@ function WorkspaceRow({
       </div>
 
       {expanded && canExpand ? (
-        <div className="mb-1 ml-4 mt-0.5 pl-1.5">
+        <div className="mb-1 ml-4 mt-0.5">
           <SortableList
             ids={visibleSessions.map((conversation) => conversation.id)}
             label={t('code:sidebar.workspace.sessionsAria', { name: workspace.name })}

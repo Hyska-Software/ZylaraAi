@@ -399,11 +399,11 @@ M  src/app.ts           (staged)
   pai é excluído. `usage_log` do filho é removido (o consumo é agregado ao pai, sem dupla contagem).
 - `subagent_type`: `explore` (mapear/responder), `review` (criticar o diff), `general` ou
   `worker`; valor desconhecido → `SUBAGENT_INVALID_TYPE`; omitido → `explore`.
-- Kinds de investigação (`explore`/`review`/`general`): permissão `read_only`, orçamento de **24
-  passos / 15 min** e catálogo `readonly_tools()` (`read_file`, `list_dir`, `search_*`,
+- Kinds de investigação (`explore`/`review`/`general`): permissão `read_only`, sem teto de passos nem de tempo de turno (como o turno normal) e
+  catálogo `readonly_tools()` (`read_file`, `list_dir`, `search_*`,
   `read_tool_output`, `git_status/diff/log`); não editam, não rodam shell, não usam MCP, não
   perguntam nem delegam.
-- `worker`: permissão `Autonomous`, orçamento de **48 passos / 30 min** e catálogo
+- `worker`: permissão `Autonomous`, sem teto de passos nem de tempo de turno e catálogo
   `worker_tools()` (leitura acima + `write_file`/`edit_file` + `run_command`/`run_checks` +
   `todo_write`). Não recebe MCP, `ask_user`, `task`, `goal`, plano, UI generativa,
   computer/browser nem jobs; `run_in_background` responde `JOB_UNAVAILABLE`. Exige o **modo
@@ -418,11 +418,11 @@ M  src/app.ts           (staged)
   (`DELEGATION_DEPTH`); a política e o catálogo efetivo (`enabled_tools`) são defesa em
   profundidade.
 - **Política**: `Read` no pai (a delegação em si não muta); `task` é `Safe`, então chamadas
-  independentes no mesmo passo rodam em paralelo (semáforo de 4; teto de 4 delegações por turno).
+  independentes no mesmo passo rodam em paralelo (semáforo de 32; teto de 128 delegações por turno; lotes `Safe` de até 32).
   No layout Agentes, lotes em que **todas** as chamadas são `Safe`+`Read` do registry também rodam
   em paralelo; escrita, shell, MCP, tools de agente e nomes fora do registry mantêm a ordem.
-  **Um `worker` no passo serializa o passo inteiro** (`plan_with_limit(...,1)` no Code e queda
-  para a ordem no layout Agentes), porque ele edita e roda comandos que escapam do journal.
+  **Workers também rodam em paralelo** no Code (sem serialização de passo);
+  no layout Agentes a ordem é preservada; edições/comandos simultâneos no mesmo workspace podem colidir.
   Eventos filtrados do filho são encaminhados como `subagent_started`/`subagent_event`/
   `subagent_finished` para o card ao vivo do “Thinking”. Cancelamento do pai propaga o token ao
   filho e espera a limpeza (período de graça).
@@ -534,7 +534,7 @@ pub struct ToolSpec {
 | Item | Padrão | Observação |
 | --- | --- | --- |
 | `max_steps` | **120** (máx 1000) | configurable por sessão; ao atingir, resposta final forçada com aviso |
-| Tools por passo | até 64 chamadas, 8 em paralelo (máx) | `Exclusive` como barreira |
+| Tools por passo | até 64 chamadas, 32 em paralelo (máx) | `Exclusive` como barreira |
 | Resultado para o modelo | 24 000 chars/tool | acima → spill + `read_tool_output` |
 | Resultado para a UI | 8 000 chars no card | saída completa no painel/streaming |
 | Saída de processo | 1 MB backend / 24k modelo | timeout default 120 s, máx 10 min |

@@ -5,6 +5,7 @@ import type { AppInfo, ChatMessage, Conversation, Settings } from '@/lib/types';
 
 const mocks = vi.hoisted(() => ({
   createConversation: vi.fn(),
+  listSubagentConversations: vi.fn(),
   exportConversation: vi.fn(),
   setConversationCodeLinked: vi.fn(),
   reorderConversations: vi.fn(),
@@ -96,6 +97,7 @@ function pluginsButton(): HTMLElement | null {
 beforeEach(() => {
   window.matchMedia = matchMediaReturning(false);
   mocks.createConversation.mockResolvedValue(conversation());
+  mocks.listSubagentConversations.mockResolvedValue([]);
   mocks.exportConversation.mockResolvedValue(null);
   mocks.setConversationCodeLinked.mockImplementation(async (id: string) =>
     conversation({ id, codeLinked: true }),
@@ -515,6 +517,64 @@ describe('Sidebar — mais informações nas linhas de conversa', () => {
     render(<Sidebar />);
 
     expect(screen.getByRole('button', { name: 'Com falha' }).textContent).toContain('Falhou');
+  });
+});
+
+describe('Sidebar — subagentes da conversa', () => {
+  it('expands a conversation row, lists children and opens one as a subagent tab', async () => {
+    mocks.listSubagentConversations.mockResolvedValue([
+      {
+        id: 'child-1',
+        title: 'Subagente: revisar diff',
+        createdAt: 2,
+        updatedAt: 2,
+        pinned: false,
+        providerId: 'opencode-go',
+        modelId: 'deepseek-v4.1-flash',
+        messageCount: 2,
+        lastStatus: 'complete',
+        parentConversationId: 'c-parent',
+        subagentTaskCallId: 'task-1',
+        subagentType: 'review',
+        mode: 'code',
+      } satisfies Conversation,
+    ]);
+    useChatStore.setState({
+      conversations: [conversation({ id: 'c-parent', title: 'Conversa pai' })],
+      activeId: null,
+      streamsByConversation: {},
+      messagesByConversation: {},
+    });
+    useUiStore.setState({
+      layoutMode: 'chat',
+      enabledLayouts: { chat: true, code: true, agent: true },
+      codeSubagentTabs: [],
+      codeSubagentTab: null,
+      codeView: 'session',
+    });
+
+    render(<Sidebar />);
+
+    const expand = screen.getByRole('button', { name: 'Mostrar subagentes' });
+    expect(expand.getAttribute('aria-expanded')).toBe('false');
+    expect(expand.className).toContain('left-0');
+    expect(expand.className).not.toContain('-left-2');
+    fireEvent.click(expand);
+    expect(screen.getByRole('button', { name: 'Ocultar subagentes' }).getAttribute('aria-expanded')).toBe(
+      'true',
+    );
+    expect(await screen.findByText('Subagentes · 1')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Abrir chat: revisar diff/ }));
+    expect(useUiStore.getState().codeView).toBe('subagent');
+    expect(useUiStore.getState().codeSubagentTab).toMatchObject({
+      conversationId: 'child-1',
+      taskCallId: 'task-1',
+    });
+    expect(useUiStore.getState().layoutMode).toBe('code');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar subagentes' }));
+    expect(screen.queryByText('Subagentes · 1')).toBeNull();
   });
 });
 

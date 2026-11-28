@@ -105,7 +105,13 @@
       "rowStatusFinished": "Finalizada",
       "rowStatusFailed": "Fallida",
       "rowStatusCancelled": "Cancelada",
-      "rowStatusIncomplete": "Incompleta"
+      "rowStatusIncomplete": "Incompleta",
+      "expandSubagents": "Mostrar subagentes",
+      "collapseSubagents": "Ocultar subagentes",
+      "subagentsTitle": "Subagentes · {{count}}",
+      "subagentsLoading": "Cargando subagentes…",
+      "subagentsEmpty": "Ningún subagente en esta conversación.",
+      "subagentsError": "No se pudieron cargar los subagentes."
     },
     "menu": {
       "pin": "Fijar",

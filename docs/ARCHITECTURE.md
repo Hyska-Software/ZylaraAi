@@ -490,7 +490,7 @@ estruturadas com opções e texto livre, respondidas pelo card da timeline via
 `docs/goals/code-goals/PLAN.md`), `run_checks` (verificação detectada do projeto), `task`
 (subagente somente leitura, profundidade 1, sem MCP/escrita/shell, catálogo efetivo como
 fronteira de execução, transcript filho retido/oculto com cascata no pai, eventos ao vivo,
-modelo/effort por delegação, paralelismo limitado, limpeza RAII e session id do pai para cache),
+modelo/effort por delegação, até 32 delegações simultâneas/128 por turno, filhos sem teto de passos ou tempo, limpeza RAII e session id do pai para cache),
 `validate_ui` (validação local de blocos `ui`; sempre disponível, exceto no subagente)
 e tools dinâmicas de servidores **MCP** (mcp__servidor__tool, stdio JSON-RPC, aprovação
 explícita nos modos interativos; o Autônomo executa direto; config <app-data>/mcp.json;

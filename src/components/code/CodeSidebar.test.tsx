@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   setConversationWorkspace: vi.fn(),
   openWorkspaceInExplorer: vi.fn(),
   createConversation: vi.fn(),
+  listSubagentConversations: vi.fn(),
   listConversations: vi.fn(),
   getConversation: vi.fn(),
   listArtifacts: vi.fn(),
@@ -175,6 +176,7 @@ beforeEach(() => {
   mocks.listConversations.mockResolvedValue([]);
   mocks.listArtifacts.mockResolvedValue([]);
   mocks.createConversation.mockResolvedValue(conversation());
+  mocks.listSubagentConversations.mockResolvedValue([]);
   mocks.getConversation.mockImplementation(async (id: string) => ({
     // Mirror the backend: the stored conversation keeps its mode/codeLinked.
     conversation:
@@ -628,6 +630,47 @@ describe('CodeSidebar — Workspaces reais', () => {
     await waitFor(() => expect(mocks.getConversation).toHaveBeenCalledWith('c-1'));
     await waitFor(() => expect(useChatStore.getState().activeId).toBe('c-1'));
     expect(useUiStore.getState().openSessionsByWorkspace['ws-1']).toEqual(['c-1']);
+  });
+
+  it('shows the subagent control and live count on a Code session row', async () => {
+    mocks.listWorkspaces.mockResolvedValue([workspace()]);
+    const subagents = Object.fromEntries(
+      [1, 2, 3, 4].map((index) => [
+        `task-${index}`,
+        {
+          taskCallId: `task-${index}`,
+          conversationId: `child-${index}`,
+          subagentType: 'general',
+          description: `task ${index}`,
+          prompt: 'work',
+          providerId: 'opencode-go',
+          modelId: 'deepseek-v4.1-flash',
+          status: 'running',
+          startedAt: index,
+          steps: index,
+          text: '',
+          reasoning: '',
+          trace: [],
+          toolCalls: [],
+        },
+      ]),
+    ) as StreamingState['subagents'];
+    useChatStore.setState({
+      conversations: [
+        conversation({ id: 'c-1', title: 'Sessão com subagentes', workspaceId: 'ws-1' }),
+      ],
+      streamsByConversation: { 'c-1': streamingState({ conversationId: 'c-1', subagents }) },
+    });
+    useUiStore.setState({ activeWorkspaceId: 'ws-1', codeView: 'session' });
+
+    renderSidebar();
+    const toggle = await screen.findByRole('button', { name: 'Mostrar subagentes' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.className).toContain('left-0');
+    expect(toggle.className).not.toContain('-left-2');
+    expect(within(toggle.parentElement as HTMLElement).getByTitle('Subagentes · 4').textContent).toBe(
+      '4',
+    );
   });
 
   it('mostra erro de listagem com ação de tentar novamente', async () => {

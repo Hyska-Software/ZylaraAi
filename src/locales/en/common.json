@@ -105,7 +105,13 @@
       "rowStatusFinished": "Finished",
       "rowStatusFailed": "Failed",
       "rowStatusCancelled": "Cancelled",
-      "rowStatusIncomplete": "Incomplete"
+      "rowStatusIncomplete": "Incomplete",
+      "expandSubagents": "Show subagents",
+      "collapseSubagents": "Hide subagents",
+      "subagentsTitle": "Subagents · {{count}}",
+      "subagentsLoading": "Loading subagents…",
+      "subagentsEmpty": "No subagents in this conversation.",
+      "subagentsError": "Could not load subagents."
     },
     "menu": {
       "pin": "Pin",

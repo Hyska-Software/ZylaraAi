@@ -3,7 +3,8 @@
 //! The child runs the same Code loop/profile in an ephemeral conversation
 //! (session workspace, `read_only` permission, read tools) and returns the
 //! final text to the parent; the child conversation is deleted on any outcome
-//! (success, error, timeout or cancellation) by an RAII guard.
+//! (success, error or cancellation) by an RAII guard. Children inherit the
+//! parent's unbounded step budget: no internal step or wall-clock cap.
 //!
 //! Maximum depth 1: the child catalog excludes `task` and the runner refuses
 //! nesting. The child also does not receive MCP, approval/question channels,
@@ -30,22 +31,12 @@ use crate::harness::code::questions::QuestionRegistry;
 use crate::harness::{self, EventEmitter, HarnessDeps};
 use crate::policy::approval::ApprovalRegistry;
 
-/// Short child budget (the parent leaves user turns unbounded).
-pub const SUBAGENT_MAX_STEPS: u32 = 24;
-/// Budget of an autonomous worker child: implementing + verifying needs more
-/// steps than a read-only investigation.
-pub const WORKER_MAX_STEPS: u32 = 48;
-/// Maximum delegation time before the parent gives up.
-pub const SUBAGENT_TIMEOUT_SECS: u64 = 15 * 60;
-/// Autonomous workers run commands and tests, so they get a larger wall-clock
-/// budget than read-only scouts.
-pub const WORKER_TIMEOUT_SECS: u64 = 30 * 60;
 /// Grace period for the child to unwind after cancellation (cleanup).
 pub const SUBAGENT_CANCEL_GRACE_SECS: u64 = 5;
 /// Hard cap of delegations per turn (cost/loop guardrail).
-pub const MAX_DELEGATIONS_PER_TURN: u32 = 4;
+pub const MAX_DELEGATIONS_PER_TURN: u32 = 128;
 /// Hard cap of subagents running at the same time.
-pub const MAX_CONCURRENT_SUBAGENTS: usize = 4;
+pub const MAX_CONCURRENT_SUBAGENTS: usize = 32;
 /// Maximum delegation depth (1 level: user session → child).
 pub const MAX_DELEGATION_DEPTH: u32 = 1;
 
@@ -86,24 +77,6 @@ impl SubagentKind {
     /// `worker` edits files and runs commands; the other kinds are read-only.
     pub fn is_writable(self) -> bool {
         matches!(self, Self::Worker)
-    }
-
-    /// Model-step budget of the child turn.
-    pub fn max_steps(self) -> u32 {
-        if self.is_writable() {
-            WORKER_MAX_STEPS
-        } else {
-            SUBAGENT_MAX_STEPS
-        }
-    }
-
-    /// Wall-clock timeout enforced by `run_task`.
-    pub fn timeout_secs(self) -> u64 {
-        if self.is_writable() {
-            WORKER_TIMEOUT_SECS
-        } else {
-            SUBAGENT_TIMEOUT_SECS
-        }
     }
 
     fn instructions(self) -> &'static str {
@@ -553,7 +526,7 @@ async fn run_child(
         model_id: model_id.clone(),
         reasoning,
         options: TurnOptions {
-            max_steps: Some(request.kind.max_steps()),
+            max_steps: child_max_steps(),
             delegation_depth: depth,
             web_search: false,
             create_files: false,
@@ -694,6 +667,12 @@ async fn run_child(
         steps,
         duration_ms,
     })
+}
+
+/// Children inherit the same unbounded step budget as normal user turns.
+/// `None` is the harness sentinel for "no step cap".
+fn child_max_steps() -> Option<u32> {
+    None
 }
 
 /// Only the top-level session can delegate (maximum 1 subagent level).
@@ -1298,9 +1277,7 @@ mod tests {
         assert!(SubagentKind::Worker.instructions().contains("autonomous worker"));
         assert!(!SubagentKind::Explore.is_writable());
         assert!(SubagentKind::Worker.is_writable());
-        assert_eq!(SubagentKind::Worker.max_steps(), WORKER_MAX_STEPS);
-        assert_eq!(SubagentKind::Worker.timeout_secs(), WORKER_TIMEOUT_SECS);
-        assert_eq!(SubagentKind::Explore.max_steps(), SUBAGENT_MAX_STEPS);
+        assert_eq!(child_max_steps(), None);
         for kind in [
             SubagentKind::Explore,
             SubagentKind::Review,
@@ -1312,6 +1289,12 @@ mod tests {
                 "{kind:?} sem orientação de economia de passos"
             );
         }
+    }
+
+    #[test]
+    fn delegation_caps_are_raised() {
+        assert_eq!(MAX_CONCURRENT_SUBAGENTS, 32);
+        assert_eq!(MAX_DELEGATIONS_PER_TURN, 128);
     }
 
     #[test]
