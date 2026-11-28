@@ -29,6 +29,7 @@ import { TooltipProvider } from '@/components/ui';
 import { useAgentStore, useAppStore, useChatStore, useThemeStore, useUiStore } from '@/lib/store';
 import { t } from '@/lib/i18n';
 import { api } from '@/lib/api';
+import { BASE_FONT_SCALE } from '@/lib/fontScale';
 import { applyBorderRadius } from '@/lib/theme/apply';
 import { SIDE_PANEL_DOCK_MIN_VIEWPORT, useViewportWidth } from '@/lib/sidePanel';
 import { resolveHotkey, type HotkeyCommand } from '@/lib/hotkeys';
@@ -76,7 +77,7 @@ function bootstrap(): Promise<void> {
 }
 
 function applyFontScale(scale: number) {
-  const safe = Number.isFinite(scale) ? Math.min(1.3, Math.max(0.85, scale)) : 1;
+  const safe = Number.isFinite(scale) ? Math.min(1.3, Math.max(0.85, scale)) : BASE_FONT_SCALE;
   document.documentElement.style.fontSize = `${(16 * safe).toFixed(2)}px`;
 }
 

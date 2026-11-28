@@ -16,6 +16,9 @@ pub const CONVERSATION_MODE_CHAT: &str = "chat";
 pub const CONVERSATION_MODE_CODE: &str = "code";
 pub const CONVERSATION_MODE_AGENT: &str = "agent";
 
+/// Default text-size multiplier: 0.95 is the new baseline shown as 100% in the UI.
+pub const DEFAULT_FONT_SCALE: f32 = 0.95;
+
 fn default_conversation_mode() -> String {
     CONVERSATION_MODE_CHAT.to_string()
 }
@@ -1472,6 +1475,7 @@ pub struct Settings {
     pub detailed_agent_steps_enabled: bool,
     /// Opt-in: replaces the reasoning selector with a sliding level control.
     pub reasoning_slider_enabled: bool,
+    /// Root font-size multiplier relative to 16px; `DEFAULT_FONT_SCALE` is the new 100%.
     pub font_scale: f32,
     /// Custom font stack for the integrated terminal (CSS font-family list).
     /// Empty means the bundled JetBrains Mono stack.
@@ -1699,7 +1703,7 @@ impl Default for Settings {
             thinking_collapsed_by_default: false,
             detailed_agent_steps_enabled: false,
             reasoning_slider_enabled: false,
-            font_scale: 1.0,
+            font_scale: DEFAULT_FONT_SCALE,
             terminal_font_family: String::new(),
             terminal_font_size: default_terminal_font_size(),
             editor_theme: "app".into(),

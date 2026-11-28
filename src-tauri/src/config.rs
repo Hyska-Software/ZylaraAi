@@ -26,7 +26,7 @@ use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use crate::domain::{ProviderKeyStatus, Settings};
+use crate::domain::{ProviderKeyStatus, Settings, DEFAULT_FONT_SCALE};
 
 /* ------------------------------------------------------------------ */
 /* Paths                                                               */
@@ -2324,6 +2324,18 @@ mod tests {
         assert_eq!(normalized.font_scale, 0.85);
         assert_eq!(normalized.terminal_font_size, TERMINAL_FONT_SIZE_MIN);
         assert_eq!(normalized.code_timeout_secs, CODE_TIMEOUT_MIN_SECS);
+    }
+
+    #[test]
+    fn font_scale_defaults_to_the_new_baseline() {
+        assert_eq!(DEFAULT_FONT_SCALE, 0.95);
+        assert_eq!(Settings::default().font_scale, DEFAULT_FONT_SCALE);
+
+        let non_finite = Settings {
+            font_scale: f32::NAN,
+            ..Settings::default()
+        };
+        assert_eq!(normalize_settings(non_finite).font_scale, DEFAULT_FONT_SCALE);
     }
 
     #[test]

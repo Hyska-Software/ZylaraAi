@@ -266,3 +266,34 @@ describe('GeneralTab — limite da compactação', () => {
     });
   });
 });
+
+describe('GeneralTab — text size baseline', () => {
+  function textSizeSlider(): HTMLInputElement {
+    return screen.getByRole('slider', {
+      name: 'Tamanho da fonte',
+    }) as HTMLInputElement;
+  }
+
+  it('shows 100% for the new 0.95 baseline', () => {
+    useAppStore.setState({ settings: settings({ fontScale: 0.95 }) });
+
+    render(<GeneralTab />);
+
+    expect(textSizeSlider().value).toBe('100');
+    expect(screen.getByText('100% do tamanho padrão — afeta toda a interface.')).toBeTruthy();
+    expect(screen.getByText('100%')).toBeTruthy();
+  });
+
+  it('saves the rebased scale when the percentage changes', async () => {
+    useAppStore.setState({ settings: settings({ fontScale: 0.95 }) });
+
+    render(<GeneralTab />);
+    fireEvent.change(textSizeSlider(), { target: { value: '105' } });
+
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ fontScale: 0.9975 }),
+      );
+    });
+  });
+});

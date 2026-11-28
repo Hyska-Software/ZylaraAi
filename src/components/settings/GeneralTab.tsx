@@ -7,6 +7,13 @@ import {
   COMPACT_THRESHOLD_MAX_PERCENT,
   COMPACT_THRESHOLD_MIN_PERCENT,
 } from '@/lib/compactionSettings';
+import {
+  FONT_SCALE_MAX_PERCENT,
+  FONT_SCALE_MIN_PERCENT,
+  FONT_SCALE_STEP_PERCENT,
+  percentToScale,
+  scaleToPercent,
+} from '@/lib/fontScale';
 import { LAYOUT_MODES } from '@/lib/layoutModes';
 import { useAppStore, useUiStore } from '@/lib/store';
 import { NativeSelect, SegmentedControl, Slider, Switch } from '@/components/ui';
@@ -22,6 +29,7 @@ export function GeneralTab() {
   const enabledLayouts = useUiStore((state) => state.enabledLayouts);
   const setLayoutEnabled = useUiStore((state) => state.setLayoutEnabled);
   const enabledCount = LAYOUT_MODES.filter((mode) => enabledLayouts[mode.value]).length;
+  const fontScalePercent = scaleToPercent(settings.fontScale);
   const compactThresholdPercent = Math.min(
     COMPACT_THRESHOLD_MAX_PERCENT,
     Math.max(
@@ -82,16 +90,16 @@ export function GeneralTab() {
           vertical
           label={t('general.fontSize.label')}
           description={t('general.fontSize.description', {
-            percent: Math.round(settings.fontScale * 100),
+            percent: fontScalePercent,
           })}
         >
           <Slider
-            min={0.9}
-            max={1.15}
-            step={0.05}
-            value={settings.fontScale}
-            valueLabel={`${Math.round(settings.fontScale * 100)}%`}
-            onValueChange={(value) => void saveSettings({ fontScale: Number(value.toFixed(2)) })}
+            min={FONT_SCALE_MIN_PERCENT}
+            max={FONT_SCALE_MAX_PERCENT}
+            step={FONT_SCALE_STEP_PERCENT}
+            value={fontScalePercent}
+            valueLabel={`${fontScalePercent}%`}
+            onValueChange={(value) => void saveSettings({ fontScale: percentToScale(value) })}
             aria-label={t('general.fontSize.aria')}
           />
         </SettingRow>

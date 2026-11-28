@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { api } from '../api';
+import { BASE_FONT_SCALE } from '../fontScale';
 import { visibleProviders } from '../experiments';
 import { setLanguage } from '../i18n';
 import {
@@ -142,7 +143,7 @@ const DEFAULT_SETTINGS: Settings = {
   showTokenUsage: true,
   reduceMotion: false,
   thinkingCollapsedByDefault: false,
-  fontScale: 1,
+  fontScale: BASE_FONT_SCALE,
   terminalFontFamily: '',
   terminalFontSize: 12,
   editorTheme: 'app',
