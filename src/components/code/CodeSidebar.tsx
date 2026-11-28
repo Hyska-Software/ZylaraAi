@@ -1203,7 +1203,7 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
           aria-labelledby="code-workspaces-heading"
           className="flex min-h-0 flex-1 flex-col border-t border-border pr-2 pb-1 pt-3"
         >
-          <div className="flex items-center justify-between gap-1">
+          <div className="flex items-center justify-between gap-1 pl-2">
             <h2
               id="code-workspaces-heading"
               className="text-[11px] font-medium tracking-tight text-foreground-subtle"
