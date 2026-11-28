@@ -1,8 +1,8 @@
 {
   "general": {
-    "appearance": {
-      "title": "Apariencia",
-      "description": "Tema, idioma y tamaño del texto de la interfaz."
+    "languageAndText": {
+      "title": "Idioma y texto",
+      "description": "Idioma de la interfaz y tamaño del texto."
     },
     "theme": {
       "label": "Tema",
@@ -56,14 +56,9 @@
       "description": "Muestra la cronología expandida con detalles por llamada en lugar de la lista compacta de acciones con desplazamiento en el chat.",
       "aria": "Pasos detallados del agente"
     },
-    "context": {
-      "title": "Contexto",
-      "description": "Cuando la conversación se acerca a la ventana del modelo, los mensajes antiguos se resumen y el trabajo reciente se mantiene íntegro."
-    },
-    "compactionThreshold": {
-      "label": "Límite de la compactación automática",
-      "description": "Compacta cuando el contexto alcanza el {{percent}}% de la ventana del modelo. Predeterminado: 85%. Los valores fuera de 50–90% se ajustan, y las ventanas pequeñas mantienen al menos 16 mil tokens libres para la respuesta.",
-      "aria": "Límite de la compactación automática"
+    "appBehavior": {
+      "title": "Comportamiento de la app",
+      "description": "Animaciones y comportamiento en segundo plano al cerrar la ventana."
     },
     "keepInTray": {
       "label": "Seguir en segundo plano en la bandeja del sistema",
@@ -307,19 +302,26 @@
       }
     }
   },
+  "groups": {
+    "appearance": "Apariencia e idioma",
+    "assistant": "Asistente y agentes",
+    "extensions": "Extensiones",
+    "system": "Sistema y datos"
+  },
   "tabs": {
     "general": "General",
     "themes": "Temas",
-    "design": "Diseño",
     "terminal": "Terminal",
     "editor": "Editor",
     "providers": "Proveedores",
-    "model": "Modelo predeterminado",
+    "model": "Modelo y contexto",
     "instructions": "Instrucciones",
     "tools": "Herramientas",
-    "plugins": "Plugins",
     "agents": "Agentes",
+    "plugins": "Plugins",
+    "design": "Interfaz del plugin",
     "data": "Datos",
+    "updates": "Actualizaciones",
     "experimental": "Experimental",
     "about": "Acerca de"
   },
@@ -327,6 +329,12 @@
     "title": "Interfaz por plugins",
     "description": "Elige cómo se ve cada layout. Los cambios solo se aplican al layout seleccionado.",
     "layout": { "chat": "Chat", "code": "Code", "agents": "Agentes" },
+    "modification": {
+      "slot": "Slot · {{name}}",
+      "component": "Componente · {{name}}",
+      "dock": "Panel · {{name}}",
+      "nav": "Navegación · {{name}}"
+    },
     "hostDefault": "Predeterminado de la app",
     "disable": "Desactivar UI de plugins",
     "enable": "Activar UI de plugins",
@@ -746,6 +754,15 @@
       "aria": "Activar selector deslizante de nivel de razonamiento"
     },
     "missingModel": "El modelo guardado ({{model}}) no está en el catálogo actual.",
+    "contextWindow": {
+      "title": "Contexto",
+      "description": "Cuando la conversación se acerca a la ventana del modelo, los mensajes antiguos se resumen y el trabajo reciente se mantiene íntegro.",
+      "compactionThreshold": {
+        "label": "Límite de la compactación automática",
+        "description": "Compacta cuando el contexto alcanza el {{percent}}% de la ventana del modelo. Predeterminado: 85%. Los valores fuera de 50–90% se ajustan, y las ventanas pequeñas mantienen al menos 16 mil tokens libres para la respuesta.",
+        "aria": "Límite de la compactación automática"
+      }
+    },
     "tip": "Consejo",
     "tipBody": "También puedes cambiar de modelo desde el selector de la parte superior de la ventana o desde el compositor, sin cambiar el valor predeterminado de las próximas conversaciones."
   },
@@ -761,6 +778,11 @@
     "footer": "Las instrucciones personalizadas no sustituyen las reglas internas de seguridad, el formato de UI generativa ni la política de artefactos: solo orientan el tono y el estilo de las respuestas."
   },
   "tools": {
+    "groups": {
+      "capabilities": "Capacidades del asistente",
+      "runtime": "Ejecución y caché",
+      "workbench": "Workbench de código"
+    },
     "agent": {
       "title": "Herramientas del agente",
       "description": "Lo que el modelo puede hacer durante una respuesta.",
@@ -958,6 +980,10 @@
     }
   },
   "agents": {
+    "groups": {
+      "global": "Configuración global",
+      "access": "Acceso y seguridad"
+    },
     "intro": "El modelo, las instrucciones, el espacio de trabajo, los permisos y las capacidades se definen individualmente en cada agente, en el editor de la persona. Esta pestaña solo reúne las preferencias globales del diseño Agentes.",
     "queue": {
       "title": "Ejecución en segundo plano",
@@ -1153,11 +1179,6 @@
       "label": "Catálogo de modelos",
       "description": "Generado el {{date}}",
       "value": "v{{version}} · {{count}} modelos"
-    },
-    "storage": {
-      "label": "Almacenamiento",
-      "description": "Local-first: nada sale de tu máquina a menos que lo envíes.",
-      "value": "SQLite + archivos locales"
     },
     "links": {
       "title": "Enlaces",

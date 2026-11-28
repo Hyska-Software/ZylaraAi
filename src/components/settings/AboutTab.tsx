@@ -9,7 +9,6 @@ import { APP_VERSION_FALLBACK } from '@/lib/appVersion';
 import { useAppStore } from '@/lib/store';
 import { Badge, Button } from '@/components/ui';
 import { SettingRow, SettingsSection } from './shared';
-import { UpdateSection } from './UpdateSection';
 
 const OPENCODE_URL = 'https://opencode.ai';
 const CONSOLE_URL = 'https://opencode.ai/console';
@@ -62,12 +61,7 @@ export function AboutTab() {
             })}
           </span>
         </SettingRow>
-        <SettingRow label={t('about.storage.label')} description={t('about.storage.description')}>
-          <span className="text-xs text-foreground-muted">{t('about.storage.value')}</span>
-        </SettingRow>
       </SettingsSection>
-
-      <UpdateSection />
 
       <SettingsSection title={t('about.links.title')} description={t('about.links.description')}>
         <SettingRow

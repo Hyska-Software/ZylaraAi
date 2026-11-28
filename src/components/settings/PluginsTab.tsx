@@ -7,10 +7,6 @@ import { toast } from 'sonner';
 import { Button, Switch, Textarea } from '@/components/ui';
 import { PluginSlot } from '@/components/plugins/PluginHosts';
 import { api } from '@/lib/api';
-import {
-  experimentalFeaturePatch,
-  isExperimentalFeatureEnabled,
-} from '@/lib/experiments';
 import { useAppStore } from '@/lib/store';
 import { useUiStore } from '@/lib/store/uiStore';
 import { usePluginStore } from '@/lib/plugins/store';
@@ -45,6 +41,7 @@ export function PluginsTab() {
   const saveSettings = useAppStore((state) => state.saveSettings);
   const setActiveView = useUiStore((state) => state.setActiveView);
   const setSettingsOpen = useUiStore((state) => state.setSettingsOpen);
+  const setSettingsTab = useUiStore((state) => state.setSettingsTab);
   const snapshot = usePluginStore((state) => state.snapshot);
   const [registryUrl, setRegistryUrl] = useState(settings.pluginRegistryUrl ?? '');
 
@@ -84,20 +81,21 @@ export function PluginsTab() {
 
       <PluginSlot slot="settings.plugins.header" />
 
+      <div className="flex items-start justify-between gap-4 rounded-xl bg-surface px-3 py-2.5">
+        <div className="min-w-0">
+          <p className="text-[12px] font-medium text-foreground">
+            {t('settings.platformExperimentalTitle')}
+          </p>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-muted">
+            {t('settings.platformExperimentalNote')}
+          </p>
+        </div>
+        <Button size="sm" variant="secondary" onClick={() => setSettingsTab('experimental')}>
+          {t('settings.openExperimental')}
+        </Button>
+      </div>
+
       <div className="flex flex-col gap-2">
-        <SettingRow
-          title={t('settings.enabledTitle')}
-          description={t('settings.enabledDescription')}
-          control={
-            <Switch
-              checked={isExperimentalFeatureEnabled(settings, 'pluginPlatform')}
-              onCheckedChange={(checked) =>
-                void saveSettings(experimentalFeaturePatch(settings, 'pluginPlatform', checked))
-              }
-              aria-label={t('settings.enabledTitle')}
-            />
-          }
-        />
         <SettingRow
           title={t('settings.autoUpdateTitle')}
           description={t('settings.autoUpdateDescription')}

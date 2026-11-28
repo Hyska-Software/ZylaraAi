@@ -100,4 +100,27 @@ describe('SettingsDialog — aba controlada pelo uiStore (deep-link da paleta)',
     expect(useUiStore.getState().settingsTab).toBe('experimental');
     expect(await screen.findByText('Recursos experimentais')).not.toBeNull();
   });
+
+  it('groups the rail into four labeled sets', () => {
+    render(<SettingsDialog />);
+
+    for (const label of [
+      'Aparência e idioma',
+      'Assistente e agentes',
+      'Extensões',
+      'Sistema e dados',
+    ]) {
+      expect(screen.getByText(label)).not.toBeNull();
+    }
+  });
+
+  it('opens the Updates tab with the update controls', async () => {
+    const user = userEvent.setup();
+    render(<SettingsDialog />);
+
+    await user.click(tab('Atualizações'));
+
+    expect(useUiStore.getState().settingsTab).toBe('updates');
+    expect(await screen.findByText('Versão atual')).not.toBeNull();
+  });
 });

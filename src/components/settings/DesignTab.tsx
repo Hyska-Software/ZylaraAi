@@ -10,6 +10,12 @@ import type { LayoutId } from '@/lib/plugins/ui/types';
 
 const LAYOUTS: LayoutId[] = ['chat', 'code', 'agent'];
 
+const LAYOUT_LABEL_KEYS: Record<LayoutId, string> = {
+  chat: 'design.layout.chat',
+  code: 'design.layout.code',
+  agent: 'design.layout.agents',
+};
+
 export function DesignTab() {
   const { t } = useTranslation('settings');
   const layout = useUiStore((state) => state.layoutMode);
@@ -36,22 +42,22 @@ export function DesignTab() {
   }> = [
     ...ui.slots.map((entry) => ({
       key: entry.key,
-      label: `slot · ${entry.slot}`,
+      label: t('design.modification.slot', { name: entry.slot }),
       kind: 'slot' as const,
     })),
     ...ui.replacements.map((entry) => ({
       key: entry.key,
-      label: `component · ${entry.component}`,
+      label: t('design.modification.component', { name: entry.component }),
       kind: 'component' as const,
     })),
     ...ui.panelTabs.map((entry) => ({
       key: entry.key,
-      label: `dock · ${entry.title}`,
+      label: t('design.modification.dock', { name: entry.title }),
       kind: 'dock' as const,
     })),
     ...ui.nav.map((entry) => ({
       key: entry.key,
-      label: `nav · ${entry.title}`,
+      label: t('design.modification.nav', { name: entry.title }),
       kind: 'nav' as const,
     })),
   ];
@@ -69,7 +75,7 @@ export function DesignTab() {
               variant={layout === entry ? 'primary' : 'secondary'}
               onClick={() => useUiStore.getState().setLayoutMode(entry)}
             >
-              {t(`design.layout.${entry}`)}
+              {t(LAYOUT_LABEL_KEYS[entry])}
             </Button>
           ))}
           <Button

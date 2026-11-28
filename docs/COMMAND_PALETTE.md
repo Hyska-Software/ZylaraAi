@@ -248,7 +248,7 @@ resultado é `null` (exceto ⌘K). Isso torna o bloqueio testável sem montar o 
 | `alternar-tema` | Aparência | Alternar tema | sempre | `setTheme` + `saveSettings` |
 | `tema-sistema` | Aparência | Seguir tema do sistema | tema ≠ system | idem |
 | `abrir-configuracoes` | Configurações | Abrir configurações | sempre | `uiStore.openSettings()` |
-| `config-geral` … `config-sobre` | Configurações | Configurações › {aba} | sempre (inclui Experimental) | `uiStore.openSettings(tab)` |
+| `config-geral` … `config-sobre` | Configurações | Configurações › {aba} (15 abas, inclui Design e Atualizações) | sempre (inclui Experimental) | `uiStore.openSettings(tab)` |
 | `abrir-pasta-dados` | Sistema | Abrir pasta de dados | sempre | `api.openDataDir` |
 | `recarregar-catalogo` | Sistema | Recarregar catálogo de modelos | sempre | `appStore.refreshCatalog` |
 

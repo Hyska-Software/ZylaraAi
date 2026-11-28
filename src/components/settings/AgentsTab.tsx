@@ -7,7 +7,12 @@ import { Button, Input, Spinner, Switch } from '@/components/ui';
 import { api } from '@/lib/api';
 import { DEFAULT_COMPUTER_DOCKER_IMAGE, isDockerDaemonError } from '@/lib/computerDocker';
 import { useAppStore } from '@/lib/store';
-import { SettingRow, SettingsBlock, SettingsSection } from './shared';
+import {
+  SettingRow,
+  SettingsBlock,
+  SettingsGroupLabel,
+  SettingsSection,
+} from './shared';
 
 /**
  * Global settings of the Agentes layout: concurrency/queue, budget,
@@ -113,6 +118,7 @@ export function AgentsTab() {
         {t('agents.intro')}
       </p>
 
+      <SettingsGroupLabel>{t('agents.groups.global')}</SettingsGroupLabel>
       <SettingsSection title={t('agents.queue.title')} description={t('agents.queue.description')}>
         <SettingRow
           vertical
@@ -272,6 +278,7 @@ export function AgentsTab() {
         </div>
       </SettingsSection>
 
+      <SettingsGroupLabel>{t('agents.groups.access')}</SettingsGroupLabel>
       <SettingsSection title={t('agents.browser.title')} description={t('agents.browser.description')}>
         <SettingRow
           vertical

@@ -10,7 +10,12 @@ import {
 } from '@/lib/catalog';
 import type { ProviderInfo, ReasoningSelection } from '@/lib/types';
 import { selectActiveConversationStarted, useAppStore, useChatStore } from '@/lib/store';
-import { Badge, NativeSelect } from '@/components/ui';
+import {
+  COMPACT_THRESHOLD_DEFAULT_PERCENT,
+  COMPACT_THRESHOLD_MAX_PERCENT,
+  COMPACT_THRESHOLD_MIN_PERCENT,
+} from '@/lib/compactionSettings';
+import { Badge, NativeSelect, Slider } from '@/components/ui';
 import { CapabilityBadges } from '@/components/models';
 import { ThinkingSelector } from '@/components/models/ThinkingSelector';
 import { SettingRow, SettingsBlock, SettingsSection } from './shared';
@@ -32,6 +37,13 @@ export function ModelTab() {
   const setReasoning = useAppStore((state) => state.setReasoning);
   const saveSettings = useAppStore((state) => state.saveSettings);
   const started = useChatStore(selectActiveConversationStarted);
+  const compactThresholdPercent = Math.min(
+    COMPACT_THRESHOLD_MAX_PERCENT,
+    Math.max(
+      COMPACT_THRESHOLD_MIN_PERCENT,
+      settings.compactThresholdPercent ?? COMPACT_THRESHOLD_DEFAULT_PERCENT,
+    ),
+  );
 
   const providerList: ProviderInfo[] = storeProviders.length ? storeProviders : catalogProviders();
 
@@ -192,6 +204,31 @@ export function ModelTab() {
             </p>
           </SettingsBlock>
         )}
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('model.contextWindow.title')}
+        description={t('model.contextWindow.description')}
+      >
+        <SettingRow
+          vertical
+          label={t('model.contextWindow.compactionThreshold.label')}
+          description={t('model.contextWindow.compactionThreshold.description', {
+            percent: compactThresholdPercent,
+          })}
+        >
+          <Slider
+            min={COMPACT_THRESHOLD_MIN_PERCENT}
+            max={COMPACT_THRESHOLD_MAX_PERCENT}
+            step={1}
+            value={compactThresholdPercent}
+            valueLabel={`${compactThresholdPercent}%`}
+            onValueChange={(value) =>
+              void saveSettings({ compactThresholdPercent: Math.round(value) })
+            }
+            aria-label={t('model.contextWindow.compactionThreshold.aria')}
+          />
+        </SettingRow>
       </SettingsSection>
 
       <div className="flex items-center gap-2 rounded-xl bg-surface px-4 py-3 text-[11px] leading-relaxed text-foreground-muted">

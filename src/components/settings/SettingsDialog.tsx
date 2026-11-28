@@ -1,8 +1,12 @@
-import { useEffect, type ReactNode } from 'react';
+import { Fragment, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useUiStore } from '@/lib/store';
-import { isSettingsTabId, SETTINGS_TABS } from '@/lib/settingsTabs';
+import {
+  isSettingsTabId,
+  SETTINGS_TABS,
+  SETTINGS_TAB_GROUPS,
+} from '@/lib/settingsTabs';
 import { pluginIcon } from '@/lib/plugins/icons';
 import { pluginLabel, usePluginRegistry } from '@/lib/plugins/registry';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
@@ -37,6 +41,7 @@ import { TerminalTab } from './TerminalTab';
 import { ThemesTab } from './ThemesTab';
 import { DesignTab } from './DesignTab';
 import { ToolsTab } from './ToolsTab';
+import { UpdatesTab } from './UpdatesTab';
 
 /**
  * Settings dialog (DESIGN §9): up to 1120×780, clamped to the window,
@@ -55,28 +60,40 @@ function SettingsRail({ pluginTabs }: { pluginTabs: SettingsTabs }) {
   return (
     <TabsList variant="sidebar" className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
       <Slot name="settings.rail.before" />
-      {SETTINGS_TABS.map(({ id, labelKey }) => {
-        const Icon = SETTINGS_TAB_ICONS[id];
-        return (
-          <TabsTrigger key={id} value={id} variant="sidebar">
-            <Icon aria-hidden className="size-4" />
-            {t(labelKey)}
-          </TabsTrigger>
-        );
-      })}
-      {pluginTabs.map((entry) => {
-        const Icon = pluginIcon(entry.tab.icon);
-        return (
-          <TabsTrigger
-            key={`plugin:${entry.key}`}
-            value={`plugin:${entry.key}`}
-            variant="sidebar"
+      {SETTINGS_TAB_GROUPS.map((group) => (
+        <Fragment key={group.id}>
+          <div
+            role="presentation"
+            className="px-2.5 pb-0.5 pt-3 text-[10px] font-semibold uppercase tracking-wide text-foreground-subtle"
           >
-            <Icon aria-hidden className="size-4" />
-            {pluginLabel(entry.plugin, entry.tab.titleKey, entry.tab.title)}
-          </TabsTrigger>
-        );
-      })}
+            {t(group.labelKey)}
+          </div>
+          {group.tabs.map(({ id, labelKey }) => {
+            const Icon = SETTINGS_TAB_ICONS[id];
+            return (
+              <TabsTrigger key={id} value={id} variant="sidebar">
+                <Icon aria-hidden className="size-4" />
+                {t(labelKey)}
+              </TabsTrigger>
+            );
+          })}
+          {group.id === 'extensions'
+            ? pluginTabs.map((entry) => {
+                const Icon = pluginIcon(entry.tab.icon);
+                return (
+                  <TabsTrigger
+                    key={`plugin:${entry.key}`}
+                    value={`plugin:${entry.key}`}
+                    variant="sidebar"
+                  >
+                    <Icon aria-hidden className="size-4" />
+                    {pluginLabel(entry.plugin, entry.tab.titleKey, entry.tab.title)}
+                  </TabsTrigger>
+                );
+              })
+            : null}
+        </Fragment>
+      ))}
       <Slot name="settings.rail.after" />
     </TabsList>
   );
@@ -175,9 +192,6 @@ export function SettingsDialog() {
                   <TabsContent value="themes">
                     <ThemesTab />
                   </TabsContent>
-                  <TabsContent value="design">
-                    <DesignTab />
-                  </TabsContent>
                   <TabsContent value="terminal">
                     <TerminalTab />
                   </TabsContent>
@@ -196,14 +210,20 @@ export function SettingsDialog() {
                   <TabsContent value="tools">
                     <ToolsTab />
                   </TabsContent>
-                  <TabsContent value="plugins">
-                    <PluginsTab />
-                  </TabsContent>
                   <TabsContent value="agents">
                     <AgentsTab />
                   </TabsContent>
+                  <TabsContent value="plugins">
+                    <PluginsTab />
+                  </TabsContent>
+                  <TabsContent value="design">
+                    <DesignTab />
+                  </TabsContent>
                   <TabsContent value="data">
                     <DataTab />
+                  </TabsContent>
+                  <TabsContent value="updates">
+                    <UpdatesTab />
                   </TabsContent>
                   <TabsContent value="experimental">
                     <ExperimentalTab />

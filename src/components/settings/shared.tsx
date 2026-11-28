@@ -116,6 +116,15 @@ export function SettingRow({
   );
 }
 
+/** Non-interactive heading for a related set of sections inside a settings page. */
+export function SettingsGroupLabel({ children }: { children: ReactNode }) {
+  return (
+    <h3 className="px-0.5 pt-1 text-[10px] font-semibold uppercase tracking-wide text-foreground-subtle">
+      {children}
+    </h3>
+  );
+}
+
 /** Free-form block inside a SettingsSection (already separated by dividers). */
 export function SettingsBlock({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn('py-3', className)}>{children}</div>;

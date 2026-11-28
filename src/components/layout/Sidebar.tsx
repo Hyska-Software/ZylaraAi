@@ -487,7 +487,7 @@ export function Sidebar({ className, onClose }: SidebarProps) {
         </span>
       </button>
 
-      <div className="mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+      <div className="mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-2 pb-2">
         {conversationsLoading && conversations.length === 0 ? (
           <div className="flex flex-col gap-2 px-1 py-3" role="status" aria-label={t('shell.sidebar.loading')}>
             {[0, 1, 2, 3].map((index) => (

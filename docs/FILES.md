@@ -573,7 +573,7 @@ Atualizações (v1.12, `docs/INSTALLER.md` §9):
   `src/components/layout/UpdateChip.tsx` (pill da linha de chrome),
   `src/components/layout/UpdatePanel.tsx` (popover + ações compartilhadas),
   `src/components/layout/useUpdateCheck.ts` (start + 60 min + foco) e
-  `src/components/settings/UpdateSection.tsx` (Configurações → Sobre). Contratos
+  `src/components/settings/UpdateSection.tsx` (Configurações → Atualizações). Contratos
   em `types.ts`/`api.ts`.
 - **Preferências**: `updates.json` no app-data (`autoCheck`, `lastCheckAt`,
   `skippedVersion`, `notifiedVersion`, cache do último release). Não usa

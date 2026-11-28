@@ -1,8 +1,8 @@
 {
   "general": {
-    "appearance": {
-      "title": "Aparência",
-      "description": "Tema, idioma e tamanho do texto da interface."
+    "languageAndText": {
+      "title": "Idioma e texto",
+      "description": "Idioma da interface e tamanho do texto."
     },
     "theme": {
       "label": "Tema",
@@ -56,14 +56,9 @@
       "description": "Mostra a linha do tempo expandida com detalhes por chamada em vez da lista compacta de ações com rolagem no chat.",
       "aria": "Passos detalhados do agente"
     },
-    "context": {
-      "title": "Contexto",
-      "description": "Quando a conversa se aproxima da janela do modelo, mensagens antigas são resumidas e o trabalho recente é mantido integralmente."
-    },
-    "compactionThreshold": {
-      "label": "Limite da compactação automática",
-      "description": "Compacta quando o contexto atinge {{percent}}% da janela do modelo. Padrão: 85%. Valores fora de 50–90% são ajustados, e janelas pequenas mantêm ao menos 16 mil tokens livres para a resposta.",
-      "aria": "Limite da compactação automática"
+    "appBehavior": {
+      "title": "Comportamento do app",
+      "description": "Animações e comportamento em segundo plano ao fechar a janela."
     },
     "keepInTray": {
       "label": "Continuar em segundo plano na bandeja do sistema",
@@ -307,19 +302,26 @@
       }
     }
   },
+  "groups": {
+    "appearance": "Aparência e idioma",
+    "assistant": "Assistente e agentes",
+    "extensions": "Extensões",
+    "system": "Sistema e dados"
+  },
   "tabs": {
     "general": "Geral",
     "themes": "Temas",
-    "design": "Design",
     "terminal": "Terminal",
     "editor": "Editor",
     "providers": "Provedores",
-    "model": "Modelo padrão",
+    "model": "Modelo e contexto",
     "instructions": "Instruções",
     "tools": "Ferramentas",
-    "plugins": "Plugins",
     "agents": "Agentes",
+    "plugins": "Plugins",
+    "design": "Interface do plugin",
     "data": "Dados",
+    "updates": "Atualizações",
     "experimental": "Experimental",
     "about": "Sobre"
   },
@@ -327,6 +329,12 @@
     "title": "Interface pelos plugins",
     "description": "Escolha como cada layout aparece. As mudanças valem só para o layout selecionado.",
     "layout": { "chat": "Chat", "code": "Code", "agents": "Agentes" },
+    "modification": {
+      "slot": "Slot · {{name}}",
+      "component": "Componente · {{name}}",
+      "dock": "Painel · {{name}}",
+      "nav": "Navegação · {{name}}"
+    },
     "hostDefault": "Padrão do app",
     "disable": "Desativar UI de plugins",
     "enable": "Ativar UI de plugins",
@@ -746,6 +754,15 @@
       "aria": "Ativar seletor deslizante de nível de pensamento"
     },
     "missingModel": "O modelo salvo ({{model}}) não está no catálogo atual.",
+    "contextWindow": {
+      "title": "Contexto",
+      "description": "Quando a conversa se aproxima da janela do modelo, mensagens antigas são resumidas e o trabalho recente é mantido integralmente.",
+      "compactionThreshold": {
+        "label": "Limite da compactação automática",
+        "description": "Compacta quando o contexto atinge {{percent}}% da janela do modelo. Padrão: 85%. Valores fora de 50–90% são ajustados, e janelas pequenas mantêm ao menos 16 mil tokens livres para a resposta.",
+        "aria": "Limite da compactação automática"
+      }
+    },
     "tip": "Dica",
     "tipBody": "Você também pode trocar de modelo pelo seletor no topo da janela ou pelo composer, sem alterar o padrão das próximas conversas."
   },
@@ -761,6 +778,11 @@
     "footer": "As instruções personalizadas não substituem as regras internas de segurança, o formato de UI generativa nem a política de artefatos — elas apenas orientam tom e estilo das respostas."
   },
   "tools": {
+    "groups": {
+      "capabilities": "Capacidades do assistente",
+      "runtime": "Execução e cache",
+      "workbench": "Workbench de código"
+    },
     "agent": {
       "title": "Ferramentas do agente",
       "description": "O que o modelo pode fazer durante uma resposta.",
@@ -959,6 +981,10 @@
     }
   },
   "agents": {
+    "groups": {
+      "global": "Configuração global",
+      "access": "Acesso e segurança"
+    },
     "intro": "Modelo, instruções, workspace, permissões e capabilities são definidos individualmente em cada agente, no editor da persona. Esta aba reúne apenas as preferências globais do layout Agentes.",
     "queue": {
       "title": "Execução em segundo plano",
@@ -1154,11 +1180,6 @@
       "label": "Catálogo de modelos",
       "description": "Gerado em {{date}}",
       "value": "v{{version}} · {{count}} modelos"
-    },
-    "storage": {
-      "label": "Armazenamento",
-      "description": "Local-first: nada sai da sua máquina sem você enviar.",
-      "value": "SQLite + arquivos locais"
     },
     "links": {
       "title": "Links",

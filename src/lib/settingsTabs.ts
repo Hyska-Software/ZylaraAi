@@ -10,16 +10,17 @@
 export type BuiltinSettingsTabId =
   | 'general'
   | 'themes'
-  | 'design'
   | 'terminal'
   | 'editor'
   | 'providers'
   | 'model'
   | 'instructions'
   | 'tools'
-  | 'plugins'
   | 'agents'
+  | 'plugins'
+  | 'design'
   | 'data'
+  | 'updates'
   | 'experimental'
   | 'about';
 
@@ -31,22 +32,60 @@ export interface SettingsTabDefinition {
   labelKey: string;
 }
 
-export const SETTINGS_TABS = [
-  { id: 'general', labelKey: 'tabs.general' },
-  { id: 'themes', labelKey: 'tabs.themes' },
-  { id: 'design', labelKey: 'tabs.design' },
-  { id: 'terminal', labelKey: 'tabs.terminal' },
-  { id: 'editor', labelKey: 'tabs.editor' },
-  { id: 'providers', labelKey: 'tabs.providers' },
-  { id: 'model', labelKey: 'tabs.model' },
-  { id: 'instructions', labelKey: 'tabs.instructions' },
-  { id: 'tools', labelKey: 'tabs.tools' },
-  { id: 'plugins', labelKey: 'tabs.plugins' },
-  { id: 'agents', labelKey: 'tabs.agents' },
-  { id: 'data', labelKey: 'tabs.data' },
-  { id: 'experimental', labelKey: 'tabs.experimental' },
-  { id: 'about', labelKey: 'tabs.about' },
-] as const satisfies readonly SettingsTabDefinition[];
+export type SettingsTabGroupId = 'appearance' | 'assistant' | 'extensions' | 'system';
+
+export interface SettingsTabGroupDefinition {
+  id: SettingsTabGroupId;
+  labelKey: `groups.${SettingsTabGroupId}`;
+  tabs: readonly SettingsTabDefinition[];
+}
+
+/** Rail sections. Plugin-contributed tabs are appended to "extensions". */
+export const SETTINGS_TAB_GROUPS = [
+  {
+    id: 'appearance',
+    labelKey: 'groups.appearance',
+    tabs: [
+      { id: 'general', labelKey: 'tabs.general' },
+      { id: 'themes', labelKey: 'tabs.themes' },
+      { id: 'terminal', labelKey: 'tabs.terminal' },
+      { id: 'editor', labelKey: 'tabs.editor' },
+    ],
+  },
+  {
+    id: 'assistant',
+    labelKey: 'groups.assistant',
+    tabs: [
+      { id: 'providers', labelKey: 'tabs.providers' },
+      { id: 'model', labelKey: 'tabs.model' },
+      { id: 'instructions', labelKey: 'tabs.instructions' },
+      { id: 'tools', labelKey: 'tabs.tools' },
+      { id: 'agents', labelKey: 'tabs.agents' },
+    ],
+  },
+  {
+    id: 'extensions',
+    labelKey: 'groups.extensions',
+    tabs: [
+      { id: 'plugins', labelKey: 'tabs.plugins' },
+      { id: 'design', labelKey: 'tabs.design' },
+    ],
+  },
+  {
+    id: 'system',
+    labelKey: 'groups.system',
+    tabs: [
+      { id: 'data', labelKey: 'tabs.data' },
+      { id: 'updates', labelKey: 'tabs.updates' },
+      { id: 'experimental', labelKey: 'tabs.experimental' },
+      { id: 'about', labelKey: 'tabs.about' },
+    ],
+  },
+] as const satisfies readonly SettingsTabGroupDefinition[];
+
+/** Flat tab list, in rail order, shared with the command palette. */
+export const SETTINGS_TABS: readonly SettingsTabDefinition[] =
+  SETTINGS_TAB_GROUPS.flatMap((group) => [...group.tabs]);
 
 export const DEFAULT_SETTINGS_TAB: SettingsTabId = 'general';
 

@@ -178,6 +178,17 @@ describe('ThemesTab', () => {
     );
   });
 
+  it('is the single place where the interface theme mode is changed', async () => {
+    const user = userEvent.setup();
+    render(<ThemesTab />);
+
+    expect(screen.getByRole('radiogroup', { name: 'Modo do tema' })).not.toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Escuro' }));
+
+    expect(mocks.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ theme: 'dark' }));
+    expect(useUiStore.getState().theme).toBe('dark');
+  });
+
   it('disables border radius and persists the preference', async () => {
     const user = userEvent.setup();
     render(<ThemesTab />);

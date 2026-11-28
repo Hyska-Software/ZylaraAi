@@ -4,6 +4,7 @@
  * same icon per tab (ids/labels live in `lib/settingsTabs`).
  */
 import {
+  ArrowUpCircle,
   Bot,
   Database,
   FileCode2,
@@ -37,6 +38,7 @@ export const SETTINGS_TAB_ICONS: SettingsTabIconMap = {
   plugins: Plug,
   agents: Bot,
   data: Database,
+  updates: ArrowUpCircle,
   experimental: FlaskConical,
   about: Info,
 };

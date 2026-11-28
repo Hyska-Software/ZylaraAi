@@ -86,17 +86,19 @@
     "light": "claro"
   },
   "settingsTabDescriptions": {
-    "general": "Tema, idioma e tamanho do texto",
+    "general": "Idioma, tamanho do texto e comportamento do chat",
     "themes": "Temas instalados e pacotes",
     "terminal": "Fonte e tamanho do terminal",
     "editor": "Fonte, tema e números de linha do visualizador",
     "providers": "Chaves de API e status dos provedores",
-    "model": "Modelo e modo de pensamento padrão",
+    "model": "Modelo padrão, pensamento e janela de contexto",
     "instructions": "Instruções do sistema",
-    "tools": "Busca web, criação de arquivos, execução e passos",
+    "tools": "Ferramentas do agente, execução, sandbox e workbench",
     "plugins": "Instale, descubra e configure plugins de terceiros",
+    "design": "Presets e variantes de componentes por layout",
     "agents": "Concorrência, orçamento, notificações e computer use",
     "data": "Pasta de dados, exportação e limpeza",
+    "updates": "Versão, novidades e instalação",
     "experimental": "Ative recursos experimentais",
     "about": "Versão e informações do aplicativo"
   },

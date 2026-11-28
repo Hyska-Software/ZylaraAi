@@ -14,7 +14,12 @@ import { useAppStore, useUiStore } from '@/lib/store';
 import { cn, copyText } from '@/lib/utils';
 import { Badge, Button, IconButton, Input, NativeSelect, Slider, Spinner, Switch } from '@/components/ui';
 import { countSkillsByOrigin, localizedSkillMeta, skillSourceMeta } from '@/components/skills/sources';
-import { SettingRow, SettingsBlock, SettingsSection } from './shared';
+import {
+  SettingRow,
+  SettingsBlock,
+  SettingsGroupLabel,
+  SettingsSection,
+} from './shared';
 
 const TIMEOUT_MIN = 10;
 const TIMEOUT_MAX = 600;
@@ -138,6 +143,7 @@ export function ToolsTab() {
 
   return (
     <div className="flex flex-col gap-6">
+      <SettingsGroupLabel>{t('tools.groups.capabilities')}</SettingsGroupLabel>
       <SettingsSection title={t('tools.agent.title')} description={t('tools.agent.description')}>
         <SettingRow
           label={t('tools.agent.webSearch.label')}
@@ -195,6 +201,7 @@ export function ToolsTab() {
         </SettingRow>
       </SettingsSection>
 
+      <SettingsGroupLabel>{t('tools.groups.runtime')}</SettingsGroupLabel>
       <SettingsSection title={t('tools.cache.title')} description={t('tools.cache.description')}>
         <SettingRow
           label={t('tools.cache.indicator.label')}
@@ -477,6 +484,7 @@ export function ToolsTab() {
         ) : null}
       </SettingsSection>
 
+      <SettingsGroupLabel>{t('tools.groups.workbench')}</SettingsGroupLabel>
       <SettingsSection
         title={t('tools.codeSessions.title')}
         description={t('tools.codeSessions.description')}

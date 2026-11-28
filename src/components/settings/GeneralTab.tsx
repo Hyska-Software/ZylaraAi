@@ -1,12 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
 import { SUPPORTED_LANGUAGES, type AppLocale } from '@/lib/i18n/languages';
-import type { ThemeMode } from '@/lib/types';
-import {
-  COMPACT_THRESHOLD_DEFAULT_PERCENT,
-  COMPACT_THRESHOLD_MAX_PERCENT,
-  COMPACT_THRESHOLD_MIN_PERCENT,
-} from '@/lib/compactionSettings';
 import {
   FONT_SCALE_MAX_PERCENT,
   FONT_SCALE_MIN_PERCENT,
@@ -24,51 +18,22 @@ export function GeneralTab() {
   const common = useTranslation('common');
   const settings = useAppStore((state) => state.settings);
   const saveSettings = useAppStore((state) => state.saveSettings);
-  const theme = useUiStore((state) => state.theme);
-  const setTheme = useUiStore((state) => state.setTheme);
   const enabledLayouts = useUiStore((state) => state.enabledLayouts);
   const setLayoutEnabled = useUiStore((state) => state.setLayoutEnabled);
   const enabledCount = LAYOUT_MODES.filter((mode) => enabledLayouts[mode.value]).length;
   const fontScalePercent = scaleToPercent(settings.fontScale);
-  const compactThresholdPercent = Math.min(
-    COMPACT_THRESHOLD_MAX_PERCENT,
-    Math.max(
-      COMPACT_THRESHOLD_MIN_PERCENT,
-      settings.compactThresholdPercent ?? COMPACT_THRESHOLD_DEFAULT_PERCENT,
-    ),
-  );
 
-  const themeOptions = [
-    { value: 'light', label: t('general.theme.light') },
-    { value: 'dark', label: t('general.theme.dark') },
-    { value: 'system', label: t('general.theme.system') },
-  ];
   const sendOptions = [
     { value: 'enter', label: 'Enter' },
     { value: 'ctrl+enter', label: 'Ctrl+Enter' },
   ];
 
-  const handleTheme = (value: string) => {
-    const next = value as ThemeMode;
-    setTheme(next);
-    void saveSettings({ theme: next });
-  };
-
   return (
     <div className="flex flex-col gap-6">
       <SettingsSection
-        title={t('general.appearance.title')}
-        description={t('general.appearance.description')}
+        title={t('general.languageAndText.title')}
+        description={t('general.languageAndText.description')}
       >
-        <SettingRow label={t('general.theme.label')} description={t('general.theme.description')}>
-          <SegmentedControl
-            options={themeOptions}
-            value={theme}
-            onChange={handleTheme}
-            ariaLabel={t('general.theme.aria')}
-          />
-        </SettingRow>
-
         <SettingRow
           label={t('general.language.label')}
           description={t('general.language.description')}
@@ -147,17 +112,6 @@ export function GeneralTab() {
         </SettingRow>
 
         <SettingRow
-          label={t('general.reduceMotion.label')}
-          description={t('general.reduceMotion.description')}
-        >
-          <Switch
-            checked={settings.reduceMotion}
-            onCheckedChange={(checked) => void saveSettings({ reduceMotion: checked })}
-            aria-label={t('general.reduceMotion.aria')}
-          />
-        </SettingRow>
-
-        <SettingRow
           label={t('general.showTokenUsage.label')}
           description={t('general.showTokenUsage.description')}
         >
@@ -194,6 +148,23 @@ export function GeneralTab() {
           />
         </SettingRow>
 
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('general.appBehavior.title')}
+        description={t('general.appBehavior.description')}
+      >
+        <SettingRow
+          label={t('general.reduceMotion.label')}
+          description={t('general.reduceMotion.description')}
+        >
+          <Switch
+            checked={settings.reduceMotion}
+            onCheckedChange={(checked) => void saveSettings({ reduceMotion: checked })}
+            aria-label={t('general.reduceMotion.aria')}
+          />
+        </SettingRow>
+
         <SettingRow
           label={t('general.keepInTray.label')}
           description={t('general.keepInTray.description')}
@@ -202,31 +173,6 @@ export function GeneralTab() {
             checked={settings.closeToTray !== false}
             onCheckedChange={(checked) => void saveSettings({ closeToTray: checked })}
             aria-label={t('general.keepInTray.aria')}
-          />
-        </SettingRow>
-      </SettingsSection>
-
-      <SettingsSection
-        title={t('general.context.title')}
-        description={t('general.context.description')}
-      >
-        <SettingRow
-          vertical
-          label={t('general.compactionThreshold.label')}
-          description={t('general.compactionThreshold.description', {
-            percent: compactThresholdPercent,
-          })}
-        >
-          <Slider
-            min={COMPACT_THRESHOLD_MIN_PERCENT}
-            max={COMPACT_THRESHOLD_MAX_PERCENT}
-            step={1}
-            value={compactThresholdPercent}
-            valueLabel={`${compactThresholdPercent}%`}
-            onValueChange={(value) =>
-              void saveSettings({ compactThresholdPercent: Math.round(value) })
-            }
-            aria-label={t('general.compactionThreshold.aria')}
           />
         </SettingRow>
       </SettingsSection>

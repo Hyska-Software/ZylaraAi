@@ -86,17 +86,19 @@
     "light": "light"
   },
   "settingsTabDescriptions": {
-    "general": "Theme, language and text size",
+    "general": "Language, text size and chat behavior",
     "themes": "Installed themes and packages",
     "terminal": "Terminal font and size",
     "editor": "File viewer font, theme and line numbers",
     "providers": "API keys and provider status",
-    "model": "Default model and thinking mode",
+    "model": "Default model, thinking and context window",
     "instructions": "System instructions",
-    "tools": "Web search, file creation, execution and steps",
+    "tools": "Agent tools, execution, sandbox and code workbench",
     "plugins": "Install, discover and configure third-party plugins",
+    "design": "Plugin presets and component variants per layout",
     "agents": "Concurrency, budget, notifications and computer use",
     "data": "Data folder, export and cleanup",
+    "updates": "Version, release notes and installation",
     "experimental": "Opt in to experimental features",
     "about": "Version and app information"
   },

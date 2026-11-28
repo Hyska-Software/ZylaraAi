@@ -584,6 +584,15 @@ describe('CommandPalette — comandos contextuais e deep-links', () => {
     expect(useUiStore.getState().settingsTab).toBe('data');
   });
 
+  it('opens Settings on the Updates tab with its own description', async () => {
+    renderPalette();
+    typeQuery('configurações atualizações');
+    fireEvent.click(await screen.findByRole('option', { name: /Configurações › Atualizações/ }));
+
+    await waitFor(() => expect(useUiStore.getState().settingsTab).toBe('updates'));
+    expect(useUiStore.getState().settingsOpen).toBe(true);
+  });
+
   it('toggles a composer tool and reports the new state', async () => {
     renderPalette();
     typeQuery('busca web');

@@ -217,7 +217,7 @@ envio. Regras:
   mudou”; o hit volta a subir nos turnos seguintes.
 - O transcript marca o ponto da troca com um divisor “Modelo alterado para …”;
   o rodapé de cada resposta continua mostrando o nome do modelo que a gerou.
-- Configurações › Modelo padrão nunca altera uma sessão já iniciada — ela edita
+- Configurações › Modelo e contexto nunca altera uma sessão já iniciada — ela edita
   apenas o padrão das próximas conversas.
 
 ## Cache de prompt

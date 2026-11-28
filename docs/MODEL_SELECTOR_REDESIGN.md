@@ -28,7 +28,7 @@ fluxo de uso atual**:
 
 Decisões confirmadas com o usuário:
 
-- **Escopo:** pill + dialog completo. Configurações › Modelo padrão fica como está.
+- **Escopo:** pill + dialog completo. Configurações › Modelo e contexto fica como está.
 - **Provedores:** o dropdown do pill passa a alternar Go/Zen (passo opcional;
   o fluxo principal continua igual).
 - **Detalhes no pill:** bolha flutuante ao lado do popover, como uma tooltip —
@@ -407,7 +407,7 @@ Superfícies:
 - `ModelPickerDialog`: estado compacto "Modelo bloqueado nesta conversa" com o
   modelo em uso, sem lista/CTA.
 - Command palette: "Trocar modelo" vira ação explicativa quando bloqueado.
-- Configurações › Modelo padrão: altera apenas os padrões (novas conversas),
+- Configurações › Modelo e contexto: altera apenas os padrões (novas conversas),
   nunca a conversa em andamento.
 
 ### 12.1 Atualização: troca no meio da conversa no layout Code (2026-10-30)

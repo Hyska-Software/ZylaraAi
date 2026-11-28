@@ -1,8 +1,8 @@
 {
   "general": {
-    "appearance": {
-      "title": "Appearance",
-      "description": "Theme, language and interface text size."
+    "languageAndText": {
+      "title": "Language and text",
+      "description": "Interface language and text size."
     },
     "theme": {
       "label": "Theme",
@@ -56,14 +56,9 @@
       "description": "Shows the expanded step timeline with per-call details instead of the compact scrollable action list in chat.",
       "aria": "Detailed agent steps"
     },
-    "context": {
-      "title": "Context",
-      "description": "When the conversation approaches the model window, older messages are summarized and recent work is kept verbatim."
-    },
-    "compactionThreshold": {
-      "label": "Auto-compaction threshold",
-      "description": "Compacts when the context reaches {{percent}}% of the model window. Default: 85%. Values outside 50–90% are clamped, and small windows keep at least 16k tokens free for the reply.",
-      "aria": "Auto-compaction threshold"
+    "appBehavior": {
+      "title": "App behavior",
+      "description": "Motion and background behavior when the window is closed."
     },
     "keepInTray": {
       "label": "Keep running in the system tray",
@@ -307,19 +302,26 @@
       }
     }
   },
+  "groups": {
+    "appearance": "Appearance and language",
+    "assistant": "Assistant and agents",
+    "extensions": "Extensions",
+    "system": "System and data"
+  },
   "tabs": {
     "general": "General",
     "themes": "Themes",
-    "design": "Design",
     "terminal": "Terminal",
     "editor": "Editor",
     "providers": "Providers",
-    "model": "Default model",
+    "model": "Model and context",
     "instructions": "Instructions",
     "tools": "Tools",
-    "plugins": "Plugins",
     "agents": "Agents",
+    "plugins": "Plugins",
+    "design": "Plugin UI",
     "data": "Data",
+    "updates": "Updates",
     "experimental": "Experimental",
     "about": "About"
   },
@@ -327,6 +329,12 @@
     "title": "Interface by plugins",
     "description": "Choose what each layout looks like. Changes apply only to the selected layout.",
     "layout": { "chat": "Chat", "code": "Code", "agents": "Agents" },
+    "modification": {
+      "slot": "Slot · {{name}}",
+      "component": "Component · {{name}}",
+      "dock": "Dock · {{name}}",
+      "nav": "Navigation · {{name}}"
+    },
     "hostDefault": "Host default",
     "disable": "Disable plugin UI",
     "enable": "Enable plugin UI",
@@ -746,6 +754,15 @@
       "aria": "Enable sliding thinking level selector"
     },
     "missingModel": "The saved model ({{model}}) is not in the current catalog.",
+    "contextWindow": {
+      "title": "Context",
+      "description": "When the conversation approaches the model window, older messages are summarized and recent work is kept verbatim.",
+      "compactionThreshold": {
+        "label": "Auto-compaction threshold",
+        "description": "Compacts when the context reaches {{percent}}% of the model window. Default: 85%. Values outside 50–90% are clamped, and small windows keep at least 16k tokens free for the reply.",
+        "aria": "Auto-compaction threshold"
+      }
+    },
     "tip": "Tip",
     "tipBody": "You can also switch models from the selector at the top of the window or from the composer, without changing the default for upcoming conversations."
   },
@@ -761,6 +778,11 @@
     "footer": "Custom instructions do not replace the internal safety rules, the generative UI format or the artifact policy — they only guide the tone and style of responses."
   },
   "tools": {
+    "groups": {
+      "capabilities": "Assistant capabilities",
+      "runtime": "Execution and cache",
+      "workbench": "Code workbench"
+    },
     "agent": {
       "title": "Agent tools",
       "description": "What the model can do during a response.",
@@ -958,6 +980,10 @@
     }
   },
   "agents": {
+    "groups": {
+      "global": "Global settings",
+      "access": "Access and security"
+    },
     "intro": "Model, instructions, workspace, permissions and capabilities are defined per agent in the persona editor. This tab only gathers the global preferences of the Agents layout.",
     "queue": {
       "title": "Background execution",
@@ -1153,11 +1179,6 @@
       "label": "Model catalog",
       "description": "Generated on {{date}}",
       "value": "v{{version}} · {{count}} models"
-    },
-    "storage": {
-      "label": "Storage",
-      "description": "Local-first: nothing leaves your machine unless you send it.",
-      "value": "SQLite + local files"
     },
     "links": {
       "title": "Links",

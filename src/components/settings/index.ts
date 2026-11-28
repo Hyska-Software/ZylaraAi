@@ -9,4 +9,5 @@ export { InstructionsTab } from './InstructionsTab';
 export { ToolsTab } from './ToolsTab';
 export { DataTab } from './DataTab';
 export { ExperimentalTab } from './ExperimentalTab';
+export { UpdatesTab } from './UpdatesTab';
 export { AboutTab } from './AboutTab';

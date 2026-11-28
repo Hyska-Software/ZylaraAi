@@ -457,7 +457,7 @@ release, o estado é “tudo atualizado” (sem toast de erro).
 - Ao abrir o app (a primeira checagem da sessão roda sempre) e depois a cada
   60 minutos enquanto ele fica aberto; voltar o foco na janela aproveita a
   mesma janela de 60 minutos.
-- Manual em **Configurações → Sobre → Atualizações → Verificar agora**.
+- Manual em **Configurações → Atualizações → Verificar agora**.
 - O aviso aparece uma vez por versão (toast) e permanece como chip na title bar
   até instalar ou **Ignorar esta versão**. Uma versão mais nova supera o
   “ignorar”.
@@ -474,7 +474,7 @@ release, o estado é “tudo atualizado” (sem toast de erro).
 - **Popover** (`UpdatePanel.tsx`): notas, plataforma/tamanho/SHA-256, download
   com progresso em bytes e velocidade, verificação, “Instalar agora”,
   “Abrir pasta”, cancelar e “Agora não”/“Ignorar esta versão”.
-- **Configurações → Sobre → Atualizações** (`UpdateSection.tsx`): versão atual,
+- **Configurações → Atualizações** (`UpdateSection.tsx`): versão atual,
   switch de checagem automática, status, verificação manual, ações e link para
   a release. As duas superfícies compartilham o mesmo estado
   (`src/lib/store/updateStore.ts`) e as mesmas ações.

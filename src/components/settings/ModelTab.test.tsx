@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ChatMessage, Conversation, Settings } from '@/lib/types';
 
@@ -185,5 +185,26 @@ describe('ModelTab — started conversation', () => {
         name: 'Ativar seletor deslizante de nível de pensamento',
       }),
     ).toBeNull();
+  });
+});
+
+describe('ModelTab — contexto', () => {
+  it('mostra 85% por padrão e salva a nova porcentagem', async () => {
+    render(<ModelTab />);
+
+    expect(screen.getByText('Contexto')).toBeTruthy();
+    const slider = screen.getByRole('slider', {
+      name: 'Limite da compactação automática',
+    }) as HTMLInputElement;
+    expect(slider.value).toBe('85');
+    expect(screen.getByText('85%')).toBeTruthy();
+
+    fireEvent.change(slider, { target: { value: '70' } });
+
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ compactThresholdPercent: 70 }),
+      );
+    });
   });
 });

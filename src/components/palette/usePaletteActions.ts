@@ -94,12 +94,16 @@ function settingsTabDescription(id: SettingsTabId): string {
       return t('palette:settingsTabDescriptions.instructions');
     case 'tools':
       return t('palette:settingsTabDescriptions.tools');
+    case 'design':
+      return t('palette:settingsTabDescriptions.design');
     case 'plugins':
       return t('palette:settingsTabDescriptions.plugins');
     case 'agents':
       return t('palette:settingsTabDescriptions.agents');
     case 'data':
       return t('palette:settingsTabDescriptions.data');
+    case 'updates':
+      return t('palette:settingsTabDescriptions.updates');
     case 'experimental':
       return t('palette:settingsTabDescriptions.experimental');
     case 'about':
