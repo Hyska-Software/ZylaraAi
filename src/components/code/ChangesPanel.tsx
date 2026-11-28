@@ -1052,7 +1052,7 @@ export function ChangesPanel({
                       return (
                         <li
                           key={`${groupId}-${row.path}`}
-                          className="group flex h-7 items-center gap-1 pr-1 hover:bg-surface-hover"
+                          className="group relative flex h-7 items-center gap-1 pr-1 hover:bg-surface-hover"
                         >
                           <button
                             type="button"
@@ -1094,34 +1094,36 @@ export function ChangesPanel({
                           </button>
 
                           {filterReadOnly ? null : (
-                            <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none">
-                              {groupId === 'staged' ? (
+                            <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex w-28 items-center justify-end bg-linear-to-l from-surface to-transparent pr-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-hover:from-surface-hover focus-within:opacity-100 group-focus-within:opacity-100 group-focus-within:from-surface-hover motion-reduce:transition-none">
+                              <div className="pointer-events-auto flex items-center gap-0.5">
+                                {groupId === 'staged' ? (
+                                  <IconButton
+                                    label={t('code:changes.unstageFile', { path: row.path })}
+                                    size="sm"
+                                    disabled={busyPath === row.path || bulkBusy !== null}
+                                    onClick={() => void mutate(row, 'unstage')}
+                                  >
+                                    <Minus aria-hidden className="size-3.5" strokeWidth={2} />
+                                  </IconButton>
+                                ) : (
+                                  <IconButton
+                                    label={t('code:changes.stageFile', { path: row.path })}
+                                    size="sm"
+                                    disabled={busyPath === row.path || bulkBusy !== null || !isRepo}
+                                    onClick={() => void mutate(row, 'stage')}
+                                  >
+                                    <Plus aria-hidden className="size-3.5" strokeWidth={2} />
+                                  </IconButton>
+                                )}
                                 <IconButton
-                                  label={t('code:changes.unstageFile', { path: row.path })}
+                                  label={t('code:changes.revertFile', { path: row.path })}
                                   size="sm"
                                   disabled={busyPath === row.path || bulkBusy !== null}
-                                  onClick={() => void mutate(row, 'unstage')}
+                                  onClick={() => setConfirmRow(row)}
                                 >
-                                  <Minus aria-hidden className="size-3.5" strokeWidth={2} />
+                                  <Undo2 aria-hidden className="size-3.5" strokeWidth={1.75} />
                                 </IconButton>
-                              ) : (
-                                <IconButton
-                                  label={t('code:changes.stageFile', { path: row.path })}
-                                  size="sm"
-                                  disabled={busyPath === row.path || bulkBusy !== null || !isRepo}
-                                  onClick={() => void mutate(row, 'stage')}
-                                >
-                                  <Plus aria-hidden className="size-3.5" strokeWidth={2} />
-                                </IconButton>
-                              )}
-                              <IconButton
-                                label={t('code:changes.revertFile', { path: row.path })}
-                                size="sm"
-                                disabled={busyPath === row.path || bulkBusy !== null}
-                                onClick={() => setConfirmRow(row)}
-                              >
-                                <Undo2 aria-hidden className="size-3.5" strokeWidth={1.75} />
-                              </IconButton>
+                              </div>
                             </div>
                           )}
                         </li>

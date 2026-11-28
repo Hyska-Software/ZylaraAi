@@ -412,6 +412,25 @@ describe('ChangesPanel', () => {
     await waitFor(() => expect(mocks.gitUnstage).toHaveBeenCalledWith('ws-1', ['src/a.ts']));
   });
 
+  it('overlays per-file git actions above the row content', () => {
+    render(<ChangesPanel workspaceId="ws-1" gitStatus={status()} sessionChanges={sessionChanges} />);
+
+    const stage = screen.getByRole('button', { name: 'Preparar novo.ts' });
+    const actions = stage.parentElement?.parentElement;
+    const row = rowButton('novo.ts').parentElement;
+
+    expect(row?.className).toContain('relative');
+    expect(actions?.className).toContain('absolute');
+    expect(actions?.className).toContain('bg-linear-to-l');
+    expect(actions?.className).toContain('pointer-events-none');
+    expect(actions?.className).toContain('group-hover:opacity-100');
+    expect(actions?.className).toContain('focus-within:opacity-100');
+    // The buttons float above the content instead of taking flex width from it.
+    expect(stage.parentElement?.className).toContain('pointer-events-auto');
+    expect(rowButton('novo.ts').contains(stage)).toBe(false);
+    expect(rowButton('novo.ts').textContent).toContain('novo.ts');
+  });
+
   it('prepares everything at once and reports the count', async () => {
     const onRefresh = vi.fn();
     render(
