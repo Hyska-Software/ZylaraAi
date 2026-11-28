@@ -666,8 +666,9 @@ describe('CodeSidebar — Workspaces reais', () => {
     renderSidebar();
     const toggle = await screen.findByRole('button', { name: 'Mostrar subagentes' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(toggle.className).toContain('left-0');
-    expect(toggle.className).not.toContain('-left-2');
+    expect(toggle.parentElement?.firstElementChild).toBe(toggle);
+    expect(toggle.className).toContain('shrink-0');
+    expect(toggle.className).not.toContain('absolute');
     expect(within(toggle.parentElement as HTMLElement).getByTitle('Subagentes · 4').textContent).toBe(
       '4',
     );

@@ -205,7 +205,7 @@ function SessionRow({
           aria-controls={nestedId}
           onClick={() => setSubagentsExpanded((value) => !value)}
           className={cn(
-            'absolute left-0 top-1/2 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded-md text-foreground-subtle',
+            'relative flex size-5 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
             'transition-colors hover:bg-surface-hover hover:text-foreground',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
           )}
@@ -215,15 +215,15 @@ function SessionRow({
           ) : (
             <ChevronRight className="size-3.5" />
           )}
+          {liveSubagentCount > 0 ? (
+            <span
+              title={t('common:shell.sidebar.subagentsTitle', { count: liveSubagentCount })}
+              className="absolute -right-1 -top-1 rounded-full bg-accent-soft px-1 text-[9px] font-medium leading-4 text-accent"
+            >
+              {liveSubagentCount}
+            </span>
+          ) : null}
         </button>
-        {liveSubagentCount > 0 ? (
-          <span
-            title={t('common:shell.sidebar.subagentsTitle', { count: liveSubagentCount })}
-            className="shrink-0 rounded-full bg-accent-soft px-1 text-[9px] font-medium leading-4 text-accent"
-          >
-            {liveSubagentCount}
-          </span>
-        ) : null}
         <button
           type="button"
           {...sortable.itemProps(conversation.id)}
@@ -236,7 +236,7 @@ function SessionRow({
           }
           title={conversation.title}
           className={cn(
-            'flex min-h-[52px] w-full min-w-0 flex-col gap-1 rounded-lg py-1.5 pl-6 pr-2 text-left',
+            'flex min-h-[52px] w-full min-w-0 flex-col gap-1 rounded-lg px-2 py-1.5 pr-2 text-left',
             'transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             !sortable.disabled && 'cursor-grab active:cursor-grabbing',
             active
@@ -587,7 +587,7 @@ function WorkspaceRow({
       </div>
 
       {expanded && canExpand ? (
-        <div className="mb-1 ml-4 mt-0.5">
+        <div className="mb-1 ml-4 mt-0.5 pl-1.5">
           <SortableList
             ids={visibleSessions.map((conversation) => conversation.id)}
             label={t('code:sidebar.workspace.sessionsAria', { name: workspace.name })}

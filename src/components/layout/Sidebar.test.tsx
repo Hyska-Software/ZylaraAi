@@ -557,8 +557,9 @@ describe('Sidebar — subagentes da conversa', () => {
 
     const expand = screen.getByRole('button', { name: 'Mostrar subagentes' });
     expect(expand.getAttribute('aria-expanded')).toBe('false');
-    expect(expand.className).toContain('left-0');
-    expect(expand.className).not.toContain('-left-2');
+    expect(expand.parentElement?.firstElementChild).toBe(expand);
+    expect(expand.className).toContain('shrink-0');
+    expect(expand.className).not.toContain('absolute');
     fireEvent.click(expand);
     expect(screen.getByRole('button', { name: 'Ocultar subagentes' }).getAttribute('aria-expanded')).toBe(
       'true',
