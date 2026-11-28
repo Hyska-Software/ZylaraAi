@@ -13,7 +13,13 @@ export interface GlobalActionsProps {
 export function GlobalActions({ className }: GlobalActionsProps) {
   return (
     <div
-      className={cn('no-drag flex min-w-0 shrink items-center justify-end gap-2', className)}
+      /* `empty:hidden`: without plugin title-bar actions the wrapper must leave
+         the row entirely — an empty flex child would still add the row's `gap`
+         after the layout's own controls. */
+      className={cn(
+        'no-drag flex min-w-0 shrink items-center justify-end gap-2 empty:hidden',
+        className,
+      )}
       data-chrome-actions
     >
       <PluginSlot slot="titlebar.actions" className="max-w-[28vw] justify-end" compact />

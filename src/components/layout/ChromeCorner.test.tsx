@@ -28,9 +28,11 @@ vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => windowMock })
 import {
   ChromeCorner,
   ChromeCornerProvider,
+  CHROME_CORNER_PX,
   CHROME_CORNER_RESERVE,
   WindowControls,
   useChromeCornerReserve,
+  useChromeCornerReservePx,
 } from './ChromeCorner';
 import {
   closeWindow,
@@ -42,6 +44,10 @@ import {
 
 function ReserveProbe({ role }: { role: 'center' | 'dock' }) {
   return <span data-testid={`reserve-${role}`}>{useChromeCornerReserve(role)}</span>;
+}
+
+function ReservePxProbe({ role }: { role: 'center' | 'dock' }) {
+  return <span data-testid={`reserve-px-${role}`}>{useChromeCornerReservePx(role)}</span>;
 }
 
 /** Row that spreads the drag props, mirroring the real chrome rows. */
@@ -140,16 +146,34 @@ describe('ChromeCorner', () => {
     expect(await screen.findByRole('button', { name: 'Restaurar' })).toBeTruthy();
   });
 
+  it('mantém o cluster compacto e casado com a reserva do canto', () => {
+    render(<WindowControls />);
+
+    const controls = screen.getAllByRole('button');
+    expect(controls).toHaveLength(3);
+    // Dense caption cluster: 32px targets, no gaps (the header actions right
+    // before the corner keep their distance instead of a dead band).
+    for (const control of controls) expect(control.className).toContain('w-8');
+    // 3 × 32px + 4px of corner padding: the class and the px value cannot drift.
+    expect(CHROME_CORNER_PX).toBe(100);
+    expect(CHROME_CORNER_RESERVE).toBe(`pr-[${CHROME_CORNER_PX}px]`);
+  });
+
   it('reserva a pegada do canto apenas na superfície mais à direita', () => {
     const { rerender } = render(
       <ChromeCornerProvider docked={false}>
         <ReserveProbe role="center" />
         <ReserveProbe role="dock" />
+        <ReservePxProbe role="center" />
+        <ReservePxProbe role="dock" />
       </ChromeCornerProvider>,
     );
 
     expect(screen.getByTestId('reserve-center').textContent).toBe(CHROME_CORNER_RESERVE);
     expect(screen.getByTestId('reserve-dock').textContent).toBe(CHROME_CORNER_RESERVE);
+    // Px variant used by rows that pad instead of pushing a spacer element.
+    expect(screen.getByTestId('reserve-px-center').textContent).toBe(String(CHROME_CORNER_PX));
+    expect(screen.getByTestId('reserve-px-dock').textContent).toBe(String(CHROME_CORNER_PX));
 
     // Docked panel: the dock strip owns the corner, so the center row stops
     // reserving the space and keeps it for its own controls.
@@ -157,11 +181,15 @@ describe('ChromeCorner', () => {
       <ChromeCornerProvider docked>
         <ReserveProbe role="center" />
         <ReserveProbe role="dock" />
+        <ReservePxProbe role="center" />
+        <ReservePxProbe role="dock" />
       </ChromeCornerProvider>,
     );
 
     expect(screen.getByTestId('reserve-center').textContent).toBe('');
     expect(screen.getByTestId('reserve-dock').textContent).toBe(CHROME_CORNER_RESERVE);
+    expect(screen.getByTestId('reserve-px-center').textContent).toBe('0');
+    expect(screen.getByTestId('reserve-px-dock').textContent).toBe(String(CHROME_CORNER_PX));
   });
 });
 

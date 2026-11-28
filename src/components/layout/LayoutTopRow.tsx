@@ -12,7 +12,7 @@ import { useUiStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { ChromeBrand, DragSpacer, SidebarToggle } from './ChromeBrand';
 import { GlobalActions } from './ChromeActions';
-import { useChromeCornerReserve } from './ChromeCorner';
+import { useChromeCornerReservePx } from './ChromeCorner';
 import { useIsCompact } from './hooks';
 import { DRAG_ROW_CLASS, useWindowDragProps } from './windowChrome';
 
@@ -38,12 +38,17 @@ export function LayoutTopRow({
   const isCompact = useIsCompact();
   const sidebarOpen = useUiStore((state) => state.sidebarOpen);
   const showSidebarChrome = showBrand ?? (isCompact || !sidebarOpen);
-  const reserve = useChromeCornerReserve(reserveRole);
+  const reserve = useChromeCornerReservePx(reserveRole);
   const drag = useWindowDragProps();
 
   return (
     <div
       {...drag}
+      /* The corner is reserved as the row's own right padding, never as a
+         spacer child: the row uses a flex `gap`, so a trailing spacer would add
+         `gap` on both sides of it and leave the right cluster further from the
+         edge than the left one. */
+      style={reserve > 0 ? { paddingRight: reserve } : undefined}
       className={cn(
         'relative flex h-10 shrink-0 items-center gap-2 px-2',
         DRAG_ROW_CLASS,
@@ -61,7 +66,6 @@ export function LayoutTopRow({
       <DragSpacer />
       {children}
       <GlobalActions />
-      <span aria-hidden className={cn('shrink-0', reserve)} />
     </div>
   );
 }

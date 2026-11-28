@@ -214,7 +214,7 @@ export default function App() {
   const agentWorkspacePanel =
     agentPanelVisible && agentWorkspaceSession && agentRightPanel === 'workspace';
   const viewportWidth = useViewportWidth();
-  /* Which surface owns the window's top-right corner (128px, `ChromeCorner`).
+  /* Which surface owns the window's top-right corner (`ChromeCorner`).
      Closing the right panel must hand the corner back to the layout's chrome row,
      so this mirrors the `rightPanel` branches below one to one. */
   const rightPanelOwner = resolveRightPanelDockOwner({

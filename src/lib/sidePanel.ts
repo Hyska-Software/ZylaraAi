@@ -97,7 +97,7 @@ export function resolveSidePanelLayout(input: SidePanelLayoutInput): SidePanelLa
 
 /**
  * Inputs that decide whether an in-flow right column owns the window's
- * top-right corner (`ChromeCorner`, 128px).
+ * top-right corner (`ChromeCorner`).
  */
 export interface RightPanelDockInput {
   layoutMode: LayoutMode;
