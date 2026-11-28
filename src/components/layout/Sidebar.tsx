@@ -502,7 +502,7 @@ export function Sidebar({ className, onClose }: SidebarProps) {
         ) : (
           groups.map((group) => (
             <section key={group.id} aria-label={group.label} className="mb-1">
-              <h2 className="pb-1 pt-3 text-[11px] font-medium text-foreground-subtle">{group.label}</h2>
+              <h2 className="pb-1 pl-2 pt-3 text-[11px] font-medium text-foreground-subtle">{group.label}</h2>
               <SortableList
                 ids={group.conversations.map((conversation) => conversation.id)}
                 label={group.label}
