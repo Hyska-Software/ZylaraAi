@@ -282,7 +282,7 @@ pub struct PluginSnapshot {
 #[serde(rename_all = "camelCase")]
 pub struct PluginPromptContext {
     pub text: String,
-    /// GenUI component guidance, appended only while GenUI generation is enabled.
+    /// GenUI component guidance; the harness strips it from `text` when disabled.
     pub genui_text: String,
     pub fingerprint: String,
     pub enabled_ids: Vec<String>,
@@ -822,6 +822,7 @@ impl PluginManager {
             }
         }
         let genui_prompt = crate::tools::genui::extension::prompt_section(&genui_components, 4_000);
+        prompt_text.push_str(&genui_prompt);
         let mut modes = Vec::new();
         let mut templates = Vec::new();
         for plugin in &active {

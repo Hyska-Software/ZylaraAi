@@ -211,9 +211,11 @@ fn plugin_genui_prompt_is_kept_separate_from_the_general_prompt() {
         !prompt.genui_text.is_empty(),
         "fixture declares a `ui.genui` component"
     );
-    // The general prompt no longer carries GenUI guidance; the harness appends
-    // `genui_text` only while the GenUI setting is enabled.
-    assert!(!prompt.text.contains("Generative UI"), "{text}", text = prompt.text);
+    // The harness removes exactly this section from `text` when GenUI is off.
+    assert!(
+        prompt.text.contains(&prompt.genui_text),
+        "GenUI section must be a contiguous part of the plugin prompt"
+    );
 }
 
 #[test]

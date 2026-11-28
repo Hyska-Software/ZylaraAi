@@ -2462,16 +2462,14 @@ pub async fn run_turn(
             options.plugin_mode_tools_add = crate::harness::plugin_modes::tools_added(&modes);
             options.plugin_mode_tools_remove = crate::harness::plugin_modes::tools_removed(&modes);
             options.plugin_mode_writes_blocked = crate::harness::plugin_modes::writes_blocked(&modes);
-            options.plugin_prompt = format!(
-                "{}{}{}",
-                context.text,
-                if settings.genui_enabled {
-                    context.genui_text.as_str()
-                } else {
-                    ""
-                },
-                mode_prompt
-            );
+            // `genui_text` is stored as a contiguous part of the plugin prompt,
+            // so opting out removes exactly that section and nothing else.
+            let plugin_prompt = if settings.genui_enabled {
+                context.text.clone()
+            } else {
+                context.text.replacen(&context.genui_text, "", 1)
+            };
+            options.plugin_prompt = format!("{plugin_prompt}{mode_prompt}");
             options.plugin_fingerprint = format!(
                 "{}:{}",
                 context.fingerprint,
