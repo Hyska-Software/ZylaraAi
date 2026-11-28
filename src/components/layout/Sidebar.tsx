@@ -142,7 +142,7 @@ function ConversationRow({
     return (
       <div
         {...sortable.dropProps(conversation.id)}
-        className={cn('relative flex items-center', sortableDropClass)}
+        className={cn('relative flex items-center', subagentCount > 0 && '-ml-2', sortableDropClass)}
       >
         <input
           autoFocus
@@ -176,7 +176,7 @@ function ConversationRow({
   return (
     <div
       {...sortable.dropProps(conversation.id)}
-      className={cn('group relative', sortableDropClass)}
+      className={cn('group relative', subagentCount > 0 && '-ml-2', sortableDropClass)}
     >
       <div className="relative flex items-center">
         {subagentCount > 0 ? (

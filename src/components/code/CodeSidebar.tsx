@@ -193,7 +193,7 @@ function SessionRow({
   return (
     <div
       {...sortable.dropProps(conversation.id)}
-      className={cn('group relative', sortableDropClass)}
+      className={cn('group relative', subagentCount === 0 && 'ml-2', sortableDropClass)}
     >
       <div className="relative flex items-center">
         {subagentCount > 0 ? (
