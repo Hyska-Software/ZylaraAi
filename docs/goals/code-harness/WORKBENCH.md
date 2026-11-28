@@ -204,8 +204,9 @@ estilo `Think/Edit/Pwsh`:
   arquivos · <path>", etc. (`toolActivityLabel`/`describeTraceActivity` em
   `src/lib/agentTrace.ts`) — que passa a **"Trabalhou por X"** quando o trecho termina (o último
   usa o tempo total do turno), com as linhas de raciocínio `Raciocínio Ns` e as linhas de tool.
-  A linha da execução corrente abre durante o streaming; turnos sem narração intermediária e
-  mensagens antigas continuam no bloco único. O Chat nunca separa.
+  A linha da execução corrente permanece fechada durante o streaming, inclusive na primeira
+  ação; turnos sem narração intermediária e mensagens antigas também usam essa linha. O Chat
+  nunca separa.
 
 Implementação: `AgentSteps` + `ToolCallRow` (chat) + `describeCodeTool` (`src/lib/agentTrace.ts`).
 

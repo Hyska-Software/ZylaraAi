@@ -238,6 +238,13 @@ export function buildAgentResponseBlocks(
   let pendingDuration = 0;
   let cursor = 0;
 
+  // Legacy messages keep reasoning outside the trace; mirror buildAgentTrace
+  // so that the compact execution line still carries it.
+  if (steps.length === 0) {
+    const reasoning = message.reasoning?.trim() ?? '';
+    if (reasoning) pending.push({ kind: 'reasoning', text: reasoning });
+  }
+
   const flush = () => {
     // A step that only narrated (hidden reasoning) still spent model time;
     // keep it as an execution block even when it has no visible rows.

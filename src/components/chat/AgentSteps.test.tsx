@@ -298,9 +298,10 @@ describe('AgentSteps — raciocínio recolhido por padrão', () => {
         message={stepMessage({ status: 'streaming' })}
       />,
     );
-    expect(screen.getByRole('button', { name: /Pensando/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Trabalhando por / })).toBeTruthy();
     expect(screen.getByRole('button', { expanded: false })).toBeTruthy();
-    expect(screen.queryByText(reasoning)).toBeNull();
+    // The compact line previews the reasoning; its details stay closed.
+    expect(screen.queryByRole('listitem')).toBeNull();
   });
 
   it('starts closed even while streaming and does not toggle by itself', async () => {
@@ -834,7 +835,7 @@ describe('AgentSteps — raciocínio em Markdown', () => {
     );
 
     await user.click(screen.getByRole('button', { expanded: false }));
-    await user.click(screen.getByRole('button', { name: 'Pensou' }));
+    await user.click(screen.getByRole('button', { name: 'Raciocínio' }));
 
     expect(screen.getByRole('listitem', { name: 'Leu src/app.ts' })).toBeTruthy();
     expect(screen.getByRole('listitem', { name: 'Executou pnpm test' })).toBeTruthy();
@@ -864,7 +865,7 @@ describe('AgentSteps — raciocínio em Markdown', () => {
     );
 
     await user.click(screen.getByRole('button', { expanded: false }));
-    await user.click(screen.getByRole('button', { name: 'Pensou' }));
+    await user.click(screen.getByRole('button', { name: 'Raciocínio' }));
 
     expect(
       screen.getByRole('listitem', { name: 'Validou a interface' }),
@@ -925,7 +926,7 @@ describe('AgentSteps — título do Thinking por layout', () => {
     expect(screen.queryByRole('button', { name: /Pensou por/ })).toBeNull();
   });
 
-  it('mantém "Pensando…" ao vivo nos dois layouts', () => {
+  it('mantém o raciocínio ao vivo com o formato de cada layout', () => {
     for (const layoutMode of ['chat', 'code'] as const) {
       useUiStore.setState({ layoutMode });
       const { unmount } = render(
@@ -937,12 +938,16 @@ describe('AgentSteps — título do Thinking por layout', () => {
         />,
       );
 
-      expect(screen.getByRole('button', { name: /Pensando/ })).toBeTruthy();
+      expect(
+        screen.getByRole('button', {
+          name: layoutMode === 'chat' ? /Pensando/ : /Trabalhando por /,
+        }),
+      ).toBeTruthy();
       unmount();
     }
   });
 
-  it('mantém "Executando ferramentas…" ao vivo no layout Code', () => {
+  it('mostra a ferramenta ao vivo na linha compacta do layout Code', () => {
     useUiStore.setState({ layoutMode: 'code' });
     render(
       <AgentSteps
@@ -959,10 +964,11 @@ describe('AgentSteps — título do Thinking por layout', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: /Executando ferramentas/ })).toBeTruthy();
+    const header = screen.getByRole('button', { name: /Trabalhando por /, expanded: false });
+    expect(header.textContent).toContain('src/app.ts');
   });
 
-  it('mantém "N passos" em turnos sem raciocínio nos dois layouts', async () => {
+  it('resume o trabalho sem raciocínio com o rótulo de cada layout', async () => {
     for (const layoutMode of ['chat', 'code'] as const) {
       useUiStore.setState({ layoutMode });
       const user = userEvent.setup();
@@ -981,7 +987,9 @@ describe('AgentSteps — título do Thinking por layout', () => {
         />,
       );
 
-      const header = screen.getByRole('button', { name: /2 passos/ });
+      const header = screen.getByRole('button', {
+        name: layoutMode === 'chat' ? /2 passos/ : /Trabalhou/,
+      });
       await user.click(header);
       expect(screen.getByRole('listitem', { name: 'Leu src/app.ts' })).toBeTruthy();
       expect(screen.getByRole('listitem', { name: 'Executou pnpm test' })).toBeTruthy();
@@ -1486,5 +1494,114 @@ describe('AgentSteps — visualização compacta padrão no chat', () => {
 
     await user.click(screen.getByRole('button', { expanded: false }));
     expect(screen.getByText('Encontrou 2 páginas web')).toBeTruthy();
+  });
+});
+
+describe('AgentSteps — primeira ação compacta no Code e Agentes', () => {
+  function firstActionMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
+    return message({
+      content: '',
+      status: 'streaming',
+      reasoning: 'Vou ler o arquivo.',
+      toolCalls: [
+        tool({
+          id: 'read-app',
+          name: 'read_file',
+          status: 'running',
+          arguments: '{"path":"src/app.ts"}',
+        }),
+      ],
+      // No `text` in the trace: the common first turn before any narration.
+      trace: [{ reasoning: 'Vou ler o arquivo.', durationMs: 2_000, toolCalls: 1 }],
+      ...overrides,
+    });
+  }
+
+  it('mostra a primeira ferramenta do Code em uma linha compacta fechada', async () => {
+    useUiStore.setState({ layoutMode: 'code' });
+    const user = userEvent.setup();
+
+    render(
+      <AgentSteps
+        streaming
+        phase="tool"
+        startedAt={Date.now() - 1_000}
+        message={firstActionMessage()}
+      />,
+    );
+
+    const header = screen.getByRole('button', { name: /Trabalhando por /, expanded: false });
+    expect(header.textContent).toContain('src/app.ts');
+    expect(screen.queryByRole('listitem')).toBeNull();
+
+    await user.click(header);
+    expect(screen.getByRole('listitem', { name: 'Leu src/app.ts' })).toBeTruthy();
+  });
+
+  it('aplica a mesma linha compacta no primeiro turno do layout Agentes', () => {
+    useUiStore.setState({ layoutMode: 'agent' });
+
+    render(
+      <AgentSteps
+        streaming
+        phase="tool"
+        startedAt={Date.now() - 1_000}
+        message={firstActionMessage()}
+      />,
+    );
+
+    const header = screen.getByRole('button', { name: /Trabalhando por /, expanded: false });
+    expect(header.textContent).toContain('src/app.ts');
+    expect(screen.queryByRole('listitem')).toBeNull();
+  });
+
+  it('fecha um turno sem narração com "Trabalhou por" e detalhes sob demanda', async () => {
+    useUiStore.setState({ layoutMode: 'code' });
+    const user = userEvent.setup();
+
+    render(
+      <AgentSteps
+        streaming={false}
+        phase={null}
+        message={firstActionMessage({
+          status: 'complete',
+          content: 'Resposta final.',
+          usage: { durationMs: 5_000 },
+          toolCalls: [
+            tool({
+              id: 'read-app',
+              name: 'read_file',
+              arguments: '{"path":"src/app.ts"}',
+              startedAt: 1_000,
+              finishedAt: 1_004,
+            }),
+          ],
+        })}
+      />,
+    );
+
+    const header = screen.getByRole('button', { name: /Trabalhou por 5s/, expanded: false });
+    expect(screen.queryByRole('listitem')).toBeNull();
+
+    await user.click(header);
+    expect(screen.getByRole('listitem', { name: 'Leu src/app.ts' })).toBeTruthy();
+  });
+
+  it('mostra a linha compacta mesmo antes de haver raciocínio ou ferramentas', () => {
+    useUiStore.setState({ layoutMode: 'code' });
+
+    render(
+      <AgentSteps
+        streaming
+        phase="reasoning"
+        startedAt={Date.now() - 1_000}
+        message={message({ content: '', status: 'streaming', trace: [] })}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: /Trabalhando/, expanded: false }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('listitem')).toBeNull();
   });
 });

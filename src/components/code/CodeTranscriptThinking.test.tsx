@@ -197,7 +197,7 @@ const chatThinkingHeader = (): HTMLElement =>
 /** Expands the outer timeline and the reasoning row (closed by default). */
 async function openThinking(user: ReturnType<typeof userEvent.setup>) {
   await user.click(thinkingHeader());
-  await user.click(screen.getByRole('button', { name: 'Pensou' }));
+  await user.click(screen.getByRole('button', { name: 'Raciocínio' }));
 }
 
 /** Itens da lista Markdown do raciocínio (o `getByText` não atravessa o `<code>`). */
@@ -362,8 +362,11 @@ describe('CodeTranscriptThinking — Thinking em Markdown no layout Code', () =>
     expect(chatThinkingHeader()).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Trabalhou por 4s/ })).toBeNull();
 
-    // O transcript e o bloco expandido continuam intactos.
+    // O transcript continua intacto. O bloco do Chat é outro componente, então
+    // a expansão é feita de novo para conferir o mesmo Markdown.
     expect(screen.getByRole('log')).toBeTruthy();
+    await user.click(chatThinkingHeader());
+    await user.click(screen.getByRole('button', { name: 'Pensou' }));
     expect(screen.getByText('Analisando').tagName).toBe('STRONG');
     expect(bulletTexts(container)).toContain('leu src/app.ts');
     expect(screen.getByRole('listitem', { name: 'Leu src/app.ts' })).toBeTruthy();

@@ -963,6 +963,30 @@ describe('buildAgentResponseBlocks', () => {
     expect(executionBlocks(blocks)[0].entries.length).toBe(2);
     expect(executionBlocks(blocks)[0].durationMs).toBe(0);
   });
+
+  it('mantém um único bloco de execução quando a primeira ação ainda não narrou', () => {
+    const blocks = buildAgentResponseBlocks({
+      reasoning: 'Vou ler o arquivo.',
+      toolCalls: [SHELL],
+      trace: [{ reasoning: 'Vou ler o arquivo.', durationMs: 2_000, toolCalls: 1 }],
+    });
+
+    expect(blockKinds(blocks)).toEqual(['execution']);
+    expect(reasoningTexts(executionBlocks(blocks)[0].entries)).toEqual(['Vou ler o arquivo.']);
+    expect(executionBlocks(blocks)[0].durationMs).toBe(2_000);
+  });
+
+  it('preserva o raciocínio legado quando não há trace', () => {
+    const blocks = buildAgentResponseBlocks({
+      reasoning: 'Vou inspecionar.',
+      toolCalls: [SHELL],
+      trace: [],
+    });
+
+    expect(blockKinds(blocks)).toEqual(['execution']);
+    expect(reasoningTexts(executionBlocks(blocks)[0].entries)).toEqual(['Vou inspecionar.']);
+    expect(executionBlocks(blocks)[0].entries.length).toBe(2);
+  });
 });
 
 describe('describeTraceActivity', () => {

@@ -460,14 +460,23 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
   // answer; legacy messages without `trace[].text` fall back to it too.
   const blocks = useMemo(
     () => buildAgentResponseBlocks(message),
-    [message.toolCalls, message.trace, i18n.language],
+    [message.reasoning, message.toolCalls, message.trace, i18n.language],
   );
-  const segmented =
-    layoutMode !== 'chat' && blocks.some((block) => block.kind === 'text');
+  // Code and Agentes always use the compact per-stretch line, including the
+  // first action before the model produced any narration. Chat keeps its
+  // single thinking block.
+  const segmented = layoutMode !== 'chat';
   if (segmented) {
+    const timelineBlocks: AgentResponseBlock[] =
+      blocks.length > 0
+        ? blocks
+        : streaming && phase !== 'text'
+          ? [{ kind: 'execution', entries: [], durationMs: 0 }]
+          : [];
+    if (timelineBlocks.length === 0) return null;
     return (
       <SegmentedTimeline
-        blocks={blocks}
+        blocks={timelineBlocks}
         streaming={streaming}
         phase={phase}
         turnDurationMs={message.usage?.durationMs ?? null}
@@ -515,7 +524,7 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
       ? compactTitle
       : hasReasoning
         ? duration
-          ? t(layoutMode === 'code' ? 'trace.workedFor' : 'trace.thoughtFor', { duration })
+          ? t('trace.thoughtFor', { duration })
           : t('trace.reasoning')
         : toolCount > 0
           ? t('trace.steps', { count: toolCount })
