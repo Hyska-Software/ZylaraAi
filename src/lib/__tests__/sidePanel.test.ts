@@ -2,10 +2,12 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  resolveRightPanelDockOwner,
   resolveSidePanelLayout,
   SIDE_PANEL_DOCK_MIN_VIEWPORT,
   SIDE_PANEL_MIN_CHAT_WIDTH,
   useSidePanelResize,
+  type RightPanelDockInput,
   type SidePanelLayoutInput,
 } from '@/lib/sidePanel';
 import {
@@ -130,6 +132,101 @@ describe('resolveSidePanelLayout — docked', () => {
     const preview = layout({ mode: 'docked', viewportWidth: 1400, width: 480, previewWidth: 900 });
 
     expect(preview.width).toBe(1400 - 272 - SIDE_PANEL_MIN_CHAT_WIDTH);
+  });
+});
+
+describe('resolveRightPanelDockOwner — chrome corner owner', () => {
+  function dockInput(overrides: Partial<RightPanelDockInput> = {}): RightPanelDockInput {
+    return {
+      layoutMode: 'chat',
+      viewportWidth: 1440,
+      sidePanelMode: 'docked',
+      pluginTakeover: false,
+      pluginDockTab: false,
+      codePanelOpen: false,
+      agentPanelOpen: false,
+      agentPanelVisible: false,
+      agentWorkspacePanel: false,
+      artifactPanelOpen: false,
+      sourcesPanelOpen: false,
+      ...overrides,
+    };
+  }
+
+  it('code: a closed panel hands the corner back to the center row', () => {
+    // Regression: `layoutMode === 'code'` used to report a dock forever, so the
+    // session header dropped its reserve and slid under the window controls.
+    expect(resolveRightPanelDockOwner(dockInput({ layoutMode: 'code', codePanelOpen: true }))).toBe(
+      'code',
+    );
+    expect(
+      resolveRightPanelDockOwner(dockInput({ layoutMode: 'code', codePanelOpen: false })),
+    ).toBe('none');
+  });
+
+  it('agent: the info panel and the workspace variant both own the dock', () => {
+    const workspace = { layoutMode: 'agent' as const, agentPanelVisible: true };
+
+    expect(
+      resolveRightPanelDockOwner(
+        dockInput({ ...workspace, agentWorkspacePanel: true, codePanelOpen: true }),
+      ),
+    ).toBe('agent');
+    expect(
+      resolveRightPanelDockOwner(
+        dockInput({ ...workspace, agentWorkspacePanel: true, codePanelOpen: false }),
+      ),
+    ).toBe('none');
+    expect(resolveRightPanelDockOwner(dockInput({ ...workspace, agentPanelOpen: true }))).toBe(
+      'agent',
+    );
+    expect(resolveRightPanelDockOwner(dockInput({ ...workspace, agentPanelOpen: false }))).toBe(
+      'none',
+    );
+  });
+
+  it('chat: a docked artifact/sources panel claims the corner, overlay and closed do not', () => {
+    expect(resolveRightPanelDockOwner(dockInput({ artifactPanelOpen: true }))).toBe('artifact');
+    expect(resolveRightPanelDockOwner(dockInput({ sourcesPanelOpen: true }))).toBe('artifact');
+    expect(
+      resolveRightPanelDockOwner(dockInput({ artifactPanelOpen: true, sidePanelMode: 'overlay' })),
+    ).toBe('none');
+    expect(resolveRightPanelDockOwner(dockInput({ artifactPanelOpen: false }))).toBe('none');
+  });
+
+  it('agent: the artifact fallback still docks while the agent panel is hidden', () => {
+    // `agentPanelVisible` is false while artifacts own the dock.
+    expect(
+      resolveRightPanelDockOwner(
+        dockInput({ layoutMode: 'agent', agentPanelVisible: false, artifactPanelOpen: true }),
+      ),
+    ).toBe('artifact');
+  });
+
+  it('plugin dock: docked tab and takeover own the corner unless they float', () => {
+    expect(resolveRightPanelDockOwner(dockInput({ pluginDockTab: true }))).toBe('plugin');
+    expect(resolveRightPanelDockOwner(dockInput({ pluginTakeover: true }))).toBe('plugin');
+    expect(
+      resolveRightPanelDockOwner(dockInput({ pluginDockTab: true, sidePanelMode: 'overlay' })),
+    ).toBe('none');
+    expect(
+      resolveRightPanelDockOwner(dockInput({ pluginTakeover: true, sidePanelMode: 'overlay' })),
+    ).toBe('none');
+  });
+
+  it('every layout keeps the corner on the center row below the dock viewport', () => {
+    const narrow = { viewportWidth: SIDE_PANEL_DOCK_MIN_VIEWPORT - 1 };
+
+    expect(
+      resolveRightPanelDockOwner(dockInput({ ...narrow, layoutMode: 'code', codePanelOpen: true })),
+    ).toBe('none');
+    expect(
+      resolveRightPanelDockOwner(
+        dockInput({ ...narrow, layoutMode: 'agent', agentPanelVisible: true, agentPanelOpen: true }),
+      ),
+    ).toBe('none');
+    expect(resolveRightPanelDockOwner(dockInput({ ...narrow, artifactPanelOpen: true }))).toBe('none');
+    expect(resolveRightPanelDockOwner(dockInput({ ...narrow, pluginDockTab: true }))).toBe('none');
   });
 });
 

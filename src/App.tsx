@@ -31,7 +31,7 @@ import { t } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { BASE_FONT_SCALE } from '@/lib/fontScale';
 import { applyBorderRadius } from '@/lib/theme/apply';
-import { SIDE_PANEL_DOCK_MIN_VIEWPORT, useViewportWidth } from '@/lib/sidePanel';
+import { resolveRightPanelDockOwner, useViewportWidth } from '@/lib/sidePanel';
 import { resolveHotkey, type HotkeyCommand } from '@/lib/hotkeys';
 import { ComputerControlBanner } from '@/components/computer/ComputerControlBanner';
 import { PluginSafeModeBanner } from '@/components/plugins/PluginSafeModeBanner';
@@ -166,6 +166,7 @@ export default function App() {
   const sourcesPanelOpen = useUiStore((state) => state.sourcesPanelOpen);
   const pluginDockTab = useUiStore((state) => state.pluginDockTab);
   const pluginDockClosed = useUiStore((state) => state.pluginDockClosed);
+  const sidePanelMode = useUiStore((state) => state.sidePanelMode);
   const pluginUi = usePluginUi();
   const pluginDockUiEnabled = usePluginUiPrefs((state) => state.enabled);
   const disabledDockTabs = usePluginUiPrefs((state) => state.disabled);
@@ -213,6 +214,27 @@ export default function App() {
   const agentWorkspacePanel =
     agentPanelVisible && agentWorkspaceSession && agentRightPanel === 'workspace';
   const viewportWidth = useViewportWidth();
+  /* Which surface owns the window's top-right corner (128px, `ChromeCorner`).
+     Closing the right panel must hand the corner back to the layout's chrome row,
+     so this mirrors the `rightPanel` branches below one to one. */
+  const rightPanelOwner = resolveRightPanelDockOwner({
+    layoutMode,
+    viewportWidth,
+    sidePanelMode,
+    pluginTakeover: Boolean(takeoverDock),
+    pluginDockTab: Boolean(activeDockTab),
+    codePanelOpen,
+    agentPanelOpen,
+    agentPanelVisible,
+    agentWorkspacePanel,
+    artifactPanelOpen,
+    sourcesPanelOpen,
+  });
+  /* The chat rounds its top-right corner only against a dock that shares the
+     chrome surface (DESIGN §5); the Artifacts/Sources dock raises its own frame
+     with a 1px left border, so the chat pane stays square next to it. */
+  const rightPanelSharesSurface =
+    rightPanelOwner === 'code' || rightPanelOwner === 'agent' || rightPanelOwner === 'plugin';
   const settingsTheme = useAppStore((state) => state.settings.theme);
   const fontScale = useAppStore((state) => state.settings.fontScale);
   const reduceMotion = useAppStore((state) => state.settings.reduceMotion);
@@ -672,13 +694,8 @@ export default function App() {
                 {sourcesPanelOpen && !artifactPanelOpen ? <SourcesPanel /> : null}
               </>
             ),
-            rightPanelOpen:
-              (Boolean(takeoverDock) ||
-                Boolean(activeDockTab) ||
-                layoutMode === 'code' ||
-                (agentPanelVisible &&
-                  (agentWorkspacePanel ? codePanelOpen : agentPanelOpen))) &&
-              viewportWidth >= SIDE_PANEL_DOCK_MIN_VIEWPORT,
+            rightPanelOpen: rightPanelSharesSurface,
+            rightPanelDocked: rightPanelOwner !== 'none',
             children: (
               <ComponentSlot
                 name="layout.center"

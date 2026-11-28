@@ -35,12 +35,20 @@ export interface AppShellProps {
    */
   rightPanel?: ReactNode;
   /**
-   * True when the docked right panel is actually rendered. The chat then also
-   * rounds its top-right corner, mirroring the top-left corner against the
-   * sidebar: the two chrome surfaces meet the conversation only through the
-   * corner radius, never through a 1px divider (DESIGN §5).
+   * True while a docked right panel shares the row with the center column. The
+   * chat then also rounds its top-right corner, mirroring the top-left corner
+   * against the sidebar: the two chrome surfaces meet the conversation only
+   * through the corner radius, never through a 1px divider (DESIGN §5).
    */
   rightPanelOpen?: boolean;
+  /**
+   * True while that docked panel is actually mounted, so it owns the window's
+   * top-right corner and the chrome rows must not reserve that footprint
+   * (`useChromeCornerReserve`). Defaults to `rightPanelOpen`; the two differ for
+   * docks that raise their own frame (Chat Artifacts/Sources), which keep the
+   * chat pane square-cornered.
+   */
+  rightPanelDocked?: boolean;
   /**
    * Optional slot for global overlays (dialogs, command palette) rendered by
    * `App.tsx` above the shell content.
@@ -62,6 +70,7 @@ export function AppShell({
   sidebarLabel,
   rightPanel,
   rightPanelOpen = false,
+  rightPanelDocked,
   overlays,
 }: AppShellProps) {
   const { t } = useTranslation('common');
@@ -133,7 +142,7 @@ export function AppShell({
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-surface text-foreground">
       {/* The title bar is gone: each layout paints its own 40px chrome row and
           the window controls float in the corner owned by this shell. */}
-      <ChromeCornerProvider docked={rightPanelOpen}>
+      <ChromeCornerProvider docked={rightPanelDocked ?? rightPanelOpen}>
         <div className="relative flex min-h-0 flex-1">
           {!isCompact ? (
             <motion.div

@@ -4,7 +4,14 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('./ChromeCorner', () => ({
   ChromeCorner: () => <div data-testid="chrome-corner" />,
-  ChromeCornerProvider: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+  // Transparent like the real provider (no wrapper: the shell assertions walk
+  // the DOM); the trailing marker exposes the corner-ownership flag.
+  ChromeCornerProvider: ({ docked, children }: { docked?: boolean; children?: React.ReactNode }) => (
+    <>
+      {children}
+      <span data-testid="corner-provider" data-docked={String(Boolean(docked))} hidden />
+    </>
+  ),
   useChromeCornerReserve: () => '',
 }));
 vi.mock('./Sidebar', () => ({ Sidebar: () => <div data-testid="sidebar" /> }));
@@ -257,5 +264,35 @@ describe('AppShell — painel lateral direito', () => {
     const closed = screen.getByTestId('content').closest('main');
     expect(closed?.className).toContain('rounded-tl-lg');
     expect(closed?.className).not.toContain('rounded-tr-lg');
+  });
+
+  it('hands the window-controls corner to the mounted dock, not to the radius flag', () => {
+    const cornerDocked = () => screen.getByTestId('corner-provider').dataset.docked;
+
+    // Code/Agents dock: it rounds the chat and owns the corner.
+    const { rerender } = render(
+      <AppShell rightPanel={<div data-testid="right-panel" />} rightPanelOpen rightPanelDocked>
+        <div data-testid="content" />
+      </AppShell>,
+    );
+    expect(cornerDocked()).toBe('true');
+
+    // Chat Artifacts/Sources dock: its own frame keeps the chat square-cornered,
+    // but it is still the rightmost surface, so the chrome row must not reserve.
+    rerender(
+      <AppShell rightPanel={<div data-testid="right-panel" />} rightPanelOpen={false} rightPanelDocked>
+        <div data-testid="content" />
+      </AppShell>,
+    );
+    expect(screen.getByTestId('content').closest('main')?.className).not.toContain('rounded-tr-lg');
+    expect(cornerDocked()).toBe('true');
+
+    // Closed panel: the layout's chrome row owns the corner again.
+    rerender(
+      <AppShell rightPanel={<div data-testid="right-panel" />} rightPanelOpen={false}>
+        <div data-testid="content" />
+      </AppShell>,
+    );
+    expect(cornerDocked()).toBe('false');
   });
 });

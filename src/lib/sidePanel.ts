@@ -5,6 +5,7 @@ import {
   SIDE_PANEL_WIDTH_MAX,
   SIDE_PANEL_WIDTH_MIN,
   useUiStore,
+  type LayoutMode,
   type SidePanelMode,
 } from './store';
 
@@ -92,6 +93,72 @@ export function resolveSidePanelLayout(input: SidePanelLayoutInput): SidePanelLa
   const width = clamp(clampSidePanelWidth(requested), SIDE_PANEL_WIDTH_MIN, maxWidth);
 
   return { mode: input.mode, docked, canDock, width, maxWidth, viewportWidth };
+}
+
+/**
+ * Inputs that decide whether an in-flow right column owns the window's
+ * top-right corner (`ChromeCorner`, 128px).
+ */
+export interface RightPanelDockInput {
+  layoutMode: LayoutMode;
+  viewportWidth: number;
+  /** Persisted overlay/docked preference of the shared right side panel. */
+  sidePanelMode: SidePanelMode;
+  /** A plugin panel replaces the host dock for this layout. */
+  pluginTakeover: boolean;
+  /** A plugin panel tab is mounted in the host dock (chat/agent only). */
+  pluginDockTab: boolean;
+  /** Code layout right panel (Files/Changes) / agent workspace panel. */
+  codePanelOpen: boolean;
+  /** Agent layout right panel (info panel). */
+  agentPanelOpen: boolean;
+  /** The agent layout is currently rendering its right panel at all. */
+  agentPanelVisible: boolean;
+  /** ...and that panel is the Code-style workspace panel. */
+  agentWorkspacePanel: boolean;
+  /** Chat/agent artifact dock. */
+  artifactPanelOpen: boolean;
+  /** Chat/agent sources dock. */
+  sourcesPanelOpen: boolean;
+}
+
+/**
+ * Which surface owns the window's top-right corner (`ChromeCorner`, 128px).
+ *
+ * - `none`: the center chrome row is the rightmost surface.
+ * - `code` / `agent`: the Code dock or the Agentes side panel (both `bg-surface`).
+ * - `plugin`: a plugin dock panel (own raised frame).
+ * - `artifact`: the Chat Artifacts/Sources dock (own raised frame + left border).
+ */
+export type RightPanelDockOwner = 'none' | 'code' | 'agent' | 'plugin' | 'artifact';
+
+/**
+ * Resolves the corner owner, i.e. whether a docked right column is the
+ * rightmost surface (`ChromeCornerProvider docked`).
+ *
+ * The chrome rows reserve the corner footprint only when this is `none`
+ * (`useChromeCornerReserve`), so the answer has to track the panel that is
+ * actually mounted — closing the Code panel must hand the corner back to the
+ * session header, and a docked Artifacts/Sources dock must claim it. Overlay and
+ * narrow-window panels float above the center row instead of splitting it, so
+ * they never take the corner away (their own header reserves it).
+ */
+export function resolveRightPanelDockOwner(input: RightPanelDockInput): RightPanelDockOwner {
+  if (!(Math.round(input.viewportWidth) >= SIDE_PANEL_DOCK_MIN_VIEWPORT)) return 'none';
+
+  const floating = input.sidePanelMode !== 'docked';
+  // A takeover dock always replaces the host panel, so it follows the mode of
+  // the shared side panel instead of any layout-specific flag.
+  if (input.pluginTakeover) return floating ? 'none' : 'plugin';
+  if (input.layoutMode === 'code') return input.codePanelOpen ? 'code' : 'none';
+  if (input.layoutMode === 'agent' && input.agentPanelVisible) {
+    const open = input.agentWorkspacePanel ? input.codePanelOpen : input.agentPanelOpen;
+    return open ? 'agent' : 'none';
+  }
+  // Chat/agent fall through to the shared right side panel.
+  if (input.pluginDockTab) return floating ? 'none' : 'plugin';
+  const artifactsOpen = input.artifactPanelOpen || input.sourcesPanelOpen;
+  return artifactsOpen && !floating ? 'artifact' : 'none';
 }
 
 /** Subscribes to the window width without tearing during concurrent renders. */
