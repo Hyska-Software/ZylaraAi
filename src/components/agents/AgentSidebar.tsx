@@ -168,7 +168,7 @@ function ThreadRow({
         aria-current={active ? 'page' : undefined}
         title={mainLabel}
         className={cn(
-          'flex h-8 w-full min-w-0 items-center gap-2 rounded-lg pl-7 pr-8 text-left text-[12px]',
+          'flex h-8 w-full min-w-0 items-center gap-2 rounded-lg pl-2 pr-8 text-left text-[12px]',
           'transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
           !sortable.disabled && 'cursor-grab active:cursor-grabbing',
           active
@@ -516,14 +516,14 @@ function AgentRow({
             <button
               type="button"
               onClick={onShowAllThreads}
-              className="flex h-7 w-full items-center gap-2 rounded-lg pl-7 pr-2 text-left text-[11px] text-foreground-muted hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="flex h-7 w-full items-center gap-2 rounded-lg pl-2 pr-2 text-left text-[11px] text-foreground-muted hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               <ListTree aria-hidden className="size-3.5 shrink-0 text-foreground-subtle" />
               {t('sidebar.showAllThreads', { count: threads.length })}
             </button>
           ) : null}
           {threads.length === 0 ? (
-            <p className="py-1 pl-7 text-[11px] text-foreground-subtle">{t('sidebar.noThreads')}</p>
+            <p className="py-1 text-[11px] text-foreground-subtle">{t('sidebar.noThreads')}</p>
           ) : null}
         </div>
       ) : null}
@@ -578,7 +578,7 @@ function ChannelRow({
         aria-current={active ? 'page' : undefined}
         title={label}
         className={cn(
-          'flex h-8 w-full min-w-0 items-center gap-2 rounded-lg px-2 pr-8 text-left text-[12px]',
+          'flex h-8 w-full min-w-0 items-center gap-2 rounded-lg pl-2 pr-8 text-left text-[12px]',
           'transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
           !sortable.disabled && 'cursor-grab active:cursor-grabbing',
           active
@@ -1078,7 +1078,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
         ) : null}
       </div>
 
-      <div className="mt-3 min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+      <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-2 pb-3">
         {status === 'loading' && agents.length === 0 ? (
           <div className="space-y-2 px-2 py-3" aria-label={t('sidebar.loadingAgents')}>
             {[0, 1, 2].map((index) => (
@@ -1181,7 +1181,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
         ) : null}
         {visiblePinned.length > 0 ? (
           <section className="mb-3">
-            <p className="mb-1 flex items-center gap-1 px-2 text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
+            <p className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
               <Pin className="size-3" />
               {t('sidebar.pinned')}
             </p>
@@ -1242,7 +1242,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
 
         {visibleGroups.map((group) => (
           <section key={localizedDepartment(group.department)} className="mb-3">
-            <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
+            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
               {localizedDepartment(group.department)}
             </p>
             <SortableList

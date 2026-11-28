@@ -167,6 +167,27 @@ afterEach(() => {
   cleanup();
 });
 
+describe('AgentSidebar — linhas alinhadas à borda esquerda', () => {
+  it('keeps the list flush left with symmetric padding inside thread and channel rows', async () => {
+    mocks.listAgentChannels.mockResolvedValue([channel()]);
+    render(<AgentSidebar />);
+
+    const label = await screen.findByText('Planejamento');
+    const threadRow = label.closest('button');
+    expect(threadRow?.className).toContain('pl-2');
+    expect(threadRow?.className).toContain('pr-8');
+
+    const channelRow = await screen.findByRole('button', { name: 'Lançamento' });
+    expect(channelRow.className).toContain('pl-2');
+    expect(channelRow.className).toContain('pr-8');
+
+    const scroller = threadRow?.closest('.overflow-y-auto');
+    expect(scroller).not.toBeNull();
+    expect(scroller?.className).not.toMatch(/(^|\s)(px|pl)-\d/);
+    expect(scroller?.className).toContain('pr-2');
+  });
+});
+
 describe('AgentSidebar — thread lifecycle', () => {
   it('renames an agent thread from its menu', async () => {
     render(<AgentSidebar />);

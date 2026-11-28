@@ -125,7 +125,7 @@ export function ConversationSubagents({ conversationId, className }: Conversatio
   }
 
   return (
-    <div className={cn('mb-1 ml-3 flex flex-col gap-0.5 border-l border-border pl-2', className)}>
+    <div className={cn('mb-1 flex flex-col gap-0.5 border-l border-border pl-2', className)}>
       <p className="px-1 pt-0.5 text-[10px] font-medium text-foreground-subtle">
         {t('common:shell.sidebar.subagentsTitle', { count: rows.length })}
       </p>

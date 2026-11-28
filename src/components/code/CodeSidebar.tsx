@@ -236,7 +236,7 @@ function SessionRow({
           }
           title={conversation.title}
           className={cn(
-            'flex min-h-[52px] w-full min-w-0 flex-col gap-1 rounded-lg px-2 py-1.5 pr-2 text-left',
+            'flex min-h-[52px] w-full min-w-0 flex-col gap-1 rounded-lg py-1.5 pl-2 pr-2 text-left',
             'transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             !sortable.disabled && 'cursor-grab active:cursor-grabbing',
             active
@@ -587,7 +587,7 @@ function WorkspaceRow({
       </div>
 
       {expanded && canExpand ? (
-        <div className="mb-1 ml-4 mt-0.5 pl-1.5">
+        <div className="mb-1 mt-0.5">
           <SortableList
             ids={visibleSessions.map((conversation) => conversation.id)}
             label={t('code:sidebar.workspace.sessionsAria', { name: workspace.name })}
@@ -1197,12 +1197,12 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
       <div className="mt-2 flex min-h-0 flex-1 flex-col overflow-hidden">
         <section
           aria-labelledby="code-workspaces-heading"
-          className="flex min-h-0 flex-1 flex-col border-t border-border px-2 pb-1 pt-3"
+          className="flex min-h-0 flex-1 flex-col border-t border-border pr-2 pb-1 pt-3"
         >
           <div className="flex items-center justify-between gap-1">
             <h2
               id="code-workspaces-heading"
-              className="px-1 text-[11px] font-medium tracking-tight text-foreground-subtle"
+              className="text-[11px] font-medium tracking-tight text-foreground-subtle"
             >
               {t('code:sidebar.workspacesHeading')}
             </h2>
@@ -1433,9 +1433,9 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
         {visibleUnassignedSessions.length > 0 ? (
           <section
             aria-labelledby="code-unassigned-heading"
-            className="shrink-0 border-t border-border px-2 pb-1 pt-2"
+            className="shrink-0 border-t border-border pr-2 pb-1 pt-2"
           >
-            <div className="flex h-7 min-w-0 items-center gap-0.5 px-1">
+            <div className="flex h-7 min-w-0 items-center gap-0.5">
               <button
                 type="button"
                 aria-label={

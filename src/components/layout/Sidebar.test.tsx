@@ -137,6 +137,40 @@ describe('Sidebar — largura controlada pelo AppShell', () => {
   });
 });
 
+describe('Sidebar — linhas alinhadas à borda esquerda', () => {
+  it('keeps the list flush left with symmetric padding inside conversation rows', async () => {
+    useChatStore.setState({
+      conversations: [conversation({ id: 'c-1', title: 'Sessão do Chat' })],
+    });
+    render(<Sidebar />);
+
+    const row = await screen.findByRole('button', { name: 'Sessão do Chat' });
+    expect(row.className).toContain('pl-2');
+    expect(row.className).toContain('pr-2');
+
+    const scroller = row.closest('.overflow-y-auto');
+    expect(scroller).not.toBeNull();
+    expect(scroller?.className).not.toMatch(/(^|\s)(px|pl)-\d/);
+    expect(scroller?.className).toContain('pr-2');
+  });
+
+  it('drops the nested offset of expanded subagent rows', async () => {
+    useChatStore.setState({
+      conversations: [conversation({ id: 'c-1', title: 'Sessão do Chat' })],
+    });
+    render(<Sidebar />);
+
+    const row = await screen.findByRole('button', { name: 'Sessão do Chat' });
+    const expand = row.parentElement?.querySelector('[aria-controls^="conversation-subagents-"]');
+    expect(expand).not.toBeNull();
+    fireEvent.click(expand as Element);
+
+    const group = row.closest('.group');
+    expect(group?.querySelector('.ml-3')).toBeNull();
+    expect(group?.querySelector('[role="status"], p')).not.toBeNull();
+  });
+});
+
 describe('Sidebar — item Skills', () => {
   it('renders Skills between Novo chat and Buscar conversas and opens the skills view', () => {
     const onClose = vi.fn();

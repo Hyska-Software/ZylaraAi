@@ -344,6 +344,28 @@ describe('CodeSidebar — chrome e ações', () => {
 
 });
 
+describe('CodeSidebar — linhas alinhadas à borda esquerda', () => {
+  it('keeps the workspace list flush left with symmetric padding inside session rows', async () => {
+    mocks.listWorkspaces.mockResolvedValue([workspace()]);
+    useChatStore.setState({
+      conversations: [
+        conversation({ id: 'c-1', title: 'Corrigir o build', workspaceId: 'ws-1' }),
+      ],
+    });
+    renderSidebar();
+
+    const row = await screen.findByRole('button', { name: 'Corrigir o build' });
+    expect(row.className).toContain('pl-2');
+    expect(row.className).toContain('pr-2');
+
+    const workspaces = screen.getByRole('region', { name: 'Workspaces' });
+    expect(workspaces.className).not.toMatch(/(^|\s)(px|pl)-\d/);
+    expect(workspaces.className).toContain('pr-2');
+    expect(workspaces.querySelector('.ml-4')).toBeNull();
+    expect(workspaces.querySelector('.pl-1\\.5')).toBeNull();
+  });
+});
+
 describe('CodeSidebar — Workspaces reais', () => {
   it('mostra o estado vazio honesto com CTA de abrir pasta', async () => {
     renderSidebar();

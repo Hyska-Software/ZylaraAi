@@ -207,7 +207,7 @@ function ConversationRow({
           aria-label={conversation.title}
           title={conversation.title}
           className={cn(
-            'flex min-h-[52px] w-full min-w-0 flex-col gap-1 rounded-lg px-2 py-1.5 pr-2 text-left',
+            'flex min-h-[52px] w-full min-w-0 flex-col gap-1 rounded-lg py-1.5 pl-2 pr-2 text-left',
             'transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             !sortable.disabled && 'cursor-grab active:cursor-grabbing',
             active
@@ -482,7 +482,7 @@ export function Sidebar({ className, onClose }: SidebarProps) {
         </span>
       </button>
 
-      <div className="mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+      <div className="mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-2 pb-2">
         {conversationsLoading && conversations.length === 0 ? (
           <div className="flex flex-col gap-2 px-1 py-3" role="status" aria-label={t('shell.sidebar.loading')}>
             {[0, 1, 2, 3].map((index) => (
@@ -498,7 +498,7 @@ export function Sidebar({ className, onClose }: SidebarProps) {
         ) : (
           groups.map((group) => (
             <section key={group.id} aria-label={group.label} className="mb-1">
-              <h2 className="px-2 pb-1 pt-3 text-[11px] font-medium text-foreground-subtle">{group.label}</h2>
+              <h2 className="pb-1 pt-3 text-[11px] font-medium text-foreground-subtle">{group.label}</h2>
               <SortableList
                 ids={group.conversations.map((conversation) => conversation.id)}
                 label={group.label}
