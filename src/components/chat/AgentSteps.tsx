@@ -470,7 +470,6 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
         blocks={blocks}
         streaming={streaming}
         phase={phase}
-        collapsedByDefault={collapsedByDefault}
         turnDurationMs={message.usage?.durationMs ?? null}
         liveElapsed={liveElapsed}
         className={className}
@@ -597,7 +596,6 @@ function SegmentedTimeline({
   blocks,
   streaming,
   phase,
-  collapsedByDefault,
   turnDurationMs,
   liveElapsed,
   className,
@@ -605,7 +603,6 @@ function SegmentedTimeline({
   blocks: AgentResponseBlock[];
   streaming: boolean;
   phase: AgentStepsPhase | null;
-  collapsedByDefault: boolean;
   /** Total turn time, shown on the last execution line once it ends. */
   turnDurationMs: number | null;
   /** Wall clock since the turn started while it streams (thinking included). */
@@ -635,7 +632,6 @@ function SegmentedTimeline({
             streaming={streaming}
             phase={phase}
             live={streaming && index === lastExecution && phase !== 'text'}
-            collapsedByDefault={collapsedByDefault}
           />
         ),
       )}
@@ -656,14 +652,14 @@ interface ExecutionGroupProps {
   phase: AgentStepsPhase | null;
   /** Current (last) execution group of a streaming turn. */
   live: boolean;
-  collapsedByDefault: boolean;
 }
 
 /**
- * One execution line of the per-response transcript. While its stretch runs it
- * shows the live activity ("Analisando a solicitação · …", "Executando
- * comandos · …"); once done it summarizes the work as "Trabalhou por …". Its
- * rows are the reasoning/tool entries in chronological order.
+ * One execution line of the per-response transcript. Compact by default in
+ * every layout: while its stretch runs it shows the live elapsed time and
+ * activity preview ("Trabalhando por 12s · pnpm test"); once done it
+ * summarizes the work as "Trabalhou por …". Its rows stay behind a collapse
+ * and are the reasoning/tool entries in chronological order.
  */
 function ExecutionGroup({
   entries,
@@ -674,7 +670,6 @@ function ExecutionGroup({
   streaming,
   phase,
   live,
-  collapsedByDefault,
 }: ExecutionGroupProps) {
   const { t } = useTranslation('chat');
   const reduceMotion = useReduceMotion();
@@ -686,18 +681,9 @@ function ExecutionGroup({
     (entry) => entry.kind === 'tools' && entry.group.status === 'running',
   );
   const detailsId = useId();
-  const [open, setOpen] = useState(() => !collapsedByDefault && live);
-  const wasLive = useRef(live);
-  useEffect(() => {
-    const was = wasLive.current;
-    wasLive.current = live;
-    if (collapsedByDefault) {
-      if (!live && was) setOpen(false);
-      return;
-    }
-    if (live) setOpen(true);
-    else if (was) setOpen(false);
-  }, [live, collapsedByDefault]);
+  // Compact by default, live and finished alike. A manual expansion is kept:
+  // the group is keyed by its position, so later streamed rows do not remount it.
+  const [open, setOpen] = useState(false);
 
   // The last line closes the turn, so it reports the whole turn time; earlier
   // stretches report their own work time. The model time of every step belongs
@@ -707,13 +693,19 @@ function ExecutionGroup({
   const elapsed = isLast
     ? Math.max(turnDurationMs ?? 0, liveElapsed ?? 0, durationMs)
     : durationMs;
-  const finishedDuration = elapsed > 0 ? formatThinkingDuration(elapsed) : null;
-  const finishedLabel = finishedDuration
-    ? t('trace.workedFor', { duration: finishedDuration })
+  const formattedDuration = elapsed > 0 ? formatThinkingDuration(elapsed) : null;
+  const finishedLabel = formattedDuration
+    ? t('trace.workedFor', { duration: formattedDuration })
     : hasTools
       ? t('trace.worked')
       : t('trace.reasoned');
-  const label = live ? (activity?.label ?? t('trace.working')) : finishedLabel;
+  // The compact line carries the clock while the stretch runs too; the activity
+  // preview below keeps showing what the agent is doing right now.
+  const label = live
+    ? formattedDuration
+      ? t('trace.workingFor', { duration: formattedDuration })
+      : (activity?.label ?? t('trace.working'))
+    : finishedLabel;
   const preview = live ? (activity?.preview ?? null) : null;
   const ActiveIcon =
     activity?.kind === 'tool' ? (TOOL_ICONS[activity.toolName ?? ''] ?? Wrench) : null;
@@ -781,10 +773,7 @@ function ExecutionGroup({
         <Collapsible.Content>
           <div
             id={detailsId}
-            className={cn(
-              'mt-2.5 pl-0.5',
-              !streaming && 'max-h-80 overflow-y-auto overscroll-contain pr-1',
-            )}
+            className="mt-2.5 max-h-80 overflow-y-auto overscroll-contain pl-0.5 pr-1"
           >
             <TraceEntryRows
               entries={entries}

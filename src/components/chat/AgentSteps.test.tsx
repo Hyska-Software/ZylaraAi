@@ -1206,7 +1206,7 @@ describe('AgentSteps — execução separada por resposta (Code e Agentes)', () 
     expect(screen.queryByText('Ambos rejeitados (exit 65).')).toBeNull();
   });
 
-  it('começa fechado no layout Agentes mesmo com o turno em streaming', () => {
+  it('mostra a linha compacta com duração ao vivo no layout Agentes', () => {
     useUiStore.setState({ layoutMode: 'agent' });
 
     render(
@@ -1237,13 +1237,15 @@ describe('AgentSteps — execução separada por resposta (Code e Agentes)', () 
     );
 
     expect(
-      screen.getByRole('button', { name: /Executando comandos/, expanded: false }),
+      screen.getByRole('button', { name: /Trabalhando por /, expanded: false }),
     ).toBeTruthy();
     expect(screen.getByText(/pnpm test/)).toBeTruthy();
+    expect(screen.queryByRole('listitem')).toBeNull();
   });
 
-  it('mantém aberto o bloco da execução corrente no layout Code', () => {
+  it('mantém fechado o bloco da execução corrente no layout Code', async () => {
     useUiStore.setState({ layoutMode: 'code' });
+    const user = userEvent.setup();
 
     render(
       <AgentSteps
@@ -1272,15 +1274,76 @@ describe('AgentSteps — execução separada por resposta (Code e Agentes)', () 
       />,
     );
 
-    // The last execution line follows the streamed narration and auto-opens.
+    // The line follows the streamed narration but stays compact, like a
+    // finished stretch; its details open only on demand.
     expect(screen.getByText('Ambos rejeitados (exit 65).')).toBeTruthy();
+    const header = screen.getByRole('button', {
+      name: /Trabalhando por /,
+      expanded: false,
+    });
+    expect(header.textContent).toContain('pnpm test');
+    expect(screen.queryByRole('listitem')).toBeNull();
+
+    await user.click(header);
+    const details = document.getElementById(header.getAttribute('aria-controls') ?? '') as HTMLElement;
+    expect(details.className).toContain('max-h-80');
+    expect(details.className).toContain('overflow-y-auto');
+    expect(within(details).getByRole('listitem', { name: 'Executou pnpm test' })).toBeTruthy();
+  });
+
+  it('mostra a duração do relógio ao vivo e preserva a expansão manual até o fim', async () => {
+    useUiStore.setState({ layoutMode: 'code' });
+    const user = userEvent.setup();
+    const liveMessage = segmentedMessage({
+      status: 'streaming',
+      usage: null,
+      toolCalls: [
+        tool({
+          id: 'tool-shell',
+          name: 'run_command',
+          status: 'running',
+          arguments: '{"command":"pnpm test"}',
+        }),
+      ],
+      trace: [
+        {
+          reasoning: 'Vou checar o fixture.',
+          text: 'Ambos rejeitados (exit 65).',
+          durationMs: 2_000,
+          toolCalls: 1,
+        },
+      ],
+    });
+    const { rerender } = render(
+      <AgentSteps
+        streaming
+        phase="tool"
+        startedAt={Date.now() - 12_000}
+        message={liveMessage}
+      />,
+    );
+
+    const header = screen.getByRole('button', {
+      name: /Trabalhando por 12s/,
+      expanded: false,
+    });
+    await user.click(header);
+    expect(screen.getByRole('listitem', { name: 'Executou pnpm test' })).toBeTruthy();
+
+    rerender(
+      <AgentSteps
+        streaming={false}
+        phase={null}
+        message={{ ...liveMessage, status: 'complete', usage: { durationMs: 12_000 } }}
+      />,
+    );
     expect(
-      screen.getByRole('button', { name: /Executando comandos/, expanded: true }),
+      screen.getByRole('button', { name: /Trabalhou por 12s/, expanded: true }),
     ).toBeTruthy();
     expect(screen.getByRole('listitem', { name: 'Executou pnpm test' })).toBeTruthy();
   });
 
-  it('mostra "Analisando a solicitação" com a prévia do raciocínio ao vivo', () => {
+  it('mostra a linha compacta com prévia do raciocínio ao vivo', () => {
     useUiStore.setState({ layoutMode: 'code' });
 
     render(
@@ -1317,7 +1380,7 @@ describe('AgentSteps — execução separada por resposta (Code e Agentes)', () 
     );
 
     expect(
-      screen.getByRole('button', { name: /Analisando a solicitação/, expanded: true }),
+      screen.getByRole('button', { name: /Trabalhando por /, expanded: false }),
     ).toBeTruthy();
     expect(
       screen.getByText('Given this is a large project, maybe I should use teammates.'),

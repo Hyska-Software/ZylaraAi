@@ -154,6 +154,7 @@
     "toolsRunning": "Ejecutando herramientas…",
     "thinking": "Pensando…",
     "workedFor": "Trabajó durante {{duration}}",
+    "workingFor": "Trabajando durante {{duration}}",
     "thoughtFor": "Pensó durante {{duration}}",
     "steps_one": "{{count}} paso",
     "steps_other": "{{count}} pasos",
