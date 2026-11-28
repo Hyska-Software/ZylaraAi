@@ -74,6 +74,7 @@ import {
 } from '@/components/layout/conversationRowMeta';
 import { ConversationRowStatusChip } from '@/components/layout/ConversationRowStatusChip';
 import { ConversationSubagents } from '@/components/layout/ConversationSubagents';
+import { useConversationSubagentCount } from '@/components/layout/useConversationSubagentCount';
 import { LayoutModeSwitch } from '@/components/layout/LayoutModeSwitch';
 import { FamilyAvatar } from '@/components/models/FamilyAvatar';
 import { useIsCompact } from '@/components/layout/hooks';
@@ -185,6 +186,7 @@ function SessionRow({
   const time = conversationRowTime(conversation.updatedAt);
   const running = turn !== null;
   const liveSubagentCount = Object.keys(stream?.subagents ?? {}).length;
+  const subagentCount = useConversationSubagentCount(conversation.id, conversation.updatedAt);
   const [subagentsExpanded, setSubagentsExpanded] = useState(false);
   const nestedId = `code-session-subagents-${conversation.id}`;
 
@@ -194,36 +196,38 @@ function SessionRow({
       className={cn('group relative', sortableDropClass)}
     >
       <div className="relative flex items-center">
-        <button
-          type="button"
-          aria-label={
-            subagentsExpanded
-              ? t('common:shell.sidebar.collapseSubagents')
-              : t('common:shell.sidebar.expandSubagents')
-          }
-          aria-expanded={subagentsExpanded}
-          aria-controls={nestedId}
-          onClick={() => setSubagentsExpanded((value) => !value)}
-          className={cn(
-            'relative flex size-5 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
-            'transition-colors hover:bg-surface-hover hover:text-foreground',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-          )}
-        >
-          {subagentsExpanded ? (
-            <ChevronDown className="size-3.5" />
-          ) : (
-            <ChevronRight className="size-3.5" />
-          )}
-          {liveSubagentCount > 0 ? (
-            <span
-              title={t('common:shell.sidebar.subagentsTitle', { count: liveSubagentCount })}
-              className="absolute -right-1 -top-1 rounded-full bg-accent-soft px-1 text-[9px] font-medium leading-4 text-accent"
-            >
-              {liveSubagentCount}
-            </span>
-          ) : null}
-        </button>
+        {subagentCount > 0 ? (
+          <button
+            type="button"
+            aria-label={
+              subagentsExpanded
+                ? t('common:shell.sidebar.collapseSubagents')
+                : t('common:shell.sidebar.expandSubagents')
+            }
+            aria-expanded={subagentsExpanded}
+            aria-controls={nestedId}
+            onClick={() => setSubagentsExpanded((value) => !value)}
+            className={cn(
+              'relative flex size-5 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
+              'transition-colors hover:bg-surface-hover hover:text-foreground',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+            )}
+          >
+            {subagentsExpanded ? (
+              <ChevronDown className="size-3.5" />
+            ) : (
+              <ChevronRight className="size-3.5" />
+            )}
+            {liveSubagentCount > 0 ? (
+              <span
+                title={t('common:shell.sidebar.subagentsTitle', { count: liveSubagentCount })}
+                className="absolute -right-1 -top-1 rounded-full bg-accent-soft px-1 text-[9px] font-medium leading-4 text-accent"
+              >
+                {liveSubagentCount}
+              </span>
+            ) : null}
+          </button>
+        ) : null}
         <button
           type="button"
           {...sortable.itemProps(conversation.id)}
@@ -332,7 +336,7 @@ function SessionRow({
         </DropdownMenu>
       </div>
 
-      {subagentsExpanded ? (
+      {subagentsExpanded && subagentCount > 0 ? (
         <div id={nestedId}>
           <ConversationSubagents conversationId={conversation.id} />
         </div>

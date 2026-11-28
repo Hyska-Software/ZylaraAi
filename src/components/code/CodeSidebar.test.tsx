@@ -696,6 +696,23 @@ describe('CodeSidebar — Workspaces reais', () => {
     );
   });
 
+  it('hides the subagent control when the Code session has no subagents', async () => {
+    mocks.listWorkspaces.mockResolvedValue([workspace()]);
+    useChatStore.setState({
+      conversations: [
+        conversation({ id: 'c-1', title: 'Sessão sem subagentes', workspaceId: 'ws-1' }),
+      ],
+    });
+    useUiStore.setState({ activeWorkspaceId: 'ws-1', codeView: 'session' });
+
+    renderSidebar();
+
+    await screen.findByRole('button', { name: 'Sessão sem subagentes' });
+    await waitFor(() => expect(mocks.listSubagentConversations).toHaveBeenCalledWith('c-1'));
+    expect(screen.queryByRole('button', { name: 'Mostrar subagentes' })).toBeNull();
+    expect(document.querySelector('[aria-controls^="code-session-subagents-"]')).toBeNull();
+  });
+
   it('mostra erro de listagem com ação de tentar novamente', async () => {
     mocks.listWorkspaces.mockRejectedValueOnce(new Error('backend offline'));
     renderSidebar();

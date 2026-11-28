@@ -155,15 +155,32 @@ describe('Sidebar — linhas alinhadas à borda esquerda', () => {
   });
 
   it('drops the nested offset of expanded subagent rows', async () => {
+    mocks.listSubagentConversations.mockResolvedValue([
+      {
+        id: 'child-1',
+        title: 'Subagente: revisar diff',
+        createdAt: 2,
+        updatedAt: 2,
+        pinned: false,
+        providerId: 'opencode-go',
+        modelId: 'deepseek-v4.1-flash',
+        messageCount: 2,
+        lastStatus: 'complete',
+        parentConversationId: 'c-1',
+        subagentTaskCallId: 'task-1',
+        subagentType: 'review',
+        mode: 'code',
+      } satisfies Conversation,
+    ]);
     useChatStore.setState({
       conversations: [conversation({ id: 'c-1', title: 'Sessão do Chat' })],
     });
     render(<Sidebar />);
 
     const row = await screen.findByRole('button', { name: 'Sessão do Chat' });
-    const expand = row.parentElement?.querySelector('[aria-controls^="conversation-subagents-"]');
-    expect(expand).not.toBeNull();
-    fireEvent.click(expand as Element);
+    const expand = await screen.findByRole('button', { name: 'Mostrar subagentes' });
+    expect(row.parentElement?.contains(expand)).toBe(true);
+    fireEvent.click(expand);
 
     const group = row.closest('.group');
     expect(group?.querySelector('.ml-3')).toBeNull();
@@ -555,6 +572,21 @@ describe('Sidebar — mais informações nas linhas de conversa', () => {
 });
 
 describe('Sidebar — subagentes da conversa', () => {
+  it('hides the toggle when the conversation has no subagents', async () => {
+    useChatStore.setState({
+      conversations: [conversation({ id: 'c-parent', title: 'Conversa sem subagentes' })],
+      streamsByConversation: {},
+      messagesByConversation: {},
+    });
+
+    render(<Sidebar />);
+
+    await screen.findByRole('button', { name: 'Conversa sem subagentes' });
+    await waitFor(() => expect(mocks.listSubagentConversations).toHaveBeenCalledWith('c-parent'));
+    expect(screen.queryByRole('button', { name: 'Mostrar subagentes' })).toBeNull();
+    expect(document.querySelector('[aria-controls^="conversation-subagents-"]')).toBeNull();
+  });
+
   it('expands a conversation row, lists children and opens one as a subagent tab', async () => {
     mocks.listSubagentConversations.mockResolvedValue([
       {
@@ -589,7 +621,7 @@ describe('Sidebar — subagentes da conversa', () => {
 
     render(<Sidebar />);
 
-    const expand = screen.getByRole('button', { name: 'Mostrar subagentes' });
+    const expand = await screen.findByRole('button', { name: 'Mostrar subagentes' });
     expect(expand.getAttribute('aria-expanded')).toBe('false');
     expect(expand.parentElement?.firstElementChild).toBe(expand);
     expect(expand.className).toContain('shrink-0');

@@ -31,6 +31,7 @@ import {
 } from './conversationRowMeta';
 import { ConversationRowStatusChip } from './ConversationRowStatusChip';
 import { ConversationSubagents } from './ConversationSubagents';
+import { useConversationSubagentCount } from './useConversationSubagentCount';
 import { LayoutModeSwitch } from './LayoutModeSwitch';
 import { FamilyAvatar } from '@/components/models/FamilyAvatar';
 import { PluginSlot } from '@/components/plugins/PluginHosts';
@@ -136,6 +137,7 @@ function ConversationRow({
   const model = conversationRowModel(conversation, messages);
   const time = conversationRowTime(conversation.updatedAt);
   const liveSubagentCount = Object.keys(turn?.subagents ?? {}).length;
+  const subagentCount = useConversationSubagentCount(conversation.id, conversation.updatedAt);
   if (renaming) {
     return (
       <div
@@ -177,28 +179,30 @@ function ConversationRow({
       className={cn('group relative', sortableDropClass)}
     >
       <div className="relative flex items-center">
-        <button
-          type="button"
-          aria-label={expanded ? t('shell.sidebar.collapseSubagents') : t('shell.sidebar.expandSubagents')}
-          aria-expanded={expanded}
-          aria-controls={nestedId}
-          onClick={onToggleExpanded}
-          className={cn(
-            'relative flex size-5 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
-            'transition-colors hover:bg-surface-hover hover:text-foreground',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-          )}
-        >
-          {expanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
-          {liveSubagentCount > 0 ? (
-            <span
-              title={t('shell.sidebar.subagentsTitle', { count: liveSubagentCount })}
-              className="absolute -right-1 -top-1 rounded-full bg-accent-soft px-1 text-[9px] font-medium leading-4 text-accent"
-            >
-              {liveSubagentCount}
-            </span>
-          ) : null}
-        </button>
+        {subagentCount > 0 ? (
+          <button
+            type="button"
+            aria-label={expanded ? t('shell.sidebar.collapseSubagents') : t('shell.sidebar.expandSubagents')}
+            aria-expanded={expanded}
+            aria-controls={nestedId}
+            onClick={onToggleExpanded}
+            className={cn(
+              'relative flex size-5 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
+              'transition-colors hover:bg-surface-hover hover:text-foreground',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+            )}
+          >
+            {expanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+            {liveSubagentCount > 0 ? (
+              <span
+                title={t('shell.sidebar.subagentsTitle', { count: liveSubagentCount })}
+                className="absolute -right-1 -top-1 rounded-full bg-accent-soft px-1 text-[9px] font-medium leading-4 text-accent"
+              >
+                {liveSubagentCount}
+              </span>
+            ) : null}
+          </button>
+        ) : null}
         <button
           type="button"
           {...sortable.itemProps(conversation.id)}
@@ -293,7 +297,7 @@ function ConversationRow({
         </DropdownMenu.Root>
       </div>
 
-      {expanded ? (
+      {expanded && subagentCount > 0 ? (
         <div id={nestedId}>
           <ConversationSubagents conversationId={conversation.id} />
         </div>
