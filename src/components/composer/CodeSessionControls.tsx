@@ -179,7 +179,7 @@ export function CodeSessionControls({
             <span className="truncate @max-[42rem]:hidden">{permissionLabel}</span>
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="min-w-64">
+        <DropdownMenuContent align="start" className="w-[min(18rem,calc(100vw-2rem))]">
           <DropdownMenuLabel>{tc('session.permissionMenu')}</DropdownMenuLabel>
           {PERMISSION_ORDER.map((mode) => {
             const ModeIcon = PERMISSION_ICONS[mode];
@@ -197,7 +197,7 @@ export function CodeSessionControls({
           <DropdownMenuSeparator />
           <p
             className={cn(
-              'px-2 pb-1 text-[11px] leading-relaxed',
+              'px-2 pb-1 text-[11px] leading-relaxed break-words',
               permissionMode === 'autonomous' ? 'text-warning' : 'text-foreground-muted',
             )}
           >

@@ -187,6 +187,21 @@ describe('CodeSessionControls — troca de permissão', () => {
     expect(screen.getByText('O agente pode editar arquivos; comandos pedem aprovação.')).toBeTruthy();
   });
 
+  it('limita a largura do menu e quebra a descrição longa do modo Autônomo', async () => {
+    seedConversation('autonomous');
+    render(<CodeSessionControls conversationId="c-1" />);
+
+    openPermissionMenu();
+
+    const menu = await screen.findByRole('menu');
+    expect(menu.className).toContain('w-[min(18rem,calc(100vw-2rem))]');
+    expect(
+      screen.getByText(
+        'O agente executa comandos, edições, acesso a segredos e controle do computador sem pedir confirmação.',
+      ).className,
+    ).toContain('break-words');
+  });
+
   it('oferece o modo Revisar (cada escrita pede aprovação)', async () => {
     seedConversation('edit');
     render(<CodeSessionControls conversationId="c-1" />);
