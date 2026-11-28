@@ -849,6 +849,10 @@ pub struct TurnOptions {
     /// `conversation_id`.
     #[serde(skip)]
     pub wire_session_id: Option<String>,
+    /// Internal: resolved from `Settings::genui_enabled` by the harness, never
+    /// accepted from the renderer.
+    #[serde(skip)]
+    pub genui_enabled: bool,
     /// Agent capability allowlists. Internal: the harness resolves them from
     /// the persona bound to the conversation, never from the renderer.
     #[serde(skip)]
@@ -909,6 +913,7 @@ impl Default for TurnOptions {
             subagent_write: false,
             journal_owner: None,
             wire_session_id: None,
+            genui_enabled: true,
             allowed_tools: None,
             allowed_skills: None,
             allowed_mcp_servers: None,
@@ -1464,6 +1469,10 @@ pub struct Settings {
     pub system_prompt: String,
     pub web_search_enabled: bool,
     pub file_creation_enabled: bool,
+    /// When false, the agent cannot generate `ui` blocks or call `validate_ui`.
+    /// Legacy config files must keep GenUI enabled, hence the field-level default.
+    #[serde(default = "default_true")]
+    pub genui_enabled: bool,
     pub send_key: String,
     pub show_token_usage: bool,
     pub reduce_motion: bool,
@@ -1697,6 +1706,7 @@ impl Default for Settings {
             system_prompt: String::new(),
             web_search_enabled: true,
             file_creation_enabled: true,
+            genui_enabled: true,
             send_key: "enter".into(),
             show_token_usage: true,
             reduce_motion: false,

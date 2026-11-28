@@ -358,6 +358,14 @@ describe('Composer — variant por layoutMode (Chat | Code)', () => {
     expect(row?.className).toContain('@container');
   });
 
+  it('usa o ícone de clipe no botão de anexos', () => {
+    render(<Composer />);
+
+    const button = screen.getByRole('button', { name: 'Anexar arquivos' });
+    expect(button.querySelector('svg.lucide-paperclip')).toBeTruthy();
+    expect(button.querySelector('svg.lucide-plus')).toBeNull();
+  });
+
   it('no modo Agentes mostra o seletor com a rota da persona na home', () => {
     useAgentStore.setState({
       agentsById: {

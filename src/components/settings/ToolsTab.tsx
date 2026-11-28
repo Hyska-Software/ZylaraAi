@@ -162,6 +162,17 @@ export function ToolsTab() {
         </SettingRow>
 
         <SettingRow
+          label={t('tools.agent.genui.label')}
+          description={t('tools.agent.genui.description')}
+        >
+          <Switch
+            checked={settings.genuiEnabled}
+            onCheckedChange={(checked) => void saveSettings({ genuiEnabled: checked })}
+            aria-label={t('tools.agent.genui.aria')}
+          />
+        </SettingRow>
+
+        <SettingRow
           label={t('tools.agent.attachments.label')}
           description={t('tools.agent.attachments.description')}
         >

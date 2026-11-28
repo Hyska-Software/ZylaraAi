@@ -282,6 +282,8 @@ pub struct PluginSnapshot {
 #[serde(rename_all = "camelCase")]
 pub struct PluginPromptContext {
     pub text: String,
+    /// GenUI component guidance, appended only while GenUI generation is enabled.
+    pub genui_text: String,
     pub fingerprint: String,
     pub enabled_ids: Vec<String>,
 }
@@ -396,6 +398,7 @@ struct RuntimeState {
     records: Vec<PluginRecord>,
     tools: BTreeMap<String, (String, ToolContribution)>,
     prompt_text: String,
+    genui_prompt: String,
     fingerprint: String,
     skills: Vec<PluginSkillRoot>,
     modes: Vec<PluginModeView>,
@@ -409,6 +412,7 @@ impl Default for RuntimeState {
             records: Vec::new(),
             tools: BTreeMap::new(),
             prompt_text: String::new(),
+            genui_prompt: String::new(),
             fingerprint: sha256_hex(b"plugins:none"),
             skills: Vec::new(),
             modes: Vec::new(),
@@ -817,10 +821,7 @@ impl PluginManager {
                 ));
             }
         }
-        prompt_text.push_str(&crate::tools::genui::extension::prompt_section(
-            &genui_components,
-            4_000,
-        ));
+        let genui_prompt = crate::tools::genui::extension::prompt_section(&genui_components, 4_000);
         let mut modes = Vec::new();
         let mut templates = Vec::new();
         for plugin in &active {
@@ -888,13 +889,21 @@ impl PluginManager {
         }
         modes.sort_by(|left, right| left.key.cmp(&right.key));
         templates.sort_by(|left, right| left.key.cmp(&right.key));
-        let fingerprint =
-            compute_fingerprint(&active, &tools, &prompt_text, &skills, &modes, &templates);
+        let fingerprint = compute_fingerprint(
+            &active,
+            &tools,
+            &prompt_text,
+            &genui_prompt,
+            &skills,
+            &modes,
+            &templates,
+        );
         let state = RuntimeState {
             active,
             records,
             tools,
             prompt_text,
+            genui_prompt,
             fingerprint,
             skills,
             modes,
@@ -988,6 +997,7 @@ impl PluginManager {
         let state = self.state.read();
         PluginPromptContext {
             text: state.prompt_text.clone(),
+            genui_text: state.genui_prompt.clone(),
             fingerprint: state.fingerprint.clone(),
             enabled_ids: state
                 .active
@@ -2483,6 +2493,7 @@ fn compute_fingerprint(
     active: &[LoadedPlugin],
     tools: &BTreeMap<String, (String, ToolContribution)>,
     prompt_text: &str,
+    genui_prompt: &str,
     skills: &[PluginSkillRoot],
     modes: &[PluginModeView],
     templates: &[PluginTemplateView],
@@ -2528,6 +2539,7 @@ fn compute_fingerprint(
         "plugins": plugins,
         "tools": tools,
         "promptHash": sha256_hex(prompt_text.as_bytes()),
+        "genuiPromptHash": sha256_hex(genui_prompt.as_bytes()),
         "skills": skills_json,
         "modes": modes
             .iter()

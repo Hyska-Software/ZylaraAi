@@ -1453,6 +1453,7 @@ fn code_prompt_snapshot(
         options.system_prompt_override.as_deref(),
         &settings.locale,
         &options.plugin_fingerprint,
+        settings.genui_enabled,
         tool_definitions,
     );
     let base_key = cache::snapshot::snapshot_key(
@@ -1491,13 +1492,14 @@ fn code_prompt_snapshot(
 
     // Constrói uma única vez (data da sessão congelada; sem relógio) e persiste.
     let session_date = prompt::session_date(conversation.created_at);
-    let mut system_prompt = code::prompt::build_system_prompt(
+    let mut system_prompt = code::prompt::build_system_prompt_with_genui(
         model,
         &prompt_ctx,
         tool_prompts,
         std::env::consts::OS,
         &session_date,
         &settings.locale,
+        settings.genui_enabled,
     );
     // Agent persona on top of the coding profile: identity, instructions and
     // the optional memory guidance. It never grants permissions.
@@ -2256,6 +2258,9 @@ pub async fn run_turn(
     // `run_code` is opt-in: the turn option is further gated by the global
     // setting, so the tool/prompt section disappears when code execution is off.
     options.run_code = options.run_code && settings.code_execution_enabled;
+    // GenUI is an opt-out capability: the renderer never sends this internal
+    // flag, so the global setting is authoritative for both prompt profiles.
+    options.genui_enabled = settings.genui_enabled;
     // Child turns keep a short internal budget; user turns stay unbounded.
     // The renderer cannot set this field (serde(skip)).
     if profile == TurnProfile::Code && options.delegation_depth > 0 {
@@ -2457,7 +2462,16 @@ pub async fn run_turn(
             options.plugin_mode_tools_add = crate::harness::plugin_modes::tools_added(&modes);
             options.plugin_mode_tools_remove = crate::harness::plugin_modes::tools_removed(&modes);
             options.plugin_mode_writes_blocked = crate::harness::plugin_modes::writes_blocked(&modes);
-            options.plugin_prompt = format!("{}{}", context.text, mode_prompt);
+            options.plugin_prompt = format!(
+                "{}{}{}",
+                context.text,
+                if settings.genui_enabled {
+                    context.genui_text.as_str()
+                } else {
+                    ""
+                },
+                mode_prompt
+            );
             options.plugin_fingerprint = format!(
                 "{}:{}",
                 context.fingerprint,
@@ -2823,13 +2837,14 @@ pub async fn run_turn(
     let system_prompt = match (profile, code_context.as_ref()) {
         (TurnProfile::Code, Some(code_ctx)) => match code_snapshot.as_ref() {
             Some(snapshot) => snapshot.system_prompt.clone(),
-            None => code::prompt::build_system_prompt(
+            None => code::prompt::build_system_prompt_with_genui(
                 &model,
                 &code_ctx.prompt_context(),
                 &code_tool_prompts_list,
                 std::env::consts::OS,
                 &session_date,
                 &settings.locale,
+                settings.genui_enabled,
             ),
         },
         _ => match chat_snapshot.as_ref() {
@@ -5734,6 +5749,8 @@ fn code_enabled_specs(
             .filter(|spec| has_workspace || !spec.requires_workspace)
             .filter(|spec| settings.shell_enabled || spec.name != "run_command")
             .filter(|spec| settings.web_search_enabled || spec.name != "web_search")
+            // GenUI is opt-out: hide `validate_ui` from the Code catalog too.
+            .filter(|spec| settings.genui_enabled || spec.name != "validate_ui")
             // Plugin Studio is only exposed in Plugin Creator mode.
             .filter(|spec| spec.name != crate::tools::plugins_studio::NAME || ctx.creator_mode)
             // Subagents: read-only scouts or autonomous workers (write + shell).
@@ -12981,6 +12998,7 @@ mod agent_loop_tests {
             options.system_prompt_override.as_deref(),
             &settings.locale,
             &options.plugin_fingerprint,
+            settings.genui_enabled,
             tools,
         );
         cache::snapshot::snapshot_key(
@@ -15486,6 +15504,20 @@ mod agent_loop_tests {
             "subagente não instala plugins no host"
         );
         assert!(subagent.contains(&"read_file"));
+    }
+
+    #[test]
+    fn code_catalog_excludes_validate_ui_when_genui_is_disabled() {
+        let mut context = code::context::CodeTurnContext::default();
+        context.root = Some(PathBuf::from("C:/workspace"));
+        let mut settings = Settings::default();
+        settings.genui_enabled = false;
+        let names: Vec<&str> = code_enabled_specs(&context, &settings, 0, false)
+            .iter()
+            .map(|spec| spec.name)
+            .collect();
+        assert!(!names.contains(&"validate_ui"), "{names:?}");
+        assert!(names.contains(&"read_file"), "{names:?}");
     }
 
     #[test]

@@ -4,12 +4,13 @@ import { t } from '@/lib/i18n';
 /** Native picker filters: images and the documents `documents::extract` handles. */
 export function attachmentFilters(): { name: string; extensions: string[] }[] {
   return [
+    // The native picker selects the first filter by default: always start unfiltered.
+    { name: t('composer:attachments.filters.all'), extensions: ['*'] },
     {
       name: t('composer:attachments.filters.documents'),
       extensions: ['pdf', 'docx', 'xlsx', 'pptx', 'txt', 'md', 'json', 'csv'],
     },
     { name: t('composer:attachments.filters.images'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] },
-    { name: t('composer:attachments.filters.all'), extensions: ['*'] },
   ];
 }
 

@@ -774,6 +774,11 @@
         "description": "Lets the model generate artifacts (documents, spreadsheets, code, HTML).",
         "aria": "Enable file creation"
       },
+      "genui": {
+        "label": "Generative UI (GenUI)",
+        "description": "Lets the model render interactive `ui` cards for structured answers. Turning it off removes GenUI generation; cards already in chat history stay visible.",
+        "aria": "Enable generative UI"
+      },
       "attachments": {
         "label": "Send attachments to the model",
         "description": "Includes extracted text and images from attachments in the context.",

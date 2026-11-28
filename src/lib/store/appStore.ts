@@ -139,6 +139,7 @@ const DEFAULT_SETTINGS: Settings = {
   systemPrompt: '',
   webSearchEnabled: true,
   fileCreationEnabled: true,
+  genuiEnabled: true,
   sendKey: 'enter',
   showTokenUsage: true,
   reduceMotion: false,

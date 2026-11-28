@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowUp, FilePlus, Globe, Plus, Square, Target, TriangleAlert, Zap } from 'lucide-react';
+import { ArrowUp, FilePlus, Globe, Paperclip, Square, Target, TriangleAlert, Zap } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { toast } from 'sonner';
 import { credentialGateMessage } from '@/components/chat/turnError';
@@ -1079,7 +1079,7 @@ export function Composer() {
             loading={attaching}
             onClick={() => void handleAttach()}
           >
-            <Plus className="size-4" />
+            <Paperclip className="size-4" />
           </IconButton>
 
           {codeSessionConversation ? (

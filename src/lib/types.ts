@@ -2430,6 +2430,8 @@ export interface Settings {
   systemPrompt: string;
   webSearchEnabled: boolean;
   fileCreationEnabled: boolean;
+  /** Opt-out: disables the agent's Generative UI generation and `validate_ui` tool. */
+  genuiEnabled: boolean;
   sendKey: 'enter' | 'ctrl+enter';
   showTokenUsage: boolean;
   reduceMotion: boolean;

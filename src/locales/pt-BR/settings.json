@@ -774,6 +774,11 @@
         "description": "Permite gerar artefatos (documentos, planilhas, código, HTML).",
         "aria": "Ativar criação de arquivos"
       },
+      "genui": {
+        "label": "Interface generativa (GenUI)",
+        "description": "Permite que o modelo gere cards interativos `ui` para respostas estruturadas. Ao desativar, a geração de GenUI é desligada; cards já existentes no histórico continuam visíveis.",
+        "aria": "Ativar interface generativa"
+      },
       "attachments": {
         "label": "Enviar anexos ao modelo",
         "description": "Inclui o texto extraído e imagens dos anexos no contexto.",

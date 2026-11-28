@@ -252,13 +252,16 @@ describe('AgentChannelView — anexos', () => {
     expect(mocks.importClipboardAttachments).not.toHaveBeenCalled();
   });
 
-  it('anexa pelo botão + e publica somente com anexo', async () => {
+  it('anexa pelo botão de clipe e publica somente com anexo', async () => {
     dialog.open.mockResolvedValue('C:\\docs\\relatorio.pdf');
     mocks.importAttachments.mockResolvedValue([attachmentInfo()]);
     render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
     await screen.findByLabelText('Mensagem para o canal Lançamento');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Anexar arquivos' }));
+    const attachButton = screen.getByRole('button', { name: 'Anexar arquivos' });
+    expect(attachButton.querySelector('svg.lucide-paperclip')).toBeTruthy();
+    expect(attachButton.querySelector('svg.lucide-plus')).toBeNull();
+    fireEvent.click(attachButton);
     await waitFor(() =>
       expect(mocks.importAttachments).toHaveBeenCalledWith(['C:\\docs\\relatorio.pdf']),
     );

@@ -181,6 +181,42 @@ fn committed_fixtures_validate() {
 }
 
 #[test]
+fn plugin_genui_prompt_is_kept_separate_from_the_general_prompt() {
+    let temp = tempfile::tempdir().expect("temp");
+    let settings = Settings {
+        plugin_dev_mode: true,
+        ..Settings::default()
+    };
+    let manager = manager(&temp, &settings);
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("plugins")
+        .join("fixtures")
+        .join("sandbox-demo-1.2.0.zplugin");
+    let record = manager
+        .install(
+            &fixture,
+            super::InstallOptions {
+                source: "test".to_string(),
+                allow_unsigned: false,
+                granted_permissions: None,
+            },
+        )
+        .expect("install signed fixture");
+    manager
+        .set_enabled(&record.id, true)
+        .expect("user activation");
+    let prompt = manager.prompt_context();
+    assert!(
+        !prompt.genui_text.is_empty(),
+        "fixture declares a `ui.genui` component"
+    );
+    // The general prompt no longer carries GenUI guidance; the harness appends
+    // `genui_text` only while the GenUI setting is enabled.
+    assert!(!prompt.text.contains("Generative UI"), "{text}", text = prompt.text);
+}
+
+#[test]
 fn agent_install_stages_the_plugin_disabled_until_the_user_activates_it() {
     let temp = tempfile::tempdir().expect("temp");
     let manager = manager(&temp, &Settings::default());

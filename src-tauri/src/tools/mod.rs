@@ -218,8 +218,10 @@ pub fn definitions(options: &TurnOptions) -> Vec<ToolDefinition> {
     // pelas flags do turno.
     tools.push(artifact_library::list_definition());
     tools.push(artifact_library::read_definition());
-    // Sempre disponível: o agente valida o JSON do bloco `ui` antes de emitir.
-    tools.push(genui::definition());
+    // GenUI validation is only offered while the user allows GenUI generation.
+    if options.genui_enabled {
+        tools.push(genui::definition());
+    }
     // O agente pode preparar um plugin, mas nunca ativá-lo: a instalação deixa
     // o plugin desativado e o usuário concede as permissões/ativa na UI.
     // Subagentes não instalam plugins no host.
@@ -555,6 +557,17 @@ mod tests {
                 "install_plugin"
             ]
         );
+    }
+
+    #[test]
+    fn definitions_hide_validate_ui_when_genui_is_disabled() {
+        let options = TurnOptions {
+            genui_enabled: false,
+            ..TurnOptions::default()
+        };
+        let names: Vec<String> = definitions(&options).into_iter().map(|tool| tool.name).collect();
+        assert!(!names.iter().any(|name| name == "validate_ui"), "{names:?}");
+        assert!(names.iter().any(|name| name == "fetch_url"), "{names:?}");
     }
 
     #[test]

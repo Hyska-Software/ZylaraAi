@@ -28,7 +28,7 @@ use super::goal::{GOAL_BLOCKED_STREAK, GOAL_MAX_OBJECTIVE_CHARS};
 
 /// Version of the Code prompt layout (part of the `prompt_snapshots` identity).
 /// Bump whenever the stable prompt text changes.
-pub const PROMPT_VERSION: u32 = 14;
+pub const PROMPT_VERSION: u32 = 15;
 
 /// Orientação de uma ferramenta habilitada no turno (gerada pelo registry).
 #[derive(Debug, Clone, Copy)]
@@ -683,7 +683,7 @@ fn editing_section() -> &'static str {
        (`run_in_background`); collect the output with `job_output`.\n"
 }
 
-fn response_section(subagent: bool, locale: &str) -> String {
+fn response_section(subagent: bool, locale: &str, genui_enabled: bool) -> String {
     if subagent {
         return "# Response format\n\n\
              - You are reporting to the parent agent, not directly to the user. Return a concise, \
@@ -697,7 +697,7 @@ fn response_section(subagent: bool, locale: &str) -> String {
             .to_string();
     }
     let language = crate::i18n::language_meta(locale).prompt_name;
-    format!(
+    let mut text = format!(
         "# Response format\n\n\
          - Respond in {language}, direct and technical; no preamble.\n\
          - Use Markdown (short headings, lists, fenced code blocks with a language). Prefer one `ui` \
@@ -707,7 +707,14 @@ fn response_section(subagent: bool, locale: &str) -> String {
          - Quote only the code snippet needed to explain; the rest stays in the file.\n\
          - When you need a decision from the user, use `ask_user` with clear options instead of \
            asking in prose.\n"
-    )
+    );
+    if !genui_enabled {
+        text = text.replace(
+            "- Use Markdown (short headings, lists, fenced code blocks with a language). Prefer one `ui` block over a table/list whenever the answer has structured, comparable or actionable evidence and you judge it viable (see **Generative UI in this session** below).\n",
+            "- Use Markdown (short headings, lists, fenced code blocks with a language).\n",
+        );
+    }
+    text
 }
 
 /// Generative UI guidance specific to the Code profile, followed by the shared
@@ -763,6 +770,20 @@ pub fn build_system_prompt(
     platform: &str,
     session_date: &str,
     locale: &str,
+) -> String {
+    build_system_prompt_with_genui(model, ctx, tools, platform, session_date, locale, true)
+}
+
+/// Same prompt with the user's GenUI opt-out applied. The harness passes the
+/// resolved setting; every other caller keeps the enabled default.
+pub fn build_system_prompt_with_genui(
+    model: &ModelInfo,
+    ctx: &CodeContext,
+    tools: &[ToolPrompt],
+    platform: &str,
+    session_date: &str,
+    locale: &str,
+    genui_enabled: bool,
 ) -> String {
     let mut out = String::new();
     if ctx.subagent && ctx.subagent_writable {
@@ -821,8 +842,8 @@ pub fn build_system_prompt(
         out.push_str(&project);
         out.push('\n');
     }
-    out.push_str(&response_section(ctx.subagent, locale));
-    if !ctx.subagent {
+    out.push_str(&response_section(ctx.subagent, locale, genui_enabled));
+    if !ctx.subagent && genui_enabled {
         out.push_str(&generative_ui_section(locale));
     }
     out
@@ -1137,6 +1158,30 @@ mod tests {
                 rule.id
             );
         }
+    }
+
+    #[test]
+    fn code_prompt_omits_genui_guidance_when_the_setting_is_off() {
+        let prompt = build_system_prompt_with_genui(
+            &model(),
+            &ctx(),
+            &[],
+            "Windows",
+            "2026-10-27",
+            "pt-BR",
+            false,
+        );
+        for needle in [
+            "# Generative UI in this session",
+            "# Generative UI (`ui` blocks)",
+            "Prefer one `ui` block over a table/list",
+            "`validate_ui`",
+            "Default to a `ui` block whenever you judge it viable",
+        ] {
+            assert!(!prompt.contains(needle), "GenUI still advertised: {needle}");
+        }
+        assert!(prompt.contains("# Response format"));
+        assert!(prompt.contains("Use Markdown (short headings"));
     }
 
     #[test]

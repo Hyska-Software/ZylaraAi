@@ -19,7 +19,7 @@ import {
   Crown,
   ListChecks,
   Loader2,
-  Plus,
+  Paperclip,
   Settings2,
   Users,
 } from 'lucide-react';
@@ -877,7 +877,7 @@ export function AgentChannelView({
                     loading={attaching}
                     onClick={() => void handleAttach()}
                   >
-                    <Plus className="size-4" />
+                    <Paperclip className="size-4" />
                   </IconButton>
                   <Slot
                     name="agent.channel.composer.actions"

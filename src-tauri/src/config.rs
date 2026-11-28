@@ -2367,6 +2367,22 @@ mod tests {
     }
 
     #[test]
+    fn genui_setting_defaults_to_enabled_and_keeps_an_explicit_opt_out() {
+        assert!(Settings::default().genui_enabled);
+
+        // Config files written before this field existed must keep GenUI on.
+        let legacy: Settings =
+            serde_json::from_str(r#"{"theme":"dark","webSearchEnabled":false}"#)
+                .expect("legacy settings");
+        assert!(legacy.genui_enabled);
+        assert!(normalize_settings(legacy).genui_enabled);
+
+        let disabled: Settings =
+            serde_json::from_str(r#"{"genuiEnabled":false}"#).expect("disabled genui");
+        assert!(!normalize_settings(disabled).genui_enabled);
+    }
+
+    #[test]
     fn skill_settings_default_to_safe_values() {
         let defaults = Settings::default();
         // O item "Skills" da sidebar aparece por padrão.

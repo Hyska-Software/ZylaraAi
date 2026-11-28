@@ -30,6 +30,7 @@ function settings(overrides: Partial<Settings> = {}): Settings {
     systemPrompt: '',
     webSearchEnabled: true,
     fileCreationEnabled: true,
+    genuiEnabled: true,
     sendKey: 'enter',
     showTokenUsage: true,
     reduceMotion: false,

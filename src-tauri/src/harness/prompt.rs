@@ -23,7 +23,7 @@ use crate::tools::skills::Skill;
 /// Part of the persisted `prompt_snapshots` identity (`snapshot_key`, F2a):
 /// bump it whenever the prompt text/sections change so a session never reuses a
 /// snapshot built by an older prompt.
-pub const PROMPT_VERSION: u32 = 4;
+pub const PROMPT_VERSION: u32 = 5;
 
 /// Session date (`YYYY-MM-DD`) frozen from the conversation creation time.
 ///
@@ -87,6 +87,7 @@ fn build_system_prompt_inner(
     let model_name = model.name.as_str();
     let extra = extra_instructions(settings, options);
     let language = crate::i18n::language_meta(&settings.locale).prompt_name;
+    let genui_style_bullet = "- Prefer a `ui` block whenever the answer has structured or actionable data (**Generative UI** section); keep a Markdown table only for small, static comparisons, and never duplicate the same information in both.\n";
 
     let mut prompt = String::with_capacity(24_000);
     prompt.push_str(&format!(
@@ -127,8 +128,10 @@ fn build_system_prompt_inner(
          - Prefer primary/official sources and mention the publication date when it is relevant.\n\
          - If the sources disagree, explain the disagreement instead of silently choosing one.\n\n",
     );
-    prompt.push_str(markdown_formatting_section());
-    prompt.push_str(&generative_ui_section(contract::contract()));
+    prompt.push_str(&markdown_formatting_section(settings.genui_enabled));
+    if settings.genui_enabled {
+        prompt.push_str(&generative_ui_section(contract::contract()));
+    }
     prompt.push_str(
         "# Files and artifacts\n\
          - Use `create_file` to deliver long content or content the user wants to keep: documents \
@@ -181,10 +184,14 @@ fn build_system_prompt_inner(
         prompt.push_str(&extra);
         prompt.push('\n');
     }
+    if !settings.genui_enabled {
+        prompt = prompt.replace(genui_style_bullet, "");
+    }
     prompt
 }
 
 fn tools_section(options: &TurnOptions) -> String {
+    let validate_ui_bullet = "- `validate_ui(block)`: validates the complete JSON of a `ui` block before emitting it and returns `{ ok, summary, errors, warnings, normalized }` with the exact path of each problem. **Always available**; it does not count toward the 6-call data-tool budget — ideally at most 2 times per response.\n";
     let mut section = String::from(
         "# Tools\n\
          You have tools and must use them when you need current or external data. Call independent \
@@ -264,6 +271,9 @@ fn tools_section(options: &TurnOptions) -> String {
              Only available in Plugin Creator mode. Read `plugin-authoring` and the relevant \
              bundled skills first; install is always disabled.\n",
         );
+    }
+    if !options.genui_enabled {
+        section = section.replace(validate_ui_bullet, "");
     }
     section
 }
@@ -443,8 +453,8 @@ fn code_execution_section(options: &TurnOptions, settings: &Settings) -> Option<
 /// regras de uso que dependem do renderer. O catálogo da UI generativa **não**
 /// é repetido aqui: a seção `# Generative UI (`ui` blocks)` é derivada de
 /// `data/genui-contract.json`.
-fn markdown_formatting_section() -> &'static str {
-    r#"# Markdown formatting
+fn markdown_formatting_section(genui_enabled: bool) -> String {
+    let full = r#"# Markdown formatting
 The interface renders **full GFM** and the extensions below. Use the simplest resource that solves the communication and prefer plain Markdown over HTML.
 
 ## Blocks
@@ -484,7 +494,22 @@ The interface renders **full GFM** and the extensions below. Use the simplest re
 - Do not invent syntax: only what is listed here renders (no MDX, frontmatter, emoji shortcode, definition list, or wiki link).
 - Do not use HTML/CSS to control appearance: colors, fonts, and spacing come from the design system.
 
-"#
+"#;
+    if genui_enabled {
+        return full.to_string();
+    }
+    // GenUI is opt-out: keep the Markdown grammar but drop every line that
+    // teaches or recommends emitting a `ui` block.
+    let mut out = String::with_capacity(full.len());
+    for line in full.lines() {
+        if line.starts_with("- GFM tables:") {
+            out.push_str("- GFM tables: header row, separator, and data rows, with the same number of columns. Alignment in the separator: `:---` left, `:---:` centered, `---:` right. Use for small and static comparisons.\n");
+        } else if !line.contains("`ui`") && !line.contains("`validate_ui`") {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
 }
 
 /// Seção de UI generativa inteiramente derivada do contrato v2.
@@ -1199,6 +1224,30 @@ mod tests {
     }
 
     #[test]
+    fn prompt_omits_all_genui_guidance_when_the_setting_is_off() {
+        let mut settings = Settings::default();
+        settings.genui_enabled = false;
+        let options = TurnOptions {
+            genui_enabled: false,
+            ..TurnOptions::default()
+        };
+        let prompt = build_system_prompt(&model(), &options, &settings, &[], SESSION_DATE);
+        for needle in [
+            "# Generative UI (`ui` blocks)",
+            "Prefer a `ui` block whenever the answer has structured",
+            "`validate_ui(block)`",
+            "Validate with `validate_ui` before emitting",
+            "use the `ui` block for the main data",
+        ] {
+            assert!(!prompt.contains(needle), "GenUI still advertised: {needle}");
+        }
+        // Unrelated Markdown/tool guidance must remain intact.
+        assert!(prompt.contains("# Markdown formatting"));
+        assert!(prompt.contains("- GFM tables: header row"));
+        assert!(prompt.contains("at most 6 calls per response"));
+    }
+
+    #[test]
     fn documented_ui_examples_are_valid_and_lint_clean() {
         let prompt = default_prompt();
         for (name, raw) in [
@@ -1397,7 +1446,7 @@ mod tests {
     fn prompt_does_not_duplicate_genui_contract() {
         // A seção de Markdown só remete à UI generativa; catálogo, regras e
         // limites continuam vindo exclusivamente do contrato.
-        let markdown = markdown_formatting_section();
+        let markdown = markdown_formatting_section(true);
         let contract = contract::contract();
         for component in &contract.components {
             assert!(

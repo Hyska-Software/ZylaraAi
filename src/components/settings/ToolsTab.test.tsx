@@ -42,6 +42,7 @@ function settings(overrides: Partial<Settings> = {}): Settings {
     systemPrompt: '',
     webSearchEnabled: true,
     fileCreationEnabled: true,
+    genuiEnabled: true,
     sendKey: 'enter',
     showTokenUsage: true,
     reduceMotion: false,
@@ -128,6 +129,26 @@ describe('ToolsTab — execução', () => {
 
     expect(screen.queryByText('Máximo de passos')).toBeNull();
     expect(screen.queryByText('Personalizar temperatura')).toBeNull();
+  });
+});
+
+describe('ToolsTab — geração de UI generativa', () => {
+  it('desliga a geração de GenUI e salva a preferência', async () => {
+    render(<ToolsTab />);
+
+    const genuiSwitch = screen.getByRole('switch', {
+      name: 'Ativar interface generativa',
+    }) as HTMLButtonElement;
+    expect(genuiSwitch.getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(genuiSwitch);
+
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ genuiEnabled: false }),
+      );
+    });
+    expect(useAppStore.getState().settings.genuiEnabled).toBe(false);
   });
 });
 

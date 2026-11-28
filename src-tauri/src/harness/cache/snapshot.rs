@@ -167,6 +167,7 @@ pub fn config_hash(
             "codeTimeoutSecs": settings.code_timeout_secs,
             "webSearchEnabled": settings.web_search_enabled,
             "fileCreationEnabled": settings.file_creation_enabled,
+            "genuiEnabled": settings.genui_enabled,
             "codeExecutionEnabled": settings.code_execution_enabled,
             "disabledSkills": disabled,
         },
@@ -198,6 +199,7 @@ pub fn code_config_hash(
     system_prompt_override: Option<&str>,
     locale: &str,
     plugin_fingerprint: &str,
+    genui_enabled: bool,
     tools: &[ToolDefinition],
 ) -> String {
     let project = project.map(|project| {
@@ -229,6 +231,7 @@ pub fn code_config_hash(
         "systemPromptOverride": system_prompt_override.unwrap_or(""),
         "locale": locale,
         "pluginFingerprint": plugin_fingerprint,
+        "genuiEnabled": genui_enabled,
         "toolsHash": tools_hash(tools),
     });
     stable_hash(&canonical.to_string())
@@ -499,6 +502,7 @@ mod tests {
             None,
             "pt-BR",
             "",
+            true,
             &tools,
         );
         // Estável com os mesmos inputs.
@@ -516,6 +520,7 @@ mod tests {
                 None,
                 "pt-BR",
                 "",
+                true,
                 &tools,
             )
         );
@@ -537,6 +542,7 @@ mod tests {
                 None,
                 "pt-BR",
                 "",
+                true,
                 &tools
             )
         );
@@ -560,6 +566,7 @@ mod tests {
                 None,
                 "pt-BR",
                 "",
+                true,
                 &tools
             )
         );
@@ -577,6 +584,7 @@ mod tests {
                 Some("foco em testes"),
                 "pt-BR",
                 "",
+                true,
                 &tools
             )
         );
@@ -594,6 +602,7 @@ mod tests {
                 None,
                 "pt-BR",
                 "",
+                true,
                 &[tool("read_file")]
             )
         );
@@ -612,6 +621,26 @@ mod tests {
                 None,
                 "en",
                 "",
+                true,
+                &tools
+            )
+        );
+        // GenUI opt-out changes the prompt, so it invalidates the snapshot.
+        assert_ne!(
+            base,
+            code_config_hash(
+                &model(),
+                Some("demo"),
+                Some("C:/dev/zylara"),
+                Some("# Regras do projeto"),
+                Some(&project),
+                "Windows",
+                true,
+                0,
+                None,
+                "pt-BR",
+                "",
+                false,
                 &tools
             )
         );
