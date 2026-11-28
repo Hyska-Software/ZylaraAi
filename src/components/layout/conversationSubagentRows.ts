@@ -71,6 +71,20 @@ function statusOfTool(status: ToolCallStatus): ConversationSubagentStatus {
   return 'done';
 }
 
+/**
+ * Live children still executing. Finished/done/error/cancelled entries remain in
+ * the turn map for transcripts, so the sidebar badge must not count them.
+ */
+export function runningSubagentCount(
+  subagents: Record<string, SubagentLiveState> | null | undefined,
+): number {
+  let count = 0;
+  for (const state of Object.values(subagents ?? {})) {
+    if (state.status === 'running') count += 1;
+  }
+  return count;
+}
+
 function toolInfo(tool: ToolCallRecord): ToolSubagentInfo | null {
   const presentation = tool.presentation?.kind === 'subagent' ? tool.presentation : null;
   if (!presentation) return null;

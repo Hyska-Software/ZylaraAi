@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { ChatMessage, Conversation, SubagentLiveState, ToolCallRecord } from '@/lib/types';
-import { conversationSubagentRows } from './conversationSubagentRows';
+import { conversationSubagentRows, runningSubagentCount } from './conversationSubagentRows';
 
 function child(
   id: string,
@@ -153,5 +153,33 @@ describe('conversationSubagentRows', () => {
     });
 
     expect(rows.map((row) => row.status)).toEqual(['error', 'error', 'cancelled', 'done']);
+  });
+});
+
+describe('runningSubagentCount', () => {
+  it('returns zero when there is no live subagent state', () => {
+    expect(runningSubagentCount(null)).toBe(0);
+    expect(runningSubagentCount(undefined)).toBe(0);
+    expect(runningSubagentCount({})).toBe(0);
+  });
+
+  it('counts only entries still running', () => {
+    const subagents = {
+      'task-1': live('task-1', 'child-1'),
+      'task-2': live('task-2', 'child-2', { status: 'done' }),
+      'task-3': live('task-3', 'child-3', { status: 'error' }),
+      'task-4': live('task-4', 'child-4', { status: 'cancelled' }),
+    };
+
+    expect(runningSubagentCount(subagents)).toBe(1);
+  });
+
+  it('returns zero when every live subagent has finished', () => {
+    expect(
+      runningSubagentCount({
+        'task-1': live('task-1', 'child-1', { status: 'done' }),
+        'task-2': live('task-2', 'child-2', { status: 'cancelled' }),
+      }),
+    ).toBe(0);
   });
 });

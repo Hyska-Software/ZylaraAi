@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { AppInfo, ChatMessage, Conversation, Settings, Workspace } from '@/lib/types';
+import type {
+  AppInfo,
+  ChatMessage,
+  Conversation,
+  Settings,
+  SubagentLiveState,
+  Workspace,
+} from '@/lib/types';
 
 const mocks = vi.hoisted(() => ({
   listWorkspaces: vi.fn(),
@@ -132,6 +139,25 @@ function streamingState(overrides: Partial<StreamingState> = {}): StreamingState
     startedAt: 1,
     turnKind: 'user',
     ...overrides,
+  };
+}
+
+function liveSubagent(taskCallId: string, status: SubagentLiveState['status']): SubagentLiveState {
+  return {
+    taskCallId,
+    conversationId: `child-${taskCallId}`,
+    subagentType: 'explore',
+    description: `task ${taskCallId}`,
+    prompt: 'work',
+    providerId: 'opencode-go',
+    modelId: 'deepseek-v4.1-flash',
+    status,
+    startedAt: 10,
+    steps: 0,
+    text: '',
+    reasoning: '',
+    trace: [],
+    toolCalls: [],
   };
 }
 
@@ -691,9 +717,63 @@ describe('CodeSidebar — Workspaces reais', () => {
     expect(toggle.parentElement?.firstElementChild).toBe(toggle);
     expect(toggle.className).toContain('shrink-0');
     expect(toggle.className).not.toContain('absolute');
-    expect(within(toggle.parentElement as HTMLElement).getByTitle('Subagentes · 4').textContent).toBe(
-      '4',
-    );
+    expect(
+      within(toggle.parentElement as HTMLElement).getByTitle('Subagentes em execução · 4')
+        .textContent,
+    ).toBe('4');
+  });
+
+  it('counts only running subagents in the Code session badge', async () => {
+    mocks.listWorkspaces.mockResolvedValue([workspace()]);
+    useChatStore.setState({
+      conversations: [
+        conversation({ id: 'c-1', title: 'Sessão com subagentes', workspaceId: 'ws-1' }),
+      ],
+      streamsByConversation: {
+        'c-1': streamingState({
+          conversationId: 'c-1',
+          subagents: {
+            'task-1': liveSubagent('task-1', 'running'),
+            'task-2': liveSubagent('task-2', 'done'),
+            'task-3': liveSubagent('task-3', 'error'),
+            'task-4': liveSubagent('task-4', 'cancelled'),
+          },
+        }),
+      },
+    });
+    useUiStore.setState({ activeWorkspaceId: 'ws-1', codeView: 'session' });
+
+    renderSidebar();
+    const toggle = await screen.findByRole('button', { name: 'Mostrar subagentes' });
+    expect(
+      within(toggle.parentElement as HTMLElement).getByTitle('Subagentes em execução · 1')
+        .textContent,
+    ).toBe('1');
+  });
+
+  it('hides the badge when no Code subagent is running but keeps the toggle', async () => {
+    mocks.listWorkspaces.mockResolvedValue([workspace()]);
+    useChatStore.setState({
+      conversations: [
+        conversation({ id: 'c-1', title: 'Sessão com subagentes', workspaceId: 'ws-1' }),
+      ],
+      streamsByConversation: {
+        'c-1': streamingState({
+          conversationId: 'c-1',
+          subagents: {
+            'task-1': liveSubagent('task-1', 'done'),
+            'task-2': liveSubagent('task-2', 'cancelled'),
+          },
+        }),
+      },
+    });
+    useUiStore.setState({ activeWorkspaceId: 'ws-1', codeView: 'session' });
+
+    renderSidebar();
+    const toggle = await screen.findByRole('button', { name: 'Mostrar subagentes' });
+    expect(
+      within(toggle.parentElement as HTMLElement).queryByTitle(/Subagentes em execução/),
+    ).toBeNull();
   });
 
   it('hides the subagent control when the Code session has no subagents', async () => {

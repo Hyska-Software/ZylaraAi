@@ -31,6 +31,7 @@ import {
 } from './conversationRowMeta';
 import { ConversationRowStatusChip } from './ConversationRowStatusChip';
 import { ConversationSubagents } from './ConversationSubagents';
+import { runningSubagentCount } from './conversationSubagentRows';
 import { useConversationSubagentCount } from './useConversationSubagentCount';
 import { LayoutModeSwitch } from './LayoutModeSwitch';
 import { FamilyAvatar } from '@/components/models/FamilyAvatar';
@@ -136,7 +137,7 @@ function ConversationRow({
   const activity = conversationRowActivity(conversation, turn, messages);
   const model = conversationRowModel(conversation, messages);
   const time = conversationRowTime(conversation.updatedAt);
-  const liveSubagentCount = Object.keys(turn?.subagents ?? {}).length;
+  const liveSubagentCount = runningSubagentCount(turn?.subagents);
   const subagentCount = useConversationSubagentCount(conversation.id, conversation.updatedAt);
   if (renaming) {
     return (
@@ -195,7 +196,7 @@ function ConversationRow({
             {expanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
             {liveSubagentCount > 0 ? (
               <span
-                title={t('shell.sidebar.subagentsTitle', { count: liveSubagentCount })}
+                title={t('shell.sidebar.runningSubagentsTitle', { count: liveSubagentCount })}
                 className="absolute -right-1 -top-1 rounded-full bg-accent-soft px-1 text-[9px] font-medium leading-4 text-accent"
               >
                 {liveSubagentCount}

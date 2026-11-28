@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { AppInfo, ChatMessage, Conversation, Settings } from '@/lib/types';
+import type { AppInfo, ChatMessage, Conversation, Settings, SubagentLiveState } from '@/lib/types';
 
 const mocks = vi.hoisted(() => ({
   createConversation: vi.fn(),
@@ -19,6 +19,7 @@ vi.mock('sonner', () => ({
 // Imported after the API mock.
 import { Sidebar } from './Sidebar';
 import { useAppStore, useChatStore, useUiStore } from '@/lib/store';
+import type { StreamingState } from '@/lib/store';
 
 const originalMatchMedia = window.matchMedia;
 
@@ -79,6 +80,42 @@ function conversation(overrides: Partial<Conversation> = {}): Conversation {
     messageCount: 0,
     preview: null,
     ...overrides,
+  };
+}
+
+function liveSubagent(taskCallId: string, status: SubagentLiveState['status']): SubagentLiveState {
+  return {
+    taskCallId,
+    conversationId: `child-${taskCallId}`,
+    subagentType: 'explore',
+    description: `task ${taskCallId}`,
+    prompt: 'work',
+    providerId: 'opencode-go',
+    modelId: 'deepseek-v4.1-flash',
+    status,
+    startedAt: 10,
+    steps: 0,
+    text: '',
+    reasoning: '',
+    trace: [],
+    toolCalls: [],
+  };
+}
+
+function streamWithSubagents(
+  conversationId: string,
+  subagents: Record<string, SubagentLiveState>,
+): StreamingState {
+  return {
+    turnId: 'turn-1',
+    conversationId,
+    assistantId: 'assistant-1',
+    userMessageId: null,
+    phase: 'tool',
+    step: 1,
+    startedAt: 10,
+    turnKind: 'user',
+    subagents,
   };
 }
 
@@ -642,6 +679,49 @@ describe('Sidebar — subagentes da conversa', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Ocultar subagentes' }));
     expect(screen.queryByText('Subagentes · 1')).toBeNull();
+  });
+
+  it('shows only running subagents in the row badge', async () => {
+    useChatStore.setState({
+      conversations: [conversation({ id: 'c-parent', title: 'Conversa pai' })],
+      streamsByConversation: {
+        'c-parent': streamWithSubagents('c-parent', {
+          'task-1': liveSubagent('task-1', 'running'),
+          'task-2': liveSubagent('task-2', 'done'),
+          'task-3': liveSubagent('task-3', 'error'),
+          'task-4': liveSubagent('task-4', 'cancelled'),
+        }),
+      },
+      messagesByConversation: {},
+    });
+
+    render(<Sidebar />);
+
+    const toggle = await screen.findByRole('button', { name: 'Mostrar subagentes' });
+    expect(
+      within(toggle.parentElement as HTMLElement).getByTitle('Subagentes em execução · 1')
+        .textContent,
+    ).toBe('1');
+  });
+
+  it('hides the badge when all live subagents are finished but keeps the toggle', async () => {
+    useChatStore.setState({
+      conversations: [conversation({ id: 'c-parent', title: 'Conversa pai' })],
+      streamsByConversation: {
+        'c-parent': streamWithSubagents('c-parent', {
+          'task-1': liveSubagent('task-1', 'done'),
+          'task-2': liveSubagent('task-2', 'cancelled'),
+        }),
+      },
+      messagesByConversation: {},
+    });
+
+    render(<Sidebar />);
+
+    const toggle = await screen.findByRole('button', { name: 'Mostrar subagentes' });
+    expect(
+      within(toggle.parentElement as HTMLElement).queryByTitle(/Subagentes em execução/),
+    ).toBeNull();
   });
 });
 

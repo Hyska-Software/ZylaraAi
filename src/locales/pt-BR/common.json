@@ -109,6 +109,7 @@
       "expandSubagents": "Mostrar subagentes",
       "collapseSubagents": "Ocultar subagentes",
       "subagentsTitle": "Subagentes · {{count}}",
+      "runningSubagentsTitle": "Subagentes em execução · {{count}}",
       "subagentsLoading": "Carregando subagentes…",
       "subagentsEmpty": "Nenhum subagente nesta conversa.",
       "subagentsError": "Não foi possível carregar os subagentes."

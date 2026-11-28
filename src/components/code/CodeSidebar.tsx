@@ -74,6 +74,7 @@ import {
 } from '@/components/layout/conversationRowMeta';
 import { ConversationRowStatusChip } from '@/components/layout/ConversationRowStatusChip';
 import { ConversationSubagents } from '@/components/layout/ConversationSubagents';
+import { runningSubagentCount } from '@/components/layout/conversationSubagentRows';
 import { useConversationSubagentCount } from '@/components/layout/useConversationSubagentCount';
 import { LayoutModeSwitch } from '@/components/layout/LayoutModeSwitch';
 import { FamilyAvatar } from '@/components/models/FamilyAvatar';
@@ -185,7 +186,7 @@ function SessionRow({
   const model = conversationRowModel(conversation, messages);
   const time = conversationRowTime(conversation.updatedAt);
   const running = turn !== null;
-  const liveSubagentCount = Object.keys(stream?.subagents ?? {}).length;
+  const liveSubagentCount = runningSubagentCount(stream?.subagents);
   const subagentCount = useConversationSubagentCount(conversation.id, conversation.updatedAt);
   const [subagentsExpanded, setSubagentsExpanded] = useState(false);
   const nestedId = `code-session-subagents-${conversation.id}`;
@@ -220,7 +221,7 @@ function SessionRow({
             )}
             {liveSubagentCount > 0 ? (
               <span
-                title={t('common:shell.sidebar.subagentsTitle', { count: liveSubagentCount })}
+                title={t('common:shell.sidebar.runningSubagentsTitle', { count: liveSubagentCount })}
                 className="absolute -right-1 -top-1 rounded-full bg-accent-soft px-1 text-[9px] font-medium leading-4 text-accent"
               >
                 {liveSubagentCount}
