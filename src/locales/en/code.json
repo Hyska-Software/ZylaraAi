@@ -376,7 +376,7 @@
     "newTab": "New terminal",
     "empty": {
       "title": "No terminal open",
-      "description": "The terminal runs in the workspace folder. The agent uses its own commands and jobs."
+      "description": "The terminal runs in the workspace folder."
     },
     "open": "Open terminal",
     "connecting": "Connecting to the shell…",

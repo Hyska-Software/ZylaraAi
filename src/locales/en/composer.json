@@ -35,7 +35,6 @@
     "webSearch": "Web search",
     "fileCreation": "Create files"
   },
-  "disclaimer": "Zylara can make mistakes. Check important information.",
   "mention": {
     "searchUnavailable": "File search is not available in this version.",
     "title": "Workspace files",

@@ -980,7 +980,6 @@
     "attach": "Adjuntar archivos",
     "posting": "Publicando en el canal",
     "post": "Publicar en el canal",
-    "disclaimer": "Zylara puede cometer errores. Verifica la información importante.",
     "jumpToEnd": "Ir al final del canal",
     "tasksTitle": "Tareas de #{{name}}",
     "membersSummary": "{{count}} agentes · {{names}}",

@@ -980,7 +980,6 @@
     "attach": "Attach files",
     "posting": "Posting to the channel",
     "post": "Post to the channel",
-    "disclaimer": "Zylara can make mistakes. Check important information.",
     "jumpToEnd": "Jump to the end of the channel",
     "tasksTitle": "Tasks of #{{name}}",
     "membersSummary": "{{count}} agents · {{names}}",

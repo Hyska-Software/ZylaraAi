@@ -376,7 +376,7 @@
     "newTab": "Nuevo terminal",
     "empty": {
       "title": "Ningún terminal abierto",
-      "description": "El terminal se ejecuta en la carpeta del espacio de trabajo. El agente usa sus propios comandos y trabajos."
+      "description": "El terminal se ejecuta en la carpeta del espacio de trabajo."
     },
     "open": "Abrir terminal",
     "connecting": "Conectando al shell…",

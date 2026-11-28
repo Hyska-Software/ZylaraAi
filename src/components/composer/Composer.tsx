@@ -1212,10 +1212,6 @@ export function Composer() {
           ),
         }}
       />
-
-      <p className="mt-1.5 text-center text-[11px] leading-relaxed text-foreground-subtle">
-        {t('disclaimer')}
-      </p>
     </div>
   );
 }

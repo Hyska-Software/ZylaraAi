@@ -376,7 +376,7 @@
     "newTab": "Novo terminal",
     "empty": {
       "title": "Nenhum terminal aberto",
-      "description": "O terminal roda no diretório do workspace. O agente usa os próprios comandos e jobs."
+      "description": "O terminal roda no diretório do workspace."
     },
     "open": "Abrir terminal",
     "connecting": "Conectando ao shell…",
