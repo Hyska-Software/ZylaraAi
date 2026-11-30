@@ -49,6 +49,9 @@ export const DEFAULT_LAYOUT_VISIBILITY: LayoutVisibility = {
   agent: true,
 };
 
+/** Layout used when no preference was saved (fresh install or corrupt snapshot). */
+export const DEFAULT_LAYOUT_MODE: LayoutMode = 'code';
+
 /**
  * Defensive read of a persisted map: unknown keys are ignored, missing keys mean
  * "enabled" (older snapshots) and an all-off map is repaired to the default so
@@ -73,4 +76,12 @@ export function enabledLayoutModes(visibility: LayoutVisibility): LayoutMode[] {
 /** First enabled mode in selector order; `sanitizeLayoutVisibility` guarantees at least one. */
 export function firstEnabledLayout(visibility: LayoutVisibility): LayoutMode {
   return enabledLayoutModes(visibility)[0] ?? 'chat';
+}
+
+/**
+ * Default layout for the given visibility: Code when available, otherwise the
+ * first enabled mode so a hidden layout can never become the startup target.
+ */
+export function defaultLayoutForVisibility(visibility: LayoutVisibility): LayoutMode {
+  return visibility.code ? DEFAULT_LAYOUT_MODE : firstEnabledLayout(visibility);
 }

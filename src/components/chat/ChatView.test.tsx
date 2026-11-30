@@ -142,6 +142,7 @@ function seed(options: SeedOptions = {}): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useUiStore.setState({ layoutMode: 'chat' });
   // jsdom has no scrolling implementation.
   Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
     configurable: true,

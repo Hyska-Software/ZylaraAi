@@ -17,6 +17,7 @@ import {
   sortArtifacts,
   useUiStore,
 } from '@/lib/store/uiStore';
+import { defaultLayoutForVisibility } from '@/lib/layoutModes';
 import { DEFAULT_SETTINGS_TAB, type SettingsTabId } from '@/lib/settingsTabs';
 import type { Artifact } from '@/lib/types';
 
@@ -442,9 +443,9 @@ describe('useUiStore — abas de Configurações (deep-link da paleta)', () => {
 });
 
 describe('useUiStore — layouts Chat e Code', () => {
-  it('starts in the Chat layout with the session surface and the panel open on Alterações', () => {
-    expect(useUiStore.getState()).toMatchObject({
-      layoutMode: 'chat',
+  it('starts in the Code layout with the session surface and the panel open on Alterações', () => {
+    expect(useUiStore.getInitialState()).toMatchObject({
+      layoutMode: 'code',
       codeView: 'session',
       codePanelOpen: true,
       codePanelTab: 'changes',
@@ -452,11 +453,11 @@ describe('useUiStore — layouts Chat e Code', () => {
   });
 
   it('switches and normalizes the layout mode', () => {
-    useUiStore.getState().setLayoutMode('code');
-    expect(useUiStore.getState().layoutMode).toBe('code');
+    useUiStore.getState().setLayoutMode('chat');
+    expect(useUiStore.getState().layoutMode).toBe('chat');
 
     useUiStore.getState().setLayoutMode('nope' as unknown as 'chat');
-    expect(useUiStore.getState().layoutMode).toBe('chat');
+    expect(useUiStore.getState().layoutMode).toBe('code');
   });
 
   it('switches the Code center between session and Skills', () => {
@@ -549,13 +550,20 @@ describe('useUiStore — layouts Chat e Code', () => {
     expect(persisted.state?.codePanelOpen).toBe(false);
   });
 
+  it('defaults to Code when there is no persisted snapshot', async () => {
+    window.localStorage.removeItem('zylara.ui');
+    await useUiStore.persist.rehydrate();
+
+    expect(useUiStore.getState().layoutMode).toBe('code');
+  });
+
   it('keeps a valid persisted layout and normalizes corrupted values while rehydrating', async () => {
     window.localStorage.setItem(
       'zylara.ui',
-      JSON.stringify({ version: 0, state: { layoutMode: 'code', codePanelOpen: false } }),
+      JSON.stringify({ version: 0, state: { layoutMode: 'chat', codePanelOpen: false } }),
     );
     await useUiStore.persist.rehydrate();
-    expect(useUiStore.getState().layoutMode).toBe('code');
+    expect(useUiStore.getState().layoutMode).toBe('chat');
     expect(useUiStore.getState().codePanelOpen).toBe(false);
 
     // Write the corrupted snapshot after the runtime state: `setState` persists,
@@ -566,7 +574,7 @@ describe('useUiStore — layouts Chat e Code', () => {
       JSON.stringify({ version: 0, state: { layoutMode: 'work', codePanelOpen: 'yes' } }),
     );
     await useUiStore.persist.rehydrate();
-    expect(useUiStore.getState().layoutMode).toBe('chat');
+    expect(useUiStore.getState().layoutMode).toBe('code');
     expect(useUiStore.getState().codePanelOpen).toBe(true);
   });
 });
@@ -653,6 +661,12 @@ describe('useUiStore — visibilidade dos layouts', () => {
     useUiStore.getState().setLayoutMode('code');
 
     expect(useUiStore.getState().layoutMode).toBe('chat');
+  });
+
+  it('falls back to the first enabled layout only when Code is hidden', () => {
+    expect(defaultLayoutForVisibility({ chat: true, code: true, agent: true })).toBe('code');
+    expect(defaultLayoutForVisibility({ chat: true, code: false, agent: true })).toBe('chat');
+    expect(defaultLayoutForVisibility({ chat: false, code: false, agent: true })).toBe('agent');
   });
 
   it('repairs a persisted snapshot that points at a hidden layout', async () => {

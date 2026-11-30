@@ -1,9 +1,10 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import {
+  DEFAULT_LAYOUT_MODE,
   DEFAULT_LAYOUT_VISIBILITY,
+  defaultLayoutForVisibility,
   enabledLayoutModes,
-  firstEnabledLayout,
   sanitizeLayoutVisibility,
   type LayoutVisibility,
 } from '../layoutModes';
@@ -704,7 +705,7 @@ export const useUiStore = create<UiState>()(
   persist(
     (set, get) => ({
       theme: 'system',
-      layoutMode: 'chat',
+      layoutMode: DEFAULT_LAYOUT_MODE,
       enabledLayouts: { ...DEFAULT_LAYOUT_VISIBILITY },
       activeAgentId: null,
       activeChannelId: null,
@@ -772,7 +773,13 @@ export const useUiStore = create<UiState>()(
       },
       setLayoutMode: (mode) => {
         const layoutMode: LayoutMode =
-          mode === 'code' ? 'code' : mode === 'agent' ? 'agent' : 'chat';
+          mode === 'code'
+            ? 'code'
+            : mode === 'agent'
+              ? 'agent'
+              : mode === 'chat'
+                ? 'chat'
+                : DEFAULT_LAYOUT_MODE;
         // A hidden layout is unreachable from every entry point (switch, palette,
         // notifications), so the pill never has to render an inactive segment.
         if (!get().enabledLayouts[layoutMode]) return;
@@ -1458,7 +1465,9 @@ export const useUiStore = create<UiState>()(
             ? 'code'
             : stored.layoutMode === 'agent'
               ? 'agent'
-              : 'chat';
+              : stored.layoutMode === 'chat'
+                ? 'chat'
+                : DEFAULT_LAYOUT_MODE;
         return {
           ...current,
           ...stored,
@@ -1468,7 +1477,7 @@ export const useUiStore = create<UiState>()(
           sourcesPanelOpen: false,
           layoutMode: enabledLayouts[storedLayoutMode]
             ? storedLayoutMode
-            : firstEnabledLayout(enabledLayouts),
+            : defaultLayoutForVisibility(enabledLayouts),
           enabledLayouts,
           activeAgentId: validWorkspaceId(stored.activeChannelId)
             ? null

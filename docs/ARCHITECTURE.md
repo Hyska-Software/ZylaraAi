@@ -48,7 +48,7 @@ Skills, painéis de artefatos/fontes), **Code** (sidebar de workspaces/sessões,
 agente, painel Arquivos/Alterações/commit; sem Biblioteca) e **Agentes** (sidebar de personas,
 canais e threads; home/thread do agente com memória, workspace opcional, fila e rotinas). Os três
 compartilham a mesma instância de `ChatView` e a mesma banda de chrome de 40px cada
-(o app não tem title bar dedicada; o seletor de layout vive no rodapé das sidebars). **As sessões são
+(o app não tem title bar dedicada; o seletor de layout vive no rodapé das sidebars). Instalações novas abrem no Code; nos launches seguintes a escolha persistida em `uiStore.layoutMode` prevalece. **As sessões são
 separadas por layout** (`conversations.mode`): uma sessão do Chat nunca aparece no Code/Agentes e
 vice-versa; uma sessão do Chat pode ser marcada como compartilhada com o Code (`code_linked`). O
 contrato do layout Agentes (memória, capabilities, workspace, fila, rotinas, canais e portabilidade)

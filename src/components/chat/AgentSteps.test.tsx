@@ -29,6 +29,7 @@ beforeEach(() => {
   setThinkingCollapsedByDefault(false);
   // Existing detailed-view assertions run with the opt-in switch enabled.
   setDetailedAgentSteps(true);
+  useUiStore.setState({ layoutMode: 'chat' });
 });
 
 afterEach(() => {
