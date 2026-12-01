@@ -7,6 +7,7 @@ import type {
   GitHubIssueDetail,
   GitHubIssueFilter,
   GitHubIssueList,
+  GitHubIssueTimeline,
   GitHubLabel,
   GitHubMilestone,
   GitHubPullRequestCommit,
@@ -68,6 +69,7 @@ interface GitHubState {
   pullRequestCommits: Record<string, AsyncData<GitHubPullRequestCommit[]>>;
   issues: Record<string, AsyncData<GitHubIssueList>>;
   issueDetails: Record<string, AsyncData<GitHubIssueDetail>>;
+  issueTimelines: Record<string, AsyncData<GitHubIssueTimeline>>;
   metas: Record<string, AsyncData<GitHubMeta>>;
   /** Repository labels only (the list filter does not need the full metadata). */
   labels: Record<string, AsyncData<GitHubLabel[]>>;
@@ -96,6 +98,7 @@ interface GitHubState {
   ) => Promise<void>;
   loadIssues: (workspaceId: string, filter: GitHubIssueFilter, options?: LoadOptions) => Promise<void>;
   loadIssue: (workspaceId: string, number: number, options?: LoadOptions) => Promise<void>;
+  loadIssueTimeline: (workspaceId: string, number: number, options?: LoadOptions) => Promise<void>;
   loadMeta: (workspaceId: string, options?: LoadOptions) => Promise<void>;
   loadLabels: (workspaceId: string, options?: LoadOptions) => Promise<void>;
   /** Drops the cached list pages of a workspace (mutations change their rows). */
@@ -143,6 +146,7 @@ function emptyCaches() {
     pullRequestCommits: {},
     issues: {},
     issueDetails: {},
+    issueTimelines: {},
     metas: {},
     labels: {},
   };
@@ -158,6 +162,7 @@ export const useGitHubStore = create<GitHubState>()((set, get) => ({
   pullRequestCommits: {},
   issues: {},
   issueDetails: {},
+  issueTimelines: {},
   metas: {},
   labels: {},
   cacheEpoch: 0,
@@ -379,6 +384,31 @@ export const useGitHubStore = create<GitHubState>()((set, get) => ({
         issueDetails: {
           ...state.issueDetails,
           [key]: fail(current, error, 'github:issue'),
+        },
+      }));
+    }
+  },
+
+  loadIssueTimeline: async (workspaceId, number, options = {}) => {
+    const key = gitHubItemKey(workspaceId, number);
+    const current = get().issueTimelines[key];
+    if (!options.refresh && current?.data) return;
+    set((state) => ({
+      issueTimelines: { ...state.issueTimelines, [key]: start(current) },
+    }));
+    try {
+      const timeline = await api.githubIssueTimeline(workspaceId, number);
+      set((state) => ({
+        issueTimelines: {
+          ...state.issueTimelines,
+          [key]: { data: timeline, loading: false, error: null },
+        },
+      }));
+    } catch (error) {
+      set((state) => ({
+        issueTimelines: {
+          ...state.issueTimelines,
+          [key]: fail(current, error, 'github:issueTimeline'),
         },
       }));
     }

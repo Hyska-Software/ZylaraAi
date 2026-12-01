@@ -17,8 +17,8 @@ use tauri::{AppHandle, State};
 use crate::config;
 use crate::domain::{
     GitHubAccount, GitHubComment, GitHubConnectionView, GitHubIssueDetail, GitHubIssueFilter,
-    GitHubIssueList, GitHubIssueSummary, GitHubLabel, GitHubMergeResult, GitHubMilestone,
-    GitHubPullRequestCommit, GitHubPullRequestDetail, GitHubPullRequestFiles,
+    GitHubIssueList, GitHubIssueSummary, GitHubIssueTimeline, GitHubLabel, GitHubMergeResult,
+    GitHubMilestone, GitHubPullRequestCommit, GitHubPullRequestDetail, GitHubPullRequestFiles,
     GitHubPullRequestFilter, GitHubPullRequestList, GitHubPullRequestSummary, GitHubRepoInfo,
     GitHubReview, GitHubUser,
 };
@@ -27,7 +27,7 @@ use crate::github::map;
 use crate::github::wire::{
     WireBranch, WireCheckRuns, WireCombinedStatus, WireComment, WireCommitEntry, WireFile,
     WireIssue, WireLabel, WireMerge, WireMilestone, WirePullRequest, WireRepository, WireReview,
-    WireSearchResult, WireUser,
+    WireSearchResult, WireTimelineEvent, WireUser,
 };
 use crate::github::{GitHubClient, GitHubError, GitHubRepoRef};
 use crate::state::AppState;
@@ -39,6 +39,8 @@ use super::workspace::workspace_path;
 const COLLECTION_PER_PAGE: &str = "100";
 /// Safety bound for collections without a UI pager (comments, reviews, refs).
 const COLLECTION_PAGES_MAX: u32 = 10;
+/// Hard bound of timeline pages fetched for one issue (100 events per page).
+const TIMELINE_PAGES_MAX: u32 = 5;
 /// GitHub CLI token probe must never block a command for long.
 const GH_CLI_TIMEOUT: Duration = Duration::from_secs(4);
 /// How long the `gh auth token` answer is reused. Every GitHub command resolves
@@ -708,6 +710,53 @@ pub async fn github_issue(
     Ok(map::issue_detail(wire, comments))
 }
 
+/// Timeline pages of one issue, capped at [`TIMELINE_PAGES_MAX`]. Returns the
+/// raw events plus whether more were available.
+async fn timeline_for(
+    client: &GitHubClient,
+    repo: &GitHubRepoRef,
+    number: u64,
+) -> Result<(Vec<WireTimelineEvent>, bool), String> {
+    let mut events = Vec::new();
+    let mut truncated = false;
+    for page in 1..=TIMELINE_PAGES_MAX {
+        let (mut chunk, has_next) = client
+            .get_envelope::<Vec<WireTimelineEvent>>(
+                &format!("/repos/{}/issues/{number}/timeline", repo.full_name()),
+                &[
+                    ("per_page".to_string(), COLLECTION_PER_PAGE.to_string()),
+                    ("page".to_string(), page.to_string()),
+                ],
+            )
+            .await
+            .map_err(to_error)?;
+        events.append(&mut chunk);
+        if !has_next {
+            break;
+        }
+        if page == TIMELINE_PAGES_MAX {
+            truncated = true;
+        }
+    }
+    Ok((events, truncated))
+}
+
+/// Activity of an issue (labels, assignments, milestone, state, references,
+/// locks); comments are excluded because the conversation renders them.
+#[tauri::command]
+pub async fn github_issue_timeline(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    workspace_id: String,
+    number: u64,
+) -> Result<GitHubIssueTimeline, String> {
+    let (client, repo) = client_for(&state, &app, &workspace_id).await?;
+    let (events, truncated) = timeline_for(&client, &repo, number).await?;
+    let mut timeline = map::issue_timeline(events, &repo);
+    timeline.truncated = truncated;
+    Ok(timeline)
+}
+
 /* ------------------------------------------------------------------ */
 /* Repository metadata                                                 */
 /* ------------------------------------------------------------------ */
@@ -1123,6 +1172,45 @@ pub async fn github_checkout_pull_request(
 /* Issue mutations                                                     */
 /* ------------------------------------------------------------------ */
 
+/// Body of `POST /issues`; extracted so the milestone rule is testable.
+fn create_issue_body(
+    title: &str,
+    body: Option<&String>,
+    labels: Option<Vec<String>>,
+    assignees: Option<Vec<String>>,
+    milestone: Option<u64>,
+) -> Value {
+    let mut payload = Map::new();
+    payload.insert("title".to_string(), json!(title));
+    if let Some(body) = clean(body) {
+        payload.insert("body".to_string(), json!(body));
+    }
+    if let Some(labels) = labels {
+        let labels: Vec<String> = labels
+            .into_iter()
+            .map(|label| label.trim().to_string())
+            .filter(|label| !label.is_empty())
+            .collect();
+        if !labels.is_empty() {
+            payload.insert("labels".to_string(), json!(labels));
+        }
+    }
+    if let Some(assignees) = assignees {
+        let assignees: Vec<String> = assignees
+            .into_iter()
+            .map(|assignee| assignee.trim().to_string())
+            .filter(|assignee| !assignee.is_empty())
+            .collect();
+        if !assignees.is_empty() {
+            payload.insert("assignees".to_string(), json!(assignees));
+        }
+    }
+    if let Some(milestone) = milestone {
+        payload.insert("milestone".to_string(), json!(milestone));
+    }
+    Value::Object(payload)
+}
+
 #[tauri::command]
 pub async fn github_create_issue(
     app: AppHandle,
@@ -1132,27 +1220,17 @@ pub async fn github_create_issue(
     body: Option<String>,
     labels: Option<Vec<String>>,
     assignees: Option<Vec<String>>,
+    milestone: Option<u64>,
 ) -> Result<GitHubIssueSummary, String> {
     let (client, repo) = client_for(&state, &app, &workspace_id).await?;
     let title = title.trim();
     if title.is_empty() {
         return Err(crate::i18n::t("github.errors.emptyTitle"));
     }
-    let mut payload = Map::new();
-    payload.insert("title".to_string(), json!(title));
-    if let Some(body) = clean(body.as_ref()) {
-        payload.insert("body".to_string(), json!(body));
-    }
-    if let Some(labels) = labels.filter(|labels| !labels.is_empty()) {
-        payload.insert("labels".to_string(), json!(labels));
-    }
-    if let Some(assignees) = assignees.filter(|assignees| !assignees.is_empty()) {
-        payload.insert("assignees".to_string(), json!(assignees));
-    }
     let wire = client
         .post::<_, WireIssue>(
             &format!("/repos/{}/issues", repo.full_name()),
-            &Value::Object(payload),
+            &create_issue_body(title, body.as_ref(), labels, assignees, milestone),
         )
         .await
         .map_err(to_error)?;
@@ -1193,6 +1271,24 @@ pub async fn github_update_issue(
         .await
         .map_err(to_error)?;
     Ok(map::issue_summary(wire))
+}
+
+/// Locks or unlocks the issue conversation (`POST`/`DELETE /issues/{n}/lock`).
+#[tauri::command]
+pub async fn github_set_issue_locked(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    workspace_id: String,
+    number: u64,
+    locked: bool,
+) -> Result<(), String> {
+    let (client, repo) = client_for(&state, &app, &workspace_id).await?;
+    let path = format!("/repos/{}/issues/{number}/lock", repo.full_name());
+    if locked {
+        client.post_ok(&path, &json!({})).await.map_err(to_error)
+    } else {
+        client.delete(&path).await.map_err(to_error)
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1359,6 +1455,25 @@ mod tests {
     #[test]
     fn issue_update_body_rejects_an_empty_patch() {
         assert!(issue_update_body(None, None, None, None, None, None, None, false).is_err());
+    }
+
+    #[test]
+    fn create_issue_body_includes_milestone_and_drops_blank_metadata() {
+        let body = create_issue_body(
+            "Crash on startup",
+            Some(&"Steps to reproduce".to_string()),
+            Some(vec!["bug".to_string(), "  ".to_string()]),
+            Some(Vec::new()),
+            Some(7),
+        );
+        assert_eq!(body["title"], "Crash on startup");
+        assert_eq!(body["body"], "Steps to reproduce");
+        assert_eq!(body["labels"], json!(["bug"]));
+        assert_eq!(body["milestone"], 7);
+        assert!(body.get("assignees").is_none());
+
+        let minimal = create_issue_body("Title", None, None, None, None);
+        assert_eq!(minimal, json!({ "title": "Title" }));
     }
 
     #[test]

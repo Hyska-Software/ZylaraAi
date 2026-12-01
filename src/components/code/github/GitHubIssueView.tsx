@@ -1,17 +1,28 @@
 /**
- * Issue tab: header + actions (edit, close with reason, reopen), body and
+ * Issue tab: header + actions (edit, close with reason, reopen), labels,
+ * assignees, milestone, body, linked pull requests, activity timeline and
  * comments. Same interaction model as the pull request detail.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  CircleCheck,
   CircleDot,
   ExternalLink,
+  GitCommit,
+  GitPullRequest,
+  Link2,
+  Lock,
+  Milestone,
   MoreHorizontal,
   Pencil,
+  Pin,
   RefreshCw,
+  Tag,
+  Unlock,
   UserRound,
   XCircle,
+  type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -43,9 +54,16 @@ import {
   describeGitHubError,
   gitHubItemKey,
   useGitHubStore,
+  useUiStore,
+  type AsyncData,
   type CodeIssueTab,
 } from '@/lib/store';
-import type { GitHubIssueDetail } from '@/lib/types';
+import type {
+  GitHubIssueDetail,
+  GitHubIssueReference,
+  GitHubIssueTimeline,
+  GitHubIssueTimelineEvent,
+} from '@/lib/types';
 import { cn } from '@/lib/utils';
 import {
   GitHubComments,
@@ -54,9 +72,32 @@ import {
   GitHubLabelChips,
   GitHubLoading,
   GitHubMultiPicker,
+  GitHubSinglePicker,
   IssueStatusBadge,
+  PullRequestStatusBadge,
   formatGitHubDate,
+  useGitHubFocusRefresh,
 } from './GitHubShared';
+
+type IssueSection = 'conversation' | 'activity';
+
+const ACTIVITY_ICONS: Record<string, LucideIcon> = {
+  labeled: Tag,
+  unlabeled: Tag,
+  assigned: UserRound,
+  unassigned: UserRound,
+  milestoned: Milestone,
+  demilestoned: Milestone,
+  closed: CircleCheck,
+  reopened: CircleDot,
+  renamed: Pencil,
+  referenced: GitCommit,
+  'cross-referenced': Link2,
+  locked: Lock,
+  unlocked: Unlock,
+  pinned: Pin,
+  unpinned: Pin,
+};
 
 export interface GitHubIssueViewProps {
   tab: CodeIssueTab;
@@ -68,20 +109,25 @@ export function GitHubIssueView({ tab, className }: GitHubIssueViewProps) {
   const workspaceId = tab.workspaceId;
   const itemKey = gitHubItemKey(workspaceId, tab.number);
   const detailState = useGitHubStore((state) => state.issueDetails[itemKey]);
+  const timelineState = useGitHubStore((state) => state.issueTimelines[itemKey]);
   const meta = useGitHubStore((state) => state.metas[workspaceId]?.data ?? null);
   const login = useGitHubStore(
     (state) =>
       state.connections[workspaceId]?.data?.account.login ?? state.account.data?.login ?? null,
   );
   const loadIssue = useGitHubStore((state) => state.loadIssue);
+  const loadTimeline = useGitHubStore((state) => state.loadIssueTimeline);
   const loadMeta = useGitHubStore((state) => state.loadMeta);
   const loadConnection = useGitHubStore((state) => state.loadConnection);
   const invalidateLists = useGitHubStore((state) => state.invalidateLists);
   const cacheEpoch = useGitHubStore((state) => state.cacheEpoch);
+  const openPullRequest = useUiStore((state) => state.openCodePullRequest);
+  const openIssueTab = useUiStore((state) => state.openCodeIssue);
 
   const [busy, setBusy] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
+  const [section, setSection] = useState<IssueSection>('conversation');
 
   const detail = detailState?.data ?? null;
 
@@ -91,10 +137,21 @@ export function GitHubIssueView({ tab, className }: GitHubIssueViewProps) {
 
   useEffect(() => {
     void loadIssue(workspaceId, tab.number);
+    void loadTimeline(workspaceId, tab.number);
     void loadMeta(workspaceId);
-  }, [cacheEpoch, loadIssue, loadMeta, tab.number, workspaceId]);
+  }, [cacheEpoch, loadIssue, loadMeta, loadTimeline, tab.number, workspaceId]);
 
-  const refresh = () => loadIssue(workspaceId, tab.number, { refresh: true });
+  const refresh = async () => {
+    await Promise.all([
+      loadIssue(workspaceId, tab.number, { refresh: true }),
+      loadTimeline(workspaceId, tab.number, { refresh: true }),
+    ]);
+  };
+
+  // Back from another window: refresh silently (cached content stays visible).
+  useGitHubFocusRefresh(true, () => {
+    void refresh();
+  });
 
   const run = async (key: string, action: () => Promise<unknown>, success?: string) => {
     if (busy) return;
@@ -119,6 +176,19 @@ export function GitHubIssueView({ tab, className }: GitHubIssueViewProps) {
     () => (meta?.users ?? []).map((user) => ({ value: user.login, label: user.login })),
     [meta?.users],
   );
+  const milestoneOptions = useMemo(() => {
+    const options = (meta?.milestones ?? []).map((milestone) => ({
+      value: String(milestone.number),
+      label: milestone.title,
+    }));
+    // The metadata only lists open milestones; keep a closed one attached to
+    // the issue visible instead of showing an empty trigger.
+    const current = detail?.milestone;
+    if (current && !options.some((option) => option.value === String(current.number))) {
+      options.unshift({ value: String(current.number), label: current.title });
+    }
+    return options;
+  }, [detail?.milestone, meta?.milestones]);
 
   if (!detailState || (detailState.loading && !detail)) {
     return (
@@ -146,6 +216,38 @@ export function GitHubIssueView({ tab, className }: GitHubIssueViewProps) {
 
   const issue = detail.summary;
   const isOpen = issue.state === 'open';
+
+  const toggleLock = () =>
+    run(
+      'lock',
+      () => api.githubSetIssueLocked(workspaceId, issue.number, !detail.locked),
+      detail.locked
+        ? t('code:github.issue.unlockedSuccess')
+        : t('code:github.issue.lockedSuccess'),
+    );
+
+  const changeMilestone = (value: string | null) =>
+    run(
+      'milestone',
+      () =>
+        api.githubUpdateIssue(workspaceId, issue.number, {
+          milestone: value ? Number(value) : null,
+          clearMilestone: !value,
+        }),
+      t('code:github.pr.saved'),
+    );
+
+  const openReference = (reference: GitHubIssueReference) => {
+    if (!reference.sameRepository) {
+      void openExternalUrl(reference.htmlUrl);
+      return;
+    }
+    if (reference.pullRequest) {
+      openPullRequest({ workspaceId, number: reference.number, title: reference.title });
+    } else {
+      openIssueTab({ workspaceId, number: reference.number, title: reference.title });
+    }
+  };
 
   return (
     <section
@@ -213,6 +315,19 @@ export function GitHubIssueView({ tab, className }: GitHubIssueViewProps) {
               >
                 {isOpen ? t('code:github.issue.closeAction') : t('code:github.issue.reopenAction')}
               </DropdownMenuItem>
+              <DropdownMenuItem
+                icon={
+                  detail.locked ? (
+                    <Unlock aria-hidden className="size-4" strokeWidth={1.75} />
+                  ) : (
+                    <Lock aria-hidden className="size-4" strokeWidth={1.75} />
+                  )
+                }
+                disabled={busy !== null}
+                onSelect={() => void toggleLock()}
+              >
+                {detail.locked ? t('code:github.issue.unlock') : t('code:github.issue.lock')}
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -222,7 +337,6 @@ export function GitHubIssueView({ tab, className }: GitHubIssueViewProps) {
             <UserRound aria-hidden className="size-3.5" strokeWidth={1.75} />
             {issue.author.login}
           </span>
-          {issue.milestone ? <Badge tone="outline">{issue.milestone}</Badge> : null}
           <span className="ml-auto shrink-0 text-foreground-subtle">
             {formatGitHubDate(issue.updatedAt)}
           </span>
@@ -258,54 +372,87 @@ export function GitHubIssueView({ tab, className }: GitHubIssueViewProps) {
               )
             }
           />
+          <GitHubSinglePicker
+            label={t('code:github.issue.milestone')}
+            emptyLabel={t('code:github.issue.noMilestone')}
+            options={milestoneOptions}
+            selected={detail.milestone ? String(detail.milestone.number) : null}
+            disabled={busy !== null}
+            onApply={(value) => void changeMilestone(value)}
+          />
         </div>
       </header>
 
+      <nav className="flex shrink-0 items-center gap-1 border-b border-border px-3 py-1.5">
+        <SegmentedControl
+          size="sm"
+          ariaLabel={t('code:github.issue.sections')}
+          value={section}
+          onChange={(value) => setSection(value as IssueSection)}
+          options={[
+            { value: 'conversation', label: t('code:github.issue.tabs.conversation') },
+            { value: 'activity', label: t('code:github.issue.tabs.activity') },
+          ]}
+        />
+      </nav>
+
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-        <div className="flex flex-col gap-4">
-          {detail.body.trim() ? (
-            <Markdown content={detail.body} className="text-[13px]" />
-          ) : (
-            <p className="text-[12px] text-foreground-subtle">{t('code:github.issue.noBody')}</p>
-          )}
-          {detail.locked ? <Badge tone="warning">{t('code:github.issue.locked')}</Badge> : null}
-          <GitHubComments
-            comments={detail.comments}
-            currentLogin={login}
-            emptyTitle={t('code:github.comments.empty')}
-            onSubmit={async (body) => {
-              try {
-                await api.githubAddComment(workspaceId, issue.number, body);
-                invalidateLists(workspaceId);
-                await refresh();
-              } catch (error) {
-                toast.error(describeGitHubError(error, t('code:github.comments.error')));
-                throw error;
-              }
-            }}
-            onUpdate={async (commentId, body) => {
-              try {
-                await api.githubUpdateComment(workspaceId, commentId, body);
-                toast.success(t('code:github.comments.updated'));
-                await refresh();
-              } catch (error) {
-                toast.error(describeGitHubError(error, t('code:github.comments.error')));
-                throw error;
-              }
-            }}
-            onDelete={async (commentId) => {
-              try {
-                await api.githubDeleteComment(workspaceId, commentId);
-                toast.success(t('code:github.comments.deleted'));
-                invalidateLists(workspaceId);
-                await refresh();
-              } catch (error) {
-                toast.error(describeGitHubError(error, t('code:github.comments.error')));
-                throw error;
-              }
-            }}
+        {section === 'conversation' ? (
+          <div className="flex flex-col gap-4">
+            {detail.body.trim() ? (
+              <Markdown content={detail.body} className="text-[13px]" />
+            ) : (
+              <p className="text-[12px] text-foreground-subtle">{t('code:github.issue.noBody')}</p>
+            )}
+            {detail.locked ? <Badge tone="warning">{t('code:github.issue.locked')}</Badge> : null}
+            <LinkedPulls
+              references={timelineState?.data?.linkedPulls ?? []}
+              onOpen={openReference}
+            />
+            <GitHubComments
+              comments={detail.comments}
+              currentLogin={login}
+              emptyTitle={t('code:github.comments.empty')}
+              onSubmit={async (body) => {
+                try {
+                  await api.githubAddComment(workspaceId, issue.number, body);
+                  invalidateLists(workspaceId);
+                  await refresh();
+                } catch (error) {
+                  toast.error(describeGitHubError(error, t('code:github.comments.error')));
+                  throw error;
+                }
+              }}
+              onUpdate={async (commentId, body) => {
+                try {
+                  await api.githubUpdateComment(workspaceId, commentId, body);
+                  toast.success(t('code:github.comments.updated'));
+                  await refresh();
+                } catch (error) {
+                  toast.error(describeGitHubError(error, t('code:github.comments.error')));
+                  throw error;
+                }
+              }}
+              onDelete={async (commentId) => {
+                try {
+                  await api.githubDeleteComment(workspaceId, commentId);
+                  toast.success(t('code:github.comments.deleted'));
+                  invalidateLists(workspaceId);
+                  await refresh();
+                } catch (error) {
+                  toast.error(describeGitHubError(error, t('code:github.comments.error')));
+                  throw error;
+                }
+              }}
+            />
+          </div>
+        ) : (
+          <ActivitySection
+            state={timelineState}
+            onRetry={() => void loadTimeline(workspaceId, tab.number, { refresh: true })}
+            onOpenReference={openReference}
           />
-        </div>
+        )}
       </div>
 
       <EditIssueDialog
@@ -345,6 +492,200 @@ export function GitHubIssueView({ tab, className }: GitHubIssueViewProps) {
         }}
       />
     </section>
+  );
+}
+
+/** Pull requests that cross-referenced the issue (from the timeline). */
+function LinkedPulls({
+  references,
+  onOpen,
+}: {
+  references: GitHubIssueReference[];
+  onOpen: (reference: GitHubIssueReference) => void;
+}) {
+  const { t } = useTranslation('code');
+  if (references.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-1.5">
+      <p className="text-[11px] font-medium uppercase tracking-wide text-foreground-subtle">
+        {t('code:github.issue.linkedPulls')}
+      </p>
+      <ul className="flex flex-col divide-y divide-border rounded-xl bg-surface">
+        {references.map((reference) => (
+          <li key={reference.number}>
+            <button
+              type="button"
+              onClick={() => onOpen(reference)}
+              className="flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              <GitPullRequest
+                aria-hidden
+                className="size-3.5 shrink-0 text-foreground-muted"
+                strokeWidth={1.75}
+              />
+              <PullRequestStatusBadge
+                pr={{
+                  state: reference.state === 'open' ? 'open' : 'closed',
+                  draft: reference.draft,
+                  merged: reference.merged,
+                }}
+              />
+              <span className="min-w-0 flex-1 truncate text-[12px] text-foreground">
+                #{reference.number} {reference.title}
+              </span>
+              {reference.sameRepository ? null : (
+                <ExternalLink aria-hidden className="size-3.5 shrink-0 text-foreground-subtle" strokeWidth={1.75} />
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ActivitySection({
+  state,
+  onRetry,
+  onOpenReference,
+}: {
+  state?: AsyncData<GitHubIssueTimeline>;
+  onRetry: () => void;
+  onOpenReference: (reference: GitHubIssueReference) => void;
+}) {
+  const { t } = useTranslation('code');
+  if (!state || (state.loading && !state.data)) {
+    return <GitHubLoading label={t('code:github.loading')} />;
+  }
+  if (state.error) return <GitHubErrorState message={state.error} onRetry={onRetry} />;
+  const timeline = state.data;
+  if (!timeline || timeline.events.length === 0) {
+    return <GitHubEmptyState title={t('code:github.issue.activity.empty')} />;
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <ul className="flex flex-col divide-y divide-border">
+        {timeline.events.map((event) => (
+          <ActivityRow key={event.id} event={event} onOpenReference={onOpenReference} />
+        ))}
+      </ul>
+      {timeline.truncated ? (
+        <p className="text-[11px] text-foreground-subtle">
+          {t('code:github.issue.activity.truncated')}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function ActivityRow({
+  event,
+  onOpenReference,
+}: {
+  event: GitHubIssueTimelineEvent;
+  onOpenReference: (reference: GitHubIssueReference) => void;
+}) {
+  const { t } = useTranslation('code');
+  const Icon = ACTIVITY_ICONS[event.kind] ?? CircleDot;
+  let copy: string;
+  switch (event.kind) {
+    case 'labeled':
+      copy = t('code:github.issue.activity.labeled', { label: event.label ?? '' });
+      break;
+    case 'unlabeled':
+      copy = t('code:github.issue.activity.unlabeled', { label: event.label ?? '' });
+      break;
+    case 'assigned':
+      copy = t('code:github.issue.activity.assigned', { assignee: event.assignee ?? '' });
+      break;
+    case 'unassigned':
+      copy = t('code:github.issue.activity.unassigned', { assignee: event.assignee ?? '' });
+      break;
+    case 'milestoned':
+      copy = t('code:github.issue.activity.milestoned', { milestone: event.milestone ?? '' });
+      break;
+    case 'demilestoned':
+      copy = t('code:github.issue.activity.demilestoned', { milestone: event.milestone ?? '' });
+      break;
+    case 'closed':
+      copy = t('code:github.issue.activity.closed');
+      break;
+    case 'reopened':
+      copy = t('code:github.issue.activity.reopened');
+      break;
+    case 'renamed':
+      copy = t('code:github.issue.activity.renamed', {
+        from: event.renameFrom ?? '',
+        to: event.renameTo ?? '',
+      });
+      break;
+    case 'referenced':
+      copy = t('code:github.issue.activity.referenced');
+      break;
+    case 'cross-referenced':
+      copy = t('code:github.issue.activity.crossReferenced');
+      break;
+    case 'locked':
+      copy = t('code:github.issue.activity.locked');
+      break;
+    case 'unlocked':
+      copy = t('code:github.issue.activity.unlocked');
+      break;
+    case 'pinned':
+      copy = t('code:github.issue.activity.pinned');
+      break;
+    case 'unpinned':
+      copy = t('code:github.issue.activity.unpinned');
+      break;
+    default:
+      copy = event.kind;
+  }
+  return (
+    <li className="flex min-w-0 items-start gap-2 py-2">
+      <Icon
+        aria-hidden
+        className="mt-0.5 size-3.5 shrink-0 text-foreground-subtle"
+        strokeWidth={1.75}
+      />
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-[12px] text-foreground-muted">
+        {event.actor?.login ? (
+          <span className="font-medium text-foreground">{event.actor.login}</span>
+        ) : null}
+        <span className="min-w-0">{copy}</span>
+        {event.reference ? (
+          <button
+            type="button"
+            onClick={() => onOpenReference(event.reference as GitHubIssueReference)}
+            className="inline-flex min-w-0 max-w-full items-center gap-1 truncate text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          >
+            <span className="truncate">
+              #{event.reference.number} {event.reference.title}
+            </span>
+            {event.reference.sameRepository ? null : (
+              <ExternalLink aria-hidden className="size-3 shrink-0" strokeWidth={1.75} />
+            )}
+          </button>
+        ) : null}
+        {event.commitSha ? (
+          event.commitUrl ? (
+            <button
+              type="button"
+              onClick={() => void openExternalUrl(event.commitUrl as string)}
+              className="font-mono text-[11px] text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              {event.commitSha.slice(0, 7)}
+            </button>
+          ) : (
+            <span className="font-mono text-[11px] text-foreground-subtle">
+              {event.commitSha.slice(0, 7)}
+            </span>
+          )
+        ) : null}
+      </div>
+      <span className="shrink-0 text-[11px] text-foreground-subtle">
+        {formatGitHubDate(event.createdAt)}
+      </span>
+    </li>
   );
 }
 

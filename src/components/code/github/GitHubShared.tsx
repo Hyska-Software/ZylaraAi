@@ -445,6 +445,111 @@ export function GitHubMultiPicker({
   );
 }
 
+export interface GitHubSinglePickerOption {
+  value: string;
+  label: string;
+}
+
+export interface GitHubSinglePickerProps {
+  label: string;
+  /** Trigger text when nothing is selected (and the clear option). */
+  emptyLabel: string;
+  options: GitHubSinglePickerOption[];
+  selected: string | null;
+  disabled?: boolean;
+  onApply: (value: string | null) => void;
+}
+
+/** Single-select panel (milestone and future single-valued metadata). */
+export function GitHubSinglePicker({
+  label,
+  emptyLabel,
+  options,
+  selected,
+  disabled = false,
+  onApply,
+}: GitHubSinglePickerProps) {
+  const { t } = useTranslation('code');
+  const [open, setOpen] = useState(false);
+  const current = options.find((option) => option.value === selected) ?? null;
+  const choose = (value: string | null) => {
+    onApply(value);
+    setOpen(false);
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={disabled}
+          className="h-6 max-w-48 px-2 text-[11px]"
+          title={label}
+        >
+          <span className="truncate">
+            {current ? `${label}: ${current.label}` : emptyLabel}
+          </span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-64">
+        <div className="flex flex-col">
+          <p className="border-b border-border px-3 py-2 text-[11px] font-semibold text-foreground-muted">
+            {label}
+          </p>
+          <div className="max-h-64 overflow-y-auto p-1">
+            <button
+              type="button"
+              aria-pressed={!selected}
+              onClick={() => choose(null)}
+              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  'flex size-4 shrink-0 items-center justify-center rounded',
+                  !selected && 'bg-accent-soft text-accent',
+                )}
+              >
+                {!selected ? <Check aria-hidden className="size-3" strokeWidth={2.5} /> : null}
+              </span>
+              <span className="min-w-0 flex-1 truncate">{emptyLabel}</span>
+            </button>
+            {options.map((option) => {
+              const active = option.value === selected;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => choose(option.value)}
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'flex size-4 shrink-0 items-center justify-center rounded',
+                      active && 'bg-accent-soft text-accent',
+                    )}
+                  >
+                    {active ? <Check aria-hidden className="size-3" strokeWidth={2.5} /> : null}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex justify-end border-t border-border px-2 py-2">
+            <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+              {t('github.cancel')}
+            </Button>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export interface GitHubCommentsProps {
   comments: GitHubComment[];
   currentLogin?: string | null;

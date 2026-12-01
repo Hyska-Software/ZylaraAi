@@ -5,14 +5,16 @@
 
 use crate::domain::{
     GitHubCheckRun, GitHubChecksSummary, GitHubComment, GitHubCommitStatus, GitHubIssueDetail,
-    GitHubIssueSummary, GitHubLabel, GitHubMergeResult, GitHubMilestone, GitHubPullRequestCommit,
+    GitHubIssueReference, GitHubIssueSummary, GitHubIssueTimeline, GitHubIssueTimelineEvent,
+    GitHubLabel, GitHubMergeResult, GitHubMilestone, GitHubPullRequestCommit,
     GitHubPullRequestDetail, GitHubPullRequestFile, GitHubPullRequestFiles,
     GitHubPullRequestSummary, GitHubRepoInfo, GitHubReview, GitHubUser,
 };
 use crate::github::remote::GitHubRepoRef;
 use crate::github::wire::{
     WireCheckRuns, WireCombinedStatus, WireComment, WireCommitEntry, WireFile, WireIssue,
-    WireLabel, WireMerge, WireMilestone, WirePullRequest, WireRepository, WireReview, WireUser,
+    WireLabel, WireMerge, WireMilestone, WirePullRequest, WireRepository, WireReview,
+    WireTimelineEvent, WireUser,
 };
 
 /// Upper bound of files requested from `GET /pulls/{n}/files`.
@@ -354,6 +356,97 @@ pub fn issue_detail(wire: WireIssue, comments: Vec<WireComment>) -> GitHubIssueD
     }
 }
 
+/// Whether `html_url` belongs to `repo` (a reference can only open an in-app
+/// tab when it does).
+fn same_repository(html_url: &str, repo: &GitHubRepoRef) -> bool {
+    let base = repo.html_url();
+    html_url == base || html_url.starts_with(&format!("{base}/"))
+}
+
+fn issue_reference(issue: WireIssue, repo: &GitHubRepoRef) -> GitHubIssueReference {
+    let merged = issue
+        .pull_request
+        .as_ref()
+        .and_then(|marker| marker.merged_at.clone())
+        .is_some();
+    GitHubIssueReference {
+        number: issue.number,
+        title: issue.title,
+        state: issue.state,
+        draft: issue.draft,
+        merged,
+        pull_request: issue.pull_request.is_some(),
+        same_repository: same_repository(&issue.html_url, repo),
+        html_url: issue.html_url,
+    }
+}
+
+/// Normalized activity of an issue. Comments are skipped (the conversation
+/// already renders them) and only the event kinds the UI knows are kept, so a
+/// new GitHub event can never break the tab.
+pub fn issue_timeline(events: Vec<WireTimelineEvent>, repo: &GitHubRepoRef) -> GitHubIssueTimeline {
+    let mut timeline = GitHubIssueTimeline::default();
+    for (index, event) in events.into_iter().enumerate() {
+        let kind = event.event.as_str();
+        if !matches!(
+            kind,
+            "labeled"
+                | "unlabeled"
+                | "assigned"
+                | "unassigned"
+                | "milestoned"
+                | "demilestoned"
+                | "closed"
+                | "reopened"
+                | "renamed"
+                | "referenced"
+                | "cross-referenced"
+                | "locked"
+                | "unlocked"
+                | "pinned"
+                | "unpinned"
+        ) {
+            continue;
+        }
+        let reference = event.source.map(|source| issue_reference(source.issue, repo));
+        let mapped = GitHubIssueTimelineEvent {
+            id: event
+                .id
+                .map(|id| id.to_string())
+                .unwrap_or_else(|| format!("{kind}-{index}")),
+            kind: kind.to_string(),
+            actor: event.actor.map(user),
+            created_at: event.created_at.unwrap_or_default(),
+            label: event.label.map(|label| label.name),
+            assignee: event.assignee.map(|assignee| assignee.login),
+            milestone: event.milestone.map(|milestone| milestone.title),
+            commit_sha: event.commit_id,
+            commit_url: event.commit_url,
+            reference: reference.clone(),
+            rename_from: event.rename.as_ref().map(|rename| rename.from.clone()),
+            rename_to: event.rename.as_ref().map(|rename| rename.to.clone()),
+            lock_reason: event.lock_reason,
+        };
+        if let Some(reference) = mapped.reference.as_ref() {
+            if reference.pull_request {
+                // The same PR can reference the issue more than once; keep the
+                // latest state and preserve the first-seen order.
+                if let Some(existing) = timeline
+                    .linked_pulls
+                    .iter_mut()
+                    .find(|entry| entry.number == reference.number)
+                {
+                    *existing = reference.clone();
+                } else {
+                    timeline.linked_pulls.push(reference.clone());
+                }
+            }
+        }
+        timeline.events.push(mapped);
+    }
+    timeline
+}
+
 pub fn repo_info(wire: WireRepository, resolved: &GitHubRepoRef) -> GitHubRepoInfo {
     let can_push = wire
         .permissions
@@ -615,5 +708,50 @@ mod tests {
         let mapped = merge_result(merge);
         assert!(mapped.merged);
         assert_eq!(mapped.sha.as_deref(), Some("abc123"));
+    }
+
+    #[test]
+    fn maps_issue_timeline_and_links_pull_requests() {
+        let events: Vec<WireTimelineEvent> = parse(&fixture(), "timeline");
+        let timeline = issue_timeline(events, &repo());
+
+        // `commented` and unknown events are dropped; the PR is deduped.
+        assert_eq!(timeline.events.len(), 6);
+        assert_eq!(timeline.events[0].kind, "labeled");
+        assert_eq!(timeline.events[0].label.as_deref(), Some("bug"));
+        assert_eq!(timeline.events[1].assignee.as_deref(), Some("octocat"));
+        assert_eq!(timeline.events[2].kind, "cross-referenced");
+        assert_eq!(
+            timeline.events[3].reference.as_ref().map(|reference| reference.merged),
+            Some(true)
+        );
+        assert_eq!(timeline.events[4].commit_sha.as_deref(), Some("abc123"));
+        assert_eq!(
+            timeline.events[5].rename_to.as_deref(),
+            Some("Crash when opening the Changes tab")
+        );
+
+        assert_eq!(timeline.linked_pulls.len(), 1);
+        let linked = &timeline.linked_pulls[0];
+        assert_eq!(linked.number, 42);
+        assert!(linked.pull_request);
+        assert!(linked.merged);
+        assert!(linked.same_repository);
+        assert!(!timeline.truncated);
+    }
+
+    #[test]
+    fn timeline_references_outside_the_repository_do_not_open_a_tab() {
+        let events: Vec<WireTimelineEvent> = parse(&fixture(), "timeline");
+        let mut event = events.into_iter().nth(2).expect("cross-referenced event");
+        if let Some(source) = event.source.as_mut() {
+            source.issue.html_url = "https://github.com/other/repo/pull/42".to_string();
+        }
+
+        let timeline = issue_timeline(vec![event], &repo());
+        let reference = timeline.events[0].reference.as_ref().expect("reference");
+        assert!(!reference.same_repository);
+        assert_eq!(timeline.linked_pulls.len(), 1);
+        assert!(!timeline.linked_pulls[0].same_repository);
     }
 }

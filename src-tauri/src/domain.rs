@@ -3090,6 +3090,56 @@ pub struct GitHubIssueDetail {
     pub comments: Vec<GitHubComment>,
 }
 
+/// Timeline of an issue. Comments are excluded: they are rendered by the
+/// conversation and would otherwise appear twice.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubIssueTimeline {
+    pub events: Vec<GitHubIssueTimelineEvent>,
+    /// Pull requests that cross-referenced this issue (deduped, timeline order).
+    pub linked_pulls: Vec<GitHubIssueReference>,
+    /// More events were available than the fetch/page cap returned.
+    pub truncated: bool,
+}
+
+/// One normalized timeline event (`label`, `assignee`… are flattened to text).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubIssueTimelineEvent {
+    pub id: String,
+    /// `labeled`, `unlabeled`, `assigned`, `unassigned`, `milestoned`,
+    /// `demilestoned`, `closed`, `reopened`, `renamed`, `referenced`,
+    /// `cross-referenced`, `locked`, `unlocked`, `pinned` or `unpinned`.
+    pub kind: String,
+    pub actor: Option<GitHubUser>,
+    pub created_at: String,
+    pub label: Option<String>,
+    pub assignee: Option<String>,
+    pub milestone: Option<String>,
+    pub commit_sha: Option<String>,
+    pub commit_url: Option<String>,
+    pub reference: Option<GitHubIssueReference>,
+    pub rename_from: Option<String>,
+    pub rename_to: Option<String>,
+    pub lock_reason: Option<String>,
+}
+
+/// Issue/PR referenced from a timeline event (`source.issue`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubIssueReference {
+    pub number: u64,
+    pub title: String,
+    pub state: String,
+    pub draft: bool,
+    pub merged: bool,
+    /// `true` when the referenced source is a pull request.
+    pub pull_request: bool,
+    pub html_url: String,
+    /// Same repository as the issue: the reference can open an in-app tab.
+    pub same_repository: bool,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitHubMergeResult {
@@ -3134,6 +3184,8 @@ pub struct GitHubIssueFilter {
     pub milestone: Option<String>,
     /// Milestone title used by the search qualifier (the API takes the name).
     pub milestone_title: Option<String>,
+    /// `completed` or `not_planned`; forces the closed search path.
+    pub state_reason: Option<String>,
     pub sort: Option<String>,
     pub direction: Option<String>,
     pub page: Option<u32>,

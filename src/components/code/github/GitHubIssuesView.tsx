@@ -6,7 +6,15 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CircleDot, MessageSquare, Plus, RefreshCw, Search, UserRound } from 'lucide-react';
+import {
+  CircleDot,
+  MessageSquare,
+  Plus,
+  RefreshCw,
+  Search,
+  UserRound,
+  UserRoundCheck,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 import {
@@ -49,6 +57,7 @@ import {
   IssueStatusBadge,
   formatGitHubDate,
   useDebouncedValue,
+  useGitHubFocusRefresh,
 } from './GitHubShared';
 
 export interface GitHubIssuesViewProps {
@@ -66,14 +75,18 @@ export function GitHubIssuesView({ tab, className }: GitHubIssuesViewProps) {
   const loadIssues = useGitHubStore((state) => state.loadIssues);
   const loadMeta = useGitHubStore((state) => state.loadMeta);
   const invalidateLists = useGitHubStore((state) => state.invalidateLists);
+  const cacheEpoch = useGitHubStore((state) => state.cacheEpoch);
   const openIssue = useUiStore((state) => state.openCodeIssue);
 
   const [stateFilter, setStateFilter] = useState<GitHubItemState>('open');
   const [searchInput, setSearchInput] = useState('');
   const search = useDebouncedValue(searchInput, 350);
   const [mine, setMine] = useState(false);
+  const [assignedToMe, setAssignedToMe] = useState(false);
   const [label, setLabel] = useState('');
   const [milestone, setMilestone] = useState('');
+  const [reason, setReason] = useState('');
+  const [sort, setSort] = useState('created');
   const [page, setPage] = useState(1);
   const [createOpen, setCreateOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
@@ -85,15 +98,18 @@ export function GitHubIssuesView({ tab, className }: GitHubIssuesViewProps) {
       state: stateFilter,
       search: search.trim() ? search.trim() : undefined,
       author: mine ? '@me' : undefined,
+      assignee: assignedToMe ? '@me' : undefined,
       label: label || undefined,
       milestone: milestone || undefined,
       milestoneTitle: milestone
         ? milestones.find((entry) => String(entry.number) === milestone)?.title
         : undefined,
+      stateReason: reason ? (reason as 'completed' | 'not_planned') : undefined,
+      sort,
       page,
       perPage: 30,
     }),
-    [stateFilter, search, mine, label, milestone, milestones, page],
+    [stateFilter, search, mine, assignedToMe, label, milestone, milestones, reason, sort, page],
   );
   const listKey = gitHubListKey(workspaceId, filter);
   const list = useGitHubStore((state) => state.issues[listKey]);
@@ -114,14 +130,19 @@ export function GitHubIssuesView({ tab, className }: GitHubIssuesViewProps) {
   useEffect(() => {
     if (!ready) return;
     void loadMeta(workspaceId);
-  }, [loadMeta, ready, workspaceId]);
+  }, [cacheEpoch, loadMeta, ready, workspaceId]);
 
   useEffect(() => {
     if (!ready) return;
     void loadIssues(workspaceId, filter);
     // `filter` is encoded in `listKey`; the key is the real dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadIssues, workspaceId, listKey, ready]);
+  }, [cacheEpoch, loadIssues, workspaceId, listKey, ready]);
+
+  // Back from another window: refresh silently (throttled inside the hook).
+  useGitHubFocusRefresh(true, () => {
+    void loadIssues(workspaceId, filter, { refresh: true });
+  });
 
   const items = list?.data?.items ?? [];
   const repo = connection?.data?.repo ?? null;
@@ -183,6 +204,7 @@ export function GitHubIssuesView({ tab, className }: GitHubIssuesViewProps) {
           onChange={(value) => {
             setPage(1);
             setStateFilter(value as GitHubItemState);
+            if (value === 'open') setReason('');
           }}
           options={[
             { value: 'open', label: t('code:github.filters.open') },
@@ -255,6 +277,36 @@ export function GitHubIssuesView({ tab, className }: GitHubIssuesViewProps) {
             </option>
           ))}
         </NativeSelect>
+        <NativeSelect
+          value={sort}
+          className="h-7 w-auto pl-2 pr-7 text-[11px]"
+          wrapperClassName="w-auto shrink-0"
+          aria-label={t('code:github.filters.sort')}
+          onChange={(event) => {
+            setPage(1);
+            setSort(event.target.value);
+          }}
+        >
+          <option value="created">{t('code:github.filters.sortCreated')}</option>
+          <option value="updated">{t('code:github.filters.sortUpdated')}</option>
+          <option value="comments">{t('code:github.filters.sortComments')}</option>
+        </NativeSelect>
+        {stateFilter !== 'open' ? (
+          <NativeSelect
+            value={reason}
+            className="h-7 w-auto pl-2 pr-7 text-[11px]"
+            wrapperClassName="w-auto shrink-0"
+            aria-label={t('code:github.filters.closeReason')}
+            onChange={(event) => {
+              setPage(1);
+              setReason(event.target.value);
+            }}
+          >
+            <option value="">{t('code:github.filters.closeReason')}</option>
+            <option value="completed">{t('code:github.filters.reasonCompleted')}</option>
+            <option value="not_planned">{t('code:github.filters.reasonNotPlanned')}</option>
+          </NativeSelect>
+        ) : null}
         <Button
           size="sm"
           variant={mine ? 'primary' : 'ghost'}
@@ -267,6 +319,19 @@ export function GitHubIssuesView({ tab, className }: GitHubIssuesViewProps) {
           }}
         >
           {t('code:github.filters.mine')}
+        </Button>
+        <Button
+          size="sm"
+          variant={assignedToMe ? 'primary' : 'ghost'}
+          className="h-7 px-2 text-[11px]"
+          leftIcon={<UserRoundCheck aria-hidden className="size-3.5" strokeWidth={1.75} />}
+          aria-pressed={assignedToMe}
+          onClick={() => {
+            setPage(1);
+            setAssignedToMe((value) => !value);
+          }}
+        >
+          {t('code:github.filters.assignedToMe')}
         </Button>
       </div>
 
@@ -373,6 +438,7 @@ export function GitHubIssuesView({ tab, className }: GitHubIssuesViewProps) {
         workspaceId={workspaceId}
         labels={labels.map((entry) => entry.name)}
         assignees={(meta?.users ?? []).map((user) => user.login)}
+        milestones={milestones}
         onOpenChange={setCreateOpen}
         onCreated={(number, title) => {
           invalidateLists(workspaceId);
@@ -389,16 +455,18 @@ export interface GitHubNewIssueDialogProps {
   workspaceId: string;
   labels: string[];
   assignees: string[];
+  milestones: { number: number; title: string }[];
   onOpenChange: (open: boolean) => void;
   onCreated: (number: number, title: string) => void;
 }
 
-/** Create flow: title, Markdown body, labels and assignees. */
+/** Create flow: title, Markdown body, labels, assignees and milestone. */
 export function GitHubNewIssueDialog({
   open,
   workspaceId,
   labels,
   assignees,
+  milestones,
   onOpenChange,
   onCreated,
 }: GitHubNewIssueDialogProps) {
@@ -408,6 +476,7 @@ export function GitHubNewIssueDialog({
   const [body, setBody] = useState('');
   const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
   const [selectedAssignees, setSelectedAssignees] = useState<string[]>([]);
+  const [milestone, setMilestone] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -426,6 +495,7 @@ export function GitHubNewIssueDialog({
         body: body.trim() ? body : null,
         labels: selectedLabels,
         assignees: selectedAssignees,
+        milestone: milestone ? Number(milestone) : null,
       });
       toast.success(t('code:github.newIssue.success', { number: created.number }));
       invalidateLists(workspaceId);
@@ -433,6 +503,7 @@ export function GitHubNewIssueDialog({
       setBody('');
       setSelectedLabels([]);
       setSelectedAssignees([]);
+      setMilestone('');
       onOpenChange(false);
       onCreated(created.number, created.title);
     } catch (cause) {
@@ -529,6 +600,21 @@ export function GitHubNewIssueDialog({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
+          <label className="flex flex-col gap-1 text-[12px] font-medium text-foreground-muted">
+            {t('code:github.issue.milestone')}
+            <NativeSelect
+              value={milestone}
+              aria-label={t('code:github.issue.milestone')}
+              onChange={(event) => setMilestone(event.target.value)}
+            >
+              <option value="">{t('code:github.filters.anyMilestone')}</option>
+              {milestones.map((entry) => (
+                <option key={entry.number} value={String(entry.number)}>
+                  {entry.title}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
           {error ? (
             <p role="alert" className="text-[12px] leading-relaxed text-danger">
               {error}

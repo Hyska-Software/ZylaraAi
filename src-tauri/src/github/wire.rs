@@ -115,6 +115,39 @@ pub struct WireSearchResult<T> {
     pub items: Vec<T>,
 }
 
+/// `source` of a `cross-referenced` timeline event.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct WireTimelineSource {
+    pub issue: WireIssue,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct WireTimelineRename {
+    pub from: String,
+    pub to: String,
+}
+
+/// Heterogeneous timeline event: only the fields relevant to each `event` are
+/// present, so everything is optional and defaulted.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct WireTimelineEvent {
+    pub id: Option<u64>,
+    pub event: String,
+    pub actor: Option<WireUser>,
+    pub created_at: Option<String>,
+    pub label: Option<WireLabel>,
+    pub assignee: Option<WireUser>,
+    pub milestone: Option<WireMilestone>,
+    pub commit_id: Option<String>,
+    pub commit_url: Option<String>,
+    pub source: Option<WireTimelineSource>,
+    pub rename: Option<WireTimelineRename>,
+    pub lock_reason: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct WireComment {

@@ -296,6 +296,16 @@ impl GitHubClient {
         self.send_json(Method::POST, path, body).await
     }
 
+    /// POST whose response body is irrelevant (`204` endpoints such as
+    /// `issues/{n}/lock`): only the status decides success.
+    pub async fn post_ok<B: Serialize>(&self, path: &str, body: &B) -> Result<(), GitHubError> {
+        let value = serde_json::to_value(body)
+            .map_err(|error| GitHubError::Network(error.to_string()))?;
+        self.execute(Method::POST, path, &[], Some(value), WRITE_TIMEOUT)
+            .await
+            .map(|_| ())
+    }
+
     pub async fn patch<B: Serialize, T: DeserializeOwned>(
         &self,
         path: &str,

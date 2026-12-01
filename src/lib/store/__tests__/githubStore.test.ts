@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   githubClearToken: vi.fn(),
   githubConnection: vi.fn(),
   githubLabels: vi.fn(),
+  githubIssueTimeline: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({ api: mocks }));
@@ -47,6 +48,7 @@ beforeEach(() => {
     pullRequestCommits: {},
     issues: {},
     issueDetails: {},
+    issueTimelines: {},
     metas: {},
     labels: {},
     cacheEpoch: 0,
@@ -115,6 +117,21 @@ describe('githubStore', () => {
 
     await useGitHubStore.getState().loadLabels('ws-1', { refresh: true });
     expect(mocks.githubLabels).toHaveBeenCalledTimes(2);
+  });
+
+  it('carrega a timeline da issue uma vez por item', async () => {
+    const timeline = { events: [], linkedPulls: [], truncated: false };
+    mocks.githubIssueTimeline.mockResolvedValue(timeline);
+
+    await useGitHubStore.getState().loadIssueTimeline('ws-1', 9);
+    await useGitHubStore.getState().loadIssueTimeline('ws-1', 9);
+
+    expect(mocks.githubIssueTimeline).toHaveBeenCalledTimes(1);
+    expect(mocks.githubIssueTimeline).toHaveBeenCalledWith('ws-1', 9);
+    expect(useGitHubStore.getState().issueTimelines['ws-1\u00009'].data).toEqual(timeline);
+
+    await useGitHubStore.getState().loadIssueTimeline('ws-1', 9, { refresh: true });
+    expect(mocks.githubIssueTimeline).toHaveBeenCalledTimes(2);
   });
 
   it('conectar outra conta descarta caches e recarrega as conexões abertas', async () => {

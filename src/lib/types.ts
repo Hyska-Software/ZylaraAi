@@ -1083,6 +1083,44 @@ export interface GitHubIssueDetail {
   comments: GitHubComment[];
 }
 
+/** Issue/PR referenced from a timeline event (`source.issue`). */
+export interface GitHubIssueReference {
+  number: number;
+  title: string;
+  state: string;
+  draft: boolean;
+  merged: boolean;
+  pullRequest: boolean;
+  htmlUrl: string;
+  /** Same repository as the issue: the reference can open an in-app tab. */
+  sameRepository: boolean;
+}
+
+/** One normalized timeline event (`label`, `assignee`… are flattened to text). */
+export interface GitHubIssueTimelineEvent {
+  id: string;
+  /** `labeled`, `assigned`, `milestoned`, `closed`, `referenced`, `cross-referenced`, `locked`… */
+  kind: string;
+  actor?: GitHubUser | null;
+  createdAt: string;
+  label?: string | null;
+  assignee?: string | null;
+  milestone?: string | null;
+  commitSha?: string | null;
+  commitUrl?: string | null;
+  reference?: GitHubIssueReference | null;
+  renameFrom?: string | null;
+  renameTo?: string | null;
+  lockReason?: string | null;
+}
+
+/** Activity of an issue; comments live in the detail and are excluded here. */
+export interface GitHubIssueTimeline {
+  events: GitHubIssueTimelineEvent[];
+  linkedPulls: GitHubIssueReference[];
+  truncated: boolean;
+}
+
 export interface GitHubMergeResult {
   merged: boolean;
   message: string;
@@ -1121,6 +1159,8 @@ export interface GitHubIssueFilter {
   milestone?: string;
   /** Title used by `/search/issues` (`milestone:` takes the name, not the id). */
   milestoneTitle?: string;
+  /** `completed` or `not_planned`; forces the closed search path. */
+  stateReason?: 'completed' | 'not_planned';
   sort?: string;
   direction?: 'asc' | 'desc';
   page?: number;

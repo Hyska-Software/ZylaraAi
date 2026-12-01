@@ -75,6 +75,7 @@ import type {
   GitHubIssueFilter,
   GitHubIssueList,
   GitHubIssueSummary,
+  GitHubIssueTimeline,
   GitHubLabel,
   GitHubMergeMethod,
   GitHubMergeResult,
@@ -817,6 +818,10 @@ export const api = {
     invoke<GitHubIssueList>('github_list_issues', { workspaceId, filter: filter ?? null }),
   githubIssue: (workspaceId: string, number: number) =>
     invoke<GitHubIssueDetail>('github_issue', { workspaceId, number }),
+  githubIssueTimeline: (workspaceId: string, number: number) =>
+    invoke<GitHubIssueTimeline>('github_issue_timeline', { workspaceId, number }),
+  githubSetIssueLocked: (workspaceId: string, number: number, locked: boolean) =>
+    invoke<void>('github_set_issue_locked', { workspaceId, number, locked }),
   githubLabels: (workspaceId: string) =>
     invoke<GitHubLabel[]>('github_labels', { workspaceId }),
   githubAssignableUsers: (workspaceId: string) =>
@@ -912,6 +917,7 @@ export const api = {
       body?: string | null;
       labels?: string[];
       assignees?: string[];
+      milestone?: number | null;
     },
   ) =>
     invoke<GitHubIssueSummary>('github_create_issue', {
@@ -920,6 +926,7 @@ export const api = {
       body: payload.body ?? null,
       labels: payload.labels ?? null,
       assignees: payload.assignees ?? null,
+      milestone: payload.milestone ?? null,
     }),
   githubUpdateIssue: (
     workspaceId: string,

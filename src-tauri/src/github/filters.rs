@@ -195,15 +195,25 @@ pub fn issues(repo: &GitHubRepoRef, filter: &GitHubIssueFilter) -> ListRequest {
     let assignee = clean(filter.assignee.as_ref(), PARAM_MAX);
     let milestone = clean(filter.milestone.as_ref(), PARAM_MAX);
     let milestone_title = clean(filter.milestone_title.as_ref(), PARAM_MAX);
+    // `reason:` only exists on `/search/issues` and always means a closed issue.
+    let reason = clean(filter.state_reason.as_ref(), PARAM_MAX).map(|value| {
+        if value.to_ascii_lowercase().replace('_', " ") == "not planned" {
+            "not planned".to_string()
+        } else {
+            "completed".to_string()
+        }
+    });
     let direction = direction(filter.direction.as_ref());
     let (page, per_page) = paging(filter.page, filter.per_page);
 
-    if search_term.is_some() || author.is_some() {
+    if search_term.is_some() || author.is_some() || reason.is_some() {
         let mut terms = vec![
             format!("repo:{}", repo.full_name()),
             "is:issue".to_string(),
         ];
-        if state != "all" {
+        if reason.is_some() {
+            terms.push("state:closed".to_string());
+        } else if state != "all" {
             terms.push(format!("state:{state}"));
         }
         if let Some(label) = &label {
@@ -217,6 +227,9 @@ pub fn issues(repo: &GitHubRepoRef, filter: &GitHubIssueFilter) -> ListRequest {
         }
         if let Some(milestone) = milestone_title.as_ref().or(milestone.as_ref()) {
             terms.push(format!("milestone:\"{}\"", qualifier_value(milestone)));
+        }
+        if let Some(reason) = &reason {
+            terms.push(format!("reason:\"{reason}\""));
         }
         if let Some(text) = &search_term {
             terms.push(text.clone());
@@ -449,6 +462,34 @@ mod tests {
         let q = value(&search, "q").expect("q");
         assert!(q.contains("milestone:\"v1.0\""), "{q}");
         assert!(!q.contains("milestone:\"7\""), "{q}");
+    }
+
+    #[test]
+    fn close_reason_forces_the_closed_search_path() {
+        let completed = issues(
+            &repo(),
+            &GitHubIssueFilter {
+                state: Some("all".to_string()),
+                state_reason: Some("completed".to_string()),
+                ..GitHubIssueFilter::default()
+            },
+        );
+        assert_eq!(completed.path, "/search/issues");
+        let q = value(&completed, "q").expect("q");
+        assert!(q.contains("state:closed"), "{q}");
+        assert!(q.contains("reason:\"completed\""), "{q}");
+        assert!(!q.contains("state:all"), "{q}");
+
+        let not_planned = issues(
+            &repo(),
+            &GitHubIssueFilter {
+                state_reason: Some("not_planned".to_string()),
+                ..GitHubIssueFilter::default()
+            },
+        );
+        let q = value(&not_planned, "q").expect("q");
+        assert!(q.contains("state:closed"), "{q}");
+        assert!(q.contains("reason:\"not planned\""), "{q}");
     }
 
     #[test]
