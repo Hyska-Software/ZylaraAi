@@ -17,6 +17,9 @@ const SETTLE_FRAMES = 3;
  */
 const SMOOTH_SCROLL_WINDOW_MS = 600;
 
+/** Tolerance when comparing the current position with the last pin. */
+const PIN_TOLERANCE_PX = 2;
+
 export interface AutoFollowScrollOptions {
   /** Element with `overflow-y-auto` that owns the transcript. */
   containerRef: RefObject<HTMLElement | null>;
@@ -41,13 +44,18 @@ export interface AutoFollowScroll {
  * Keeps a transcript pinned to its latest content while a turn streams, and
  * hands the scroll back to the user as soon as they scroll away from the end.
  *
- * `ChatView` used to scroll only inside a layout effect keyed on the `messages`
- * array identity. During a long tool run the transcript grows for reasons that
- * do not touch that array (rows mounting and gaining height in later frames,
- * async Markdown highlighting, images, the live "Working for …" line), so the
- * pin ran before the final height existed and the view drifted away from the
- * bottom. Here the size itself is the trigger: a `ResizeObserver` on the
- * scroller and on its content child, plus a short rAF settle chain.
+ * The size itself is the trigger for a pin: a `ResizeObserver` on the scroller
+ * and its content child, a short rAF settle chain after content changes, and a
+ * frame loop that keeps the view parked while `following` is true. That last
+ * loop is what catches height added without any notification (late layout,
+ * images, expand animation) — and what makes following robust to async growth.
+ *
+ * Intent is deliberately NOT inferred from "distance from the bottom": the
+ * browser dispatches the `scroll` event of our own pin asynchronously, and a
+ * streamed row can grow the content before that event is delivered. Measuring
+ * distance there made the follower switch itself off without any user input.
+ * Only real input (wheel up, keyboard up, scrollbar drag upward) stops it;
+ * reaching the end again resumes it.
  */
 export function useAutoFollowScroll({
   containerRef,
@@ -60,12 +68,19 @@ export function useAutoFollowScroll({
   const observedRef = useRef<Element | null>(null);
   /** Timestamp until which a scroll event belongs to our own smooth scroll. */
   const programmaticUntilRef = useRef(0);
+  /** Exact `scrollTop` written by the last pin; content growth cannot forge it. */
+  const lastPinnedTopRef = useRef<number | null>(null);
 
   const setFollowing = useCallback((next: boolean) => {
     if (followingRef.current === next) return;
     followingRef.current = next;
     setFollowingState(next);
   }, []);
+
+  const stopFollowing = useCallback(() => {
+    programmaticUntilRef.current = 0;
+    setFollowing(false);
+  }, [setFollowing]);
 
   const pin = useCallback(
     (behavior: ScrollBehavior = 'auto', force = false) => {
@@ -75,10 +90,15 @@ export function useAutoFollowScroll({
       if (!force) {
         // Hidden panels (`display: none`) measure zero; there is nothing to pin.
         if (bottom <= 0) return;
+        // Let an explicit smooth scroll finish: an automatic pin in the middle
+        // of its animation would jump instantly and defeat the animation.
+        if (behavior === 'auto' && Date.now() < programmaticUntilRef.current) return;
         // Already at the end: skip the write so the settle chain stays cheap.
         if (behavior === 'auto' && element.scrollTop >= bottom - 1) return;
       }
-      element.scrollTo({ top: Math.max(0, bottom), behavior });
+      const top = Math.max(0, bottom);
+      lastPinnedTopRef.current = top;
+      element.scrollTo({ top, behavior });
     },
     [containerRef],
   );
@@ -130,35 +150,54 @@ export function useAutoFollowScroll({
     [pin, setFollowing],
   );
 
-  /* User intent (wheel towards the top) and position (scroll). */
+  /* User intent (wheel/keyboard towards the top) and position (scroll). */
   useEffect(() => {
     const element = containerRef.current;
     if (!element) return;
     const onScroll = () => {
       const distance = element.scrollHeight - element.clientHeight - element.scrollTop;
+      // At the end: re-arm, including after a drag of the scrollbar thumb.
       if (distance <= threshold) {
         programmaticUntilRef.current = 0;
         setFollowing(true);
         return;
       }
+      // Frames of our own smooth scroll are not user intent.
       if (Date.now() < programmaticUntilRef.current) return;
-      setFollowing(false);
+      // A scroll event from our own pin keeps scrollTop at lastPinnedTop;
+      // content growth changes only the distance. Moving above that position
+      // means the user dragged the thumb / paged up and took the scroll back.
+      const lastPinned = lastPinnedTopRef.current;
+      if (lastPinned !== null && element.scrollTop < lastPinned - PIN_TOLERANCE_PX) {
+        stopFollowing();
+      }
     };
     const onWheel = (event: WheelEvent) => {
       // Scrolling down may reach the end and re-arm the follow on its own.
       if (event.deltaY >= 0) return;
-      programmaticUntilRef.current = 0;
-      setFollowing(false);
+      stopFollowing();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key === 'ArrowUp' ||
+        event.key === 'PageUp' ||
+        event.key === 'Home' ||
+        (event.key === ' ' && event.shiftKey)
+      ) {
+        stopFollowing();
+      }
     };
     element.addEventListener('scroll', onScroll, { passive: true });
     element.addEventListener('wheel', onWheel, { passive: true });
+    element.addEventListener('keydown', onKeyDown);
     return () => {
       element.removeEventListener('scroll', onScroll);
       element.removeEventListener('wheel', onWheel);
+      element.removeEventListener('keydown', onKeyDown);
     };
-  }, [containerRef, setFollowing, threshold]);
+  }, [containerRef, setFollowing, stopFollowing, threshold]);
 
-  /* Size is the trigger: content growth and viewport resizes both pin. */
+  /* Size is a low-latency trigger: content growth and viewport resizes pin. */
   useEffect(() => {
     const element = containerRef.current;
     if (!element || typeof ResizeObserver === 'undefined') return;
@@ -175,6 +214,33 @@ export function useAutoFollowScroll({
       observer.disconnect();
     };
   }, [containerRef, observeContent, schedulePin]);
+
+  /**
+   * Stick-to-bottom loop. While following, no height change can leave the
+   * view behind, regardless of which commit or layout pass produced it.
+   * The work per frame is one measurement; the write is skipped at the end.
+   */
+  useEffect(() => {
+    if (!following || typeof window === 'undefined') return;
+    let handle = 0;
+    const tick = () => {
+      const element = containerRef.current;
+      if (element && followingRef.current) {
+        const bottom = element.scrollHeight - element.clientHeight;
+        if (bottom > 0 && element.scrollTop < bottom - 1) {
+          pin();
+        } else if (bottom > 0) {
+          lastPinnedTopRef.current = Math.max(
+            lastPinnedTopRef.current ?? 0,
+            element.scrollTop,
+          );
+        }
+      }
+      handle = window.requestAnimationFrame(tick);
+    };
+    handle = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(handle);
+  }, [containerRef, following, pin]);
 
   useEffect(
     () => () => {

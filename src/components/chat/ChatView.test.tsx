@@ -545,4 +545,24 @@ describe('ChatView — auto-scroll durante o turno', () => {
     growContent(metrics, 3_200);
     await vi.waitFor(() => expect(metrics.scrollTop).toBe(2_600));
   });
+
+  it('não para sozinho quando o scroll do próprio pin chega depois de mais conteúdo', async () => {
+    seed({ assistantStatus: 'streaming' });
+    render(<ChatView />);
+    const metrics = stubScroller(scrollerOf());
+
+    growContent(metrics, 2_600);
+    // O scroll event do pin é entregue pelo navegador no próximo frame —
+    // depois que o próximo passo da execução já aumentou a altura.
+    metrics.scrollHeight = 3_000;
+    act(() => {
+      fireEvent.scroll(scrollerOf());
+    });
+
+    expect(screen.queryByRole('button', { name: JUMP_LABEL })).toBeNull();
+
+    await settle();
+    expect(metrics.scrollTop).toBe(2_400);
+    expect(screen.queryByRole('button', { name: JUMP_LABEL })).toBeNull();
+  });
 });

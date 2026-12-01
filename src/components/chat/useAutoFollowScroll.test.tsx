@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useRef } from 'react';
 
@@ -161,7 +161,9 @@ describe('useAutoFollowScroll', () => {
     });
     await settle();
 
-    expect(metrics.scrollTop).toBe(1_800);
+    // The animation is left alone, but following is still armed.
+    expect(metrics.scrollTop).toBe(1_000);
+    expect(api.current.following).toBe(true);
   });
 
   it('ignores containers without overflow', async () => {
@@ -174,5 +176,79 @@ describe('useAutoFollowScroll', () => {
     await settle();
 
     expect(metrics.scrollTop).toBe(0);
+  });
+
+  it('keeps following when a pin scroll event arrives after more content grew', async () => {
+    const { api, metrics, scroller } = mount();
+
+    metrics.scrollHeight = 2_400;
+    act(() => {
+      api.current.notifyContentChanged();
+    });
+    expect(metrics.scrollTop).toBe(1_800);
+
+    // The browser delivers the scroll event from our own pin only after the
+    // next streamed row has already made the content taller.
+    metrics.scrollHeight = 2_800;
+    fireEvent.scroll(scroller);
+
+    expect(api.current.following).toBe(true);
+    await settle();
+    expect(metrics.scrollTop).toBe(2_200);
+  });
+
+  it('keeps pinning when height grows without a resize notification', async () => {
+    const { metrics } = mount();
+
+    // No notifyContentChanged and no ResizeObserver callback: only the frame
+    // loop can notice this growth.
+    metrics.scrollHeight = 2_600;
+    await settle();
+
+    expect(metrics.scrollTop).toBe(2_000);
+  });
+
+  it('stops when the user drags the scrollbar up', async () => {
+    const { api, metrics, scroller } = mount();
+
+    act(() => {
+      api.current.scrollToEnd('auto');
+    });
+    expect(api.current.following).toBe(true);
+
+    metrics.scrollTop = 1_100;
+    fireEvent.scroll(scroller);
+    expect(api.current.following).toBe(false);
+
+    metrics.scrollHeight = 3_000;
+    await settle();
+    expect(metrics.scrollTop).toBe(1_100);
+  });
+
+  it('stops on keyboard scrolling towards the top', () => {
+    const { api, scroller } = mount();
+
+    fireEvent.keyDown(scroller, { key: 'ArrowUp' });
+    expect(api.current.following).toBe(false);
+  });
+
+  it('lets an explicit smooth scroll finish without an automatic pin', async () => {
+    const { api, metrics, scroller } = mount();
+    const scrollTo = vi.spyOn(scroller, 'scrollTo');
+
+    act(() => {
+      api.current.scrollToEnd('smooth');
+    });
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: 'smooth' }));
+    scrollTo.mockClear();
+
+    metrics.scrollHeight = 2_400;
+    act(() => {
+      api.current.notifyContentChanged();
+    });
+    await settle();
+
+    expect(scrollTo).not.toHaveBeenCalledWith(expect.objectContaining({ behavior: 'auto' }));
+    expect(api.current.following).toBe(true);
   });
 });
