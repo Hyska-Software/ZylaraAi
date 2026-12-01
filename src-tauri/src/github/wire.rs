@@ -179,6 +179,8 @@ pub struct WireCheckRun {
     pub conclusion: Option<String>,
     pub details_url: Option<String>,
     pub html_url: Option<String>,
+    pub started_at: Option<String>,
+    pub completed_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

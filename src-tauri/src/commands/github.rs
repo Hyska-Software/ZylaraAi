@@ -16,9 +16,9 @@ use tauri::{AppHandle, State};
 
 use crate::config;
 use crate::domain::{
-    GitHubAccount, GitHubChecksSummary, GitHubComment, GitHubConnectionView, GitHubIssueDetail,
-    GitHubIssueFilter, GitHubIssueList, GitHubIssueSummary, GitHubLabel, GitHubMergeResult,
-    GitHubMilestone, GitHubPullRequestCommit, GitHubPullRequestDetail, GitHubPullRequestFiles,
+    GitHubAccount, GitHubComment, GitHubConnectionView, GitHubIssueDetail, GitHubIssueFilter,
+    GitHubIssueList, GitHubIssueSummary, GitHubLabel, GitHubMergeResult, GitHubMilestone,
+    GitHubPullRequestCommit, GitHubPullRequestDetail, GitHubPullRequestFiles,
     GitHubPullRequestFilter, GitHubPullRequestList, GitHubPullRequestSummary, GitHubRepoInfo,
     GitHubReview, GitHubUser,
 };
@@ -558,16 +558,15 @@ pub async fn github_list_issues(
 /* Pull request detail                                                 */
 /* ------------------------------------------------------------------ */
 
-async fn checks_for(
+/// Check runs plus legacy commit statuses of `sha`; both endpoints are
+/// best-effort (a token without `checks` scope still renders the PR).
+async fn check_payload(
     client: &GitHubClient,
     repo: &GitHubRepoRef,
     sha: &str,
-) -> GitHubChecksSummary {
+) -> (WireCheckRuns, WireCombinedStatus) {
     if sha.trim().is_empty() {
-        return GitHubChecksSummary {
-            state: "none".to_string(),
-            ..GitHubChecksSummary::default()
-        };
+        return (WireCheckRuns::default(), WireCombinedStatus::default());
     }
     let runs = client
         .get::<WireCheckRuns>(
@@ -583,7 +582,7 @@ async fn checks_for(
         )
         .await
         .unwrap_or_default();
-    map::checks_summary(runs, combined)
+    (runs, combined)
 }
 
 async fn reviews_for(
@@ -633,10 +632,21 @@ pub async fn github_pull_request(
 ) -> Result<GitHubPullRequestDetail, String> {
     let (client, repo) = client_for(&state, &app, &workspace_id).await?;
     let wire = pull_request_wire(&client, &repo, number).await?;
-    let checks = checks_for(&client, &repo, &wire.head.sha).await;
+    let (runs, combined) = check_payload(&client, &repo, &wire.head.sha).await;
+    let checks = map::checks_summary(runs.clone(), combined.clone());
+    let check_runs = map::check_runs(runs);
+    let statuses = map::status_contexts(combined);
     let reviews = reviews_for(&client, &repo, number).await;
     let comments = comments_for(&client, &repo, number).await;
-    Ok(map::pr_detail(wire, &repo, checks, reviews, comments))
+    Ok(map::pr_detail(
+        wire,
+        &repo,
+        checks,
+        check_runs,
+        statuses,
+        reviews,
+        comments,
+    ))
 }
 
 #[tauri::command]
@@ -900,10 +910,12 @@ pub async fn github_merge_pull_request(
         )
         .await
         .map_err(to_error)?;
-    let result = map::merge_result(wire);
+    let mut result = map::merge_result(wire);
     if result.merged && delete_branch.unwrap_or(false) {
         // The head branch is only deleted when it lives in this repository
-        // (fork branches belong to the contributor).
+        // (fork branches belong to the contributor). The outcome is reported
+        // back so the toast can tell the user what actually happened.
+        let mut deleted = false;
         if let Ok(pr) = pull_request_wire(&client, &repo, number).await {
             let same_repo = pr
                 .head
@@ -912,15 +924,17 @@ pub async fn github_merge_pull_request(
                 .map(|head| head.full_name == repo.full_name())
                 .unwrap_or(false);
             if same_repo && !pr.head.branch.is_empty() {
-                let _ = client
+                deleted = client
                     .delete(&format!(
                         "/repos/{}/git/refs/heads/{}",
                         repo.full_name(),
                         encode_ref(&pr.head.branch)
                     ))
-                    .await;
+                    .await
+                    .is_ok();
             }
         }
+        result.branch_deleted = Some(deleted);
     }
     Ok(result)
 }
@@ -994,6 +1008,61 @@ pub async fn github_mark_pull_request_ready(
     }
     const MUTATION: &str = "mutation MarkReady($id: ID!) { \
         markPullRequestReadyForReview(input: { pullRequestId: $id }) { \
+        pullRequest { isDraft } } }";
+    client
+        .graphql::<Value>(MUTATION, json!({ "id": node_id }))
+        .await
+        .map_err(to_error)?;
+    Ok(())
+}
+
+/// Body of `PUT /pulls/{n}/update-branch`.
+fn update_branch_body(expected_head_sha: Option<&String>) -> Value {
+    let mut payload = Map::new();
+    if let Some(sha) = clean(expected_head_sha) {
+        // Refuse to update if the head moved after the detail was loaded.
+        payload.insert("expected_head_sha".to_string(), json!(sha));
+    }
+    Value::Object(payload)
+}
+
+/// Brings the PR head branch up to date with its base ("Update branch").
+#[tauri::command]
+pub async fn github_update_pull_request_branch(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    workspace_id: String,
+    number: u64,
+    expected_head_sha: Option<String>,
+) -> Result<(), String> {
+    let (client, repo) = client_for(&state, &app, &workspace_id).await?;
+    client
+        .put_ok(
+            &format!("/repos/{}/pulls/{number}/update-branch", repo.full_name()),
+            &update_branch_body(expected_head_sha.as_ref()),
+        )
+        .await
+        .map_err(to_error)
+}
+
+/// Turns a review-ready pull request back into a draft (GraphQL, github.com).
+#[tauri::command]
+pub async fn github_convert_pull_request_to_draft(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    workspace_id: String,
+    node_id: String,
+) -> Result<(), String> {
+    let (client, repo) = client_for(&state, &app, &workspace_id).await?;
+    if !repo.graphql_available() {
+        return Err(crate::i18n::t("github.errors.graphqlUnavailable"));
+    }
+    let node_id = node_id.trim();
+    if node_id.is_empty() {
+        return Err(crate::i18n::t("github.errors.missingNodeId"));
+    }
+    const MUTATION: &str = "mutation ConvertToDraft($id: ID!) { \
+        convertPullRequestToDraft(input: { pullRequestId: $id }) { \
         pullRequest { isDraft } } }";
     client
         .graphql::<Value>(MUTATION, json!({ "id": node_id }))
@@ -1290,6 +1359,17 @@ mod tests {
     #[test]
     fn issue_update_body_rejects_an_empty_patch() {
         assert!(issue_update_body(None, None, None, None, None, None, None, false).is_err());
+    }
+
+    #[test]
+    fn update_branch_body_includes_the_expected_head_sha() {
+        let body = update_branch_body(Some(&" head123 ".to_string()));
+        assert_eq!(body["expected_head_sha"], "head123");
+
+        let empty = update_branch_body(None);
+        assert_eq!(empty, json!({}));
+        let blank = update_branch_body(Some(&"   ".to_string()));
+        assert_eq!(blank, json!({}));
     }
 
     #[test]

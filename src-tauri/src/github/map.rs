@@ -4,8 +4,8 @@
 //! (`testdata/github.json`) without any network access.
 
 use crate::domain::{
-    GitHubChecksSummary, GitHubComment, GitHubIssueDetail, GitHubIssueSummary,
-    GitHubLabel, GitHubMergeResult, GitHubMilestone, GitHubPullRequestCommit,
+    GitHubCheckRun, GitHubChecksSummary, GitHubComment, GitHubCommitStatus, GitHubIssueDetail,
+    GitHubIssueSummary, GitHubLabel, GitHubMergeResult, GitHubMilestone, GitHubPullRequestCommit,
     GitHubPullRequestDetail, GitHubPullRequestFile, GitHubPullRequestFiles,
     GitHubPullRequestSummary, GitHubRepoInfo, GitHubReview, GitHubUser,
 };
@@ -187,6 +187,75 @@ pub fn pr_files(items: Vec<WireFile>, has_next: bool) -> GitHubPullRequestFiles 
     GitHubPullRequestFiles { files, truncated }
 }
 
+/// Individual check runs of the head commit (kept out of the summary so the
+/// Checks tab can list each run and link to its details).
+pub fn check_runs(wire: WireCheckRuns) -> Vec<GitHubCheckRun> {
+    wire
+        .check_runs
+        .into_iter()
+        .map(|run| GitHubCheckRun {
+            name: run.name,
+            status: run.status,
+            conclusion: run.conclusion,
+            details_url: run.details_url,
+            html_url: run.html_url,
+            started_at: run.started_at,
+            completed_at: run.completed_at,
+        })
+        .collect()
+}
+
+/// Legacy commit status contexts (they are not check runs).
+pub fn status_contexts(wire: WireCombinedStatus) -> Vec<GitHubCommitStatus> {
+    wire
+        .statuses
+        .into_iter()
+        .map(|status| GitHubCommitStatus {
+            context: status.context,
+            state: status.state,
+            target_url: status.target_url,
+        })
+        .collect()
+}
+
+/// REST approximation of GitHub's `reviewDecision`: the latest non-comment
+/// review of each author wins (`DISMISSED` clears a previous approval).
+/// Returns the decision plus the approved/changes-requested counters.
+pub fn review_decision(
+    reviews: &[WireReview],
+    pending_reviewers: usize,
+) -> (Option<String>, u32, u32) {
+    let mut latest: std::collections::BTreeMap<&str, &str> = std::collections::BTreeMap::new();
+    for review in reviews {
+        let login = review.user.login.trim();
+        let state = review.state.as_str();
+        if login.is_empty() || state == "COMMENTED" || state == "PENDING" {
+            continue;
+        }
+        // Reviews arrive in chronological order: the last one wins.
+        latest.insert(login, state);
+    }
+    let mut approved = 0_u32;
+    let mut changes_requested = 0_u32;
+    for state in latest.values() {
+        match *state {
+            "APPROVED" => approved += 1,
+            "CHANGES_REQUESTED" => changes_requested += 1,
+            _ => {}
+        }
+    }
+    let decision = if changes_requested > 0 {
+        Some("changes_requested")
+    } else if approved > 0 {
+        Some("approved")
+    } else if pending_reviewers > 0 {
+        Some("review_required")
+    } else {
+        None
+    };
+    (decision.map(str::to_string), approved, changes_requested)
+}
+
 pub fn checks_summary(runs: WireCheckRuns, combined: WireCombinedStatus) -> GitHubChecksSummary {
     let mut summary = GitHubChecksSummary {
         state: "none".to_string(),
@@ -227,9 +296,13 @@ pub fn pr_detail(
     wire: WirePullRequest,
     repo: &GitHubRepoRef,
     checks: GitHubChecksSummary,
+    check_runs: Vec<GitHubCheckRun>,
+    statuses: Vec<GitHubCommitStatus>,
     reviews: Vec<WireReview>,
     comments: Vec<WireComment>,
 ) -> GitHubPullRequestDetail {
+    let (review_decision, approved_count, changes_requested_count) =
+        review_decision(&reviews, wire.requested_reviewers.len());
     let summary = pr_summary(wire.clone(), repo);
     GitHubPullRequestDetail {
         body: wire.body.clone().unwrap_or_default(),
@@ -242,6 +315,11 @@ pub fn pr_detail(
         milestone: wire.milestone.map(milestone),
         node_id: wire.node_id,
         checks,
+        check_runs,
+        statuses,
+        review_decision,
+        approved_count,
+        changes_requested_count,
         reviews: reviews.into_iter().map(review).collect(),
         comments: comments.into_iter().map(comment).collect(),
         summary,
@@ -307,6 +385,8 @@ pub fn merge_result(wire: WireMerge) -> GitHubMergeResult {
         merged: wire.merged,
         message: wire.message,
         sha: wire.sha,
+        // Filled by the command once the optional branch deletion runs.
+        branch_deleted: None,
     }
 }
 
@@ -386,7 +466,15 @@ mod tests {
         assert_eq!(checks.pending, 1);
         assert_eq!(checks.passed, 2);
 
-        let detail = pr_detail(pr, &repo(), checks, reviews, comments);
+        let detail = pr_detail(
+            pr,
+            &repo(),
+            checks,
+            check_runs(runs_fixture()),
+            status_contexts(combined_fixture()),
+            reviews,
+            comments,
+        );
         assert_eq!(detail.body, "Pull request body in **Markdown**.");
         assert_eq!(detail.mergeable, Some(true));
         assert_eq!(detail.mergeable_state.as_deref(), Some("clean"));
@@ -396,6 +484,92 @@ mod tests {
         assert_eq!(detail.requested_reviewers.len(), 1);
         assert_eq!(detail.summary.number, 42);
         assert_eq!(detail.node_id.as_deref(), Some("PR_kwDOA"));
+        // Fixture: one approval and one change request → changes win.
+        assert_eq!(detail.review_decision.as_deref(), Some("changes_requested"));
+        assert_eq!(detail.approved_count, 1);
+        assert_eq!(detail.changes_requested_count, 1);
+        assert_eq!(detail.check_runs.len(), 3);
+        assert_eq!(detail.statuses.len(), 1);
+    }
+
+    fn runs_fixture() -> WireCheckRuns {
+        parse(&fixture(), "check_runs")
+    }
+
+    fn combined_fixture() -> WireCombinedStatus {
+        parse(&fixture(), "combined_status")
+    }
+
+    #[test]
+    fn maps_check_runs_and_status_contexts_with_links() {
+        let runs = check_runs(runs_fixture());
+        assert_eq!(runs[0].name, "build");
+        assert_eq!(runs[0].conclusion.as_deref(), Some("success"));
+        assert_eq!(
+            runs[0].details_url.as_deref(),
+            Some("https://github.com/Hyska-Software/ZylaraAi/actions/runs/1")
+        );
+        assert_eq!(runs[2].status, "in_progress");
+        assert_eq!(runs[2].conclusion, None);
+
+        let statuses = status_contexts(combined_fixture());
+        assert_eq!(statuses[0].context, "ci/verify");
+        assert_eq!(statuses[0].state, "success");
+    }
+
+    fn wire_review(login: &str, state: &str, id: u64) -> WireReview {
+        WireReview {
+            id,
+            user: crate::github::wire::WireUser {
+                login: login.to_string(),
+                ..Default::default()
+            },
+            state: state.to_string(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn review_decision_uses_the_latest_review_of_each_author() {
+        // Two reviews from the same author: the newest state wins.
+        let reviews = vec![
+            wire_review("ana", "APPROVED", 1),
+            wire_review("ana", "CHANGES_REQUESTED", 2),
+        ];
+        let (decision, approved, changes) = review_decision(&reviews, 0);
+        assert_eq!(decision.as_deref(), Some("changes_requested"));
+        assert_eq!((approved, changes), (0, 1));
+
+        // A later approval clears an earlier change request.
+        let reviews = vec![
+            wire_review("ana", "CHANGES_REQUESTED", 1),
+            wire_review("ana", "APPROVED", 2),
+        ];
+        let (decision, approved, changes) = review_decision(&reviews, 0);
+        assert_eq!(decision.as_deref(), Some("approved"));
+        assert_eq!((approved, changes), (1, 0));
+    }
+
+    #[test]
+    fn review_decision_ignores_comments_and_pending_reviews() {
+        let reviews = vec![
+            wire_review("ana", "APPROVED", 1),
+            wire_review("ana", "COMMENTED", 2),
+            wire_review("bia", "PENDING", 3),
+        ];
+        let (decision, approved, changes) = review_decision(&reviews, 0);
+        assert_eq!(decision.as_deref(), Some("approved"));
+        assert_eq!((approved, changes), (1, 0));
+    }
+
+    #[test]
+    fn review_decision_requires_review_when_reviewers_are_pending() {
+        let (decision, approved, changes) = review_decision(&[], 2);
+        assert_eq!(decision.as_deref(), Some("review_required"));
+        assert_eq!((approved, changes), (0, 0));
+
+        let (none, _, _) = review_decision(&[], 0);
+        assert_eq!(none, None);
     }
 
     #[test]

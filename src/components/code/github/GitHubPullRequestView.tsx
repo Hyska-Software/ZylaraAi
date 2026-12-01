@@ -13,7 +13,9 @@ import {
   ChevronDown,
   CircleAlert,
   CircleCheck,
+  CircleDashed,
   CircleDot,
+  CircleSlash,
   ExternalLink,
   GitBranch,
   GitPullRequest,
@@ -59,13 +61,16 @@ import {
   type CodePullRequestTab,
 } from '@/lib/store';
 import type {
+  GitHubCheckRun,
   GitHubChecksSummary,
+  GitHubCommitStatus,
   GitHubMergeMethod,
   GitHubPullRequestDetail,
   GitHubPullRequestFile,
   GitHubReview,
 } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { notifyCodeWorkspaceRefresh } from '../codeEvents';
 import { DiffView } from '../DiffView';
 import {
   GitHubComments,
@@ -74,8 +79,10 @@ import {
   GitHubLabelChips,
   GitHubLoading,
   GitHubMultiPicker,
+  GitHubReviewDecisionBadge,
   PullRequestStatusBadge,
   formatGitHubDate,
+  useGitHubFocusRefresh,
 } from './GitHubShared';
 
 type PrSection = 'conversation' | 'files' | 'commits' | 'checks';
@@ -131,6 +138,29 @@ export function GitHubPullRequestView({ tab, className }: GitHubPullRequestViewP
     if (section === 'files') void loadFiles(workspaceId, tab.number);
     if (section === 'commits') void loadCommits(workspaceId, tab.number);
   }, [cacheEpoch, loadCommits, loadFiles, section, tab.number, workspaceId]);
+
+  /* Back from another window: refresh silently, the cached detail stays on
+     screen while the request runs. */
+  useGitHubFocusRefresh(true, () => {
+    void loadPullRequest(workspaceId, tab.number, { refresh: true });
+  });
+
+  /* GitHub computes `mergeable` asynchronously after a push. Probe a few times
+     instead of leaving the merge box in an unknown state forever. */
+  const mergeable = detailState?.data?.mergeable;
+  useEffect(() => {
+    if (mergeable !== null) return undefined;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (attempts > 3) {
+        window.clearInterval(timer);
+        return;
+      }
+      void loadPullRequest(workspaceId, tab.number, { refresh: true });
+    }, 3_000);
+    return () => window.clearInterval(timer);
+  }, [loadPullRequest, mergeable, tab.number, workspaceId]);
 
   const refresh = async () => {
     await loadPullRequest(workspaceId, tab.number, { refresh: true });
@@ -193,6 +223,23 @@ export function GitHubPullRequestView({ tab, className }: GitHubPullRequestViewP
   const pr = detail.summary;
   const isOpen = pr.state === 'open' && !pr.merged;
   const canMerge = isOpen && detail.mergeable !== false && !pr.draft;
+  const checkingMergeability = isOpen && detail.mergeable === null;
+  const behind = isOpen && detail.mergeableState === 'behind';
+  const canConvertToDraft = isOpen && !pr.draft && Boolean(detail.nodeId) && graphqlAvailable;
+
+  const updateBranch = () =>
+    run(
+      'update-branch',
+      () => api.githubUpdatePullRequestBranch(workspaceId, pr.number, pr.headSha || null),
+      t('code:github.pr.updateBranchSuccess'),
+    );
+
+  const convertToDraft = () =>
+    run(
+      'draft',
+      () => api.githubConvertPullRequestToDraft(workspaceId, detail.nodeId ?? ''),
+      t('code:github.pr.draftSuccess'),
+    );
 
   return (
     <section
@@ -236,12 +283,22 @@ export function GitHubPullRequestView({ tab, className }: GitHubPullRequestViewP
                     'checkout',
                     async () => {
                       const branch = await api.githubCheckoutPullRequest(workspaceId, pr.number);
+                      // The checkout moves HEAD in the workspace: let the Code
+                      // panel reload the tree, the branch and the changes.
+                      notifyCodeWorkspaceRefresh(workspaceId);
                       toast.success(t('code:github.pr.checkoutSuccess', { branch }));
                     },
                   )
                 }
               >
                 {t('code:github.pr.checkout')}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                icon={<RefreshCw aria-hidden className="size-4" strokeWidth={1.75} />}
+                disabled={busy !== null || !behind}
+                onSelect={() => void updateBranch()}
+              >
+                {t('code:github.pr.updateBranch')}
               </DropdownMenuItem>
               {pr.draft && detail.nodeId && graphqlAvailable ? (
                 <DropdownMenuItem
@@ -256,6 +313,15 @@ export function GitHubPullRequestView({ tab, className }: GitHubPullRequestViewP
                   }
                 >
                   {t('code:github.pr.ready')}
+                </DropdownMenuItem>
+              ) : null}
+              {canConvertToDraft ? (
+                <DropdownMenuItem
+                  icon={<CircleDashed aria-hidden className="size-4" strokeWidth={1.75} />}
+                  disabled={busy !== null}
+                  onSelect={() => void convertToDraft()}
+                >
+                  {t('code:github.pr.convertToDraft')}
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuSeparator />
@@ -304,6 +370,11 @@ export function GitHubPullRequestView({ tab, className }: GitHubPullRequestViewP
             </span>
           ) : null}
           <ChecksBadge checks={detail.checks} />
+          <GitHubReviewDecisionBadge
+            decision={detail.reviewDecision ?? null}
+            approved={detail.approvedCount}
+            changesRequested={detail.changesRequestedCount}
+          />
           {pr.changedFiles > 0 ? (
             <span>
               <span className="text-success">+{pr.additions}</span>{' '}
@@ -414,18 +485,24 @@ export function GitHubPullRequestView({ tab, className }: GitHubPullRequestViewP
                 onMethod={setMethod}
                 onDeleteBranch={setDeleteBranch}
                 onMerge={() =>
-                  void run(
-                    'merge',
-                    () =>
-                      api.githubMergePullRequest(workspaceId, pr.number, {
-                        method,
-                        commitTitle: mergeTitle.trim() || null,
-                        commitMessage: mergeMessage.trim() || null,
-                        sha: pr.headSha || null,
-                        deleteBranch,
-                      }),
-                    t('code:github.pr.merge.success'),
-                  )
+                  void run('merge', async () => {
+                    const result = await api.githubMergePullRequest(workspaceId, pr.number, {
+                      method,
+                      commitTitle: mergeTitle.trim() || null,
+                      commitMessage: mergeMessage.trim() || null,
+                      sha: pr.headSha || null,
+                      deleteBranch,
+                    });
+                    // Report the real outcome of the optional branch deletion
+                    // instead of a silent no-op.
+                    if (deleteBranch) {
+                      toast.success(t('code:github.pr.merge.success'), {
+                        description: result.branchDeleted
+                          ? t('code:github.pr.merge.branchDeleted')
+                          : t('code:github.pr.merge.branchNotDeleted'),
+                      });
+                    }
+                  })
                 }
               />
             ) : isOpen && detail.mergeable === false ? (
@@ -434,6 +511,41 @@ export function GitHubPullRequestView({ tab, className }: GitHubPullRequestViewP
                 {detail.mergeableState === 'dirty'
                   ? t('code:github.pr.merge.conflicts')
                   : t('code:github.pr.merge.notMergeable')}
+              </p>
+            ) : null}
+
+            {checkingMergeability ? (
+              <p className="inline-flex items-center gap-1.5 text-[12px] text-foreground-muted">
+                <RefreshCw
+                  aria-hidden
+                  className="size-3.5 animate-spin motion-reduce:animate-none"
+                  strokeWidth={1.75}
+                />
+                {t('code:github.pr.merge.checking')}
+              </p>
+            ) : null}
+
+            {behind ? (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl bg-surface px-3 py-2 text-[12px] text-foreground-muted">
+                <GitBranch aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
+                <span className="min-w-0 flex-1">{t('code:github.pr.merge.behind')}</span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="h-7 px-2 text-[11px]"
+                  loading={busy === 'update-branch'}
+                  disabled={busy !== null}
+                  onClick={() => void updateBranch()}
+                >
+                  {t('code:github.pr.updateBranch')}
+                </Button>
+              </div>
+            ) : null}
+
+            {isOpen && detail.reviewDecision === 'changes_requested' ? (
+              <p className="inline-flex items-center gap-1.5 text-[12px] text-warning">
+                <CircleAlert aria-hidden className="size-4" strokeWidth={1.75} />
+                {t('code:github.pr.reviewDecision.blocked')}
               </p>
             ) : null}
 
@@ -509,7 +621,11 @@ export function GitHubPullRequestView({ tab, className }: GitHubPullRequestViewP
             onRetry={() => void loadCommits(workspaceId, tab.number, { refresh: true })}
           />
         ) : (
-          <ChecksSection checks={detail.checks} />
+          <ChecksSection
+            checks={detail.checks}
+            runs={detail.checkRuns}
+            statuses={detail.statuses}
+          />
         )}
       </div>
 
@@ -665,21 +781,131 @@ function CommitsSection({
   );
 }
 
-function ChecksSection({ checks }: { checks: GitHubChecksSummary }) {
+type CheckRowState = 'success' | 'failure' | 'pending' | 'neutral';
+
+/** Check run → row state (`null` conclusion means the run is still going). */
+function checkRunState(run: GitHubCheckRun): CheckRowState {
+  if (!run.conclusion) return 'pending';
+  if (run.conclusion === 'success' || run.conclusion === 'neutral' || run.conclusion === 'skipped') {
+    return 'success';
+  }
+  return 'failure';
+}
+
+/** Legacy commit status → row state. */
+function commitStatusState(state: string): CheckRowState {
+  if (state === 'success') return 'success';
+  if (state === 'pending') return 'pending';
+  if (state === 'failure' || state === 'error') return 'failure';
+  return 'neutral';
+}
+
+function CheckRow({
+  name,
+  state,
+  href,
+}: {
+  name: string;
+  state: CheckRowState;
+  href: string | null;
+}) {
   const { t } = useTranslation('code');
-  if (checks.state === 'none') {
+  const Icon =
+    state === 'success'
+      ? CircleCheck
+      : state === 'failure'
+        ? CircleAlert
+        : state === 'pending'
+          ? CircleDot
+          : CircleSlash;
+  const tone =
+    state === 'success'
+      ? 'text-success'
+      : state === 'failure'
+        ? 'text-danger'
+        : state === 'pending'
+          ? 'text-warning'
+          : 'text-foreground-subtle';
+  return (
+    <li className="flex min-w-0 items-center gap-2 py-1.5">
+      <Icon aria-hidden className={cn('size-3.5 shrink-0', tone)} strokeWidth={1.75} />
+      <span className="min-w-0 flex-1 truncate text-[12px] text-foreground">{name}</span>
+      <span className="shrink-0 text-[11px] text-foreground-subtle">
+        {t(`code:github.pr.checks.state.${state}`)}
+      </span>
+      {href ? (
+        <button
+          type="button"
+          onClick={() => void openExternalUrl(href)}
+          className="inline-flex shrink-0 items-center gap-1 text-[11px] text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        >
+          {t('code:github.pr.checks.details')}
+          <ExternalLink aria-hidden className="size-3" strokeWidth={1.75} />
+        </button>
+      ) : null}
+    </li>
+  );
+}
+
+function ChecksSection({
+  checks,
+  runs,
+  statuses,
+}: {
+  checks: GitHubChecksSummary;
+  runs: GitHubCheckRun[];
+  statuses: GitHubCommitStatus[];
+}) {
+  const { t } = useTranslation('code');
+  if (checks.state === 'none' && runs.length === 0 && statuses.length === 0) {
     return <GitHubEmptyState title={t('code:github.pr.checks.empty')} />;
   }
   return (
-    <div className="flex flex-col gap-2 text-[12px] text-foreground-muted">
-      <p className="font-medium text-foreground">{t(`code:github.checks.${checks.state}`)}</p>
-      <p>
-        {t('code:github.pr.checks.summary', {
-          passed: checks.passed,
-          failed: checks.failed,
-          pending: checks.pending,
-        })}
-      </p>
+    <div className="flex flex-col gap-3 text-[12px] text-foreground-muted">
+      <div className="flex flex-col gap-0.5">
+        <p className="font-medium text-foreground">{t(`code:github.checks.${checks.state}`)}</p>
+        <p>
+          {t('code:github.pr.checks.summary', {
+            passed: checks.passed,
+            failed: checks.failed,
+            pending: checks.pending,
+          })}
+        </p>
+      </div>
+      {runs.length ? (
+        <section className="flex flex-col gap-1">
+          <h3 className="text-[11px] font-medium uppercase tracking-wide text-foreground-subtle">
+            {t('code:github.pr.checks.runs')}
+          </h3>
+          <ul className="flex flex-col divide-y divide-border">
+            {runs.map((run, index) => (
+              <CheckRow
+                key={`${run.name}-${index}`}
+                name={run.name}
+                state={checkRunState(run)}
+                href={run.detailsUrl ?? run.htmlUrl ?? null}
+              />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {statuses.length ? (
+        <section className="flex flex-col gap-1">
+          <h3 className="text-[11px] font-medium uppercase tracking-wide text-foreground-subtle">
+            {t('code:github.pr.checks.contexts')}
+          </h3>
+          <ul className="flex flex-col divide-y divide-border">
+            {statuses.map((status, index) => (
+              <CheckRow
+                key={`${status.context}-${index}`}
+                name={status.context}
+                state={commitStatusState(status.state)}
+                href={status.targetUrl ?? null}
+              />
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

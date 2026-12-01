@@ -4,7 +4,7 @@
  * Presentation-only: the views own the API calls and pass the resulting data
  * down. Copy is entirely i18n'd under `code:github.*`.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Check,
@@ -17,6 +17,8 @@ import {
   MessageSquare,
   RefreshCw,
   Search,
+  ShieldAlert,
+  ShieldCheck,
   XCircle,
 } from 'lucide-react';
 
@@ -69,6 +71,77 @@ export function useDebouncedValue<T>(value: T, delay = 350): T {
     return () => clearTimeout(timer);
   }, [delay, value]);
   return debounced;
+}
+
+/**
+ * Refreshes a GitHub surface when the window regains focus or becomes visible
+ * again, at most once per `minIntervalMs` (GitHub rate limits and the `gh` CLI
+ * token probe make unthrottled focus refreshes expensive).
+ */
+export function useGitHubFocusRefresh(
+  active: boolean,
+  refresh: () => void,
+  minIntervalMs = 30_000,
+): void {
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  const lastRef = useRef(0);
+
+  useEffect(() => {
+    if (!active) return undefined;
+    const run = () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastRef.current < minIntervalMs) return;
+      lastRef.current = now;
+      refreshRef.current();
+    };
+    window.addEventListener('focus', run);
+    document.addEventListener('visibilitychange', run);
+    return () => {
+      window.removeEventListener('focus', run);
+      document.removeEventListener('visibilitychange', run);
+    };
+  }, [active, minIntervalMs]);
+}
+
+export type GitHubReviewDecision = 'approved' | 'changes_requested' | 'review_required';
+
+/**
+ * Review decision derived from the fetched reviews (REST heuristic; branch
+ * protection rules still decide whether GitHub accepts a merge).
+ */
+export function GitHubReviewDecisionBadge({
+  decision,
+  approved,
+  changesRequested,
+}: {
+  decision?: GitHubReviewDecision | null;
+  approved: number;
+  changesRequested: number;
+}) {
+  const { t } = useTranslation('code');
+  if (!decision) return null;
+  const tone =
+    decision === 'approved' ? 'success' : decision === 'changes_requested' ? 'danger' : 'warning';
+  const Icon =
+    decision === 'approved'
+      ? ShieldCheck
+      : decision === 'changes_requested'
+        ? ShieldAlert
+        : CircleDot;
+  return (
+    <Badge
+      tone={tone}
+      title={t('github.pr.reviewDecision.summary', {
+        approved,
+        changes: changesRequested,
+      })}
+    >
+      <Icon aria-hidden className="size-3" strokeWidth={2} />
+      {t(`github.pr.reviewDecision.${decision}`)}
+    </Badge>
+  );
 }
 
 export interface GitHubErrorStateProps {

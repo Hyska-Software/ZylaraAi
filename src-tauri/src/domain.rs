@@ -2909,6 +2909,32 @@ pub struct GitHubChecksSummary {
     pub pending: u32,
 }
 
+/// One check run of the PR head (GitHub Actions and third-party checks).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubCheckRun {
+    pub name: String,
+    /// `queued`, `in_progress`, `completed`, `waiting`, `requested`.
+    pub status: String,
+    /// `success`, `failure`, `neutral`, `cancelled`, `skipped`, `timed_out`,
+    /// `action_required` or `null` while the run has not finished.
+    pub conclusion: Option<String>,
+    pub details_url: Option<String>,
+    pub html_url: Option<String>,
+    pub started_at: Option<String>,
+    pub completed_at: Option<String>,
+}
+
+/// One legacy commit status context (`ci/verify`, `deploy`…).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubCommitStatus {
+    pub context: String,
+    /// `success`, `pending`, `failure` or `error`.
+    pub state: String,
+    pub target_url: Option<String>,
+}
+
 /// Row of the PR list.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -2982,6 +3008,12 @@ pub struct GitHubPullRequestDetail {
     /// GraphQL node id (draft ↔ ready for review).
     pub node_id: Option<String>,
     pub checks: GitHubChecksSummary,
+    pub check_runs: Vec<GitHubCheckRun>,
+    pub statuses: Vec<GitHubCommitStatus>,
+    /// `approved`, `changes_requested` or `review_required` (REST heuristic).
+    pub review_decision: Option<String>,
+    pub approved_count: u32,
+    pub changes_requested_count: u32,
     pub reviews: Vec<GitHubReview>,
     pub comments: Vec<GitHubComment>,
 }
@@ -3064,6 +3096,9 @@ pub struct GitHubMergeResult {
     pub merged: bool,
     pub message: String,
     pub sha: Option<String>,
+    /// `Some(true)` when the head branch was deleted, `Some(false)` when the
+    /// deletion was requested but did not happen, `None` when not requested.
+    pub branch_deleted: Option<bool>,
 }
 
 /// List filters of the PR tab (all optional; the backend clamps/normalizes).
@@ -3079,6 +3114,8 @@ pub struct GitHubPullRequestFilter {
     /// branch (the qualifier has no owner form).
     pub head: Option<String>,
     pub base: Option<String>,
+    /// `review-requested:{value}` search qualifier (`@me` for the review queue).
+    pub review_requested: Option<String>,
     pub sort: Option<String>,
     pub direction: Option<String>,
     pub page: Option<u32>,

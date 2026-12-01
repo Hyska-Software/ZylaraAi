@@ -81,6 +81,7 @@ import { setPluginUiState } from '@/lib/plugins/ui/registry';
 import type { PanelTabSpec, SlotContribution } from '@/lib/plugins/ui/types';
 import type { Conversation, Workspace, WorkspaceFileEntry, WorkspaceGitStatus } from '@/lib/types';
 import { __resetWorkspacesForTests } from './useWorkspaces';
+import { notifyCodeWorkspaceRefresh } from './codeEvents';
 import { CODE_GIT_REFRESH_EVENT } from './useCodeFileGitStatus';
 import { CodePanel } from './CodePanel';
 
@@ -1119,6 +1120,37 @@ describe('CodePanel — atualização em tempo real', () => {
     expect(await screen.findByRole('treeitem', { name: 'docs' })).toBeTruthy();
     expect(apiMock.refreshWorkspaceTree).toHaveBeenCalledTimes(2);
     expect(apiMock.refreshWorkspaceTree).toHaveBeenLastCalledWith('ws-1', []);
+  });
+
+  it('recarrega árvore e branch quando uma superfície do Code pede refresh', async () => {
+    useChatStore.setState({
+      conversations: [conversation({ workspaceId: 'ws-1' })],
+      activeId: 'conv-1',
+    });
+    apiMock.listWorkspaces.mockResolvedValue([workspace()]);
+    apiMock.refreshWorkspaceTree.mockResolvedValue({
+      files: [{ path: 'src', name: 'src', isDir: true, depth: 0, children: [] }],
+      dirs: {},
+      gitStatus: notRepoStatus(),
+    });
+    useUiStore.setState({ codePanelTab: 'files' });
+
+    render(<CodePanel />);
+
+    expect(await screen.findByRole('treeitem', { name: 'src' })).toBeTruthy();
+    const initial = apiMock.refreshWorkspaceTree.mock.calls.length;
+
+    apiMock.refreshWorkspaceTree.mockResolvedValue({
+      files: [{ path: 'docs', name: 'docs', isDir: true, depth: 0, children: [] }],
+      dirs: {},
+      gitStatus: notRepoStatus(),
+    });
+    act(() => notifyCodeWorkspaceRefresh('ws-1'));
+
+    // A GitHub checkout asks for this refresh: the tree reloads with the new
+    // working tree instead of waiting for the next watcher batch.
+    expect(await screen.findByRole('treeitem', { name: 'docs' })).toBeTruthy();
+    expect(apiMock.refreshWorkspaceTree.mock.calls.length).toBe(initial + 1);
   });
 
   it('reloads the Changes snapshot after an ignore-rule overflow batch', async () => {

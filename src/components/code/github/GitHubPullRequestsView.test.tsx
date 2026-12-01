@@ -73,6 +73,7 @@ beforeEach(() => {
   mocks.githubAssignableUsers.mockResolvedValue([]);
   mocks.githubMilestones.mockResolvedValue([]);
   mocks.githubBranches.mockResolvedValue(['main']);
+  mocks.githubLabels.mockResolvedValue([{ name: 'bug', color: 'd73a4a' }]);
 
   useUiStore.setState({
     codeView: 'session',
@@ -90,6 +91,7 @@ beforeEach(() => {
     issues: {},
     issueDetails: {},
     metas: {},
+    labels: {},
     cacheEpoch: 0,
   });
 });
@@ -133,6 +135,52 @@ describe('GitHubPullRequestsView', () => {
       expect(mocks.githubListPullRequests).toHaveBeenLastCalledWith(
         'ws-1',
         expect.objectContaining({ state: 'closed', page: 1 }),
+      ),
+    );
+  });
+
+  it('ordena a lista e volta para a primeira página', async () => {
+    const user = userEvent.setup();
+    render(<GitHubPullRequestsView tab={{ workspaceId: 'ws-1' }} />);
+
+    await screen.findByText('Add GitHub tabs');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Ordenar' }), 'comments');
+
+    await waitFor(() =>
+      expect(mocks.githubListPullRequests).toHaveBeenLastCalledWith(
+        'ws-1',
+        expect.objectContaining({ sort: 'comments', page: 1 }),
+      ),
+    );
+  });
+
+  it('filtra por label do repositório', async () => {
+    const user = userEvent.setup();
+    render(<GitHubPullRequestsView tab={{ workspaceId: 'ws-1' }} />);
+
+    await screen.findByText('Add GitHub tabs');
+    await screen.findByRole('option', { name: 'bug' });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Label' }), 'bug');
+
+    await waitFor(() =>
+      expect(mocks.githubListPullRequests).toHaveBeenLastCalledWith(
+        'ws-1',
+        expect.objectContaining({ label: 'bug', page: 1 }),
+      ),
+    );
+  });
+
+  it('filtra pelos pull requests aguardando revisão', async () => {
+    const user = userEvent.setup();
+    render(<GitHubPullRequestsView tab={{ workspaceId: 'ws-1' }} />);
+
+    await screen.findByText('Add GitHub tabs');
+    await user.click(screen.getByRole('button', { name: 'Revisão pedida' }));
+
+    await waitFor(() =>
+      expect(mocks.githubListPullRequests).toHaveBeenLastCalledWith(
+        'ws-1',
+        expect.objectContaining({ reviewRequested: '@me', page: 1 }),
       ),
     );
   });

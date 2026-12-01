@@ -69,6 +69,8 @@ interface GitHubState {
   issues: Record<string, AsyncData<GitHubIssueList>>;
   issueDetails: Record<string, AsyncData<GitHubIssueDetail>>;
   metas: Record<string, AsyncData<GitHubMeta>>;
+  /** Repository labels only (the list filter does not need the full metadata). */
+  labels: Record<string, AsyncData<GitHubLabel[]>>;
   /** Increments when the account changes and caches are dropped. */
   cacheEpoch: number;
 
@@ -95,6 +97,7 @@ interface GitHubState {
   loadIssues: (workspaceId: string, filter: GitHubIssueFilter, options?: LoadOptions) => Promise<void>;
   loadIssue: (workspaceId: string, number: number, options?: LoadOptions) => Promise<void>;
   loadMeta: (workspaceId: string, options?: LoadOptions) => Promise<void>;
+  loadLabels: (workspaceId: string, options?: LoadOptions) => Promise<void>;
   /** Drops the cached list pages of a workspace (mutations change their rows). */
   invalidateLists: (workspaceId: string) => void;
 }
@@ -141,6 +144,7 @@ function emptyCaches() {
     issues: {},
     issueDetails: {},
     metas: {},
+    labels: {},
   };
 }
 
@@ -155,6 +159,7 @@ export const useGitHubStore = create<GitHubState>()((set, get) => ({
   issues: {},
   issueDetails: {},
   metas: {},
+  labels: {},
   cacheEpoch: 0,
 
   loadAccount: async (options = {}) => {
@@ -412,6 +417,28 @@ export const useGitHubStore = create<GitHubState>()((set, get) => ({
         },
       },
     }));
+  },
+
+  loadLabels: async (workspaceId, options = {}) => {
+    const current = get().labels[workspaceId];
+    if (!options.refresh && current?.data) return;
+    set((state) => ({ labels: { ...state.labels, [workspaceId]: start(current) } }));
+    try {
+      const labels = await api.githubLabels(workspaceId);
+      set((state) => ({
+        labels: {
+          ...state.labels,
+          [workspaceId]: { data: labels, loading: false, error: null },
+        },
+      }));
+    } catch (error) {
+      set((state) => ({
+        labels: {
+          ...state.labels,
+          [workspaceId]: fail(current, error, 'github:labels'),
+        },
+      }));
+    }
   },
 
   invalidateLists: (workspaceId) => {

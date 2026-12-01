@@ -1254,7 +1254,12 @@
       "milestone": "Milestone",
       "mine": "Míos",
       "open": "Abiertos",
+      "reviewRequested": "Revisión solicitada",
       "searchPlaceholder": "Buscar por título…",
+      "sort": "Ordenar",
+      "sortComments": "Más comentados",
+      "sortCreated": "Más recientes",
+      "sortUpdated": "Actualizados recientemente",
       "state": "Estado"
     },
     "issue": {
@@ -1332,7 +1337,16 @@
       "checkout": "Cambiar a la rama",
       "checkoutSuccess": "Rama {{branch}} en checkout",
       "checks": {
+        "contexts": "Status checks",
+        "details": "Detalles",
         "empty": "Ninguna verificación informada",
+        "runs": "Verificaciones",
+        "state": {
+          "failure": "Falló",
+          "neutral": "Neutro",
+          "pending": "En curso",
+          "success": "Ok"
+        },
         "summary": "{{passed}} ok · {{failed}} fallos · {{pending}} pendientes"
       },
       "clearAssignees": "Quitar responsables",
@@ -1340,6 +1354,8 @@
       "clearReviewers": "Quitar revisores",
       "closeAction": "Cerrar pull request",
       "closed": "Pull request cerrado",
+      "convertToDraft": "Convertir en borrador",
+      "draftSuccess": "Pull request convertido en borrador",
       "commits": {
         "empty": "Ningún commit"
       },
@@ -1353,6 +1369,10 @@
       },
       "labels": "Labels",
       "merge": {
+        "behind": "Esta rama está desactualizada respecto a la rama base",
+        "branchDeleted": "La rama de origen fue eliminada",
+        "branchNotDeleted": "No se pudo eliminar la rama de origen",
+        "checking": "Comprobando si se puede fusionar…",
         "commitMessage": "Mensaje del commit",
         "commitTitle": "Título del commit",
         "conflicts": "Este pull request tiene conflictos",
@@ -1377,6 +1397,13 @@
       "reviewBody": "Comentario de la revisión",
       "reviewComment": "Solo comentar",
       "reviewDescription": "Envía una revisión a este pull request.",
+      "reviewDecision": {
+        "approved": "Aprobado",
+        "blocked": "Se solicitaron cambios: GitHub puede bloquear el merge hasta que la revisión se actualice",
+        "changes_requested": "Cambios solicitados",
+        "review_required": "Revisión requerida",
+        "summary": "{{approved}} aprobadas · {{changes}} cambios solicitados"
+      },
       "reviewError": "No se pudo enviar la revisión",
       "reviewers": "Revisores",
       "reviewRequestChanges": "Solicitar cambios",
@@ -1392,6 +1419,8 @@
         "files": "Archivos"
       },
       "tabTitle": "Pull request",
+      "updateBranch": "Actualizar rama",
+      "updateBranchSuccess": "Rama actualizada",
       "updateError": "No se pudo actualizar el pull request"
     },
     "prs": {

@@ -525,6 +525,8 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::github::github_merge_pull_request,
             commands::github::github_request_reviewers,
             commands::github::github_mark_pull_request_ready,
+            commands::github::github_convert_pull_request_to_draft,
+            commands::github::github_update_pull_request_branch,
             commands::github::github_submit_review,
             commands::github::github_checkout_pull_request,
             commands::github::github_create_issue,

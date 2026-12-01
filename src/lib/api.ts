@@ -879,6 +879,18 @@ export const api = {
     invoke<void>('github_request_reviewers', { workspaceId, number, reviewers }),
   githubMarkPullRequestReady: (workspaceId: string, nodeId: string) =>
     invoke<void>('github_mark_pull_request_ready', { workspaceId, nodeId }),
+  githubConvertPullRequestToDraft: (workspaceId: string, nodeId: string) =>
+    invoke<void>('github_convert_pull_request_to_draft', { workspaceId, nodeId }),
+  githubUpdatePullRequestBranch: (
+    workspaceId: string,
+    number: number,
+    expectedHeadSha?: string | null,
+  ) =>
+    invoke<void>('github_update_pull_request_branch', {
+      workspaceId,
+      number,
+      expectedHeadSha: expectedHeadSha ?? null,
+    }),
   githubSubmitReview: (
     workspaceId: string,
     number: number,

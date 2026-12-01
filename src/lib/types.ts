@@ -937,6 +937,27 @@ export interface GitHubChecksSummary {
   pending: number;
 }
 
+/** One check run of the PR head (GitHub Actions and third-party checks). */
+export interface GitHubCheckRun {
+  name: string;
+  /** `queued`, `in_progress`, `completed`, `waiting`, `requested`. */
+  status: string;
+  /** `success`, `failure`, `neutral`, `cancelled`, `skipped`, `timed_out`, `action_required` or `null`. */
+  conclusion?: string | null;
+  detailsUrl?: string | null;
+  htmlUrl?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+}
+
+/** Legacy commit status context (`ci/verify`, `deploy`…). */
+export interface GitHubCommitStatus {
+  context: string;
+  /** `success`, `pending`, `failure` or `error`. */
+  state: string;
+  targetUrl?: string | null;
+}
+
 export interface GitHubPullRequestSummary {
   number: number;
   title: string;
@@ -995,6 +1016,12 @@ export interface GitHubPullRequestDetail {
   milestone?: GitHubMilestone | null;
   nodeId?: string | null;
   checks: GitHubChecksSummary;
+  checkRuns: GitHubCheckRun[];
+  statuses: GitHubCommitStatus[];
+  /** `approved`, `changes_requested` or `review_required` (REST heuristic). */
+  reviewDecision?: 'approved' | 'changes_requested' | 'review_required' | null;
+  approvedCount: number;
+  changesRequestedCount: number;
   reviews: GitHubReview[];
   comments: GitHubComment[];
 }
@@ -1060,6 +1087,8 @@ export interface GitHubMergeResult {
   merged: boolean;
   message: string;
   sha?: string | null;
+  /** `true` deleted, `false` requested but not deleted, `null`/absent not requested. */
+  branchDeleted?: boolean | null;
 }
 
 export type GitHubItemState = 'open' | 'closed' | 'all';
@@ -1075,6 +1104,8 @@ export interface GitHubPullRequestFilter {
   /** `owner:branch` (REST `head`); search receives the bare branch. */
   head?: string;
   base?: string;
+  /** `review-requested:{value}` search qualifier (`@me` for the review queue). */
+  reviewRequested?: string;
   sort?: string;
   direction?: 'asc' | 'desc';
   page?: number;

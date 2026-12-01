@@ -1254,7 +1254,12 @@
       "milestone": "Milestone",
       "mine": "Mine",
       "open": "Open",
+      "reviewRequested": "Review requested",
       "searchPlaceholder": "Search by title…",
+      "sort": "Sort",
+      "sortComments": "Most comments",
+      "sortCreated": "Newest",
+      "sortUpdated": "Recently updated",
       "state": "State"
     },
     "issue": {
@@ -1332,7 +1337,16 @@
       "checkout": "Checkout branch",
       "checkoutSuccess": "Checked out {{branch}}",
       "checks": {
+        "contexts": "Status checks",
+        "details": "Details",
         "empty": "No checks reported",
+        "runs": "Checks",
+        "state": {
+          "failure": "Failed",
+          "neutral": "Neutral",
+          "pending": "Running",
+          "success": "Passed"
+        },
         "summary": "{{passed}} passed · {{failed}} failed · {{pending}} pending"
       },
       "clearAssignees": "Clear assignees",
@@ -1340,6 +1354,8 @@
       "clearReviewers": "Clear reviewers",
       "closeAction": "Close pull request",
       "closed": "Pull request closed",
+      "convertToDraft": "Convert to draft",
+      "draftSuccess": "Pull request converted to draft",
       "commits": {
         "empty": "No commits"
       },
@@ -1353,6 +1369,10 @@
       },
       "labels": "Labels",
       "merge": {
+        "behind": "This branch is out of date with the base branch",
+        "branchDeleted": "The head branch was deleted",
+        "branchNotDeleted": "The head branch could not be deleted",
+        "checking": "Checking mergeability…",
         "commitMessage": "Commit message",
         "commitTitle": "Commit title",
         "conflicts": "This pull request has conflicts",
@@ -1377,6 +1397,13 @@
       "reviewBody": "Review comment",
       "reviewComment": "Comment only",
       "reviewDescription": "Submit a review to this pull request.",
+      "reviewDecision": {
+        "approved": "Approved",
+        "blocked": "Changes were requested: GitHub may block the merge until the review is updated",
+        "changes_requested": "Changes requested",
+        "review_required": "Review required",
+        "summary": "{{approved}} approved · {{changes}} changes requested"
+      },
       "reviewError": "Could not submit the review",
       "reviewers": "Reviewers",
       "reviewRequestChanges": "Request changes",
@@ -1392,6 +1419,8 @@
         "files": "Files"
       },
       "tabTitle": "Pull request",
+      "updateBranch": "Update branch",
+      "updateBranchSuccess": "Branch updated",
       "updateError": "Could not update the pull request"
     },
     "prs": {

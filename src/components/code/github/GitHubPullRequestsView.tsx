@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Search,
   UserRound,
+  UserRoundCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -64,6 +65,9 @@ export function GitHubPullRequestsView({ tab, className }: GitHubPullRequestsVie
   const account = useGitHubStore((state) => state.account);
   const loadConnection = useGitHubStore((state) => state.loadConnection);
   const loadPullRequests = useGitHubStore((state) => state.loadPullRequests);
+  const loadLabels = useGitHubStore((state) => state.loadLabels);
+  const labelsState = useGitHubStore((state) => state.labels[workspaceId]);
+  const cacheEpoch = useGitHubStore((state) => state.cacheEpoch);
   const invalidateLists = useGitHubStore((state) => state.invalidateLists);
   const openPullRequest = useUiStore((state) => state.openCodePullRequest);
 
@@ -71,6 +75,9 @@ export function GitHubPullRequestsView({ tab, className }: GitHubPullRequestsVie
   const [searchInput, setSearchInput] = useState('');
   const search = useDebouncedValue(searchInput, 350);
   const [mine, setMine] = useState(false);
+  const [reviewRequested, setReviewRequested] = useState(false);
+  const [sort, setSort] = useState('created');
+  const [label, setLabel] = useState('');
   const [page, setPage] = useState(1);
   const [createOpen, setCreateOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
@@ -80,13 +87,17 @@ export function GitHubPullRequestsView({ tab, className }: GitHubPullRequestsVie
       state: stateFilter,
       search: search.trim() ? search.trim() : undefined,
       author: mine ? '@me' : undefined,
+      reviewRequested: reviewRequested ? '@me' : undefined,
+      label: label || undefined,
+      sort,
       page,
       perPage: 30,
     }),
-    [stateFilter, search, mine, page],
+    [stateFilter, search, mine, reviewRequested, label, sort, page],
   );
   const listKey = gitHubListKey(workspaceId, filter);
   const list = useGitHubStore((state) => state.pullRequests[listKey]);
+  const labelOptions = labelsState?.data ?? [];
 
   const ready = Boolean(connection?.data?.repo) && !connection?.data?.message;
   const connectionLoading = Boolean(connection?.loading) && !connection?.data;
@@ -106,7 +117,12 @@ export function GitHubPullRequestsView({ tab, className }: GitHubPullRequestsVie
     void loadPullRequests(workspaceId, filter);
     // `filter` is encoded in `listKey`; the key is the real dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadPullRequests, workspaceId, listKey, ready]);
+  }, [cacheEpoch, loadPullRequests, workspaceId, listKey, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    void loadLabels(workspaceId);
+  }, [cacheEpoch, loadLabels, ready, workspaceId]);
 
   const login = connection?.data?.account.login ?? account.data?.login ?? null;
   const repo = connection?.data?.repo ?? null;
@@ -205,6 +221,50 @@ export function GitHubPullRequestsView({ tab, className }: GitHubPullRequestsVie
         >
           {t('code:github.filters.mine')}
         </Button>
+        <Button
+          size="sm"
+          variant={reviewRequested ? 'primary' : 'ghost'}
+          className="h-7 px-2 text-[11px]"
+          leftIcon={<UserRoundCheck aria-hidden className="size-3.5" strokeWidth={1.75} />}
+          aria-pressed={reviewRequested}
+          onClick={() => {
+            setPage(1);
+            setReviewRequested((value) => !value);
+          }}
+        >
+          {t('code:github.filters.reviewRequested')}
+        </Button>
+        <NativeSelect
+          value={sort}
+          className="h-7 w-auto pl-2 pr-7 text-[11px]"
+          wrapperClassName="w-auto shrink-0"
+          aria-label={t('code:github.filters.sort')}
+          onChange={(event) => {
+            setPage(1);
+            setSort(event.target.value);
+          }}
+        >
+          <option value="created">{t('code:github.filters.sortCreated')}</option>
+          <option value="updated">{t('code:github.filters.sortUpdated')}</option>
+          <option value="comments">{t('code:github.filters.sortComments')}</option>
+        </NativeSelect>
+        <NativeSelect
+          value={label}
+          className="h-7 w-auto max-w-40 pl-2 pr-7 text-[11px]"
+          wrapperClassName="w-auto shrink-0"
+          aria-label={t('code:github.filters.label')}
+          onChange={(event) => {
+            setPage(1);
+            setLabel(event.target.value);
+          }}
+        >
+          <option value="">{t('code:github.filters.anyLabel')}</option>
+          {labelOptions.map((entry) => (
+            <option key={entry.name} value={entry.name}>
+              {entry.name}
+            </option>
+          ))}
+        </NativeSelect>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">

@@ -312,6 +312,16 @@ impl GitHubClient {
         self.send_json(Method::PUT, path, body).await
     }
 
+    /// PUT whose response body is irrelevant (`202`/`204` endpoints such as
+    /// `update-branch`): the status alone decides success.
+    pub async fn put_ok<B: Serialize>(&self, path: &str, body: &B) -> Result<(), GitHubError> {
+        let value = serde_json::to_value(body)
+            .map_err(|error| GitHubError::Network(error.to_string()))?;
+        self.execute(Method::PUT, path, &[], Some(value), WRITE_TIMEOUT)
+            .await
+            .map(|_| ())
+    }
+
     pub async fn delete(&self, path: &str) -> Result<(), GitHubError> {
         self.execute(Method::DELETE, path, &[], None, WRITE_TIMEOUT)
             .await

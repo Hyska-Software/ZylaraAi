@@ -1254,7 +1254,12 @@
       "milestone": "Milestone",
       "mine": "Meus",
       "open": "Abertos",
+      "reviewRequested": "Revisão pedida",
       "searchPlaceholder": "Buscar por título…",
+      "sort": "Ordenar",
+      "sortComments": "Mais comentados",
+      "sortCreated": "Mais recentes",
+      "sortUpdated": "Atualizados recentemente",
       "state": "Estado"
     },
     "issue": {
@@ -1332,7 +1337,16 @@
       "checkout": "Fazer checkout da branch",
       "checkoutSuccess": "Branch {{branch}} em checkout",
       "checks": {
+        "contexts": "Status checks",
+        "details": "Detalhes",
         "empty": "Nenhuma verificação reportada",
+        "runs": "Verificações",
+        "state": {
+          "failure": "Falhou",
+          "neutral": "Neutro",
+          "pending": "Em andamento",
+          "success": "Ok"
+        },
         "summary": "{{passed}} ok · {{failed}} falhas · {{pending}} pendentes"
       },
       "clearAssignees": "Limpar responsáveis",
@@ -1340,6 +1354,8 @@
       "clearReviewers": "Limpar revisores",
       "closeAction": "Fechar pull request",
       "closed": "Pull request fechado",
+      "convertToDraft": "Converter em rascunho",
+      "draftSuccess": "Pull request convertido em rascunho",
       "commits": {
         "empty": "Nenhum commit"
       },
@@ -1353,6 +1369,10 @@
       },
       "labels": "Labels",
       "merge": {
+        "behind": "Esta branch está desatualizada em relação à branch base",
+        "branchDeleted": "A branch de origem foi apagada",
+        "branchNotDeleted": "Não foi possível apagar a branch de origem",
+        "checking": "Verificando se pode ser mesclado…",
         "commitMessage": "Mensagem do commit",
         "commitTitle": "Título do commit",
         "conflicts": "Este pull request tem conflitos",
@@ -1377,6 +1397,13 @@
       "reviewBody": "Comentário da revisão",
       "reviewComment": "Somente comentar",
       "reviewDescription": "Envie uma revisão para este pull request.",
+      "reviewDecision": {
+        "approved": "Aprovado",
+        "blocked": "Mudanças solicitadas: o GitHub pode bloquear o merge até a revisão ser atualizada",
+        "changes_requested": "Alterações solicitadas",
+        "review_required": "Revisão necessária",
+        "summary": "{{approved}} aprovadas · {{changes}} alterações solicitadas"
+      },
       "reviewError": "Não foi possível enviar a revisão",
       "reviewers": "Revisores",
       "reviewRequestChanges": "Solicitar mudanças",
@@ -1392,6 +1419,8 @@
         "files": "Arquivos"
       },
       "tabTitle": "Pull request",
+      "updateBranch": "Atualizar branch",
+      "updateBranchSuccess": "Branch atualizada",
       "updateError": "Não foi possível atualizar o pull request"
     },
     "prs": {

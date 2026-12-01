@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   githubSetToken: vi.fn(),
   githubClearToken: vi.fn(),
   githubConnection: vi.fn(),
+  githubLabels: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({ api: mocks }));
@@ -47,6 +48,7 @@ beforeEach(() => {
     issues: {},
     issueDetails: {},
     metas: {},
+    labels: {},
     cacheEpoch: 0,
   });
 });
@@ -98,6 +100,21 @@ describe('githubStore', () => {
     ]);
 
     expect(mocks.githubAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('carrega os labels do repositório uma vez por workspace', async () => {
+    const labels = [{ name: 'bug', color: 'd73a4a' }];
+    mocks.githubLabels.mockResolvedValue(labels);
+
+    await useGitHubStore.getState().loadLabels('ws-1');
+    await useGitHubStore.getState().loadLabels('ws-1');
+
+    expect(mocks.githubLabels).toHaveBeenCalledTimes(1);
+    expect(mocks.githubLabels).toHaveBeenCalledWith('ws-1');
+    expect(useGitHubStore.getState().labels['ws-1'].data).toEqual(labels);
+
+    await useGitHubStore.getState().loadLabels('ws-1', { refresh: true });
+    expect(mocks.githubLabels).toHaveBeenCalledTimes(2);
   });
 
   it('conectar outra conta descarta caches e recarrega as conexões abertas', async () => {

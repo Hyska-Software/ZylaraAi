@@ -103,13 +103,15 @@ pub fn pull_requests(repo: &GitHubRepoRef, filter: &GitHubPullRequestFilter) -> 
     let assignee = clean(filter.assignee.as_ref(), PARAM_MAX);
     let head = clean(filter.head.as_ref(), PARAM_MAX);
     let base = clean(filter.base.as_ref(), PARAM_MAX);
+    let review_requested = clean(filter.review_requested.as_ref(), PARAM_MAX);
     let direction = direction(filter.direction.as_ref());
     let (page, per_page) = paging(filter.page, filter.per_page);
 
     let use_search = search_term.is_some()
         || label.is_some()
         || author.is_some()
-        || assignee.is_some();
+        || assignee.is_some()
+        || review_requested.is_some();
 
     if use_search {
         let mut terms = vec![
@@ -127,6 +129,12 @@ pub fn pull_requests(repo: &GitHubRepoRef, filter: &GitHubPullRequestFilter) -> 
         }
         if let Some(assignee) = &assignee {
             terms.push(format!("assignee:{}", qualifier_value(assignee)));
+        }
+        if let Some(review_requested) = &review_requested {
+            terms.push(format!(
+                "review-requested:{}",
+                qualifier_value(review_requested)
+            ));
         }
         if let Some(head) = &head {
             // Search takes the bare branch; `owner:branch` only works on REST.
@@ -357,6 +365,22 @@ mod tests {
         assert!(q.contains("head:feat/github-tabs"), "{q}");
         assert!(!q.contains("Hyska-Software:feat"), "{q}");
         assert!(q.contains("label:\"bug\""), "{q}");
+    }
+
+    #[test]
+    fn review_requested_forces_the_search_endpoint() {
+        let request = pull_requests(
+            &repo(),
+            &GitHubPullRequestFilter {
+                review_requested: Some("@me".to_string()),
+                ..GitHubPullRequestFilter::default()
+            },
+        );
+        assert_eq!(request.path, "/search/issues");
+        assert!(request.search);
+        let q = value(&request, "q").expect("q");
+        assert!(q.contains("is:pr"), "{q}");
+        assert!(q.contains("review-requested:@me"), "{q}");
     }
 
     #[test]

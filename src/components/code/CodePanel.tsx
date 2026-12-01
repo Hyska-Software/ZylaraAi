@@ -73,6 +73,7 @@ import { FileNameDialog, type FileNameDialogMode } from './FileNameDialog';
 import { FileTree } from './FileTree';
 import { GitActionsMenu } from './GitActionsMenu';
 import { saveEditorBuffer } from './saveBuffer';
+import { CODE_WORKSPACE_REFRESH_EVENT } from './codeEvents';
 import { notifyCodeGitRefresh } from './useCodeFileGitStatus';
 import { TerminalPanel } from './TerminalPanel';
 import { useWorkspacePanel } from './useWorkspacePanel';
@@ -439,6 +440,17 @@ export function CodePanel() {
     if (activeId) void refreshSession(activeId);
     notifyCodeGitRefresh(workspaceId);
   }, [lazyChildren, panel, activeId, refreshSession, applySnapshotDirs, workspaceId]);
+
+  /* A Code surface outside this panel (a GitHub checkout, for example) can ask
+     for a full refresh without borrowing the panel hook. */
+  useEffect(() => {
+    const onRefresh = (event: Event) => {
+      const detail = (event as CustomEvent<string | null>).detail;
+      if (detail === workspaceId) void refreshAll();
+    };
+    window.addEventListener(CODE_WORKSPACE_REFRESH_EVENT, onRefresh);
+    return () => window.removeEventListener(CODE_WORKSPACE_REFRESH_EVENT, onRefresh);
+  }, [refreshAll, workspaceId]);
 
   const joinEntryPath = (parent: string, name: string) => (parent ? `${parent}/${name}` : name);
 
