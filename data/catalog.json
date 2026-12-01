@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-01T15:43:53.340Z",
+ "generatedAt": "2026-12-01T16:44:21.345Z",
  "sources": {
   "docs": [
    "https://opencode.ai/v2/docs/console/go/",
@@ -8101,16 +8101,16 @@
      "contextWindow": 1050000,
      "maxOutput": 128000,
      "cost": {
-      "input": 4,
-      "output": 20,
-      "cache_read": 0.4,
-      "cache_write": 5,
+      "input": 5,
+      "output": 30,
+      "cache_read": 0.5,
+      "cache_write": 6.25,
       "tiers": [
        {
-        "input": 8,
-        "output": 30,
-        "cache_read": 0.8,
-        "cache_write": 10,
+        "input": 10,
+        "output": 45,
+        "cache_read": 1,
+        "cache_write": 12.5,
         "tier": {
          "type": "context",
          "size": 272000
@@ -8118,10 +8118,10 @@
        }
       ],
       "context_over_200k": {
-       "input": 8,
-       "output": 30,
-       "cache_read": 0.8,
-       "cache_write": 10
+       "input": 10,
+       "output": 45,
+       "cache_read": 1,
+       "cache_write": 12.5
       }
      },
      "releaseDate": "2026-07-09",
@@ -8238,16 +8238,16 @@
      "contextWindow": 1050000,
      "maxOutput": 128000,
      "cost": {
-      "input": 4,
-      "output": 20,
-      "cache_read": 0.4,
-      "cache_write": 5,
+      "input": 5,
+      "output": 30,
+      "cache_read": 0.5,
+      "cache_write": 6.25,
       "tiers": [
        {
-        "input": 8,
-        "output": 30,
-        "cache_read": 0.8,
-        "cache_write": 10,
+        "input": 10,
+        "output": 45,
+        "cache_read": 1,
+        "cache_write": 12.5,
         "tier": {
          "type": "context",
          "size": 272000
@@ -8255,10 +8255,10 @@
        }
       ],
       "context_over_200k": {
-       "input": 8,
-       "output": 30,
-       "cache_read": 0.8,
-       "cache_write": 10
+       "input": 10,
+       "output": 45,
+       "cache_read": 1,
+       "cache_write": 12.5
       }
      },
      "releaseDate": "2026-07-09",
