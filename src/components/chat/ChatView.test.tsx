@@ -424,3 +424,125 @@ describe('ChatView — gate de aprovação no layout Code (F-06)', () => {
     expect(screen.getByRole('alertdialog', { name: 'Plano proposto' })).toBeTruthy();
   });
 });
+
+describe('ChatView — auto-scroll durante o turno', () => {
+  const JUMP_LABEL = 'Ir para o fim da conversa';
+  const OriginalResizeObserver = globalThis.ResizeObserver;
+
+  /** jsdom tem apenas um stub de `ResizeObserver`: este dispara sob demanda. */
+  class ControllableResizeObserver {
+    static instances: ControllableResizeObserver[] = [];
+
+    readonly targets = new Set<Element>();
+
+    constructor(private readonly callback: ResizeObserverCallback) {
+      ControllableResizeObserver.instances.push(this);
+    }
+
+    observe(target: Element) {
+      this.targets.add(target);
+    }
+
+    unobserve(target: Element) {
+      this.targets.delete(target);
+    }
+
+    disconnect() {
+      this.targets.clear();
+      ControllableResizeObserver.instances = ControllableResizeObserver.instances.filter(
+        (instance) => instance !== this,
+      );
+    }
+
+    fire() {
+      this.callback([], this as unknown as ResizeObserver);
+    }
+  }
+
+  function stubScroller(element: HTMLElement): { scrollHeight: number; clientHeight: number; scrollTop: number } {
+    const metrics = { scrollHeight: 2_000, clientHeight: 600, scrollTop: 1_400 };
+    Object.defineProperty(element, 'scrollHeight', { configurable: true, get: () => metrics.scrollHeight });
+    Object.defineProperty(element, 'clientHeight', { configurable: true, get: () => metrics.clientHeight });
+    Object.defineProperty(element, 'scrollTop', {
+      configurable: true,
+      get: () => metrics.scrollTop,
+      set: (value: number) => {
+        metrics.scrollTop = value;
+      },
+    });
+    element.scrollTo = ((options: ScrollToOptions | number, y?: number) => {
+      const top = typeof options === 'number' ? (y ?? 0) : (options.top ?? 0);
+      metrics.scrollTop = Math.max(0, Math.min(top, metrics.scrollHeight - metrics.clientHeight));
+    }) as HTMLElement['scrollTo'];
+    return metrics;
+  }
+
+  function scrollerOf(): HTMLElement {
+    const scroller = screen.getByTestId('messages').parentElement?.parentElement;
+    if (!scroller) throw new Error('scroller do transcript não encontrado');
+    return scroller;
+  }
+
+  /** Cresce o conteúdo e avisa o observer, sem tocar em `messages`. */
+  function growContent(metrics: { scrollHeight: number }, height: number): void {
+    metrics.scrollHeight = height;
+    act(() => {
+      for (const instance of ControllableResizeObserver.instances) instance.fire();
+    });
+  }
+
+  function settle(): Promise<void> {
+    return act(async () => {
+      await new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 80);
+      });
+    });
+  }
+
+  beforeEach(() => {
+    ControllableResizeObserver.instances = [];
+    (globalThis as unknown as { ResizeObserver: typeof ResizeObserver }).ResizeObserver =
+      ControllableResizeObserver as unknown as typeof ResizeObserver;
+  });
+
+  afterEach(() => {
+    (globalThis as unknown as { ResizeObserver: typeof ResizeObserver }).ResizeObserver =
+      OriginalResizeObserver;
+  });
+
+  it('segue o fim quando só a altura do conteúdo cresce', async () => {
+    seed({ assistantStatus: 'streaming' });
+    render(<ChatView />);
+    const metrics = stubScroller(scrollerOf());
+
+    growContent(metrics, 2_600);
+    await vi.waitFor(() => expect(metrics.scrollTop).toBe(2_000));
+
+    growContent(metrics, 3_400);
+    await vi.waitFor(() => expect(metrics.scrollTop).toBe(2_800));
+    expect(screen.queryByRole('button', { name: JUMP_LABEL })).toBeNull();
+  });
+
+  it('para quando o usuário rola para cima e retoma ao voltar ao fim', async () => {
+    seed({ assistantStatus: 'streaming' });
+    render(<ChatView />);
+    const metrics = stubScroller(scrollerOf());
+
+    fireEvent.wheel(scrollerOf(), { deltaY: -140 });
+    metrics.scrollTop = 1_200;
+    fireEvent.scroll(scrollerOf());
+    expect(screen.getByRole('button', { name: JUMP_LABEL })).toBeTruthy();
+
+    growContent(metrics, 2_600);
+    await settle();
+    // A posição do usuário é preservada: o crescimento não puxa a view.
+    expect(metrics.scrollTop).toBe(1_200);
+
+    metrics.scrollTop = 2_000;
+    fireEvent.scroll(scrollerOf());
+    expect(screen.queryByRole('button', { name: JUMP_LABEL })).toBeNull();
+
+    growContent(metrics, 3_200);
+    await vi.waitFor(() => expect(metrics.scrollTop).toBe(2_600));
+  });
+});

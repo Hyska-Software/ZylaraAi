@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowDown } from 'lucide-react';
 import { MessageQueueBar } from './MessageQueueBar';
@@ -20,9 +20,7 @@ import { LayoutTopRow } from '@/components/layout/LayoutTopRow';
 import { useStyleRecipe } from '@/lib/plugins/ui/recipe';
 import { usePluginRegistry } from '@/lib/plugins/registry';
 import type { PluginComponent } from '@/lib/plugins/ui/types';
-
-/** Distance from the bottom (px) still considered "reading the latest message". */
-const BOTTOM_THRESHOLD = 96;
+import { useAutoFollowScroll } from './useAutoFollowScroll';
 
 /** Stable empty list for the hidden/stale-session guard (avoids new arrays). */
 const NO_MESSAGES: ChatMessage[] = [];
@@ -134,8 +132,14 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
   const reduceMotion = useReduceMotion();
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  const atBottomRef = useRef(true);
-  const [showJump, setShowJump] = useState(false);
+  // Size-driven follow: the transcript keeps growing between message commits
+  // (rows mounting, Markdown highlight, live "Working for …"), so the pin is
+  // triggered by the content size, not by the `messages` identity alone.
+  // Scrolling away from the end pauses it; reaching the end resumes it.
+  const { following, scrollToEnd, notifyContentChanged } = useAutoFollowScroll({
+    containerRef: scrollRef,
+  });
+  const showJump = !following;
 
   // Aprovações/perguntas e plano são estado da sessão (codeStore), não
   // mensagens: o transcript tem de rolar até o gate quando ele aparece
@@ -166,33 +170,15 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
   // the banner: navigating to another conversation must not inherit it.
   const showTurnError = errorCode !== null && lastAssistantFailed(messages);
 
-  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
-    const element = scrollRef.current;
-    if (!element) return;
-    element.scrollTo({ top: element.scrollHeight, behavior });
-    atBottomRef.current = true;
-    setShowJump(false);
-  }, []);
-
-  const handleScroll = useCallback(() => {
-    const element = scrollRef.current;
-    if (!element) return;
-    const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
-    const nearBottom = distance < BOTTOM_THRESHOLD;
-    atBottomRef.current = nearBottom;
-    setShowJump(!nearBottom);
-  }, []);
-
-  /* Follow streaming output only while the user is parked at the bottom. */
+  /* Follow content growth while the user is parked at the bottom. */
   useLayoutEffect(() => {
-    if (atBottomRef.current) scrollToBottom('auto');
-  }, [messages, scrollToBottom]);
+    notifyContentChanged();
+  }, [messages, pendingGateCount, notifyContentChanged]);
 
   /* Always start a conversation at its latest message. */
   useEffect(() => {
-    atBottomRef.current = true;
-    scrollToBottom('auto');
-  }, [activeId, scrollToBottom]);
+    scrollToEnd('auto');
+  }, [activeId, scrollToEnd]);
 
   /* Scroll to the approval/plan gate as soon as it appears. */
   useEffect(() => {
@@ -206,19 +192,17 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
     lastGateRef.current = pendingGateCount;
     lastPlanRef.current = planUpdatedAt;
     if (!gateIncreased && !planChanged) return;
-    atBottomRef.current = true;
-    scrollToBottom(reduceMotion ? 'auto' : 'smooth');
-  }, [activeId, pendingGateCount, planUpdatedAt, reduceMotion, scrollToBottom]);
+    scrollToEnd(reduceMotion ? 'auto' : 'smooth');
+  }, [activeId, pendingGateCount, planUpdatedAt, reduceMotion, scrollToEnd]);
 
   /* Sending a message (or regenerating) pulls the view back to the bottom. */
   useEffect(() => {
     const onScrollBottom = () => {
-      atBottomRef.current = true;
-      scrollToBottom(reduceMotion ? 'auto' : 'smooth');
+      scrollToEnd(reduceMotion ? 'auto' : 'smooth');
     };
     window.addEventListener('zylara:scroll-bottom', onScrollBottom);
     return () => window.removeEventListener('zylara:scroll-bottom', onScrollBottom);
-  }, [reduceMotion, scrollToBottom]);
+  }, [reduceMotion, scrollToEnd]);
 
   const owner = { conversationId: activeId ?? null };
   return (
@@ -231,7 +215,6 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
       />
       <div
         ref={scrollRef}
-        onScroll={handleScroll}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
         {loading ? (
@@ -304,7 +287,7 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
             fallback={
               <button
                 type="button"
-                onClick={() => scrollToBottom(reduceMotion ? 'auto' : 'smooth')}
+                onClick={() => scrollToEnd(reduceMotion ? 'auto' : 'smooth')}
                 aria-label={t('chatView.jumpToLatest')}
                 className={cn(
                   'pointer-events-auto flex size-9 items-center justify-center rounded-full ',
