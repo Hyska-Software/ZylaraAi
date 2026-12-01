@@ -600,6 +600,8 @@ describe('CodePanel — histórico de commits', () => {
     await screen.findByRole('tab', { name: 'Alterações' });
     expect(screen.queryByRole('button', { name: 'Ver histórico de commits' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ações do git' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pull requests' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Issues' })).toBeNull();
   });
 
   it('reloads the panel and the workspace context after a branch switch', async () => {
@@ -724,6 +726,47 @@ describe('CodePanel — histórico de commits', () => {
 
     await user.click(within(menu).getByRole('menuitem', { name: /Enviar \(push\)/ }));
     await waitFor(() => expect(apiMock.gitPush).toHaveBeenCalledWith('ws-1'));
+  });
+
+  it('abre Pull requests e Issues pelos ícones sem texto da barra da aba Alterações', async () => {
+    useChatStore.setState({
+      conversations: [conversation({ id: 'conv-1', workspaceId: 'ws-1' })],
+      activeId: 'conv-1',
+    });
+    apiMock.listWorkspaces.mockResolvedValue([workspace()]);
+    const repoStatus = {
+      isRepo: true,
+      root: 'C:/projetos/zylara',
+      branch: 'main',
+      staged: [],
+      unstaged: [],
+      untracked: [],
+      conflicted: [],
+      ahead: 0,
+      behind: 0,
+    };
+    apiMock.gitStatus.mockResolvedValue(repoStatus);
+    apiMock.refreshWorkspaceTree.mockResolvedValue({
+      files: [],
+      dirs: {},
+      gitStatus: repoStatus,
+    });
+
+    render(<CodePanel />);
+
+    const pullRequests = await screen.findByRole('button', { name: 'Pull requests' });
+    const issues = screen.getByRole('button', { name: 'Issues' });
+    // Icon-only: the accessible name comes from `aria-label`, with no visible text.
+    expect(pullRequests.textContent).toBe('');
+    expect(issues.textContent).toBe('');
+
+    fireEvent.click(pullRequests);
+    expect(useUiStore.getState().codeView).toBe('prs');
+    expect(useUiStore.getState().codePullRequestsTab).toEqual({ workspaceId: 'ws-1' });
+
+    fireEvent.click(issues);
+    expect(useUiStore.getState().codeView).toBe('issues');
+    expect(useUiStore.getState().codeIssuesTab).toEqual({ workspaceId: 'ws-1' });
   });
 
   it('mantém o menu do Git montado quando o status volta desconhecido', async () => {

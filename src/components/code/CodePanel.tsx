@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent a
 import { useTranslation } from 'react-i18next';
 import {
   Check,
+  CircleDot,
   FileDiff,
   Files,
   FolderOpen,
   GitBranch,
+  GitPullRequest,
   History,
   Plus,
   RefreshCw,
@@ -233,6 +235,8 @@ export function CodePanel() {
     : null;
   const openCodeDiff = useUiStore((state) => state.openCodeDiff);
   const openCodeCommits = useUiStore((state) => state.openCodeCommits);
+  const openCodePullRequests = useUiStore((state) => state.openCodePullRequests);
+  const openCodeIssues = useUiStore((state) => state.openCodeIssues);
   const openCodeFile = useUiStore((state) => state.openCodeFile);
   const openCodeFileToSide = useUiStore((state) => state.openCodeFileToSide);
   const closeCodeFile = useUiStore((state) => state.closeCodeFile);
@@ -902,6 +906,28 @@ export function CodePanel() {
               </span>
               {workspaceId && repoKnown ? (
                 <>
+                  {/* GitHub shortcuts as icon-only buttons: the list views own the
+                      create flows ("New pull request…" / "New issue…"). */}
+                  <Tooltip content={t('code:github.prs.title')} side="bottom">
+                    <IconButton
+                      label={t('code:github.prs.title')}
+                      size="sm"
+                      className="size-6"
+                      onClick={() => openCodePullRequests(workspaceId)}
+                    >
+                      <GitPullRequest aria-hidden className="size-3.5" strokeWidth={1.75} />
+                    </IconButton>
+                  </Tooltip>
+                  <Tooltip content={t('code:github.issues.title')} side="bottom">
+                    <IconButton
+                      label={t('code:github.issues.title')}
+                      size="sm"
+                      className="size-6"
+                      onClick={() => openCodeIssues(workspaceId)}
+                    >
+                      <CircleDot aria-hidden className="size-3.5" strokeWidth={1.75} />
+                    </IconButton>
+                  </Tooltip>
                   <BranchPicker
                     workspaceId={workspaceId}
                     isRepo={repoKnown}

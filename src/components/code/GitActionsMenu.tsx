@@ -7,7 +7,6 @@ import {
   GitBranch,
   GitPullRequest,
   LogOut,
-  Plus,
   RefreshCw,
   Unplug,
 } from 'lucide-react';
@@ -24,7 +23,7 @@ import {
 import { api } from '@/lib/api';
 import { useGitHubStore, useUiStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
-import { GitHubConnectDialog, GitHubNewIssueDialog, GitHubNewPullRequestDialog } from './github';
+import { GitHubConnectDialog } from './github';
 
 export type GitRemoteAction = 'fetch' | 'pull' | 'push';
 
@@ -76,7 +75,8 @@ function describeError(error: unknown, fallback: string): string {
 /**
  * Remote actions of the Changes tab (`WORKBENCH` §7.2): fetch, pull and push
  * through the `@/lib/api` git commands, plus the GitHub shortcuts (pull
- * requests, issues, creation and connection) that open the center tabs.
+ * requests, issues and connection) that open the center tabs. Creation flows
+ * live in the list views; the Changes header exposes PR/issue as icon buttons.
  *
  * Actions are explicit user gestures — never called by the model — and the
  * trigger follows the branch ahead/behind counters so the menu shows what is
@@ -96,25 +96,16 @@ export function GitActionsMenu({
   const [open, setOpen] = useState(false);
   const [prNumber, setPrNumber] = useState<number | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
-  const [newPrOpen, setNewPrOpen] = useState(false);
-  const [newIssueOpen, setNewIssueOpen] = useState(false);
 
   const openPullRequests = useUiStore((state) => state.openCodePullRequests);
   const openIssues = useUiStore((state) => state.openCodeIssues);
   const openPullRequest = useUiStore((state) => state.openCodePullRequest);
-  const openIssue = useUiStore((state) => state.openCodeIssue);
   const account = useGitHubStore((state) => state.account);
   const loadAccount = useGitHubStore((state) => state.loadAccount);
   const disconnect = useGitHubStore((state) => state.disconnect);
-  const loadMeta = useGitHubStore((state) => state.loadMeta);
-  const meta = useGitHubStore((state) =>
-    workspaceId ? (state.metas[workspaceId]?.data ?? null) : null,
-  );
 
   const authenticated = account.data?.authenticated ?? false;
   const login = account.data?.login ?? null;
-  const labelOptions = (meta?.labels ?? []).map((label) => label.name);
-  const userOptions = (meta?.users ?? []).map((user) => user.login);
 
   useEffect(() => {
     if (open) void loadAccount();
@@ -240,16 +231,6 @@ export function GitActionsMenu({
             {t('code:github.menu.pullRequests')}
           </DropdownMenuItem>
           <DropdownMenuItem
-            icon={<Plus aria-hidden className="size-4" strokeWidth={1.75} />}
-            disabled={!canUseGitHub || !authenticated}
-            onSelect={() => {
-              setNewPrOpen(true);
-              if (workspaceId) void loadMeta(workspaceId);
-            }}
-          >
-            {t('code:github.menu.newPullRequest')}
-          </DropdownMenuItem>
-          <DropdownMenuItem
             icon={<CircleDot aria-hidden className="size-4" strokeWidth={1.75} />}
             disabled={!canUseGitHub}
             onSelect={() => {
@@ -257,16 +238,6 @@ export function GitActionsMenu({
             }}
           >
             {t('code:github.menu.issues')}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            icon={<Plus aria-hidden className="size-4" strokeWidth={1.75} />}
-            disabled={!canUseGitHub || !authenticated}
-            onSelect={() => {
-              setNewIssueOpen(true);
-              if (workspaceId) void loadMeta(workspaceId);
-            }}
-          >
-            {t('code:github.menu.newIssue')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           {authenticated ? (
@@ -312,24 +283,6 @@ export function GitActionsMenu({
         workspaceId={workspaceId ?? null}
         onOpenChange={setConnectOpen}
       />
-      {workspaceId ? (
-        <>
-          <GitHubNewPullRequestDialog
-            open={newPrOpen}
-            workspaceId={workspaceId}
-            onOpenChange={setNewPrOpen}
-            onCreated={(number, title) => openPullRequest({ workspaceId, number, title })}
-          />
-          <GitHubNewIssueDialog
-            open={newIssueOpen}
-            workspaceId={workspaceId}
-            labels={labelOptions}
-            assignees={userOptions}
-            onOpenChange={setNewIssueOpen}
-            onCreated={(number, title) => openIssue({ workspaceId, number, title })}
-          />
-        </>
-      ) : null}
     </>
   );
 }
