@@ -423,6 +423,7 @@ fn binary_row(
         args_json: serde_json::to_string(&dist.args)?,
         env_json: serde_json::to_string(&dist.env)?,
         env_secret_names_json: "[]".into(),
+        cwd: None,
         install_dir: Some(install_dir.to_string_lossy().into_owned()),
         sha256: dist.sha256.clone(),
         trusted: true,
@@ -517,9 +518,34 @@ pub async fn install_binary_async(
     }
 
     let install_dir = dunce::canonicalize(&final_dir)?;
+    // An update replaces the row but leaves the previous version directory
+    // behind; drop every sibling version of this agent.
+    prune_other_versions(parent, &install_dir);
     let command = dunce::canonicalize(install_dir.join(&relative_command))
         .with_context(|| format!("cannot resolve installed command {}", relative_command.display()))?;
     binary_row(manifest, &dist, command, install_dir)
+}
+
+/// Removes sibling version directories that belong to the same agent, keeping
+/// only the version that was just installed.
+fn prune_other_versions(parent: &Path, keep: &Path) {
+    let keep_name = keep.file_name().map(|name| name.to_os_string());
+    let Ok(entries) = fs::read_dir(parent) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_dir() {
+            continue;
+        }
+        if keep_name
+            .as_ref()
+            .is_some_and(|name| path.file_name() == Some(name.as_os_str()))
+        {
+            continue;
+        }
+        let _ = fs::remove_dir_all(&path);
+    }
 }
 
 fn package_version(package: &str) -> String {
@@ -569,6 +595,7 @@ pub fn install_package(
         args_json: serde_json::to_string(&all_args)?,
         env_json: serde_json::to_string(env)?,
         env_secret_names_json: "[]".into(),
+        cwd: None,
         install_dir: None,
         sha256: None,
         trusted: true,
@@ -681,7 +708,16 @@ pub fn remove_install(data_dir: &Path, row: &AcpAgentRow) -> Result<()> {
     if canonical == root || !canonical.starts_with(&root) {
         bail!("refusing to remove an install directory outside {}", root.display());
     }
-    fs::remove_dir_all(canonical)?;
+    // Remove the whole agent directory so stale versions of an updated agent go
+    // away too; the root itself is always preserved.
+    let target = canonical
+        .parent()
+        .filter(|parent| *parent != root)
+        .unwrap_or(&canonical);
+    if target == root {
+        bail!("refusing to remove the ACP agents root");
+    }
+    fs::remove_dir_all(target)?;
     Ok(())
 }
 
@@ -800,6 +836,18 @@ mod tests {
         row.install_dir = Some(outside.to_string_lossy().into_owned());
         assert!(remove_install(data, &row).is_err());
         assert!(outside.exists());
+    }
+
+    #[test]
+    fn prune_other_versions_keeps_only_the_installed_version() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let agent = dir.path().join("demo");
+        let keep = agent.join("2.0.0");
+        fs::create_dir_all(&keep).expect("mkdir keep");
+        fs::create_dir_all(agent.join("1.0.0")).expect("mkdir old");
+        prune_other_versions(&agent, &keep);
+        assert!(keep.is_dir());
+        assert!(!agent.join("1.0.0").exists());
     }
 
     #[test]

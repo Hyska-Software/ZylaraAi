@@ -76,8 +76,10 @@ Data: 2026-11-25.
 
 - Elicitação URL emite `TurnEvent::Notice` e recusa a operação com segurança (sem bridge de consentimento
   com `plugin-opener`); nenhum segredo é enviado ao renderer.
-- `terminal/*` do ACP v1 usa execução one-shot via `workspace::exec::run`; não há shells PTY persistentes
-  por terminal ACP.
+- `terminal/*` do ACP v1 mantém um processo real por terminal (spawn com kill tree, buffer de saída
+  limitado a 1 MiB, `output`/`wait_for_exit`/`kill`/`release` reais e registro limitado a 32
+  terminais); cada `terminal/create` passa por `policy::decide` + aprovação, como a tool local.
+  Atualizado em 2026-12-01 (antes era one-shot via `workspace::exec::run` e `kill` era só release).
 - Servidores MCP passados ao agente são somente stdio, a partir da configuração já aprovada do app.
 - Kill de árvore usa helper local (o `workspace::exec::kill_process_tree` é privado ao módulo).
 - `agents.acp_agent_id` existe como coluna aditiva; a seleção do agente ACP para uma persona usa o
@@ -134,3 +136,97 @@ do Paseo.
 | `pnpm test` | 3266 passaram; 6 falhas pré-existentes de preço/largura em `modelMenu`, `sessionCost`, `CodeContextMeterChip` e `ModelPill` |
 | `pnpm test:scripts` | 20/20 |
 | `pnpm i18n:check` | catálogos em paridade; as mesmas 7 literais pré-existentes em arquivos não ACP |
+
+## Revisão completa do subsistema ACP e correções (2026-12-01)
+
+Revisão de código (backend + renderer + contrato do SDK 5.6.1) com 27 achados; grupos e correções:
+
+**Ciclo do turno**
+
+- Um turno ACP é **um** `session/prompt`: o loop do harness termina o passo assim que o agente
+  responde (antes, tool calls forçavam um segundo passo que reenviava a mesma mensagem do usuário à
+  mesma sessão, duplicando efeitos e custo) — `harness/mod.rs`.
+- O fim do turno v2 (`state_update` idle) agora usa o `sessionId` dos **params** da notificação
+  (antes filtrava um `sessionId` que não existe dentro do `update`, travando todo turno v2) —
+  `acp/session.rs` (`on_notification`, `wait_for_idle`).
+- `send_prompt` limpa o estado do turno em **todos** os caminhos (guard com `Drop`), serializa
+  prompts por sessão e aplica `StreamTimeouts` (`idle`/`total`) com `session/cancel` + kill tree em
+  timeout (antes um erro precoce vazava o turno e um agente travado bloqueava a conversa).
+- Resumo de histórico e prompt do sistema usam truncamento por code point (antes `&line[..n]` podia
+  entrar em pânico com texto multibyte). O system prompt/persona é injetado no primeiro prompt
+  quando o agente não implementa `sessionCapabilities.systemPrompt`.
+
+**Handshake, auth e capacidades**
+
+- `initialize` v1 anuncia `clientCapabilities` (fs/terminal/elicitation) **só** quando o agente está
+  confiável e a capacidade está marcada, mais `clientInfo`; antes nada era anunciado e os toggles do
+  painel não tinham efeito em agentes conformes.
+- Probe não autentica mais sozinho: `-32000` devolve `AcpAuthView { state: "auth_required", methods }`
+  (inclui métodos `terminal`), permitindo o login terminal pelo painel. Falhas de probe viram
+  `error`, não `auth_required`.
+- `acp_refresh_models` (novo) + branch ACP em `refresh_provider_models`: o botão de atualizar modelos
+  de um agente usa `configOptions` em vez de bater em `{base_url}/models` (que não existe).
+  `config_option_update` só recarrega o catálogo (o adapter já persistiu o valor) — sem probe extra
+  no meio do turno.
+
+**Sessão, modelos e instalação**
+
+- `session/load`/`session/resume` sem `configOptions` não apaga mais a lista de modelos descoberta.
+- Evicção de sessões é LRU de verdade (antes `min_by_key` expulsava a sessão **mais recente**).
+- `cwd` de agente manual é validado (absoluto), persistido na coluna aditiva `acp_agents.cwd` e usado
+  em `workspace_dir`/`session_cwd` (antes o campo do diálogo era descartado).
+- Instalar/atualizar remove versões antigas (`prune_other_versions`) e desinstalar remove o diretório
+  inteiro do agente, não só a versão atual.
+- Agentes detectados no PATH nascem `trusted = false` e sem capacidades; o trust é concedido no
+  painel ao habilitar (instalações do Registry mantêm o padrão confiável do D9). Habilitar um agente
+  faz probe para descobrir modelos/auth; adicionar um agente manual também.
+- Boot scan respeita a flag experimental `acpAgents` e só proba agentes habilitados (antes executava
+  binários detectados mesmo com o recurso desligado).
+
+**Host e projeção v2**
+
+- `session/request_permission`, `fs/write_text_file` e `terminal/create` usam fatos reais da chamada
+  (kind/rawInput, plano, regras persistidas, workspace) em vez de `risk: Ask`/`plan_mode: false`.
+- `fs/read_text_file` lê linhas em streaming com teto de bytes (antes carregava o arquivo inteiro).
+- v2: `tool_call_update` cria o card na primeira atualização, conteúdo da tool não vira argumento e
+  snapshots de `agent_message`/`agent_thought` emitem só o sufixo novo (antes duplicavam texto).
+- `usage_update` não é mais reportado como `input_tokens`; `used`/`size` ficam no `UsageRaw`.
+
+**Segredos e UI**
+
+- Novas variáveis de ambiente de agentes ACP ficam em `secrets.json` (`acp.<provider>:<NAME>`, via
+  `acp_set_env_secret`), nunca em `env_json`/SQLite nem no renderer; remover o agente apaga os
+  segredos. O painel ganhou campos mascarados por nome declarado.
+- `testAgent` recarrega o catálogo (modelos novos aparecem na hora); `providerReady` aceita um agente
+  probado com modelos e auth `unknown`; capacidades do painel deixam de ser inventadas no fallback.
+- IPC morto removido (`acp_list_sessions`, `acp_close_session`, `acp_stderr`); a tabela `acp_events`
+  e a coluna `agents.acp_agent_id` permanecem reservadas e documentadas (sem leitura/escrita).
+
+Testes adicionados: idle v2 pelo `sessionId` dos params, truncamento multibyte, injeção do system
+prompt, upsert/argumentos/usage do v2, fatos de permissão e LRU, prune de versões e segredos ACP.
+
+### Verificação desta revisão
+
+| Comando | Resultado |
+| --- | --- |
+| `cd src-tauri && cargo test --lib acp::` | passou (inclui os testes novos) |
+| `cd src-tauri && cargo test --lib acp_env_secrets` | passou |
+| `cd src-tauri && cargo test --lib harness::` | passou |
+| `npm run typecheck` | sem erros |
+| `npm run build` | build concluído; `data/catalog.json` regenerado pelo build foi revertido para evitar churn de preços |
+| `npx vitest run` (ACP, ProvidersTab, CommandPalette, ModelPickerDialog) | 142 testes passaram |
+| `npm test` (suíte completa) | 11 falhas por timeout/worker do ambiente; os arquivos passam isolados, nenhuma falha em ACP |
+
+### Complemento (2026-12-01)
+
+- **Terminais por sessão**: `TerminalRecord` guarda conversa e provider; `host::close_terminals` é
+  chamado por `session::close` e encerra com kill tree os terminais abertos pela sessão que está
+  sendo fechada (TTL, evicção, desinstalação e saída do app), sem tocar nos terminais de outras
+  conversas.
+- **Modelo após resume**: quando `session/load`/`resume` não devolve `configOptions`, o adapter tenta
+  uma única vez `session/set_config_option` com o id convencional `model` (`model_target`, best
+  effort): falha não derruba o turno e, no sucesso, o id fica memorizado para que trocas de modelo
+  seguintes na mesma sessão continuem funcionando.
+- **Refresh sem processo extra**: `acp_refresh_models` reutiliza os modelos anunciados por uma sessão
+  viva do provider (`session::live_models`) e só abre uma sessão descartável quando não há sessão
+  viva com modelos.

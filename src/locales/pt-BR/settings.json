@@ -480,6 +480,13 @@
       "command": "Comando",
       "args": "Argumentos",
       "envNames": "Variáveis de ambiente",
+      "env": {
+        "hint": "Os valores ficam apenas no cofre de segredos do app e nunca são exibidos novamente.",
+        "value": "Valor de {{name}}",
+        "save": "Salvar",
+        "clear": "Limpar",
+        "saved": "{{name}} salvo"
+      },
       "lastError": "Último erro",
       "test": "Testar agente",
       "testOk": "Conectado · {{count}} modelos",

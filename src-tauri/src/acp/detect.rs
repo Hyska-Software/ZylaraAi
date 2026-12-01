@@ -153,13 +153,16 @@ pub fn detected_row(
             .unwrap_or_else(|_| "[]".to_string()),
         env_json: "{}".to_string(),
         env_secret_names_json: "[]".to_string(),
+        cwd: None,
         install_dir: None,
         sha256: None,
-        trusted: true,
+        // A binary found on PATH was never consented to: trust (and its
+        // capabilities) is granted explicitly in Settings before enabling it.
+        trusted: false,
         enabled: false,
-        supports_fs: true,
-        supports_terminal: true,
-        supports_elicitation: true,
+        supports_fs: false,
+        supports_terminal: false,
+        supports_elicitation: false,
         auth_state: "unknown".to_string(),
         auth_hint: None,
         last_error: None,
@@ -243,6 +246,17 @@ pub async fn scan_and_store(app: &tauri::AppHandle) -> Result<Vec<AcpAgentView>>
 
 /// Boot entry point: scan, then discover login state through ACP handshakes.
 pub async fn boot_scan(app: &tauri::AppHandle) {
+    // ACP is an opt-in experimental surface: never scan PATH nor execute
+    // third-party binaries while the feature is disabled in Settings.
+    let settings = crate::config::load_settings(app);
+    if !settings
+        .enabled_experimental_features
+        .get("acpAgents")
+        .copied()
+        .unwrap_or(false)
+    {
+        return;
+    }
     if let Err(error) = scan_and_store(app).await {
         eprintln!("zylara: ACP device scan failed: {error:#}");
     }
@@ -255,6 +269,9 @@ pub async fn boot_scan(app: &tauri::AppHandle) {
         .unwrap_or_default()
         .into_iter()
         .filter(|row| {
+            if !row.enabled {
+                return false;
+            }
             if row.source == "detected" {
                 return true;
             }
@@ -378,7 +395,7 @@ mod tests {
     }
 
     #[test]
-    fn detected_row_defaults_to_disabled_but_trusted() {
+    fn detected_row_requires_an_explicit_trust_grant() {
         let row = detected_row(
             &manifest("amp-acp", Some("./amp-acp.exe"), None),
             Path::new(r"C:\tools\amp-acp.exe"),
@@ -387,8 +404,10 @@ mod tests {
         );
         assert_eq!(row.source, "detected");
         assert!(!row.enabled);
-        assert!(row.trusted);
-        assert!(row.supports_fs && row.supports_terminal && row.supports_elicitation);
+        // A binary found on PATH was never consented to: enabling it asks for
+        // trust instead of inheriting the registry-install defaults.
+        assert!(!row.trusted);
+        assert!(!row.supports_fs && !row.supports_terminal && !row.supports_elicitation);
         assert_eq!(row.auth_state, "unknown");
         assert_eq!(row.args_json, "[]");
         assert_eq!(row.id, "acp__amp-acp");

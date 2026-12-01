@@ -312,6 +312,8 @@ pub struct AcpAgentRow {
     pub args_json: String,
     pub env_json: String,
     pub env_secret_names_json: String,
+    /// Working directory chosen for a manual agent (`None` = conversation workspace).
+    pub cwd: Option<String>,
     pub install_dir: Option<String>,
     pub sha256: Option<String>,
     pub trusted: bool,
@@ -462,6 +464,22 @@ pub fn is_acp_id(provider_id: &str) -> bool {
     provider_id.starts_with(ID_PREFIX)
 }
 
+/// Resolved secret environment for one agent: names declared on the row plus
+/// values stored only in `secrets.json`. Values never leave the backend.
+pub(crate) fn secret_env(app: &tauri::AppHandle, row: &AcpAgentRow) -> Vec<(String, String)> {
+    let mut names: Vec<String> =
+        serde_json::from_str(&row.env_secret_names_json).unwrap_or_default();
+    names.extend(crate::config::acp_env_secret_names(app, &row.id));
+    names.sort();
+    names.dedup();
+    names
+        .into_iter()
+        .filter_map(|name| {
+            crate::config::acp_env_secret(app, &row.id, &name).map(|value| (name, value))
+        })
+        .collect()
+}
+
 /// Build a `ProviderInfo` from a stored agent row plus its discovered models.
 pub fn to_provider(row: &AcpAgentRow, models: Vec<ModelInfo>) -> ProviderInfo {
     ProviderInfo {
@@ -537,6 +555,7 @@ mod tests {
             args_json: "not-json".into(),
             env_json: "not-json".into(),
             env_secret_names_json: "[]".into(),
+            cwd: None,
             install_dir: None,
             sha256: None,
             trusted: false,
@@ -573,6 +592,7 @@ mod tests {
             args_json: "[]".into(),
             env_json: "{}".into(),
             env_secret_names_json: "[]".into(),
+            cwd: None,
             install_dir: None,
             sha256: None,
             trusted: false,

@@ -63,6 +63,7 @@ export function AcpAgentPanel({ className }: AcpAgentPanelProps) {
   const agents = useAppStore((state) => state.acpAgents);
   const loadRegistry = useAppStore((state) => state.loadRegistry);
   const setTrusted = useAppStore((state) => state.setTrusted);
+  const setEnvSecret = useAppStore((state) => state.setEnvSecret);
   const removeAgent = useAppStore((state) => state.removeAgent);
   const enableAgent = useAppStore((state) => state.enableAgent);
   const rescanDevices = useAppStore((state) => state.rescanDevices);
@@ -81,20 +82,26 @@ export function AcpAgentPanel({ className }: AcpAgentPanelProps) {
   const [customError, setCustomError] = useState<string | null>(null);
   const [pendingRemove, setPendingRemove] = useState<AcpAgentView | null>(null);
   const [custom, setCustom] = useState({ name: '', command: '', args: '', env: '', cwd: '' });
+  const [envDrafts, setEnvDrafts] = useState<Record<string, string>>({});
 
   useEffect(() => {
     void loadRegistry();
   }, [loadRegistry]);
 
-  useEffect(() => {
-    setCapabilities((current) => {
-      const next = { ...current };
-      for (const agent of agents) {
-        if (!next[agent.id]) next[agent.id] = capabilitiesFrom(agent);
-      }
-      return next;
+  const saveEnv = (agent: AcpAgentView, name: string) =>
+    runBusy(agent.id, async () => {
+      const value = envDrafts[`${agent.id}:${name}`] ?? '';
+      if (!value.trim()) return;
+      await setEnvSecret(agent.id, name, value);
+      setEnvDrafts((current) => ({ ...current, [`${agent.id}:${name}`]: '' }));
+      toast.success(t('providers.acp.env.saved', { name }));
     });
-  }, [agents]);
+
+  const clearEnv = (agent: AcpAgentView, name: string) =>
+    runBusy(agent.id, async () => {
+      await setEnvSecret(agent.id, name, null);
+      setEnvDrafts((current) => ({ ...current, [`${agent.id}:${name}`]: '' }));
+    });
 
   const authLabel = (state: string) =>
     t(
@@ -329,9 +336,48 @@ export function AcpAgentPanel({ className }: AcpAgentPanelProps) {
                     </p>
                   ) : null}
                   {agent.envNames.length ? (
-                    <p className="mt-0.5 text-[11px] text-foreground-muted">
-                      {t('providers.acp.envNames')}: {agent.envNames.join(', ')}
-                    </p>
+                    <div className="mt-2 space-y-1.5">
+                      <p className="text-[11px] leading-relaxed text-foreground-muted">
+                        {t('providers.acp.env.hint')}
+                      </p>
+                      {agent.envNames.map((name) => {
+                        const key = `${agent.id}:${name}`;
+                        return (
+                          <div key={name} className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono text-[11px] text-foreground">{name}</span>
+                            <Input
+                              type="password"
+                              autoComplete="off"
+                              aria-label={t('providers.acp.env.value', { name })}
+                              className="h-7 w-44"
+                              value={envDrafts[key] ?? ''}
+                              onChange={(event) =>
+                                setEnvDrafts((current) => ({
+                                  ...current,
+                                  [key]: event.target.value,
+                                }))
+                              }
+                            />
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={busy === agent.id}
+                              onClick={() => void saveEnv(agent, name)}
+                            >
+                              {t('providers.acp.env.save')}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={busy === agent.id}
+                              onClick={() => void clearEnv(agent, name)}
+                            >
+                              {t('providers.acp.env.clear')}
+                            </Button>
+                          </div>
+                        );
+                      })}
+                    </div>
                   ) : null}
                   {agent.authHint ? (
                     <p className="mt-1 text-[11px] text-foreground-muted">{agent.authHint}</p>

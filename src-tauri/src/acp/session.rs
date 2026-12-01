@@ -14,7 +14,11 @@ use std::time::{Duration, Instant};
 
 use agent_client_protocol::{
     Agent, Client, Error as SdkError, UntypedMessage, schema::ProtocolVersion,
-    v1::ConnectionTo as V1Connection, v1::schema::InitializeRequest as V1Initialize,
+    v1::ConnectionTo as V1Connection,
+    v1::schema::ClientCapabilities as V1ClientCapabilities,
+    v1::schema::ElicitationCapabilities as V1ElicitationCapabilities,
+    v1::schema::Implementation as V1Implementation,
+    v1::schema::InitializeRequest as V1Initialize,
     v2::ConnectionTo as V2Connection, v2::schema::Implementation,
     v2::schema::InitializeRequest as V2Initialize,
 };
@@ -35,7 +39,9 @@ use crate::acp::{
     AcpAgentCapabilities, AcpAgentRow, AcpAuthMethod, AcpManager, AcpModelRow, AcpSessionRow,
     LiveSession, mapping,
 };
-use crate::providers::{EventSink, ProviderError, ProviderResult};
+use crate::providers::{
+    EventSink, ProviderError, ProviderResult, StreamTimeouts, TimeoutPhase,
+};
 
 /// Global cap on live agent processes.
 const MAX_SESSIONS: usize = 8;
@@ -101,7 +107,9 @@ pub(crate) struct SharedState {
 
 pub(crate) struct TurnState {
     sink: EventSink,
-    updates: UnboundedSender<Value>,
+    /// `(sessionId, update)` pairs: `sessionId` lives on the notification
+    /// params, never inside the projected update, and the idle wait needs it.
+    updates: UnboundedSender<(String, Value)>,
     session_id: String,
     mapping: mapping::MappingState,
 }
@@ -133,8 +141,16 @@ pub(crate) struct SessionHandle {
     pub(crate) task: JoinHandle<std::result::Result<(), SdkError>>,
     pub(crate) last_used: Mutex<Instant>,
     pub(crate) model_config: Mutex<Option<ModelConfig>>,
+    /// Models advertised by this session (`configOptions`), reused by an
+    /// explicit refresh without spawning another agent process.
+    pub(crate) models: Vec<AcpModelRow>,
+    /// Set once a resumed session attempted its best-effort model re-apply.
+    pub(crate) model_attempted: Mutex<bool>,
     pub(crate) child: Mutex<Option<Child>>,
     pub(crate) fresh: bool,
+    /// Serialises prompts on one live session (a nested/subagent turn must not
+    /// overwrite the active turn's projection).
+    pub(crate) prompt: tokio::sync::Mutex<()>,
 }
 
 impl SessionHandle {
@@ -197,10 +213,8 @@ async fn spawn_version(
 ) -> Result<Spawned> {
     let state = app.state::<crate::state::AppState>();
     let mut extra = row.env();
-    for name in secret_names(row) {
-        if let Some(value) = secret_value(app, row, &name) {
-            extra.insert(name, value);
-        }
+    for (name, value) in crate::acp::secret_env(app, row) {
+        extra.insert(name, value);
     }
     let extra_refs: Vec<(&str, &str)> = extra
         .iter()
@@ -290,7 +304,7 @@ async fn spawn_version(
         }
     };
 
-    let init = match initialize(&conn, version).await {
+    let init = match initialize(&conn, version, row).await {
         Ok(init) => init,
         Err(error) => {
             task.abort();
@@ -395,15 +409,31 @@ fn v2_driver(
     )
 }
 
-async fn initialize(conn: &Connection, _version: i64) -> Result<Value> {
+async fn initialize(conn: &Connection, _version: i64, row: &AcpAgentRow) -> Result<Value> {
     let response = match conn {
-        Connection::V1(cx) => serde_json::to_value(
-            cx.send_request(V1Initialize::new(ProtocolVersion::V1))
-                .block_task()
-                .await
-                .map_err(rpc_failure)?,
-        )
-        .context("ACP initialize response is not JSON")?,
+        Connection::V1(cx) => {
+            // The host only serves these requests when the agent is trusted and
+            // the capability is enabled, so the advertisement must match.
+            let mut capabilities = V1ClientCapabilities::default();
+            if row.trusted && row.supports_fs {
+                capabilities.fs.read_text_file = true;
+                capabilities.fs.write_text_file = true;
+            }
+            capabilities.terminal = row.trusted && row.supports_terminal;
+            if row.trusted && row.supports_elicitation {
+                capabilities.elicitation = Some(V1ElicitationCapabilities::default());
+            }
+            let request = V1Initialize::new(ProtocolVersion::V1)
+                .client_info(V1Implementation::new("zylara", env!("CARGO_PKG_VERSION")))
+                .client_capabilities(capabilities);
+            serde_json::to_value(
+                cx.send_request(request)
+                    .block_task()
+                    .await
+                    .map_err(rpc_failure)?,
+            )
+            .context("ACP initialize response is not JSON")?
+        }
         Connection::V2(cx) => serde_json::to_value(
             cx.send_request(V2Initialize::new(
                 ProtocolVersion::V2,
@@ -466,7 +496,9 @@ async fn on_notification(
     if let Some(turn) = turn.as_mut() {
         if session_id.is_empty() || session_id == turn.session_id {
             let _ = mapping::apply_update_with_state(&update, &turn.sink, config_state, &mut turn.mapping);
-            let _ = turn.updates.send(update);
+            // `sessionId` belongs to the notification params, not to `update`;
+            // the idle wait needs it, so forward both.
+            let _ = turn.updates.send((session_id, update));
         }
     }
 }
@@ -494,23 +526,6 @@ async fn on_request<P: agent_client_protocol::Protocol>(
             responder.respond_with_error(base.data(Value::String(text)))
         }
     }
-}
-
-fn secret_names(row: &AcpAgentRow) -> Vec<String> {
-    serde_json::from_str::<Vec<String>>(&row.env_secret_names_json).unwrap_or_default()
-}
-
-fn secret_value(app: &tauri::AppHandle, row: &AcpAgentRow, name: &str) -> Option<String> {
-    let path = crate::config::secrets_path(app);
-    let raw = std::fs::read_to_string(path).ok()?;
-    let secrets: Value = serde_json::from_str(&raw).ok()?;
-    let key = format!("acp:{}:{name}", row.id);
-    secrets
-        .get("acp")
-        .and_then(|acp| acp.get(&key))
-        .or_else(|| secrets.get(&key))
-        .and_then(Value::as_str)
-        .map(str::to_string)
 }
 
 pub fn safe_log_name(conversation_id: &str) -> String {
@@ -773,7 +788,7 @@ pub(crate) async fn acquire(
     evict_one_if_full().await;
 
     let state = app.state::<crate::state::AppState>();
-    let cwd = workspace_dir(app, conversation_id);
+    let cwd = workspace_dir(app, conversation_id, row);
     let _ = tokio::fs::create_dir_all(&cwd).await;
     let spawned = spawn_agent(app, row, conversation_id, &cwd)
         .await
@@ -845,8 +860,19 @@ pub(crate) async fn acquire(
     }
     let fresh = !resumed;
 
+    let model_option = model_config(&options);
     let models = discover_models(&options);
-    let _ = state.db.acp_models_replace(provider_id, &models);
+    // A `session/load`/`session/resume` response may omit `configOptions`.
+    // Replacing the stored list with the synthetic "default" model in that case
+    // would erase every model the probe discovered.
+    let has_stored_models = state
+        .db
+        .acp_models(provider_id)
+        .map(|models| !models.is_empty())
+        .unwrap_or(false);
+    if !options.is_empty() || !has_stored_models {
+        let _ = state.db.acp_models_replace(provider_id, &models);
+    }
     if let Some(thinking) = discover_thinking_config(&options) {
         let mut stored = row.clone();
         stored.thinking_config_json =
@@ -894,9 +920,12 @@ pub(crate) async fn acquire(
         stop: Mutex::new(Some(spawned.stop)),
         task: spawned.task,
         last_used: Mutex::new(Instant::now()),
-        model_config: Mutex::new(model_config(&options)),
+        model_config: Mutex::new(model_option.clone()),
+        models: if model_option.is_some() { models } else { Vec::new() },
+        model_attempted: Mutex::new(false),
         child: Mutex::new(if has_manager { None } else { child.take() }),
         fresh,
+        prompt: tokio::sync::Mutex::new(()),
     });
     if let Some(manager) = crate::acp::manager() {
         let mut sessions = manager.sessions.lock().await;
@@ -921,7 +950,16 @@ pub(crate) async fn acquire(
 
 /// Reuse the workspace of the conversation when there is one; otherwise use
 /// the internal agent scratch directory already used by thread agents.
-fn workspace_dir(app: &tauri::AppHandle, conversation_id: &str) -> PathBuf {
+fn workspace_dir(app: &tauri::AppHandle, conversation_id: &str, row: &AcpAgentRow) -> PathBuf {
+    // A manual agent may pin its own working directory (Settings → agent).
+    if let Some(cwd) = row
+        .cwd
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        return PathBuf::from(cwd);
+    }
     let state = app.state::<crate::state::AppState>();
     state
         .db
@@ -945,9 +983,21 @@ async fn evict_one_if_full() {
         if live.len() < MAX_SESSIONS {
             None
         } else {
-            live.iter()
-                .min_by_key(|(_, handle)| handle.last_used.lock().elapsed())
-                .map(|(key, handle)| (key.clone(), handle.conversation_id.clone(), handle.provider_id.clone()))
+            // Largest idle time = least recently used session.
+            let key = least_recently_used(
+                live.iter()
+                    .map(|(key, handle)| (key, handle.last_used.lock().elapsed())),
+            )
+            .cloned();
+            key.and_then(|key| {
+                live.get(&key).map(|handle| {
+                    (
+                        key,
+                        handle.conversation_id.clone(),
+                        handle.provider_id.clone(),
+                    )
+                })
+            })
         }
     };
     if let Some((_, conversation_id, provider_id)) = victim {
@@ -955,8 +1005,45 @@ async fn evict_one_if_full() {
     }
 }
 
+/// Picks the session with the largest idle time (least recently used).
+fn least_recently_used<'a>(
+    sessions: impl Iterator<Item = (&'a String, Duration)>,
+) -> Option<&'a String> {
+    sessions
+        .max_by_key(|(_, elapsed)| *elapsed)
+        .map(|(key, _)| key)
+}
+
 pub(crate) fn is_expired(elapsed: Duration) -> bool {
     elapsed > TTL
+}
+
+/// Models advertised by a live session of this provider, when one exists.
+///
+/// A live session already holds the agent's `configOptions`; reusing them lets
+/// an explicit refresh avoid spawning a second agent process.
+pub(crate) fn live_models(provider_id: &str) -> Option<Vec<AcpModelRow>> {
+    LIVE.lock()
+        .values()
+        .find(|handle| handle.provider_id == provider_id && !handle.models.is_empty())
+        .map(|handle| handle.models.clone())
+}
+
+/// Where the selected model should be applied for one session.
+///
+/// A resumed session may hide `configOptions`; in that case the conventional
+/// `model` id is attempted once (`best_effort`), because failing to apply the
+/// user's choice must not fail the turn.
+fn model_target(
+    config: Option<&ModelConfig>,
+    fresh: bool,
+    attempted: bool,
+) -> Option<(String, bool)> {
+    match config {
+        Some(config) => Some((config.id.clone(), false)),
+        None if !fresh && !attempted => Some(("model".to_string(), true)),
+        None => None,
+    }
 }
 
 /// Apply the selected model through `session/set_config_option`.
@@ -966,14 +1053,27 @@ pub(crate) async fn apply_model(
     model_id: &str,
 ) -> ProviderResult<()> {
     let config = handle.model_config.lock().clone();
-    let Some(config) = config else {
+    let attempted = *handle.model_attempted.lock();
+    let Some((config_id, best_effort)) =
+        model_target(config.as_ref(), handle.fresh, attempted)
+    else {
         return Ok(());
     };
-    if !config.allowed.is_empty() && !config.allowed.iter().any(|value| value == model_id) {
+    if best_effort {
+        // One shot per session: never retry an id the agent did not advertise.
+        *handle.model_attempted.lock() = true;
+    }
+    if !best_effort
+        && config
+            .as_ref()
+            .is_some_and(|config| {
+                !config.allowed.is_empty() && !config.allowed.iter().any(|value| value == model_id)
+            })
+    {
         return Err(ProviderError::UnsupportedCapability(
             crate::providers::StructuredError {
                 message: format!("model {model_id} is not offered by this ACP agent"),
-                code: Some(config.id.clone()),
+                code: Some(config_id),
                 ..crate::providers::StructuredError::default()
             },
         ));
@@ -983,7 +1083,7 @@ pub(crate) async fn apply_model(
         .state
         .lock()
         .config_state
-        .get(&config.id)
+        .get(&config_id)
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string();
@@ -996,17 +1096,30 @@ pub(crate) async fn apply_model(
             "session/set_config_option",
             json!({
                 "sessionId": handle.session_id,
-                "configId": config.id,
+                "configId": config_id,
                 "value": model_id,
             }),
         )
-        .await
-        .map_err(|error| map_sdk_error(&error))?;
+        .await;
+    let response = match response {
+        Ok(response) => response,
+        Err(_) if best_effort => return Ok(()),
+        Err(error) => return Err(map_sdk_error(&error)),
+    };
     persist_thinking_config(app, &handle.provider_id, &config_options_from(&response));
     handle.shared.state.lock().config_state.insert(
-        config.id.clone(),
+        config_id.clone(),
         Value::String(model_id.to_string()),
     );
+    if best_effort {
+        // The conventional id worked: keep it so later model changes in this
+        // same session are applied normally (the agent never advertised the
+        // allowed values, so no list validation is possible).
+        *handle.model_config.lock() = Some(ModelConfig {
+            id: config_id.clone(),
+            allowed: Vec::new(),
+        });
+    }
     persist_config_state(app, handle).await;
     Ok(())
 }
@@ -1127,8 +1240,15 @@ pub(crate) async fn send_prompt(
     prompt: Vec<Value>,
     sink: &EventSink,
     cancel: &CancellationToken,
+    timeouts: &StreamTimeouts,
 ) -> ProviderResult<()> {
-    let (updates_tx, mut updates_rx) = unbounded_channel::<Value>();
+    // One prompt per live session at a time: a nested turn reusing the same
+    // connection would overwrite the active turn projection.
+    let _prompt_guard = handle.prompt.lock().await;
+    // Drops the turn projection on every exit path, including a dropped future
+    // (cancel or absolute deadline), so late updates never hit a dead sink.
+    let _cleanup = TurnCleanup(handle);
+    let (updates_tx, mut updates_rx) = unbounded_channel::<(String, Value)>();
     {
         let mut guard = handle.shared.state.lock();
         guard.turn = Some(TurnState {
@@ -1141,56 +1261,101 @@ pub(crate) async fn send_prompt(
     crate::acp::host::bind_cancel(&handle.conversation_id, cancel.clone());
     handle.touch();
 
-    let mut response = Box::pin(handle.conn.request(
-        "session/prompt",
-        json!({ "sessionId": handle.session_id, "prompt": prompt }),
-    ));
-    let outcome = tokio::select! {
-        biased;
-        _ = cancel.cancelled() => {
-            handle.conn.notify("session/cancel", json!({ "sessionId": handle.session_id }));
-            match tokio::time::timeout(CANCEL_GRACE, &mut response).await {
-                Ok(Ok(value)) => value,
-                Ok(Err(error)) => {
-                    clear_turn(handle).await;
-                    return Err(map_sdk_error(&error));
-                }
-                Err(_) => {
-                    terminate_process(handle).await;
-                    clear_turn(handle).await;
-                    return Err(ProviderError::Cancelled);
-                }
-            }
-        }
-        result = &mut response => result.map_err(|error| map_sdk_error(&error))?,
-    };
-    if handle.protocol_version >= 2 {
-        let idle = tokio::select! {
+    let body = async {
+        let mut response = Box::pin(handle.conn.request(
+            "session/prompt",
+            json!({ "sessionId": handle.session_id, "prompt": prompt }),
+        ));
+        let outcome = tokio::select! {
             biased;
             _ = cancel.cancelled() => {
                 handle.conn.notify("session/cancel", json!({ "sessionId": handle.session_id }));
-                terminate_process(handle).await;
-                clear_turn(handle).await;
-                return Err(ProviderError::Cancelled);
+                match tokio::time::timeout(CANCEL_GRACE, &mut response).await {
+                    Ok(Ok(value)) => value,
+                    Ok(Err(error)) => return Err(map_sdk_error(&error)),
+                    Err(_) => {
+                        terminate_process(handle).await;
+                        return Err(ProviderError::Cancelled);
+                    }
+                }
             }
-            idle = wait_for_idle(&mut updates_rx, &handle.session_id) => idle,
+            result = &mut response => result.map_err(|error| map_sdk_error(&error))?,
         };
-        clear_turn(handle).await;
-        return mapping::stop_reason(&idle.unwrap_or_default());
+        if handle.protocol_version >= 2 {
+            // v2 only acknowledges `session/prompt`; completion arrives as an
+            // idle `state_update` for this session.
+            let idle = tokio::select! {
+                biased;
+                _ = cancel.cancelled() => {
+                    handle.conn.notify("session/cancel", json!({ "sessionId": handle.session_id }));
+                    terminate_process(handle).await;
+                    return Err(ProviderError::Cancelled);
+                }
+                idle = tokio::time::timeout(
+                    timeouts.idle,
+                    wait_for_idle(&mut updates_rx, &handle.session_id),
+                ) => match idle {
+                    Ok(idle) => idle,
+                    Err(_) => {
+                        abort_prompt(handle).await;
+                        return Err(ProviderError::Timeout {
+                            phase: TimeoutPhase::Idle,
+                            detail: "ACP agent stopped reporting progress".to_string(),
+                        });
+                    }
+                },
+            };
+            return mapping::stop_reason(&idle.unwrap_or_default());
+        }
+        let reason = outcome
+            .get("stopReason")
+            .and_then(Value::as_str)
+            .unwrap_or("end_turn")
+            .to_string();
+        mapping::stop_reason(&reason)
+    };
+
+    // A hung agent must not hold the conversation forever: the adapter honours
+    // the same absolute deadline the HTTP adapters use.
+    match timeouts.total {
+        Some(total) => match tokio::time::timeout(total, body).await {
+            Ok(result) => result,
+            Err(_) => {
+                abort_prompt(handle).await;
+                Err(ProviderError::Timeout {
+                    phase: TimeoutPhase::Total,
+                    detail: "ACP agent did not finish the turn".to_string(),
+                })
+            }
+        },
+        None => body.await,
     }
-    let reason = outcome
-        .get("stopReason")
-        .and_then(Value::as_str)
-        .unwrap_or("end_turn")
-        .to_string();
-    clear_turn(handle).await;
-    mapping::stop_reason(&reason)
 }
 
-async fn wait_for_idle(updates: &mut UnboundedReceiver<Value>, session_id: &str) -> Option<String> {
+/// Clears the turn projection on drop (including cancelled futures).
+struct TurnCleanup<'a>(&'a SessionHandle);
+
+impl Drop for TurnCleanup<'_> {
+    fn drop(&mut self) {
+        clear_turn(self.0);
+    }
+}
+
+async fn abort_prompt(handle: &SessionHandle) {
+    handle
+        .conn
+        .notify("session/cancel", json!({ "sessionId": handle.session_id }));
+    terminate_process(handle).await;
+}
+
+async fn wait_for_idle(
+    updates: &mut UnboundedReceiver<(String, Value)>,
+    session_id: &str,
+) -> Option<String> {
     loop {
-        let update = updates.recv().await?;
-        if update.get("sessionId").and_then(Value::as_str) != Some(session_id) {
+        let (update_session, update) = updates.recv().await?;
+        // `sessionId` is carried beside `update` by the notification params.
+        if !update_session.is_empty() && update_session != session_id {
             continue;
         }
         let kind = update.get("sessionUpdate").and_then(Value::as_str).unwrap_or("");
@@ -1204,6 +1369,11 @@ async fn wait_for_idle(updates: &mut UnboundedReceiver<Value>, session_id: &str)
             if state == "idle" {
                 return update
                     .get("stopReason")
+                    .or_else(|| {
+                        update
+                            .get("state")
+                            .and_then(|state| state.get("stopReason"))
+                    })
                     .and_then(Value::as_str)
                     .map(str::to_string);
             }
@@ -1211,11 +1381,8 @@ async fn wait_for_idle(updates: &mut UnboundedReceiver<Value>, session_id: &str)
     }
 }
 
-async fn clear_turn(handle: &SessionHandle) {
-    {
-        let mut guard = handle.shared.state.lock();
-        guard.turn = None;
-    }
+fn clear_turn(handle: &SessionHandle) {
+    handle.shared.state.lock().turn = None;
     crate::acp::host::clear_cancel(&handle.conversation_id);
 }
 
@@ -1227,6 +1394,8 @@ pub(crate) async fn close(conversation_id: &str, provider_id: &str) {
     let Some(handle) = handle else {
         return;
     };
+    // A live prompt must stop projecting updates into a session being removed.
+    clear_turn(&handle);
     if handle.capabilities.close || handle.protocol_version >= 2 {
         let request = handle.conn.request(
             "session/close",
@@ -1239,6 +1408,9 @@ pub(crate) async fn close(conversation_id: &str, provider_id: &str) {
     }
     terminate_process(&handle).await;
     handle.task.abort();
+    // Terminals belong to the session that opened them: closing the session
+    // must not leave agent-spawned processes behind.
+    crate::acp::host::close_terminals(conversation_id, provider_id).await;
     crate::acp::host::clear_cancel(conversation_id);
     if let Some(manager) = crate::acp::manager() {
         let _ = manager.sessions.lock().await.remove(&key);
@@ -1363,6 +1535,64 @@ mod tests {
         let name = safe_log_name("conv/with\\odd:chars");
         assert!(name.ends_with(".log"));
         assert!(name.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' || ch == '.'));
+    }
+
+    #[test]
+    fn resumed_sessions_re_apply_the_model_once() {
+        let config = ModelConfig {
+            id: "model".into(),
+            allowed: vec!["sonnet".into()],
+        };
+        assert_eq!(
+            model_target(Some(&config), true, false),
+            Some(("model".to_string(), false))
+        );
+        // A known config is applied every turn; the attempt flag is irrelevant.
+        assert_eq!(
+            model_target(Some(&config), false, true),
+            Some(("model".to_string(), false))
+        );
+        // A fresh session without a model option has nothing to apply.
+        assert_eq!(model_target(None, true, false), None);
+        // A resumed session without configOptions gets one best-effort attempt.
+        assert_eq!(
+            model_target(None, false, false),
+            Some(("model".to_string(), true))
+        );
+        assert_eq!(model_target(None, false, true), None);
+    }
+
+    #[test]
+    fn eviction_picks_the_least_recently_used_session() {
+        let keys = ["a".to_string(), "b".to_string(), "c".to_string()];
+        let sessions = [
+            (&keys[0], Duration::from_secs(5)),
+            (&keys[1], Duration::from_secs(120)),
+            (&keys[2], Duration::from_secs(30)),
+        ];
+        assert_eq!(
+            least_recently_used(sessions.into_iter()).map(String::as_str),
+            Some("b")
+        );
+    }
+
+    #[tokio::test]
+    async fn idle_wait_reads_the_session_from_the_notification_params() {
+        let (tx, mut rx) = unbounded_channel::<(String, Value)>();
+        tx.send((
+            "other".to_string(),
+            json!({ "sessionUpdate": "state_update", "state": { "type": "idle" } }),
+        ))
+        .expect("foreign update");
+        tx.send((
+            "s1".to_string(),
+            json!({
+                "sessionUpdate": "state_update",
+                "state": { "type": "idle", "stopReason": "end_turn" }
+            }),
+        ))
+        .expect("own update");
+        assert_eq!(wait_for_idle(&mut rx, "s1").await.as_deref(), Some("end_turn"));
     }
 
     #[test]

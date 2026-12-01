@@ -9,7 +9,6 @@ import type {
   AcpCapabilities,
   AcpCustomAgentInput,
   AcpRegistryAgent,
-  AcpSessionView,
   Agent,
   AgentAvatar,
   AgentChannel,
@@ -235,16 +234,16 @@ export const api = {
   acpRemoveAgent: (agentId: string) => invoke<void>('acp_remove_agent', { agentId }),
   acpSetTrusted: (agentId: string, trusted: boolean, capabilities: AcpCapabilities) =>
     invoke<AcpAgentView>('acp_set_trusted', { agentId, trusted, capabilities }),
+  acpSetEnvSecret: (agentId: string, name: string, value: string | null) =>
+    invoke<AcpAgentView>('acp_set_env_secret', { agentId, name, value }),
   acpAuthStatus: (agentId: string) =>
     invoke<AcpAuthView>('acp_auth_status', { agentId }),
   acpAuth: (agentId: string, action: AcpAuthAction) =>
     invoke<AcpAuthView>('acp_auth', { agentId, action }),
   acpTestAgent: (agentId: string) =>
     invoke<ProviderValidation>('acp_test_agent', { agentId }),
-  acpListSessions: () => invoke<AcpSessionView[]>('acp_list_sessions'),
-  acpCloseSession: (conversationId: string, providerId: string) =>
-    invoke<void>('acp_close_session', { conversationId, providerId }),
-  acpStderr: (conversationId: string) => invoke<string>('acp_stderr', { conversationId }),
+  acpRefreshModels: (agentId: string) =>
+    invoke<{ modelId: string; name: string }[]>('acp_refresh_models', { agentId }),
   acpEnableAgent: (agentId: string, enabled: boolean) =>
     invoke<AcpAgentView>('acp_enable_agent', { agentId, enabled }),
   acpRescanDevices: () => invoke<AcpAgentView[]>('acp_rescan_devices'),

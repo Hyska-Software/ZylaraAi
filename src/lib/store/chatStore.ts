@@ -3322,12 +3322,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
         } else if (event.type === 'acp_compaction') {
           toast.info(t('chat:toasts.acpCompaction'));
         } else {
-          const app = useAppStore.getState();
-          const providerId = conversation?.providerId ?? '';
-          const revalidate = providerId.startsWith('acp__')
-            ? app.testAgent(providerId).catch(() => undefined)
-            : Promise.resolve();
-          void revalidate.finally(() => app.reloadCatalog());
+          // The ACP adapter already persisted the new config option (models and
+          // thinking level) in the agent row; reloading the catalog is enough.
+          // Probing here would spawn a second agent process mid-turn.
+          void useAppStore.getState().reloadCatalog();
         }
         return;
       }

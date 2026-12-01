@@ -3987,6 +3987,19 @@ pub async fn run_turn(
             stop_continuations,
         );
 
+        // An ACP prompt is the whole turn: the external agent already ran its
+        // own tool loop before `session/prompt` resolved, and it owns the
+        // session history. Another harness step would only re-send the last
+        // user message to the same agent session (duplicated tool side effects
+        // and doubled cost), because the adapter never replays tool results.
+        if acp_owned_tools {
+            let text = step_text.trim();
+            if !text.is_empty() {
+                full_text = text.to_string();
+            }
+            break;
+        }
+
         if options
             .max_steps
             .is_some_and(|budget| step_number >= budget)

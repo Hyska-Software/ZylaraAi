@@ -795,6 +795,7 @@ mod tests {
             args_json: r#"["acp"]"#.into(),
             env_json: "{}".into(),
             env_secret_names_json: "[]".into(),
+            cwd: None,
             install_dir: None,
             sha256: None,
             trusted: true,

@@ -814,6 +814,7 @@ CREATE TABLE IF NOT EXISTS acp_agents (
   args_json TEXT NOT NULL DEFAULT '[]',
   env_json TEXT NOT NULL DEFAULT '{}',
   env_secret_names_json TEXT NOT NULL DEFAULT '[]',
+  cwd TEXT,
   install_dir TEXT,
   sha256 TEXT,
   trusted INTEGER NOT NULL DEFAULT 1,
@@ -3088,6 +3089,13 @@ impl Db {
             "thinking_config_json",
             "ALTER TABLE acp_agents ADD COLUMN thinking_config_json TEXT NOT NULL DEFAULT '{}'",
         )?;
+        // Working directory picked for a manual agent (NULL = conversation workspace).
+        ensure_column(
+            conn,
+            "acp_agents",
+            "cwd",
+            "ALTER TABLE acp_agents ADD COLUMN cwd TEXT",
+        )?;
         // Mensagens `streaming` de um processo morto: preserva o parcial e
         // fecha como canceladas (best-effort: falha não impede o boot).
         if let Err(error) = Self::recover_interrupted_messages(conn) {
@@ -3106,7 +3114,7 @@ impl Db {
             "SELECT id, registry_id, name, version, description, homepage, repository, license,
                     icon_path, kind, command, args_json, env_json, env_secret_names_json,
                     install_dir, sha256, trusted, enabled, supports_fs, supports_terminal,
-                    supports_elicitation, auth_state, auth_hint, last_error, created_at, updated_at, source, thinking_config_json
+                    supports_elicitation, auth_state, auth_hint, last_error, created_at, updated_at, source, thinking_config_json, cwd
              FROM acp_agents ORDER BY name",
         )?;
         let rows = stmt.query_map([], |row| {
@@ -3139,6 +3147,7 @@ impl Db {
                 updated_at: row.get(25)?,
                 source: row.get(26)?,
                 thinking_config_json: row.get(27)?,
+                cwd: row.get(28)?,
             })
         })?;
         rows.collect::<std::result::Result<Vec<_>, rusqlite::Error>>()
@@ -3159,8 +3168,8 @@ impl Db {
                 id, registry_id, name, version, description, homepage, repository, license,
                 icon_path, kind, command, args_json, env_json, env_secret_names_json,
                 install_dir, sha256, trusted, enabled, supports_fs, supports_terminal,
-                supports_elicitation, auth_state, auth_hint, last_error, created_at, updated_at, source, thinking_config_json
-             ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,?27,?28)
+                supports_elicitation, auth_state, auth_hint, last_error, created_at, updated_at, source, thinking_config_json, cwd
+             ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,?27,?28,?29)
              ON CONFLICT(id) DO UPDATE SET
                 name=excluded.name, version=excluded.version, description=excluded.description,
                 homepage=excluded.homepage, repository=excluded.repository, license=excluded.license,
@@ -3171,7 +3180,8 @@ impl Db {
                 supports_fs=excluded.supports_fs, supports_terminal=excluded.supports_terminal,
                 supports_elicitation=excluded.supports_elicitation, auth_state=excluded.auth_state,
                 auth_hint=excluded.auth_hint, last_error=excluded.last_error, updated_at=excluded.updated_at,
-                source=excluded.source, thinking_config_json=excluded.thinking_config_json",
+                source=excluded.source, thinking_config_json=excluded.thinking_config_json,
+                cwd=excluded.cwd",
             rusqlite::params![
                 row.id, row.registry_id, row.name, row.version, row.description, row.homepage,
                 row.repository, row.license, row.icon_path, row.kind, row.command, row.args_json,
@@ -3179,7 +3189,7 @@ impl Db {
                 row.trusted as i64, row.enabled as i64, row.supports_fs as i64,
                 row.supports_terminal as i64, row.supports_elicitation as i64, row.auth_state,
                 row.auth_hint, row.last_error, row.created_at, row.updated_at, row.source,
-                row.thinking_config_json,
+                row.thinking_config_json, row.cwd,
             ],
         )?;
         Ok(())
@@ -3237,15 +3247,6 @@ impl Db {
                 row.cwd, row.config_state_json, row.capabilities_json, row.created_at,
                 row.updated_at,
             ],
-        )?;
-        Ok(())
-    }
-
-    pub fn acp_session_delete(&self, conversation_id: &str, provider_id: &str) -> Result<()> {
-        let conn = self.connection();
-        conn.execute(
-            "DELETE FROM acp_sessions WHERE conversation_id=?1 AND provider_id=?2",
-            rusqlite::params![conversation_id, provider_id],
         )?;
         Ok(())
     }

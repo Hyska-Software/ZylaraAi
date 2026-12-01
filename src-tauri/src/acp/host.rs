@@ -26,7 +26,7 @@ use crate::events::TurnEvent;
 use crate::harness::EventEmitter;
 use crate::mcp::McpServerConfig;
 use crate::policy::{CallFacts, PolicyContext, PolicyDecision};
-use crate::workspace::exec::{ExecRequest, sanitized_env};
+use crate::workspace::exec::sanitized_env;
 use crate::workspace::safe_path::{Access, resolve};
 pub(crate) const METHOD_NOT_FOUND: &str = "ACP_METHOD_NOT_FOUND:";
 pub(crate) const INVALID_PARAMS: &str = "ACP_INVALID_PARAMS:";
@@ -37,8 +37,56 @@ static CANCELS: LazyLock<Mutex<HashMap<String, CancellationToken>>> =
 /// `turnId` and be dropped by the renderer's sequence filter.
 static TURN_EMITTERS: LazyLock<Mutex<HashMap<String, Arc<dyn EventEmitter>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
-static TERMINALS: LazyLock<Mutex<HashMap<String, Value>>> =
+/// Bounded registry of ACP terminals. Output is capped per terminal so a long
+/// session cannot grow memory without limit.
+const MAX_TERMINALS: usize = 32;
+const TERMINAL_OUTPUT_CAP: usize = 1024 * 1024;
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+#[derive(Default)]
+struct TerminalBuffer {
+    bytes: Vec<u8>,
+    truncated: bool,
+}
+
+struct TerminalRecord {
+    conversation_id: String,
+    provider_id: String,
+    pid: Option<u32>,
+    output: Arc<Mutex<TerminalBuffer>>,
+    exit: Arc<Mutex<Option<i32>>>,
+}
+
+static TERMINALS: LazyLock<Mutex<HashMap<String, TerminalRecord>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn terminals() -> &'static Mutex<HashMap<String, TerminalRecord>> {
+    &TERMINALS
+}
+
+/// Kills and drops every terminal opened by one agent session.
+pub(crate) async fn close_terminals(conversation_id: &str, provider_id: &str) {
+    let victims: Vec<TerminalRecord> = {
+        let mut records = terminals().lock();
+        let ids: Vec<String> = records
+            .iter()
+            .filter(|(_, record)| {
+                record.conversation_id == conversation_id && record.provider_id == provider_id
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        ids.into_iter()
+            .filter_map(|id| records.remove(&id))
+            .collect()
+    };
+    for record in victims {
+        if record.exit.lock().is_none() {
+            if let Some(pid) = record.pid {
+                kill_pid(pid).await;
+            }
+        }
+    }
+}
 
 /// Attach the active turn's emitter for the lifetime of one ACP turn.
 pub fn bind_turn_emitter(conversation_id: &str, emitter: Arc<dyn EventEmitter>) {
@@ -58,9 +106,6 @@ fn cancels() -> &'static Mutex<HashMap<String, CancellationToken>> {
     &CANCELS
 }
 
-fn terminals() -> &'static Mutex<HashMap<String, Value>> {
-    &TERMINALS
-}
 /// Bind the turn's cancellation token for the lifetime of a live session.
 pub(crate) fn bind_cancel(conversation_id: &str, cancel: CancellationToken) {
     cancels().lock().insert(conversation_id.to_string(), cancel);
@@ -134,7 +179,8 @@ pub async fn handle_request(
         "terminal/create" => terminal_create(app, conversation_id, agent_row, &params).await,
         "terminal/output" => terminal_output(&params),
         "terminal/wait_for_exit" => terminal_wait(&params).await,
-        "terminal/kill" | "terminal/release" => terminal_release(&params),
+        "terminal/kill" => terminal_kill(&params).await,
+        "terminal/release" => terminal_release(&params).await,
         _ => bail!("{METHOD_NOT_FOUND}{method}"),
     }
 }
@@ -182,6 +228,39 @@ fn mcp_server_value(server: &McpServerConfig, http: bool) -> Option<Value> {
     }))
 }
 
+/// First path/command-ish field of the agent's `rawInput`, used as the policy
+/// target (never the human-readable title alone).
+fn request_target(params: &Value) -> Option<String> {
+    let raw = params
+        .get("toolCall")
+        .and_then(|call| call.get("rawInput"))
+        .or_else(|| params.get("rawInput"))?;
+    [
+        "path",
+        "file_path",
+        "filePath",
+        "target",
+        "command",
+        "pattern",
+        "url",
+    ]
+    .iter()
+    .find_map(|key| raw.get(*key).and_then(Value::as_str))
+    .map(crate::acp::mapping::clean_text)
+    .filter(|value| !value.is_empty())
+}
+
+/// Risk class and mutation flag for one ACP tool kind.
+fn request_risk(kind: &str) -> (RiskClass, bool) {
+    match kind {
+        "read" | "search" | "think" => (RiskClass::Read, false),
+        "fetch" => (RiskClass::Network, false),
+        "edit" | "write" | "delete" | "move" => (RiskClass::Write, true),
+        "execute" => (RiskClass::Shell, true),
+        _ => (RiskClass::Ask, false),
+    }
+}
+
 async fn permission(
     app: &AppHandle,
     conversation_id: &str,
@@ -193,48 +272,66 @@ async fn permission(
         .and_then(Value::as_array)
         .ok_or_else(|| anyhow!("{INVALID_PARAMS}permission options missing"))?;
     let picker = PermissionPicker::new(options);
-    let title = params
-        .get("title")
+    let tool_call = params.get("toolCall");
+    let title = tool_call
+        .and_then(|call| call.get("title"))
+        .or_else(|| params.get("title"))
         .and_then(Value::as_str)
         .map(crate::acp::mapping::clean_text)
         .unwrap_or_else(|| {
             crate::acp::mapping::clean_text(&crate::i18n::t("acp.toolDefaultTitle"))
         });
     let tool_call_id = crate::acp::mapping::clean_text(
-        params
-            .get("toolCallId")
+        tool_call
+            .and_then(|call| call.get("toolCallId"))
+            .or_else(|| params.get("toolCallId"))
             .and_then(Value::as_str)
             .unwrap_or("acp-tool"),
     );
+    let kind = tool_call
+        .and_then(|call| call.get("kind"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let target = request_target(params).unwrap_or_else(|| title.clone());
+    let (risk, mutating) = request_risk(kind);
+    let root = session_cwd(app, conversation_id, agent_row);
+    let inside_workspace = if Path::new(&target).is_absolute() {
+        resolve(&root, &target, Access::Read).is_ok()
+    } else {
+        true
+    };
 
     let state = app.state::<crate::state::AppState>();
     let conversation = state.db.get_conversation(conversation_id).ok().flatten();
-    let mode = conversation
-        .as_ref()
-        .map(|conv| conv.permission_mode)
+    let workspace_id = conversation.as_ref().and_then(|conv| conv.workspace_id.as_deref());
+    let rules = state
+        .db
+        .list_approval_rules_for_context(Some(conversation_id), workspace_id)
         .unwrap_or_default();
-    let plan_mode = false;
-    let rules = Vec::new();
     let decision = crate::policy::decide(
         &PolicyContext {
-            mode,
-            plan_mode,
+            mode: conversation
+                .as_ref()
+                .map(|conv| conv.permission_mode)
+                .unwrap_or_default(),
+            plan_mode: crate::harness::code::session::plan_mode_active(&state.db, conversation_id)
+                .unwrap_or(false),
             trusted: agent_row.trusted,
             session_id: params
                 .get("sessionId")
                 .and_then(Value::as_str)
                 .unwrap_or(conversation_id),
-            workspace_id: conversation.as_ref().and_then(|conv| conv.workspace_id.as_deref()),
+            workspace_id,
             rules: &rules,
         },
         &CallFacts {
             tool: "acp_tool",
-            risk: RiskClass::Ask,
-            mutating: false,
-            target: Some(&title),
-            inside_workspace: true,
-            secret: false,
-            destructive_reason: None,
+            risk,
+            mutating,
+            target: Some(target.as_str()),
+            inside_workspace,
+            secret: is_secret_path(&target),
+            destructive_reason: (kind == "delete").then_some("delete"),
         },
     );
 
@@ -252,7 +349,7 @@ async fn permission(
                 detail: ApprovalDetail::Other {
                     text: crate::acp::mapping::clean_text(&serde_json::to_string(options).unwrap_or_default()),
                 },
-                risk: RiskClass::Ask,
+                risk,
                 preview: None,
                 options: Vec::new(),
                 created_at: crate::domain::now_ms(),
@@ -478,6 +575,13 @@ fn session_cwd(app: &AppHandle, conversation_id: &str, row: &AcpAgentRow) -> std
         .ok()
         .flatten()
         .map(|session| std::path::PathBuf::from(session.cwd))
+        .or_else(|| {
+            row.cwd
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(std::path::PathBuf::from)
+        })
         .unwrap_or_else(|| state.data_dir.join("agent-workspaces").join("acp"))
 }
 
@@ -496,11 +600,42 @@ fn read_file(
         .ok_or_else(|| anyhow!("{INVALID_PARAMS}path missing"))?;
     let path = resolve(&session_cwd(app, conversation_id, row), requested, Access::Read)
         .with_context(|| format!("{INVALID_PARAMS}path outside workspace"))?;
-    let bytes = std::fs::read(&path).with_context(|| format!("{INVALID_PARAMS}unreadable file"))?;
+    let file = std::fs::File::open(&path).with_context(|| format!("{INVALID_PARAMS}unreadable file"))?;
     let offset = params.get("offset").and_then(Value::as_u64).unwrap_or(0) as usize;
-    let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(65_536) as usize;
-    let text = String::from_utf8_lossy(&bytes);
-    let lines: Vec<&str> = text.lines().skip(offset).take(limit.min(2_048)).collect();
+    let limit = params
+        .get("limit")
+        .and_then(Value::as_u64)
+        .unwrap_or(65_536) as usize;
+    // Stream lines instead of loading the whole file: an agent may point at a
+    // multi-gigabyte file and the cap must apply before reading it.
+    let mut reader = std::io::BufReader::new(file);
+    let mut buffer = Vec::new();
+    let mut lines: Vec<String> = Vec::new();
+    let mut index = 0usize;
+    let mut bytes_read = 0usize;
+    loop {
+        buffer.clear();
+        let read = std::io::BufRead::read_until(&mut reader, b'\n', &mut buffer)
+            .unwrap_or(0);
+        if read == 0 {
+            break;
+        }
+        if index < offset {
+            index += 1;
+            continue;
+        }
+        index += 1;
+        if lines.len() >= limit.min(2_048) || bytes_read >= 512 * 1024 {
+            break;
+        }
+        bytes_read += read;
+        let text = String::from_utf8_lossy(&buffer);
+        lines.push(
+            text.trim_end_matches('\n')
+                .trim_end_matches('\r')
+                .to_string(),
+        );
+    }
     Ok(json!({ "content": crate::acp::mapping::clean_text(&lines.join("\n")) }))
 }
 
@@ -525,20 +660,24 @@ async fn write_file(
         .and_then(Value::as_str)
         .ok_or_else(|| anyhow!("{INVALID_PARAMS}content missing"))?;
     let state = app.state::<crate::state::AppState>();
+    let conversation = state.db.get_conversation(conversation_id).ok().flatten();
+    let workspace_id = conversation.as_ref().and_then(|conv| conv.workspace_id.as_deref());
+    let rules = state
+        .db
+        .list_approval_rules_for_context(Some(conversation_id), workspace_id)
+        .unwrap_or_default();
     let decision = crate::policy::decide(
         &PolicyContext {
-            mode: state
-                .db
-                .get_conversation(conversation_id)
-                .ok()
-                .flatten()
+            mode: conversation
+                .as_ref()
                 .map(|conv| conv.permission_mode)
                 .unwrap_or_default(),
-            plan_mode: false,
+            plan_mode: crate::harness::code::session::plan_mode_active(&state.db, conversation_id)
+                .unwrap_or(false),
             trusted: row.trusted,
             session_id: conversation_id,
-            workspace_id: None,
-            rules: &[],
+            workspace_id,
+            rules: &rules,
         },
         &CallFacts {
             tool: "acp_write_file",
@@ -674,35 +813,181 @@ async fn terminal_create(
                 .collect()
         })
         .unwrap_or_default();
-    let output = crate::workspace::exec::run(
-        ExecRequest {
-            program: crate::acp::mapping::clean_text(program),
-            args,
-            cwd,
-            env: sanitized_env(&extra.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect::<Vec<_>>()),
-            timeout: Duration::from_secs(600),
-            cancel: cancel_for(conversation_id),
-            max_output_bytes: params
-                .get("outputByteLimit")
-                .and_then(Value::as_u64)
-                .unwrap_or(1_048_576)
-                .min(16 * 1024 * 1024) as usize,
-            stdin: None,
+    let command_line = {
+        let mut line = crate::acp::mapping::clean_text(program);
+        for arg in &args {
+            line.push(' ');
+            line.push_str(arg);
+        }
+        line
+    };
+    // The agent owns its tools, but the app still decides whether a command may
+    // run: same policy and approval flow as the local terminal tool.
+    let state = app.state::<crate::state::AppState>();
+    let conversation = state.db.get_conversation(conversation_id).ok().flatten();
+    let workspace_id = conversation.as_ref().and_then(|conv| conv.workspace_id.as_deref());
+    let rules = state
+        .db
+        .list_approval_rules_for_context(Some(conversation_id), workspace_id)
+        .unwrap_or_default();
+    let decision = crate::policy::decide(
+        &PolicyContext {
+            mode: conversation
+                .as_ref()
+                .map(|conv| conv.permission_mode)
+                .unwrap_or_default(),
+            plan_mode: crate::harness::code::session::plan_mode_active(&state.db, conversation_id)
+                .unwrap_or(false),
+            trusted: row.trusted,
+            session_id: conversation_id,
+            workspace_id,
+            rules: &rules,
         },
-        None,
-    )
-    .await
-    .with_context(|| format!("{INVALID_PARAMS}terminal failed"))?;
+        &CallFacts {
+            tool: "acp_terminal",
+            risk: RiskClass::Shell,
+            mutating: true,
+            target: Some(command_line.as_str()),
+            inside_workspace: true,
+            secret: false,
+            destructive_reason: None,
+        },
+    );
+    if let PolicyDecision::Deny { reason, .. } = decision {
+        bail!("{INVALID_PARAMS}{}", crate::acp::mapping::clean_text(&reason));
+    }
+    if matches!(decision, PolicyDecision::Ask { .. }) {
+        let outcome = crate::policy::approval::request_interactive_until_decided(
+            &state.approvals,
+            Some(emitter(app, conversation_id, &row.id)),
+            ApprovalRequest {
+                id: format!("acp-{}", uuid::Uuid::new_v4()),
+                conversation_id: conversation_id.to_string(),
+                tool_call_id: "acp-terminal".to_string(),
+                tool: "acp_terminal".to_string(),
+                title: crate::i18n::t_args("acp.terminalApproval", &[("command", command_line.as_str())]),
+                detail: ApprovalDetail::Other {
+                    text: command_line.clone(),
+                },
+                risk: RiskClass::Shell,
+                preview: None,
+                options: Vec::new(),
+                created_at: crate::domain::now_ms(),
+            },
+            &cancel_for(conversation_id),
+        )
+        .await;
+        if !outcome.is_approved() {
+            bail!("{INVALID_PARAMS}terminal denied");
+        }
+    }
+
+    evict_terminal_if_full();
+    let env = sanitized_env(&extra.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect::<Vec<_>>());
+    let mut command = tokio::process::Command::new(crate::acp::mapping::clean_text(program));
+    command
+        .args(&args)
+        .current_dir(&cwd)
+        .env_clear()
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .kill_on_drop(true);
+    for (name, value) in &env {
+        command.env(name, value);
+    }
+    #[cfg(windows)]
+    {
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    let mut child = command
+        .spawn()
+        .with_context(|| format!("{INVALID_PARAMS}cannot start terminal"))?;
+    let pid = child.id();
+    let output = Arc::new(Mutex::new(TerminalBuffer::default()));
+    if let Some(stdout) = child.stdout.take() {
+        spawn_reader(stdout, output.clone());
+    }
+    if let Some(stderr) = child.stderr.take() {
+        spawn_reader(stderr, output.clone());
+    }
+    let exit = Arc::new(Mutex::new(None));
+    {
+        let exit = exit.clone();
+        tokio::spawn(async move {
+            if let Ok(status) = child.wait().await {
+                *exit.lock() = status.code();
+            }
+        });
+    }
     let terminal_id = uuid::Uuid::new_v4().to_string();
-    let combined = format!("{}{}", output.stdout, output.stderr);
     terminals().lock().insert(
         terminal_id.clone(),
-        json!({
-            "output": crate::acp::mapping::clean_text(&combined),
-            "exitCode": output.exit_code,
-        }),
+        TerminalRecord {
+            conversation_id: conversation_id.to_string(),
+            provider_id: row.id.clone(),
+            pid,
+            output,
+            exit,
+        },
     );
-    Ok(json!({ "terminalId": terminal_id, "exitCode": output.exit_code }))
+    Ok(json!({ "terminalId": terminal_id }))
+}
+
+/// Keeps the registry bounded: prefer a finished terminal, otherwise the oldest
+/// entry, and kill it if it is still running.
+fn evict_terminal_if_full() {
+    let victim = {
+        let mut records = terminals().lock();
+        if records.len() < MAX_TERMINALS {
+            return;
+        }
+        let id = records
+            .iter()
+            .find(|(_, record)| record.exit.lock().is_some())
+            .map(|(id, _)| id.clone())
+            .or_else(|| records.keys().next().cloned());
+        id.and_then(|id| records.remove(&id))
+    };
+    if let Some(record) = victim {
+        if record.exit.lock().is_none() {
+            if let Some(pid) = record.pid {
+                tokio::spawn(async move { kill_pid(pid).await });
+            }
+        }
+    }
+}
+
+fn spawn_reader<R>(mut reader: R, buffer: Arc<Mutex<TerminalBuffer>>)
+where
+    R: tokio::io::AsyncRead + Unpin + Send + 'static,
+{
+    tokio::spawn(async move {
+        use tokio::io::AsyncReadExt;
+        let mut chunk = [0u8; 8192];
+        loop {
+            let read = match reader.read(&mut chunk).await {
+                Ok(0) | Err(_) => break,
+                Ok(read) => read,
+            };
+            let mut guard = buffer.lock();
+            let remaining = TERMINAL_OUTPUT_CAP.saturating_sub(guard.bytes.len());
+            if remaining == 0 {
+                guard.truncated = true;
+                continue;
+            }
+            let take = remaining.min(read);
+            guard.bytes.extend_from_slice(&chunk[..take]);
+            if take < read {
+                guard.truncated = true;
+            }
+        }
+    });
 }
 
 fn terminal_output(params: &Value) -> Result<Value> {
@@ -710,38 +995,157 @@ fn terminal_output(params: &Value) -> Result<Value> {
         .get("terminalId")
         .and_then(Value::as_str)
         .ok_or_else(|| anyhow!("{INVALID_PARAMS}terminalId missing"))?;
-    let record = terminals().lock().get(id).cloned().unwrap_or_default();
-    let output = record.get("output").and_then(Value::as_str).unwrap_or("");
-    Ok(json!({ "output": output, "truncated": false }))
+    let records = terminals().lock();
+    let Some(record) = records.get(id) else {
+        bail!("{INVALID_PARAMS}unknown terminal");
+    };
+    let (text, truncated) = {
+        let buffer = record.output.lock();
+        (
+            String::from_utf8_lossy(&buffer.bytes).to_string(),
+            buffer.truncated,
+        )
+    };
+    drop(records);
+    Ok(json!({
+        "output": crate::acp::mapping::clean_text(&text),
+        "truncated": truncated,
+    }))
 }
 
 async fn terminal_wait(params: &Value) -> Result<Value> {
-    // `terminal/create` waits for the process before it answers, so this is a
-    // lookup of the already-known exit status rather than a second spawn.
     let id = params
         .get("terminalId")
         .and_then(Value::as_str)
         .ok_or_else(|| anyhow!("{INVALID_PARAMS}terminalId missing"))?;
-    let record = terminals().lock().get(id).cloned();
-    let Some(record) = record else {
-        bail!("{INVALID_PARAMS}unknown terminal");
-    };
-    tokio::task::yield_now().await;
-    Ok(json!({ "exitCode": record.get("exitCode").cloned().unwrap_or(Value::Null) }))
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(600);
+    loop {
+        let exit = {
+            let records = terminals().lock();
+            let Some(record) = records.get(id) else {
+                bail!("{INVALID_PARAMS}unknown terminal");
+            };
+            let value = *record.exit.lock();
+            value
+        };
+        if let Some(code) = exit {
+            return Ok(json!({ "exitCode": code }));
+        }
+        if tokio::time::Instant::now() >= deadline {
+            bail!("{INVALID_PARAMS}terminal still running");
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
 }
 
-fn terminal_release(params: &Value) -> Result<Value> {
+async fn terminal_kill(params: &Value) -> Result<Value> {
     let id = params
         .get("terminalId")
         .and_then(Value::as_str)
         .ok_or_else(|| anyhow!("{INVALID_PARAMS}terminalId missing"))?;
-    terminals().lock().remove(id);
+    let pid = {
+        let records = terminals().lock();
+        let Some(record) = records.get(id) else {
+            bail!("{INVALID_PARAMS}unknown terminal");
+        };
+        record.pid
+    };
+    if let Some(pid) = pid {
+        kill_pid(pid).await;
+    }
     Ok(json!({}))
+}
+
+async fn terminal_release(params: &Value) -> Result<Value> {
+    let id = params
+        .get("terminalId")
+        .and_then(Value::as_str)
+        .ok_or_else(|| anyhow!("{INVALID_PARAMS}terminalId missing"))?;
+    let record = terminals().lock().remove(id);
+    if let Some(record) = record {
+        if record.exit.lock().is_none() {
+            if let Some(pid) = record.pid {
+                kill_pid(pid).await;
+            }
+        }
+    }
+    Ok(json!({}))
+}
+
+async fn kill_pid(pid: u32) {
+    #[cfg(windows)]
+    {
+        let mut killer = tokio::process::Command::new("taskkill");
+        killer
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW);
+        let _ = killer.status().await;
+    }
+    #[cfg(unix)]
+    {
+        // `process_group(0)` at spawn makes the process group leader its pid.
+        unsafe {
+            libc::kill(-(pid as i32), libc::SIGKILL);
+        }
+    }
+    #[cfg(not(any(windows, unix)))]
+    {
+        let _ = pid;
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn closing_a_session_kills_and_drops_its_terminals() {
+        let record = |conversation: &str, provider: &str| TerminalRecord {
+            conversation_id: conversation.to_string(),
+            provider_id: provider.to_string(),
+            pid: None,
+            output: Arc::new(Mutex::new(TerminalBuffer::default())),
+            exit: Arc::new(Mutex::new(Some(0))),
+        };
+        terminals()
+            .lock()
+            .insert("close-test-own".to_string(), record("conv-close", "acp__x"));
+        terminals()
+            .lock()
+            .insert("close-test-foreign".to_string(), record("conv-other", "acp__x"));
+        close_terminals("conv-close", "acp__x").await;
+        let (own, foreign) = {
+            let records = terminals().lock();
+            (
+                records.contains_key("close-test-own"),
+                records.contains_key("close-test-foreign"),
+            )
+        };
+        assert!(!own, "terminals of the closed session must be dropped");
+        assert!(foreign, "terminals of another session must survive");
+        terminals().lock().remove("close-test-foreign");
+    }
+
+    #[test]
+    fn permission_facts_come_from_the_tool_call_kind_and_input() {
+        let params = json!({
+            "toolCall": {
+                "toolCallId": "t1",
+                "title": "Edit file",
+                "kind": "edit",
+                "rawInput": { "path": "src/main.rs" }
+            }
+        });
+        assert_eq!(request_target(&params).as_deref(), Some("src/main.rs"));
+        assert_eq!(request_risk("edit"), (RiskClass::Write, true));
+        assert_eq!(request_risk("read"), (RiskClass::Read, false));
+        assert_eq!(request_risk("execute"), (RiskClass::Shell, true));
+        assert_eq!(request_risk("fetch"), (RiskClass::Network, false));
+        assert_eq!(request_risk("unknown-kind"), (RiskClass::Ask, false));
+    }
 
     #[test]
     fn permission_choices_are_selected_by_kind_not_position() {

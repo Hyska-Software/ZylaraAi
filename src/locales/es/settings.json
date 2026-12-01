@@ -480,6 +480,13 @@
       "command": "Comando",
       "args": "Argumentos",
       "envNames": "Variables de entorno",
+      "env": {
+        "hint": "Los valores se guardan solo en el almacén de secretos de la app y nunca se vuelven a mostrar.",
+        "value": "Valor de {{name}}",
+        "save": "Guardar",
+        "clear": "Borrar",
+        "saved": "{{name}} guardado"
+      },
       "lastError": "Último error",
       "test": "Probar agente",
       "testOk": "Conectado · {{count}} modelos",

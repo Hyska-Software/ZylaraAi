@@ -73,10 +73,10 @@ function deriveAcpAgents(
       command: old?.command ?? '',
       args: old?.args ?? [],
       envNames: old?.envNames ?? [],
-      trusted: provider.acp?.trusted ?? old?.trusted ?? true,
-      supportsFs: old?.supportsFs ?? true,
-      supportsTerminal: old?.supportsTerminal ?? true,
-      supportsElicitation: old?.supportsElicitation ?? true,
+      trusted: provider.acp?.trusted ?? old?.trusted ?? false,
+      supportsFs: old?.supportsFs ?? false,
+      supportsTerminal: old?.supportsTerminal ?? false,
+      supportsElicitation: old?.supportsElicitation ?? false,
       enabled: old?.enabled ?? true,
       authState: provider.acp?.authState ?? old?.authState ?? 'unknown',
       authHint: old?.authHint ?? null,
@@ -262,6 +262,8 @@ interface AppState {
     capabilities: AcpCapabilities,
   ) => Promise<AcpAgentView>;
   enableAgent: (agentId: string, enabled: boolean) => Promise<AcpAgentView>;
+  /** Store/clear one env value of an agent (values never come back). */
+  setEnvSecret: (agentId: string, name: string, value: string | null) => Promise<void>;
   rescanDevices: () => Promise<AcpAgentView[]>;
   /** Re-probe an ACP agent to pick up its thinking config option. */
   refreshAcpThinking: (agentId: string) => Promise<void>;
@@ -704,7 +706,20 @@ export const useAppStore = create<AppState>()(
                 : agent,
             ),
           }));
+          // A probe can discover new models/auth state; refresh the shared
+          // catalog so the model picker sees them immediately.
+          await get().reloadCatalog();
           return result;
+        } catch (cause) {
+          set({ error: errorMessage(cause) });
+          throw cause;
+        }
+      },
+
+      setEnvSecret: async (agentId, name, value) => {
+        try {
+          const view = await api.acpSetEnvSecret(agentId, name, value);
+          set((state) => ({ acpAgents: upsertAgent(state.acpAgents, view) }));
         } catch (cause) {
           set({ error: errorMessage(cause) });
           throw cause;
@@ -727,7 +742,10 @@ export const useAppStore = create<AppState>()(
             installed &&
             (authState === 'ready' ||
               authState === 'authenticated' ||
-              authState === 'signed-in')
+              authState === 'signed-in' ||
+              // A probed agent with models that never reported a login method is
+              // usable: many agents need no authentication at all.
+              (authState === 'unknown' && provider.models.length > 0))
           );
         }
         const key = get().keys.find((entry) => entry.providerId === providerId);

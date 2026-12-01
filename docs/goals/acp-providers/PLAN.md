@@ -281,7 +281,9 @@ Agentes instalados passam a nascer confiáveis, com `fs/*`, `terminal/*` e `elic
 (decisão revisada em 2026-11-25 a pedido do usuário). O consentimento do comando/args/env na
 instalação continua obrigatório e o painel permite desativar cada capacidade individualmente.
 `fs/*`, `terminal/*` e `elicitation` só são anunciados no `initialize` quando `trusted = 1` **e**
-a capacidade correspondente está marcada para aquele agente.
+a capacidade correspondente está marcada para aquele agente. Agentes apenas **detectados** no PATH
+não foram instalados pelo app: nascem `trusted = 0`, sem capacidades e desabilitados, e recebem o
+grant explícito do usuário ao serem habilitados (revisão de 2026-12-01).
 
 ### D10 — Erros e cancelamento mapeados para a taxonomia existente
 

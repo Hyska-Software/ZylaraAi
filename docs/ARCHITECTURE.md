@@ -272,7 +272,12 @@ UI permanecem idênticos. Modelos vêm de `configOptions` (`category: "model"`) 
 `catalogView.catalog.providers[].models`, alimentando o **mesmo** seletor (`ModelPill`/
 `ModelPickerDialog`). Auth e ferramentas pertencem ao agente; Zylara apenas observa o estado e
 responde `session/request_permission` com o fluxo de aprovação existente. IDs: `acp__<registry-id>`.
-Detalhes, segurança e fases: `docs/goals/acp-providers/PLAN.md`.
+Um turno ACP é **um** `session/prompt` (o agente conduz as próprias ferramentas; o harness não
+reenvia a mensagem nem reexecuta tool calls), `initialize` v1 anuncia `clientCapabilities` de
+fs/terminal/elicitation conforme o trust do agente e o fim do turno v2 vem de `state_update`
+(`idle`). Variáveis de ambiente de agentes ficam em `secrets.json` (`acp.<provider>:<NAME>`,
+comando `acp_set_env_secret`), nunca no SQLite/renderer. Detalhes, segurança e fases:
+`docs/goals/acp-providers/PLAN.md`.
 
 Os endpoints de cada protocolo vêm do mapa `endpoints` do catálogo (não há
 caminhos fixos no código dos adaptadores; o Google usa o placeholder `{model}` e

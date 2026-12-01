@@ -600,6 +600,9 @@ pub struct SecretsFile {
     /// boundary; RPC calls can only test existence or inject the secret into a
     /// mediated HTTP request.
     pub plugins: BTreeMap<String, String>,
+    /// ACP agent environment under `<provider-id>:<ENV_NAME>`. Kept out of the
+    /// SQLite row so agent env values never reach the renderer or the database.
+    pub acp: BTreeMap<String, String>,
 }
 
 impl Default for SecretsFile {
@@ -610,6 +613,7 @@ impl Default for SecretsFile {
             oauth: OAuthStore::default(),
             github: GitHubSecrets::default(),
             plugins: BTreeMap::new(),
+            acp: BTreeMap::new(),
         }
     }
 }
@@ -625,6 +629,7 @@ impl std::fmt::Debug for SecretsFile {
                 "plugins",
                 &self.plugins.keys().collect::<Vec<_>>(),
             )
+            .field("acp", &self.acp.keys().collect::<Vec<_>>())
             .finish()
     }
 }
@@ -1341,6 +1346,88 @@ pub fn delete_plugin_secrets(app: &AppHandle, plugin_id: &str) -> anyhow::Result
 }
 
 /* ------------------------------------------------------------------ */
+/* ACP agent environment                                               */
+/* ------------------------------------------------------------------ */
+
+/// Env names must keep the POSIX shape: a secret can never smuggle a loader or
+/// proxy variable into the agent process.
+fn valid_env_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    matches!(chars.next(), Some(first) if first.is_ascii_alphabetic() || first == '_')
+        && name.len() <= 120
+        && chars.all(|character| character.is_ascii_alphanumeric() || character == '_')
+}
+
+fn acp_secret_key(provider_id: &str, name: &str) -> String {
+    format!("{provider_id}:{name}")
+}
+
+fn set_acp_env_secret_at(
+    path: &Path,
+    provider_id: &str,
+    name: &str,
+    value: Option<&str>,
+) -> anyhow::Result<()> {
+    if !valid_secret_part(provider_id) || !valid_env_name(name) {
+        bail!("invalid ACP secret namespace");
+    }
+    let _guard = credentials_lock().lock();
+    let mut secrets = read_secrets_for_write_at(path)?;
+    let key = acp_secret_key(provider_id, name.trim());
+    match value.map(str::trim).filter(|value| !value.is_empty()) {
+        Some(value) => {
+            if value.chars().count() > 8_192 {
+                bail!("ACP secret is too large");
+            }
+            secrets.acp.insert(key, value.to_string());
+        }
+        None => {
+            secrets.acp.remove(&key);
+        }
+    }
+    secrets.version = SECRETS_VERSION;
+    save_secrets_at(path, &secrets)
+}
+
+/// Stores/removes one environment value of an ACP agent. `None` clears it.
+pub fn set_acp_env_secret(
+    app: &AppHandle,
+    provider_id: &str,
+    name: &str,
+    value: Option<&str>,
+) -> anyhow::Result<()> {
+    set_acp_env_secret_at(&secrets_path(app), provider_id, name, value)
+}
+
+pub fn acp_env_secret(app: &AppHandle, provider_id: &str, name: &str) -> Option<String> {
+    load_secrets(app)
+        .acp
+        .get(&acp_secret_key(provider_id, name.trim()))
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+}
+
+pub fn acp_env_secret_names(app: &AppHandle, provider_id: &str) -> Vec<String> {
+    let prefix = format!("{provider_id}:");
+    let mut names: Vec<String> = load_secrets(app)
+        .acp
+        .keys()
+        .filter_map(|key| key.strip_prefix(&prefix).map(str::to_string))
+        .collect();
+    names.sort();
+    names
+}
+
+pub fn delete_acp_env_secrets(app: &AppHandle, provider_id: &str) -> anyhow::Result<()> {
+    let path = secrets_path(app);
+    let _guard = credentials_lock().lock();
+    let mut secrets = read_secrets_for_write_at(&path)?;
+    let prefix = format!("{provider_id}:");
+    secrets.acp.retain(|key, _| !key.starts_with(&prefix));
+    save_secrets_at(&path, &secrets)
+}
+
+/* ------------------------------------------------------------------ */
 /* GitHub credentials                                                  */
 /* ------------------------------------------------------------------ */
 
@@ -1551,6 +1638,25 @@ mod tests {
         assert!(masked.ends_with("cdef"));
         assert!(!masked.contains("1234567890"));
         assert_eq!(mask_key("short"), "••••••");
+    }
+
+    #[test]
+    fn acp_env_secrets_are_namespaced_and_validated() {
+        let temp = TempDir::new();
+        let path = temp.secrets();
+        set_acp_env_secret_at(&path, "acp__demo", "GEMINI_API_KEY", Some(" secret "))
+            .expect("store secret");
+        let file = read_secrets_at(&path).expect("read").expect("file");
+        assert_eq!(
+            file.acp.get("acp__demo:GEMINI_API_KEY").map(String::as_str),
+            Some("secret")
+        );
+        set_acp_env_secret_at(&path, "acp__demo", "GEMINI_API_KEY", None).expect("clear secret");
+        let file = read_secrets_at(&path).expect("read").expect("file");
+        assert!(file.acp.is_empty());
+        assert!(set_acp_env_secret_at(&path, "acp__demo", "BAD NAME", Some("x")).is_err());
+        assert!(set_acp_env_secret_at(&path, "acp__demo", "../escape", Some("x")).is_err());
+        assert!(set_acp_env_secret_at(&path, "", "OK", Some("x")).is_err());
     }
 
     #[test]

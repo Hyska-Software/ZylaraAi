@@ -44,6 +44,64 @@ fn view_of(state: &RuntimeState, row: &AcpAgentRow) -> AcpAgentView {
     acp::to_view(row, count)
 }
 
+/// Persists the outcome of a probe (models + auth state) for one agent and
+/// returns the refreshed view. A probe failure never undoes the caller's write.
+async fn apply_probe(
+    app: &tauri::AppHandle,
+    state: &RuntimeState,
+    row: &AcpAgentRow,
+) -> AcpAgentView {
+    match crate::acp::client::probe(app, &row.id).await {
+        Ok((auth, models)) => {
+            if !models.is_empty() {
+                let _ = state.db.acp_models_replace(&row.id, &models);
+            } else if state
+                .db
+                .acp_models(&row.id)
+                .map(|models| models.is_empty())
+                .unwrap_or(true)
+            {
+                // An agent that needs login still needs one routable model so
+                // the shared selector can resolve the provider.
+                let _ = state
+                    .db
+                    .acp_models_replace(&row.id, &crate::acp::session::discover_models(&[]));
+            }
+            let mut stored = state
+                .db
+                .acp_agent(&row.id)
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| row.clone());
+            stored.auth_state = auth.state;
+            stored.auth_hint = auth.hint;
+            stored.last_error = None;
+            stored.updated_at = now_ms();
+            let _ = state.db.acp_agent_save(&stored);
+            view_of(state, &stored)
+        }
+        Err(error) => {
+            let message = format!("{error:#}");
+            let mut stored = state
+                .db
+                .acp_agent(&row.id)
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| row.clone());
+            // `probe` records `auth_required` itself; any other failure turns a
+            // previously working agent into an error, never a login prompt.
+            if matches!(stored.auth_state.as_str(), "unknown" | "ready" | "authenticated") {
+                stored.auth_state = "error".to_string();
+            }
+            stored.auth_hint = Some(message.clone());
+            stored.last_error = Some(message);
+            stored.updated_at = now_ms();
+            let _ = state.db.acp_agent_save(&stored);
+            view_of(state, &stored)
+        }
+    }
+}
+
 async fn registry_agents(state: &RuntimeState, force: bool) -> Result<Vec<AcpRegistryAgent>, String> {
     let fetched_at_key = format!("{REGISTRY_CACHE_KEY}:fetched_at");
     let etag_key = format!("{REGISTRY_CACHE_KEY}:etag");
@@ -240,51 +298,7 @@ pub async fn acp_install_agent(
     // Discover models and auth state now: otherwise the new provider has an
     // empty model list and the composer cannot send a turn until a boot scan
     // or a manual "Test agent" happens to run.
-    match crate::acp::client::probe(&app, &id).await {
-        Ok((auth, models)) => {
-            if !models.is_empty() {
-                let _ = state.db.acp_models_replace(&id, &models);
-            }
-            let mut stored = state
-                .db
-                .acp_agent(&id)
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| row.clone());
-            stored.auth_state = auth.state;
-            stored.auth_hint = auth.hint;
-            stored.last_error = None;
-            stored.updated_at = now_ms();
-            let _ = state.db.acp_agent_save(&stored);
-            Ok(view_of(&state, &stored))
-        }
-        Err(error) => {
-            // An agent that needs interactive login still needs one routable
-            // model so the shared selector can resolve a turn.
-            if state
-                .db
-                .acp_models(&id)
-                .map(|models| models.is_empty())
-                .unwrap_or(true)
-            {
-                let _ = state
-                    .db
-                    .acp_models_replace(&id, &crate::acp::session::discover_models(&[]));
-            }
-            let mut stored = state
-                .db
-                .acp_agent(&id)
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| row.clone());
-            stored.auth_state = "auth_required".to_string();
-            stored.auth_hint = Some(error.to_string());
-            stored.last_error = Some(error.to_string());
-            stored.updated_at = now_ms();
-            let _ = state.db.acp_agent_save(&stored);
-            Ok(view_of(&state, &stored))
-        }
-    }
+    Ok(apply_probe(&app, &state, &row).await)
 }
 
 #[tauri::command]
@@ -318,7 +332,17 @@ pub async fn acp_add_custom_agent(
         .take(40)
         .collect::<String>();
     if slug.is_empty() {
-        return Err("ACP_AGENT_NAME_REQUIRED".to_string());
+        return Err(crate::i18n::t("acp.errors.nameRequired").to_string());
+    }
+    let cwd = input
+        .cwd
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    if let Some(dir) = cwd {
+        if !Path::new(dir).is_absolute() {
+            return Err(crate::i18n::t("acp.errors.cwdNotAbsolute").to_string());
+        }
     }
     let command = resolve_custom_command(&input.command, &app)?;
     let now = now_ms();
@@ -337,9 +361,10 @@ pub async fn acp_add_custom_agent(
         thinking_config_json: "{}".to_string(),
         command: command.to_string_lossy().to_string(),
         args_json: serde_json::to_string(&input.args).unwrap_or_else(|_| "[]".to_string()),
-        env_json: serde_json::to_string(&input.env).unwrap_or_else(|_| "{}".to_string()),
+        env_json: "{}".to_string(),
         env_secret_names_json: serde_json::to_string(&input.env.keys().collect::<Vec<_>>())
             .unwrap_or_else(|_| "[]".to_string()),
+        cwd: cwd.map(str::to_string),
         install_dir: None,
         sha256: None,
         trusted: true,
@@ -354,7 +379,56 @@ pub async fn acp_add_custom_agent(
         updated_at: now,
     };
     state.db.acp_agent_save(&row).map_err(|e| e.to_string())?;
-    Ok(view_of(&state, &row))
+    // Env values are secrets: they live in `secrets.json`, never in the row.
+    for (name, value) in &input.env {
+        crate::config::set_acp_env_secret(&app, &row.id, name, Some(value))
+            .map_err(|error| format!("{error:#}"))?;
+    }
+    // A manual agent needs its models/auth discovered up front: otherwise the
+    // composer blocks the first turn until a manual "Test agent" runs.
+    Ok(apply_probe(&app, &state, &row).await)
+}
+
+/// Stores or clears one environment value of an ACP agent. The value lives only
+/// in `secrets.json`: the renderer writes it once and never reads it back.
+#[tauri::command]
+pub fn acp_set_env_secret(
+    agent_id: String,
+    name: String,
+    value: Option<String>,
+    app: tauri::AppHandle,
+    state: State<'_, RuntimeState>,
+) -> Result<AcpAgentView, String> {
+    let row = state
+        .db
+        .acp_agent(&agent_id)
+        .ok()
+        .flatten()
+        .ok_or_else(|| crate::i18n::t_args("acp.errors.unknownAgent", &[("id", &agent_id)]))?;
+    crate::config::set_acp_env_secret(&app, &row.id, &name, value.as_deref())
+        .map_err(|error| format!("{error:#}"))?;
+    let mut names: Vec<String> =
+        serde_json::from_str(&row.env_secret_names_json).unwrap_or_default();
+    let present = value
+        .as_deref()
+        .map(str::trim)
+        .is_some_and(|value| !value.is_empty());
+    if present {
+        if !names.iter().any(|known| known == &name) {
+            names.push(name.clone());
+        }
+    } else {
+        names.retain(|known| known != &name);
+    }
+    let mut updated = row.clone();
+    updated.env_secret_names_json =
+        serde_json::to_string(&names).unwrap_or_else(|_| "[]".to_string());
+    updated.updated_at = now_ms();
+    state
+        .db
+        .acp_agent_save(&updated)
+        .map_err(|error| error.to_string())?;
+    Ok(view_of(&state, &updated))
 }
 
 fn resolve_custom_command(command: &str, app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -371,7 +445,10 @@ fn resolve_custom_command(command: &str, app: &tauri::AppHandle) -> Result<PathB
     if resolved.exists() {
         Ok(resolved)
     } else {
-        Err(format!("ACP_AGENT_COMMAND_NOT_FOUND: {command}"))
+        Err(crate::i18n::t_args(
+            "acp.errors.commandNotFound",
+            &[("command", command)],
+        ))
     }
 }
 
@@ -391,6 +468,8 @@ pub async fn acp_remove_agent(
     }
     let data_dir = crate::config::data_dir(&app).map_err(|e| e.to_string())?;
     crate::acp::install::remove_install(&data_dir, &row).map_err(|e| e.to_string())?;
+    // Env values were stored as secrets; a removed agent must not leave them.
+    let _ = crate::config::delete_acp_env_secrets(&app, &agent_id);
     state.db.acp_agent_delete(&agent_id).map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -407,11 +486,14 @@ pub async fn acp_set_trusted(
         .acp_agent(&agent_id)
         .ok()
         .flatten()
-        .ok_or_else(|| format!("unknown ACP agent: {agent_id}"))?;
+        .ok_or_else(|| crate::i18n::t_args("acp.errors.unknownAgent", &[("id", &agent_id)]))?;
     row.trusted = trusted;
-    row.supports_fs = trusted && capabilities.fs;
-    row.supports_terminal = trusted && capabilities.terminal;
-    row.supports_elicitation = trusted && capabilities.elicitation;
+    // Capabilities are the user's desired grants, independent of trust: the
+    // host still requires `trusted && supports_*` before answering fs/terminal/
+    // elicitation, and toggling trust off/on must not erase the grants.
+    row.supports_fs = capabilities.fs;
+    row.supports_terminal = capabilities.terminal;
+    row.supports_elicitation = capabilities.elicitation;
     row.updated_at = now_ms();
     state.db.acp_agent_save(&row).map_err(|e| e.to_string())?;
     Ok(view_of(&state, &row))
@@ -428,7 +510,7 @@ pub async fn acp_auth_status(
         .acp_agent(&agent_id)
         .ok()
         .flatten()
-        .ok_or_else(|| format!("unknown ACP agent: {agent_id}"))?;
+        .ok_or_else(|| crate::i18n::t_args("acp.errors.unknownAgent", &[("id", &agent_id)]))?;
     let _ = &app;
     crate::acp::client::probe(&app, &row.id)
         .await
@@ -453,7 +535,7 @@ pub async fn acp_auth(
         .acp_agent(&agent_id)
         .ok()
         .flatten()
-        .ok_or_else(|| format!("unknown ACP agent: {agent_id}"))?;
+        .ok_or_else(|| crate::i18n::t_args("acp.errors.unknownAgent", &[("id", &agent_id)]))?;
     crate::acp::client::authenticate(&app, &row.id, action)
         .await
         .map_err(|e| format!("{e:#}"))
@@ -470,7 +552,7 @@ pub async fn acp_test_agent(
         .acp_agent(&agent_id)
         .ok()
         .flatten()
-        .ok_or_else(|| format!("unknown ACP agent: {agent_id}"))?;
+        .ok_or_else(|| crate::i18n::t_args("acp.errors.unknownAgent", &[("id", &agent_id)]))?;
     let started = std::time::Instant::now();
     match crate::acp::client::probe(&app, &row.id).await {
         Ok((auth, models)) => {
@@ -486,9 +568,10 @@ pub async fn acp_test_agent(
             stored.last_error = None;
             stored.updated_at = now_ms();
             state.db.acp_agent_save(&stored).map_err(|e| e.to_string())?;
+            let authenticated = auth.state != "auth_required";
             Ok(ProviderValidation {
                 provider_id: row.id,
-                ok: true,
+                ok: authenticated,
                 message: auth.hint,
                 latency_ms: Some(started.elapsed().as_millis() as u64),
                 models: models.len() as u32,
@@ -511,44 +594,33 @@ pub async fn acp_test_agent(
     }
 }
 
+/// Re-discover the model list of one agent without touching a live session.
 #[tauri::command]
-pub async fn acp_list_sessions(
-    state: State<'_, RuntimeState>,
-) -> Result<Vec<acp::AcpSessionView>, String> {
-    Ok(state.acp.list_sessions().await)
-}
-
-#[tauri::command]
-pub async fn acp_close_session(
-    conversation_id: String,
-    provider_id: String,
-    state: State<'_, RuntimeState>,
-) -> Result<(), String> {
-    crate::acp::client::close(&conversation_id, &provider_id).await;
-    state
-        .db
-        .acp_session_delete(&conversation_id, &provider_id)
-        .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-pub async fn acp_stderr(
-    conversation_id: String,
+pub async fn acp_refresh_models(
+    agent_id: String,
     app: tauri::AppHandle,
-) -> Result<String, String> {
-    let data_dir = crate::config::data_dir(&app).map_err(|e| e.to_string())?;
-    let path = data_dir.join("acp").join("logs").join(crate::acp::session::safe_log_name(&conversation_id));
-    let raw = std::fs::read(path).map_err(|e| e.to_string())?;
-    let end = raw.len().min(16 * 1024);
-    Ok(String::from_utf8_lossy(&raw[raw.len() - end..]).to_string())
+    state: State<'_, RuntimeState>,
+) -> Result<Vec<crate::acp::AcpModelRow>, String> {
+    let models = crate::acp::client::refresh_models(&app, &agent_id)
+        .await
+        .map_err(|error| format!("{error:#}"))?;
+    if !models.is_empty() {
+        state
+            .db
+            .acp_models_replace(&agent_id, &models)
+            .map_err(|error| error.to_string())?;
+    }
+    Ok(models)
 }
 
 /// Enable or disable an ACP agent. Disabling removes it from the provider
-/// catalog but keeps the detected row and its discovered login state.
+/// catalog but keeps the detected row and its discovered login state. Enabling
+/// probes the agent so its models/auth are known before the first turn.
 #[tauri::command]
-pub fn acp_enable_agent(
+pub async fn acp_enable_agent(
     agent_id: String,
     enabled: bool,
+    app: tauri::AppHandle,
     state: State<'_, RuntimeState>,
 ) -> Result<AcpAgentView, String> {
     let mut row = state
@@ -556,11 +628,14 @@ pub fn acp_enable_agent(
         .acp_agent(&agent_id)
         .ok()
         .flatten()
-        .ok_or_else(|| format!("unknown ACP agent: {agent_id}"))?;
+        .ok_or_else(|| crate::i18n::t_args("acp.errors.unknownAgent", &[("id", &agent_id)]))?;
     row.enabled = enabled;
     row.updated_at = now_ms();
     state.db.acp_agent_save(&row).map_err(|e| e.to_string())?;
-    Ok(view_of(&state, &row))
+    if !enabled {
+        return Ok(view_of(&state, &row));
+    }
+    Ok(apply_probe(&app, &state, &row).await)
 }
 
 /// Rescan PATH for ACP agents published in the Registry.

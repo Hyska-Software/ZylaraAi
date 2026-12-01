@@ -722,6 +722,23 @@ pub async fn refresh_provider_models_impl(
     let provider = state
         .provider(provider_id)
         .ok_or_else(|| anyhow::anyhow!("provedor desconhecido: {provider_id}"))?;
+    // ACP agents have no models endpoint: the list comes from `configOptions`
+    // discovered through a throwaway ACP session.
+    if matches!(
+        provider.transport,
+        crate::catalog::ProviderTransport::Acp
+    ) {
+        let models = crate::acp::client::refresh_models(app, provider_id)
+            .await
+            .map_err(|error| anyhow::anyhow!("{error:#}"))?;
+        if !models.is_empty() {
+            state
+                .db
+                .acp_models_replace(provider_id, &models)
+                .map_err(|error| anyhow::anyhow!(error))?;
+        }
+        return Ok(catalog_view(app, state));
+    }
     let remote = fetch_remote_models(app, state, &provider)
         .await
         .map_err(anyhow::Error::msg)?;

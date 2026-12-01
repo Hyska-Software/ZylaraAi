@@ -480,6 +480,13 @@
       "command": "Command",
       "args": "Arguments",
       "envNames": "Environment variables",
+      "env": {
+        "hint": "Values are stored only in the app's secret store and never shown again.",
+        "value": "Value for {{name}}",
+        "save": "Save",
+        "clear": "Clear",
+        "saved": "{{name}} saved"
+      },
       "lastError": "Last error",
       "test": "Test agent",
       "testOk": "Connected · {{count}} models",

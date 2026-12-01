@@ -62,7 +62,7 @@ pub async fn stream(
             crate::i18n::t("acp.errors.noUserMessage"),
         ));
     }
-    let result = session::send_prompt(&handle, prompt, sink, &request.cancel).await;
+    let result = session::send_prompt(&handle, prompt, sink, &request.cancel, &request.timeouts).await;
     session::persist(app, &handle).await;
     if result.is_err() && matches!(result, Err(ProviderError::AuthRequired(_))) {
         mark_auth(app, &row, "auth_required", None);
@@ -73,8 +73,23 @@ pub async fn stream(
     result
 }
 
+/// Byte end of the longest prefix of `text` that fits `budget` bytes without
+/// splitting a UTF-8 code point.
+fn prefix_len(text: &str, budget: usize) -> usize {
+    let mut end = 0usize;
+    for (index, ch) in text.char_indices() {
+        let next = index + ch.len_utf8();
+        if next > budget {
+            break;
+        }
+        end = next;
+    }
+    end
+}
+
 /// Build the ACP prompt: only the newest user message goes to the agent; an
-/// older-history summary is prepended when a fresh session cannot replay it.
+/// older-history summary and the persona/system prompt are prepended when a
+/// fresh session cannot receive them through `session/new`.
 pub(crate) fn prompt_blocks(
     request: &CompletionRequest,
     caps: &AcpAgentCapabilities,
@@ -86,6 +101,19 @@ pub(crate) fn prompt_blocks(
         .rev()
         .find(|message| message.role == crate::providers::HistoryRole::User);
     let mut blocks = Vec::new();
+    if fresh && !caps.system_prompt {
+        // Agents that do not implement `sessionCapabilities.systemPrompt` would
+        // otherwise never see the persona/app instructions.
+        let system = request.system_prompt.trim();
+        if !system.is_empty() {
+            let label = crate::i18n::t("acp.systemPromptLabel");
+            let end = prefix_len(system, CONTEXT_LIMIT);
+            blocks.push(json!({
+                "type": "text",
+                "text": format!("{label}:\n{}", &system[..end]),
+            }));
+        }
+    }
     if fresh {
         let earlier: Vec<&str> = request
             .history
@@ -110,7 +138,10 @@ pub(crate) fn prompt_blocks(
                 if budget == 0 {
                     break;
                 }
-                let take = budget.min(line.len());
+                let take = prefix_len(line, budget);
+                if take == 0 {
+                    break;
+                }
                 summary.push_str(&line[..take]);
                 summary.push('\n');
                 budget = budget.saturating_sub(take + 1);
@@ -149,12 +180,25 @@ pub async fn probe(app: &AppHandle, agent_id: &str) -> Result<(AcpAuthView, Vec<
         .context("ACP probe timed out")?
 }
 
+/// Re-discover the model list of one installed agent (explicit refresh).
+///
+/// When a live session already exists for this agent, its advertised
+/// `configOptions` are reused: refreshing must not spawn a second process while
+/// a conversation is running. Otherwise a throwaway session is opened.
+pub async fn refresh_models(app: &AppHandle, agent_id: &str) -> Result<Vec<AcpModelRow>> {
+    if let Some(models) = session::live_models(agent_id) {
+        return Ok(models);
+    }
+    let (_, models) = probe(app, agent_id).await?;
+    Ok(models)
+}
+
 async fn probe_inner(app: &AppHandle, agent_id: &str) -> Result<(AcpAuthView, Vec<AcpModelRow>)> {
     let state = app.state::<crate::state::AppState>();
     let row = state
         .db
         .acp_agent(agent_id)?
-        .ok_or_else(|| anyhow!("ACP agent {agent_id} not installed"))?;
+        .ok_or_else(|| anyhow!(crate::i18n::t_args("acp.errors.agentNotInstalled", &[("id", agent_id)])))?;
     let temp = std::env::temp_dir().join(format!("zylara-acp-probe-{}", uuid::Uuid::new_v4()));
     tokio::fs::create_dir_all(&temp).await?;
     let result = try_probe(app, &row, &temp).await;
@@ -167,35 +211,22 @@ async fn try_probe(
     row: &AcpAgentRow,
     cwd: &std::path::Path,
 ) -> Result<(AcpAuthView, Vec<AcpModelRow>)> {
-    let mut spawned = session::spawn_agent(app, row, "acp-probe", cwd).await?;
+    let spawned = session::spawn_agent(app, row, "acp-probe", cwd).await?;
     let methods = spawned.auth_methods.clone();
-    let mut response = spawned
+    let response = spawned
         .conn
         .request(
             "session/new",
             json!({ "cwd": cwd.to_string_lossy(), "mcpServers": [] }),
         )
         .await;
-    if is_auth_required(&response) && has_agent_login(&methods) {
-        let method_id = methods
-            .iter()
-            .find(|method| method.kind == "agent")
-            .map(|method| method.id.clone());
+    // `-32000` is a state, not a probe failure: the renderer needs the
+    // advertised methods (agent *and* terminal) to start the login flow.
+    // Probing never authenticates on its own.
+    if is_auth_required(&response) {
+        mark_auth(app, row, "auth_required", None);
         shutdown_spawned(spawned);
-        match method_id {
-            Some(id) => {
-                let _ = authenticate(app, &row.id, AcpAuthAction::Login { method_id: id }).await?;
-            }
-            None => bail!("ACP agent requires login but offers no agent method"),
-        }
-        spawned = session::spawn_agent(app, row, "acp-probe", cwd).await?;
-        response = spawned
-            .conn
-            .request(
-                "session/new",
-                json!({ "cwd": cwd.to_string_lossy(), "mcpServers": [] }),
-            )
-            .await;
+        return Ok((auth_view(row, "auth_required", &methods, "")?, Vec::new()));
     }
     let result = match response {
         Ok(value) => {
@@ -259,7 +290,7 @@ async fn try_probe(
         }
         Err(error) => {
             let mapped = session::map_sdk_error(&error);
-            mark_auth(app, row, "auth_required", Some(&mapped.to_string()));
+            mark_auth(app, row, "error", Some(&mapped.to_string()));
             Err(anyhow!(mapped.to_string()))
         }
     };
@@ -294,7 +325,7 @@ pub async fn authenticate(
     let row = state
         .db
         .acp_agent(agent_id)?
-        .ok_or_else(|| anyhow!("ACP agent {agent_id} not installed"))?;
+        .ok_or_else(|| anyhow!(crate::i18n::t_args("acp.errors.agentNotInstalled", &[("id", agent_id)])))?;
     let temp = std::env::temp_dir().join(format!("zylara-acp-auth-{}", uuid::Uuid::new_v4()));
     tokio::fs::create_dir_all(&temp).await?;
     let result = authenticate_inner(app, &row, &temp, action).await;
@@ -407,10 +438,8 @@ async fn terminal_login(
     method_env: std::collections::HashMap<String, String>,
 ) -> Result<()> {
     let mut extra = row.env();
-    for name in secret_names(row) {
-        if let Some(value) = secret_value(app, row, &name) {
-            extra.insert(name, value);
-        }
+    for (name, value) in crate::acp::secret_env(app, row) {
+        extra.insert(name, value);
     }
     // Method-provided env may only add harmless values: it never overrides
     // app secrets or loader/proxy variables.
@@ -500,10 +529,6 @@ fn is_auth_required(response: &std::result::Result<Value, agent_client_protocol:
     }
 }
 
-fn has_agent_login(methods: &[AcpAuthMethod]) -> bool {
-    methods.iter().any(|method| method.kind == "agent")
-}
-
 fn auth_view(
     row: &AcpAgentRow,
     state: &str,
@@ -529,23 +554,6 @@ fn mark_auth(app: &AppHandle, row: &AcpAgentRow, state: &str, hint: Option<&str>
     updated.auth_hint = hint.map(crate::acp::mapping::clean_text).or_else(|| row.auth_hint.clone());
     updated.updated_at = crate::domain::now_ms();
     let _ = state_manager.db.acp_agent_save(&updated);
-}
-
-fn secret_names(row: &AcpAgentRow) -> Vec<String> {
-    serde_json::from_str::<Vec<String>>(&row.env_secret_names_json).unwrap_or_default()
-}
-
-fn secret_value(app: &AppHandle, row: &AcpAgentRow, name: &str) -> Option<String> {
-    let path = crate::config::secrets_path(app);
-    let raw = std::fs::read_to_string(path).ok()?;
-    let secrets: Value = serde_json::from_str(&raw).ok()?;
-    let key = format!("acp:{}:{name}", row.id);
-    secrets
-        .get("acp")
-        .and_then(|acp| acp.get(&key))
-        .or_else(|| secrets.get(&key))
-        .and_then(Value::as_str)
-        .map(str::to_string)
 }
 
 fn shutdown_spawned(spawned: session::Spawned) {
@@ -670,6 +678,39 @@ mod tests {
         let blocks = request(history, AcpAgentCapabilities::default());
         assert_eq!(blocks.len(), 2);
         assert!(blocks[0]["text"].as_str().is_some_and(|text| text.len() <= CONTEXT_LIMIT + 128));
+    }
+
+    #[test]
+    fn prior_context_never_splits_a_multibyte_character() {
+        let long = "á".repeat(CONTEXT_LIMIT + 100);
+        let history = vec![HistoryMessage::user(&long), HistoryMessage::user("now")];
+        let blocks = request(history, AcpAgentCapabilities::default());
+        assert_eq!(blocks.len(), 2);
+        let summary = blocks[0]["text"].as_str().expect("summary block");
+        assert!(summary.len() <= CONTEXT_LIMIT + 128);
+        assert!(summary.chars().all(|ch| ch == 'á' || ch == '\n' || ch == ':' || ch.is_ascii()));
+    }
+
+    #[test]
+    fn system_prompt_is_injected_only_for_a_fresh_session_without_support() {
+        let mut req = completion_request(vec![HistoryMessage::user("hi")]);
+        req.system_prompt = "persona".into();
+        let fresh = prompt_blocks(&req, &AcpAgentCapabilities::default(), true);
+        assert!(fresh
+            .iter()
+            .any(|block| block["text"].as_str().is_some_and(|text| text.contains("persona"))));
+        let existing = prompt_blocks(&req, &AcpAgentCapabilities::default(), false);
+        assert!(!existing
+            .iter()
+            .any(|block| block["text"].as_str().is_some_and(|text| text.contains("persona"))));
+        let with_support = AcpAgentCapabilities {
+            system_prompt: true,
+            ..AcpAgentCapabilities::default()
+        };
+        let supported = prompt_blocks(&req, &with_support, true);
+        assert!(!supported
+            .iter()
+            .any(|block| block["text"].as_str().is_some_and(|text| text.contains("persona"))));
     }
 
     #[test]

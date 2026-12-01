@@ -28,6 +28,8 @@ pub(crate) struct MappingState {
     ids: Vec<String>,
     args: HashMap<String, String>,
     output: HashMap<String, String>,
+    /// Last full text snapshot per v2 message id (upsert diffing).
+    texts: HashMap<String, String>,
 }
 
 /// Public single-update projection. Callers that project a whole session should
@@ -69,54 +71,42 @@ pub(crate) fn apply_update_with_state(
                 emit(sink, ProviderEvent::ReasoningDelta(text))?;
             }
         }
-        // v2 upserts: only the streamed chunks are deltas, snapshots carry the
-        // current text and are shown once.
+        // v2 upserts: `agent_message`/`agent_thought` carry the current full
+        // text. Diffing against the last snapshot keeps the streamed text and
+        // avoids appending the whole message again on every update.
         "agent_message" | "agent_thought" => {
             let text = content_text(update.get("content").unwrap_or(update));
-            if !text.is_empty() {
+            if text.is_empty() {
+                return Ok(());
+            }
+            let key = format!(
+                "{kind}:{}",
+                update
+                    .get("messageId")
+                    .or_else(|| update.get("id"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("default")
+            );
+            let previous = state.texts.get(&key).cloned().unwrap_or_default();
+            let delta = if previous.is_empty() {
+                text.clone()
+            } else {
+                text.strip_prefix(&previous).unwrap_or("").to_string()
+            };
+            state.texts.insert(key, text);
+            if !delta.is_empty() {
                 let event = if kind == "agent_message" {
-                    ProviderEvent::TextDelta(text)
+                    ProviderEvent::TextDelta(delta)
                 } else {
-                    ProviderEvent::ReasoningDelta(text)
+                    ProviderEvent::ReasoningDelta(delta)
                 };
                 emit(sink, event)?;
             }
         }
-        "tool_call" => {
-            let id = tool_id(update);
-            if id.is_empty() {
+        "tool_call" | "tool_call_update" | "tool_call_content_chunk" => {
+            let Some((index, id)) = ensure_tool(state, sink, update)? else {
                 return Ok(());
-            }
-            let index = tool_index(state, &id);
-            let name = clean_text(
-                update
-                    .get("name")
-                    .and_then(Value::as_str)
-                    .or_else(|| update.get("title").and_then(Value::as_str))
-                    .unwrap_or("tool"),
-            );
-            emit(
-                sink,
-                ProviderEvent::ToolCallStart {
-                    index,
-                    id: id.clone(),
-                    name,
-                },
-            )?;
-            if let Some(raw) = update.get("rawInput").filter(|value| !value.is_null()) {
-                let args = arguments_json(raw);
-                state.args.insert(id, args.clone());
-                if !args.is_empty() && args != "{}" {
-                    emit(sink, ProviderEvent::ToolCallArgsDelta { index, delta: args })?;
-                }
-            }
-        }
-        "tool_call_update" | "tool_call_content_chunk" => {
-            let id = tool_id(update);
-            if id.is_empty() {
-                return Ok(());
-            }
-            let index = tool_index(state, &id);
+            };
             if let Some(raw) = update.get("rawInput").filter(|value| !value.is_null()) {
                 let args = arguments_json(raw);
                 state.args.insert(id.clone(), args.clone());
@@ -124,12 +114,8 @@ pub(crate) fn apply_update_with_state(
                     emit(sink, ProviderEvent::ToolCallArgsDelta { index, delta: args })?;
                 }
             }
-            if let Some(content) = update.get("content") {
-                let chunk = content_text(content);
-                if !chunk.is_empty() {
-                    emit(sink, ProviderEvent::ToolCallArgsDelta { index, delta: chunk })?;
-                }
-            }
+            // Tool `content` is the call's output, never its arguments: it is
+            // projected once in `ToolCallFinished` below.
             if let Some(status) = finish_status(update) {
                 let args = state.args.get(&id).cloned().unwrap_or_default();
                 emit(sink, ProviderEvent::ToolCallDone { index, arguments: args })?;
@@ -153,8 +139,10 @@ pub(crate) fn apply_update_with_state(
                 .get("cost")
                 .and_then(|cost| cost.get("amount").or_else(|| cost.get("value")))
                 .and_then(Value::as_f64);
+            // ACP reports context-window usage (`used`/`size`), not input/output
+            // tokens: keep the counters empty and expose the window in UsageRaw.
             let usage = crate::domain::UsageInfo {
-                input_tokens: used,
+                input_tokens: None,
                 output_tokens: None,
                 reasoning_tokens: None,
                 cached_tokens: None,
@@ -277,12 +265,38 @@ fn tool_id(update: &Value) -> String {
         .unwrap_or_default()
 }
 
-fn tool_index(state: &mut MappingState, id: &str) -> usize {
-    if let Some(index) = state.ids.iter().position(|known| known == id) {
-        return index;
+/// Ensures a tool card exists for `id`, emitting `ToolCallStart` on first
+/// sighting (v2 never sends `tool_call`, only `tool_call_update` upserts).
+fn ensure_tool(
+    state: &mut MappingState,
+    sink: &EventSink,
+    update: &Value,
+) -> Result<Option<(usize, String)>> {
+    let id = tool_id(update);
+    if id.is_empty() {
+        return Ok(None);
     }
-    state.ids.push(id.to_string());
-    state.ids.len() - 1
+    if let Some(index) = state.ids.iter().position(|known| known == &id) {
+        return Ok(Some((index, id)));
+    }
+    let name = clean_text(
+        update
+            .get("name")
+            .and_then(Value::as_str)
+            .or_else(|| update.get("title").and_then(Value::as_str))
+            .unwrap_or("tool"),
+    );
+    let index = state.ids.len();
+    state.ids.push(id.clone());
+    emit(
+        sink,
+        ProviderEvent::ToolCallStart {
+            index,
+            id: id.clone(),
+            name,
+        },
+    )?;
+    Ok(Some((index, id)))
 }
 
 /// Terminal statuses finish the UI tool card. Everything else is progress.
@@ -521,6 +535,83 @@ mod tests {
             &second[0],
             ProviderEvent::ToolCallStart { index: 1, .. }
         ));
+    }
+
+    #[test]
+    fn v2_tool_upsert_creates_the_card_and_keeps_output_out_of_the_arguments() {
+        let events = events(serde_json::json!({
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": "t1",
+            "title": "Read file",
+            "rawInput": { "path": "a.txt" },
+            "content": [{ "type": "text", "text": "file body" }],
+            "status": "completed"
+        }));
+        assert!(matches!(
+            &events[0],
+            ProviderEvent::ToolCallStart { index: 0, name, .. } if name == "Read file"
+        ));
+        let args: String = events
+            .iter()
+            .filter_map(|event| match event {
+                ProviderEvent::ToolCallArgsDelta { delta, .. } => Some(delta.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(args.contains("a.txt"));
+        assert!(!args.contains("file body"));
+        assert!(events.iter().any(|event| matches!(
+            event,
+            ProviderEvent::ToolCallFinished { result, .. } if result == "file body"
+        )));
+    }
+
+    #[test]
+    fn v2_text_snapshots_emit_only_the_new_suffix() {
+        let mut config = BTreeMap::new();
+        let mut state = MappingState::default();
+        let first = project(
+            serde_json::json!({
+                "sessionUpdate": "agent_message",
+                "messageId": "m1",
+                "content": { "type": "text", "text": "Hello" }
+            }),
+            &mut config,
+            &mut state,
+        );
+        assert!(matches!(&first[0], ProviderEvent::TextDelta(text) if text == "Hello"));
+        let second = project(
+            serde_json::json!({
+                "sessionUpdate": "agent_message",
+                "messageId": "m1",
+                "content": { "type": "text", "text": "Hello world" }
+            }),
+            &mut config,
+            &mut state,
+        );
+        assert!(matches!(&second[0], ProviderEvent::TextDelta(text) if text == " world"));
+        let same = project(
+            serde_json::json!({
+                "sessionUpdate": "agent_message",
+                "messageId": "m1",
+                "content": { "type": "text", "text": "Hello world" }
+            }),
+            &mut config,
+            &mut state,
+        );
+        assert!(same.is_empty());
+    }
+
+    #[test]
+    fn usage_update_reports_context_usage_not_input_tokens() {
+        let usage = events(serde_json::json!({
+            "sessionUpdate": "usage_update", "used": 120, "size": 1000
+        }));
+        assert!(usage.iter().any(|event| matches!(
+            event,
+            ProviderEvent::Usage(value)
+                if value.total_tokens == Some(120) && value.input_tokens.is_none()
+        )));
     }
 
     #[test]
