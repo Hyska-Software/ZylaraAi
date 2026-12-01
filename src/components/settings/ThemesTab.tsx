@@ -47,6 +47,8 @@ export function ThemesTab() {
       switch (entry.id) {
         case 'aurora':
           return t('themes.bundled.aurora');
+        case 'cursor':
+          return t('themes.bundled.cursor');
         case 'ember':
           return t('themes.bundled.ember');
         case 'grove':

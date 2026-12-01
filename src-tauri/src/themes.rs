@@ -23,9 +23,10 @@ pub const BUILTIN_THEME_ID: &str = "zylara";
 
 /// Additional bundled themes embedded in the binary. Their ids are reserved and
 /// they are not written to `<app-data>/themes`.
-const BUNDLED_THEME_IDS: &[&str] = &["aurora", "ember", "grove", "nebula", "nocturne"];
+const BUNDLED_THEME_IDS: &[&str] = &["aurora", "cursor", "ember", "grove", "nebula", "nocturne"];
 const BUNDLED_MANIFESTS: &[&str] = &[
     include_str!("../themes/aurora.json"),
+    include_str!("../themes/cursor.json"),
     include_str!("../themes/ember.json"),
     include_str!("../themes/grove.json"),
     include_str!("../themes/nebula.json"),
@@ -1150,7 +1151,7 @@ mod tests {
         let ids: Vec<&str> = listed.iter().map(|theme| theme.id.as_str()).collect();
         assert_eq!(
             ids,
-            ["zylara", "aurora", "ember", "grove", "nebula", "nocturne"]
+            ["zylara", "aurora", "cursor", "ember", "grove", "nebula", "nocturne"]
         );
         for theme in &listed[1..] {
             assert!(theme.built_in);
@@ -1203,7 +1204,7 @@ mod tests {
     #[test]
     fn install_rejects_every_reserved_builtin_id() {
         let dir = temp_dir();
-        for id in [BUILTIN_THEME_ID, "aurora", "ember", "grove", "nebula", "nocturne"] {
+        for id in [BUILTIN_THEME_ID, "aurora", "cursor", "ember", "grove", "nebula", "nocturne"] {
             let zip_path = dir.path().join(format!("{id}.zip"));
             write_zip(&zip_path, &[("theme.json", manifest(id).as_bytes())]);
             assert!(install_theme(dir.path(), &zip_path).is_err(), "{id} accepted");
@@ -1274,8 +1275,8 @@ mod tests {
 
         let listed = list_themes(dir.path());
         assert_eq!(listed[0].id, BUILTIN_THEME_ID);
-        // Zylara + Aurora + Ember + Grove + Nebula + Nocturne + the valid installed theme.
-        assert_eq!(listed.len(), 7);
+        // Zylara + Aurora + Cursor + Ember + Grove + Nebula + Nocturne + the valid installed theme.
+        assert_eq!(listed.len(), 8);
         let installed = listed
             .iter()
             .find(|theme| theme.id == "ocean")

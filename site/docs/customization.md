@@ -32,7 +32,7 @@ toggles. When only one layout is enabled, the pill is hidden.
 ## Themes
 
 **Settings → Themes** lists the installed themes and the built-in **Zylara** palette. Bundled
-extras include **aurora**, **ember**, **grove**, **nebula** and **nocturne**.
+extras include **aurora**, **cursor**, **ember**, **grove**, **nebula** and **nocturne**.
 
 | Action | Result |
 | --- | --- |

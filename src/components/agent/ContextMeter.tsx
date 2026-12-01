@@ -320,9 +320,9 @@ export function ContextMeter({
 
           <ul
             aria-label={t('context.compositionAria')}
-            className={cn(
-              compact ? 'flex flex-wrap items-center gap-x-1 gap-y-0.5' : 'flex flex-col gap-1',
-            )}
+            className={
+              compact ? 'flex flex-wrap items-center gap-x-1 gap-y-0.5' : 'flex flex-col gap-1'
+            }
           >
             {parts.map((part, index) => (
               <li

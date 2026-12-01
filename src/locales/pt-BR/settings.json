@@ -238,6 +238,7 @@
     },
     "bundled": {
       "aurora": "Verde-azulado e índigo sobre superfícies claras e frias.",
+      "cursor": "Cinzas neutros e o azul do VS Code do Cursor IDE.",
       "ember": "Âmbar e terracota quentes, com cara de papel.",
       "grove": "Verdes sálvia e tons profundos de floresta.",
       "nebula": "Roxo e menta sobre superfícies cósmicas profundas.",
