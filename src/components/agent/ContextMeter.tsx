@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { DollarSign } from 'lucide-react';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui';
+import { useAppStore } from '@/lib/store';
 import type { SessionCostView } from '@/lib/sessionCost';
 import type { CacheConversationUi } from '@/lib/store/cacheStore';
 import type { CompactionMethod, ContextBreakdown, ContextStats } from '@/lib/types';
@@ -131,6 +132,8 @@ function ContextRing({ percent, tier }: { percent: number; tier: Tier }) {
  * rerenderiza no lugar (larguras animadas, valores tabulares, sem layout shift).
  * The optional `cost` prop adds the session spending segment (USD, official
  * catalog prices, subagents included) and its input/output/cache breakdown.
+ * `Settings.compactContextManager` collapses the composition legend into one
+ * wrapping line and hides the output-limit line; the cost block never changes.
  */
 export function ContextMeter({
   stats,
@@ -144,6 +147,8 @@ export function ContextMeter({
 }: ContextMeterProps) {
   const { t } = useTranslation('agents');
   const descriptionId = useId();
+  // Compact mode is opt-in and shared by every host (Chat composer + Code header).
+  const compact = useAppStore((state) => state.settings.compactContextManager === true);
   const hasCache = cache !== undefined;
   const percent = clampPercent(stats.percent);
   const tier = tierFor(percent);
@@ -313,14 +318,31 @@ export function ContextMeter({
             )}
           </div>
 
-          <ul aria-label={t('context.compositionAria')} className="flex flex-col gap-1">
-            {parts.map((part) => (
+          <ul
+            aria-label={t('context.compositionAria')}
+            className={cn(
+              compact ? 'flex flex-wrap items-center gap-x-1 gap-y-0.5' : 'flex flex-col gap-1',
+            )}
+          >
+            {parts.map((part, index) => (
               <li
                 key={part.key}
                 className="flex min-w-0 items-center gap-2 text-[11px] leading-snug"
               >
+                {index > 0 && compact ? (
+                  <span aria-hidden className="shrink-0 text-foreground-subtle">
+                    ·
+                  </span>
+                ) : null}
                 <span aria-hidden className={cn('size-2 shrink-0 rounded-[3px]', part.color)} />
-                <span className="min-w-0 flex-1 truncate text-foreground-muted">{part.label}</span>
+                <span
+                  className={cn(
+                    'min-w-0 text-foreground-muted',
+                    compact ? 'shrink-0' : 'flex-1 truncate',
+                  )}
+                >
+                  {part.label}
+                </span>
                 <span
                   className="shrink-0 tabular-nums text-foreground-muted"
                   aria-label={t('context.approxTokens', { tokens: formatTokens(part.value) })}
@@ -385,7 +407,7 @@ export function ContextMeter({
           ) : null}
 
           <div className="flex flex-col gap-1 border-t border-border pt-2 text-[11px] leading-snug text-foreground-muted">
-            <p>{t('context.outputCap', { tokens: formatTokens(stats.outputCap) })}</p>
+            {compact ? null : <p>{t('context.outputCap', { tokens: formatTokens(stats.outputCap) })}</p>}
             {note ? (
               <p role="status" className="text-foreground-muted">
                 {note}

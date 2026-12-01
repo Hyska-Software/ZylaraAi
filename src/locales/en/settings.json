@@ -56,6 +56,11 @@
       "description": "Shows the expanded step timeline with per-call details instead of the compact scrollable action list in chat.",
       "aria": "Detailed agent steps"
     },
+    "compactContextManager": {
+      "label": "Compact context manager",
+      "description": "Shows only the essential lines in the context panel: usage, composition and the prompt cache hit. Session cost is unchanged.",
+      "aria": "Compact context manager"
+    },
     "appBehavior": {
       "title": "App behavior",
       "description": "Motion and background behavior when the window is closed."

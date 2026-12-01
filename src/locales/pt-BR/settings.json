@@ -56,6 +56,11 @@
       "description": "Mostra a linha do tempo expandida com detalhes por chamada em vez da lista compacta de ações com rolagem no chat.",
       "aria": "Passos detalhados do agente"
     },
+    "compactContextManager": {
+      "label": "Gerenciador de contexto compacto",
+      "description": "Mostra apenas as informações essenciais no painel de contexto: uso, composição e acerto do cache de prompt. O custo da sessão não muda.",
+      "aria": "Gerenciador de contexto compacto"
+    },
     "appBehavior": {
       "title": "Comportamento do app",
       "description": "Animações e comportamento em segundo plano ao fechar a janela."

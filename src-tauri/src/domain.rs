@@ -1482,6 +1482,9 @@ pub struct Settings {
     /// When true, chat keeps the expanded agent-step timeline with per-call
     /// details instead of the compact scrollable action list.
     pub detailed_agent_steps_enabled: bool,
+    /// Opt-in: the context manager popover (usage, composition, prompt cache)
+    /// shows only the essential lines. Session cost is unaffected.
+    pub compact_context_manager: bool,
     /// Opt-in: replaces the reasoning selector with a sliding level control.
     pub reasoning_slider_enabled: bool,
     /// Root font-size multiplier relative to 16px; `DEFAULT_FONT_SCALE` is the new 100%.
@@ -1718,6 +1721,7 @@ impl Default for Settings {
             reduce_motion: false,
             thinking_collapsed_by_default: false,
             detailed_agent_steps_enabled: false,
+            compact_context_manager: false,
             reasoning_slider_enabled: false,
             font_scale: DEFAULT_FONT_SCALE,
             terminal_font_family: String::new(),
@@ -3271,6 +3275,22 @@ mod tests {
         let json = serde_json::to_value(&enabled).expect("serialize settings");
         assert_eq!(json["detailedAgentStepsEnabled"], true);
         assert!(json.get("detailed_agent_steps_enabled").is_none());
+    }
+
+    #[test]
+    fn settings_compact_context_manager_defaults_to_false_and_uses_camel_case() {
+        // The full context panel is the default, including for older settings files.
+        let settings: Settings = serde_json::from_str("{}").expect("Settings with defaults");
+        assert!(!settings.compact_context_manager);
+        assert!(!Settings::default().compact_context_manager);
+
+        let compact: Settings = serde_json::from_str(r#"{"compactContextManager":true}"#)
+            .expect("enable the compact context manager");
+        assert!(compact.compact_context_manager);
+
+        let json = serde_json::to_value(&compact).expect("serialize settings");
+        assert_eq!(json["compactContextManager"], true);
+        assert!(json.get("compact_context_manager").is_none());
     }
 
     /// Auth-status DTOs are renderer-facing: they may carry account labels and

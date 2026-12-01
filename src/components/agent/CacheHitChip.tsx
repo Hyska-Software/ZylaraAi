@@ -21,6 +21,7 @@ import { toast } from 'sonner';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui';
 import { t as globalT } from '@/lib/i18n';
 import { formatCacheHit } from '@/lib/cache';
+import { useAppStore } from '@/lib/store';
 import type { CacheConversationUi } from '@/lib/store/cacheStore';
 import type { CacheBreakReason, CacheSample, CacheState, CacheStats } from '@/lib/types';
 import { cn, copyText, formatCost, formatTokens, relativeTime } from '@/lib/utils';
@@ -268,9 +269,13 @@ export interface CacheDiagnosticsProps {
  * lido/gravado/novo, acumulado da sessão, estado, última quebra, TTL, economia,
  * nº de amostras e "Copiar usage bruto". Sem ícones: o popover do medidor não
  * deve ganhar SVGs (teste de a11y existente) — o estado usa ponto + texto.
+ * `Settings.compactContextManager` keeps only the measured tokens of the last
+ * request plus the state and the diagnostics link; every number stays reachable
+ * in the full diagnostics dialog.
  */
 export function CacheDiagnostics({ cache, className }: CacheDiagnosticsProps) {
   const { t } = useTranslation('agents');
+  const compact = useAppStore((state) => state.settings.compactContextManager === true);
   const view = cacheView(cache);
   const tone = TONE_CLASSES[toneFor(view.state, view.hit)];
   const note = cacheStatusNote(cache);
@@ -348,16 +353,22 @@ export function CacheDiagnostics({ cache, className }: CacheDiagnosticsProps) {
         value={view.write > 0 ? formatTokens(view.write) : '—'}
       />
       <CacheRow label={t('cache.rows.uncached')} value={measured ? formatTokens(view.uncached) : '—'} />
-      <CacheRow label={t('cache.rows.session')} value={sessionLabel} />
-      <CacheRow
-        label={t('cache.rows.steady')}
-        value={view.steadyHit != null ? formatCacheHit(view.steadyHit) : '—'}
-      />
-      <CacheRow
-        label={t('cache.rows.ceiling')}
-        value={view.ceiling != null ? formatCacheHit(view.ceiling) : '—'}
-        title={t('cache.rows.ceilingTitle')}
-      />
+      {compact ? null : (
+        <CacheRow label={t('cache.rows.session')} value={sessionLabel} />
+      )}
+      {compact ? null : (
+        <CacheRow
+          label={t('cache.rows.steady')}
+          value={view.steadyHit != null ? formatCacheHit(view.steadyHit) : '—'}
+        />
+      )}
+      {compact ? null : (
+        <CacheRow
+          label={t('cache.rows.ceiling')}
+          value={view.ceiling != null ? formatCacheHit(view.ceiling) : '—'}
+          title={t('cache.rows.ceilingTitle')}
+        />
+      )}
       <div className="flex min-w-0 items-baseline justify-between gap-3 text-[11px] leading-snug">
         <span className="min-w-0 truncate text-foreground-muted">{t('cache.rows.state')}</span>
         <span className="flex shrink-0 items-center gap-1.5 text-foreground">
@@ -365,52 +376,58 @@ export function CacheDiagnostics({ cache, className }: CacheDiagnosticsProps) {
           {cacheStateLabel(view.state)}
         </span>
       </div>
-      <CacheRow
-        label={t('cache.rows.lastSample')}
-        value={
-          view.sample
-            ? t('cache.sampleValue', {
-                step: view.sample.step,
-                time: relativeTime(view.sample.at),
-              })
-            : '—'
-        }
-      />
-      {view.breakLabel ? <CacheRow label={t('cache.rows.lastBreak')} value={view.breakLabel} /> : null}
-      <CacheRow label={t('cache.rows.ttl')} value={formatCacheTtl(view.ttlSeconds)} />
-      {view.savingsUsd != null ? (
+      {compact ? null : (
+        <CacheRow
+          label={t('cache.rows.lastSample')}
+          value={
+            view.sample
+              ? t('cache.sampleValue', {
+                  step: view.sample.step,
+                  time: relativeTime(view.sample.at),
+                })
+              : '—'
+          }
+        />
+      )}
+      {compact || !view.breakLabel ? null : (
+        <CacheRow label={t('cache.rows.lastBreak')} value={view.breakLabel} />
+      )}
+      {compact ? null : <CacheRow label={t('cache.rows.ttl')} value={formatCacheTtl(view.ttlSeconds)} />}
+      {compact || view.savingsUsd == null ? null : (
         <CacheRow label={t('cache.rows.savings')} value={formatCost(view.savingsUsd)} />
-      ) : null}
+      )}
 
-      {note ? (
+      {compact || !note ? null : (
         <p role="status" className="text-[11px] leading-snug text-foreground-muted">
           {note}
         </p>
-      ) : null}
+      )}
 
-      <p className="text-[10.5px] leading-snug text-foreground-subtle">
-        {t('cache.formula')}
-      </p>
+      {compact ? null : (
+        <p className="text-[10.5px] leading-snug text-foreground-subtle">{t('cache.formula')}</p>
+      )}
 
       <div className="flex flex-col gap-1 border-t border-border pt-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="tabular-nums text-[11px] text-foreground-subtle">
-            {t('cache.samples', { count: view.samples })}
-          </span>
-          {hasRawUsage ? (
-            <button
-              type="button"
-              onClick={() => void copyRawUsage()}
-              className={cn(
-                'rounded-md px-1.5 py-0.5 text-[11px] font-medium text-foreground-muted',
-                'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-              )}
-            >
-              {t('cache.copyRaw')}
-            </button>
-          ) : null}
-        </div>
+        {compact ? null : (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="tabular-nums text-[11px] text-foreground-subtle">
+              {t('cache.samples', { count: view.samples })}
+            </span>
+            {hasRawUsage ? (
+              <button
+                type="button"
+                onClick={() => void copyRawUsage()}
+                className={cn(
+                  'rounded-md px-1.5 py-0.5 text-[11px] font-medium text-foreground-muted',
+                  'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                )}
+              >
+                {t('cache.copyRaw')}
+              </button>
+            ) : null}
+          </div>
+        )}
         <PopoverClose asChild>
           <button
             type="button"

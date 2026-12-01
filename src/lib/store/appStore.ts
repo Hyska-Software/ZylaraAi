@@ -144,6 +144,7 @@ const DEFAULT_SETTINGS: Settings = {
   showTokenUsage: true,
   reduceMotion: false,
   thinkingCollapsedByDefault: false,
+  compactContextManager: false,
   fontScale: BASE_FONT_SCALE,
   terminalFontFamily: '',
   terminalFontSize: 12,

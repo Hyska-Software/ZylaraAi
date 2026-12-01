@@ -2517,6 +2517,11 @@ export interface Settings {
    * compact scrollable action list. Absent means false (compact is the default).
    */
   detailedAgentStepsEnabled?: boolean;
+  /**
+   * Opt-in: the context manager popover (usage, composition, prompt cache)
+   * shows only the essential lines. Session cost is unaffected.
+   */
+  compactContextManager?: boolean;
   fontScale: number;
   /** Custom font stack for the code terminal; empty = the bundled JetBrains Mono stack. */
   terminalFontFamily?: string;

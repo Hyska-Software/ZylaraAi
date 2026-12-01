@@ -13,6 +13,7 @@ vi.mock('@/lib/utils', async (importOriginal) => {
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 // Imported after the mocks above.
+import { useAppStore } from '@/lib/store';
 import { useCacheStore } from '@/lib/store/cacheStore';
 import { CACHE_DIAGNOSTICS_EVENT } from './cacheDiagnosticsRequest';
 import { CacheHitChip } from './CacheHitChip';
@@ -89,9 +90,17 @@ function descriptionOf(button: HTMLElement): string {
   return document.getElementById(id as string)?.textContent ?? '';
 }
 
+/** Opt-in compact mode of the context manager (Settings → Geral → Comportamento). */
+function setCompactContextManager(value: boolean): void {
+  useAppStore.setState((state) => ({
+    settings: { ...state.settings, compactContextManager: value },
+  }));
+}
+
 afterEach(() => {
   cleanup();
   useCacheStore.getState().reset();
+  setCompactContextManager(false);
 });
 
 describe('CacheHitChip — chip cache-first (composer do Chat)', () => {
@@ -155,6 +164,37 @@ describe('CacheHitChip — chip cache-first (composer do Chat)', () => {
     // Renderer atualiza no lugar, sem remontar o popover.
     fireEvent.click(trigger('Cache de prompt: 98% de acerto'));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('modo compacto: mantém o último request medido, o estado e o diagnóstico', async () => {
+    setCompactContextManager(true);
+    render(<CacheHitChip cache={cacheUi()} />);
+    const dialog = await openPopover();
+
+    expect(within(dialog).getByText('Cache de prompt')).toBeTruthy();
+    expect(within(dialog).getByText('98% de acerto')).toBeTruthy();
+    expect(within(dialog).getByText('Lido do cache')).toBeTruthy();
+    expect(within(dialog).getByText('240K')).toBeTruthy();
+    expect(within(dialog).getByText('Gravado no cache')).toBeTruthy();
+    expect(within(dialog).getByText('Sem cache')).toBeTruthy();
+    expect(within(dialog).getByText('Estável')).toBeTruthy();
+    // A barra do último request continua (é o indicador visual do acerto).
+    expect(
+      within(dialog).getByRole('progressbar', { name: 'Acerto do cache de prompt' }),
+    ).toBeTruthy();
+
+    for (const hidden of [
+      'Acumulado da sessão',
+      'Acerto estável',
+      'Teto deste request',
+      'Última amostra',
+      'TTL',
+      '12 amostras',
+    ]) {
+      expect(within(dialog).queryByText(hidden)).toBeNull();
+    }
+    expect(within(dialog).queryByRole('button', { name: 'Copiar usage bruto' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Ver diagnóstico completo' })).toBeTruthy();
   });
 
   it('aquecendo: mostra o 0% real e explica que o acerto vem no próximo passo', async () => {

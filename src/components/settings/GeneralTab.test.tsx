@@ -42,6 +42,7 @@ function settings(overrides: Partial<Settings> = {}): Settings {
     reduceMotion: false,
     thinkingCollapsedByDefault: false,
     detailedAgentStepsEnabled: false,
+    compactContextManager: false,
     fontScale: 1,
     includeAttachments: true,
     autoTitle: true,
@@ -163,6 +164,51 @@ describe('GeneralTab — passos detalhados do agente', () => {
     await waitFor(() => {
       expect(mocks.saveSettings).toHaveBeenCalledWith(
         expect.objectContaining({ detailedAgentStepsEnabled: false }),
+      );
+    });
+  });
+});
+
+describe('GeneralTab — gerenciador de contexto compacto', () => {
+  function compactSwitch(): HTMLButtonElement {
+    return screen.getByRole('switch', {
+      name: 'Gerenciador de contexto compacto',
+    }) as HTMLButtonElement;
+  }
+
+  it('vem desligado e explica que só o painel muda (custo igual)', () => {
+    render(<GeneralTab />);
+
+    expect(screen.getByText('Gerenciador de contexto compacto')).toBeTruthy();
+    expect(screen.getByText(/Mostra apenas as informações essenciais no painel de contexto/)).toBeTruthy();
+    expect(screen.getByText(/O custo da sessão não muda/)).toBeTruthy();
+    expect(compactSwitch().getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('salva compactContextManager quando ligado', async () => {
+    render(<GeneralTab />);
+
+    fireEvent.click(compactSwitch());
+
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ compactContextManager: true }),
+      );
+    });
+    expect(useAppStore.getState().settings.compactContextManager).toBe(true);
+  });
+
+  it('com o setting ativo aparece marcado e clicar salva false', async () => {
+    useAppStore.setState({ settings: settings({ compactContextManager: true }) });
+
+    render(<GeneralTab />);
+    expect(compactSwitch().getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(compactSwitch());
+
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ compactContextManager: false }),
       );
     });
   });

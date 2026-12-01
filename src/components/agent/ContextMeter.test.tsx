@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useAppStore } from '@/lib/store';
 import type { SessionCostView } from '@/lib/sessionCost';
 import type { CacheSample, CacheStats, ContextStats } from '@/lib/types';
 import type { CacheConversationUi } from '@/lib/store/cacheStore';
@@ -108,7 +109,17 @@ function legendItems(dialog: HTMLElement): HTMLElement[] {
   return Array.from(list.querySelectorAll('li'));
 }
 
-afterEach(cleanup);
+/** Opt-in compact mode of the context manager (Settings → Geral → Comportamento). */
+function setCompactContextManager(value: boolean): void {
+  useAppStore.setState((state) => ({
+    settings: { ...state.settings, compactContextManager: value },
+  }));
+}
+
+afterEach(() => {
+  cleanup();
+  setCompactContextManager(false);
+});
 
 describe('ContextMeter — chip compacto', () => {
   it('mostra anel de progresso + percentual e expõe aria-label descritivo', () => {
@@ -600,6 +611,83 @@ describe('ContextMeter — custo da sessão', () => {
 
     expect(within(dialog).queryByText('Custo da sessão')).toBeNull();
     expect(trigger().getAttribute('aria-describedby')).toBeNull();
+  });
+});
+
+describe('ContextMeter — modo compacto do gerenciador', () => {
+  it('por padrão mantém a legenda em linhas e o limite de saída', async () => {
+    render(<ContextMeter stats={makeStats()} cache={makeCache()} cost={makeCost()} />);
+    const dialog = await openPopover();
+
+    expect(legendItems(dialog)).toHaveLength(3);
+    expect(within(dialog).getByText('Limite de saída: ~32K')).toBeTruthy();
+    expect(within(dialog).getByText('Acumulado da sessão')).toBeTruthy();
+  });
+
+  it('compacto: legenda vira uma linha e o limite de saída some', async () => {
+    setCompactContextManager(true);
+    render(<ContextMeter stats={makeStats()} cache={makeCache()} cost={makeCost()} />);
+    const dialog = await openPopover();
+
+    // As três partes continuam textuais (nunca só cor) e com o mesmo valor.
+    const items = legendItems(dialog);
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Prompt de sistema~100K',
+      '·Definições de ferramentas~41K',
+      '·Mensagens~300K',
+    ]);
+    const list = within(dialog).getByRole('list', { name: 'Composição do contexto' });
+    expect(list.className).toContain('flex-wrap');
+
+    expect(within(dialog).queryByText('Limite de saída: ~32K')).toBeNull();
+    expect(within(dialog).getByText('44% do contexto usado')).toBeTruthy();
+  });
+
+  it('compacto: o custo da sessão continua idêntico', async () => {
+    setCompactContextManager(true);
+    render(<ContextMeter stats={makeStats()} cost={makeCost()} />);
+    const dialog = await openPopover();
+
+    expect(within(dialog).getByText('Custo da sessão')).toBeTruthy();
+    expect(within(dialog).getByText('$0.02')).toBeTruthy();
+    const rows = Array.from(
+      within(dialog).getByRole('list', { name: 'Detalhamento do custo' }).querySelectorAll('li'),
+    );
+    expect(rows.map((row) => row.firstElementChild?.textContent)).toEqual([
+      'Entrada',
+      'Saída',
+      'Cache hit',
+      'Gravação no cache',
+    ]);
+    expect(within(dialog).getByText('Subagentes incluídos: 2')).toBeTruthy();
+  });
+
+  it('compacto: o cache mostra só o último request medido e o estado', async () => {
+    setCompactContextManager(true);
+    render(<ContextMeter stats={makeStats()} cache={makeCache()} />);
+    const dialog = await openPopover();
+
+    expect(within(dialog).getByText('Cache de prompt')).toBeTruthy();
+    expect(within(dialog).getByText('98% de acerto')).toBeTruthy();
+    expect(within(dialog).getByText('Lido do cache')).toBeTruthy();
+    expect(within(dialog).getByText('Gravado no cache')).toBeTruthy();
+    expect(within(dialog).getByText('Sem cache')).toBeTruthy();
+    expect(within(dialog).getByText('Estável')).toBeTruthy();
+
+    for (const hidden of [
+      'Acumulado da sessão',
+      '97% em 12 passos',
+      'Teto deste request',
+      'Última amostra',
+      'Última quebra',
+      'TTL',
+      'Economia estimada',
+      '12 amostras',
+    ]) {
+      expect(within(dialog).queryByText(hidden)).toBeNull();
+    }
+    // O atalho para o diagnóstico completo continua disponível.
+    expect(within(dialog).getByRole('button', { name: 'Ver diagnóstico completo' })).toBeTruthy();
   });
 });
 

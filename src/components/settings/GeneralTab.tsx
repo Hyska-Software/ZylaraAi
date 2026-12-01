@@ -148,6 +148,17 @@ export function GeneralTab() {
           />
         </SettingRow>
 
+        <SettingRow
+          label={t('general.compactContextManager.label')}
+          description={t('general.compactContextManager.description')}
+        >
+          <Switch
+            checked={settings.compactContextManager === true}
+            onCheckedChange={(checked) => void saveSettings({ compactContextManager: checked })}
+            aria-label={t('general.compactContextManager.aria')}
+          />
+        </SettingRow>
+
       </SettingsSection>
 
       <SettingsSection

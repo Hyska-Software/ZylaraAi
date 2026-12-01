@@ -642,7 +642,10 @@ cache-first no composer). A verdade é o `usage` reportado pelo provedor:
   concluídos), na mesma cadência do `cache_stats`/`context_stats`, em vez de só no
   fecho — e o valor derivado é relido no máximo a cada 10 s enquanto o turno roda
   (`CodeContextMeterChip`). `Settings.cache` controla o indicador, o TTL
-  Anthropic e a retenção OpenAI.
+  Anthropic e a retenção OpenAI. `Settings.compactContextManager` (Geral →
+  Comportamento) reduz o popover ao essencial: a composição vira uma linha, o
+  limite de saída some e o cache mantém só lido/gravado/novo + estado + o atalho
+  para o diagnóstico completo; o bloco de custo da sessão nunca muda.
 
 Plano/evidência: `docs/goals/prompt-cache/{PLAN,GOAL,EVIDENCE}.md`; pesquisa por
 provedor/OpenCode/DSH: `docs/research/prompt-caching.md`.
