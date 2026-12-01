@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-01T00:25:30.284Z",
+ "generatedAt": "2026-12-01T02:41:49.073Z",
  "sources": {
   "docs": [
    "https://opencode.ai/v2/docs/console/go/",
@@ -9767,52 +9767,6 @@
      "status": "stable"
     },
     {
-     "id": "claude-sonnet-4-5",
-     "name": "Claude Sonnet 4.5",
-     "family": "claude",
-     "protocols": [
-      "anthropic"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "toggle"
-      },
-      {
-       "type": "budget_tokens",
-       "min": 1024
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "pdf"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 200000,
-     "maxOutput": 64000,
-     "cost": {
-      "input": 3,
-      "output": 15,
-      "cache_read": 0.3,
-      "cache_write": 3.75
-     },
-     "releaseDate": "2025-09-29",
-     "knowledge": "2025-01-31",
-     "openWeights": false,
-     "description": "Balanced Claude model for coding, analysis, agent workflows, and cost control",
-     "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "claude-sonnet-4-6",
      "name": "Claude Sonnet 4.6",
      "family": "claude",
@@ -11198,90 +11152,72 @@
      "status": "stable"
     },
     {
-     "id": "glm-5-2",
-     "name": "GLM-5.2",
-     "family": "glm",
+     "id": "voxtral-small-2507",
+     "name": "Voxtral Small",
+     "family": "default",
      "protocols": [
       "openai-chat"
      ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": false,
+     "reasoning": false,
+     "reasoningOptions": [],
+     "attachment": true,
      "modalities": {
       "input": [
-       "text"
+       "text",
+       "audio",
+       "pdf"
       ],
       "output": [
        "text"
       ]
      },
-     "contextWindow": 1048576,
-     "maxOutput": 131072,
+     "contextWindow": 32768,
+     "maxOutput": 32000,
      "cost": {
-      "input": 1.4,
-      "output": 4.4,
-      "cache_read": 0.14
+      "input": 0.1,
+      "output": 0.3
      },
-     "releaseDate": "2026-06-13",
+     "releaseDate": "2025-07-15",
      "knowledge": null,
      "openWeights": true,
-     "description": "Open flagship GLM for long-horizon coding agents and million-token context work",
+     "description": "Instruct model with native audio input for speech understanding and tool use",
      "tags": [
-      "open-weights",
-      "reasoning"
+      "vision"
      ],
      "status": "stable"
     },
     {
-     "id": "zai-glm-5-2",
-     "name": "GLM-5.2",
-     "family": "glm",
+     "id": "voxtral-small-latest",
+     "name": "Voxtral Small (latest)",
+     "family": "default",
      "protocols": [
       "openai-chat"
      ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": false,
+     "reasoning": false,
+     "reasoningOptions": [],
+     "attachment": true,
      "modalities": {
       "input": [
-       "text"
+       "text",
+       "audio",
+       "pdf"
       ],
       "output": [
        "text"
       ]
      },
-     "contextWindow": 1048576,
-     "maxOutput": 131072,
+     "contextWindow": 32768,
+     "maxOutput": 32000,
      "cost": {
-      "input": 1.4,
-      "output": 4.4,
-      "cache_read": 0.14
+      "input": 0.1,
+      "output": 0.3
      },
-     "releaseDate": "2026-06-13",
+     "releaseDate": "2025-07-15",
      "knowledge": null,
      "openWeights": true,
-     "description": "Open flagship GLM for long-horizon coding agents and million-token context work",
+     "description": "Instruct model with native audio input for speech understanding and tool use",
      "tags": [
-      "open-weights",
-      "reasoning"
+      "vision"
      ],
      "status": "stable"
     },
@@ -15945,51 +15881,6 @@
      "status": "stable"
     },
     {
-     "id": "qwen/qwen3.6-27b",
-     "name": "Qwen3.6 27B",
-     "family": "qwen",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "default"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 131072,
-     "maxOutput": 16384,
-     "cost": {
-      "input": 0.6,
-      "output": 3,
-      "cache_read": 0.3
-     },
-     "releaseDate": "2026-04-22",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
-     "tags": [
-      "open-weights",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "qwen/qwen3.8-27b",
      "name": "Qwen3.8 27B",
      "family": "qwen",
@@ -18100,53 +17991,6 @@
    "defaultModelId": "moonshotai/kimi-k3.1-pro",
    "models": [
     {
-     "id": "deepseek-ai/deepseek-v4.1-flash",
-     "name": "DeepSeek V4.1 Flash",
-     "family": "deepseek",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "low",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1000000,
-     "maxOutput": 384000,
-     "cost": {
-      "input": 0,
-      "output": 0
-     },
-     "releaseDate": "2026-09-10",
-     "knowledge": "2025-05",
-     "openWeights": true,
-     "description": "DeepSeek V4.1 Flash model for reasoning and agentic coding",
-     "tags": [
-      "open-weights",
-      "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "nvidia/active-speaker-detection",
      "name": "Active Speaker Detection",
      "family": "default",
@@ -18174,6 +18018,39 @@
      "knowledge": null,
      "openWeights": true,
      "description": "Detects and tracks which person is speaking across video frames",
+     "tags": [
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "nvidia/bevformer",
+     "name": "bevformer",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": false,
+     "reasoningOptions": [],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 128000,
+     "maxOutput": 8192,
+     "cost": {
+      "input": 0,
+      "output": 0
+     },
+     "releaseDate": "2025-03-18",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Multi-frame bird's-eye-view 3D perception transformer for autonomous driving",
      "tags": [
       "vision"
      ],
@@ -18215,90 +18092,69 @@
      "status": "stable"
     },
     {
-     "id": "google/diffusiongemma-26b-a4b-it",
-     "name": "DiffusionGemma 26B A4B IT",
+     "id": "google/gemma-3-12b-it",
+     "name": "Gemma 3 12B IT",
      "family": "default",
      "protocols": [
       "openai-chat"
      ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "minimal",
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max"
-       ]
-      }
-     ],
+     "reasoning": false,
+     "reasoningOptions": [],
      "attachment": true,
      "modalities": {
       "input": [
        "text",
-       "image",
-       "video"
+       "image"
       ],
       "output": [
        "text"
       ]
      },
-     "contextWindow": 250000,
-     "maxOutput": 32768,
-     "cost": {
-      "input": 0,
-      "output": 0
-     },
-     "releaseDate": "2026-06-09",
-     "knowledge": "2025-01",
-     "openWeights": true,
-     "description": "Gemma 4 based discrete text diffusion model for fast chat, reasoning, and tool use",
-     "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "google/gemma-4-31b-it",
-     "name": "Gemma-4-31B-IT",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "toggle"
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "video"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 256000,
+     "contextWindow": 131072,
      "maxOutput": 16384,
      "cost": {
       "input": 0,
       "output": 0
      },
-     "releaseDate": "2026-04-02",
-     "knowledge": "2025-01",
+     "releaseDate": "2025-03-12",
+     "knowledge": "2024-08",
      "openWeights": true,
-     "description": "Largest Gemma 4 instruction model for open, self-hosted chat and reasoning",
+     "description": "Open multimodal Gemma instruction model for multilingual text generation and image understanding",
      "tags": [
-      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "google/gemma-3-4b-it",
+     "name": "Gemma 3 4B IT",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": false,
+     "reasoningOptions": [],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 131072,
+     "maxOutput": 16384,
+     "cost": {
+      "input": 0,
+      "output": 0
+     },
+     "releaseDate": "2025-03-12",
+     "knowledge": "2024-08",
+     "openWeights": true,
+     "description": "Open multimodal Gemma instruction model for efficient text generation and image understanding",
+     "tags": [
       "vision"
      ],
      "status": "stable"
@@ -18332,6 +18188,106 @@
      "openWeights": true,
      "description": "Agentic coding model from Poolside in the XS size class for local deployment",
      "tags": [],
+     "status": "stable"
+    },
+    {
+     "id": "google/google-paligemma",
+     "name": "paligemma",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": false,
+     "reasoningOptions": [],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 128000,
+     "maxOutput": 8192,
+     "cost": {
+      "input": 0,
+      "output": 0
+     },
+     "releaseDate": "2024-05-14",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Vision-language model for answering questions about images and text",
+     "tags": [
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "nvidia/sparsedrive",
+     "name": "sparsedrive",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": false,
+     "reasoningOptions": [],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 128000,
+     "maxOutput": 8192,
+     "cost": {
+      "input": 0,
+      "output": 0
+     },
+     "releaseDate": "2025-03-18",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "End-to-end autonomous driving stack for perception, prediction, and planning",
+     "tags": [
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "nvidia/streampetr",
+     "name": "streampetr",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": false,
+     "reasoningOptions": [],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 128000,
+     "maxOutput": 8192,
+     "cost": {
+      "input": 0,
+      "output": 0
+     },
+     "releaseDate": "2025-11-13",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Temporal 3D object detection model for autonomous driving",
+     "tags": [
+      "vision"
+     ],
      "status": "stable"
     },
     {
@@ -18408,56 +18364,6 @@
      "tags": [
       "open-weights",
       "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "moonshotai/kimi-k2.6",
-     "name": "Kimi K2.6",
-     "family": "kimi",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "minimal",
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "video"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 262144,
-     "maxOutput": 262144,
-     "cost": {
-      "input": 0,
-      "output": 0
-     },
-     "releaseDate": "2026-04-20",
-     "knowledge": "2025-01",
-     "openWeights": true,
-     "description": "Multimodal Kimi workhorse for agent loops, coding tasks, and visual context",
-     "tags": [
-      "open-weights",
       "reasoning",
       "vision"
      ],
@@ -18594,53 +18500,6 @@
      "knowledge": null,
      "openWeights": true,
      "description": "Mistral's 1T-parameter multimodal MoE for reasoning, coding, and agentic work",
-     "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "meta/muse-glimmer-30b",
-     "name": "Muse Glimmer 30B",
-     "family": "muse",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "minimal",
-        "low",
-        "medium",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 131072,
-     "maxOutput": 131072,
-     "cost": {
-      "input": 0,
-      "output": 0
-     },
-     "releaseDate": "2026-08-10",
-     "knowledge": "2026-01-04",
-     "openWeights": true,
-     "description": "Muse Glimmer is a 30-billion-parameter open-weight multimodal model from Meta Superintelligence Labs, distilled from Muse Spark for always-on local agents, tool use, coding, and image understanding.",
      "tags": [
       "reasoning",
       "vision"
@@ -18857,40 +18716,6 @@
      "status": "stable"
     },
     {
-     "id": "nvidia/nemotron-voicechat",
-     "name": "nemotron-voicechat",
-     "family": "nemotron",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": false,
-     "reasoningOptions": [],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "audio"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 128000,
-     "maxOutput": 8192,
-     "cost": {
-      "input": 0,
-      "output": 0
-     },
-     "releaseDate": "2026-03-16",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Nemotron multimodal model for visual reasoning and agentic AI workflows",
-     "tags": [
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "stepfun-ai/step-5-preview",
      "name": "Step 5 Preview",
      "family": "step",
@@ -19002,6 +18827,53 @@
       "fast",
       "reasoning",
       "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "deepseek-ai/DeepSeek-V4-Pro-0813",
+     "name": "DeepSeek V4 Pro 0813",
+     "family": "deepseek",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "toggle"
+      },
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": false,
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 384000,
+     "cost": {
+      "input": 1.3,
+      "output": 2.6,
+      "cache_read": 0.1
+     },
+     "releaseDate": "2026-08-13",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "DeepSeek V4 Pro snapshot with million-token context and support for thinking and non-thinking modes",
+     "tags": [
+      "open-weights",
+      "reasoning"
      ],
      "status": "stable"
     },
@@ -19506,48 +19378,6 @@
       "vision"
      ],
      "status": "stable"
-    },
-    {
-     "id": "tencent/Hy4-preview",
-     "name": "Hy4 preview",
-     "family": "hy",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "high"
-       ]
-      }
-     ],
-     "attachment": false,
-     "modalities": {
-      "input": [
-       "text"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 65536,
-     "cost": {
-      "input": 0.834,
-      "output": 2.501,
-      "cache_read": 0.042
-     },
-     "releaseDate": "2026-08-28",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "A next-generation productivity model with significantly enhanced Agent and complex task execution capabilities.",
-     "tags": [
-      "reasoning"
-     ],
-     "status": "beta"
     },
     {
      "id": "moonshotai/Kimi-K3.1-Pro",
@@ -22888,9 +22718,9 @@
      "contextWindow": 1000000,
      "maxOutput": 65536,
      "cost": {
-      "input": 2.5,
-      "output": 12.5,
-      "cache_read": 0.125
+      "input": 5,
+      "output": 25,
+      "cache_read": 0.25
      },
      "releaseDate": "2026-11-10",
      "knowledge": "2026-03",
