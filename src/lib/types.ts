@@ -460,6 +460,8 @@ export interface Workspace {
   pinned?: boolean;
   /** Posição manual dentro da seção da sidebar (0 = ordem por recência). */
   sortOrder?: number;
+  /** Bounded `data:image/...` URL shown before the name; null uses the folder icon. */
+  icon?: string | null;
   trusted?: boolean;
   git?: GitInfo | null;
 }

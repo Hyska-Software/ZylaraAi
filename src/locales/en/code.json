@@ -504,6 +504,8 @@
       "trustError": "Could not update the folder trust",
       "cancelError": "Could not cancel opening the folder",
       "renameError": "Could not rename the workspace",
+      "updateError": "Could not save the project name or icon",
+      "iconError": "Could not load the selected icon",
       "removeError": "Could not remove the workspace",
       "refreshError": "Could not update the workspace"
     }
@@ -566,6 +568,7 @@
       "openExplorer": "Open in Explorer",
       "copyPath": "Copy path",
       "rename": "Rename",
+      "edit": "Edit project",
       "remove": "Remove from Zylara",
       "expand": "Expand sessions of {{name}}",
       "collapse": "Collapse sessions of {{name}}",
@@ -582,6 +585,14 @@
       "title": "Rename workspace",
       "description": "The new name only applies inside Zylara; the folder on disk keeps the same path.",
       "nameAria": "Workspace name"
+    },
+    "editWorkspace": {
+      "title": "Edit project",
+      "description": "Change the name and the icon shown in the sidebar. The folder on disk keeps its path.",
+      "nameAria": "Project name",
+      "chooseIcon": "Choose image",
+      "removeIcon": "Remove icon",
+      "previewAria": "Current project icon"
     },
     "removeWorkspace": {
       "title": "Remove workspace from Zylara?",

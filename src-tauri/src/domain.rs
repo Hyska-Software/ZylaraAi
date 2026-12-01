@@ -2215,6 +2215,9 @@ pub struct Workspace {
     /// Manual position inside the sidebar (0 = recency order).
     #[serde(default)]
     pub sort_order: i64,
+    /// Bounded `data:image/...` URL shown before the name in the sidebar.
+    #[serde(default)]
+    pub icon: Option<String>,
     /// Aprovado pelo usuário na primeira abertura ("Confiar nesta pasta").
     #[serde(default)]
     pub trusted: bool,

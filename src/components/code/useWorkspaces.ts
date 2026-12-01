@@ -283,6 +283,22 @@ export async function renameWorkspace(workspace: Workspace, name: string): Promi
   }
 }
 
+/** Edits the workspace name and sidebar icon together, then reloads the list. */
+export async function editWorkspace(
+  workspace: Workspace,
+  name: string,
+  iconUrl: string | null,
+): Promise<void> {
+  const trimmed = name.trim();
+  if (!trimmed) return;
+  try {
+    await api.updateWorkspace(workspace.id, trimmed, iconUrl);
+    await load(true);
+  } catch (error) {
+    toast.error(t('code:workspaces.toast.updateError'), { description: describeError(error) });
+  }
+}
+
 /**
  * Remove o workspace do Zylara sem apagar a pasta. As sessões continuam no
  * histórico (o backend decide se ficam sem workspace); as abas são limpas.
@@ -334,6 +350,7 @@ export interface UseWorkspacesResult {
   startSession: (workspaceId: string | null) => Promise<string | null>;
   trust: (workspace: Workspace, trusted: boolean) => Promise<void>;
   rename: (workspace: Workspace, name: string) => Promise<void>;
+  edit: (workspace: Workspace, name: string, iconUrl: string | null) => Promise<void>;
   reorder: (ids: string[]) => Promise<void>;
   remove: (workspace: Workspace) => Promise<void>;
   refreshContext: (id: string) => Promise<WorkspaceContext | null>;
@@ -358,6 +375,11 @@ export function useWorkspaces(): UseWorkspacesResult {
     (workspace: Workspace, name: string) => renameWorkspace(workspace, name),
     [],
   );
+  const edit = useCallback(
+    (workspace: Workspace, name: string, iconUrl: string | null) =>
+      editWorkspace(workspace, name, iconUrl),
+    [],
+  );
   const remove = useCallback((workspace: Workspace) => removeWorkspace(workspace), []);
   const reorder = useCallback((ids: string[]) => reorderWorkspaces(ids), []);
   const refreshContext = useCallback(
@@ -378,6 +400,7 @@ export function useWorkspaces(): UseWorkspacesResult {
     startSession: startSessionInWorkspace,
     trust,
     rename,
+    edit,
     reorder,
     remove,
     refreshContext,

@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   setPermissionMode: vi.fn(),
   removeWorkspace: vi.fn(),
   renameWorkspace: vi.fn(),
+  pickWorkspaceIcon: vi.fn(),
+  updateWorkspace: vi.fn(),
   getWorkspace: vi.fn(),
   setConversationWorkspace: vi.fn(),
   openWorkspaceInExplorer: vi.fn(),
@@ -931,20 +933,49 @@ describe('CodeSidebar — menu do workspace', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('C:/dev/zylara'));
   });
 
-  it('renomeia o workspace pelo diálogo', async () => {
-    mocks.renameWorkspace.mockResolvedValue(workspace({ name: 'core' }));
+  it('edits the project name and icon from the context menu dialog', async () => {
+    const icon = 'data:image/png;base64,iVBORw0KGgo=';
+    mocks.pickWorkspaceIcon.mockResolvedValue(icon);
+    mocks.updateWorkspace.mockResolvedValue(workspace({ name: 'core', icon }));
     await renderWithWorkspace();
 
     openMenu(screen.getByRole('button', { name: 'Opções do workspace zylara-core' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Renomear' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Editar projeto' }));
 
-    const dialog = await screen.findByRole('dialog', { name: 'Renomear workspace' });
-    const input = within(dialog).getByRole('textbox', { name: 'Nome do workspace' });
+    const dialog = await screen.findByRole('dialog', { name: 'Editar projeto' });
+    const input = within(dialog).getByRole('textbox', { name: 'Nome do projeto' });
     fireEvent.change(input, { target: { value: 'core' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Escolher imagem' }));
+    await waitFor(() => expect(mocks.pickWorkspaceIcon).toHaveBeenCalledTimes(1));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(mocks.updateWorkspace).toHaveBeenCalledWith('ws-1', 'core', icon));
+  });
+
+  it('renders the stored project icon before the workspace name', async () => {
+    const icon = 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=';
+    mocks.listWorkspaces.mockResolvedValue([workspace({ icon })]);
+    renderSidebar();
+
+    const row = await screen.findByRole('button', { name: 'zylara-core' });
+    expect(row.querySelector('img')?.getAttribute('src')).toBe(icon);
+  });
+
+  it('removes the project icon and saves the name', async () => {
+    const icon = 'data:image/png;base64,iVBORw0KGgo=';
+    mocks.listWorkspaces.mockResolvedValue([workspace({ icon })]);
+    mocks.updateWorkspace.mockResolvedValue(workspace({ icon: null }));
+    renderSidebar();
+    await screen.findByRole('button', { name: 'zylara-core' });
+
+    openMenu(screen.getByRole('button', { name: 'Opções do workspace zylara-core' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Editar projeto' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Editar projeto' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remover ícone' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() =>
-      expect(mocks.renameWorkspace).toHaveBeenCalledWith('ws-1', 'core'),
+      expect(mocks.updateWorkspace).toHaveBeenCalledWith('ws-1', 'zylara-core', null),
     );
   });
 

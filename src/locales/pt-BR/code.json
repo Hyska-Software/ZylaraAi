@@ -504,6 +504,8 @@
       "trustError": "Não foi possível atualizar a confiança da pasta",
       "cancelError": "Não foi possível cancelar a abertura da pasta",
       "renameError": "Não foi possível renomear o workspace",
+      "updateError": "Não foi possível salvar o nome ou o ícone do projeto",
+      "iconError": "Não foi possível carregar o ícone escolhido",
       "removeError": "Não foi possível remover o workspace",
       "refreshError": "Não foi possível atualizar o workspace"
     }
@@ -566,6 +568,7 @@
       "openExplorer": "Abrir no Explorer",
       "copyPath": "Copiar caminho",
       "rename": "Renomear",
+      "edit": "Editar projeto",
       "remove": "Remover do Zylara",
       "expand": "Expandir sessões de {{name}}",
       "collapse": "Recolher sessões de {{name}}",
@@ -582,6 +585,14 @@
       "title": "Renomear workspace",
       "description": "O novo nome vale só no Zylara; a pasta no disco continua com o mesmo caminho.",
       "nameAria": "Nome do workspace"
+    },
+    "editWorkspace": {
+      "title": "Editar projeto",
+      "description": "Altere o nome e o ícone exibidos na sidebar. A pasta no disco mantém o caminho.",
+      "nameAria": "Nome do projeto",
+      "chooseIcon": "Escolher imagem",
+      "removeIcon": "Remover ícone",
+      "previewAria": "Ícone atual do projeto"
     },
     "removeWorkspace": {
       "title": "Remover workspace do Zylara?",

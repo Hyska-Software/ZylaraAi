@@ -3,6 +3,7 @@
 //! - `safe_path`: confinamento de paths ao workspace (anti `..`, symlink, UNC, device).
 //! - `exec`: runner de processos com timeout, cancelamento, env saneado e kill de árvore.
 //! - `project`: detecção do perfil do projeto (comandos de test/lint/build).
+//! - `icon`: detecção e normalização do ícone exibido na sidebar.
 //! - `git`: operações de git via CLI do usuário (status/diff/log/stage/commit/branches).
 //! - `journal`: object store por hash, captura de arquivos por turno e diff unificado.
 //! - `docker`: saúde do daemon Docker (classificação do erro de transporte e
@@ -17,6 +18,7 @@ pub mod docker;
 pub mod editor;
 pub mod exec;
 pub mod git;
+pub mod icon;
 pub mod journal;
 pub mod mutations;
 pub mod project;

@@ -504,6 +504,8 @@
       "trustError": "No se pudo actualizar la confianza de la carpeta",
       "cancelError": "No se pudo cancelar la apertura de la carpeta",
       "renameError": "No se pudo renombrar el espacio de trabajo",
+      "updateError": "No se pudo guardar el nombre o el icono del proyecto",
+      "iconError": "No se pudo cargar el icono elegido",
       "removeError": "No se pudo eliminar el espacio de trabajo",
       "refreshError": "No se pudo actualizar el espacio de trabajo"
     }
@@ -566,6 +568,7 @@
       "openExplorer": "Abrir en Explorer",
       "copyPath": "Copiar ruta",
       "rename": "Renombrar",
+      "edit": "Editar proyecto",
       "remove": "Quitar de Zylara",
       "expand": "Expandir sesiones de {{name}}",
       "collapse": "Contraer sesiones de {{name}}",
@@ -582,6 +585,14 @@
       "title": "Renombrar espacio de trabajo",
       "description": "El nuevo nombre solo se aplica en Zylara; la carpeta en el disco conserva la misma ruta.",
       "nameAria": "Nombre del espacio de trabajo"
+    },
+    "editWorkspace": {
+      "title": "Editar proyecto",
+      "description": "Cambia el nombre y el icono mostrados en la barra lateral. La carpeta en disco conserva su ruta.",
+      "nameAria": "Nombre del proyecto",
+      "chooseIcon": "Elegir imagen",
+      "removeIcon": "Quitar icono",
+      "previewAria": "Icono actual del proyecto"
     },
     "removeWorkspace": {
       "title": "¿Quitar el espacio de trabajo de Zylara?",

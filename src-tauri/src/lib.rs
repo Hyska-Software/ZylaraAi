@@ -434,11 +434,13 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::artifacts::delete_artifact,
             /* -------- harness de código: workspace -------- */
             commands::workspace::pick_workspace_folder,
+            commands::workspace::pick_workspace_icon,
             commands::workspace::add_workspace,
             commands::workspace::list_workspaces,
             commands::workspace::reorder_workspaces,
             commands::workspace::get_workspace_context,
             commands::workspace::rename_workspace,
+            commands::workspace::update_workspace,
             commands::workspace::remove_workspace,
             commands::workspace::set_workspace_trusted,
             commands::workspace::set_conversation_workspace,

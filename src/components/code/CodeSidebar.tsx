@@ -12,6 +12,7 @@ import {
   FolderOpen,
   FolderPlus,
   GitBranch,
+  Image as ImageIcon,
   MessageSquare,
   Pencil,
   Pin,
@@ -346,15 +347,27 @@ function SessionRow({
   );
 }
 
-function workspaceIcon(workspace: Workspace) {
-  return workspace.git ? FolderGit2 : Folder;
+/** Renders the stored project icon, falling back to the folder/git glyph. */
+function WorkspaceIcon({ workspace }: { workspace: Workspace }) {
+  const Fallback = workspace.git ? FolderGit2 : Folder;
+  if (workspace.icon?.startsWith('data:image/')) {
+    return (
+      <img
+        src={workspace.icon}
+        alt=""
+        aria-hidden
+        className="size-3.5 shrink-0 rounded-[3px] object-contain"
+      />
+    );
+  }
+  return <Fallback aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />;
 }
 
 interface WorkspaceMenuProps {
   workspace: Workspace;
   onNewSession: () => void;
   onOpenTerminal: () => void;
-  onRename: () => void;
+  onEdit: () => void;
   onOpenExplorer: () => void;
   onCopyPath: () => void;
   onRefresh: () => void;
@@ -366,7 +379,7 @@ function WorkspaceMenu({
   workspace,
   onNewSession,
   onOpenTerminal,
-  onRename,
+  onEdit,
   onOpenExplorer,
   onCopyPath,
   onRefresh,
@@ -409,8 +422,8 @@ function WorkspaceMenu({
         <DropdownMenuItem icon={<Copy className="size-4" />} onSelect={onCopyPath}>
           {t('code:sidebar.workspace.copyPath')}
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<Folder className="size-4" />} onSelect={onRename}>
-          {t('code:sidebar.workspace.rename')}
+        <DropdownMenuItem icon={<ImageIcon className="size-4" />} onSelect={onEdit}>
+          {t('code:sidebar.workspace.edit')}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="danger" icon={<Trash2 className="size-4" />} onSelect={onRemove}>
@@ -438,7 +451,7 @@ interface WorkspaceRowProps {
   onSelect: () => void;
   onNewSession: () => void;
   onOpenTerminal: () => void;
-  onRename: () => void;
+  onEdit: () => void;
   onOpenExplorer: () => void;
   onCopyPath: () => void;
   onRefresh: () => void;
@@ -466,7 +479,7 @@ function WorkspaceRow({
   onSelect,
   onNewSession,
   onOpenTerminal,
-  onRename,
+  onEdit,
   onOpenExplorer,
   onCopyPath,
   onRefresh,
@@ -479,7 +492,6 @@ function WorkspaceRow({
   onSessionDelete,
 }: WorkspaceRowProps) {
   const { t } = useTranslation('code');
-  const Icon = workspaceIcon(workspace);
   const branch = workspace.git?.branch;
   const canExpand = sessions.length > 0;
   const toggleRef = useRef<HTMLButtonElement | null>(null);
@@ -547,7 +559,7 @@ function WorkspaceRow({
               : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
           )}
         >
-          <Icon aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
+          <WorkspaceIcon workspace={workspace} />
           <span className="min-w-0 truncate font-medium">{workspace.name}</span>
           {branch ? (
             <span className="flex min-w-0 shrink items-center gap-0.5 text-[10.5px] text-foreground-subtle">
@@ -583,7 +595,7 @@ function WorkspaceRow({
           workspace={workspace}
           onNewSession={onNewSession}
           onOpenTerminal={onOpenTerminal}
-          onRename={onRename}
+          onEdit={onEdit}
           onOpenExplorer={onOpenExplorer}
           onCopyPath={onCopyPath}
           onRefresh={onRefresh}
@@ -660,41 +672,81 @@ function WorkspaceRow({
   );
 }
 
-interface RenameWorkspaceDialogProps {
+interface EditWorkspaceDialogProps {
   workspace: Workspace | null;
-  value: string;
+  name: string;
+  iconUrl: string | null;
   busy: boolean;
-  onChange: (value: string) => void;
+  onNameChange: (value: string) => void;
+  onPickIcon: () => void;
+  onRemoveIcon: () => void;
   onCancel: () => void;
   onConfirm: () => void;
 }
 
-function RenameWorkspaceDialog({
+function EditWorkspaceDialog({
   workspace,
-  value,
+  name,
+  iconUrl,
   busy,
-  onChange,
+  onNameChange,
+  onPickIcon,
+  onRemoveIcon,
   onCancel,
   onConfirm,
-}: RenameWorkspaceDialogProps) {
+}: EditWorkspaceDialogProps) {
   const { t } = useTranslation('code');
   if (!workspace) return null;
+  const hasIcon = Boolean(iconUrl?.startsWith('data:image/'));
   return (
     <Dialog open onOpenChange={(next) => (!next && !busy ? onCancel() : undefined)}>
       <DialogContent size="sm" className="gap-0">
         <DialogHeader>
-          <DialogTitle>{t('code:sidebar.renameWorkspace.title')}</DialogTitle>
+          <DialogTitle>{t('code:sidebar.editWorkspace.title')}</DialogTitle>
           <DialogDescription>
-            {t('code:sidebar.renameWorkspace.description')}
+            {t('code:sidebar.editWorkspace.description')}
           </DialogDescription>
         </DialogHeader>
-        <div className="px-6 pb-4">
+        <div className="flex flex-col gap-3 px-6 pb-4">
+          <div className="flex items-center gap-3">
+            <span
+              aria-label={t('code:sidebar.editWorkspace.previewAria')}
+              className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-hover"
+            >
+              {hasIcon ? (
+                <img src={iconUrl ?? undefined} alt="" aria-hidden className="size-6 rounded object-contain" />
+              ) : (
+                <Folder aria-hidden className="size-5 text-foreground-subtle" strokeWidth={1.75} />
+              )}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={busy}
+                onClick={onPickIcon}
+              >
+                <ImageIcon aria-hidden className="size-4" strokeWidth={1.75} />
+                {t('code:sidebar.editWorkspace.chooseIcon')}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={busy || !hasIcon}
+                onClick={onRemoveIcon}
+              >
+                {t('code:sidebar.editWorkspace.removeIcon')}
+              </Button>
+            </div>
+          </div>
           <Input
             autoFocus
-            aria-label={t('code:sidebar.renameWorkspace.nameAria')}
-            value={value}
+            aria-label={t('code:sidebar.editWorkspace.nameAria')}
+            value={name}
             disabled={busy}
-            onChange={(event) => onChange(event.target.value)}
+            onChange={(event) => onNameChange(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
                 event.preventDefault();
@@ -713,7 +765,7 @@ function RenameWorkspaceDialog({
           <Button
             variant="primary"
             size="sm"
-            disabled={busy || value.trim().length === 0}
+            disabled={busy || name.trim().length === 0}
             loading={busy}
             onClick={onConfirm}
           >
@@ -852,7 +904,7 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
     reload,
     openFolder,
     startSession,
-    rename,
+    edit,
     reorder,
     remove,
     refreshContext,
@@ -866,9 +918,10 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
   const [workspaceQuery, setWorkspaceQuery] = useState('');
   const [workspaceSearchOpen, setWorkspaceSearchOpen] = useState(false);
   const [workspaceFilter, setWorkspaceFilter] = useState<WorkspaceFilter>('all');
-  const [renameTarget, setRenameTarget] = useState<Workspace | null>(null);
-  const [renameValue, setRenameValue] = useState('');
-  const [renameBusy, setRenameBusy] = useState(false);
+  const [editTarget, setEditTarget] = useState<Workspace | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editIcon, setEditIcon] = useState<string | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<Workspace | null>(null);
   const [removeBusy, setRemoveBusy] = useState(false);
   const [renameSessionTarget, setRenameSessionTarget] = useState<Conversation | null>(null);
@@ -1121,19 +1174,34 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
     else toast.error(t('code:sidebar.toast.copyPathError'));
   };
 
-  const handleStartRename = (workspace: Workspace) => {
-    setRenameTarget(workspace);
-    setRenameValue(workspace.name);
+  const handleStartEdit = (workspace: Workspace) => {
+    setEditTarget(workspace);
+    setEditName(workspace.name);
+    setEditIcon(workspace.icon ?? null);
   };
 
-  const handleConfirmRename = async () => {
-    if (!renameTarget || renameBusy) return;
-    setRenameBusy(true);
+  const handlePickIcon = async () => {
+    setEditBusy(true);
     try {
-      await rename(renameTarget, renameValue);
-      setRenameTarget(null);
+      const picked = await api.pickWorkspaceIcon();
+      if (picked) setEditIcon(picked);
+    } catch (error) {
+      toast.error(t('code:workspaces.toast.iconError'), {
+        description: error instanceof Error ? error.message : String(error),
+      });
     } finally {
-      setRenameBusy(false);
+      setEditBusy(false);
+    }
+  };
+
+  const handleConfirmEdit = async () => {
+    if (!editTarget || editBusy) return;
+    setEditBusy(true);
+    try {
+      await edit(editTarget, editName, editIcon);
+      setEditTarget(null);
+    } finally {
+      setEditBusy(false);
     }
   };
 
@@ -1413,7 +1481,7 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
                         onSelect={() => handleSelectWorkspace(workspace)}
                         onNewSession={() => void handleNewSessionIn(workspace)}
                         onOpenTerminal={() => void handleOpenTerminalIn(workspace)}
-                        onRename={() => handleStartRename(workspace)}
+                        onEdit={() => handleStartEdit(workspace)}
                         onOpenExplorer={() => void handleOpenExplorer(workspace)}
                         onCopyPath={() => void handleCopyPath(workspace)}
                         onRefresh={() => void refreshContext(workspace.id)}
@@ -1537,13 +1605,16 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
         <Slot name="code.sidebar.footer" owner={{ layout: 'code' }} />
       </div>
 
-      <RenameWorkspaceDialog
-        workspace={renameTarget}
-        value={renameValue}
-        busy={renameBusy}
-        onChange={setRenameValue}
-        onCancel={() => !renameBusy && setRenameTarget(null)}
-        onConfirm={() => void handleConfirmRename()}
+      <EditWorkspaceDialog
+        workspace={editTarget}
+        name={editName}
+        iconUrl={editIcon}
+        busy={editBusy}
+        onNameChange={setEditName}
+        onPickIcon={() => void handlePickIcon()}
+        onRemoveIcon={() => setEditIcon(null)}
+        onCancel={() => !editBusy && setEditTarget(null)}
+        onConfirm={() => void handleConfirmEdit()}
       />
       <RemoveWorkspaceDialog
         workspace={removeTarget}

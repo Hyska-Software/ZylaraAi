@@ -574,6 +574,8 @@ export const api = {
   /* -------- workspace (harness de código) -------- */
   /** Abre o seletor nativo de pasta e devolve o caminho escolhido (null = cancelado). */
   pickWorkspaceFolder: () => invoke<string | null>('pick_workspace_folder'),
+  /** Opens the native icon picker and returns a normalized data URL (null = cancelled). */
+  pickWorkspaceIcon: () => invoke<string | null>('pick_workspace_icon'),
   /** Registra/abre uma pasta como workspace (cria a linha no DB). */
   addWorkspace: (path: string, trusted = false) =>
     invoke<Workspace>('add_workspace', { path, trusted }),
@@ -582,6 +584,9 @@ export const api = {
   getWorkspace: (id: string) => invoke<WorkspaceContext | null>('get_workspace_context', { id }),
   renameWorkspace: (id: string, name: string) =>
     invoke<Workspace>('rename_workspace', { id, name }),
+  /** Saves the editable workspace name and sidebar icon in one call. */
+  updateWorkspace: (id: string, name: string, iconUrl: string | null) =>
+    invoke<Workspace>('update_workspace', { id, name, iconUrl }),
   removeWorkspace: (id: string) => invoke<void>('remove_workspace', { id }),
   setWorkspaceTrusted: (id: string, trusted: boolean) =>
     invoke<Workspace>('set_workspace_trusted', { id, trusted }),

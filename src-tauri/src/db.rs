@@ -68,7 +68,7 @@ const AGENT_INBOX_ITEM_COLUMNS: &str = "i.id, i.recipient_agent_id, i.sender_age
      m.content, i.status, i.attempts, i.last_error, i.created_at, i.delivered_at";
 
 const WORKSPACE_COLUMNS: &str = "id, name, path, created_at, updated_at, last_opened_at, \
-     pinned, trusted, sort_order";
+     pinned, trusted, sort_order, icon";
 
 const MESSAGE_COLUMNS: &str = "id, conversation_id, role, content, reasoning, status, \
      tool_calls, citations, attachments, model_id, provider_id, usage, provider_state, created_at, \
@@ -540,7 +540,8 @@ CREATE TABLE IF NOT EXISTS workspaces (
   last_opened_at INTEGER,
   pinned         INTEGER NOT NULL DEFAULT 0,
   trusted        INTEGER NOT NULL DEFAULT 0,
-  sort_order     INTEGER NOT NULL DEFAULT 0
+  sort_order     INTEGER NOT NULL DEFAULT 0,
+  icon           TEXT
 );
 
 -- Trilha persistida do agente de código: um evento por passo/ferramenta, com
@@ -2360,6 +2361,7 @@ fn workspace_from_row(row: &Row<'_>) -> rusqlite::Result<Workspace> {
         pinned: row.get::<_, i64>(6)? != 0,
         trusted: row.get::<_, i64>(7)? != 0,
         sort_order: row.get(8)?,
+        icon: row.get(9)?,
         // `git` é detectado em memória pelo módulo `workspace`; não é coluna.
         git: None,
     })
@@ -2833,6 +2835,13 @@ fn migrate_workspaces_schema(conn: &Connection) -> Result<()> {
         "workspaces",
         "sort_order",
         "ALTER TABLE workspaces ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0",
+    )?;
+    // The icon is nullable: databases created before this field simply have no icon.
+    ensure_column(
+        conn,
+        "workspaces",
+        "icon",
+        "ALTER TABLE workspaces ADD COLUMN icon TEXT",
     )
 }
 
@@ -7010,7 +7019,7 @@ impl Db {
     }
 
     /// Atualiza os metadados editáveis do workspace (nome, caminho, fixado,
-    /// confiável e último acesso). Use [`Db::touch_workspace`] /
+    /// confiável, ícone e último acesso). Use [`Db::touch_workspace`] /
     /// [`Db::mark_workspace_opened`] para os carimbos de tempo.
     pub fn update_workspace(&self, workspace: &Workspace) -> anyhow::Result<()> {
         let name = workspace.name.trim();
@@ -7021,7 +7030,7 @@ impl Db {
         let conn = self.conn.lock();
         let changed = match conn.execute(
             "UPDATE workspaces SET name = ?2, path = ?3, pinned = ?4, trusted = ?5, \
-             last_opened_at = ?6, updated_at = ?7 WHERE id = ?1",
+             last_opened_at = ?6, updated_at = ?7, icon = ?8 WHERE id = ?1",
             params![
                 &workspace.id,
                 name,
@@ -7030,6 +7039,7 @@ impl Db {
                 if workspace.trusted { 1i64 } else { 0i64 },
                 workspace.last_opened_at,
                 now_ms(),
+                workspace.icon.as_deref(),
             ],
         ) {
             Ok(changed) => changed,
@@ -7042,6 +7052,19 @@ impl Db {
         };
         if changed == 0 {
             return Err(anyhow::anyhow!("workspace não encontrado: {}", workspace.id));
+        }
+        Ok(())
+    }
+
+    /// Stores (or clears) the bounded icon data URL for one workspace.
+    pub fn set_workspace_icon(&self, id: &str, icon: Option<&str>) -> anyhow::Result<()> {
+        let conn = self.conn.lock();
+        let changed = conn.execute(
+            "UPDATE workspaces SET icon = ?2, updated_at = ?3 WHERE id = ?1",
+            params![id, icon, now_ms()],
+        )?;
+        if changed == 0 {
+            return Err(anyhow::anyhow!("workspace not found: {id}"));
         }
         Ok(())
     }
@@ -11712,6 +11735,29 @@ mod tests {
         assert_eq!(reloaded.name, "Projeto renomeado");
         assert!(!reloaded.pinned);
         assert!(reloaded.trusted);
+
+        // Icon URLs round-trip through SQLite, survive metadata updates and can be cleared.
+        const TEST_ICON: &str = "data:image/png;base64,iVBORw0KGgo=";
+        db.set_workspace_icon(&workspace.id, Some(TEST_ICON))
+            .expect("set icon");
+        let with_icon = db
+            .get_workspace(&workspace.id)
+            .expect("get")
+            .expect("presente");
+        assert_eq!(with_icon.icon.as_deref(), Some(TEST_ICON));
+        db.update_workspace(&with_icon).expect("atualizar com ícone");
+        let kept_icon = db
+            .get_workspace(&workspace.id)
+            .expect("get")
+            .expect("presente");
+        assert_eq!(kept_icon.icon.as_deref(), Some(TEST_ICON));
+        db.set_workspace_icon(&workspace.id, None)
+            .expect("clear icon");
+        let cleared = db
+            .get_workspace(&workspace.id)
+            .expect("get")
+            .expect("presente");
+        assert_eq!(cleared.icon, None);
 
         // `mark_workspace_opened` ordena a sidebar pelo último acesso.
         let other = db

@@ -16,7 +16,7 @@ use crate::domain::{
     WorkspaceFileContent, WorkspaceFileEntry, WorkspaceFileWrite, WorkspaceGitStatus,
 };
 use crate::state::AppState;
-use crate::workspace::{access, editor, mutations, project, safe_path, safe_path::Access};
+use crate::workspace::{access, editor, icon, mutations, project, safe_path, safe_path::Access};
 use tokio_util::sync::CancellationToken;
 
 /// Limite de entradas devolvidas por `list_workspace_files` (a UI avisa quando
@@ -177,6 +177,13 @@ pub async fn add_workspace(
         .db
         .create_workspace(&name, &canonical_str)
         .map_err(map_err)?;
+    // Conventional project icons are picked up once, when the folder is added.
+    if let Some(icon_url) = icon::detect_icon(&canonical) {
+        state
+            .db
+            .set_workspace_icon(&workspace.id, Some(&icon_url))
+            .map_err(map_err)?;
+    }
     if trusted {
         state
             .db
@@ -247,6 +254,60 @@ pub async fn rename_workspace(
         .map_err(map_err)?
         .ok_or_else(|| crate::i18n::t_args("workspace.errors.notFound", &[("workspace_id", &id)]))?;
     Ok(updated)
+}
+
+/// Opens a native file picker and returns a normalized, bounded icon data URL.
+#[tauri::command]
+pub async fn pick_workspace_icon(app: AppHandle) -> Result<Option<String>, String> {
+    let Some(selected) = app
+        .dialog()
+        .file()
+        .add_filter(
+            &crate::i18n::t("workspace.icon.fileFilter"),
+            &["png", "svg", "jpg", "jpeg", "gif", "webp", "ico"],
+        )
+        .blocking_pick_file()
+    else {
+        return Ok(None);
+    };
+    let path = selected.into_path().map_err(|error| {
+        crate::i18n::t_args("workspace.errors.invalidPath", &[("error", &error.to_string())])
+    })?;
+    let bytes = std::fs::read(&path).map_err(|error| {
+        crate::i18n::t_args(
+            "workspace.errors.iconRead",
+            &[("error", &error.to_string())],
+        )
+    })?;
+    let extension = path.extension().and_then(|value| value.to_str());
+    Ok(Some(icon::normalize_icon(&bytes, extension)?))
+}
+
+/// Updates the editable workspace fields (name and sidebar icon) in one step.
+#[tauri::command]
+pub async fn update_workspace(
+    state: State<'_, AppState>,
+    id: String,
+    name: String,
+    icon_url: Option<String>,
+) -> Result<Workspace, String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(crate::i18n::t("workspace.errors.emptyName"));
+    }
+    let mut workspace = state.db.get_workspace(&id).map_err(map_err)?
+        .ok_or_else(|| crate::i18n::t_args("workspace.errors.notFound", &[("workspace_id", &id)]))?;
+    if let Some(value) = icon_url.as_deref() {
+        icon::validate_icon_data_url(value)?;
+    }
+    workspace.name = name.to_string();
+    workspace.icon = icon_url;
+    state.db.update_workspace(&workspace).map_err(map_err)?;
+    state
+        .db
+        .get_workspace(&id)
+        .map_err(map_err)?
+        .ok_or_else(|| crate::i18n::t_args("workspace.errors.notFound", &[("workspace_id", &id)]))
 }
 
 /// Remove o workspace do Zylara. **Não** apaga a pasta do usuário.

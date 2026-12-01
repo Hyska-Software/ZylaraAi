@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   getCodeSessionState: vi.fn(),
   removeWorkspace: vi.fn(),
   renameWorkspace: vi.fn(),
+  pickWorkspaceIcon: vi.fn(),
+  updateWorkspace: vi.fn(),
   reorderWorkspaces: vi.fn(),
   getWorkspace: vi.fn(),
   setConversationWorkspace: vi.fn(),
@@ -296,6 +298,24 @@ describe('useWorkspaces — ações do menu', () => {
 
     expect(mocks.renameWorkspace).toHaveBeenCalledWith('ws-1', 'core');
     await waitFor(() => expect(result.current.workspaces[0]?.name).toBe('core'));
+  });
+
+  it('saves the name and icon together and reloads the list', async () => {
+    const icon = 'data:image/png;base64,iVBORw0KGgo=';
+    const ws = workspace();
+    mocks.listWorkspaces.mockResolvedValue([ws]);
+    const { result } = renderHook(() => useWorkspaces());
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+
+    mocks.updateWorkspace.mockResolvedValue(workspace({ name: 'core', icon }));
+    mocks.listWorkspaces.mockResolvedValue([workspace({ name: 'core', icon })]);
+
+    await act(async () => {
+      await result.current.edit(ws, 'core', icon);
+    });
+
+    expect(mocks.updateWorkspace).toHaveBeenCalledWith('ws-1', 'core', icon);
+    await waitFor(() => expect(result.current.workspaces[0]?.icon).toBe(icon));
   });
 
   it('remove sem apagar a pasta, limpa as abas e troca o workspace ativo', async () => {
