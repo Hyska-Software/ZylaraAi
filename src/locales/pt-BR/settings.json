@@ -367,6 +367,19 @@
       "manage": "Gerenciar",
       "recommended": "Recomendado"
     },
+    "catalog": {
+      "title": "Catálogo de modelos",
+      "description": "Busca a lista ativa de modelos de cada provedor configurado e mescla com os metadados embarcados. Os modelos disponíveis são atualizados na hora.",
+      "refresh": "Atualizar catálogo",
+      "updated": "Catálogo de modelos atualizado",
+      "failed": "Não foi possível atualizar o catálogo de modelos",
+      "lastUpdated": "Última atualização: {{date}}",
+      "auto": {
+        "label": "Atualizar ao abrir o app",
+        "description": "Verifica modelos novos na inicialização, no máximo uma vez a cada 10 minutos.",
+        "aria": "Atualizar o catálogo de modelos ao abrir o app"
+      }
+    },
     "connect": {
       "title": "Conectar {{name}}",
       "manageTitle": "Gerenciar {{name}}",

@@ -175,6 +175,7 @@ const DEFAULT_SETTINGS: Settings = {
   codeDefaultPermissionMode: 'autonomous',
   closeToTray: true,
   closeToTrayPrompted: false,
+  catalogAutoRefresh: true,
   pluginsEnabled: true,
   pluginRegistryUrl: '',
   pluginAutoUpdate: false,
@@ -226,6 +227,8 @@ interface AppState {
   toggleFavorite: (providerId: string, modelId?: string) => void;
   isFavorite: (providerId: string, modelId?: string) => boolean;
   refreshCatalog: () => Promise<void>;
+  /** Startup refresh of the catalog, throttled by the backend to 1/10 min. */
+  refreshCatalogIfDue: () => Promise<void>;
   /** Reloads only the local catalog view (plugin providers) without probing. */
   reloadCatalog: () => Promise<void>;
   refreshProviderModels: (providerId: string) => Promise<ProviderInfo[]>;
@@ -487,6 +490,25 @@ export const useAppStore = create<AppState>()(
           });
         } catch (error) {
           set({ error: error instanceof Error ? error.message : String(error) });
+        }
+      },
+
+      refreshCatalogIfDue: async () => {
+        // Startup check: the backend enforces the setting and the 10-minute
+        // window, and a failure stays silent because nobody asked for it now.
+        if (get().settings.catalogAutoRefresh === false) return;
+        try {
+          const catalogView = await api.refreshCatalogIfDue();
+          set({
+            providers: visibleProviders(get().settings, catalogView.catalog.providers),
+            keys: catalogView.keys,
+            auth: catalogView.auth ?? get().auth,
+            acpAgents: catalogView.acpAgents ?? get().acpAgents,
+            // A skipped refresh keeps the previous timestamp instead of faking one.
+            catalogRefreshedAt: catalogView.remoteRefreshedAt ?? get().catalogRefreshedAt,
+          });
+        } catch {
+          /* best-effort: the Settings button surfaces real failures */
         }
       },
 

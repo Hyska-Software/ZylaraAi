@@ -16,6 +16,7 @@ import {
   LogOut,
   Pencil,
   Plus,
+  RefreshCw,
   Settings2,
   ShieldCheck,
   Sparkles,
@@ -55,6 +56,7 @@ import {
   Input,
   Label,
   Spinner,
+  Switch,
   IconButton,
 } from '@/components/ui';
 import { ProviderGlyph } from './ProviderGlyph';
@@ -442,9 +444,13 @@ export function ProvidersTab() {
   const signOutProvider = useAppStore((state) => state.signOutProvider);
   const settings = useAppStore((state) => state.settings);
   const saveSettings = useAppStore((state) => state.saveSettings);
+  const refreshCatalog = useAppStore((state) => state.refreshCatalog);
+  const catalogRefreshedAt = useAppStore((state) => state.catalogRefreshedAt);
   const [resilience, setResilience] = useState<ResilienceValues>(() =>
     resilienceFrom(settings),
   );
+  /** A catalog refresh (all providers) is running. */
+  const [refreshing, setRefreshing] = useState(false);
   /** User-defined provider dialog (create when `editingCustom` is null). */
   const [providerDialogOpen, setProviderDialogOpen] = useState(false);
   const [editingCustom, setEditingCustom] = useState<ProviderInfo | null>(null);
@@ -466,6 +472,28 @@ export function ProvidersTab() {
     const clamped = Math.max(min, Math.min(max, Math.round(value) || min));
     setResilience((current) => ({ ...current, [key]: clamped }));
     void saveSettings(patch(clamped));
+  };
+
+  /**
+   * Re-fetches the live model list of every configured provider. The store
+   * keeps the merged view (account models + bundled metadata) and records the
+   * failure in `error`, so the toast repeats what the backend reported.
+   */
+  const runCatalogRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    setStoreError(null);
+    try {
+      await refreshCatalog();
+      const failure = useAppStore.getState().error;
+      if (failure) {
+        toast.error(t('providers.catalog.failed'), { description: failure });
+        return;
+      }
+      toast.success(t('providers.catalog.updated'));
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const providerList: ProviderInfo[] = (storeProviders.length ? storeProviders : catalogProviders()).filter(
@@ -1349,6 +1377,48 @@ export function ProvidersTab() {
           </div>
         </div>
       ) : null}
+
+      <section className="flex flex-col gap-2">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-[13px] font-semibold tracking-tight text-foreground">
+              {t('providers.catalog.title')}
+            </h3>
+            <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">
+              {t('providers.catalog.description')}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="shrink-0"
+            loading={refreshing}
+            leftIcon={<RefreshCw aria-hidden className="size-3.5" />}
+            onClick={() => void runCatalogRefresh()}
+          >
+            {t('providers.catalog.refresh')}
+          </Button>
+        </div>
+        <div className="rounded-xl bg-surface px-4 py-2">
+          <SettingRow
+            label={t('providers.catalog.auto.label')}
+            description={t('providers.catalog.auto.description')}
+          >
+            <Switch
+              checked={settings.catalogAutoRefresh ?? true}
+              onCheckedChange={(checked) => void saveSettings({ catalogAutoRefresh: checked })}
+              aria-label={t('providers.catalog.auto.aria')}
+            />
+          </SettingRow>
+        </div>
+        {catalogRefreshedAt ? (
+          <p className="px-0.5 text-[11px] text-foreground-subtle">
+            {t('providers.catalog.lastUpdated', {
+              date: formatDate(catalogRefreshedAt, { dateStyle: 'medium', timeStyle: 'short' }),
+            })}
+          </p>
+        ) : null}
+      </section>
 
       <section className="flex flex-col gap-2">
         <h3 className="text-[13px] font-semibold tracking-tight text-foreground">

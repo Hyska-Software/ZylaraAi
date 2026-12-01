@@ -44,6 +44,7 @@ import type {
   TurnEventBusPayload,
 } from '@/lib/types';
 import { useUpdateCheck } from '@/components/layout/useUpdateCheck';
+import { useCatalogAutoRefresh } from '@/components/layout/useCatalogAutoRefresh';
 import { useIsDark } from '@/components/genui/useIsDark';
 
 /** Ensures bootstrap runs once even under React StrictMode double-effects. */
@@ -271,6 +272,10 @@ export default function App() {
   // Automatic update checks (hydrate the cached release immediately, check
   // once the bootstrap is done and then every hour while the app is open).
   useUpdateCheck(ready);
+
+  // Model catalog check on app start (backend-throttled to one attempt per
+  // 10 minutes and disabled by the Providers toggle).
+  useCatalogAutoRefresh(ready);
 
   // Routine runs happen in the Rust scheduler, outside the renderer. Refresh
   // the conversation list and surface the outcome without stealing the active

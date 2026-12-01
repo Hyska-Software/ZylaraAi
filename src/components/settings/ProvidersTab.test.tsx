@@ -13,7 +13,9 @@ const mocks = vi.hoisted(() => ({
   openaiSignOut: vi.fn(),
   openaiAuthStatus: vi.fn(),
   getSettings: vi.fn(),
+  saveSettings: vi.fn(),
   refreshProviderModels: vi.fn(),
+  refreshCatalog: vi.fn(),
   openDataDir: vi.fn(),
   openExternal: vi.fn(),
   copyText: vi.fn<(text: string) => Promise<boolean>>(),
@@ -29,7 +31,9 @@ vi.mock('@/lib/api', () => ({
     openaiSignOut: mocks.openaiSignOut,
     openaiAuthStatus: mocks.openaiAuthStatus,
     getSettings: mocks.getSettings,
+    saveSettings: mocks.saveSettings,
     refreshProviderModels: mocks.refreshProviderModels,
+    refreshCatalog: mocks.refreshCatalog,
     openDataDir: mocks.openDataDir,
   },
 }));
@@ -150,6 +154,13 @@ beforeEach(() => {
     keys: defaultKeys(),
     auth: [],
   });
+  mocks.refreshCatalog.mockResolvedValue({
+    catalog,
+    keys: defaultKeys(),
+    auth: [],
+    remoteRefreshedAt: Date.now(),
+  });
+  mocks.saveSettings.mockImplementation(async () => settingsView(defaultKeys()));
   mocks.setProviderKey.mockImplementation(async (providerId: string, key: string | null) => {
     const nextKeys: ProviderKeyStatus[] = defaultKeys().map((entry) =>
       entry.providerId === providerId
@@ -689,3 +700,47 @@ describe('ProvidersTab — seção de confiabilidade', () => {
     expect(headersTimeout()).toBeNull();
   });
 });
+
+describe('ProvidersTab — catálogo de modelos', () => {
+  it('atualiza o catálogo ao clicar no botão e avisa o resultado', async () => {
+    await renderTab();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Atualizar catálogo' }));
+
+    await waitFor(() => expect(mocks.refreshCatalog).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('Catálogo de modelos atualizado'),
+    );
+  });
+
+  it('mostra o erro do backend quando a atualização falha', async () => {
+    mocks.refreshCatalog.mockRejectedValueOnce(new Error('offline'));
+    await renderTab();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Atualizar catálogo' }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Não foi possível atualizar o catálogo de modelos', {
+        description: 'offline',
+      }),
+    );
+  });
+
+  it('salva a preferência de atualizar o catálogo ao abrir o app', async () => {
+    await renderTab();
+    const user = userEvent.setup();
+
+    await user.click(
+      screen.getByRole('switch', { name: 'Atualizar o catálogo de modelos ao abrir o app' }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ catalogAutoRefresh: false }),
+      ),
+    );
+  });
+});
+

@@ -1655,6 +1655,12 @@ pub struct Settings {
     pub diff_open_mode: String,
     /// Preferências de cache de prompt (medidor/indicador e parâmetros por provedor).
     pub cache: CacheSettings,
+    /* ---- catálogo de modelos (docs/MODELS.md) ---- */
+    /// Refresh the live model list of every configured provider when the app
+    /// opens. The backend throttles the automatic attempt so reopening the app
+    /// inside the same 10-minute window never hits the providers twice.
+    #[serde(default = "default_true")]
+    pub catalog_auto_refresh: bool,
     /* ---- resiliência de requests aos provedores ---- */
     /// Deadline between connection open and response headers, in seconds.
     pub provider_headers_timeout_secs: u32,
@@ -1781,6 +1787,7 @@ impl Default for Settings {
             trust_workspaces_by_default: false,
             diff_open_mode: "tab".into(),
             cache: CacheSettings::default(),
+            catalog_auto_refresh: true,
             provider_headers_timeout_secs: 120,
             provider_first_event_timeout_secs: 180,
             provider_idle_timeout_secs: 120,

@@ -2579,6 +2579,11 @@ export interface Settings {
   diffOpenMode?: 'tab' | 'panel';
   /** Preferências de cache de prompt (backend sempre envia). */
   cache?: CacheSettings;
+  /**
+   * Refresh the live model list of every configured provider when the app
+   * opens. The backend throttles it to one attempt every 10 minutes.
+   */
+  catalogAutoRefresh?: boolean;
   /** Deadline entre conexão e headers da resposta, em segundos. */
   providerHeadersTimeoutSecs?: number;
   /** Deadline do primeiro evento SSE com dados, em segundos. */

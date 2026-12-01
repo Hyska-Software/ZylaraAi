@@ -247,6 +247,12 @@ pub struct AppState {
     /// Third-party ACP agents and their live sessions.
     pub acp: Arc<crate::acp::AcpManager>,
     dynamic_models: RwLock<HashMap<String, DynamicModels>>,
+    /// Serializes catalog refreshes so the manual "refresh catalog" action and
+    /// the automatic startup check never fetch the model lists at once.
+    catalog_refresh: tokio::sync::Mutex<()>,
+    /// Last automatic startup refresh attempt (ms since epoch). Persisted in
+    /// the models cache so the 10-minute throttle survives an app restart.
+    catalog_auto_refreshed_at: Mutex<Option<i64>>,
     turns: TurnRegistry,
     close_intent: CloseIntent,
 }
@@ -289,6 +295,8 @@ impl AppState {
             plugins,
             acp: crate::acp::init_manager(),
             dynamic_models: RwLock::new(HashMap::new()),
+            catalog_refresh: tokio::sync::Mutex::new(()),
+            catalog_auto_refreshed_at: Mutex::new(None),
             turns: TurnRegistry::new(),
             close_intent: CloseIntent::default(),
         };
@@ -314,11 +322,16 @@ impl AppState {
         struct File {
             #[serde(default)]
             providers: HashMap<String, Entry>,
+            /// Present since the startup refresh was introduced; older files
+            /// simply parse as `None` (first automatic check runs unfiltered).
+            #[serde(default)]
+            last_auto_refresh_at: Option<i64>,
         }
         let Ok(file) = serde_json::from_str::<File>(&raw) else {
             // A corrupt cache is not user data: ignore it and refetch later.
             return;
         };
+        self.set_catalog_auto_refreshed_at(file.last_auto_refresh_at);
         let mut guard = self.dynamic_models.write();
         for (provider_id, entry) in file.providers {
             // Account model lists are kept for bundled, user-defined and plugin
@@ -360,6 +373,20 @@ impl AppState {
 
     pub fn clear_dynamic_models(&self) {
         self.dynamic_models.write().clear();
+    }
+
+    /// Timestamp of the last automatic startup catalog refresh (ms since epoch).
+    pub fn catalog_auto_refreshed_at(&self) -> Option<i64> {
+        *self.catalog_auto_refreshed_at.lock()
+    }
+
+    pub fn set_catalog_auto_refreshed_at(&self, value: Option<i64>) {
+        *self.catalog_auto_refreshed_at.lock() = value;
+    }
+
+    /// Lock serializing catalog refreshes (manual action and startup check).
+    pub fn catalog_refresh_lock(&self) -> &tokio::sync::Mutex<()> {
+        &self.catalog_refresh
     }
 
     /// Bundled catalog plus user-defined and declarative plugin providers.

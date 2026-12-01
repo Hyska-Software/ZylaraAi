@@ -308,6 +308,7 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::models::save_custom_provider,
             commands::models::delete_custom_provider,
             commands::models::refresh_catalog,
+            commands::models::refresh_catalog_if_due,
             commands::models::list_remote_models,
             commands::oauth::refresh_provider_models,
             commands::oauth::openai_login_start,

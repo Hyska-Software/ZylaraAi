@@ -367,6 +367,19 @@
       "manage": "Manage",
       "recommended": "Recommended"
     },
+    "catalog": {
+      "title": "Model catalog",
+      "description": "Fetches the live model list of every configured provider and merges it with the bundled metadata. Available models update right away.",
+      "refresh": "Refresh catalog",
+      "updated": "Model catalog updated",
+      "failed": "Could not update the model catalog",
+      "lastUpdated": "Last update: {{date}}",
+      "auto": {
+        "label": "Refresh when the app opens",
+        "description": "Checks for new models on startup, at most once every 10 minutes.",
+        "aria": "Refresh the model catalog when the app opens"
+      }
+    },
     "connect": {
       "title": "Connect {{name}}",
       "manageTitle": "Manage {{name}}",

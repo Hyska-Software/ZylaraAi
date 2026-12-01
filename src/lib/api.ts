@@ -210,6 +210,8 @@ export const api = {
   /* -------- catalog -------- */
   getCatalog: () => invoke<CatalogView>('get_catalog'),
   refreshCatalog: () => invoke<CatalogView>('refresh_catalog'),
+  /** Startup check; the backend skips it inside the 10-minute window. */
+  refreshCatalogIfDue: () => invoke<CatalogView>('refresh_catalog_if_due'),
   listRemoteModels: (providerId: string) =>
     invoke<string[]>('list_remote_models', { providerId }),
   refreshProviderModels: (providerId: string) =>

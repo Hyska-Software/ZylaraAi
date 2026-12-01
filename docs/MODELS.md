@@ -111,8 +111,18 @@ versão é só editar o JSON (sem recompilar). **Ao salvar a API key, o app busc
 lista da conta automaticamente** (`refresh_provider_models` → `GET /v1/models`),
 então os modelos e metadados da conta aparecem no seletor sem ação manual; o
 catálogo embutido continua disponível como fallback offline. "Testar conexão"
-apenas valida a credencial; a ação "Atualizar catálogo" (paleta de comandos)
-repete a busca para todos os provedores configurados.
+apenas valida a credencial; a ação **Configurações › Provedores › Atualizar
+catálogo** (também na paleta de comandos) repete a busca para todos os
+provedores configurados e troca a lista do seletor na hora.
+
+A mesma seção oferece **Atualizar ao abrir o app** (`catalogAutoRefresh`, padrão
+ligado). Com a opção ativa, o renderer chama `refresh_catalog_if_due` ~3 s depois
+do boot; o backend devolve o catálogo sem rede quando a preferência está
+desligada ou quando já houve uma tentativa automática nos últimos 10 minutos
+(`CATALOG_AUTO_REFRESH_INTERVAL_MS`). O carimbo da tentativa fica em
+`models-cache.json` (`lastAutoRefreshAt`), então abrir o app duas vezes em 5
+minutos atualiza uma única vez — inclusive quando a tentativa falha. O refresh
+manual e o automático compartilham um lock, nunca rodam em paralelo.
 
 Seed de modelos (IDs dateless da geração 4.6+, linha Claude): Fable 5/5.1,
 Opus 4.5–5.5, Sonnet 4.5–5.5, Haiku 4.5/5.5. Preços e limites vêm do models.dev

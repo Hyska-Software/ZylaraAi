@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => {
     setProviderKey: vi.fn(),
     getCatalog: vi.fn(),
     refreshCatalog: vi.fn(),
+    refreshCatalogIfDue: vi.fn(),
     listRemoteModels: vi.fn(),
     refreshProviderModels: vi.fn(),
     appInfo: vi.fn(),
@@ -428,6 +429,38 @@ describe('appStore — API key save', () => {
   });
 });
 
+
+describe('appStore — catálogo ao abrir o app', () => {
+  it('aplica a lista atualizada e registra quando a atualização aconteceu', async () => {
+    useAppStore.setState({ catalogRefreshedAt: 1_600_000_000_000 });
+    mocks.api.refreshCatalogIfDue.mockResolvedValue(
+      catalogViewWith([openaiProvider], catalogView().keys, [authStatus()]),
+    );
+
+    await useAppStore.getState().refreshCatalogIfDue();
+
+    expect(mocks.api.refreshCatalogIfDue).toHaveBeenCalledTimes(1);
+    expect(useAppStore.getState().providers[0].id).toBe('openai');
+    expect(useAppStore.getState().catalogRefreshedAt).toBe(1_700_000_000_000);
+    expect(useAppStore.getState().error).toBeNull();
+  });
+
+  it('não chama o backend quando a preferência está desligada', async () => {
+    useAppStore.setState({ settings: { ...settings, catalogAutoRefresh: false } });
+
+    await useAppStore.getState().refreshCatalogIfDue();
+
+    expect(mocks.api.refreshCatalogIfDue).not.toHaveBeenCalled();
+  });
+
+  it('falha em silêncio: a verificação de inicialização não vira erro do app', async () => {
+    mocks.api.refreshCatalogIfDue.mockRejectedValue(new Error('offline'));
+
+    await expect(useAppStore.getState().refreshCatalogIfDue()).resolves.toBeUndefined();
+
+    expect(useAppStore.getState().error).toBeNull();
+  });
+});
 
 describe('appStore — interface language', () => {
   afterEach(async () => {

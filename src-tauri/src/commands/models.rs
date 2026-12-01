@@ -604,6 +604,10 @@ struct CacheFile {
     version: u32,
     #[serde(default)]
     providers: std::collections::BTreeMap<String, CacheEntry>,
+    /// Last automatic startup refresh attempt (ms since epoch). Persisted so the
+    /// 10-minute throttle keeps working after the app is reopened.
+    #[serde(default)]
+    last_auto_refresh_at: Option<i64>,
 }
 
 fn cache_path(state: &AppState) -> PathBuf {
@@ -626,6 +630,7 @@ fn save_models_cache(app: &AppHandle, state: &AppState) -> anyhow::Result<()> {
     let file = CacheFile {
         version: CACHE_VERSION,
         providers,
+        last_auto_refresh_at: state.catalog_auto_refreshed_at(),
     };
     let raw = serde_json::to_string_pretty(&file)?;
     let tmp = cache_path(state).with_extension("json.tmp");
@@ -726,13 +731,9 @@ pub async fn refresh_provider_models_impl(
     Ok(catalog_view(app, state))
 }
 
-/// Fetches the live model list from every configured provider and reports when
-/// the refresh happened (informational; the bundled metadata is preserved).
-#[tauri::command]
-pub async fn refresh_catalog(
-    app: AppHandle,
-    state: State<'_, AppState>,
-) -> Result<CatalogView, String> {
+/// Re-fetches the live model list of every configured provider. Returns whether
+/// at least one provider answered (the bundled metadata is always preserved).
+async fn refresh_all_providers(app: &AppHandle, state: &AppState) -> bool {
     let providers = state.catalog_with_plugins().providers;
     let mut refreshed = false;
     for provider in providers {
@@ -745,7 +746,7 @@ pub async fn refresh_catalog(
         if !provider.endpoints.contains_key("models") {
             continue;
         }
-        match fetch_remote_models(&app, &state, &provider).await {
+        match fetch_remote_models(app, state, &provider).await {
             Ok(remote) => {
                 let merged = merge_models(&provider, &remote);
                 state.set_dynamic_models(&provider.id, merged, crate::domain::now_ms());
@@ -761,13 +762,74 @@ pub async fn refresh_catalog(
         }
     }
     if refreshed {
-        let _ = save_models_cache(&app, &state);
+        let _ = save_models_cache(app, state);
     }
-    let mut view = catalog_view(&app, &state);
+    refreshed
+}
+
+/// Catalog view for a refresh; a no-op refresh keeps the last known timestamp.
+fn refreshed_view(app: &AppHandle, state: &AppState, refreshed: bool) -> CatalogView {
+    let mut view = catalog_view(app, state);
     if !refreshed {
-        view.remote_refreshed_at = refreshed_at(&state);
+        view.remote_refreshed_at = refreshed_at(state);
     }
-    Ok(view)
+    view
+}
+
+/// Fetches the live model list from every configured provider and reports when
+/// the refresh happened (informational; the bundled metadata is preserved).
+#[tauri::command]
+pub async fn refresh_catalog(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<CatalogView, String> {
+    // Shared with the startup check: a second press waits for the running
+    // refresh instead of duplicating every request.
+    let _guard = state.catalog_refresh_lock().lock().await;
+    let refreshed = refresh_all_providers(&app, &state).await;
+    Ok(refreshed_view(&app, &state, refreshed))
+}
+
+/// Minimum spacing between two automatic startup catalog refreshes.
+pub const CATALOG_AUTO_REFRESH_INTERVAL_MS: i64 = 10 * 60 * 1000;
+
+/// True when the automatic startup refresh may hit the network now. The distance
+/// is absolute so a backwards clock jump cannot turn the throttle into a loop.
+fn auto_refresh_is_due(last: Option<i64>, now: i64) -> bool {
+    last.map_or(true, |last| {
+        now.saturating_sub(last).unsigned_abs() >= CATALOG_AUTO_REFRESH_INTERVAL_MS as u64
+    })
+}
+
+pub async fn refresh_catalog_if_due_impl(app: &AppHandle, state: &AppState) -> CatalogView {
+    if !crate::config::load_settings(app).catalog_auto_refresh {
+        return catalog_view(app, state);
+    }
+    let now = crate::domain::now_ms();
+    if !auto_refresh_is_due(state.catalog_auto_refreshed_at(), now) {
+        return catalog_view(app, state);
+    }
+    // Record the attempt before touching the network: a failed refresh (offline,
+    // canceled) must respect the window too, otherwise reopening the app in a
+    // loop would repeat the same failing request.
+    state.set_catalog_auto_refreshed_at(Some(now));
+    let _ = save_models_cache(app, state);
+    let Ok(_guard) = state.catalog_refresh_lock().try_lock() else {
+        // A manual refresh is already running and produces the same result.
+        return catalog_view(app, state);
+    };
+    let refreshed = refresh_all_providers(app, state).await;
+    refreshed_view(app, state, refreshed)
+}
+
+/// Refreshes the catalog when the app opens, honoring the user setting and the
+/// 10-minute throttle shared by every window (Settings → Providers).
+#[tauri::command]
+pub async fn refresh_catalog_if_due(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<CatalogView, String> {
+    Ok(refresh_catalog_if_due_impl(&app, &state).await)
 }
 
 #[tauri::command]
@@ -794,6 +856,41 @@ pub async fn list_remote_models(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn auto_refresh_runs_at_most_once_per_ten_minutes() {
+        let now = 1_700_000_000_000;
+        // A fresh install has no marker yet: the first boot refreshes.
+        assert!(auto_refresh_is_due(None, now));
+        // Reopening the app inside the window stays off the network.
+        assert!(!auto_refresh_is_due(Some(now - 60_000), now));
+        assert!(!auto_refresh_is_due(Some(now - 5 * 60_000), now));
+        assert!(!auto_refresh_is_due(Some(now - 10 * 60_000 + 1), now));
+        // Ten minutes after the last attempt the check is due again.
+        assert!(auto_refresh_is_due(Some(now - 10 * 60_000), now));
+        assert!(auto_refresh_is_due(Some(now - 11 * 60_000), now));
+    }
+
+    #[test]
+    fn auto_refresh_uses_the_absolute_distance_so_clock_skew_cannot_loop() {
+        let now = 1_700_000_000_000;
+        assert!(!auto_refresh_is_due(Some(now + 60_000), now));
+        assert!(auto_refresh_is_due(Some(now + 10 * 60_000), now));
+    }
+
+    #[test]
+    fn models_cache_round_trips_the_auto_refresh_marker() {
+        let legacy: CacheFile = serde_json::from_str(r#"{"version":1,"providers":{}}"#).unwrap();
+        assert!(legacy.last_auto_refresh_at.is_none());
+
+        let file = CacheFile {
+            version: CACHE_VERSION,
+            providers: std::collections::BTreeMap::new(),
+            last_auto_refresh_at: Some(42),
+        };
+        let parsed: CacheFile = serde_json::from_str(&serde_json::to_string(&file).unwrap()).unwrap();
+        assert_eq!(parsed.last_auto_refresh_at, Some(42));
+    }
 
     #[test]
     fn parses_the_account_shape_and_filters_visibility() {
