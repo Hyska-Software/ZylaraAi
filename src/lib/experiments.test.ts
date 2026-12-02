@@ -33,8 +33,18 @@ describe('experimental feature registry', () => {
       'pluginPlatform',
       'reasoningSlider',
       'acpAgents',
-      'agentChannels',
     ]);
+  });
+
+  it('keeps the promoted agentChannels feature on and hidden from settings', () => {
+    expect(visibleExperimentalFeatures().map((feature) => feature.id)).not.toContain('agentChannels');
+    expect(isExperimentalFeatureEnabled(settings(), 'agentChannels')).toBe(true);
+    expect(
+      isExperimentalFeatureEnabled(
+        settings({ enabledExperimentalFeatures: { agentChannels: false } }),
+        'agentChannels',
+      ),
+    ).toBe(true);
   });
 
   it('respects defaults, legacy fields and explicit overrides', () => {

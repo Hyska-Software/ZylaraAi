@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   listAgentMemories: vi.fn(),
@@ -79,6 +79,51 @@ describe('AgentMemoryPanel', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Excluir memória' }));
     await waitFor(() => expect(mocks.deleteAgentMemory).toHaveBeenCalledWith('agent-1', 'm1'));
+  });
+
+  it('apaga todas as memórias somente após confirmar no diálogo', async () => {
+    render(<AgentMemoryPanel agentId="agent-1" memoryEnabled />);
+    await screen.findByText('Prefere respostas curtas.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(within(dialog).getByText('Apagar memórias?')).toBeTruthy();
+    expect(within(dialog).getByText('Apagar a memória deste agente?')).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(mocks.clearAgentMemories).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Excluir' }),
+    );
+    await waitFor(() =>
+      expect(mocks.clearAgentMemories).toHaveBeenCalledWith('agent-1'),
+    );
+    expect(await screen.findByText('Nenhuma memória ainda.')).toBeTruthy();
+  });
+
+  it('filtra memórias por texto e tipo', async () => {
+    mocks.listAgentMemories.mockResolvedValue([
+      memory,
+      { ...memory, id: 'm2', kind: 'fact', content: 'Trabalha com Rust.' },
+    ]);
+    render(<AgentMemoryPanel agentId="agent-1" memoryEnabled />);
+    await screen.findByText('Prefere respostas curtas.');
+
+    fireEvent.change(screen.getByLabelText('Buscar memórias'), {
+      target: { value: 'rust' },
+    });
+    await waitFor(() => expect(screen.queryByText('Prefere respostas curtas.')).toBeNull());
+    expect(screen.getByText('Trabalha com Rust.')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Buscar memórias'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Filtrar por tipo de memória'), {
+      target: { value: 'preference' },
+    });
+    expect(screen.getByText('Prefere respostas curtas.')).toBeTruthy();
+    expect(screen.queryByText('Trabalha com Rust.')).toBeNull();
   });
 
   it('explains that memories are preserved while the feature is off', async () => {

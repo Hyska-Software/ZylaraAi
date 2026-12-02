@@ -51,6 +51,10 @@ pub const AGENT_ROUTINE_MAX_PROMPT_CHARS: usize = 8 * 1024;
 pub const AGENT_ROUTINE_MAX_PER_AGENT: i64 = 50;
 /// Bitmask with every weekday selected (Monday=1 … Sunday=64).
 pub const AGENT_ROUTINE_ALL_DAYS: u32 = 0x7f;
+/// Bounded catch-up when the app was closed across several scheduled slots.
+pub const AGENT_ROUTINE_MAX_CATCH_UP: usize = 3;
+/// Bounded retries of transient failures per queued execution.
+pub const AGENT_ROUTINE_MAX_RETRIES: u32 = 2;
 
 /// A scheduled instruction that runs in the agent's primary conversation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,6 +107,8 @@ pub struct AgentRoutineQueueItem {
     pub error: Option<String>,
     pub created_at: i64,
     pub started_at: Option<i64>,
+    /// Retry counter; zero for the original execution.
+    pub attempt: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -115,6 +121,8 @@ pub struct AgentRoutineRun {
     pub error: Option<String>,
     pub started_at: i64,
     pub ended_at: Option<i64>,
+    pub attempt: u32,
+    pub scheduled_for: Option<i64>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -182,19 +190,14 @@ impl AgentRoutineInput {
         .to_string();
         if self.days_of_week == 0 || self.days_of_week > AGENT_ROUTINE_ALL_DAYS {
             if self.trigger_kind == "schedule" && self.schedule_kind == "daily" {
-                return Err(
-                    "AGENT_ROUTINE_INVALID: escolha ao menos um dia da semana.".to_string(),
-                );
+                return Err(crate::i18n::t("agents.errors.routineWeekdayRequired"));
             }
             self.days_of_week = AGENT_ROUTINE_ALL_DAYS;
         }
         if self.trigger_kind == "event" {
             self.event_kind = self.event_kind.trim().to_ascii_lowercase();
             if !matches!(self.event_kind.as_str(), "channel.message" | "task.status") {
-                return Err(
-                    "AGENT_ROUTINE_INVALID: event_kind deve ser channel.message ou task.status."
-                        .to_string(),
-                );
+                return Err(crate::i18n::t("agents.errors.routineEventKind"));
             }
             self.event_filter_json = if self.event_filter_json.trim().is_empty() {
                 "{}".to_string()
@@ -204,10 +207,7 @@ impl AgentRoutineInput {
             match serde_json::from_str::<serde_json::Value>(&self.event_filter_json) {
                 Ok(serde_json::Value::Object(_)) => {}
                 _ => {
-                    return Err(
-                        "AGENT_ROUTINE_INVALID: event_filter_json deve ser um objeto JSON."
-                            .to_string(),
-                    );
+                    return Err(crate::i18n::t("agents.errors.routineEventFilter"));
                 }
             }
             self.interval_minutes = 0;
@@ -280,6 +280,39 @@ pub fn routine_next_run_at(
         );
         now + minutes * 60_000
     }
+}
+
+/// Scheduled slots missed while the app was closed. Bounded so a daily routine
+/// left off for weeks cannot flood the queue with a run per missed day.
+pub fn routine_missed_slots(routine: &AgentRoutine, now: i64, max: usize) -> Vec<i64> {
+    if routine.trigger_kind != "schedule" || routine.next_run_at > now {
+        return Vec::new();
+    }
+    let minutes = routine.interval_minutes.clamp(
+        AGENT_ROUTINE_MIN_INTERVAL_MINUTES,
+        AGENT_ROUTINE_MAX_INTERVAL_MINUTES,
+    );
+    let mut slots = Vec::new();
+    let mut cursor = routine.next_run_at;
+    for _ in 0..max.min(AGENT_ROUTINE_MAX_CATCH_UP) {
+        if cursor > now {
+            break;
+        }
+        slots.push(cursor);
+        cursor = if routine.schedule_kind == "daily" {
+            routine_next_run_at(
+                "daily",
+                0,
+                routine.hour,
+                routine.minute,
+                routine.days_of_week,
+                cursor,
+            )
+        } else {
+            cursor.saturating_add(minutes * 60_000)
+        };
+    }
+    slots
 }
 
 /// Portable agent document (import/export). The schema is versioned and does
@@ -605,12 +638,10 @@ impl AgentTaskInput {
             return Err(crate::i18n::t("agents.errors.taskTitleLength"));
         }
         if self.brief.is_empty() || self.brief.chars().count() > 16_000 {
-            return Err(
-                "AGENT_TASK_INVALID: o brief deve ter de 1 a 16.000 caracteres.".to_string(),
-            );
+            return Err(crate::i18n::t("agents.errors.taskBriefLength"));
         }
         if self.acceptance.chars().count() > 8_000 {
-            return Err("AGENT_TASK_INVALID: o aceite passa de 8.000 caracteres.".to_string());
+            return Err(crate::i18n::t("agents.errors.taskAcceptanceLength"));
         }
         self.max_turns = Some(self.max_turns.unwrap_or(8).clamp(1, 32));
         self.max_tokens = Some(self.max_tokens.unwrap_or(100_000).clamp(1_000, 500_000));
@@ -853,7 +884,7 @@ impl AgentChannelInput {
     pub fn normalize(mut self) -> Result<Self, String> {
         self.name = self.name.trim().to_string();
         if self.name.is_empty() || self.name.chars().count() > 60 {
-            return Err("AGENT_CHANNEL_INVALID: o nome deve ter de 1 a 60 caracteres.".to_string());
+            return Err(crate::i18n::t("agents.errors.channelNameLength"));
         }
         let mut members = Vec::new();
         for id in self.member_ids {
@@ -1280,7 +1311,7 @@ pub fn normalize_input(mut input: AgentInput) -> Result<AgentInput, String> {
         .as_deref()
         .is_some_and(|image| image.chars().count() > 200)
     {
-        return Err("AGENT_VALIDATION: a imagem Docker passa de 200 caracteres.".to_string());
+        return Err(crate::i18n::t("agents.errors.dockerImageLength"));
     }
     input.computer_environment = normalize_computer_environment(&input.computer_environment);
 
@@ -1385,17 +1416,56 @@ pub fn prompt_section(agent: &Agent) -> String {
     section
 }
 
+/// Distinct lowercase words from the current message used to rank memories.
+fn memory_query_tokens(query: &str) -> Vec<String> {
+    let mut tokens: Vec<String> = query
+        .to_lowercase()
+        .split(|value: char| !value.is_alphanumeric())
+        .filter(|token| token.chars().count() >= 3)
+        .map(str::to_string)
+        .collect();
+    tokens.sort();
+    tokens.dedup();
+    tokens
+}
+
+/// Number of distinct query tokens present in a memory. Memories are untrusted
+/// data: scoring only changes the order, never the instructions in the prompt.
+fn memory_relevance(content: &str, tokens: &[String]) -> usize {
+    if tokens.is_empty() {
+        return 0;
+    }
+    let lower = content.to_lowercase();
+    tokens
+        .iter()
+        .filter(|token| lower.contains(token.as_str()))
+        .count()
+}
+
+/// Collapse whitespace so duplicate notes do not consume the context budget.
+fn memory_fingerprint(content: &str) -> String {
+    content.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// Renders the stored memories as a volatile context block.
 ///
 /// The revision is part of the text so the `surface_items` digest changes when
 /// the memory set changes; an unchanged revision is not reinserted (the old item
 /// stays in the conversation history, preserving the prompt cache).
-pub fn render_memory_context(agent: &Agent, memories: &[AgentMemory]) -> String {
+pub fn render_memory_context(
+    agent: &Agent,
+    memories: &[AgentMemory],
+    query: Option<&str>,
+) -> String {
+    let tokens = memory_query_tokens(query.unwrap_or_default());
     let mut ordered: Vec<&AgentMemory> = memories.iter().collect();
     ordered.sort_by(|left, right| {
         right
             .pinned
             .cmp(&left.pinned)
+            .then_with(|| {
+                memory_relevance(&right.content, &tokens).cmp(&memory_relevance(&left.content, &tokens))
+            })
             .then_with(|| right.updated_at.cmp(&left.updated_at))
             .then_with(|| left.id.cmp(&right.id))
     });
@@ -1407,7 +1477,11 @@ pub fn render_memory_context(agent: &Agent, memories: &[AgentMemory]) -> String 
     );
     let mut used = 0usize;
     let mut shown = 0usize;
+    let mut seen = std::collections::HashSet::new();
     for memory in ordered {
+        if !seen.insert(memory_fingerprint(&memory.content)) {
+            continue;
+        }
         let safe_content = memory
             .content
             .replace('\u{0}', "")
@@ -1430,7 +1504,7 @@ pub fn render_memory_context(agent: &Agent, memories: &[AgentMemory]) -> String 
         text.push_str("(No stored memories.)\n");
     } else if shown < memories.len() {
         text.push_str(&format!(
-            "\n[{} more memories not shown due to the context budget]\n",
+            "\n[{} more memories not shown due to deduplication or the context budget]\n",
             memories.len() - shown
         ));
     }
@@ -1687,11 +1761,11 @@ mod tests {
                 updated_at: 11,
             },
         ];
-        let text = render_memory_context(&value, &memories);
+        let text = render_memory_context(&value, &memories, None);
         assert!(text.contains("memory-revision:12:2"));
         assert!(text.contains("Prefere respostas curtas."));
         assert!(text.contains("(pinned)"));
-        let cleared = render_memory_context(&value, &[]);
+        let cleared = render_memory_context(&value, &[], None);
         assert!(cleared.contains("memory-revision:12:0"));
         assert!(cleared.contains("(No stored memories.)"));
         let poisoned = render_memory_context(
@@ -1706,10 +1780,59 @@ mod tests {
                 created_at: 3,
                 updated_at: 12,
             }],
+            None,
         );
         assert!(!poisoned.contains("</contexto-da-sessao>"));
         assert!(prompt_section(&value).contains("# Agent memory"));
         assert!(!prompt_section(&agent("")).contains("# Agent memory"));
+    }
+
+    #[test]
+    fn memory_context_prefers_relevant_entries_and_deduplicates() {
+        let mut value = agent("");
+        value.memory_enabled = true;
+        value.memory_revision = 3;
+        let memories = vec![
+            AgentMemory {
+                id: "old".to_string(),
+                agent_id: value.id.clone(),
+                kind: "fact".to_string(),
+                content: "Prefere Rust e deploy automático.".to_string(),
+                source_conversation_id: None,
+                pinned: false,
+                created_at: 1,
+                updated_at: 5,
+            },
+            AgentMemory {
+                id: "new".to_string(),
+                agent_id: value.id.clone(),
+                kind: "fact".to_string(),
+                content: "Gosta de chá.".to_string(),
+                source_conversation_id: None,
+                pinned: false,
+                created_at: 2,
+                updated_at: 20,
+            },
+            AgentMemory {
+                id: "duplicate".to_string(),
+                agent_id: value.id.clone(),
+                kind: "fact".to_string(),
+                content: "Prefere  RUST   e deploy automático.".to_string(),
+                source_conversation_id: None,
+                pinned: false,
+                created_at: 3,
+                updated_at: 21,
+            },
+        ];
+        let text = render_memory_context(&value, &memories, Some("Como faço o deploy em Rust?"));
+        let relevant = text.find("deploy automático").expect("relevant memory is shown");
+        let recent = text.find("Gosta de chá").expect("other memory is shown");
+        assert!(relevant < recent);
+        assert!(text.contains("memory-revision:3:3"));
+        assert!(text.contains("1 more memories not shown due to deduplication"));
+
+        let without_query = render_memory_context(&value, &memories, None);
+        assert!(without_query.contains("memory-revision:3:3"));
     }
 
     #[test]
@@ -1904,6 +2027,43 @@ mod tests {
         input.schedule_kind = "daily".to_string();
         input.hour = 25;
         assert!(input.normalize().is_err());
+    }
+
+    #[test]
+    fn routine_missed_slots_are_bounded() {
+        let now = 1_700_000_000_000i64;
+        let make = |next_run_at: i64, schedule_kind: &str| AgentRoutine {
+            id: "r".to_string(),
+            agent_id: "a".to_string(),
+            title: String::new(),
+            prompt: String::new(),
+            schedule_kind: schedule_kind.to_string(),
+            interval_minutes: 60,
+            hour: 9,
+            minute: 0,
+            days_of_week: AGENT_ROUTINE_ALL_DAYS,
+            enabled: true,
+            conversation_id: None,
+            next_run_at,
+            last_run_at: None,
+            last_status: None,
+            last_error: None,
+            trigger_kind: "schedule".to_string(),
+            event_kind: String::new(),
+            event_filter_json: "{}".to_string(),
+            lease_until: None,
+            created_at: 0,
+            updated_at: 0,
+        };
+        let slots = routine_missed_slots(&make(now - 180 * 60_000, "interval"), now, 10);
+        assert_eq!(
+            slots,
+            vec![now - 180 * 60_000, now - 120 * 60_000, now - 60 * 60_000]
+        );
+        assert!(routine_missed_slots(&make(now + 1_000, "interval"), now, 3).is_empty());
+        let mut event = make(now - 60_000, "interval");
+        event.trigger_kind = "event".to_string();
+        assert!(routine_missed_slots(&event, now, 3).is_empty());
     }
 
     #[test]

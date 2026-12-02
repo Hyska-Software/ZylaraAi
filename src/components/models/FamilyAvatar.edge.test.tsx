@@ -79,6 +79,7 @@ const BASE_TILE_CLASSES = [
 /** Families whose fallback name → initials are known from the catalog data. */
 const FALLBACK_INITIALS_BY_NAME: Readonly<Record<string, string>> = {
   'Beam Free': 'BF',
+  'Beam Contributor': 'BC',
   'Omen Alpha': 'OA',
   'Big Pickle': 'BP',
   'Flint 40B Free': 'F4',

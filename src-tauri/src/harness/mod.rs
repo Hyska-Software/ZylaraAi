@@ -2908,7 +2908,8 @@ pub async fn run_turn(
             .db
             .list_agent_memories(&agent.id)
             .unwrap_or_default();
-        let memory_text = crate::agents::render_memory_context(agent, &memories);
+        let memory_text =
+            crate::agents::render_memory_context(agent, &memories, Some(&user_message.content));
         if let Some(item) = insert_surface_item_kind(
             &deps.db,
             &conversation.id,

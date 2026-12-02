@@ -273,7 +273,8 @@
       "error": "Error",
       "blocked": "Bloqueada",
       "running": "En ejecución",
-      "queued": "En cola"
+      "queued": "En cola",
+      "retry": "Reintento en cola"
     }
   },
   "git": {

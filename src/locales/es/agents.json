@@ -637,8 +637,14 @@
       "procedure": "Procedimiento",
       "note": "Nota"
     },
+    "clearTitle": "¿Eliminar memorias?",
     "clearConfirm": "¿Eliminar las {{count}} memorias de este agente?",
-    "clearConfirm_zero": "¿Eliminar las {{count}} memorias de este agente?"
+    "clearConfirm_zero": "¿Eliminar las {{count}} memorias de este agente?",
+    "searchAria": "Buscar memorias",
+    "filterAll": "Todos los tipos",
+    "filterKindAria": "Filtrar por tipo de memoria",
+    "noMatches": "Ninguna memoria coincide con este filtro.",
+    "sourceLabel": "Origen"
   },
   "workspace": {
     "notice": {
@@ -766,6 +772,9 @@
     "channelFallbackName": "Canal",
     "sharedChannel": "Canal compartido",
     "sharedChannelHint": "Las pestañas Pantalla/Rutinas/Navegador están disponibles al abrir el hilo de un agente miembro.",
+    "channelMembers": "Miembros",
+    "channelLeader": "Líder",
+    "channelUnavailable": "Este canal ya no está disponible.",
     "selectAgent": "Selecciona un agente para ver los detalles.",
     "resizeAria": "Redimensionar panel del agente"
   },
@@ -843,6 +852,7 @@
   "screen": {
     "youControl": "Tienes el control",
     "paused": "En pausa",
+    "confirmEnvironmentTitle": "¿Cambiar entorno?",
     "confirmComputer": "¿Activar el control de la computadora para {{name}}? Toda acción de ratón/teclado sigue exigiendo aprobación.",
     "confirmBrowser": "¿Permitir que {{name}} use un navegador controlado? Las descargas y acciones de página siguen sujetas a aprobación.",
     "nextTurn": "El cambio se aplica desde el próximo turno.",
@@ -918,6 +928,7 @@
     "nameRequired": "Dale un nombre al canal.",
     "updated": "Canal actualizado",
     "created": "Canal creado",
+    "deleteTitle": "¿Eliminar canal?",
     "deleteConfirm": "¿Eliminar el canal “{{name}}”? Se eliminarán el historial compartido y los hilos derivados.",
     "deleted": "Canal eliminado",
     "editTitle": "Editar canal",
@@ -990,7 +1001,10 @@
   "tasks": {
     "noThreadTitle": "Esta tarea aún no tiene hilo",
     "noThreadDescription": "Ejecuta la tarea para crear el hilo del agente.",
+    "cancelTitle": "¿Cancelar tarea?",
+    "cancelConfirmAction": "Cancelar tarea",
     "cancelConfirm": "¿Cancelar la tarea “{{title}}”?",
+    "updatedAt": "Actualizado {{date}}",
     "cancelled": "Tarea cancelada",
     "cancelError": "No se pudo cancelar",
     "resumed": "Tarea reanudada",
@@ -1001,7 +1015,7 @@
     "boardTitle": "Tareas de {{name}}",
     "description": "Tablero de delegaciones entre agentes. Abre el hilo para ver el historial completo o cancela una tarea en ejecución.",
     "dialogDescription": "Trabajo delegado con dueño, presupuesto e hilo propio. Las tareas se ejecutan en segundo plano bajo el límite de concurrencia de la app.",
-    "recentSummary": "{{count}} tarea(s) en las últimas 24 h · se actualiza solo cuando cambia el estado",
+    "recentSummary": "{{count}} tarea(s) · se actualiza solo cuando cambia el estado",
     "reloadAria": "Recargar tareas",
     "refresh": "Actualizar",
     "empty": "Vacío",
@@ -1546,7 +1560,9 @@
     "loadError": "No se pudieron cargar las ejecuciones.",
     "empty": "Ninguna ejecución registrada.",
     "running": "en curso",
-    "openConversation": "Abrir conversación"
+    "openConversation": "Abrir conversación",
+    "attempt": "intento {{count}}",
+    "scheduledFor": "programada para {{when}}"
   },
   "routineEditor": {
     "errors": {
@@ -1833,6 +1849,9 @@
     "threadCount": "{{count}} conversación(es)",
     "renameTitle": "Renombrar conversación",
     "renameDescription": "El nuevo título aparece en la barra lateral y en la paleta.",
+    "saveThread": "Guardar",
+    "deleteAgentConfirm": "Eliminar",
+    "deleteThreadConfirm": "Eliminar",
     "threadTitleAria": "Título de la conversación",
     "deleteThreadTitle": "¿Eliminar conversación?",
     "deleteThreadDescription": "“{{title}}” se eliminará permanentemente.",
@@ -1853,6 +1872,7 @@
     "deleteError": "No se pudo eliminar el agente"
   },
   "panelRoutines": {
+    "deleteTitle": "¿Eliminar rutina?",
     "deleteConfirm": "¿Eliminar la rutina “{{title}}”? La conversación principal del agente se conserva.",
     "error": "Error",
     "schedules_one": "{{count}} programación para {{name}}",

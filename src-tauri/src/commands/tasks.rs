@@ -342,6 +342,7 @@ pub async fn scheduler_tick(app: AppHandle) {
                         "zylara:agent-channel-updated",
                         crate::commands::channels::AgentChannelUpdatedEvent {
                             channel_id: channel_id.to_string(),
+                            message_id: None,
                         },
                     );
                 }
@@ -820,7 +821,10 @@ async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
         if let Some(channel_id) = publish_task_result_to_channel(&state.db, &current, text) {
             let _ = app.emit(
                 "zylara:agent-channel-updated",
-                crate::commands::channels::AgentChannelUpdatedEvent { channel_id },
+                crate::commands::channels::AgentChannelUpdatedEvent {
+                    channel_id,
+                    message_id: None,
+                },
             );
         }
     }
@@ -888,9 +892,9 @@ async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
         return finish_failure(
             app,
             &task,
-            &format!(
-                "AGENT_TASK_INCOMPLETE: a tarefa não foi concluída em {max_turns} turno(s) \
-                 e não devolveu resultado"
+            &crate::i18n::t_args(
+                "tasks.errors.incomplete",
+                &[("max_turns", &max_turns.to_string())],
             ),
         );
     }
@@ -921,7 +925,10 @@ async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
     if let Some(channel_id) = publish_task_result_to_channel(&state.db, &task, &text) {
         let _ = app.emit(
             "zylara:agent-channel-updated",
-            crate::commands::channels::AgentChannelUpdatedEvent { channel_id },
+            crate::commands::channels::AgentChannelUpdatedEvent {
+                channel_id,
+                message_id: None,
+            },
         );
     }
     deliver_task_result(app, &current, "done", &text);
@@ -975,6 +982,7 @@ fn finish_failure(app: &AppHandle, task: &AgentTask, message: &str) -> Result<()
             "zylara:agent-channel-updated",
             crate::commands::channels::AgentChannelUpdatedEvent {
                 channel_id: channel_id.to_string(),
+                message_id: None,
             },
         );
     }

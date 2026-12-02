@@ -66,8 +66,8 @@ export const EXPERIMENTAL_FEATURES = [
   },
   {
     id: 'agentChannels',
-    stage: 'experimental',
-    defaultEnabled: false,
+    stage: 'stable',
+    defaultEnabled: true,
     labelKey: 'experimental.features.agentChannels.label',
     descriptionKey: 'experimental.features.agentChannels.description',
   },

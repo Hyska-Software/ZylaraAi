@@ -49,6 +49,7 @@ import type {
   AgentAvatar as AgentAvatarSpec,
   AgentChannel,
   AgentChannelMessage,
+  AgentChannelUpdatedPayload,
   AgentTask,
   AttachmentInfo,
 } from '@/lib/types';
@@ -360,20 +361,29 @@ export function AgentChannelView({
   }, [activeChannelId, channelId, load]);
 
   useEffect(() => {
-    // Polling refreshes replies published by the member agents while a post is
-    // still running; the backend appends each reply as it finishes.
     const reload = () => void load(true);
+    const onChannelUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<AgentChannelUpdatedPayload>).detail;
+      if (detail?.channelId && detail.channelId !== channelId) return;
+      void load(true);
+    };
     window.addEventListener('zylara:channels-changed', reload);
-    window.addEventListener('zylara:agent-channel-updated', reload);
+    window.addEventListener('zylara:agent-channel-updated', onChannelUpdated);
     window.addEventListener('zylara:agent-task-updated', reload);
-    const interval = window.setInterval(reload, 3000);
     return () => {
-      window.clearInterval(interval);
       window.removeEventListener('zylara:channels-changed', reload);
-      window.removeEventListener('zylara:agent-channel-updated', reload);
+      window.removeEventListener('zylara:agent-channel-updated', onChannelUpdated);
       window.removeEventListener('zylara:agent-task-updated', reload);
     };
-  }, [load]);
+  }, [channelId, load]);
+
+  useEffect(() => {
+    // Safety net only: if an event is missed while a post is running, refresh
+    // slowly instead of polling the backend every few seconds.
+    if (!sending) return;
+    const interval = window.setInterval(() => void load(true), 30_000);
+    return () => window.clearInterval(interval);
+  }, [sending, load]);
 
   /* Follow new replies only while the user is parked at the bottom. */
   useLayoutEffect(() => {

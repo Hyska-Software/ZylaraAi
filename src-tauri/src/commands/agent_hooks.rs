@@ -39,6 +39,7 @@ impl AgentHooks for AppAgentHooks {
             "zylara:agent-channel-updated",
             AgentChannelUpdatedEvent {
                 channel_id: channel_id.to_string(),
+                message_id: None,
             },
         );
     }

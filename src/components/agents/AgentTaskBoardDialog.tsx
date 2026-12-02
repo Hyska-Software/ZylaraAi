@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
 
 import { AgentAvatar } from './AgentAvatar';
+import { AgentConfirmDialog } from './AgentConfirmDialog';
 import { AgentDialogBody } from './AgentDialogBody';
 import {
   Badge,
@@ -18,7 +19,7 @@ import {
   NativeSelect,
 } from '@/components/ui';
 import { api } from '@/lib/api';
-import { formatCurrency } from '@/lib/i18n/format';
+import { formatCurrency, formatDateTime } from '@/lib/i18n/format';
 import { selectActiveAgents, useAgentStore, useChatStore, useUiStore } from '@/lib/store';
 import type { Agent, AgentChannel, AgentTask } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -46,9 +47,6 @@ const REASSIGNABLE: Record<string, true> = {
   review: true,
 };
 
-/** The board only keeps recent work visible; older tasks stay in the DB. */
-const RECENT_WINDOW_MS = 24 * 60 * 60 * 1000;
-
 /** Global kanban of delegated tasks across every agent/channel. */
 export function AgentTaskBoardDialog({
   open,
@@ -72,6 +70,7 @@ export function AgentTaskBoardDialog({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<AgentTask | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -81,8 +80,7 @@ export function AgentTaskBoardDialog({
         api.listAgentTasks({ channelId, ownerAgentId }),
         api.listAgentChannels(),
       ]);
-      const cutoff = Date.now() - RECENT_WINDOW_MS;
-      setTasks(nextTasks.filter((task) => task.updatedAt >= cutoff));
+      setTasks(nextTasks);
       setChannels(nextChannels);
     } catch (caught) {
       setError(String(caught));
@@ -119,7 +117,6 @@ export function AgentTaskBoardDialog({
   };
 
   const cancel = async (task: AgentTask) => {
-    if (!window.confirm(t('tasks.cancelConfirm', { title: task.title }))) return;
     setBusyId(task.id);
     try {
       const updated = await api.cancelAgentTask(task.id);
@@ -166,6 +163,7 @@ export function AgentTaskBoardDialog({
   };
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-6xl">
         <DialogHeader className="pb-4 pr-12">
@@ -250,6 +248,9 @@ export function AgentTaskBoardDialog({
                             <span>{formatCurrency(task.maxCost)}</span>
                           </p>
                         </button>
+                        <p className="mt-1 text-[10px] text-foreground-subtle">
+                          {t('tasks.updatedAt', { date: formatDateTime(task.updatedAt) })}
+                        </p>
                         {TASK_RESUMABLE_STATUSES.includes(task.status) ? (
                           <Button
                             size="sm"
@@ -291,7 +292,7 @@ export function AgentTaskBoardDialog({
                               variant="ghost"
                               className="mt-1.5 w-full"
                               disabled={busyId === task.id}
-                              onClick={() => void cancel(task)}
+                              onClick={() => setCancelTarget(task)}
                             >
                               {busyId === task.id ? (
                                 <Loader2 className="mr-1.5 size-3 animate-spin" />
@@ -307,7 +308,7 @@ export function AgentTaskBoardDialog({
                             variant="ghost"
                             className="mt-1.5 w-full"
                             disabled={busyId === task.id}
-                            onClick={() => void cancel(task)}
+                            onClick={() => setCancelTarget(task)}
                           >
                             {busyId === task.id ? (
                               <Loader2 className="mr-1.5 size-3 animate-spin" />
@@ -334,5 +335,24 @@ export function AgentTaskBoardDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    <AgentConfirmDialog
+      open={cancelTarget !== null}
+      title={t('tasks.cancelTitle')}
+      description={
+        cancelTarget
+          ? t('tasks.cancelConfirm', { title: cancelTarget.title })
+          : ''
+      }
+      confirmLabel={t('tasks.cancelConfirmAction')}
+      cancelLabel={t('common:actions.cancel')}
+      tone="danger"
+      onConfirm={() => {
+        const target = cancelTarget;
+        setCancelTarget(null);
+        if (target) void cancel(target);
+      }}
+      onOpenChange={(open) => !open && setCancelTarget(null)}
+    />
+    </>
   );
 }

@@ -123,6 +123,9 @@ export const ROUTINE_STATUS_META: Record<
   get queued() {
     return { label: t('code:calendar.status.queued'), tone: 'accent' as const };
   },
+  get retry() {
+    return { label: t('code:calendar.status.retry'), tone: 'warning' as const };
+  },
 };
 
 /** Monday-first short weekday header labels, resolved in the current language. */

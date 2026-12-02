@@ -14,6 +14,7 @@ import {
 import { toast } from 'sonner';
 
 import type { AgentPanelContext } from './AgentPanel';
+import { AgentConfirmDialog } from './AgentConfirmDialog';
 import { AgentRoutineEditorDialog } from './AgentRoutineEditorDialog';
 import { relativeTime } from './agentUtils';
 import { Badge, Button, Switch } from '@/components/ui';
@@ -35,6 +36,7 @@ export function AgentPanelRoutines({ context }: { context: AgentPanelContext }) 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AgentRoutine | null>(null);
   const [editor, setEditor] = useState<{ routine: AgentRoutine | null } | null>(null);
   const [logsOpen, setLogsOpen] = useState(false);
   const [runs, setRuns] = useState<Array<{ run: AgentRoutineRun; routine: AgentRoutine }>>([]);
@@ -98,14 +100,6 @@ export function AgentPanelRoutines({ context }: { context: AgentPanelContext }) 
   };
 
   const remove = async (routine: AgentRoutine) => {
-    // eslint-disable-next-line no-alert -- destructive action needs a native confirmation here
-    if (
-      !window.confirm(
-        t('panelRoutines.deleteConfirm', { title: routine.title }),
-      )
-    ) {
-      return;
-    }
     setBusyId(routine.id);
     try {
       await api.deleteAgentRoutine(routine.id);
@@ -323,7 +317,7 @@ export function AgentPanelRoutines({ context }: { context: AgentPanelContext }) 
                       size="sm"
                       variant="ghost"
                       disabled={busyId === routine.id}
-                      onClick={() => void remove(routine)}
+                      onClick={() => setDeleteTarget(routine)}
                     >
                       <Trash2 className="mr-1.5 size-3.5" />
                       {t('common:actions.delete')}
@@ -355,6 +349,24 @@ export function AgentPanelRoutines({ context }: { context: AgentPanelContext }) 
         initialAgentId={agent.id}
         routine={editor?.routine ?? null}
         onSaved={handleSaved}
+      />
+      <AgentConfirmDialog
+        open={deleteTarget !== null}
+        title={t('panelRoutines.deleteTitle')}
+        description={
+          deleteTarget
+            ? t('panelRoutines.deleteConfirm', { title: deleteTarget.title })
+            : ''
+        }
+        confirmLabel={t('common:actions.delete')}
+        cancelLabel={t('common:actions.cancel')}
+        tone="danger"
+        onConfirm={() => {
+          const target = deleteTarget;
+          setDeleteTarget(null);
+          if (target) void remove(target);
+        }}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
       />
     </div>
   );

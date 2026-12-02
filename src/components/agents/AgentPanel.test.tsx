@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   listAgentRoutines: vi.fn(),
+  listAgentChannels: vi.fn(),
   updateAgent: vi.fn(),
   computerPreview: vi.fn(),
   dockerPullImage: vi.fn(),
@@ -91,6 +92,7 @@ const context = {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.listAgentRoutines.mockResolvedValue([]);
+  mocks.listAgentChannels.mockResolvedValue([]);
   mocks.getAgentUsage.mockResolvedValue(null);
   mocks.listAgentTasks.mockResolvedValue([]);
   mocks.listComputerActions.mockResolvedValue([]);
@@ -159,12 +161,38 @@ describe('AgentPanel — Tela', () => {
     expect(screen.getByText('Abra uma conversa com Irineu para ver o desktop.')).toBeTruthy();
   });
 
-  it('salva o ambiente e liga a capability com confirmação', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    render(<AgentPanelScreen context={context} />);
+  it('salva o ambiente e liga a capability somente após confirmação', async () => {
+    const incapableAgent: Agent = {
+      ...agent,
+      capabilities: { ...agent.capabilities, computerUse: false, screenCapture: false },
+    };
+    useAgentStore.setState({
+      agentsById: { [incapableAgent.id]: incapableAgent },
+      orderedIds: [incapableAgent.id],
+    });
+    render(<AgentPanelScreen context={{ ...context, agent: incapableAgent }} />);
 
-    fireEvent.click(screen.getByText('Este computador').closest('button')!);
+    const chooseThisComputer = () =>
+      fireEvent.click(screen.getByText('Este computador').closest('button')!);
 
+    chooseThisComputer();
+    const dialog = screen.getByRole('alertdialog');
+    expect(within(dialog).getByText('Alterar ambiente?')).toBeTruthy();
+    expect(
+      within(dialog).getByText(/Ativar o controle do computador para Irineu/),
+    ).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(mocks.updateAgent).not.toHaveBeenCalled();
+
+    chooseThisComputer();
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Confirmar',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     await waitFor(() =>
       expect(mocks.updateAgent).toHaveBeenCalledWith(
         'agent-1',
@@ -174,6 +202,17 @@ describe('AgentPanel — Tela', () => {
         }),
       ),
     );
+  });
+
+  it('mostra a confirmação específica ao liberar o navegador', async () => {
+    render(<AgentPanelScreen context={context} />);
+
+    fireEvent.click(screen.getByText('Navegador').closest('button')!);
+    const dialog = screen.getByRole('alertdialog');
+    expect(
+      within(dialog).getByText(/Permitir que Irineu use um navegador controlado/),
+    ).toBeTruthy();
+    expect(mocks.updateAgent).not.toHaveBeenCalled();
   });
 
   it('explica como configurar o Docker quando a imagem do desktop privado falha', async () => {
@@ -409,6 +448,35 @@ describe('AgentPanel — Dados', () => {
     expect(screen.getAllByText('Tarefas').length).toBeGreaterThan(0);
     expect(await screen.findByText('1 aberta(s) de 1')).toBeTruthy();
     expect(screen.getByText('Computador')).toBeTruthy();
+  });
+});
+
+describe('AgentPanel — canais', () => {
+  it('mostra o canal real com membros e líder', async () => {
+    mocks.listAgentChannels.mockResolvedValue([
+      {
+        id: 'channel-1',
+        name: 'Lançamento',
+        kind: 'channel',
+        memberIds: [agent.id],
+        leaderAgentId: agent.id,
+        createdAt: 1,
+        updatedAt: 1,
+        lastMessageAt: null,
+      },
+    ]);
+    useUiStore.setState({
+      activeAgentId: agent.id,
+      activeChannelId: 'channel-1',
+      agentPanelOpen: true,
+      agentRightPanel: 'agent',
+      pluginDockTab: { chat: null, code: null, agent: null },
+    });
+    render(<AgentPanel />);
+
+    expect(await screen.findByText('Lançamento')).toBeTruthy();
+    expect(screen.getByText(new RegExp(`Membros: ${agent.name}`))).toBeTruthy();
+    expect(screen.getByText(new RegExp(`Líder: ${agent.name}`))).toBeTruthy();
   });
 });
 

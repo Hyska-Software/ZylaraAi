@@ -21,6 +21,7 @@ import {
 import { toast } from 'sonner';
 
 import type { AgentPanelContext } from './AgentPanel';
+import { AgentConfirmDialog } from './AgentConfirmDialog';
 import { inputFromAgent } from './agentUtils';
 import { ComputerDockerHelp, isComputerDockerError } from './ComputerDockerHelp';
 import { PrivateDesktopViewer } from './PrivateDesktopViewer';
@@ -102,6 +103,7 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewEnabled, setPreviewEnabled] = useState(true);
   const [environmentBusy, setEnvironmentBusy] = useState(false);
+  const [pendingEnvironment, setPendingEnvironment] = useState<ComputerEnvironment | null>(null);
   const [controlBusy, setControlBusy] = useState(false);
   const [routineCount, setRoutineCount] = useState(0);
   const [localExpanded, setLocalExpanded] = useState(false);
@@ -210,26 +212,27 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
     };
   }, [agent.id, agent.updatedAt]);
 
-  const selectEnvironment = async (next: ComputerEnvironment) => {
+  const selectEnvironment = (next: ComputerEnvironment) => {
     if (next === environment) return;
     const needsComputer = next === 'this_computer' || next === 'private_desktop';
     const needsBrowser = next === 'browser';
-    if (needsComputer && !computerCapable) {
-      const confirmed = window.confirm(
-        t('screen.confirmComputer', { name: agent.name }),
-      );
-      if (!confirmed) return;
+    if (
+      (needsComputer && !computerCapable) ||
+      (needsBrowser && !agent.capabilities.browserUse)
+    ) {
+      setPendingEnvironment(next);
+      return;
     }
-    if (needsBrowser && !agent.capabilities.browserUse) {
-      const confirmed = window.confirm(
-        t('screen.confirmBrowser', { name: agent.name }),
-      );
-      if (!confirmed) return;
-    }
+    void applyEnvironment(next);
+  };
+
+  const applyEnvironment = async (next: ComputerEnvironment) => {
     setEnvironmentBusy(true);
     try {
       const input = inputFromAgent(agent);
       input.computerEnvironment = next;
+      const needsComputer = next === 'this_computer' || next === 'private_desktop';
+      const needsBrowser = next === 'browser';
       if (needsComputer) {
         input.capabilities = {
           ...input.capabilities,
@@ -303,6 +306,7 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
   };
 
   return (
+    <>
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="flex flex-col gap-4 p-3">
         <section aria-label={t('screen.desktopAria')} className="flex flex-col gap-2">
@@ -553,5 +557,23 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
         </section>
       </div>
     </div>
+    <AgentConfirmDialog
+      open={pendingEnvironment !== null}
+      title={t('screen.confirmEnvironmentTitle')}
+      description={
+        pendingEnvironment === 'browser'
+          ? t('screen.confirmBrowser', { name: agent.name })
+          : t('screen.confirmComputer', { name: agent.name })
+      }
+      confirmLabel={t('common:actions.confirm')}
+      cancelLabel={t('common:actions.cancel')}
+      onConfirm={() => {
+        const next = pendingEnvironment;
+        setPendingEnvironment(null);
+        if (next) void applyEnvironment(next);
+      }}
+      onOpenChange={(open) => !open && setPendingEnvironment(null)}
+    />
+    </>
   );
 }

@@ -1,6 +1,6 @@
 # Agents platform — evidências
 
-Data: 2026-11-02 (v1.15, working tree).
+Datas: 2026-11-02 (v1.15) e 2026-12-01 (F4 — robustez dos sistemas existentes, working tree).
 
 ## Verificações executadas
 
@@ -49,6 +49,52 @@ Python 3.11.2
 git version 2.39.5
 ripgrep 13.0.0
 ```
+
+## Verificação F4 — robustez e acabamento (2026-12-01)
+
+```text
+pnpm typecheck
+> tsc --noEmit
+(sem erros)
+
+pnpm test (suíte completa)
+Test Files  268 passed (268)
+Tests       3736 passed (3736)
+Duration    549.10s
+
+cd src-tauri && cargo check
+Finished `dev` profile [unoptimized + debuginfo] (warnings aceitáveis)
+
+cd src-tauri && cargo test --lib
+test result: ok. 1823 passed; 0 failed; 23 ignored; 0 measured; 0 filtered out; finished in 69.27s
+
+pnpm build
+✓ built in 27.38s
+
+node scripts/check-ui-copy.mjs
+no hardcoded UI copy found.
+node scripts/check-rust-copy.mjs
+no unlocalized Rust UI copy found.
+```
+
+`pnpm build` regenera `data/catalog.json` a partir das fontes ao vivo; o diff
+gerado foi restaurado para não incluir mudança alheia a esta rodada.
+
+### Cobertura F4
+
+- Canais: flag `agentChannels` estável, painel direito com o canal real, evento
+  `zylara:agent-channel-updated` com `messageId`, routing de menção e view sem
+  polling de 3 s (`commands/channels.rs`, `AgentChannelView.test.tsx`,
+  `AgentPanel.test.tsx`, `experiments.test.ts`, `ExperimentalTab.test.tsx`).
+- Memória: recall por relevância e deduplicação com revisão/cache estáveis e
+  busca/filtro na UI (`agents/mod.rs`, `harness/mod.rs`,
+  `AgentMemoryPanel.test.tsx`).
+- Rotinas: catch-up limitado, retry transitório com backoff e histórico com
+  `attempt`/`scheduledFor` (`commands/routines.rs`, `db.rs`,
+  `AgentRoutineRunsDialog.tsx`).
+- Polimento: `AgentConfirmDialog` substitui `window.confirm`, quadro sem filtro
+  de 24 h e chaves i18n en/es/pt-BR no renderer e no backend
+  (`agentUtils.test.ts`, `AgentTaskBoardDialog.test.tsx`).
 
 ## Cobertura nova (2026-11-02)
 

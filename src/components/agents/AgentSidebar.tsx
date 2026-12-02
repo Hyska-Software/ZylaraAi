@@ -48,7 +48,12 @@ import { AgentDialogBody } from './AgentDialogBody';
 import { AgentRevisionDialog } from './AgentRevisionDialog';
 import { AgentTaskBoardDialog } from './AgentTaskBoardDialog';
 import { AgentTasksDialog } from './AgentTasksDialog';
-import { departmentKey, localizedDepartment, relativeTime } from './agentUtils';
+import {
+  departmentKey,
+  isDefaultMainConversationTitle,
+  localizedDepartment,
+  relativeTime,
+} from './agentUtils';
 import { compareText, localeLowerCase } from '@/lib/i18n/format';
 import {
   Button,
@@ -145,16 +150,11 @@ function ThreadRow({
   const awaitingAnswer = (session?.questions.length ?? 0) > 0;
   const failed = Boolean(session?.error);
   const { t } = useTranslation('agents');
-  const defaultMainTitles = [
-    t('threads.main'),
-    'Conversa principal',
-    'Main conversation',
-    'Conversación principal',
-  ];
+  const mainTitle = t('threads.main');
   const mainLabel = conversation.isMain
-    ? defaultMainTitles.includes(conversation.title)
-      ? t('threads.main')
-      : `${conversation.title} · ${t('threads.main')}`
+    ? isDefaultMainConversationTitle(conversation.title, mainTitle)
+      ? mainTitle
+      : `${conversation.title} · ${mainTitle}`
     : conversation.title;
   return (
     <div
@@ -1389,7 +1389,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
             </Button>
             <Button variant="danger" disabled={deleteThreads > 0} onClick={() => void confirmDelete()}>
               <Trash2 className="mr-1.5 size-3.5" />
-              Excluir
+              {t('sidebar.deleteAgentConfirm')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1534,7 +1534,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
               disabled={renameThreadBusy || !renameThreadValue.trim()}
               onClick={() => void confirmThreadRename()}
             >
-              Salvar
+              {t('sidebar.saveThread')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1563,7 +1563,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
               onClick={() => void confirmThreadDelete()}
             >
               <Trash2 className="mr-1.5 size-3.5" />
-              Excluir
+              {t('sidebar.deleteThreadConfirm')}
             </Button>
           </DialogFooter>
         </DialogContent>

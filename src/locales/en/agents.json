@@ -637,8 +637,14 @@
       "procedure": "Procedure",
       "note": "Note"
     },
+    "clearTitle": "Clear memories?",
     "clearConfirm": "Delete all {{count}} memories of this agent?",
-    "clearConfirm_zero": "Delete all {{count}} memories of this agent?"
+    "clearConfirm_zero": "Delete all {{count}} memories of this agent?",
+    "searchAria": "Search memories",
+    "filterAll": "All types",
+    "filterKindAria": "Filter by memory type",
+    "noMatches": "No memories match this filter.",
+    "sourceLabel": "Source"
   },
   "workspace": {
     "notice": {
@@ -766,6 +772,9 @@
     "channelFallbackName": "Channel",
     "sharedChannel": "Shared channel",
     "sharedChannelHint": "The Screen/Routines/Browser tabs are available when you open a member agent’s thread.",
+    "channelMembers": "Members",
+    "channelLeader": "Leader",
+    "channelUnavailable": "This channel is no longer available.",
     "selectAgent": "Select an agent to see the details.",
     "resizeAria": "Resize agent panel"
   },
@@ -843,6 +852,7 @@
   "screen": {
     "youControl": "You have control",
     "paused": "Paused",
+    "confirmEnvironmentTitle": "Change environment?",
     "confirmComputer": "Enable computer control for {{name}}? Every mouse/keyboard action still requires approval.",
     "confirmBrowser": "Let {{name}} use a controlled browser? Downloads and page actions still require approval.",
     "nextTurn": "The change applies from the next turn.",
@@ -918,6 +928,7 @@
     "nameRequired": "Give the channel a name.",
     "updated": "Channel updated",
     "created": "Channel created",
+    "deleteTitle": "Delete channel?",
     "deleteConfirm": "Delete the channel “{{name}}”? The shared history and derived threads will be removed.",
     "deleted": "Channel deleted",
     "editTitle": "Edit channel",
@@ -990,7 +1001,10 @@
   "tasks": {
     "noThreadTitle": "This task has no thread yet",
     "noThreadDescription": "Run the task to create the agent thread.",
+    "cancelTitle": "Cancel task?",
+    "cancelConfirmAction": "Cancel task",
     "cancelConfirm": "Cancel the task “{{title}}”?",
+    "updatedAt": "Updated {{date}}",
     "cancelled": "Task cancelled",
     "cancelError": "Could not cancel",
     "resumed": "Task resumed",
@@ -1001,7 +1015,7 @@
     "boardTitle": "Tasks of {{name}}",
     "description": "Board of delegations between agents. Open the thread to see the full history or cancel a running task.",
     "dialogDescription": "Delegated work with an owner, budget and its own thread. Tasks run in the background under the app concurrency limit.",
-    "recentSummary": "{{count}} task(s) in the last 24h · updates automatically when the status changes",
+    "recentSummary": "{{count}} task(s) · updates automatically when the status changes",
     "reloadAria": "Reload tasks",
     "refresh": "Refresh",
     "empty": "Empty",
@@ -1546,7 +1560,9 @@
     "loadError": "Could not load the runs.",
     "empty": "No run recorded.",
     "running": "in progress",
-    "openConversation": "Open conversation"
+    "openConversation": "Open conversation",
+    "attempt": "attempt {{count}}",
+    "scheduledFor": "scheduled {{when}}"
   },
   "routineEditor": {
     "errors": {
@@ -1833,6 +1849,9 @@
     "threadCount": "{{count}} conversation(s)",
     "renameTitle": "Rename conversation",
     "renameDescription": "The new title appears in the sidebar and in the palette.",
+    "saveThread": "Save",
+    "deleteAgentConfirm": "Delete",
+    "deleteThreadConfirm": "Delete",
     "threadTitleAria": "Conversation title",
     "deleteThreadTitle": "Delete conversation?",
     "deleteThreadDescription": "“{{title}}” will be permanently removed.",
@@ -1853,6 +1872,7 @@
     "deleteError": "Could not delete the agent"
   },
   "panelRoutines": {
+    "deleteTitle": "Delete routine?",
     "deleteConfirm": "Delete the routine “{{title}}”? The agent main conversation is preserved.",
     "error": "Error",
     "schedules_one": "{{count}} schedule for {{name}}",

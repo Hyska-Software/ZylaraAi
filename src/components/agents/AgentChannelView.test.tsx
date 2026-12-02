@@ -308,4 +308,32 @@ describe('AgentChannelView — anexos', () => {
       expect(mocks.importAttachments).toHaveBeenCalledWith(['C:\\a.pdf']),
     );
   });
+
+  it('recarrega o histórico quando o backend publica uma mensagem no canal', async () => {
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+    await screen.findByLabelText('Mensagem para o canal Lançamento');
+    const before = mocks.listAgentChannelMessages.mock.calls.length;
+    mocks.listAgentChannelMessages.mockResolvedValue([
+      {
+        id: 'm-2',
+        channelId: 'channel-1',
+        role: 'agent',
+        agentId: 'agent-1',
+        content: 'resposta publicada',
+        attachments: [],
+        createdAt: 2,
+      },
+    ]);
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('zylara:agent-channel-updated', {
+          detail: { channelId: 'channel-1', messageId: 'm-2' },
+        }),
+      );
+    });
+
+    expect(await screen.findByText('resposta publicada')).toBeTruthy();
+    expect(mocks.listAgentChannelMessages.mock.calls.length).toBeGreaterThan(before);
+  });
 });

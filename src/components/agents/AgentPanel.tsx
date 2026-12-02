@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import { AgentAvatarStack } from './AgentAvatarStack';
 import { AgentPanelBrowser } from './AgentPanelBrowser';
 import { AgentPanelData } from './AgentPanelData';
 import { AgentPanelRoutines } from './AgentPanelRoutines';
@@ -100,6 +101,7 @@ export function AgentPanel() {
   const setSidePanelWidth = useUiStore((state) => state.setSidePanelWidth);
   const viewportWidth = useViewportWidth();
   const agent = useAgentStore((state) => selectAgent(state, activeAgentId));
+  const agentsById = useAgentStore((state) => state.agentsById);
   const activeId = useChatStore((state) => state.activeId);
   const conversations = useChatStore((state) => state.conversations);
   const openConversation = useChatStore((state) => state.openConversation);
@@ -111,9 +113,33 @@ export function AgentPanel() {
   const conversation = activeId
     ? conversations.find((entry) => entry.id === activeId) ?? null
     : null;
-  const channel = useMemo<AgentChannel | null>(
-    () => (activeChannelId ? ({ id: activeChannelId, name: t('panel.channelFallbackName') } as AgentChannel) : null),
-    [activeChannelId, t],
+  const [channel, setChannel] = useState<AgentChannel | null>(null);
+  useEffect(() => {
+    let active = true;
+    const load = () => {
+      if (!activeChannelId) {
+        setChannel(null);
+        return;
+      }
+      void api
+        .listAgentChannels()
+        .then((channels) => {
+          if (active) setChannel(channels.find((entry) => entry.id === activeChannelId) ?? null);
+        })
+        .catch(() => {
+          if (active) setChannel(null);
+        });
+    };
+    load();
+    window.addEventListener('zylara:channels-changed', load);
+    return () => {
+      active = false;
+      window.removeEventListener('zylara:channels-changed', load);
+    };
+  }, [activeChannelId]);
+  const channelMembers = useMemo(
+    () => channel?.memberIds.map((id) => agentsById[id]).filter((agent): agent is Agent => Boolean(agent)) ?? [],
+    [agentsById, channel],
   );
 
   const loadActivityCount = useCallback(async () => {
@@ -196,7 +222,7 @@ export function AgentPanel() {
     setPreviewWidth(null);
   };
 
-  const visibleTabs: AgentPanelTabDef[] = channel
+  const visibleTabs: AgentPanelTabDef[] = activeChannelId
     ? [{ id: 'data', labelKey: 'panel.channelTab', icon: Database }]
     : sortStableByOrder(
         PANEL_TABS.map((entry) => entry.id),
@@ -205,7 +231,7 @@ export function AgentPanel() {
         const entry = PANEL_TABS.find((candidate) => candidate.id === id);
         return entry ? [entry] : [];
       });
-  const activeTab = channel ? 'data' : tab;
+  const activeTab = activeChannelId ? 'data' : tab;
   const compactTabs = layout.width < 430;
 
   const selectTab = (next: AgentPanelTab) => {
@@ -257,7 +283,7 @@ export function AgentPanel() {
 
   return (
     <AnimatedSidePanel
-      open={open && Boolean(agent || channel)}
+      open={open && Boolean(agent || activeChannelId)}
       width={panelWidth}
       label={t('panel.aria')}
       overlay={overlay}
@@ -386,12 +412,28 @@ export function AgentPanel() {
         {pluginDock ? (
           <PluginDockTabHost layout="agent" tabKey={pluginDock} />
         ) : channel ? (
-          <div className="flex flex-col gap-2 p-3 text-[12px] text-foreground-muted">
+          <div className="flex flex-col gap-3 p-3 text-[12px] text-foreground-muted">
+            <div className="flex items-center gap-2">
+              <AgentAvatarStack
+                members={channelMembers.map((member) => ({
+                  id: member.id,
+                  name: member.name,
+                  avatar: member.avatar,
+                }))}
+                size="sm"
+                max={4}
+              />
+              <span className="font-medium text-foreground">{channel.name}</span>
+            </div>
             <p className="font-medium text-foreground">{t('panel.sharedChannel')}</p>
-            <p>
-              {t('panel.sharedChannelHint')}
-            </p>
+            <p>{t('panel.channelMembers')}: {channelMembers.map((member) => member.name).join(', ')}</p>
+            {channel.leaderAgentId && agentsById[channel.leaderAgentId] ? (
+              <p>{t('panel.channelLeader')}: {agentsById[channel.leaderAgentId]?.name}</p>
+            ) : null}
+            <p>{t('panel.sharedChannelHint')}</p>
           </div>
+        ) : activeChannelId ? (
+          <div className="p-3 text-[12px] text-foreground-muted">{t('panel.channelUnavailable')}</div>
         ) : activeTab === 'screen' && context ? (
           <AgentPanelScreen context={context} />
         ) : activeTab === 'routines' && context ? (

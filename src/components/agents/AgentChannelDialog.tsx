@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
 
 import { AgentAvatar } from './AgentAvatar';
+import { AgentConfirmDialog } from './AgentConfirmDialog';
 import { AgentDialogBody } from './AgentDialogBody';
 import {
   Button,
@@ -44,6 +45,7 @@ export function AgentChannelDialog({
   const [memberIds, setMemberIds] = useState<string[]>([]);
   const [leaderAgentId, setLeaderAgentId] = useState<string | null>(null);
   const [leaderOpen, setLeaderOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,6 +55,7 @@ export function AgentChannelDialog({
     setMemberIds(channel?.memberIds ?? []);
     setLeaderAgentId(channel?.leaderAgentId ?? null);
     setLeaderOpen(false);
+    setDeleteConfirmOpen(false);
     setError(null);
   }, [open, channel]);
 
@@ -125,10 +128,6 @@ export function AgentChannelDialog({
 
   const remove = async () => {
     if (!channel) return;
-    // eslint-disable-next-line no-alert -- destructive action needs a native confirmation here
-    if (!window.confirm(t('channelDialog.deleteConfirm', { name: channel.name }))) {
-      return;
-    }
     try {
       await api.deleteAgentChannel(channel.id);
       onDeleted?.(channel.id);
@@ -140,6 +139,7 @@ export function AgentChannelDialog({
   };
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader className="pb-4 pr-12">
@@ -309,7 +309,12 @@ export function AgentChannelDialog({
         </AgentDialogBody>
         <DialogFooter>
           {channel ? (
-            <Button variant="ghost" className="mr-auto text-danger" onClick={() => void remove()} disabled={saving}>
+            <Button
+              variant="ghost"
+              className="mr-auto text-danger"
+              onClick={() => setDeleteConfirmOpen(true)}
+              disabled={saving}
+            >
               {t('channelDialog.delete')}
             </Button>
           ) : null}
@@ -327,5 +332,18 @@ export function AgentChannelDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    <AgentConfirmDialog
+      open={deleteConfirmOpen}
+      title={t('channelDialog.deleteTitle')}
+      description={
+        channel ? t('channelDialog.deleteConfirm', { name: channel.name }) : ''
+      }
+      confirmLabel={t('common:actions.delete')}
+      cancelLabel={t('common:actions.cancel')}
+      tone="danger"
+      onConfirm={() => void remove()}
+      onOpenChange={setDeleteConfirmOpen}
+    />
+    </>
   );
 }

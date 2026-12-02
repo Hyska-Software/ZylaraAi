@@ -185,6 +185,7 @@ async fn deliver_inbox_item(app: AppHandle, item: AgentInboxItem) {
                 "zylara:agent-channel-updated",
                 crate::commands::channels::AgentChannelUpdatedEvent {
                     channel_id: channel.id.clone(),
+                    message_id: None,
                 },
             );
             let _ = app.emit(

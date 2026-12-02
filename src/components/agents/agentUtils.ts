@@ -1,8 +1,25 @@
 import { t } from '@/lib/i18n';
 import { formatDate, formatNumber } from '@/lib/i18n/format';
+import { resources } from '@/lib/i18n/resources';
 import type { ProviderInfo } from '@/lib/types';
 
 export { inputFromAgent } from '@/lib/agentInput';
+
+/** Main-thread titles persisted by older versions in every supported locale. */
+const LEGACY_MAIN_TITLES = new Set(
+  Object.values(resources).map((catalog) => catalog.agents.threads.main),
+);
+
+/**
+ * Recognizes both the current localized label and legacy stored titles without
+ * duplicating UI copy in code.
+ */
+export function isDefaultMainConversationTitle(
+  title: string,
+  localizedTitle: string,
+): boolean {
+  return title === localizedTitle || LEGACY_MAIN_TITLES.has(title);
+}
 
 export function relativeTime(timestamp: number | null | undefined): string {
   if (!timestamp) return '';

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Loader2, Pin, PinOff, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Button, IconButton, NativeSelect, Textarea } from '@/components/ui';
+import { AgentConfirmDialog } from './AgentConfirmDialog';
+import { Button, IconButton, Input, NativeSelect, Textarea } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { AgentMemory, AgentMemoryKind, AgentSharedMemory } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -52,6 +53,18 @@ export function AgentMemoryPanel({
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [kindFilter, setKindFilter] = useState<AgentMemoryKind | 'all'>('all');
+
+  const visibleMemories = useMemo(() => {
+    const needle = search.trim().toLocaleLowerCase();
+    return memories.filter(
+      (memory) =>
+        (kindFilter === 'all' || memory.kind === kindFilter) &&
+        (!needle || memory.content.toLocaleLowerCase().includes(needle)),
+    );
+  }, [kindFilter, memories, search]);
 
   const load = useCallback(async () => {
     if (!agentId) {
@@ -139,8 +152,6 @@ export function AgentMemoryPanel({
 
   const clearAll = async () => {
     if (!agentId || memories.length === 0) return;
-    // eslint-disable-next-line no-alert -- destructive action needs a native confirmation here
-    if (!window.confirm(t('memory.clearConfirm', { count: memories.length }))) return;
     try {
       await api.clearAgentMemories(agentId);
       setMemories([]);
@@ -241,7 +252,12 @@ export function AgentMemoryPanel({
             : t('memory.private.disabledNote')}
         </p>
         {memories.length > 0 ? (
-          <Button size="sm" variant="ghost" className="shrink-0 text-danger" onClick={() => void clearAll()}>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="shrink-0 text-danger"
+            onClick={() => setClearConfirmOpen(true)}
+          >
             {t('memory.clear')}
           </Button>
         ) : null}
@@ -285,6 +301,29 @@ export function AgentMemoryPanel({
         />
       </div>
 
+      <div className="flex items-center gap-2">
+        <Input
+          value={search}
+          aria-label={t('memory.searchAria')}
+          placeholder={t('memory.searchAria')}
+          className="h-8 min-w-0 flex-1 text-[12px]"
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        <NativeSelect
+          value={kindFilter}
+          aria-label={t('memory.filterKindAria')}
+          className="h-8 w-28 text-[12px]"
+          onChange={(event) => setKindFilter(event.target.value as AgentMemoryKind | 'all')}
+        >
+          <option value="all">{t('memory.filterAll')}</option>
+          {KIND_OPTIONS.map((kind) => (
+            <option key={kind} value={kind}>
+              {kindLabel(kind, t)}
+            </option>
+          ))}
+        </NativeSelect>
+      </div>
+
       {loading ? (
         <p className="text-[12px] text-foreground-muted">{t('memory.loading')}</p>
       ) : error ? (
@@ -298,9 +337,13 @@ export function AgentMemoryPanel({
         <p className="py-2 text-center text-[12px] text-foreground-subtle">
           {t('memory.empty')}
         </p>
+      ) : visibleMemories.length === 0 ? (
+        <p className="py-2 text-center text-[12px] text-foreground-subtle">
+          {t('memory.noMatches')}
+        </p>
       ) : (
         <ul className="space-y-1.5">
-          {memories.map((memory) => (
+          {visibleMemories.map((memory) => (
             <li
               key={memory.id}
               className="rounded-xl bg-surface p-3"
@@ -340,6 +383,11 @@ export function AgentMemoryPanel({
                       {memory.content}
                     </button>
                   )}
+                  {memory.sourceConversationId ? (
+                    <p className="mt-1 text-[10px] text-foreground-subtle">
+                      {t('memory.sourceLabel')}: {memory.sourceConversationId.slice(0, 8)}
+                    </p>
+                  ) : null}
                 </div>
                 <IconButton
                   label={memory.pinned ? t('memory.unpinAria') : t('memory.pinAria')}
@@ -370,6 +418,16 @@ export function AgentMemoryPanel({
       ) : null}
         </>
       )}
+      <AgentConfirmDialog
+        open={clearConfirmOpen}
+        title={t('memory.clearTitle')}
+        description={t('memory.clearConfirm', { count: memories.length })}
+        confirmLabel={t('common:actions.delete')}
+        cancelLabel={t('common:actions.cancel')}
+        tone="danger"
+        onConfirm={() => void clearAll()}
+        onOpenChange={setClearConfirmOpen}
+      />
     </div>
   );
 }

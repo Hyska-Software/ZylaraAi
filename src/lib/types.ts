@@ -1704,6 +1704,12 @@ export interface AgentChannelPostResult {
   errors: string[];
 }
 
+/** Payload of `zylara:agent-channel-updated` emitted by the backend. */
+export interface AgentChannelUpdatedPayload {
+  channelId: string;
+  messageId?: string | null;
+}
+
 export interface AgentInboxItem {
   id: string;
   recipientAgentId: string;
@@ -1924,6 +1930,8 @@ export interface AgentRoutineRun {
   error: string | null;
   startedAt: number;
   endedAt: number | null;
+  attempt?: number;
+  scheduledFor?: number | null;
 }
 
 export interface McpServerSummary {

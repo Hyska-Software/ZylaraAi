@@ -42,8 +42,9 @@ describe('ExperimentalTab', () => {
     render(<ExperimentalTab />);
 
     expect(screen.getByRole('note', { name: 'Experimental' })).toBeTruthy();
-    expect(screen.getAllByRole('switch')).toHaveLength(4);
+    expect(screen.getAllByRole('switch')).toHaveLength(3);
     expect(screen.getByRole('switch', { name: 'Agentes ACP' })).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: 'Canais de agentes' })).toBeNull();
     expect(screen.getByText('Recursos experimentais')).toBeTruthy();
   });
 

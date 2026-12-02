@@ -172,9 +172,14 @@ persona vinculada à conversa. `TurnOptions` carrega esses campos com
   memória mais recente é renderizado (`load_surface_items`), então fatos
   apagados não sobrevivem em blocos antigos. Desligar a memória remove os
   `surface_items` antigos das threads do agente.
-- Orçamento de contexto: 8 KiB; memórias fixadas primeiro, depois as mais
-  recentes. O agente é instruído a não guardar segredos, credenciais, estado
-  transitório ou transcripts.
+- Orçamento de contexto: 8 KiB (5 KiB privadas + 3 KiB compartilhadas); memórias
+  fixadas primeiro, depois as mais relevantes para a mensagem atual (palavras
+  em comum), empatadas por recência; duplicatas com o mesmo conteúdo normalizado
+  aparecem uma única vez. A revisão do bloco continua estável quando o conjunto
+  não muda, e a ordenação por relevância vale somente para a cauda volátil.
+  O agente é instruído a não guardar segredos, credenciais, estado transitório
+  ou transcripts. A UI da memória permite buscar e filtrar por tipo; memórias
+  com origem conhecida mostram o prefixo da conversa de origem.
 
 ## 5. Workspace e perfil Code
 
@@ -330,7 +335,14 @@ com erro — o fallback é de rota, não um retry infinito.
   excluir rotinas pelas tools `routine_*`; cada agente tem no máximo 50 rotinas
   e só acessa as próprias.
 - O agendador roda no Rust enquanto o app está aberto (tick de 30 s). Ele não é
-  um serviço de nuvem nem promete execução com o app fechado.
+  um serviço de nuvem nem promete execução com o app fechado. Ao reabrir, slots
+  perdidos são enfileirados com o `scheduledFor` original, limitados a 3 por
+  rotina (`AGENT_ROUTINE_MAX_CATCH_UP`); o `next_run_at` avança a partir de agora
+  para não repetir a fila. Rotinas com falha transitória são reenfileiradas até
+  2 vezes (`AGENT_ROUTINE_MAX_RETRIES`) com espera de 30 s e 60 s; erros de
+  validação, orçamento e cancelamento não são repetidos. O histórico guarda
+  `attempt` e `scheduledFor`, e o evento `zylara:agent-routine-run` usa o status
+  `retry` quando uma nova tentativa entra na fila.
 - Cada rotina executa um turno normal na **conversa principal** do agente, com o
   modelo, instruções, memória e workspace dele. O resultado aparece nela. Quando
   a principal já tem um turno ativo, a execução fica `queued` em
@@ -389,6 +401,12 @@ com erro — o fallback é de rota, não um retry infinito.
 - Erros de um agente não derrubam os demais: vêm em `errors` e aparecem no
   painel do canal. Respostas de canal são não assistidas: aprovações/perguntas
   falham fechado em vez de bloquear o canal.
+- Uma menção explícita que não corresponde a nenhum membro não aciona todos: o
+  backend publica uma dica `system` no canal e nenhum turno é iniciado. O evento
+  `zylara:agent-channel-updated` carrega `messageId`, e a view recarrega por
+  evento (com recarga lenta somente enquanto um post está em andamento), sem
+  polling de 3 s. `@everyone` continua sendo uma transmissão explícita. Canais
+  são estáveis: não dependem mais da flag experimental `agentChannels`.
 
 ## 9. Templates, construtor e portabilidade
 
@@ -495,7 +513,10 @@ Contrato completo: `docs/DOCKER.md`.
   Agentes.
 - `AgentPanel` é a sidebar direita do layout Agentes, com abas **Tela**,
   **Rotinas**, **Navegador** e **Dados**. Docked acima de 1120 px; overlay com
-  backdrop/Escape abaixo disso.
+  backdrop/Escape abaixo disso. Com um canal ativo, o painel mostra o canal real
+  (nome, avatares dos membros e líder) obtido por `list_agent_channels`, em vez
+  de um objeto de fallback; as abas Tela/Rotinas/Navegador continuam disponíveis
+  somente na thread de um membro.
 - O `CodePanel` (Arquivos/Alterações/Terminal) continua **separado**: os botões
   do header alternam qual painel ocupa o dock; não há aba "Código" dentro do
   `AgentPanel`.
@@ -588,4 +609,12 @@ Testes específicos deste contrato:
 - `src/components/settings/AgentsTab.test.tsx` (concorrência, notificações, navegador e computer use)
 - `src/components/agents/AgentTaskBoardDialog.test.tsx`
 - `src/components/agents/AgentActivityDialog.test.tsx`
+- `src-tauri/src/commands/routines.rs` (erros repetíveis, backoff) e
+  `src-tauri/src/db.rs` (fila com `attempt`, histórico com `scheduledFor`)
+- `src-tauri/src/agents/mod.rs` (`routine_missed_slots`, recall de memória por
+  relevância e deduplicação)
+- `src-tauri/src/commands/channels.rs` (`channel_targets`, payload do evento)
+- `src/components/agents/AgentChannelView.test.tsx` (recarga por evento),
+  `AgentPanel.test.tsx` (canal real), `AgentMemoryPanel.test.tsx` (filtro) e
+  `agentUtils.test.ts`
 - `docs/TASKS.md`, `docs/COMPUTER.md`, `docs/DOCKER.md`

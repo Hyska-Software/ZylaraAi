@@ -11,8 +11,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::agents::{
-    routine_next_run_at, AgentEvent, AgentRoutine, AgentRoutineInput, AgentRoutineQueueItem,
-    AgentRoutineRun,
+    routine_missed_slots, routine_next_run_at, AgentEvent, AgentRoutine, AgentRoutineInput,
+    AgentRoutineQueueItem, AgentRoutineRun, AGENT_ROUTINE_MAX_CATCH_UP,
+    AGENT_ROUTINE_MAX_RETRIES,
 };
 use crate::domain::{TurnKind, TurnOptions, TurnPayload, TurnProfile};
 use crate::events::TurnEvent;
@@ -25,6 +26,26 @@ fn to_error(error: impl std::fmt::Display) -> String {
 
 fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
+}
+
+/// Validation, budget and cancellation failures must not be retried; transient
+/// provider/tool failures get a bounded number of retries.
+fn routine_error_is_retryable(error: &str) -> bool {
+    const PERMANENT: &[&str] = &[
+        "BUDGET_EXCEEDED",
+        "AGENT_VALIDATION",
+        "AGENT_ROUTINE_INVALID",
+        "AGENT_TASK_INVALID",
+        "AGENT_MODEL_INVALID",
+        "AGENT_WORKSPACE_INVALID",
+        "AGENT_NOT_FOUND",
+        "cancelad",
+    ];
+    !PERMANENT.iter().any(|needle| error.contains(needle))
+}
+
+fn routine_retry_delay_ms(attempt: u32) -> i64 {
+    30_000 * (1i64 << attempt.min(4))
 }
 
 struct SilentEmitter;
@@ -199,17 +220,21 @@ pub async fn scheduler_tick(app: AppHandle) {
                 routine.days_of_week,
                 now,
             );
-            state
-                .db
-                .enqueue_scheduled_agent_routine(
-                    &routine,
-                    &main.id,
-                    routine.next_run_at,
-                    next,
-                    now,
-                )
-                .map_err(to_error)?;
-            emit_run(&app, &routine, Some(&main.id), "queued", None, None);
+            // Slots missed while the app was closed are caught up in bounded
+            // numbers, each keeping its original scheduled time in the queue.
+            let slots = routine_missed_slots(&routine, now, AGENT_ROUTINE_MAX_CATCH_UP);
+            let scheduled = if slots.is_empty() {
+                vec![routine.next_run_at]
+            } else {
+                slots
+            };
+            for scheduled_for in scheduled {
+                state
+                    .db
+                    .enqueue_scheduled_agent_routine(&routine, &main.id, scheduled_for, next, now)
+                    .map_err(to_error)?;
+                emit_run(&app, &routine, Some(&main.id), "queued", None, None);
+            }
             Ok(())
         })();
         if let Err(error) = result {
@@ -373,6 +398,35 @@ async fn execute_queued_routine(app: AppHandle, item: AgentRoutineQueueItem) {
         }
         Err(error) => {
             eprintln!("zylara: rotina `{}` falhou: {error}", routine.title);
+            let now = now_ms();
+            if item.attempt < AGENT_ROUTINE_MAX_RETRIES && routine_error_is_retryable(&error) {
+                let delay = routine_retry_delay_ms(item.attempt);
+                match db.enqueue_agent_routine_retry(&item, &error, now + delay, now) {
+                    Ok(retry) => emit_run(
+                        &app,
+                        &routine,
+                        Some(&item.conversation_id),
+                        "retry",
+                        Some(format!("attempt {}: {error}", retry.attempt)),
+                        event.as_ref(),
+                    ),
+                    Err(cause) => eprintln!("zylara: falha ao reagendar rotina: {cause:#}"),
+                }
+            } else {
+                let next = if routine.trigger_kind == "event" {
+                    0
+                } else {
+                    routine.next_run_at
+                };
+                let _ = db.mark_agent_routine_run(
+                    &routine.id,
+                    Some(&item.conversation_id),
+                    "error",
+                    Some(&error),
+                    next,
+                    now,
+                );
+            }
             let _ = db.finish_agent_routine_queue_item(&item.id);
         }
     }
@@ -499,7 +553,13 @@ async fn execute_routine_inner(
         event,
     );
     let run_id = db
-        .start_agent_routine_run(&routine.id, Some(&conversation.id), now_ms())
+        .start_agent_routine_run_with_context(
+            &routine.id,
+            Some(&conversation.id),
+            queue.attempt,
+            Some(queue.scheduled_for),
+            now_ms(),
+        )
         .ok();
 
     let now = now_ms();
@@ -578,7 +638,7 @@ async fn execute_routine_inner(
                 result
                     .error
                     .map(|error| error.hint.unwrap_or(error.message))
-                    .unwrap_or_else(|| "a rotina foi cancelada".to_string()),
+                    .unwrap_or_else(|| crate::i18n::t("routines.errors.cancelled")),
             ),
         ),
         Err(error) => ("error", Some(format!("{error:#}"))),
@@ -617,6 +677,26 @@ async fn execute_routine_inner(
         Err(error)
     } else {
         Ok(RoutineRunOutcome::Executed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_transient_routine_errors_are_retried() {
+        assert!(routine_error_is_retryable("provider timeout"));
+        assert!(!routine_error_is_retryable("BUDGET_EXCEEDED: daily limit"));
+        assert!(!routine_error_is_retryable("AGENT_ROUTINE_INVALID: escolha um dia"));
+        assert!(!routine_error_is_retryable("a rotina foi cancelada"));
+    }
+
+    #[test]
+    fn retry_backoff_is_bounded_and_increasing() {
+        assert_eq!(routine_retry_delay_ms(0), 30_000);
+        assert_eq!(routine_retry_delay_ms(1), 60_000);
+        assert_eq!(routine_retry_delay_ms(99), routine_retry_delay_ms(4));
     }
 }
 

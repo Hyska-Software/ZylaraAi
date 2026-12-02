@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -106,6 +106,40 @@ describe('AgentChannelDialog — leader', () => {
         leaderAgentId: 'agent-2',
       }),
     );
+  });
+
+  it('exige confirmação antes de excluir o canal', async () => {
+    const onDeleted = vi.fn();
+    render(
+      <AgentChannelDialog
+        channel={channel}
+        open
+        onOpenChange={() => {}}
+        onSaved={() => {}}
+        onDeleted={onDeleted}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir canal' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(within(dialog).getByText('Excluir canal?')).toBeTruthy();
+    expect(
+      within(dialog).getByText(/Excluir o canal “Lançamento”\?/),
+    ).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(mocks.deleteAgentChannel).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir canal' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Excluir',
+      }),
+    );
+    await waitFor(() =>
+      expect(mocks.deleteAgentChannel).toHaveBeenCalledWith('channel-1'),
+    );
+    expect(onDeleted).toHaveBeenCalledWith('channel-1');
   });
 
   it('remove o líder quando ele deixa de ser participante', async () => {

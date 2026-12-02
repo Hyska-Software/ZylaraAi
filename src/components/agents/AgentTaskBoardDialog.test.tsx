@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   listAgentTasks: vi.fn(),
@@ -53,7 +53,6 @@ beforeEach(() => {
     task({ id: 'running', title: 'Analisar contrato', status: 'running' }),
   ]);
   mocks.listAgentChannels.mockResolvedValue([]);
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
 
 afterEach(() => {
@@ -75,7 +74,7 @@ describe('AgentTaskBoardDialog', () => {
     expect(screen.getByText('Encerradas')).toBeTruthy();
   });
 
-  it('oculta tarefas fora das últimas 24 horas', async () => {
+  it('mostra tarefas antigas agrupadas por status com timestamp', async () => {
     mocks.listAgentTasks.mockResolvedValue([
       task({ id: 'recent', title: 'Tarefa recente', status: 'queued' }),
       task({
@@ -88,8 +87,9 @@ describe('AgentTaskBoardDialog', () => {
     render(<AgentTaskBoardDialog open onOpenChange={() => {}} />);
 
     expect(await screen.findByText('Tarefa recente')).toBeTruthy();
-    expect(screen.queryByText('Tarefa antiga')).toBeNull();
-    expect(screen.getByText(/1 tarefa\(s\) nas últimas 24h/)).toBeTruthy();
+    expect(screen.getByText('Tarefa antiga')).toBeTruthy();
+    expect(screen.getAllByText(/Atualizado em/)).toHaveLength(2);
+    expect(screen.getByText(/2 tarefa\(s\) ·/)).toBeTruthy();
   });
 
   it('mantém a etapa rolável quando há mais de duas tarefas', async () => {
@@ -118,7 +118,7 @@ describe('AgentTaskBoardDialog', () => {
     });
   });
 
-  it('cancela uma tarefa com confirmação e atualiza o status', async () => {
+  it('pede confirmação antes de cancelar e só cancela ao confirmar', async () => {
     mocks.cancelAgentTask.mockResolvedValue(
       task({ id: 'running', title: 'Analisar contrato', status: 'cancelled' }),
     );
@@ -126,10 +126,27 @@ describe('AgentTaskBoardDialog', () => {
 
     const card = (await screen.findByText('Analisar contrato')).closest('article');
     expect(card).not.toBeNull();
-    fireEvent.click(screen.getAllByRole('button', { name: /cancelar/i })[1]);
+    const cancelButton = () =>
+      within(card as HTMLElement).getByRole('button', { name: 'Cancelar' });
 
+    fireEvent.click(cancelButton());
+    const dialog = screen.getByRole('alertdialog');
+    expect(within(dialog).getByText('Cancelar tarefa?')).toBeTruthy();
+    expect(
+      within(dialog).getByText('Cancelar a tarefa “Analisar contrato”?'),
+    ).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(mocks.cancelAgentTask).not.toHaveBeenCalled();
+
+    fireEvent.click(cancelButton());
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Cancelar tarefa',
+      }),
+    );
     await waitFor(() => expect(mocks.cancelAgentTask).toHaveBeenCalledWith('running'));
-    expect(window.confirm).toHaveBeenCalled();
     expect(mocks.listAgentTasks).toHaveBeenCalled();
   });
 });

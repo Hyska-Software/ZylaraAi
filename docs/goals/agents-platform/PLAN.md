@@ -62,6 +62,24 @@
 - [x] Skills/tools/MCP por agente, workspace e permissões no editor.
 - [x] Sidebar de canais e gestão de membros; exclusão remove threads derivadas.
 
+## F4 — Robustez e acabamento dos sistemas existentes (concluído)
+
+- [x] Canais promovidos a estáveis (flag `agentChannels` agora `stable`), com
+  painel direito mostrando o canal real, evento com `messageId`, view livre do
+  polling de 3 s e menção desconhecida que não aciona todos os membros.
+- [x] Memória com recall por relevância à mensagem atual, deduplicação e busca
+  por texto/tipo na UI; revisão do bloco e cache preservados.
+- [x] Rotinas com catch-up limitado a 3 slots perdidos, retry de falhas
+  transitórias (2 tentativas, 30/60 s) e histórico com `attempt`/`scheduledFor`.
+- [x] Quadro de tarefas sem ocultar tarefas antigas e diálogos de confirmação
+  acessíveis no lugar de `window.confirm`.
+- [x] Erros de backend do layout Agentes passaram a usar `crate::i18n::t` com
+  chaves nos três idiomas; strings soltas da sidebar foram removidas.
+- [x] Testes novos de channel routing/evento, memória, rotinas e UI; documentos
+  (`docs/AGENTS.md`, `docs/goals/agents-platform/EVIDENCE.md`) atualizados.
+- [ ] Fora de escopo nesta rodada: paridade com recursos do Grok Bot que o P4
+  excluiu (nuvem, voz, imagem/vídeo, mobile, times multi-usuário).
+
 ## P4 local-first — decisão do usuário (2026-11-01)
 
 O usuário aprovou **apenas local-first**: computer use no PC do usuário e

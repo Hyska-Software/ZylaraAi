@@ -637,8 +637,14 @@
       "procedure": "Procedimento",
       "note": "Nota"
     },
+    "clearTitle": "Apagar memórias?",
     "clearConfirm": "Apagar as {{count}} memórias deste agente?",
-    "clearConfirm_zero": "Apagar as {{count}} memórias deste agente?"
+    "clearConfirm_zero": "Apagar as {{count}} memórias deste agente?",
+    "searchAria": "Buscar memórias",
+    "filterAll": "Todos os tipos",
+    "filterKindAria": "Filtrar por tipo de memória",
+    "noMatches": "Nenhuma memória corresponde a este filtro.",
+    "sourceLabel": "Origem"
   },
   "workspace": {
     "notice": {
@@ -766,6 +772,9 @@
     "channelFallbackName": "Canal",
     "sharedChannel": "Canal compartilhado",
     "sharedChannelHint": "As abas Tela/Rotinas/Navegador ficam disponíveis ao abrir a thread de um agente membro.",
+    "channelMembers": "Membros",
+    "channelLeader": "Líder",
+    "channelUnavailable": "Este canal não está mais disponível.",
     "selectAgent": "Selecione um agente para ver os detalhes.",
     "resizeAria": "Redimensionar painel do agente"
   },
@@ -843,6 +852,7 @@
   "screen": {
     "youControl": "Você está no controle",
     "paused": "Pausado",
+    "confirmEnvironmentTitle": "Alterar ambiente?",
     "confirmComputer": "Ativar o controle do computador para {{name}}? Toda ação de mouse/teclado continua exigindo aprovação.",
     "confirmBrowser": "Permitir que {{name}} use um navegador controlado? Downloads e ações de página continuam sujeitos a aprovação.",
     "nextTurn": "A mudança vale a partir do próximo turno.",
@@ -918,6 +928,7 @@
     "nameRequired": "Dê um nome ao canal.",
     "updated": "Canal atualizado",
     "created": "Canal criado",
+    "deleteTitle": "Excluir canal?",
     "deleteConfirm": "Excluir o canal “{{name}}”? O histórico compartilhado e as threads derivadas serão removidos.",
     "deleted": "Canal excluído",
     "editTitle": "Editar canal",
@@ -990,7 +1001,10 @@
   "tasks": {
     "noThreadTitle": "Esta tarefa ainda não tem thread",
     "noThreadDescription": "Rode a tarefa para criar a thread do agente.",
+    "cancelTitle": "Cancelar tarefa?",
+    "cancelConfirmAction": "Cancelar tarefa",
     "cancelConfirm": "Cancelar a tarefa “{{title}}”?",
+    "updatedAt": "Atualizado em {{date}}",
     "cancelled": "Tarefa cancelada",
     "cancelError": "Não foi possível cancelar",
     "resumed": "Tarefa retomada",
@@ -1001,7 +1015,7 @@
     "boardTitle": "Tarefas de {{name}}",
     "description": "Quadro de delegações entre agentes. Abra a thread para ver o histórico completo ou cancele uma tarefa em execução.",
     "dialogDescription": "Trabalho delegado com dono, orçamento e thread própria. Tarefas rodam em segundo plano sob o limite de concorrência do app.",
-    "recentSummary": "{{count}} tarefa(s) nas últimas 24h · atualiza sozinho quando o status muda",
+    "recentSummary": "{{count}} tarefa(s) · atualiza sozinho quando o status muda",
     "reloadAria": "Recarregar tarefas",
     "refresh": "Atualizar",
     "empty": "Vazio",
@@ -1546,7 +1560,9 @@
     "loadError": "Não foi possível carregar as execuções.",
     "empty": "Nenhuma execução registrada.",
     "running": "em andamento",
-    "openConversation": "Abrir conversa"
+    "openConversation": "Abrir conversa",
+    "attempt": "tentativa {{count}}",
+    "scheduledFor": "agendada para {{when}}"
   },
   "routineEditor": {
     "errors": {
@@ -1833,6 +1849,9 @@
     "threadCount": "{{count}} conversa(s)",
     "renameTitle": "Renomear conversa",
     "renameDescription": "O novo título aparece na barra lateral e na paleta.",
+    "saveThread": "Salvar",
+    "deleteAgentConfirm": "Excluir",
+    "deleteThreadConfirm": "Excluir",
     "threadTitleAria": "Título da conversa",
     "deleteThreadTitle": "Excluir conversa?",
     "deleteThreadDescription": "“{{title}}” será removida permanentemente.",
@@ -1853,6 +1872,7 @@
     "deleteError": "Não foi possível excluir o agente"
   },
   "panelRoutines": {
+    "deleteTitle": "Excluir rotina?",
     "deleteConfirm": "Excluir a rotina “{{title}}”? A conversa principal do agente é preservada.",
     "error": "Erro",
     "schedules_one": "{{count}} agendamento para {{name}}",

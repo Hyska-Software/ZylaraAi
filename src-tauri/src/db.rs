@@ -61,7 +61,7 @@ const AGENT_ROUTINE_COLUMNS: &str = "id, agent_id, title, prompt, schedule_kind,
      created_at, updated_at, days_of_week";
 
 const AGENT_ROUTINE_QUEUE_COLUMNS: &str = "id, routine_id, agent_id, conversation_id, source, \
-     event_id, scheduled_for, status, error, created_at, started_at";
+     event_id, scheduled_for, status, error, created_at, started_at, attempt";
 
 const AGENT_INBOX_ITEM_COLUMNS: &str = "i.id, i.recipient_agent_id, i.sender_agent_id, \
      i.sender_user, i.channel_id, c.name, i.message_id, COALESCE(s.name, 'Usuário'), \
@@ -196,7 +196,9 @@ CREATE TABLE IF NOT EXISTS agent_routine_runs (
   status          TEXT NOT NULL DEFAULT 'running',
   error           TEXT,
   started_at      INTEGER NOT NULL,
-  ended_at        INTEGER
+  ended_at        INTEGER,
+  attempt         INTEGER NOT NULL DEFAULT 0,
+  scheduled_for   INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_agent_routine_runs_routine
   ON agent_routine_runs(routine_id, started_at DESC);
@@ -335,7 +337,8 @@ CREATE TABLE IF NOT EXISTS agent_routine_queue (
   status          TEXT NOT NULL DEFAULT 'pending',
   error           TEXT,
   created_at      INTEGER NOT NULL,
-  started_at      INTEGER
+  started_at      INTEGER,
+  attempt         INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_agent_routine_queue_pending
   ON agent_routine_queue(status, created_at);
@@ -1692,6 +1695,24 @@ fn migrate_conversations_schema(conn: &Connection) -> Result<()> {
         "memory_revision",
         "ALTER TABLE agents ADD COLUMN memory_revision INTEGER NOT NULL DEFAULT 0",
     )?;
+    ensure_column(
+        conn,
+        "agent_routine_queue",
+        "attempt",
+        "ALTER TABLE agent_routine_queue ADD COLUMN attempt INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_column(
+        conn,
+        "agent_routine_runs",
+        "attempt",
+        "ALTER TABLE agent_routine_runs ADD COLUMN attempt INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_column(
+        conn,
+        "agent_routine_runs",
+        "scheduled_for",
+        "ALTER TABLE agent_routine_runs ADD COLUMN scheduled_for INTEGER",
+    )?;
     for (column, ddl) in [
         (
             "policy_rule",
@@ -2208,6 +2229,7 @@ fn agent_routine_queue_from_row(row: &Row<'_>) -> rusqlite::Result<AgentRoutineQ
         error: row.get(8)?,
         created_at: row.get(9)?,
         started_at: row.get(10)?,
+        attempt: row.get::<_, i64>(11)? as u32,
     })
 }
 
@@ -5677,6 +5699,7 @@ impl Db {
             error: None,
             created_at: now,
             started_at: None,
+            attempt: 0,
         })
     }
 
@@ -5727,6 +5750,7 @@ impl Db {
             error: None,
             created_at: now,
             started_at: None,
+            attempt: 0,
         })
     }
 
@@ -5767,6 +5791,51 @@ impl Db {
         let conn = self.conn.lock();
         conn.execute("DELETE FROM agent_routine_queue WHERE id = ?1", [id])?;
         Ok(())
+    }
+
+    /// Requeues one transient failure with an incremented attempt counter.
+    pub fn enqueue_agent_routine_retry(
+        &self,
+        item: &AgentRoutineQueueItem,
+        error: &str,
+        scheduled_for: i64,
+        now: i64,
+    ) -> Result<AgentRoutineQueueItem> {
+        let id = uuid::Uuid::new_v4().to_string();
+        let attempt = item.attempt.saturating_add(1);
+        let conn = self.conn.lock();
+        conn.execute(
+            "INSERT INTO agent_routine_queue \
+             (id, routine_id, agent_id, conversation_id, source, event_id, scheduled_for, \
+              status, error, created_at, started_at, attempt) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'pending', ?8, ?9, NULL, ?10)",
+            params![
+                &id,
+                &item.routine_id,
+                &item.agent_id,
+                &item.conversation_id,
+                &item.source,
+                item.event_id.as_deref(),
+                scheduled_for,
+                error,
+                now,
+                attempt as i64,
+            ],
+        )?;
+        Ok(AgentRoutineQueueItem {
+            id,
+            routine_id: item.routine_id.clone(),
+            agent_id: item.agent_id.clone(),
+            conversation_id: item.conversation_id.clone(),
+            source: item.source.clone(),
+            event_id: item.event_id.clone(),
+            scheduled_for,
+            status: "pending".to_string(),
+            error: Some(error.to_string()),
+            created_at: now,
+            started_at: None,
+            attempt,
+        })
     }
 
     pub fn clear_agent_routine_pending_status(&self, routine_id: &str) -> Result<()> {
@@ -5820,12 +5889,24 @@ impl Db {
         conversation_id: Option<&str>,
         now: i64,
     ) -> Result<String> {
+        self.start_agent_routine_run_with_context(routine_id, conversation_id, 0, None, now)
+    }
+
+    pub fn start_agent_routine_run_with_context(
+        &self,
+        routine_id: &str,
+        conversation_id: Option<&str>,
+        attempt: u32,
+        scheduled_for: Option<i64>,
+        now: i64,
+    ) -> Result<String> {
         let id = uuid::Uuid::new_v4().to_string();
         let conn = self.conn.lock();
         conn.execute(
-            "INSERT INTO agent_routine_runs (id, routine_id, conversation_id, status, started_at) \
-             VALUES (?1, ?2, ?3, 'running', ?4)",
-            params![id, routine_id, conversation_id, now],
+            "INSERT INTO agent_routine_runs \
+             (id, routine_id, conversation_id, status, started_at, attempt, scheduled_for) \
+             VALUES (?1, ?2, ?3, 'running', ?4, ?5, ?6)",
+            params![id, routine_id, conversation_id, now, attempt as i64, scheduled_for],
         )?;
         Ok(id)
     }
@@ -5853,8 +5934,9 @@ impl Db {
         let limit = limit.unwrap_or(50).clamp(1, 200) as i64;
         let conn = self.conn.lock();
         let mut stmt = conn.prepare(
-            "SELECT id, routine_id, conversation_id, status, error, started_at, ended_at \
-             FROM agent_routine_runs WHERE routine_id = ?1 ORDER BY started_at DESC LIMIT ?2",
+            "SELECT id, routine_id, conversation_id, status, error, started_at, ended_at, \
+             attempt, scheduled_for FROM agent_routine_runs \
+             WHERE routine_id = ?1 ORDER BY started_at DESC LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![routine_id, limit], |row| {
             Ok(AgentRoutineRun {
@@ -5865,6 +5947,8 @@ impl Db {
                 error: row.get(4)?,
                 started_at: row.get(5)?,
                 ended_at: row.get(6)?,
+                attempt: row.get::<_, i64>(7)? as u32,
+                scheduled_for: row.get(8)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
@@ -9171,6 +9255,13 @@ mod tests {
         let recovered = db.list_pending_agent_routine_queue(10).expect("pending");
         assert_eq!(recovered.len(), 1);
         assert_eq!(recovered[0].status, "pending");
+        let retry = db
+            .enqueue_agent_routine_retry(&recovered[0], "transient failure", now + 30_000, now)
+            .expect("retry");
+        assert_eq!(retry.attempt, 1);
+        assert_eq!(db.list_pending_agent_routine_queue(10).expect("pending").len(), 2);
+        db.finish_agent_routine_queue_item(&retry.id)
+            .expect("finish retry");
         assert!(db.claim_agent_routine_queue_item(&item.id, now).expect("claim"));
         db.finish_agent_routine_queue_item(&item.id).expect("finish");
         assert!(db.list_pending_agent_routine_queue(10).expect("pending").is_empty());

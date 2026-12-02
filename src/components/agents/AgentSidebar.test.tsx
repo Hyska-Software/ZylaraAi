@@ -260,7 +260,7 @@ describe('AgentSidebar — channels', () => {
     expect(within(row).getByText('+2')).toBeTruthy();
   });
 
-  it('hides channels while the experimental flag is off', async () => {
+  it('shows channels even when a stale experimental override is off', async () => {
     useAppStore.setState({
       settings: {
         ...useAppStore.getState().settings,
@@ -271,7 +271,7 @@ describe('AgentSidebar — channels', () => {
     render(<AgentSidebar />);
 
     await waitFor(() => expect(mocks.listAgentChannels).toHaveBeenCalled());
-    expect(screen.queryByRole('button', { name: /Lançamento/ })).toBeNull();
+    expect((await screen.findAllByRole('button', { name: /Lançamento/ })).length).toBeGreaterThan(0);
   });
 
   it('selects a channel and exposes it in the sidebar', async () => {

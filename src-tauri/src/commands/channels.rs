@@ -41,6 +41,8 @@ pub struct AgentChannelPostResult {
 #[serde(rename_all = "camelCase")]
 pub struct AgentChannelUpdatedEvent {
     pub channel_id: String,
+    /// Message that changed, so the renderer can refresh only when needed.
+    pub message_id: Option<String>,
 }
 
 fn escape_channel_text(value: &str) -> String {
@@ -101,8 +103,10 @@ fn channel_targets(content: &str, members: &[(String, String)]) -> Vec<String> {
             index += 1;
         }
     }
-    if !found_known && saw_mention {
-        return members.iter().map(|(id, _)| id.clone()).collect();
+    // An explicit but unknown mention must not wake every member: a typo in
+    // `@name` should never turn this into a broadcast to the whole channel.
+    if saw_mention && !found_known {
+        return Vec::new();
     }
     if targets.is_empty() {
         members.iter().map(|(id, _)| id.clone()).collect()
@@ -309,7 +313,7 @@ pub async fn post_agent_channel_message(
         return Err(crate::i18n::t("channels.errors.emptyMessage"));
     }
 
-    let _ = state
+    let user_message = state
         .db
         .append_agent_channel_message(
             &channel_id,
@@ -383,8 +387,34 @@ pub async fn post_agent_channel_message(
         "zylara:agent-channel-updated",
         AgentChannelUpdatedEvent {
             channel_id: channel.id.clone(),
+            message_id: Some(user_message.id.clone()),
         },
     );
+    if targets.is_empty() {
+        // Only reachable when the post contains mentions and none of them
+        // resolved to a member. Record the hint so the user sees why nobody
+        // answered, without starting a turn for every agent in the room.
+        if let Ok(message) = db.append_agent_channel_message(
+            &channel.id,
+            "system",
+            None,
+            &crate::i18n::t("channels.notice.unknownMention"),
+            &[],
+            now_ms(),
+        ) {
+            let _ = app.emit(
+                "zylara:agent-channel-updated",
+                AgentChannelUpdatedEvent {
+                    channel_id: channel.id.clone(),
+                    message_id: Some(message.id),
+                },
+            );
+        }
+        let messages = db
+            .list_agent_channel_messages(&channel_id, Some(300))
+            .map_err(to_error)?;
+        return Ok(AgentChannelPostResult { messages, errors });
+    }
 
     for agent_id in &targets {
         let agent = match db.get_agent(agent_id) {
@@ -458,7 +488,10 @@ pub async fn post_agent_channel_message(
         {
             Ok(permit) => permit,
             Err(_) => {
-                errors.push(format!("{} foi cancelado antes de responder.", agent.name));
+                errors.push(crate::i18n::t_args(
+                    "channels.errors.agentCancelledBeforeReply",
+                    &[("agent", &agent.name)],
+                ));
                 continue;
             }
         };
@@ -480,6 +513,7 @@ pub async fn post_agent_channel_message(
             turn_id: Some(turn_id),
             resume_assistant_message_id: None,
         };
+        let mut reply_message_id: Option<String> = None;
         match harness::run_turn(
             deps.clone(),
             payload,
@@ -490,11 +524,15 @@ pub async fn post_agent_channel_message(
         .await
         {
             Ok(result) if result.assistant_message.status == MessageStatus::Cancelled => {
-                errors.push(format!("{} foi interrompido.", agent.name));
+                errors.push(crate::i18n::t_args(
+                    "channels.errors.agentInterrupted",
+                    &[("agent", &agent.name)],
+                ));
                 let _ = app.emit(
                     "zylara:agent-channel-updated",
                     AgentChannelUpdatedEvent {
                         channel_id: channel.id.clone(),
+                        message_id: None,
                     },
                 );
             }
@@ -506,28 +544,39 @@ pub async fn post_agent_channel_message(
                         &[("agent", &agent.name)],
                     ));
                 } else {
-                    let _ = db.append_agent_channel_message(
+                    match db.append_agent_channel_message(
                         &channel.id,
                         "agent",
                         Some(&agent.id),
                         &reply,
                         &[],
                         now_ms(),
-                    );
+                    ) {
+                        Ok(message) => reply_message_id = Some(message.id),
+                        Err(error) => errors.push(crate::i18n::t_args(
+                            "channels.errors.appendReplyFailed",
+                            &[("agent", &agent.name), ("error", &format!("{error:#}"))],
+                        )),
+                    }
                 }
                 let _ = app.emit(
                     "zylara:agent-channel-updated",
                     AgentChannelUpdatedEvent {
                         channel_id: channel.id.clone(),
+                        message_id: reply_message_id,
                     },
                 );
             }
             Err(error) => {
-                errors.push(format!("{} falhou: {error:#}", agent.name));
+                errors.push(crate::i18n::t_args(
+                    "channels.errors.agentFailed",
+                    &[("agent", &agent.name), ("error", &format!("{error:#}"))],
+                ));
                 let _ = app.emit(
                     "zylara:agent-channel-updated",
                     AgentChannelUpdatedEvent {
                         channel_id: channel.id.clone(),
+                        message_id: None,
                     },
                 );
             }
@@ -586,15 +635,27 @@ mod tests {
             channel_targets("mensagem sem menção", &members()),
             vec!["a".to_string(), "b".to_string()]
         );
+        assert!(channel_targets("@desconhecido", &members()).is_empty());
         assert_eq!(
-            channel_targets("@desconhecido", &members()),
-            vec!["a".to_string(), "b".to_string()]
+            channel_targets("@Ana @desconhecido", &members()),
+            vec!["a".to_string()]
         );
         assert_eq!(
             channel_targets("@Ana @Anabel", &members()),
             vec!["a".to_string()],
             "@Anabel não pode casar com @Ana"
         );
+    }
+
+    #[test]
+    fn channel_event_serializes_the_changed_message_id() {
+        let value = serde_json::to_value(AgentChannelUpdatedEvent {
+            channel_id: "c".to_string(),
+            message_id: Some("m".to_string()),
+        })
+        .expect("event serializes");
+        assert_eq!(value["channelId"], "c");
+        assert_eq!(value["messageId"], "m");
     }
 
     #[test]

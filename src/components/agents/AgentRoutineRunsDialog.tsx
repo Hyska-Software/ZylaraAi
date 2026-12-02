@@ -142,6 +142,10 @@ export function AgentRoutineRunsDialog({
                     </span>
                     <span className="block truncate text-[10px] text-foreground-subtle">
                       {formatDuration(run, t('routineRuns.running'))}
+                      {run.attempt ? ` · ${t('routineRuns.attempt', { count: run.attempt })}` : ''}
+                      {run.scheduledFor
+                        ? ` · ${t('routineRuns.scheduledFor', { when: formatWhen(run.scheduledFor) })}`
+                        : ''}
                       {run.error ? ` · ${run.error}` : ''}
                     </span>
                   </span>
