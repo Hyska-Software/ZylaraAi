@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-01T20:11:26.310Z",
+ "generatedAt": "2026-12-02T13:17:26.929Z",
  "sources": {
   "docs": [
    "https://opencode.ai/v2/docs/console/go/",
@@ -2017,7 +2017,7 @@
       "cache_write": 0.625
      },
      "releaseDate": "2026-04-02",
-     "knowledge": "2025-04",
+     "knowledge": null,
      "openWeights": false,
      "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
      "tags": [
@@ -2120,7 +2120,7 @@
       }
      },
      "releaseDate": "2026-06-02",
-     "knowledge": "2025-04",
+     "knowledge": null,
      "openWeights": false,
      "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
      "tags": [
@@ -7179,7 +7179,7 @@
       "cache_write": 0.25
      },
      "releaseDate": "2026-02-16",
-     "knowledge": "2025-04",
+     "knowledge": null,
      "openWeights": false,
      "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
      "tags": [
@@ -7226,7 +7226,7 @@
       "cache_write": 0.625
      },
      "releaseDate": "2026-04-02",
-     "knowledge": "2025-04",
+     "knowledge": null,
      "openWeights": false,
      "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
      "tags": [
@@ -11811,7 +11811,7 @@
      "releaseDate": "2026-06-12",
      "knowledge": "2025-01",
      "openWeights": true,
-     "description": "Coding-focused Kimi model, stronger on long-horizon repo work with less overthinking",
+     "description": "Lower-latency Kimi Code variant for interactive edits and coding-agent loops",
      "tags": [
       "open-weights",
       "vision"
@@ -11954,7 +11954,7 @@
      "releaseDate": "2026-10-23",
      "knowledge": null,
      "openWeights": true,
-     "description": "Multimodal Kimi model with a 1M-token context window and always-on reasoning, for coding, 3D creation and financial research",
+     "description": "Faster-serving Kimi K3.1 Pro with a 1M-token context window and always-on reasoning",
      "tags": [
       "open-weights",
       "reasoning",
@@ -11979,51 +11979,8 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "ZAI_API_KEY",
-   "defaultModelId": "glm-5.3-flashx-legal",
+   "defaultModelId": "glm-5.4",
    "models": [
-    {
-     "id": "glm-4-32b-0414-128k",
-     "name": "GLM-4-32B-0414-128K",
-     "family": "glm",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": false,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": false,
-     "modalities": {
-      "input": [
-       "text"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 128000,
-     "maxOutput": 16384,
-     "cost": {
-      "input": 0.1,
-      "output": 0.1
-     },
-     "releaseDate": "2025-04-14",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "32B GLM-4 foundation model tuned for instruction following, code generation, function calling and search-based Q&A",
-     "tags": [
-      "open-weights",
-      "reasoning"
-     ],
-     "status": "stable"
-    },
     {
      "id": "glm-4.5",
      "name": "GLM-4.5",
@@ -12210,7 +12167,7 @@
        "text"
       ]
      },
-     "contextWindow": 204800,
+     "contextWindow": 202752,
      "maxOutput": 131072,
      "cost": {
       "input": 0.6,
@@ -12252,7 +12209,7 @@
        "text"
       ]
      },
-     "contextWindow": 128000,
+     "contextWindow": 131072,
      "maxOutput": 32768,
      "cost": {
       "input": 0.3,
@@ -12295,7 +12252,7 @@
        "text"
       ]
      },
-     "contextWindow": 128000,
+     "contextWindow": 131072,
      "maxOutput": 32768,
      "cost": {
       "input": 0,
@@ -12337,7 +12294,7 @@
        "text"
       ]
      },
-     "contextWindow": 204800,
+     "contextWindow": 202752,
      "maxOutput": 131072,
      "cost": {
       "input": 0.6,
@@ -12377,7 +12334,7 @@
        "text"
       ]
      },
-     "contextWindow": 200000,
+     "contextWindow": 202752,
      "maxOutput": 131072,
      "cost": {
       "input": 0,
@@ -12418,7 +12375,7 @@
        "text"
       ]
      },
-     "contextWindow": 200000,
+     "contextWindow": 202752,
      "maxOutput": 131072,
      "cost": {
       "input": 0.07,
@@ -12459,7 +12416,7 @@
        "text"
       ]
      },
-     "contextWindow": 204800,
+     "contextWindow": 202752,
      "maxOutput": 131072,
      "cost": {
       "input": 1,
@@ -12499,7 +12456,7 @@
        "text"
       ]
      },
-     "contextWindow": 200000,
+     "contextWindow": 202752,
      "maxOutput": 131072,
      "cost": {
       "input": 1.2,
@@ -12539,7 +12496,7 @@
        "text"
       ]
      },
-     "contextWindow": 200000,
+     "contextWindow": 202752,
      "maxOutput": 131072,
      "cost": {
       "input": 1.4,
@@ -12800,6 +12757,55 @@
      "status": "stable"
     },
     {
+     "id": "glm-5.4",
+     "name": "GLM-5.4",
+     "family": "glm",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 131072,
+     "cost": {
+      "input": 1.4,
+      "output": 4.4,
+      "cache_read": 0.26,
+      "cache_write": 0
+     },
+     "releaseDate": "2026-11-23",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Multimodal GLM flagship model for coding, agents, and complex project delivery",
+     "tags": [
+      "open-weights",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "glm-5v-turbo",
      "name": "GLM-5V-Turbo",
      "family": "glm",
@@ -12824,7 +12830,7 @@
        "text"
       ]
      },
-     "contextWindow": 200000,
+     "contextWindow": 202752,
      "maxOutput": 131072,
      "cost": {
       "input": 1.2,
@@ -13743,7 +13749,7 @@
        "text"
       ]
      },
-     "contextWindow": 1048568,
+     "contextWindow": 1048576,
      "maxOutput": 131072,
      "cost": {
       "input": 1,
@@ -13751,7 +13757,7 @@
       "cache_read": 0.03
      },
      "releaseDate": "2026-12-01",
-     "knowledge": null,
+     "knowledge": "2026-05",
      "openWeights": true,
      "description": "Reasoning model for deliberate analysis, multi-step problem solving, and tool use",
      "tags": [
@@ -13890,7 +13896,7 @@
     },
     {
      "id": "upstage/solar-mini-4-5",
-     "name": "Solar Mini 4.5 (Preview)",
+     "name": "Solar Mini 4.5",
      "family": "default",
      "protocols": [
       "openai-chat"
@@ -14228,6 +14234,53 @@
      "status": "stable"
     },
     {
+     "id": "z-ai/glm-5.4",
+     "name": "GLM-5.4",
+     "family": "glm",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 131072,
+     "cost": {
+      "input": 1.4,
+      "output": 4.4,
+      "cache_read": 0.26
+     },
+     "releaseDate": "2026-11-23",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "GLM vision model for visual reasoning, documents, and multimodal agents",
+     "tags": [
+      "open-weights",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "openai/gpt-6.2-astra",
      "name": "GPT-6.2 Astra",
      "family": "gpt",
@@ -14496,47 +14549,6 @@
      "status": "stable"
     },
     {
-     "id": "tencent/hy4-flash",
-     "name": "Hy4 flash",
-     "family": "hy",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "toggle"
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 65536,
-     "cost": {
-      "input": 0.07,
-      "output": 0.281,
-      "cache_read": 0.003
-     },
-     "releaseDate": "2026-11-16",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Tencent Hy reasoning model for coding, instruction following, and agent tasks",
-     "tags": [
-      "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "~moonshotai/kimi-pro-latest",
      "name": "Kimi Pro Latest",
      "family": "kimi",
@@ -14799,9 +14811,9 @@
      "status": "stable"
     },
     {
-     "id": "deepseek/deepseek-v4.1-flash-1017-ultrafast",
-     "name": "DeepSeek V4.1 Flash 1017 Ultrafast",
-     "family": "deepseek",
+     "id": "reflection/beam-contributor",
+     "name": "Beam 1.0 Contributor",
+     "family": "default",
      "protocols": [
       "openai-chat"
      ],
@@ -14810,41 +14822,37 @@
       {
        "type": "effort",
        "values": [
-        "none",
         "low",
+        "medium",
         "high",
+        "xhigh",
         "max"
        ]
       }
      ],
-     "attachment": true,
+     "attachment": false,
      "modalities": {
       "input": [
-       "text",
-       "image"
+       "text"
       ],
       "output": [
        "text"
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 1048576,
+     "maxOutput": 131072,
      "cost": {
-      "input": 2.4,
-      "output": 9.6,
-      "cache_read": 0.048
+      "input": 0,
+      "output": 0
      },
-     "releaseDate": "2026-11-06",
+     "releaseDate": "2026-12-01",
      "knowledge": null,
      "openWeights": false,
-     "description": "Fast DeepSeek model for efficient chat, coding help, and agent loops",
+     "description": "Reasoning model for deliberate analysis, multi-step problem solving, and tool use",
      "tags": [
-      "open-weights",
-      "fast",
-      "reasoning",
-      "vision"
+      "reasoning"
      ],
-     "status": "stable"
+     "status": "beta"
     },
     {
      "id": "amazon/ergo-1.0",
@@ -14858,10 +14866,11 @@
       {
        "type": "effort",
        "values": [
-        "none",
         "low",
         "medium",
-        "high"
+        "high",
+        "xhigh",
+        "max"
        ]
       }
      ],
@@ -14883,8 +14892,8 @@
       "cache_write": 1.25
      },
      "releaseDate": "2026-12-01",
-     "knowledge": null,
-     "openWeights": false,
+     "knowledge": "2026-05",
+     "openWeights": true,
      "description": "Reasoning model for deliberate analysis, multi-step problem solving, and tool use",
      "tags": [
       "reasoning"
@@ -15256,6 +15265,52 @@
      "status": "stable"
     },
     {
+     "id": "zai/glm-5.4",
+     "name": "GLM 5.4",
+     "family": "glm",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 262144,
+     "cost": {
+      "input": 1.4,
+      "output": 4.4,
+      "cache_read": 0.14
+     },
+     "releaseDate": "2026-11-23",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Multimodal GLM flagship model for coding, agents, and complex project delivery",
+     "tags": [
+      "open-weights",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "openai/gpt-6.2-astra",
      "name": "GPT-6.2 Astra",
      "family": "gpt",
@@ -15563,55 +15618,6 @@
      "description": "Tencent's lower-cost Hy4 tier for everyday agent and productivity tasks, with image understanding and a 1M-token context window.",
      "tags": [
       "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "meta/muse-ember",
-     "name": "Muse Ember",
-     "family": "muse",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "minimal",
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "pdf"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 524288,
-     "cost": {
-      "input": 0.1,
-      "output": 0.5,
-      "cache_read": 0.004
-     },
-     "releaseDate": "2026-11-09",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Open Llama multimodal model for image understanding and text reasoning",
-     "tags": [
       "reasoning",
       "vision"
      ],
@@ -18094,6 +18100,40 @@
      "status": "stable"
     },
     {
+     "id": "nvidia/ising-calibration-1.5-31b",
+     "name": "Ising Calibration 1.5 31B",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": false,
+     "reasoningOptions": [],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 262144,
+     "maxOutput": 32768,
+     "cost": {
+      "input": 0,
+      "output": 0
+     },
+     "releaseDate": "2026-07-20",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Vision-language model built on Gemma 4 31B that analyzes quantum computing calibration plots",
+     "tags": [
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "poolside/laguna-xs-2.1",
      "name": "Laguna XS 2.1",
      "family": "default",
@@ -18156,6 +18196,37 @@
      "tags": [
       "vision"
      ],
+     "status": "stable"
+    },
+    {
+     "id": "nvidia/riva-translate-4b-instruct-v2",
+     "name": "Riva Translate 4B Instruct v2",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": false,
+     "reasoningOptions": [],
+     "attachment": false,
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 8192,
+     "maxOutput": 4096,
+     "cost": {
+      "input": 0,
+      "output": 0
+     },
+     "releaseDate": "2026-07-27",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Translation model for English and 36 other languages with few-shot example prompts",
+     "tags": [],
      "status": "stable"
     },
     {
@@ -18527,6 +18598,43 @@
      "knowledge": "2025-09",
      "openWeights": true,
      "description": "Largest Nemotron 3 model for maximum open-weight reasoning and agent accuracy",
+     "tags": [
+      "reasoning"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "nvidia/nemotron-3.5-bolt-e4b",
+     "name": "Nemotron 3.5 Bolt E4B",
+     "family": "nemotron",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "toggle"
+      }
+     ],
+     "attachment": false,
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 65536,
+     "maxOutput": 65536,
+     "cost": {
+      "input": 0,
+      "output": 0
+     },
+     "releaseDate": "2026-10-23",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Compact NVIDIA text model post-trained from Gemma 4 E4B for reasoning, tool calling and agentic chat",
      "tags": [
       "reasoning"
      ],
@@ -21185,7 +21293,7 @@
       "output": 2.523375
      },
      "releaseDate": "2025-07-21",
-     "knowledge": "2025-04",
+     "knowledge": null,
      "openWeights": true,
      "description": "Updated large open Qwen3 MoE instruct model for multilingual chat, coding, and tool use",
      "tags": [
@@ -21231,7 +21339,7 @@
       "output": 4.0374
      },
      "releaseDate": "2026-02-15",
-     "knowledge": "2025-04",
+     "knowledge": null,
      "openWeights": true,
      "description": "Large open Qwen multimodal MoE for visual agents and long technical tasks",
      "tags": [
@@ -21277,7 +21385,7 @@
       "output": 1.68225
      },
      "releaseDate": "2026-04-17",
-     "knowledge": "2025-04",
+     "knowledge": null,
      "openWeights": true,
      "description": "Open multimodal Qwen MoE for local agents that need vision, audio, and code",
      "tags": [
@@ -22029,7 +22137,7 @@
      "releaseDate": "2026-10-23",
      "knowledge": null,
      "openWeights": true,
-     "description": "Multimodal Kimi model with a 1M-token context window and always-on reasoning, for coding, 3D creation and financial research",
+     "description": "Faster-serving Kimi K3.1 Pro with a 1M-token context window and always-on reasoning",
      "tags": [
       "open-weights",
       "reasoning",
@@ -22340,7 +22448,7 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "VENICE_API_KEY",
-   "defaultModelId": "nvidia-nemotron-3-5-lightning-30b-a3b",
+   "defaultModelId": "amazon-ergo-1-0",
    "models": [
     {
      "id": "claude-fable-5-2",
@@ -22567,6 +22675,51 @@
      "tags": [
       "fast",
       "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "amazon-ergo-1-0",
+     "name": "Amazon Ergo 1.0",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": false,
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048568,
+     "maxOutput": 131072,
+     "cost": {
+      "input": 1,
+      "output": 3,
+      "cache_read": 0.03
+     },
+     "releaseDate": "2026-12-01",
+     "knowledge": "2026-05",
+     "openWeights": true,
+     "description": "Open-weights agentic reasoning model for software engineering and long-running professional work",
+     "tags": [
+      "reasoning"
      ],
      "status": "stable"
     },
@@ -23227,53 +23380,6 @@
      "knowledge": null,
      "openWeights": true,
      "description": "Multimodal Kimi model with a 1M-token context window and always-on reasoning, for coding, 3D creation and financial research",
-     "tags": [
-      "open-weights",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "kimi-k3-1-pro-highspeed",
-     "name": "Kimi K3.1 Pro Highspeed",
-     "family": "kimi",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "low",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1000000,
-     "maxOutput": 131072,
-     "cost": {
-      "input": 5,
-      "output": 25,
-      "cache_read": 0.375
-     },
-     "releaseDate": "2026-10-23",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Kimi multimodal agent model for visual understanding, coding, and planning",
      "tags": [
       "open-weights",
       "reasoning",

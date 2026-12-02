@@ -1,7 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ArrowLeft,
   CircleAlert,
   FileDiff,
   GitBranch,
@@ -1125,16 +1124,8 @@ export function ChangesPanel({
                         {expanded ? (
                           <li
                             id={inlineDiffId}
-                            className="flex h-80 max-h-[min(60vh,420px)] min-h-0 flex-col overflow-hidden border-b border-border bg-surface"
+                            className="flex h-[min(70vh,560px)] min-h-0 flex-col overflow-hidden border-b border-border bg-surface"
                           >
-                            <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border px-1.5">
-                              <IconButton label={t('code:changes.back')} size="sm" onClick={closeDiff}>
-                                <ArrowLeft aria-hidden className="size-4" strokeWidth={1.75} />
-                              </IconButton>
-                              <span className="min-w-0 flex-1 truncate text-[12px] text-foreground-muted">
-                                {t('code:changes.diffHeader')}
-                              </span>
-                            </div>
                             <DiffView
                               path={selected?.path ?? row.path}
                               diff={diffText}
