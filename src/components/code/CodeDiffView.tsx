@@ -1,10 +1,11 @@
 /**
- * Diff de um arquivo como **aba central** do layout Code (WORKBENCH §7.2).
+ * Single-file diff as a **central tab** of the Code layout (WORKBENCH §7.2).
  *
- * O alvo vem do `uiStore` (`codeDiffTab`): workspace + path + staged e, quando o
- * journal da sessão já conhece o diff, o texto (sem chamada de API). A aba pode
- * ser fechada pelo X do tab strip ou trocando de sessão; o comportamento padrão
- * é configurável em Configurações → Ferramentas (`diffOpenMode`).
+ * The target comes from `uiStore` (`codeDiffTab`): workspace + path + staged
+ * and, when the session journal already knows the diff, its text (no API call).
+ * The tab can be closed from the tab strip X or by switching sessions; the
+ * default is configurable in Settings → Editor (`diffOpenMode`). The `panel`
+ * value keeps the diff inline in the Changes list instead of opening this tab.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';

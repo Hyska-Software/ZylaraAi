@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
@@ -93,11 +93,11 @@ export interface ChangesPanelProps {
   sessionError?: string | null;
   /** Called after stage/unstage/revert/commit so the container reloads the data. */
   onRefresh?: () => void;
-  /** Abre a aba central de histórico de commits (lista + diff completo). */
-/**
-   * Abre o diff como aba central em vez do detalhe inline do painel
-   * (`Settings.diffOpenMode`, padrão `tab`). Quando definido, clicar numa linha
-   * chama `onOpenDiffTab` e o painel não abre o diff interno.
+  /** Opens the central commit-history tab (list + full diff). */
+  /**
+   * Opens the diff as a central tab instead of the inline panel accordion
+   * (`Settings.diffOpenMode`, default `tab`). When provided, clicking a row
+   * calls `onOpenDiffTab` and the panel does not open its inline diff.
    */
   onOpenDiffTab?: ((row: ChangeRow) => void) | null;
   /** Hides low-priority toolbar text at the panel's minimum width. */
@@ -375,8 +375,9 @@ export function countPendingChanges(
  * Merges the git working tree (`gitStatus`) with the session journal
  * (`sessionChanges`), grouping by Preparados/Não preparados/Novos/Da sessão and
  * marking the origin (git × agente). Hover actions stage/unstage and revert
- * (with confirmation) through `@/lib/api`; clicking a row opens the unified
- * diff in place and the footer hosts the `CommitBar`.
+ * (with confirmation) through `@/lib/api`; clicking a row expands a bounded,
+ * scrollable inline diff below it (unless `onOpenDiffTab` delegates to the
+ * central tab) and the footer hosts the `CommitBar`.
  */
 export function ChangesPanel({
   workspaceId,
@@ -691,14 +692,32 @@ export function ChangesPanel({
     [],
   );
 
+  const closeDiff = useCallback(() => {
+    diffRun.current += 1;
+    setSelected(null);
+    setDiffText('');
+    setDiffError(null);
+    setDiffLoading(false);
+  }, []);
+
+  // A different filter can hide the expanded row; never keep a stale diff open.
+  useEffect(() => {
+    closeDiff();
+  }, [filterKind, filterCommitHash, filterBranchBase, closeDiff]);
+
   const openRow = useCallback(
     async (row: ChangeRow, options: { staged?: boolean } = {}) => {
-      /* git `MM`: o mesmo arquivo aparece em dois grupos; o diff (e o `staged`
-         repassado à aba central) segue o grupo clicado, não o grupo primário. */
+      /* git `MM`: the same file appears in two groups; the diff (and `staged`
+         forwarded to the central tab) follows the clicked group, not the primary. */
       const staged = options.staged ?? row.staged;
-      // Padrão: o diff abre como aba central (configurável nas Configurações).
+      // Default: the diff opens as a central tab (configurable in Settings).
       if (onOpenDiffTab) {
         onOpenDiffTab({ ...row, staged });
+        return;
+      }
+      // Clicking an already expanded row collapses its inline diff.
+      if (selected?.path === row.path && selected.staged === staged) {
+        closeDiff();
         return;
       }
       const run = diffRun.current + 1;
@@ -730,16 +749,8 @@ export function ChangesPanel({
         if (run === diffRun.current) setDiffLoading(false);
       }
     },
-    [workspaceId, onOpenDiffTab],
+    [workspaceId, onOpenDiffTab, selected, closeDiff],
   );
-
-  const closeDiff = () => {
-    diffRun.current += 1;
-    setSelected(null);
-    setDiffText('');
-    setDiffError(null);
-    setDiffLoading(false);
-  };
 
   const mutate = async (row: ChangeRow, action: 'stage' | 'unstage') => {
     if (!workspaceId || busyPath || bulkBusy) return;
@@ -831,30 +842,8 @@ export function ChangesPanel({
     />
   );
 
-  /* The detail view and the list share the same footer (CommitBar keeps its
-     message/history state while a diff is open). No modo "aba" o detalhe inline
-     não é usado: o diff abre no centro. */
-  const detail = selected && !onOpenDiffTab ? (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border px-1.5">
-        <IconButton label={t('code:changes.back')} size="sm" onClick={closeDiff}>
-          <ArrowLeft aria-hidden className="size-4" strokeWidth={1.75} />
-        </IconButton>
-        <span className="min-w-0 flex-1 truncate text-[12px] text-foreground-muted">{t('code:changes.diffHeader')}</span>
-      </div>
-      <DiffView
-        path={selected.path}
-        diff={diffText}
-        loading={diffLoading}
-        error={diffError}
-        className="min-h-0 flex-1"
-      />
-    </div>
-  ) : null;
-
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)}>
-      {detail ?? (
       <div className="flex min-h-0 flex-1 flex-col">
         {/* Toolbar stays outside the scroll area: it must not scroll with the
             list nor count towards the empty-state height. */}
@@ -1042,7 +1031,12 @@ export function ChangesPanel({
                     <span className="tabular-nums">({groupRows.length})</span>
                   </h3>
                   <ul>
-                    {groupRows.map((row) => {
+                    {groupRows.map((row, rowIndex) => {
+                      const inlineDiffId = `changes-inline-diff-${groupId}-${rowIndex}`;
+                      const expanded =
+                        !onOpenDiffTab &&
+                        selected?.path === row.path &&
+                        selected.staged === (groupId === 'staged');
                       const badge =
                         row.origin === 'both'
                           ? t('code:changes.badge.sessionGitTitle')
@@ -1050,14 +1044,14 @@ export function ChangesPanel({
                             ? t('code:changes.badge.sessionTitle')
                             : null;
                       return (
-                        <li
-                          key={`${groupId}-${row.path}`}
-                          className="group relative flex h-7 items-center gap-1 pr-1 hover:bg-surface-hover"
-                        >
+                        <Fragment key={`${groupId}-${row.path}`}>
+                        <li className="group relative flex h-7 items-center gap-1 pr-1 hover:bg-surface-hover">
                           <button
                             type="button"
                             onClick={() => void openRow(row, { staged: groupId === 'staged' })}
                             title={row.path}
+                            aria-expanded={onOpenDiffTab ? undefined : expanded}
+                            aria-controls={expanded ? inlineDiffId : undefined}
                             className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md pl-3 pr-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
                           >
                             <span
@@ -1127,6 +1121,30 @@ export function ChangesPanel({
                             </div>
                           )}
                         </li>
+
+                        {expanded ? (
+                          <li
+                            id={inlineDiffId}
+                            className="flex h-80 max-h-[min(60vh,420px)] min-h-0 flex-col overflow-hidden border-b border-border bg-surface"
+                          >
+                            <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border px-1.5">
+                              <IconButton label={t('code:changes.back')} size="sm" onClick={closeDiff}>
+                                <ArrowLeft aria-hidden className="size-4" strokeWidth={1.75} />
+                              </IconButton>
+                              <span className="min-w-0 flex-1 truncate text-[12px] text-foreground-muted">
+                                {t('code:changes.diffHeader')}
+                              </span>
+                            </div>
+                            <DiffView
+                              path={selected?.path ?? row.path}
+                              diff={diffText}
+                              loading={diffLoading}
+                              error={diffError}
+                              className="min-h-0 flex-1"
+                            />
+                          </li>
+                        ) : null}
+                        </Fragment>
                       );
                     })}
                   </ul>
@@ -1137,7 +1155,6 @@ export function ChangesPanel({
         )}
         </div>
       </div>
-      )}
 
       {filterReadOnly ? null : commitBar}
 

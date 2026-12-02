@@ -166,6 +166,28 @@ describe('EditorTab — file viewer preferences', () => {
     expect(useUiStore.getState().codeFileWrap).toBe(true);
   });
 
+  it('opens file diffs in a chat tab by default', () => {
+    render(<EditorTab />);
+
+    expect(screen.getByText('Diff de arquivos')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Aba do chat' }).getAttribute('data-state')).toBe(
+      'checked',
+    );
+    expect(screen.getByRole('radio', { name: 'Dentro de Alterações' })).toBeTruthy();
+  });
+
+  it('saves the inline diff preference', async () => {
+    render(<EditorTab />);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Dentro de Alterações' }));
+
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ diffOpenMode: 'panel' }),
+      );
+    });
+  });
+
   it('saves the indentation preferences', async () => {
     render(<EditorTab />);
 
@@ -232,6 +254,7 @@ describe('EditorTab — file viewer preferences', () => {
         editorAutoSave: 'blur',
         editorTrimTrailingWhitespace: true,
         editorHighlight: false,
+        diffOpenMode: 'panel',
       }),
     });
     render(<EditorTab />);
@@ -244,6 +267,7 @@ describe('EditorTab — file viewer preferences', () => {
           editorAutoSave: 'off',
           editorTrimTrailingWhitespace: false,
           editorHighlight: true,
+          diffOpenMode: 'tab',
         }),
       );
     });

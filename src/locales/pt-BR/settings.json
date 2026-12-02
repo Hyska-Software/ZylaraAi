@@ -136,6 +136,14 @@
       "description": "Quebrar linhas longas em vez de rolar horizontalmente. Também disponível na barra do editor.",
       "aria": "Quebrar linhas longas nas visualizações de arquivo"
     },
+    "diff": {
+      "title": "Diff de arquivos",
+      "description": "Onde o diff de um arquivo da aba Alterações abre ao clicar na linha.",
+      "label": "Abrir diff dos arquivos",
+      "aria": "Onde abrir o diff dos arquivos",
+      "tab": "Aba do chat",
+      "panel": "Dentro de Alterações"
+    },
     "fontLigatures": {
       "label": "Ligaduras da fonte",
       "description": "Usar as ligaduras de programação da fonte escolhida (por exemplo fi e ->).",
@@ -937,13 +945,6 @@
         "review": "Revisar",
         "edit": "Editar",
         "autonomous": "Autônomo"
-      },
-      "diff": {
-        "label": "Abrir diff dos arquivos",
-        "description": "Escolha onde o diff de um arquivo da aba Alterações abre ao clicar.",
-        "aria": "Onde abrir o diff dos arquivos",
-        "tab": "Em uma aba do chat (padrão)",
-        "panel": "No painel lateral"
       }
     },
     "environment": {

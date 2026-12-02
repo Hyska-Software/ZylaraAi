@@ -136,6 +136,14 @@
       "description": "Ajustar líneas largas en vez de desplazarse horizontalmente. También disponible en la barra del editor.",
       "aria": "Ajustar líneas largas en las vistas de archivo"
     },
+    "diff": {
+      "title": "Diff de archivos",
+      "description": "Dónde se abre el diff de un archivo de la pestaña Cambios al hacer clic en la fila.",
+      "label": "Abrir diff de archivos",
+      "aria": "Dónde abrir el diff de los archivos",
+      "tab": "Pestaña del chat",
+      "panel": "Dentro de Cambios"
+    },
     "fontLigatures": {
       "label": "Ligaduras de la fuente",
       "description": "Usar las ligaduras de programación de la fuente elegida (por ejemplo fi y ->).",
@@ -937,13 +945,6 @@
         "review": "Revisar",
         "edit": "Editar",
         "autonomous": "Autónomo"
-      },
-      "diff": {
-        "label": "Abrir diff de archivos",
-        "description": "Elige dónde se abre, al hacer clic, el diff de un archivo de la pestaña Cambios.",
-        "aria": "Dónde abrir el diff de los archivos",
-        "tab": "En una pestaña del chat (predeterminado)",
-        "panel": "En el panel lateral"
       }
     },
     "environment": {

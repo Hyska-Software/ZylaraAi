@@ -136,6 +136,14 @@
       "description": "Wrap long lines instead of scrolling horizontally. Also available in the editor toolbar.",
       "aria": "Wrap long lines in file views"
     },
+    "diff": {
+      "title": "File diff",
+      "description": "Where a file's diff from the Changes tab opens when you click its row.",
+      "label": "Open file diff",
+      "aria": "Where to open the file diff",
+      "tab": "Chat tab",
+      "panel": "Inline in Changes"
+    },
     "fontLigatures": {
       "label": "Font ligatures",
       "description": "Use the programming ligatures of the selected font (for example fi and ->).",
@@ -937,13 +945,6 @@
         "review": "Review",
         "edit": "Edit",
         "autonomous": "Autonomous"
-      },
-      "diff": {
-        "label": "Open file diff",
-        "description": "Choose where a file's diff from the Changes tab opens when clicked.",
-        "aria": "Where to open the file diff",
-        "tab": "In a chat tab (default)",
-        "panel": "In the side panel"
       }
     },
     "environment": {

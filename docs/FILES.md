@@ -1270,7 +1270,8 @@ em `code_events`.
 ### 16.6 Diff de arquivo como aba central
 
 - Clicar num arquivo da aba **Alterações** abre o diff como **aba do chat** (por padrão): a barra de abas da sessão ganha a aba `Diff` (rolável, fechável, teclado incluído), o centro mostra `CodeDiffView` (cabeçalho com path, `+N −M`, copiar patch, recarregar) e o chat compartilhado continua montado oculto (estado preservado).
-- Syntax highlighting: `DiffView` tokeniza cada linha visível com o Prism/tema compartilhado (`src/lib/highlight`), preservando fundos de adição/remoção; guarda de custo em 4.000 linhas e `memo` por linha.`n- `Settings.diffOpenMode` (`tab` | `panel`, padrão `tab`) é normalizado no backend e configurável em **Configurações → Ferramentas → Sessões de código** (mesma seção do modo de permissão padrão); `panel` mantém o detalhe inline antigo do painel.
+- Syntax highlighting: `DiffView` tokeniza cada linha visível com o Prism/tema compartilhado (`src/lib/highlight`), preservando fundos de adição/remoção; guarda de custo em 4.000 linhas e `memo` por linha.
+- `Settings.diffOpenMode` (`tab` | `panel`, padrão `tab`) é normalizado no backend e configurável em **Configurações → Editor → Diff de arquivos**; `tab` abre a aba central, `panel` expande o diff inline abaixo da linha clicada em **Alterações**, com altura limitada e rolagem própria. Clicar na mesma linha ou em **Voltar** recolhe o diff; a lista permanece visível.
 - Alvo volátil em `uiStore.codeDiffTab` (não persistido); evento nenhum no backend (usa `get_file_diff`/journal).
 
 ### 16.7 Histórico de commits (aba central)

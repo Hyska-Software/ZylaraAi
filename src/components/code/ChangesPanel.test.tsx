@@ -57,7 +57,8 @@ const sessionChanges: FileChange[] = [
   },
 ];
 
-const rowButton = (path: string) => screen.getByTitle(path);
+const rowButton = (path: string) =>
+  screen.getAllByTitle(path).find((element) => element.tagName === 'BUTTON') as HTMLElement;
 
 afterEach(cleanup);
 
@@ -353,16 +354,38 @@ describe('ChangesPanel', () => {
     expect(screen.getByTitle('Linhas adicionadas e removidas').textContent).toBe('+6 −1');
   });
 
-  it('opens the known session diff in place and goes back', async () => {
+  it('opens a bounded inline diff below the row and keeps the list visible', () => {
     render(<ChangesPanel workspaceId="ws-1" gitStatus={status()} sessionChanges={sessionChanges} />);
-    fireEvent.click(rowButton('src/b.ts'));
+    const button = rowButton('src/b.ts');
+    fireEvent.click(button);
 
-    expect(screen.getByRole('group', { name: 'Diff de src/b.ts' })).toBeTruthy();
+    const diffBody = screen.getByRole('group', { name: 'Diff de src/b.ts' });
+    expect(diffBody.className).toContain('overflow-auto');
+    const inline = diffBody.closest('li');
+    expect(inline?.className).toContain('h-80');
+    expect(inline?.className).toContain('max-h-[min(60vh,420px)]');
+    expect(inline?.className).toContain('overflow-hidden');
+    expect(inline?.id).toBe(button.getAttribute('aria-controls'));
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(rowButton('src/a.ts')).toBeTruthy();
     expect(mocks.getFileDiff).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Voltar para alterações' }));
     expect(screen.queryByRole('group', { name: /Diff de/ })).toBeNull();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(rowButton('src/b.ts')).toBeTruthy();
+  });
+
+  it('collapses the inline diff when the same row is clicked again', () => {
+    render(<ChangesPanel workspaceId="ws-1" gitStatus={status()} sessionChanges={sessionChanges} />);
+    const button = rowButton('src/b.ts');
+
+    fireEvent.click(button);
+    expect(screen.getByRole('group', { name: 'Diff de src/b.ts' })).toBeTruthy();
+
+    fireEvent.click(button);
+    expect(screen.queryByRole('group', { name: /Diff de/ })).toBeNull();
+    expect(mocks.getFileDiff).not.toHaveBeenCalled();
   });
 
   it('loads the diff through the api when the session has none', async () => {

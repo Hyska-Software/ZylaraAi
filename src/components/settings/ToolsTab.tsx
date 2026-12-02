@@ -519,24 +519,6 @@ export function ToolsTab() {
             {codeT(AUTONOMOUS_MODE_WARNING_KEY)}
           </p>
         ) : null}
-
-        <SettingRow
-          label={t('tools.codeSessions.diff.label')}
-          description={t('tools.codeSessions.diff.description')}
-        >
-          <NativeSelect
-            value={settings.diffOpenMode ?? 'tab'}
-            onChange={(event) =>
-              void saveSettings({
-                diffOpenMode: event.target.value === 'panel' ? 'panel' : 'tab',
-              })
-            }
-            aria-label={t('tools.codeSessions.diff.aria')}
-          >
-            <option value="tab">{t('tools.codeSessions.diff.tab')}</option>
-            <option value="panel">{t('tools.codeSessions.diff.panel')}</option>
-          </NativeSelect>
-        </SettingRow>
       </SettingsSection>
 
       <SettingsSection

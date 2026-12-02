@@ -248,8 +248,8 @@ export function CodePanel() {
   const expandedPathsByWorkspace = useUiStore((state) => state.codeFileTreeExpandedByWorkspace);
   const toggleFileTreePath = useUiStore((state) => state.toggleCodeFileTreePath);
   const setCodeFileTreeExpanded = useUiStore((state) => state.setCodeFileTreeExpanded);
-  // Padrão de fábrica: diff abre como aba do chat; pode ser trocado em
-  // Configurações → Ferramentas (Settings.diffOpenMode).
+  // Factory default: diffs open as a chat tab; change it in Settings → Editor
+  // (Settings.diffOpenMode). In panel mode the Changes row expands inline.
   const diffOpenMode = useAppStore((state) => state.settings.diffOpenMode ?? 'tab');
   const sidebarOpen = useUiStore((state) => state.sidebarOpen);
   const sidebarWidth = useUiStore((state) => state.sidebarWidth);

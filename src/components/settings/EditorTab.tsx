@@ -77,6 +77,11 @@ export function EditorTab() {
     { value: 'delay', label: t('editor.autoSave.delay') },
     { value: 'blur', label: t('editor.autoSave.blur') },
   ];
+  const diffOpenMode = settings.diffOpenMode ?? 'tab';
+  const diffOptions = [
+    { value: 'tab', label: t('editor.diff.tab') },
+    { value: 'panel', label: t('editor.diff.panel') },
+  ];
 
   const commitFontFamily = () => {
     const value = normalizeEditorFontFamily(fontFamily);
@@ -101,6 +106,7 @@ export function EditorTab() {
       editorInsertFinalNewline: true,
       editorHighlight: true,
       editorFontLigatures: false,
+      diffOpenMode: 'tab',
     };
     setFontFamily('');
     void saveSettings(defaults);
@@ -234,6 +240,20 @@ export function EditorTab() {
             description={t('editor.wrap.description')}
           />
         </SettingsBlock>
+      </SettingsSection>
+
+      <SettingsSection title={t('editor.diff.title')} description={t('editor.diff.description')}>
+        <SettingRow label={t('editor.diff.label')}>
+          <SegmentedControl
+            size="sm"
+            options={diffOptions}
+            value={diffOpenMode}
+            onChange={(value) =>
+              void saveSettings({ diffOpenMode: value === 'panel' ? 'panel' : 'tab' })
+            }
+            ariaLabel={t('editor.diff.aria')}
+          />
+        </SettingRow>
       </SettingsSection>
 
       <SettingsSection
