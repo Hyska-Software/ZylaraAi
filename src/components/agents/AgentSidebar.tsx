@@ -986,7 +986,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
 
   return (
     <aside className={cn('flex h-full min-h-0 flex-col bg-surface', className)}>
-      <SidebarChromeRow onClose={onClose} />
+      {compactRailEnabled ? null : <SidebarChromeRow onClose={onClose} />}
       <div className="flex h-9 shrink-0 items-center justify-between px-3">
         <span className="text-[12px] font-semibold uppercase tracking-wide text-foreground-subtle">
           {t('sidebar.header')}

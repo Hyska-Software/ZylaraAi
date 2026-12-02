@@ -1227,7 +1227,7 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
       aria-label={t('code:sidebar.aria')}
       className={cn('flex h-full w-full min-w-0 flex-col bg-surface', className)}
     >
-      <SidebarChromeRow onClose={onClose} />
+      {compactRailEnabled ? null : <SidebarChromeRow onClose={onClose} />}
 
       <div className="px-3 pb-1.5 pt-2">
         <Button

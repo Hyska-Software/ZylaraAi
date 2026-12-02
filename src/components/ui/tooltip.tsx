@@ -21,6 +21,8 @@ export interface TooltipProps {
   sideOffset?: number;
   delayDuration?: number;
   disabled?: boolean;
+  /** Close as soon as the pointer leaves the trigger, instead of allowing hover-over-content. */
+  disableHoverableContent?: boolean;
   className?: string;
 }
 
@@ -36,6 +38,7 @@ export function Tooltip({
   sideOffset = 6,
   delayDuration = 250,
   disabled = false,
+  disableHoverableContent = false,
   className,
 }: TooltipProps) {
   if (disabled || content == null || content === '') return <>{children}</>;
@@ -43,7 +46,7 @@ export function Tooltip({
 
   return (
     <TooltipPrimitive.Provider delayDuration={delayDuration}>
-      <TooltipPrimitive.Root>
+      <TooltipPrimitive.Root disableHoverableContent={disableHoverableContent}>
         <TooltipPrimitive.Trigger asChild>{trigger}</TooltipPrimitive.Trigger>
         <TooltipPrimitive.Portal>
           <TooltipPrimitive.Content

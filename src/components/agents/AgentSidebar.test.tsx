@@ -485,9 +485,9 @@ describe('AgentSidebar — compact activity bar', () => {
     });
     render(<AgentSidebar />);
 
-    // New conversation keeps the classic full-width button; host nav rows move to the rail.
+    // Only the full-width New conversation button remains in the sidebar top area.
     expect(screen.getByRole('button', { name: 'Nova conversa' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Alternar barra lateral' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Alternar barra lateral' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Configurações' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Modo do aplicativo' })).toBeNull();
     expect(screen.getByRole('button', { name: /Quadro de tarefas/ })).toBeTruthy();

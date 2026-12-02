@@ -230,14 +230,19 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
       aria-label={t('shell.rail.aria')}
       data-rail-layout={layout}
       data-rail-width={RAIL_WIDTH}
-      className="flex h-full w-11 shrink-0 flex-col items-center bg-surface py-2"
+      className="flex h-full w-11 shrink-0 flex-col items-center bg-background py-2"
     >
       <div
         data-rail-top={layout}
         className="flex w-full flex-col items-center gap-1"
       >
         {topItems.map((item) => (
-          <Tooltip key={item.id} content={item.label} side="bottom">
+          <Tooltip
+            key={item.id}
+            content={item.label}
+            side="right"
+            disableHoverableContent
+          >
             {item.id === 'action:brand' ? (
               <div
                 role="img"
@@ -281,8 +286,16 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
               const item = movableItems.find((candidate) => candidate.id === id);
               if (!item) return null;
               return (
-                <Tooltip key={id} content={item.label} side="bottom">
-                  <div {...sortable.dropProps(id)} className={cn('shrink-0', sortableDropClass)}>
+                <div
+                  key={id}
+                  {...sortable.dropProps(id)}
+                  className={cn('shrink-0', sortableDropClass)}
+                >
+                  <Tooltip
+                    content={item.label}
+                    side="right"
+                    disableHoverableContent
+                  >
                     <IconButton
                       {...sortable.itemProps(id)}
                       label={item.label}
@@ -296,8 +309,8 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
                     >
                       <item.icon aria-hidden className="size-4" />
                     </IconButton>
-                  </div>
-                </Tooltip>
+                  </Tooltip>
+                </div>
               );
             })}
           </div>
@@ -310,7 +323,12 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
       >
         {footerItems.map((item) =>
           item.id === 'action:layout-switch' ? (
-            <Tooltip key={item.id} content={item.label} side="bottom">
+            <Tooltip
+              key={item.id}
+              content={item.label}
+              side="right"
+              disableHoverableContent
+            >
               <div
                 role="group"
                 aria-label={item.label}
@@ -321,7 +339,12 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
               </div>
             </Tooltip>
           ) : (
-            <Tooltip key={item.id} content={item.label} side="bottom">
+            <Tooltip
+              key={item.id}
+              content={item.label}
+              side="right"
+              disableHoverableContent
+            >
               <IconButton
                 label={item.label}
                 size="md"

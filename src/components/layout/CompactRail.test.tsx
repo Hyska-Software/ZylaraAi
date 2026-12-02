@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { CompactRail } from '@/components/layout/CompactRail';
@@ -165,6 +165,11 @@ describe('CompactRail', () => {
     await user.hover(settings);
     const tooltip = await screen.findByRole('tooltip');
     expect(tooltip.textContent).toBe('Settings');
+    expect(tooltip.getAttribute('data-side')).toBe('right');
+
+    fireEvent.pointerMove(settings, { pointerType: 'mouse', clientX: 20, clientY: 20 });
+    fireEvent.pointerLeave(settings, { pointerType: 'mouse', clientX: 20, clientY: 20 });
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
   });
 
   it('reorders icons with a pointer drag and persists the new order', () => {

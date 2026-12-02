@@ -1237,9 +1237,9 @@ describe('CodeSidebar — compact activity bar', () => {
     useAppStore.setState({ settings: settings({ legacyLayoutEnabled: false }) });
     renderSidebar();
 
-    // New session keeps the classic full-width button; host nav rows move to the rail.
+    // Only the full-width New session button remains in the sidebar top area.
     expect(screen.getByRole('button', { name: /Nova sess/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Alternar barra lateral' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Alternar barra lateral' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Plugins' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Skills' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Configurações' })).toBeNull();
