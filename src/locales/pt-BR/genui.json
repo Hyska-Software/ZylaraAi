@@ -156,5 +156,80 @@
     "model": "Modelo {{model}}",
     "queue": "{{count}} na fila",
     "open": "Abrir agente"
+  },
+  "quiz": {
+    "title": "Quiz rápido",
+    "progress": "{{current}} de {{total}}",
+    "check": "Verificar resposta",
+    "previous": "Pergunta anterior",
+    "next": "Próxima pergunta",
+    "correct": "Correto",
+    "incorrect": "Não é bem assim — resposta: {{answer}}",
+    "invalidAnswer": "Esta pergunta não tem uma resposta válida definida.",
+    "defaultPrefix": "Resultado do quiz:",
+    "score": "{{score}} de {{total}} corretas"
+  },
+  "flashcards": {
+    "aria": "Flashcards",
+    "front": "Frente",
+    "back": "Verso",
+    "progress": "Cartão {{current}} de {{total}}",
+    "previous": "Cartão anterior",
+    "next": "Próximo cartão",
+    "flip": "Virar cartão",
+    "showFront": "Mostrar frente",
+    "showBack": "Mostrar verso"
+  },
+  "carousel": {
+    "aria": "Carrossel de cartões",
+    "progress": "Item {{current}} de {{total}}",
+    "open": "Abrir item",
+    "dots": "Posições do carrossel",
+    "goTo": "Ir para o item {{index}}",
+    "previous": "Item anterior",
+    "next": "Próximo item"
+  },
+  "walkthrough": {
+    "aria": "Passo a passo",
+    "progress": "Passo {{current}} de {{total}}",
+    "steps": "Etapas do passo a passo",
+    "previous": "Passo anterior",
+    "next": "Próximo passo"
+  },
+  "lesson": {
+    "objective": "Objetivo",
+    "prerequisites": "Pré-requisitos",
+    "outcomes": "O que você vai aprender",
+    "open": "Abrir lição"
+  },
+  "glossary": {
+    "aria": "Glossário",
+    "open": "Saiba mais sobre {{term}}"
+  },
+  "examplePair": {
+    "aria": "Exemplo resolvido",
+    "before": "Antes",
+    "after": "Depois"
+  },
+  "prosCons": {
+    "aria": "Vantagens e desvantagens",
+    "pros": "Vantagens",
+    "cons": "Desvantagens"
+  },
+  "conceptMap": {
+    "aria": "Mapa de conceitos",
+    "invalidEdge": "Algumas relações citam conceitos desconhecidos e foram ocultadas."
+  },
+  "equation": {
+    "aria": "Equação"
+  },
+  "diagram": {
+    "aria": "Diagrama"
+  },
+  "annotatedCode": {
+    "aria": "Código anotado",
+    "copy": "Copiar código",
+    "copied": "Código copiado",
+    "copyError": "Não foi possível copiar o código."
   }
 }

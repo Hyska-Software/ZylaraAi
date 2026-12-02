@@ -28,7 +28,7 @@ use super::goal::{GOAL_BLOCKED_STREAK, GOAL_MAX_OBJECTIVE_CHARS};
 
 /// Version of the Code prompt layout (part of the `prompt_snapshots` identity).
 /// Bump whenever the stable prompt text changes.
-pub const PROMPT_VERSION: u32 = 16;
+pub const PROMPT_VERSION: u32 = 17;
 
 /// Orientação de uma ferramenta habilitada no turno (gerada pelo registry).
 #[derive(Debug, Clone, Copy)]
@@ -745,6 +745,9 @@ fn generative_ui_section(locale: &str) -> String {
          - Prefer `terminal`, `testRun`, `codeDiff` and `fileChanges` for verification evidence; \
            `videoCard`, `newsFeed`, `linkPreview` and `mapCard` for linked media; `agentCard` and \
            `activityFeed` in Agents threads/channels.\n\
+         - For teaching, prefer `walkthrough`, `quiz`, `flashcards`, `carousel`, `lesson`, `annotatedCode`, \
+           `equation` and `diagram`. All accept `image` (http(s), data URI or `asset://`) plus `alt`, or \
+           inline sanitized `svg`; interactions stay local and never send a turn by themselves.\n\
          - Decisions that block the work belong to `ask_user` (it pauses the turn), not to \
            `choices`/`actions`; use `choices` only for optional configuration the user can review in \
            the composer.\n\
@@ -1344,9 +1347,9 @@ mod tests {
         assert!(prompt.contains("…[truncated]"));
         // O prompt estável não carrega a árvore (volátil) e não explode.
         assert!(!prompt.contains("yyyy"));
-        // Truncated instructions + fixed sections + working style + the 41-type
-        // generative UI contract (15 media/code/agent types were added).
-        assert!(prompt.chars().count() < MAX_AGENTS_MD_CHARS + 30_000);
+        // Truncated instructions + fixed sections + working style + the 53-type
+        // generative UI contract (12 didactic/interactive types were added).
+        assert!(prompt.chars().count() < MAX_AGENTS_MD_CHARS + 32_000);
         // A árvore truncada vai para o contexto volátil do turno.
         let runtime = build_runtime_context(&context, true);
         assert!(runtime.contains("…[truncated]"));

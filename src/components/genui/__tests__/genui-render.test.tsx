@@ -856,7 +856,7 @@ describe('mapa de ícones do contrato', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* todos os 41 tipos têm caminho de render                             */
+/* todos os 53 tipos têm caminho de render                             */
 /* ------------------------------------------------------------------ */
 
 interface TypeFixture {
@@ -1284,6 +1284,115 @@ const TYPE_FIXTURES: Record<string, TypeFixture> = {
       expect(screen.getByText('Concluído')).toBeTruthy();
     },
   },
+  quiz: {
+    component: {
+      type: 'quiz',
+      props: { title: 'Quiz de teste', questions: [{ prompt: 'Quanto é 2 + 2?', options: ['4', '5'], answer: '4' }] },
+    },
+    assert: () => {
+      expect(screen.getByText('Quiz de teste')).toBeTruthy();
+      expect(screen.getByRole('radiogroup', { name: 'Quanto é 2 + 2?' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Verificar resposta' })).toBeTruthy();
+    },
+  },
+  flashcards: {
+    component: { type: 'flashcards', props: { title: 'Cartões', cards: [{ front: 'Frente', back: 'Verso' }] } },
+    assert: () => {
+      expect(screen.getByText('Cartões')).toBeTruthy();
+      expect(screen.getAllByText('Frente').length).toBeGreaterThan(0);
+      expect(screen.getAllByRole('button', { name: 'Mostrar verso' }).length).toBeGreaterThan(0);
+    },
+  },
+  carousel: {
+    component: {
+      type: 'carousel',
+      props: { title: 'Carrossel', items: [{ title: 'Item A' }, { title: 'Item B' }] },
+    },
+    assert: () => {
+      expect(screen.getByRole('region', { name: 'Carrossel' })).toBeTruthy();
+      expect(screen.getByText('Item A')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Próximo item' })).toBeTruthy();
+    },
+  },
+  walkthrough: {
+    component: {
+      type: 'walkthrough',
+      props: { title: 'Guia' },
+      children: [
+        { type: 'stack', props: { label: 'Intro' }, children: [{ type: 'text', props: { text: 'Conteúdo do passo' } }] },
+        { type: 'stack', props: { label: 'Fim' }, children: [{ type: 'text', props: { text: 'Fim do guia' } }] },
+      ],
+    },
+    assert: () => {
+      expect(screen.getByText('Guia')).toBeTruthy();
+      expect(screen.getByText('Conteúdo do passo')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Intro' })).toBeTruthy();
+    },
+  },
+  lesson: {
+    component: {
+      type: 'lesson',
+      props: { title: 'Lição', objective: 'Aprender conceitos', sections: [{ title: 'Seção um' }] },
+    },
+    assert: () => {
+      expect(screen.getByText('Lição')).toBeTruthy();
+      expect(screen.getByText('Aprender conceitos')).toBeTruthy();
+      expect(screen.getByText('Seção um')).toBeTruthy();
+    },
+  },
+  glossary: {
+    component: { type: 'glossary', props: { items: [{ term: 'Termo', definition: 'Definição' }] } },
+    assert: () => {
+      expect(screen.getByText('Termo')).toBeTruthy();
+      expect(screen.getByText('Definição')).toBeTruthy();
+    },
+  },
+  examplePair: {
+    component: { type: 'examplePair', props: { before: 'Valor antes', after: 'Valor depois' } },
+    assert: () => {
+      expect(screen.getByText('Valor antes')).toBeTruthy();
+      expect(screen.getByText('Valor depois')).toBeTruthy();
+    },
+  },
+  prosCons: {
+    component: { type: 'prosCons', props: { pros: ['Ponto forte'], cons: ['Ponto fraco'] } },
+    assert: () => {
+      expect(screen.getByText('Vantagens')).toBeTruthy();
+      expect(screen.getByText('Desvantagens')).toBeTruthy();
+      expect(screen.getByText('Ponto forte')).toBeTruthy();
+    },
+  },
+  conceptMap: {
+    component: {
+      type: 'conceptMap',
+      props: {
+        title: 'Mapa',
+        nodes: [{ id: 'a', label: 'Conceito A' }, { id: 'b', label: 'Conceito B' }],
+        edges: [{ from: 'a', to: 'b', label: 'contém' }],
+      },
+    },
+    assert: () => {
+      expect(screen.getByText('Conceito A')).toBeTruthy();
+      expect(screen.getByText('Conceito B')).toBeTruthy();
+      expect(screen.getByText(/contém/)).toBeTruthy();
+    },
+  },
+  equation: {
+    component: { type: 'equation', props: { latex: 'a^2+b^2=c^2' } },
+    assert: () => expect(screen.getByRole('math', { name: 'a^2+b^2=c^2' })).toBeTruthy(),
+  },
+  diagram: {
+    component: { type: 'diagram', props: { title: 'Fluxo', source: 'flowchart LR\nA-->B' } },
+    assert: () => expect(screen.getByText('Fluxo')).toBeTruthy(),
+  },
+  annotatedCode: {
+    component: { type: 'annotatedCode', props: { code: 'const x = 1;', annotations: [{ line: 1, note: 'Nota da linha' }] } },
+    assert: () => {
+      expect(screen.getByText('const x = 1;')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Copiar código' })).toBeTruthy();
+      expect(screen.getAllByText('Nota da linha').length).toBeGreaterThan(0);
+    },
+  },
 };
 
 describe('novos cartões de mídia e trabalho', () => {
@@ -1316,6 +1425,60 @@ describe('novos cartões de mídia e trabalho', () => {
     render(<GenUIBlock source={source} />);
     // O validador rejeita o bloco; nada navegável é renderizado.
     expect(screen.queryByRole('button', { name: /Link/ })).toBeNull();
+  });
+});
+
+describe('interação local e visuais didáticos', () => {
+  it('revela a resposta do quiz sem enviar mensagem', () => {
+    renderBlock([
+      {
+        type: 'quiz',
+        props: { questions: [{ prompt: 'Pergunta', options: ['Certo', 'Errado'], answer: 'Certo', explanation: 'Explicação da resposta' }] },
+      },
+    ]);
+    fireEvent.click(screen.getByRole('radio', { name: 'Certo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Verificar resposta' }));
+    expect(screen.getByText('Correto')).toBeTruthy();
+    expect(screen.getByText('Explicação da resposta')).toBeTruthy();
+  });
+
+  it('vira o flashcard e avança o carrossel localmente', () => {
+    renderBlock([{ type: 'flashcards', props: { cards: [{ front: 'Frente', back: 'Verso' }] } }]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Mostrar verso' })[0]);
+    expect(screen.getAllByText('Verso').length).toBeGreaterThan(0);
+    cleanup();
+    renderBlock([{ type: 'carousel', props: { items: [{ title: 'Item A' }, { title: 'Item B' }] } }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo item' }));
+    expect(screen.getByText('Item B')).toBeTruthy();
+  });
+
+  it('avança as etapas do walkthrough', () => {
+    renderBlock([
+      {
+        type: 'walkthrough',
+        children: [
+          { type: 'stack', props: { label: 'Primeiro' }, children: [{ type: 'text', props: { text: 'Conteúdo inicial' } }] },
+          { type: 'stack', props: { label: 'Segundo' }, children: [{ type: 'text', props: { text: 'Conteúdo final' } }] },
+        ],
+      },
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo passo' }));
+    expect(screen.getByText('Conteúdo final')).toBeTruthy();
+  });
+
+  it('sanitiza SVG inline e aceita imagem local e data SVG', () => {
+    const dangerous = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><circle r="4"/></svg>';
+    const dataSvg = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>')}`;
+    renderBlock([
+      { type: 'glossary', props: { items: [{ term: 'Vetor', definition: 'SVG', svg: dangerous, alt: 'Vetor seguro' }] } },
+      { type: 'carousel', props: { items: [
+        { title: 'Local', image: 'asset://localhost/a.png', alt: 'Imagem local' },
+        { title: 'Embutido', image: dataSvg, alt: 'Imagem embutida' },
+      ] } },
+    ]);
+    expect(screen.getByRole('img', { name: 'Vetor seguro' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Imagem local' })).toBeTruthy();
+    expect(document.querySelector('script')).toBeNull();
   });
 });
 

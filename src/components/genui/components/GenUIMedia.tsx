@@ -2,6 +2,13 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import {
+  isSvgMarkup,
+  propString,
+  sanitizeSvg,
+  sanitizeSvgDataUri,
+  type GenUIValue,
+} from '@/lib/genui';
 import { isExternalUrl, openExternal } from '@/lib/genui/open-external';
 
 /** i18next types widen dynamic-key lookups; the runtime value is always a string. */
@@ -21,8 +28,24 @@ export function aspectClass(aspect: string | undefined, fallback = 'video'): str
   return ASPECT_CLASSES[aspect ?? ''] ?? ASPECT_CLASSES[fallback];
 }
 
-const SAFE_IMAGE = /^https?:\/\//i;
-const SAFE_DATA_IMAGE = /^data:image\/(png|jpeg|webp|gif)[;,]/i;
+const SAFE_IMAGE = /^(?:https?:\/\/|asset:\/\/)/i;
+const SAFE_DATA_IMAGE = /^data:image\/(?:png|jpeg|webp|gif|svg\+xml)[;,]/i;
+const SAFE_DATA_SVG = /^data:image\/svg\+xml[;,]/i;
+
+/** Shared image-source guard: remote links, inline data URIs and app-local assets. */
+export function isSafeGenUIImage(src: string): boolean {
+  const value = src.trim();
+  return SAFE_IMAGE.test(value) || SAFE_DATA_IMAGE.test(value);
+}
+
+/** Universal visual props shared by every didactic/interactive GenUI component. */
+export function readVisual(props: Record<string, GenUIValue> | undefined) {
+  return {
+    svg: propString(props, 'svg'),
+    image: propString(props, 'image'),
+    alt: propString(props, 'alt'),
+  };
+}
 
 interface SafeMediaImageProps {
   src: string;
@@ -36,7 +59,8 @@ interface SafeMediaImageProps {
 export function SafeMediaImage({ src, alt, aspect, className, imageClassName }: SafeMediaImageProps) {
   const { t } = useTranslation('genui');
   const [broken, setBroken] = useState(false);
-  const safe = SAFE_IMAGE.test(src) || SAFE_DATA_IMAGE.test(src);
+  const resolved = SAFE_DATA_SVG.test(src) ? sanitizeSvgDataUri(src) : src;
+  const safe = Boolean(resolved) && isSafeGenUIImage(resolved);
   const ratio = aspectClass(aspect);
 
   if (!safe || broken) {
@@ -57,13 +81,76 @@ export function SafeMediaImage({ src, alt, aspect, className, imageClassName }: 
 
   return (
     <img
-      src={src}
+      src={resolved}
       alt={alt}
       loading="lazy"
       onError={() => setBroken(true)}
       className={cn('w-full rounded-lg border border-border bg-surface', ratio, className, imageClassName)}
     />
   );
+}
+
+/** Inline SVG visual: sanitized before injection, with an accessible label. */
+export function GenUISvgVisual({
+  source,
+  alt,
+  aspect,
+  className,
+}: {
+  source: string;
+  alt: string;
+  aspect?: string;
+  className?: string;
+}) {
+  const { t } = useTranslation('genui');
+  const clean = sanitizeSvg(source);
+  if (!isSvgMarkup(clean)) {
+    return (
+      <div
+        role="img"
+        aria-label={alt || t('media.unavailable')}
+        className={cn(
+          'flex items-center justify-center rounded-lg border border-dashed border-border bg-surface text-[11px] text-foreground-subtle',
+          aspectClass(aspect),
+          className,
+        )}
+      >
+        {t('media.unavailable')}
+      </div>
+    );
+  }
+  return (
+    <div
+      role="img"
+      aria-label={alt || t('media.unavailable')}
+      className={cn(
+        'flex items-center justify-center overflow-hidden rounded-lg border border-border bg-surface [&_svg]:max-h-full [&_svg]:max-w-full',
+        aspectClass(aspect),
+        className,
+      )}
+      dangerouslySetInnerHTML={{ __html: clean }}
+    />
+  );
+}
+
+/** Renders the shared visual trio; `svg` wins over `image`. Returns null when empty. */
+export function GenUIVisual({
+  props,
+  title,
+  aspect,
+  className,
+}: {
+  props?: Record<string, GenUIValue>;
+  title: string;
+  aspect?: string;
+  className?: string;
+}) {
+  const { svg, image, alt } = readVisual(props);
+  const label = alt || title;
+  if (svg) return <GenUISvgVisual source={svg} alt={label} aspect={aspect} className={className} />;
+  const source = image || propString(props, 'thumbnail') || propString(props, 'src') || propString(props, 'avatar');
+  if (!source) return null;
+  return <SafeMediaImage src={source} alt={label} aspect={aspect} className={className} />;
 }
 
 interface ExternalButtonProps {

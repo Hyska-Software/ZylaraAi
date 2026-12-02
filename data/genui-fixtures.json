@@ -4121,6 +4121,427 @@
       "errors": [
         "ui.missing-prop"
       ]
+    },
+    {
+      "name": "quiz com resposta e explicação",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"quiz\",\"props\":{\"title\":\"Conceitos básicos\",\"questions\":[{\"prompt\":\"Qual operação adiciona dois números?\",\"options\":[\"Soma\",\"Subtração\"],\"answer\":\"Soma\",\"explanation\":\"A soma combina duas parcelas.\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "quiz",
+            "props": {
+              "title": "Conceitos básicos",
+              "questions": [
+                {
+                  "prompt": "Qual operação adiciona dois números?",
+                  "options": [
+                    "Soma",
+                    "Subtração"
+                  ],
+                  "answer": "Soma",
+                  "explanation": "A soma combina duas parcelas."
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "flashcards com frente e verso",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"flashcards\",\"props\":{\"title\":\"Termos\",\"cards\":[{\"front\":\"API\",\"back\":\"Interface de programas\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "flashcards",
+            "props": {
+              "title": "Termos",
+              "cards": [
+                {
+                  "front": "API",
+                  "back": "Interface de programas"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "carousel com itens e links",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"carousel\",\"props\":{\"title\":\"Destaques\",\"items\":[{\"title\":\"Primeiro\",\"description\":\"Resumo\",\"href\":\"https://example.com/1\"},{\"title\":\"Segundo\",\"href\":\"https://example.com/2\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "carousel",
+            "props": {
+              "title": "Destaques",
+              "items": [
+                {
+                  "title": "Primeiro",
+                  "description": "Resumo",
+                  "href": "https://example.com/1"
+                },
+                {
+                  "title": "Segundo",
+                  "href": "https://example.com/2"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "walkthrough com painéis rotulados",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"walkthrough\",\"props\":{\"title\":\"Instalação\"},\"children\":[{\"type\":\"stack\",\"props\":{\"label\":\"Preparar\"},\"children\":[{\"type\":\"text\",\"props\":{\"text\":\"Abra o terminal\"}}]},{\"type\":\"stack\",\"props\":{\"label\":\"Instalar\"},\"children\":[{\"type\":\"text\",\"props\":{\"text\":\"Execute o comando\"}}]}]}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "walkthrough",
+            "props": {
+              "title": "Instalação"
+            },
+            "children": [
+              {
+                "type": "stack",
+                "props": {
+                  "label": "Preparar"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Abra o terminal"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "props": {
+                  "label": "Instalar"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "props": {
+                      "text": "Execute o comando"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "lesson com objetivos e seções",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"lesson\",\"props\":{\"title\":\"Introdução a HTML\",\"objective\":\"Entender a estrutura de uma página\",\"prerequisites\":[\"Noções de computador\"],\"sections\":[{\"title\":\"Elementos\",\"summary\":\"Tags e atributos\",\"duration\":\"5 min\"}],\"outcomes\":[\"Criar uma página simples\"]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "lesson",
+            "props": {
+              "title": "Introdução a HTML",
+              "objective": "Entender a estrutura de uma página",
+              "prerequisites": [
+                "Noções de computador"
+              ],
+              "sections": [
+                {
+                  "title": "Elementos",
+                  "summary": "Tags e atributos",
+                  "duration": "5 min"
+                }
+              ],
+              "outcomes": [
+                "Criar uma página simples"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "glossary com definições",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"glossary\",\"props\":{\"title\":\"Termos\",\"items\":[{\"term\":\"GenUI\",\"definition\":\"Interface gerada pelo agente\",\"href\":\"https://example.com/genui\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "glossary",
+            "props": {
+              "title": "Termos",
+              "items": [
+                {
+                  "term": "GenUI",
+                  "definition": "Interface gerada pelo agente",
+                  "href": "https://example.com/genui"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "examplePair antes e depois",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"examplePair\",\"props\":{\"label\":\"Refatoração\",\"beforeTitle\":\"Antes\",\"before\":\"const a = 1;\",\"afterTitle\":\"Depois\",\"after\":\"const a = 2;\"}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "examplePair",
+            "props": {
+              "label": "Refatoração",
+              "beforeTitle": "Antes",
+              "before": "const a = 1;",
+              "afterTitle": "Depois",
+              "after": "const a = 2;"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "prosCons com listas",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"prosCons\",\"props\":{\"title\":\"Avaliação\",\"pros\":[\"Rápido\"],\"cons\":[\"Custo\"],\"summary\":\"Vale a pena\"}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "prosCons",
+            "props": {
+              "title": "Avaliação",
+              "pros": [
+                "Rápido"
+              ],
+              "cons": [
+                "Custo"
+              ],
+              "summary": "Vale a pena"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "conceptMap com nós e relações",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"conceptMap\",\"props\":{\"title\":\"Mapa\",\"nodes\":[{\"id\":\"a\",\"label\":\"Raiz\",\"level\":0},{\"id\":\"b\",\"label\":\"Folha\",\"level\":1}],\"edges\":[{\"from\":\"a\",\"to\":\"b\",\"label\":\"contém\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "conceptMap",
+            "props": {
+              "title": "Mapa",
+              "nodes": [
+                {
+                  "id": "a",
+                  "label": "Raiz",
+                  "level": 0
+                },
+                {
+                  "id": "b",
+                  "label": "Folha",
+                  "level": 1
+                }
+              ],
+              "edges": [
+                {
+                  "from": "a",
+                  "to": "b",
+                  "label": "contém"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "equation com LaTeX",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"equation\",\"props\":{\"latex\":\"a^2 + b^2 = c^2\",\"caption\":\"Pitágoras\",\"display\":true}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "equation",
+            "props": {
+              "latex": "a^2 + b^2 = c^2",
+              "caption": "Pitágoras",
+              "display": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "diagram com Mermaid",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"diagram\",\"props\":{\"title\":\"Fluxo\",\"source\":\"flowchart LR\\nA-->B\",\"caption\":\"Dois nós\"}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "diagram",
+            "props": {
+              "source": "flowchart LR\nA-->B",
+              "title": "Fluxo",
+              "caption": "Dois nós"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "annotatedCode com notas por linha",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"annotatedCode\",\"props\":{\"code\":\"const x = 1;\\nconst y = 2;\",\"language\":\"ts\",\"annotations\":[{\"line\":1,\"note\":\"Primeira linha\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "annotatedCode",
+            "props": {
+              "code": "const x = 1;\nconst y = 2;",
+              "language": "ts",
+              "annotations": [
+                {
+                  "line": 1,
+                  "note": "Primeira linha"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "visual por link remoto",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"carousel\",\"props\":{\"items\":[{\"title\":\"Imagem remota\",\"image\":\"https://example.com/a.png\",\"alt\":\"Imagem A\"},{\"title\":\"Outra imagem\",\"image\":\"https://example.com/b.png\",\"alt\":\"Imagem B\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "carousel",
+            "props": {
+              "items": [
+                {
+                  "title": "Imagem remota",
+                  "image": "https://example.com/a.png",
+                  "alt": "Imagem A"
+                },
+                {
+                  "title": "Outra imagem",
+                  "image": "https://example.com/b.png",
+                  "alt": "Imagem B"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "visual por data URI PNG",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"flashcards\",\"props\":{\"cards\":[{\"front\":\"Frente\",\"back\":\"Verso\",\"image\":\"data:image/png;base64,AAAA\",\"alt\":\"PNG embutido\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "flashcards",
+            "props": {
+              "cards": [
+                {
+                  "front": "Frente",
+                  "back": "Verso",
+                  "image": "data:image/png;base64,AAAA",
+                  "alt": "PNG embutido"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "visual por data URI SVG",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"glossary\",\"props\":{\"items\":[{\"term\":\"SVG\",\"definition\":\"Vetor\",\"image\":\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Ccircle%20r%3D%224%22%2F%3E%3C%2Fsvg%3E\",\"alt\":\"Ícone vetorial\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "glossary",
+            "props": {
+              "items": [
+                {
+                  "term": "SVG",
+                  "definition": "Vetor",
+                  "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Ccircle%20r%3D%224%22%2F%3E%3C%2Fsvg%3E",
+                  "alt": "Ícone vetorial"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "visual por asset local",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"lesson\",\"props\":{\"title\":\"Lição\",\"objective\":\"Aprender\",\"image\":\"asset://localhost/icon.png\",\"alt\":\"Ícone local\"}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "lesson",
+            "props": {
+              "title": "Lição",
+              "objective": "Aprender",
+              "image": "asset://localhost/icon.png",
+              "alt": "Ícone local"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "visual por SVG inline",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"prosCons\",\"props\":{\"pros\":[\"Um\"],\"cons\":[\"Dois\"],\"svg\":\"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\"><circle r=\\\"4\\\"/></svg>\",\"alt\":\"Mapa vetorial\"}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "prosCons",
+            "props": {
+              "pros": [
+                "Um"
+              ],
+              "cons": [
+                "Dois"
+              ],
+              "alt": "Mapa vetorial",
+              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle r=\"4\"/></svg>"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "quiz com poucas opções",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"quiz\",\"props\":{\"questions\":[{\"prompt\":\"Pergunta\",\"options\":[\"Única\"],\"answer\":\"Única\"}]}}]}",
+      "errors": [
+        "ui.array-size"
+      ]
+    },
+    {
+      "name": "carousel com item único",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"carousel\",\"props\":{\"items\":[{\"title\":\"Único\"}]}}]}",
+      "errors": [
+        "ui.array-size"
+      ]
+    },
+    {
+      "name": "glossary sem definição",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"glossary\",\"props\":{\"items\":[{\"term\":\"Termo\"}]}}]}",
+      "errors": [
+        "ui.missing-prop"
+      ]
+    },
+    {
+      "name": "visual com protocolo inseguro",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"lesson\",\"props\":{\"title\":\"Lição\",\"objective\":\"Aprender\",\"image\":\"javascript:alert(1)\"}}]}",
+      "errors": [
+        "ui.invalid-url"
+      ]
     }
   ]
 }

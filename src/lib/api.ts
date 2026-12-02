@@ -126,6 +126,7 @@ import type {
   WorkspaceFileWrite,
   WorkspaceGitCommit,
   WorkspaceGitCompare,
+  WorkspaceGitGraphCommit,
   WorkspaceGitBranches,
   WorkspaceGitStatus,
   WorkspaceTreeSnapshot,
@@ -783,6 +784,13 @@ export const api = {
     }),
   gitLog: (workspaceId: string, limit = 20) =>
     invoke<WorkspaceGitCommit[]>('git_log', { workspaceId, limit }),
+  /** Graph history: parents + ref decorations; `revision` may be a branch/tag/hash or `__all__`. */
+  gitLogGraph: (workspaceId: string, revision?: string | null, limit = 100) =>
+    invoke<WorkspaceGitGraphCommit[]>('git_log_graph', {
+      workspaceId,
+      revision: revision ?? null,
+      limit,
+    }),
   gitCommitDetail: (workspaceId: string, revision: string) =>
     invoke<WorkspaceCommitDetail>('git_commit_detail', { workspaceId, revision }),
   suggestCommitMessage: (

@@ -125,10 +125,22 @@ describe('parseGenUI', () => {
       'testRun',
       'agentCard',
       'activityFeed',
+      'quiz',
+      'flashcards',
+      'carousel',
+      'walkthrough',
+      'lesson',
+      'glossary',
+      'examplePair',
+      'prosCons',
+      'conceptMap',
+      'equation',
+      'diagram',
+      'annotatedCode',
     ]) {
       expect(GENUI_TYPES).toContain(type);
     }
-    expect(GENUI_TYPES).toHaveLength(41);
+    expect(GENUI_TYPES).toHaveLength(53);
   });
 
   it('keeps the limits aligned with the shared contract', () => {

@@ -98,6 +98,10 @@ não duplique o mesmo conteúdo nos dois formatos.
 | Prévia de link, galeria de imagens ou comparação de opções | `linkPreview`, `gallery` ou `comparison` (2–4 opções) |
 | Diff, comando executado, arquivos alterados ou resultado de testes | `codeDiff`, `terminal`, `fileChanges` ou `testRun` (layout Code e Agentes) |
 | Identidade e atividade de agente, com ações sugeridas | `agentCard` (container) + `actions`; `activityFeed` para o histórico |
+| Ensino com pergunta e resposta, cartões ou passos | `quiz`, `flashcards` ou `walkthrough` (container) |
+| Explicação estruturada (objetivo, seções, termos, exemplo) | `lesson`, `glossary`, `examplePair` ou `prosCons` |
+| Mapa conceitual, fórmula, diagrama ou código comentado | `conceptMap`, `equation`, `diagram` ou `annotatedCode` |
+| Carrossel de opções visuais com paginação local | `carousel` (2–8 itens, sem reprodução automática) |
 | Nota/ressalva/lembrete no meio de um resultado | **Markdown normal** (texto ou `>` citação) — nunca `callout` |
 | Configuração/formulário de escolhas | `choices` (rádio/checkbox/segmentado + envio) |
 | Próximos passos concretos | `actions` (1–4 botões) |
@@ -137,17 +141,27 @@ com aviso `ui.text-truncated`) e, quando existe regra correspondente em §6, um
 **limite recomendado** que gera aviso de design. Props desconhecidas são
 descartadas com aviso — use exatamente estes nomes.
 
+> **Visuais universais:** todos os componentes didáticos/interativos aceitam
+> `image?` (`imageSrc`), `alt?` e `svg?` opcional — o mesmo vale para itens de
+> `quiz`, `flashcards`, `carousel`, `glossary`, `conceptMap` e `lesson.sections`.
+> `svg` tem precedência sobre `image`. Fontes aceitas para `image`: `http(s)`,
+> `data:image/png|jpeg|webp|gif|svg+xml` e `asset://...` (recursos locais do
+> app). SVGs inline ou em data URI são sanitizados; nunca aceite caminhos
+> arbitrários do workspace. As interações são **locais**: revelar, virar, paginar
+> e avançar etapas nunca enviam um turno sozinhas.
+
 ### 5.1 Layout (containers)
 
 | Tipo | Props | Notas |
 | --- | --- | --- |
 | `card` | `title?` (≤ 80), `subtitle?` (≤ 160), `footer?` (≤ 120), `variant?` (`default\|accent\|muted`), `icon?` | Agrupa uma unidade. Todo card de topo precisa de `title`. Nunca aninhe card em card. |
-| `stack` | `direction?` (`column\|row`), `gap?` (`none\|sm\|md\|lg`), `align?` (`start\|center\|end\|stretch`), `justify?` (`start\|center\|between\|end`), `wrap?` | Empilha/alinhа filhos. Use `direction: row` para miniatura + conteúdo. |
+| `stack` | `direction?` (`column\|row`), `gap?` (`none\|sm\|md\|lg`), `align?`, `justify?`, `wrap?`, `label?` | Empilha/alinhа filhos. `label?` identifica painéis em `tabs`/`walkthrough`. |
 | `grid` | `columns?` (1–4, padrão 2), `gap?` | Métricas/cartões lado a lado. Preencha as colunas. |
 | `tabs` | — (children = painéis) | Cada painel precisa de `props.label` curto. 2–4 abas (máx. 6). |
 | `reveal` | `title` (obrigatório), `open?` | Seção recolhível para metodologia/detalhe. |
 | `section` | `title?` (≤ 100), `eyebrow?` (≤ 40), `description?` (≤ 200), `icon?`, `divider?` | Cabeçalho de seção + conteúdo, **sem** moldura de card. Use para feeds, listas temáticas e blocos numerados. |
 | `agentCard` | `name` (obrigatório), `role?`, `description?`, `avatar?`, `alt?`, `model?`, `queue?`, `status?` (`idle\|running\|waiting\|error\|offline`), `href?` | Cartão de identidade do agente; aceita `children` (normalmente `actions`). |
+| `walkthrough` | `title?`, `stepLabel?`, `image?`, `alt?`, `svg?` | Passos navegáveis localmente; cada `children` é um painel com `label?`. Sem envio automático. |
 | `divider` | `label?` (≤ 40) | Máx. 2 por bloco. |
 
 ### 5.2 Dados
@@ -170,6 +184,10 @@ descartadas com aviso — use exatamente estes nomes.
 | `fileChanges` | `title?`, `summary?`, `href?`, `files` (1–30 `{path, status, additions?, deletions?}`) | `status` = `added\|modified\|deleted\|renamed\|untracked`. |
 | `testRun` | `passed` (obrigatório), `failed` (obrigatório), `skipped?`, `duration?`, `command?`, `href?`, `failures?` (1–10 `{name, message?, file?}`) | Resumo de testes com falhas em destaque. |
 | `activityFeed` | `title?`, `items` (1–12 `{actor, action, avatar?, alt?, target?, time?, href?, status?}`) | `status` = `done\|active\|pending\|error`; use para histórico de agentes e canais. |
+| `glossary` | `title?`, `items` (1–12 `{term, definition, href?, image?, alt?, svg?}`) | Lista de definições; cada item aceita visual próprio. |
+| `prosCons` | `title?`, `pros` (1–6), `cons` (1–6), `summary?`, `image?`, `alt?`, `svg?` | Duas colunas com texto de status, não só cor. |
+| `conceptMap` | `title?`, `nodes` (2–8 `{id, label, description?, level?}`), `edges` (1–10 `{from, to, label?}`), visuais por nó | Nós agrupados por `level` (0–3) + lista textual de relações acessível. |
+| `annotatedCode` | `code`, `language?`, `annotations` (1–12 `{line, note}`), `image?`, `alt?`, `svg?` | Notas por linha com botão de copiar; nunca executa o código. |
 
 ### 5.3 Conteúdo
 
@@ -180,7 +198,7 @@ descartadas com aviso — use exatamente estes nomes.
 | `quote` | `text` (≤ 600), `cite?` | Citação curta com atribuição — **sem moldura/borda** (regra de bordas uniformes). |
 | `text` | `text` (obrigatório, ≤ 1200), `variant?` (`body\|muted\|lead\|strong\|small`) | Parágrafo de texto puro (Markdown não é renderizado dentro de props). |
 | `badge` | `label` (≤ 24), `tone?`, `icon?` | Status/etiqueta curta. |
-| `image` | `src`, `alt` (obrigatório), `caption?`, `size?` (`full\|thumb\|avatar`), `aspect?` (`auto\|video\|square\|wide`) | `http(s)` ou `data:image/...`; em `stack` row use `size: thumb`. |
+| `image` | `src`, `alt` (obrigatório), `caption?`, `size?` (`full\|thumb\|avatar`), `aspect?` (`auto\|video\|square\|wide`) | `http(s)`, `data:image/png\|jpeg\|webp\|gif\|svg+xml` ou `asset://...`; SVG inline/data é sanitizado. Em `stack` row use `size: thumb`. |
 | `source` | `label` (≤ 80), `href` (http(s)), `title?` (≤ 120) | Chip de fonte/link externo (nome do site); abre no navegador padrão. |
 | `link` | `href`, `label` | Abre no navegador padrão. |
 | `videoCard` | `title`, `thumbnail`, `alt`, `href` (obrigatórios), `channel?`, `duration?`, `publishedAt?`, `badge?`, `aspect?` (`auto\|video\|square\|wide`) | Miniatura com botão de reprodução visual e link de visualização. |
@@ -190,6 +208,10 @@ descartadas com aviso — use exatamente estes nomes.
 | `entityCard` | `name` (obrigatório), `avatar?`, `alt?`, `subtitle?`, `description?`, `href?`, `facts?` (1–6 `{label, value}`) | Pessoa, empresa ou lugar com fatos curtos. |
 | `eventCard` | `title`, `start` (obrigatórios), `end?`, `location?`, `description?`, `image?`, `alt?`, `href?`, `status?` (`scheduled\|ongoing\|past\|cancelled`) | Data e local com imagem de capa e status textual. |
 | `mapCard` | `label`, `href` (obrigatórios), `address?`, `latitude?`, `longitude?`, `image?`, `alt?`, `badge?` | Miniatura estática + link para abrir no mapa; coordenadas numéricas. |
+| `lesson` | `title`, `objective` (obrigatórios), `prerequisites?`, `sections` (1–8 `{title, summary?, duration?}`), `outcomes?`, `href?`, visuais | Objetivo, seções numeradas e resultados de aprendizagem. |
+| `examplePair` | `before`, `after` (obrigatórios), `beforeTitle?`, `afterTitle?`, `note?`, `direction?` (`to\|vs`), visuais | Dois painéis para exemplo resolvido ou entrada/saída. |
+| `equation` | `latex` (obrigatório), `caption?`, `display?`, visuais | KaTeX sanitizado; falha cai para o código LaTeX legível. |
+| `diagram` | `source` (obrigatório), `title?`, `caption?`, visuais | Mermaid com `securityLevel: strict` + SVG sanitizado; falha cai para código. |
 
 ### 5.4 Interação
 
@@ -197,6 +219,9 @@ descartadas com aviso — use exatamente estes nomes.
 | --- | --- | --- |
 | `actions` | `items` (1–4 `{label, prompt? **ou** copy?, tone? (`primary\|secondary\|ghost`), icon?}`), `align?` (`start\|end`) | Cada ação tem **exatamente um** de `prompt` ou `copy`. No máximo uma `primary`. Rótulo = verbo + objeto curto, sem ponto final. |
 | `choices` | `options` (2–12 `{label, description?, icon?}`), `mode?` (`single\|multiple`), `layout?` (`list\|segmented`), `label?` (≤ 80), `default?` (labels), `countLabel?` (≤ 60), `submitLabel?` (≤ 40), `submitPrefix?` (≤ 300) | Formulário de seleção com estado local (rádio, checkbox ou segmentado). Com `countLabel` mostra contador + barra de progresso sincronizados. O botão `submitLabel` preenche o composer com `submitPrefix + seleção` — nunca envia sozinho. |
+| `quiz` | `questions` (1–8 `{prompt, options: 2–4 textos, answer, explanation?, hint?}`), `title?`, `submitLabel?`, `submitPrefix?`, visuais | Revelação local da resposta e da explicação; `submitLabel` opcional preenche o composer com a pontuação. |
+| `flashcards` | `cards` (1–12 `{front, back}`), `title?`, visuais por cartão | Virada e navegação locais; sem envio automático. |
+| `carousel` | `items` (2–8 `{title, description?, href?, image?, alt?, svg?}`), `title?`, `loop?`, `image?`, `alt?`, `svg?` | Paginação local com botões e pontos; sem reprodução automática. Cada item aceita no máximo um link externo. |
 
 Semântica:
 
@@ -297,6 +322,15 @@ renderização, mas o agente deve corrigi-las antes de emitir (a ferramenta
   `alt` são recusadas pelo validador.
 - `source` e itens de `list` com `href` são botões com `aria-label`
   (“Abrir <site> em nova aba”) e nunca navegam dentro do webview.
+- Componentes didáticos usam papéis explícitos: `quiz` = `radiogroup` com
+  `aria-checked` e feedback em `aria-live`; `flashcards` = botão com
+  `aria-pressed` e verso anunciado; `carousel` = `region` com
+  `aria-roledescription="carousel"`, pontos rotulados e sem autoplay;
+  `walkthrough` = etapas com `aria-current="step"`.
+- Todo visual (`image`, `data:image/svg+xml`, `svg` inline) precisa de `alt`
+  descritivo. SVG é sanitizado antes da injeção; scripts, handlers e URLs
+  `javascript:` são removidos. `equation` expõe o LaTeX em `aria-label` e
+  `diagram` mantém o fallback em código quando o Mermaid falha.
 
 ## 8. Limites: rígidos × recomendados
 
@@ -747,7 +781,84 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-### 12.9 Ruim (não emitir)
+### 12.9 Bom — quiz e carrossel com imagens
+
+```ui
+{
+  "components": [
+    {
+      "type": "card",
+      "props": { "title": "Revisão de biologia" },
+      "children": [
+        {
+          "type": "quiz",
+          "props": {
+            "title": "Organelas",
+            "questions": [
+              {
+                "prompt": "Onde ocorre a fotossíntese?",
+                "options": ["Cloroplasto", "Mitocôndria"],
+                "answer": "Cloroplasto",
+                "explanation": "O cloroplasto contém clorofila",
+                "image": "https://example.com/cloroplasto.jpg",
+                "alt": "Cloroplasto ao microscópio"
+              }
+            ]
+          }
+        },
+        {
+          "type": "carousel",
+          "props": {
+            "title": "Compare as organelas",
+            "items": [
+              { "title": "Cloroplasto", "description": "Converte luz em energia", "image": "https://example.com/cloro.jpg", "alt": "Cloroplasto" },
+              { "title": "Mitocôndria", "description": "Produz ATP", "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Ccircle%20r%3D%224%22%2F%3E%3C%2Fsvg%3E", "alt": "Mitocôndria vetorial" }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+### 12.10 Bom — passo a passo com fórmula e código anotado
+
+```ui
+{
+  "components": [
+    {
+      "type": "walkthrough",
+      "props": { "title": "Como resolver a equação" },
+      "children": [
+        {
+          "type": "stack",
+          "props": { "label": "Identificar" },
+          "children": [
+            { "type": "equation", "props": { "latex": "a^2+b^2=c^2", "caption": "Teorema de Pitágoras" } }
+          ]
+        },
+        {
+          "type": "stack",
+          "props": { "label": "Aplicar" },
+          "children": [
+            {
+              "type": "annotatedCode",
+              "props": {
+                "code": "const hipotenusa = Math.sqrt(a * a + b * b);",
+                "language": "javascript",
+                "annotations": [{ "line": 1, "note": "Eleva os catetos ao quadrado e soma" }]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+### 12.11 Ruim (não emitir)
 
 ```json
 {

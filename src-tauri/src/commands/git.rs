@@ -17,7 +17,7 @@ use tokio_util::sync::CancellationToken;
 use crate::domain::{
     WorkspaceCommitDetail, WorkspaceCommitFile, WorkspaceGitBranch, WorkspaceGitBranches,
     WorkspaceGitCommit, WorkspaceGitCompare, WorkspaceGitCompareFile, WorkspaceGitFile,
-    WorkspaceGitStatus,
+    WorkspaceGitGraphCommit, WorkspaceGitStatus,
 };
 use crate::state::AppState;
 use crate::workspace::exec::{self, ExecRequest};
@@ -519,6 +519,32 @@ pub async fn git_log(
         .into_iter()
         .map(|commit| WorkspaceGitCommit {
             hash: commit.hash,
+            subject: commit.subject,
+            author: commit.author,
+            date: commit.date,
+        })
+        .collect())
+}
+
+/// Commits with parent hashes and ref decorations for the history graph view.
+#[tauri::command]
+pub async fn git_log_graph(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    revision: Option<String>,
+    limit: Option<u32>,
+) -> Result<Vec<WorkspaceGitGraphCommit>, String> {
+    let root = workspace_path(&state, &workspace_id)?;
+    let limit = limit.unwrap_or(100).clamp(1, 200);
+    let commits = crate::workspace::git::log_graph(&root, limit, revision.as_deref())
+        .await
+        .map_err(map_err)?;
+    Ok(commits
+        .into_iter()
+        .map(|commit| WorkspaceGitGraphCommit {
+            hash: commit.hash,
+            parents: commit.parents,
+            refs: commit.refs,
             subject: commit.subject,
             author: commit.author,
             date: commit.date,

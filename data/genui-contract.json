@@ -13,7 +13,8 @@
       "Legacy shapes are normalized: chart with `labels`+`values`, keyvalue as an object, list/steps items as strings.",
       "Plain text: Markdown is not rendered inside props; no HTML/JS/CSS.",
       "URLs in image.src/link.href must be http(s); image.src also accepts data:image/png|jpeg|webp|gif.",
-      "Media thumbnails use `imageSrc`; external destinations use `url` and open in the default browser."
+      "Media thumbnails use `imageSrc`; external destinations use `url` and open in the default browser.",
+      "Didactic/interactive components accept optional `image` (imageSrc), `alt` and inline `svg`; `svg` wins over `image`. Their interactions are local and never send a turn by themselves."
     ]
   },
   "blocks": {
@@ -130,7 +131,7 @@
       "kind": "container",
       "category": "layout",
       "summary": "Flex container for stacking or aligning components.",
-      "doc": "`direction?` (`column|row`), `gap?` (`none|sm|md|lg`), `align?` (`start|center|end|stretch`), `justify?` (`start|center|between|end`), `wrap?` (boolean); accepts `children`.",
+      "doc": "`direction?` (`column|row`), `gap?` (`none|sm|md|lg`), `align?`, `justify?`, `wrap?`, `label?` (panel label); accepts `children`.",
       "acceptsChildren": true,
       "props": {
         "direction": {
@@ -174,6 +175,10 @@
         "wrap": {
           "type": "boolean",
           "default": false
+        },
+        "label": {
+          "type": "text",
+          "maxChars": 80
         }
       }
     },
@@ -1811,6 +1816,727 @@
               }
             }
           }
+        }
+      }
+    },
+    {
+      "type": "quiz",
+      "kind": "leaf",
+      "category": "interaction",
+      "summary": "Multiple-choice quiz with local answer reveal and explanation.",
+      "doc": "`questions` (1–8 `{prompt, options: 2–4 strings, answer, explanation?, hint?}`), `title?`, `submitLabel?`, `submitPrefix?`.",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "item": {
+              "type": "object",
+              "props": {
+                "prompt": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 200
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 4,
+                    "item": {
+                      "type": "text",
+                      "maxChars": 120
+                    }
+                  }
+                },
+                "answer": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 120
+                },
+                "explanation": {
+                  "type": "text",
+                  "maxChars": 400
+                },
+                "hint": {
+                  "type": "text",
+                  "maxChars": 200
+                },
+                "image": {
+                  "type": "imageSrc"
+                },
+                "alt": {
+                  "type": "text",
+                  "maxChars": 160
+                },
+                "svg": {
+                  "type": "text",
+                  "maxChars": 4000
+                }
+              }
+            }
+          }
+        },
+        "submitLabel": {
+          "type": "text",
+          "maxChars": 40
+        },
+        "submitPrefix": {
+          "type": "text",
+          "maxChars": 200
+        },
+        "image": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "svg": {
+          "type": "text",
+          "maxChars": 4000
+        }
+      }
+    },
+    {
+      "type": "flashcards",
+      "kind": "leaf",
+      "category": "interaction",
+      "summary": "Flip cards with local reveal and prev/next navigation.",
+      "doc": "`cards` (1–12 `{front, back}`), `title?`.",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "cards": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "item": {
+              "type": "object",
+              "props": {
+                "front": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 300
+                },
+                "back": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 600
+                },
+                "image": {
+                  "type": "imageSrc"
+                },
+                "alt": {
+                  "type": "text",
+                  "maxChars": 160
+                },
+                "svg": {
+                  "type": "text",
+                  "maxChars": 4000
+                }
+              }
+            }
+          }
+        },
+        "image": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "svg": {
+          "type": "text",
+          "maxChars": 4000
+        }
+      }
+    },
+    {
+      "type": "carousel",
+      "kind": "leaf",
+      "category": "content",
+      "summary": "Horizontally paged cards with images, captions and optional links.",
+      "doc": "`items` (2–8 `{title, description?, href?}`), `title?`, `loop?` (default true).",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "loop": {
+          "type": "boolean",
+          "default": true
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "item": {
+              "type": "object",
+              "props": {
+                "title": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 120
+                },
+                "description": {
+                  "type": "text",
+                  "maxChars": 200
+                },
+                "href": {
+                  "type": "url"
+                },
+                "image": {
+                  "type": "imageSrc"
+                },
+                "alt": {
+                  "type": "text",
+                  "maxChars": 160
+                },
+                "svg": {
+                  "type": "text",
+                  "maxChars": 4000
+                }
+              }
+            }
+          }
+        },
+        "image": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "svg": {
+          "type": "text",
+          "maxChars": 4000
+        }
+      }
+    },
+    {
+      "type": "walkthrough",
+      "kind": "container",
+      "category": "layout",
+      "summary": "Step-by-step lesson with locally navigated child panels.",
+      "doc": "`title?`, `stepLabel?`; each child panel may carry `label`.",
+      "acceptsChildren": true,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "stepLabel": {
+          "type": "text",
+          "maxChars": 40
+        },
+        "image": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "svg": {
+          "type": "text",
+          "maxChars": 4000
+        }
+      }
+    },
+    {
+      "type": "lesson",
+      "kind": "leaf",
+      "category": "content",
+      "summary": "Structured lesson with objective, prerequisites, sections and outcomes.",
+      "doc": "`title`, `objective` required; `prerequisites?` (≤5), `sections` (1–8 `{title, summary?, duration?}`), `outcomes?` (≤5), `href?`.",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "required": true,
+          "maxChars": 120
+        },
+        "objective": {
+          "type": "text",
+          "required": true,
+          "maxChars": 300
+        },
+        "prerequisites": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 5,
+            "item": {
+              "type": "text",
+              "maxChars": 120
+            }
+          }
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "item": {
+              "type": "object",
+              "props": {
+                "title": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 120
+                },
+                "summary": {
+                  "type": "text",
+                  "maxChars": 300
+                },
+                "duration": {
+                  "type": "text",
+                  "maxChars": 40
+                },
+                "image": {
+                  "type": "imageSrc"
+                },
+                "alt": {
+                  "type": "text",
+                  "maxChars": 160
+                },
+                "svg": {
+                  "type": "text",
+                  "maxChars": 4000
+                }
+              }
+            }
+          }
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "item": {
+              "type": "text",
+              "maxChars": 160
+            }
+          }
+        },
+        "href": {
+          "type": "url"
+        },
+        "image": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "svg": {
+          "type": "text",
+          "maxChars": 4000
+        }
+      }
+    },
+    {
+      "type": "glossary",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Definition list with terms, explanations and optional links.",
+      "doc": "`items` (1–12 `{term, definition, href?}`), `title?`.",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "item": {
+              "type": "object",
+              "props": {
+                "term": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 120
+                },
+                "definition": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 400
+                },
+                "href": {
+                  "type": "url"
+                },
+                "image": {
+                  "type": "imageSrc"
+                },
+                "alt": {
+                  "type": "text",
+                  "maxChars": 160
+                },
+                "svg": {
+                  "type": "text",
+                  "maxChars": 4000
+                }
+              }
+            }
+          }
+        },
+        "image": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "svg": {
+          "type": "text",
+          "maxChars": 4000
+        }
+      }
+    },
+    {
+      "type": "examplePair",
+      "kind": "leaf",
+      "category": "content",
+      "summary": "Worked example shown as before/after or input/output panels.",
+      "doc": "`before`, `after` required; `beforeTitle?`, `afterTitle?`, `note?`, `direction?` (`to|vs`).",
+      "acceptsChildren": false,
+      "props": {
+        "label": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "beforeTitle": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "before": {
+          "type": "text",
+          "required": true,
+          "maxChars": 600
+        },
+        "afterTitle": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "after": {
+          "type": "text",
+          "required": true,
+          "maxChars": 600
+        },
+        "note": {
+          "type": "text",
+          "maxChars": 300
+        },
+        "direction": {
+          "type": "enum",
+          "values": [
+            "to",
+            "vs"
+          ],
+          "default": "to"
+        },
+        "image": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "svg": {
+          "type": "text",
+          "maxChars": 4000
+        }
+      }
+    },
+    {
+      "type": "prosCons",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Two-column advantages and disadvantages with a short summary.",
+      "doc": "`pros` (1–6), `cons` (1–6), `title?`, `summary?`.",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "pros": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "item": {
+              "type": "text",
+              "maxChars": 200
+            }
+          }
+        },
+        "cons": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "item": {
+              "type": "text",
+              "maxChars": 200
+            }
+          }
+        },
+        "summary": {
+          "type": "text",
+          "maxChars": 300
+        },
+        "image": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "svg": {
+          "type": "text",
+          "maxChars": 4000
+        }
+      }
+    },
+    {
+      "type": "conceptMap",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Concept nodes grouped by level with an accessible relation list.",
+      "doc": "`nodes` (2–8 `{id, label, description?, level?}`), `edges` (1–10 `{from, to, label?}`), `title?`.",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "item": {
+              "type": "object",
+              "props": {
+                "id": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 60
+                },
+                "label": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 120
+                },
+                "description": {
+                  "type": "text",
+                  "maxChars": 200
+                },
+                "level": {
+                  "type": "number",
+                  "min": 0,
+                  "max": 3
+                },
+                "image": {
+                  "type": "imageSrc"
+                },
+                "alt": {
+                  "type": "text",
+                  "maxChars": 160
+                },
+                "svg": {
+                  "type": "text",
+                  "maxChars": 4000
+                }
+              }
+            }
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "item": {
+              "type": "object",
+              "props": {
+                "from": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 60
+                },
+                "to": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 60
+                },
+                "label": {
+                  "type": "text",
+                  "maxChars": 80
+                }
+              }
+            }
+          }
+        },
+        "image": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "svg": {
+          "type": "text",
+          "maxChars": 4000
+        }
+      }
+    },
+    {
+      "type": "equation",
+      "kind": "leaf",
+      "category": "content",
+      "summary": "KaTeX math expression with an accessible source label.",
+      "doc": "`latex` (required, ≤400), `caption?`, `display?` (default true).",
+      "acceptsChildren": false,
+      "props": {
+        "latex": {
+          "type": "text",
+          "required": true,
+          "maxChars": 400
+        },
+        "caption": {
+          "type": "text",
+          "maxChars": 200
+        },
+        "display": {
+          "type": "boolean",
+          "default": true
+        },
+        "image": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "svg": {
+          "type": "text",
+          "maxChars": 4000
+        }
+      }
+    },
+    {
+      "type": "diagram",
+      "kind": "leaf",
+      "category": "content",
+      "summary": "Sanitized Mermaid diagram with a title and caption.",
+      "doc": "`source` (required, ≤4000), `title?`, `caption?`. Rendering failure degrades to code.",
+      "acceptsChildren": false,
+      "props": {
+        "source": {
+          "type": "text",
+          "required": true,
+          "maxChars": 4000
+        },
+        "title": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "caption": {
+          "type": "text",
+          "maxChars": 200
+        },
+        "image": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "svg": {
+          "type": "text",
+          "maxChars": 4000
+        }
+      }
+    },
+    {
+      "type": "annotatedCode",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Code snippet with line annotations and a copy button.",
+      "doc": "`code` (required), `language?`, `annotations` (1–12 `{line, note}`).",
+      "acceptsChildren": false,
+      "props": {
+        "code": {
+          "type": "text",
+          "required": true,
+          "maxChars": 4000
+        },
+        "language": {
+          "type": "text",
+          "maxChars": 40
+        },
+        "annotations": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "item": {
+              "type": "object",
+              "props": {
+                "line": {
+                  "type": "number",
+                  "required": true,
+                  "min": 1
+                },
+                "note": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 300
+                }
+              }
+            }
+          }
+        },
+        "image": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "svg": {
+          "type": "text",
+          "maxChars": 4000
         }
       }
     }

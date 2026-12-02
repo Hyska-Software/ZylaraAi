@@ -16,7 +16,7 @@ GenUI component, or when a plugin renders a `presentation` of kind `genui`.
 | Type | Kind | Category | Summary | Props |
 | --- | --- | --- | --- | --- |
 | `card` | container | layout | Surface with a title/subtitle/footer/icon that groups one unit of content. | `title`: text ≤120; `subtitle`: text ≤240; `footer`: text ≤200; `variant`: enum (default/accent/muted); `icon`: icon |
-| `stack` | container | layout | Flex container for stacking or aligning components. | `direction`: enum (column/row); `gap`: enum (none/sm/md/lg); `align`: enum (start/center/end/stretch); `justify`: enum (start/center/between/end); `wrap`: boolean |
+| `stack` | container | layout | Flex container for stacking or aligning components. | `direction`: enum (column/row); `gap`: enum (none/sm/md/lg); `align`: enum (start/center/end/stretch); `justify`: enum (start/center/between/end); `wrap`: boolean; `label`: text ≤80 |
 | `grid` | container | layout | Responsive grid for metrics and cards side by side. | `columns`: number; `gap`: enum (none/sm/md/lg) |
 | `tabs` | container | layout | Tabs for switching between views of the same subject. | `label`: text ≤80 |
 | `reveal` | container | layout | Collapsible section for details that do not need to take up space. | `title`: text ≤120; `open`: boolean |
@@ -56,6 +56,18 @@ GenUI component, or when a plugin renders a `presentation` of kind `genui`.
 | `testRun` | leaf | data | Test summary with failures. | `passed`: number; `failed`: number; `skipped`: number; `duration`: text ≤40; `command`: text ≤200; `href`: url; `failures`: array |
 | `agentCard` | container | layout | Agent card with status and child actions. | `name`: text ≤80; `role`: text ≤80; `description`: text ≤200; `avatar`: imageSrc; `alt`: text ≤160; `model`: text ≤80; `queue`: number; `status`: enum (idle/running/waiting/error/offline); `href`: url |
 | `activityFeed` | leaf | data | Activity feed with actors and status. | `title`: text ≤80; `items`: array |
+| `quiz` | leaf | interaction | Multiple-choice quiz with local answer reveal and explanation. | `title`: text ≤80; `questions`: array; `submitLabel`: text ≤40; `submitPrefix`: text ≤200; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
+| `flashcards` | leaf | interaction | Flip cards with local reveal and prev/next navigation. | `title`: text ≤80; `cards`: array; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
+| `carousel` | leaf | content | Horizontally paged cards with images, captions and optional links. | `title`: text ≤80; `loop`: boolean; `items`: array; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
+| `walkthrough` | container | layout | Step-by-step lesson with locally navigated child panels. | `title`: text ≤80; `stepLabel`: text ≤40; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
+| `lesson` | leaf | content | Structured lesson with objective, prerequisites, sections and outcomes. | `title`: text ≤120; `objective`: text ≤300; `prerequisites`: array; `sections`: array; `outcomes`: array; `href`: url; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
+| `glossary` | leaf | data | Definition list with terms, explanations and optional links. | `title`: text ≤80; `items`: array; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
+| `examplePair` | leaf | content | Worked example shown as before/after or input/output panels. | `label`: text ≤80; `beforeTitle`: text ≤80; `before`: text ≤600; `afterTitle`: text ≤80; `after`: text ≤600; `note`: text ≤300; `direction`: enum (to/vs); `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
+| `prosCons` | leaf | data | Two-column advantages and disadvantages with a short summary. | `title`: text ≤80; `pros`: array; `cons`: array; `summary`: text ≤300; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
+| `conceptMap` | leaf | data | Concept nodes grouped by level with an accessible relation list. | `title`: text ≤80; `nodes`: array; `edges`: array; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
+| `equation` | leaf | content | KaTeX math expression with an accessible source label. | `latex`: text ≤400; `caption`: text ≤200; `display`: boolean; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
+| `diagram` | leaf | content | Sanitized Mermaid diagram with a title and caption. | `source`: text ≤4000; `title`: text ≤80; `caption`: text ≤200; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
+| `annotatedCode` | leaf | data | Code snippet with line annotations and a copy button. | `code`: text ≤4000; `language`: text ≤40; `annotations`: array; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
 
 ### GenUI rules
 

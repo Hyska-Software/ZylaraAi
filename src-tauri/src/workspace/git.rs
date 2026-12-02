@@ -70,6 +70,19 @@ pub struct GitCommit {
     pub date: String,
 }
 
+/// A commit plus the graph topology needed by the commit-history view.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GitCommitGraph {
+    pub hash: String,
+    /// Full parent hashes in commit order (empty for a root commit).
+    pub parents: Vec<String>,
+    /// Decorations from `%D`, e.g. `HEAD`, `main`, `origin/main`, `tag: v1`.
+    pub refs: Vec<String>,
+    pub subject: String,
+    pub author: String,
+    pub date: String,
+}
+
 /// Detecta repo/estado. Nunca retorna erro: fora de repo devolve `is_repo = false`.
 pub async fn detect(root: &Path) -> GitStatus {
     let mut status = GitStatus::default();
@@ -819,6 +832,92 @@ pub async fn log(root: &Path, limit: u32) -> Result<Vec<GitCommit>, ExecError> {
             subject: subject.to_string(),
             author: author.to_string(),
             date: date.to_string(),
+        });
+    }
+    Ok(commits)
+}
+
+/// Splits `%D` decorations into individual, display-ready labels.
+fn parse_log_refs(decorations: &str) -> Vec<String> {
+    let mut refs = Vec::new();
+    for part in decorations.split(", ") {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        if let Some(branch) = part.strip_prefix("HEAD -> ") {
+            refs.push("HEAD".to_string());
+            refs.push(branch.trim().to_string());
+        } else if let Some(tag) = part.strip_prefix("tag: ") {
+            refs.push(format!("tag: {}", tag.trim()));
+        } else {
+            refs.push(part.to_string());
+        }
+    }
+    refs
+}
+
+/// Last commits with parent hashes and ref decorations for the graph view.
+///
+/// `revision` accepts a branch/tag/hash that resolves in this repository, or
+/// the sentinel `__all__` for `--all`. Raw text is never forwarded as a git
+/// option: leading dashes, whitespace and unresolvable refs are rejected.
+pub async fn log_graph(
+    root: &Path,
+    limit: u32,
+    revision: Option<&str>,
+) -> Result<Vec<GitCommitGraph>, ExecError> {
+    let limit = limit.clamp(1, 500);
+    let count = format!("-n{limit}");
+    let mut args: Vec<&str> = vec![
+        "log",
+        &count,
+        "--pretty=format:%H\x1f%P\x1f%D\x1f%s\x1f%an\x1f%aI",
+    ];
+    let mut resolved: Option<String> = None;
+    if let Some(revision) = revision.map(str::trim).filter(|rev| !rev.is_empty()) {
+        if revision == "__all__" {
+            args.push("--all");
+        } else {
+            if revision.starts_with('-')
+                || revision.chars().any(char::is_whitespace)
+                || !ref_exists(root, revision).await
+            {
+                return Err(ExecError::failed("invalid revision", None));
+            }
+            resolved = Some(revision.to_string());
+        }
+    }
+    if let Some(revision) = resolved.as_deref() {
+        args.push(revision);
+    }
+
+    let output = run_git_checked(root, &args, TEXT_CAP).await?;
+    let mut commits = Vec::new();
+    for line in output.stdout.lines() {
+        let line = line.trim_end_matches('\r');
+        if line.is_empty() {
+            continue;
+        }
+        let mut fields = line.split('\x1f');
+        let Some(hash) = fields.next() else { continue };
+        let parents = fields
+            .next()
+            .unwrap_or_default()
+            .split_whitespace()
+            .map(str::to_string)
+            .collect();
+        let refs = parse_log_refs(fields.next().unwrap_or_default());
+        let Some(subject) = fields.next() else { continue };
+        let author = fields.next().unwrap_or_default().to_string();
+        let date = fields.next().unwrap_or_default().to_string();
+        commits.push(GitCommitGraph {
+            hash: hash.to_string(),
+            parents,
+            refs,
+            subject: subject.to_string(),
+            author,
+            date,
         });
     }
     Ok(commits)
@@ -2172,6 +2271,70 @@ mod tests {
             matches!(date.as_bytes().get(19), Some(b'+' | b'-')),
             "date: {date}"
         );
+    }
+
+    #[test]
+    fn parses_log_refs_into_display_labels() {
+        assert_eq!(
+            parse_log_refs("HEAD -> main, origin/main, tag: v1.2"),
+            vec!["HEAD", "main", "origin/main", "tag: v1.2"]
+        );
+        assert!(parse_log_refs("").is_empty());
+    }
+
+    #[tokio::test]
+    async fn log_graph_returns_parents_and_refs_for_a_merge() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        if setup_repo(temp.path()).is_none() {
+            return;
+        }
+        let initial = git_stdout(temp.path(), &["rev-parse", "HEAD"]).expect("initial hash");
+        assert!(run_git(temp.path(), &["checkout", "-b", "feature"]));
+        fs::write(temp.path().join("b.txt"), "feature\n").expect("create b");
+        assert!(run_git(temp.path(), &["add", "."]));
+        assert!(run_git(temp.path(), &["commit", "-m", "feature commit"]));
+        assert!(run_git(temp.path(), &["checkout", "main"]));
+        fs::write(temp.path().join("c.txt"), "main\n").expect("create c");
+        assert!(run_git(temp.path(), &["add", "."]));
+        assert!(run_git(temp.path(), &["commit", "-m", "main commit"]));
+        assert!(run_git(
+            temp.path(),
+            &["merge", "--no-ff", "-m", "merge feature", "feature"]
+        ));
+
+        let commits = log_graph(temp.path(), 20, None).await.expect("log graph");
+        assert_eq!(commits.first().map(|c| c.subject.as_str()), Some("merge feature"));
+        assert_eq!(commits[0].parents.len(), 2, "parents: {:?}", commits[0].parents);
+        assert!(commits[0].refs.iter().any(|r| r == "HEAD"));
+        assert!(commits[0].refs.iter().any(|r| r == "main"));
+        let feature = commits
+            .iter()
+            .find(|commit| commit.subject == "feature commit")
+            .expect("feature commit");
+        assert_eq!(feature.parents, vec![initial]);
+    }
+
+    #[tokio::test]
+    async fn log_graph_accepts_revision_and_all_sentinel() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        if setup_repo(temp.path()).is_none() {
+            return;
+        }
+        assert!(run_git(temp.path(), &["checkout", "-b", "feature"]));
+        fs::write(temp.path().join("b.txt"), "feature\n").expect("create b");
+        assert!(run_git(temp.path(), &["add", "."]));
+        assert!(run_git(temp.path(), &["commit", "-m", "feature commit"]));
+
+        let branch = log_graph(temp.path(), 10, Some("feature"))
+            .await
+            .expect("branch log");
+        assert_eq!(branch.first().map(|c| c.subject.as_str()), Some("feature commit"));
+        let all = log_graph(temp.path(), 10, Some("__all__"))
+            .await
+            .expect("all log");
+        assert_eq!(all.len(), 2, "all: {all:?}");
+        assert!(log_graph(temp.path(), 10, Some("-n1")).await.is_err());
+        assert!(log_graph(temp.path(), 10, Some("missing branch")).await.is_err());
     }
 
     #[tokio::test]

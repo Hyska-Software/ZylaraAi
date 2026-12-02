@@ -862,13 +862,18 @@ impl Normalizer<'_> {
         if lower.starts_with("http://") || lower.starts_with("https://") {
             return Some(url.to_string());
         }
-        if allow_data_image && is_allowed_data_image(&lower) {
+        if allow_data_image
+            && (is_allowed_data_image(&lower)
+                || lower.starts_with("asset://")
+                || lower.starts_with("http://asset.localhost/")
+                || lower.starts_with("https://asset.localhost/"))
+        {
             return Some(url.to_string());
         }
         self.error(
             codes::INVALID_URL,
             path,
-            "URLs devem começar com http:// ou https://.",
+            "URLs devem começar com http(s), data:image/... ou asset://.",
         );
         None
     }
@@ -1048,9 +1053,9 @@ impl Normalizer<'_> {
     }
 }
 
-/// URL de imagem: `data:image/<png|jpeg|webp|gif>` seguido de `;` ou `,`.
+/// URL de imagem: `data:image/<png|jpeg|webp|gif|svg+xml>` seguido de `;` ou `,`.
 fn is_allowed_data_image(lower: &str) -> bool {
-    const SUBTYPES: [&str; 4] = ["png", "jpeg", "webp", "gif"];
+    const SUBTYPES: [&str; 5] = ["png", "jpeg", "webp", "gif", "svg+xml"];
     let Some(rest) = lower.strip_prefix("data:image/") else {
         return false;
     };

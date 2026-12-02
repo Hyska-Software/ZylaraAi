@@ -45,6 +45,16 @@ import {
   GenUITestRun,
 } from './components/GenUIWorkCards';
 import { GenUIAgentCard } from './components/GenUIAgentCard';
+import { GenUICarousel, GenUIFlashcards, GenUIQuiz, GenUIWalkthrough } from './components/GenUIInteractions';
+import {
+  GenUIAnnotatedCode,
+  GenUIConceptMap,
+  GenUIExamplePair,
+  GenUIGlossary,
+  GenUILesson,
+  GenUIProsCons,
+} from './components/GenUIDidactic';
+import { GenUIDiagram, GenUIEquation } from './components/GenUIMathDiagram';
 
 interface RenderNodeProps {
   node: GenUIComponent;
@@ -164,6 +174,30 @@ function GenUINode({ node, depth }: RenderNodeProps) {
       return <GenUIAgentCard props={props}>{children}</GenUIAgentCard>;
     case 'activityFeed':
       return <GenUIActivityFeed props={props} />;
+    case 'quiz':
+      return <GenUIQuiz props={props} />;
+    case 'flashcards':
+      return <GenUIFlashcards props={props} />;
+    case 'carousel':
+      return <GenUICarousel props={props} />;
+    case 'walkthrough':
+      return <GenUIWalkthroughNode node={node} depth={depth} />;
+    case 'lesson':
+      return <GenUILesson props={props} />;
+    case 'glossary':
+      return <GenUIGlossary props={props} />;
+    case 'examplePair':
+      return <GenUIExamplePair props={props} />;
+    case 'prosCons':
+      return <GenUIProsCons props={props} />;
+    case 'conceptMap':
+      return <GenUIConceptMap props={props} />;
+    case 'equation':
+      return <GenUIEquation props={props} />;
+    case 'diagram':
+      return <GenUIDiagram props={props} />;
+    case 'annotatedCode':
+      return <GenUIAnnotatedCode props={props} />;
     default:
       // O parser já rejeita tipos fora da whitelist; este ramo é só uma rede de
       // segurança para specs construídos fora do parseGenUI.
@@ -195,6 +229,20 @@ function GenUITabs({ node, depth }: { node: GenUIComponent; depth: number }) {
       ))}
     </Tabs>
   );
+}
+
+/** `walkthrough` reuses child panels as locally navigated teaching steps. */
+function GenUIWalkthroughNode({ node, depth }: RenderNodeProps) {
+  const { t } = useTranslation('genui');
+  const panels = node.children ?? [];
+  if (!panels.length) return <GenUIFallback message={t('renderer.emptyTabs')} />;
+  const labels = panels.map((panel, index) =>
+    propString(panel.props, 'label', `${t('walkthrough.aria')} ${index + 1}`),
+  );
+  const rendered = panels.map((panel, index) => (
+    <GenUINode key={index} node={panel} depth={depth + 1} />
+  ));
+  return <GenUIWalkthrough props={node.props} labels={labels} panels={rendered} />;
 }
 
 export interface GenUIRendererProps {

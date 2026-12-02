@@ -574,7 +574,8 @@ function normalizeIcon(value: unknown, path: string, ctx: NormalizeContext): str
 }
 
 const URL_PATTERN = /^https?:\/\//i;
-const DATA_IMAGE_PATTERN = /^data:image\/(?:png|jpeg|webp|gif)[;,]/i;
+const DATA_IMAGE_PATTERN = /^data:image\/(?:png|jpeg|webp|gif|svg\+xml)[;,]/i;
+const LOCAL_ASSET_PATTERN = /^(?:asset:\/\/|https?:\/\/asset\.localhost\/)/i;
 
 function normalizeUrl(
   value: unknown,
@@ -588,8 +589,8 @@ function normalizeUrl(
   }
   const url = value.trim();
   if (URL_PATTERN.test(url)) return url;
-  if (allowDataImage && DATA_IMAGE_PATTERN.test(url)) return url;
-  error(ctx, 'ui.invalid-url', path, 'URLs devem começar com http:// ou https://.');
+  if (allowDataImage && (DATA_IMAGE_PATTERN.test(url) || LOCAL_ASSET_PATTERN.test(url))) return url;
+  error(ctx, 'ui.invalid-url', path, 'URLs devem começar com http(s), data:image/... ou asset://.');
   return undefined;
 }
 

@@ -156,5 +156,80 @@
     "model": "Model {{model}}",
     "queue": "{{count}} queued",
     "open": "Open agent"
+  },
+  "quiz": {
+    "title": "Quick quiz",
+    "progress": "{{current}} of {{total}}",
+    "check": "Check answer",
+    "previous": "Previous question",
+    "next": "Next question",
+    "correct": "Correct",
+    "incorrect": "Not quite — answer: {{answer}}",
+    "invalidAnswer": "No valid answer is defined for this question.",
+    "defaultPrefix": "Quiz result:",
+    "score": "{{score}} of {{total}} correct"
+  },
+  "flashcards": {
+    "aria": "Flashcards",
+    "front": "Front",
+    "back": "Back",
+    "progress": "Card {{current}} of {{total}}",
+    "previous": "Previous card",
+    "next": "Next card",
+    "flip": "Flip card",
+    "showFront": "Show front",
+    "showBack": "Show back"
+  },
+  "carousel": {
+    "aria": "Cards carousel",
+    "progress": "Item {{current}} of {{total}}",
+    "open": "Open item",
+    "dots": "Carousel positions",
+    "goTo": "Go to item {{index}}",
+    "previous": "Previous item",
+    "next": "Next item"
+  },
+  "walkthrough": {
+    "aria": "Step-by-step walkthrough",
+    "progress": "Step {{current}} of {{total}}",
+    "steps": "Walkthrough steps",
+    "previous": "Previous step",
+    "next": "Next step"
+  },
+  "lesson": {
+    "objective": "Objective",
+    "prerequisites": "Prerequisites",
+    "outcomes": "What you will learn",
+    "open": "Open lesson"
+  },
+  "glossary": {
+    "aria": "Glossary",
+    "open": "Read more about {{term}}"
+  },
+  "examplePair": {
+    "aria": "Worked example",
+    "before": "Before",
+    "after": "After"
+  },
+  "prosCons": {
+    "aria": "Advantages and disadvantages",
+    "pros": "Advantages",
+    "cons": "Disadvantages"
+  },
+  "conceptMap": {
+    "aria": "Concept map",
+    "invalidEdge": "Some relations reference unknown concepts and were hidden."
+  },
+  "equation": {
+    "aria": "Equation"
+  },
+  "diagram": {
+    "aria": "Diagram"
+  },
+  "annotatedCode": {
+    "aria": "Annotated code",
+    "copy": "Copy code",
+    "copied": "Code copied",
+    "copyError": "Could not copy the code."
   }
 }

@@ -30,3 +30,25 @@ export function sanitizeSvg(svg: string): string {
 export function isSvgMarkup(source: string): boolean {
   return /<svg[\s>]/i.test(source);
 }
+
+/**
+ * Decodes a `data:image/svg+xml` URL, sanitizes the markup and re-encodes it.
+ * Invalid payloads become an empty string so the renderer shows its fallback.
+ */
+export function sanitizeSvgDataUri(value: string): string {
+  const match = /^data:image\/svg\+xml([;,])(.*)$/is.exec(value.trim());
+  if (!match) return value;
+  try {
+    const payload = match[1] === ','
+      ? decodeURIComponent(match[2])
+      : new TextDecoder().decode(Uint8Array.from(atob(match[2]), (char) => char.charCodeAt(0)));
+    return `data:image/svg+xml,${encodeURIComponent(sanitizeSvg(payload))}`;
+  } catch {
+    return '';
+  }
+}
+
+/** Same allowlist-style scrubbing for KaTeX-generated HTML. */
+export function sanitizeMathHtml(html: string): string {
+  return sanitizeSvg(html);
+}

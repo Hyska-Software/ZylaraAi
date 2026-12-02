@@ -1,16 +1,26 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { WorkspaceCommitDetail, WorkspaceGitCommit } from '@/lib/types';
+import userEvent from '@testing-library/user-event';
+import type { WorkspaceCommitDetail, WorkspaceGitGraphCommit } from '@/lib/types';
 
-const mocks = vi.hoisted(() => ({ gitLog: vi.fn(), gitCommitDetail: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  gitLogGraph: vi.fn(),
+  gitCommitDetail: vi.fn(),
+  gitBranches: vi.fn(),
+  gitCreateBranch: vi.fn(),
+}));
 vi.mock('@/lib/api', () => ({ api: mocks }));
 
 import { CodeCommitHistoryView } from './CodeCommitHistoryView';
 
-function commit(overrides: Partial<WorkspaceGitCommit> = {}): WorkspaceGitCommit {
+const FULL_HASH = 'abcdef1234567890abcdef1234567890abcdef12';
+
+function commit(overrides: Partial<WorkspaceGitGraphCommit> = {}): WorkspaceGitGraphCommit {
   return {
-    hash: 'abcdef1234567890abcdef1234567890abcdef12',
+    hash: FULL_HASH,
+    parents: [],
+    refs: [],
     subject: 'Corrige a listagem do workspace',
     author: 'Zylara Agent',
     date: '2026-10-27T17:00:00-03:00',
@@ -20,7 +30,7 @@ function commit(overrides: Partial<WorkspaceGitCommit> = {}): WorkspaceGitCommit
 
 function detail(overrides: Partial<WorkspaceCommitDetail> = {}): WorkspaceCommitDetail {
   return {
-    hash: 'abcdef1234567890abcdef1234567890abcdef12',
+    hash: FULL_HASH,
     author: 'Zylara Agent',
     email: 'agent@zylara.local',
     date: '2026-10-27T17:00:00-03:00',
@@ -51,8 +61,14 @@ function detail(overrides: Partial<WorkspaceCommitDetail> = {}): WorkspaceCommit
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.gitLog.mockResolvedValue([commit()]);
+  mocks.gitLogGraph.mockResolvedValue([commit()]);
   mocks.gitCommitDetail.mockResolvedValue(detail());
+  mocks.gitBranches.mockResolvedValue({
+    current: 'main',
+    branches: ['main'],
+    all: [{ name: 'main', local: true, current: true, ahead: 0, behind: 0 }],
+  });
+  mocks.gitCreateBranch.mockResolvedValue({ isRepo: true, staged: [], unstaged: [], untracked: [], conflicted: [] });
 });
 
 afterEach(cleanup);
@@ -63,60 +79,109 @@ describe('CodeCommitHistoryView', () => {
     render(<CodeCommitHistoryView target={{ workspaceId: 'ws-1', revision: null }} onSelect={onSelect} />);
 
     expect(await screen.findByText('Corrige a listagem do workspace')).toBeTruthy();
+    expect(mocks.gitLogGraph).toHaveBeenCalledWith('ws-1', null, 100);
     expect(screen.getByText('abcdef1')).toBeTruthy();
     fireEvent.click(screen.getByText('Corrige a listagem do workspace'));
 
-    expect(onSelect).toHaveBeenCalledWith('abcdef1234567890abcdef1234567890abcdef12');
+    expect(onSelect).toHaveBeenCalledWith(FULL_HASH);
   });
 
   it('mostra estado vazio quando não há commits', async () => {
-    mocks.gitLog.mockResolvedValue([]);
+    mocks.gitLogGraph.mockResolvedValue([]);
     render(<CodeCommitHistoryView target={{ workspaceId: 'ws-1', revision: null }} onSelect={() => undefined} />);
 
     expect(await screen.findByText('Nenhum commit ainda')).toBeTruthy();
+  });
+
+  it('filtra por texto e alterna para a visualização em grafo', async () => {
+    mocks.gitLogGraph.mockResolvedValue([
+      commit({ hash: FULL_HASH, subject: 'Add feature', author: 'Ana', parents: ['1111111111111111'] }),
+      commit({ hash: '1111111111111111', subject: 'Fix bug', author: 'Bob' }),
+    ]);
+    render(<CodeCommitHistoryView target={{ workspaceId: 'ws-1', revision: null }} onSelect={() => undefined} />);
+
+    expect(await screen.findByText('Add feature')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Buscar commits'), { target: { value: 'bug' } });
+    expect(screen.queryByText('Add feature')).toBeNull();
+    expect(screen.getByText('Fix bug')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Grafo' }));
+    expect(screen.getByRole('list', { name: 'Grafo de commits do workspace' })).toBeTruthy();
+    expect(screen.getByText('Fix bug')).toBeTruthy();
+  });
+
+  it('filtra por autor e recarrega a lista', async () => {
+    mocks.gitLogGraph.mockResolvedValue([
+      commit({ subject: 'Add feature', author: 'Ana' }),
+      commit({ hash: '1111111111111111', subject: 'Fix bug', author: 'Bob' }),
+    ]);
+    render(<CodeCommitHistoryView target={{ workspaceId: 'ws-1', revision: null }} onSelect={() => undefined} />);
+
+    expect(await screen.findByText('Add feature')).toBeTruthy();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Filtrar commits' }));
+    await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Bob' }));
+    expect(screen.queryByText('Add feature')).toBeNull();
+    expect(screen.getByText('Fix bug')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar commits' }));
+    await waitFor(() => expect(mocks.gitLogGraph).toHaveBeenCalledTimes(2));
   });
 
   it('abre um commit com metadados, arquivos e diff completo', async () => {
     const onSelect = vi.fn();
     render(
       <CodeCommitHistoryView
-        target={{ workspaceId: 'ws-1', revision: 'abcdef1234567890abcdef1234567890abcdef12' }}
+        target={{ workspaceId: 'ws-1', revision: FULL_HASH }}
         onSelect={onSelect}
       />,
     );
 
     expect(await screen.findByText('Corrige a listagem do workspace')).toBeTruthy();
-    expect(mocks.gitCommitDetail).toHaveBeenCalledWith(
-      'ws-1',
-      'abcdef1234567890abcdef1234567890abcdef12',
-    );
+    expect(mocks.gitCommitDetail).toHaveBeenCalledWith('ws-1', FULL_HASH);
     expect(screen.getByText(/Zylara Agent · agent@zylara\.local/)).toBeTruthy();
     expect(screen.getByText('Corpo do commit.')).toBeTruthy();
 
-    // Primeiro arquivo já vem aberto com o diff (syntax highlight preservado).
     expect(screen.getByRole('group', { name: 'Diff de src/app.ts' })).toBeTruthy();
 
-    // O segundo arquivo abre ao clicar e mostra seu patch.
     fireEvent.click(screen.getByText('novo.txt'));
     await waitFor(() =>
       expect(screen.getByRole('group', { name: 'Diff de novo.txt' })).toBeTruthy(),
     );
 
-    // "Expandir diffs" abre todos; "Recolher diffs" fecha.
     fireEvent.click(screen.getByRole('button', { name: 'Recolher diffs' }));
     expect(screen.queryByRole('group', { name: 'Diff de src/app.ts' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Expandir diffs' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir diff' }));
     expect(screen.getByRole('group', { name: 'Diff de src/app.ts' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Diff de novo.txt' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Voltar aos commits' }));
     expect(onSelect).toHaveBeenCalledWith(null);
+  });
+
+  it('cria uma branch no commit sem reescrever o histórico', async () => {
+    render(
+      <CodeCommitHistoryView
+        target={{ workspaceId: 'ws-1', revision: FULL_HASH }}
+        onSelect={() => undefined}
+      />,
+    );
+
+    expect(await screen.findByText('Corpo do commit.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Criar branch a partir do commit' }));
+    fireEvent.change(await screen.findByLabelText('Nome da branch'), { target: { value: 'feat/minha-branch' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Criar e alternar' }));
+
+    await waitFor(() =>
+      expect(mocks.gitCreateBranch).toHaveBeenCalledWith('ws-1', 'feat/minha-branch', FULL_HASH),
+    );
   });
 
   it('mostra erro honesto ao falhar o carregamento do commit', async () => {
     mocks.gitCommitDetail.mockRejectedValueOnce('revisão inválida');
     render(
       <CodeCommitHistoryView
-        target={{ workspaceId: 'ws-1', revision: 'abcdef1234567890abcdef1234567890abcdef12' }}
+        target={{ workspaceId: 'ws-1', revision: FULL_HASH }}
         onSelect={() => undefined}
       />,
     );
@@ -143,25 +208,21 @@ describe('CodeCommitHistoryView — commit longo rolável', () => {
 
     render(
       <CodeCommitHistoryView
-        target={{ workspaceId: 'ws-1', revision: 'abcdef1234567890abcdef1234567890abcdef12' }}
+        target={{ workspaceId: 'ws-1', revision: FULL_HASH }}
         onSelect={() => undefined}
       />,
     );
 
     const scrollArea = await screen.findByRole('region', { name: 'Detalhes do commit' });
     expect(scrollArea.className).toContain('overflow-y-auto');
-    // Cabeçalho e arquivos vivem DENTRO do contêiner rolável (antes o header
-    // shrink-0 crescia e esmagava a lista, deixando o commit sem scroll).
     expect(scrollArea.textContent).toContain('Corrige a listagem do workspace');
     expect(scrollArea.textContent).toContain('linha 80 da mensagem');
     const fileRow = within(scrollArea).getByText('src/arquivo-5.ts');
     expect(fileRow.closest('section')).toBeTruthy();
 
-    // Mensagem longa tem limite e rolagem própria para não empurrar os arquivos.
     const body = within(scrollArea).getByText(/linha 80 da mensagem/);
     expect(body.className).toContain('max-h-40');
     expect(body.className).toContain('overflow-y-auto');
-    // Mesmo fundo do restante do cabeçalho (sem caixa destacada).
     expect(body.className).not.toContain('bg-');
   });
 });

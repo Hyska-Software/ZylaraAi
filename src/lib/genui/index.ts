@@ -58,5 +58,5 @@ export type {
 } from './types';
 export { runGenUIAction } from './actions';
 export type { GenUIActionItem, GenUIActionOutcome } from './actions';
-export { isSvgMarkup, sanitizeSvg } from './sanitize';
+export { isSvgMarkup, sanitizeMathHtml, sanitizeSvg, sanitizeSvgDataUri } from './sanitize';
 export { isExternalUrl, openExternal } from './open-external';

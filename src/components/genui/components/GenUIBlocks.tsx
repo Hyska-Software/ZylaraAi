@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatNumber } from '@/lib/i18n/format';
+import { sanitizeSvgDataUri } from '@/lib/genui';
 import { openExternal } from '@/lib/genui/open-external';
 import {
   asStringArray,
@@ -26,6 +27,7 @@ import { Badge, ProgressBar } from '@/components/ui';
 import { CodeBlock } from '../CodeBlock';
 import { genUIIcon } from '../icons';
 import { statusKey, statusMeta } from './status';
+import { isSafeGenUIImage } from './GenUIMedia';
 import type { GenUINodeProps } from './GenUILayout';
 
 /* -------------------------------- stat -------------------------------- */
@@ -356,7 +358,7 @@ export function GenUIList({ props }: GenUINodeProps) {
 /* -------------------------------- image ------------------------------- */
 
 function isSafeImageSrc(src: string): boolean {
-  return /^https?:\/\//i.test(src) || /^data:image\//i.test(src);
+  return isSafeGenUIImage(src);
 }
 
 const IMAGE_SIZES = ['full', 'thumb', 'avatar'] as const;
@@ -381,7 +383,8 @@ const IMAGE_SIZE_CLASSES: Record<GenUIImageSize, string> = {
 export function GenUIImage({ props }: GenUINodeProps) {
   const { t } = useTranslation('genui');
   const [broken, setBroken] = useState(false);
-  const src = propString(props, 'src');
+  const rawSrc = propString(props, 'src');
+  const src = /^data:image\/svg\+xml[;,]/i.test(rawSrc) ? sanitizeSvgDataUri(rawSrc) : rawSrc;
   const alt = propString(props, 'alt', t('image.defaultAlt'));
   const caption = propString(props, 'caption');
   const sizeRaw = propString(props, 'size', 'full');

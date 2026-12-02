@@ -1201,6 +1201,16 @@ export interface WorkspaceGitCommit {
   date: string;
 }
 
+/** Commit with topology and ref decorations for the graph history view. */
+export interface WorkspaceGitGraphCommit {
+  hash: string;
+  parents: string[];
+  refs: string[];
+  subject: string;
+  author: string;
+  date: string;
+}
+
 /** Um arquivo alterado por um commit (patch completo por arquivo). */
 export interface WorkspaceCommitFile {
   path: string;

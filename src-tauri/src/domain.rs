@@ -2747,6 +2747,18 @@ pub struct WorkspaceGitCommit {
     pub date: String,
 }
 
+/// Commit with parent hashes and ref decorations for the history graph view.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceGitGraphCommit {
+    pub hash: String,
+    pub parents: Vec<String>,
+    pub refs: Vec<String>,
+    pub subject: String,
+    pub author: String,
+    pub date: String,
+}
+
 /// One branch of the repository (local or remote-tracking) as listed by the
 /// branch picker of the Changes tab.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
