@@ -1,7 +1,14 @@
 /** Icon-only activity bar for the Code and Agents layouts. */
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LayoutGrid, PanelLeft, Settings, type LucideIcon } from 'lucide-react';
+import {
+  CircleDot,
+  GitPullRequest,
+  LayoutGrid,
+  PanelLeft,
+  Settings,
+  type LucideIcon,
+} from 'lucide-react';
 
 import { BrandMark } from '@/components/chat/BrandMark';
 import { Slot } from '@/components/plugins/ui/Slot';
@@ -25,8 +32,11 @@ import { LayoutModeSwitch } from './LayoutModeSwitch';
 /** Total width of the rail, including its 1px border (border-box). */
 export const RAIL_WIDTH = 44;
 
-/** Footer controls are pinned and never take part in drag-and-drop ordering. */
-const FIXED_RAIL_IDS = new Set(['action:settings', 'action:layout-switch']);
+/** Controls pinned at the top, before the reorderable icons. */
+const TOP_RAIL_IDS = new Set(['action:brand', 'action:sidebar-toggle']);
+
+/** Controls pinned at the bottom, after the reorderable icons. */
+const FOOTER_RAIL_IDS = new Set(['action:settings', 'action:layout-switch']);
 
 interface RailItem {
   id: string;
@@ -61,12 +71,18 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
   const activeAgentId = useUiStore((state) => state.activeAgentId);
   const activeChannelId = useUiStore((state) => state.activeChannelId);
   const pluginPages = useUiStore((state) => state.pluginPages[layout]);
-  const sidebarOpen = useUiStore((state) => state.sidebarOpen);
+  const activeWorkspaceId = useUiStore((state) => state.activeWorkspaceId);
+  const openCodePullRequests = useUiStore((state) => state.openCodePullRequests);
+  const openCodeIssues = useUiStore((state) => state.openCodeIssues);
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
   const setActiveAgentId = useUiStore((state) => state.setActiveAgentId);
   const setActiveChannelId = useUiStore((state) => state.setActiveChannelId);
   const openSettings = useUiStore((state) => state.openSettings);
   const clearActiveConversation = useChatStore((state) => state.clearActiveConversation);
+  const conversationWorkspaceId = useChatStore(
+    (state) =>
+      state.conversations.find((entry) => entry.id === state.activeId)?.workspaceId ?? null,
+  );
 
   const entries = useMemo(
     () =>
@@ -111,7 +127,7 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
       id: 'action:sidebar-toggle',
       icon: PanelLeft,
       label: t('shell.titlebar.toggleSidebar'),
-      active: sidebarOpen,
+      active: false,
       onSelect: () => {
         toggleSidebar();
         onClose?.();
@@ -137,34 +153,72 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
       onSelect: () => undefined,
     };
 
+    /* GitHub pages belong to the workspace the user is currently viewing: the
+       active Code conversation first, then the workspace selected in the sidebar. */
+    const workspaceId = conversationWorkspaceId ?? activeWorkspaceId;
+    const githubItems: RailItem[] =
+      layout === 'code'
+        ? [
+            {
+              id: 'action:pull-requests',
+              icon: GitPullRequest,
+              label: t('code:github.prs.title'),
+              active: codeView === 'prs',
+              disabled: !workspaceId,
+              onSelect: () => {
+                if (workspaceId) openCodePullRequests(workspaceId);
+                onClose?.();
+              },
+            },
+            {
+              id: 'action:issues',
+              icon: CircleDot,
+              label: t('code:github.issues.title'),
+              active: codeView === 'issues',
+              disabled: !workspaceId,
+              onSelect: () => {
+                if (workspaceId) openCodeIssues(workspaceId);
+                onClose?.();
+              },
+            },
+          ]
+        : [];
+
     return [
       brand,
       sidebarToggle,
       ...hostItems,
+      ...githubItems,
       settings,
       ...(showLayoutSwitch ? [layoutSwitch] : []),
     ];
   }, [
     activeAgentId,
     activeChannelId,
+    activeWorkspaceId,
     agentView,
     clearActiveConversation,
     codeView,
+    conversationWorkspaceId,
     entries,
     layout,
     onClose,
+    openCodeIssues,
+    openCodePullRequests,
     openSettings,
     pluginPages,
     setActiveAgentId,
     setActiveChannelId,
     showLayoutSwitch,
-    sidebarOpen,
     t,
     toggleSidebar,
   ]);
 
-  const movableItems = items.filter((item) => !FIXED_RAIL_IDS.has(item.id));
-  const footerItems = items.filter((item) => FIXED_RAIL_IDS.has(item.id));
+  const topItems = items.filter((item) => TOP_RAIL_IDS.has(item.id));
+  const movableItems = items.filter(
+    (item) => !TOP_RAIL_IDS.has(item.id) && !FOOTER_RAIL_IDS.has(item.id),
+  );
+  const footerItems = items.filter((item) => FOOTER_RAIL_IDS.has(item.id));
   const orderedIds = useMemo(
     () => sortStableByOrder(movableItems.map((item) => item.id), railOrder),
     [movableItems, railOrder],
@@ -176,8 +230,40 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
       aria-label={t('shell.rail.aria')}
       data-rail-layout={layout}
       data-rail-width={RAIL_WIDTH}
-      className="flex h-full w-11 shrink-0 flex-col items-center border-r border-border bg-surface py-2"
+      className="flex h-full w-11 shrink-0 flex-col items-center bg-surface py-2"
     >
+      <div
+        data-rail-top={layout}
+        className="flex w-full flex-col items-center gap-1"
+      >
+        {topItems.map((item) => (
+          <Tooltip key={item.id} content={item.label} side="bottom">
+            {item.id === 'action:brand' ? (
+              <div
+                role="img"
+                aria-label={item.label}
+                data-rail-fixed={item.id}
+                className="flex size-9 items-center justify-center"
+              >
+                <Slot name="app.titlebar.brand" fallback={<BrandMark size={20} />} />
+              </div>
+            ) : (
+              <IconButton
+                label={item.label}
+                size="md"
+                variant="ghost"
+                active={item.active}
+                disabled={item.disabled}
+                data-rail-fixed={item.id}
+                onClick={item.onSelect}
+              >
+                <item.icon aria-hidden className="size-4" />
+              </IconButton>
+            )}
+          </Tooltip>
+        ))}
+      </div>
+
       <SortableList
         ids={orderedIds}
         label={t('shell.rail.aria')}
@@ -197,32 +283,19 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
               return (
                 <Tooltip key={id} content={item.label} side="bottom">
                   <div {...sortable.dropProps(id)} className={cn('shrink-0', sortableDropClass)}>
-                    {id === 'action:brand' ? (
-                      <div
-                        {...sortable.itemProps(id)}
-                        role="img"
-                        aria-label={item.label}
-                        tabIndex={0}
-                        data-rail-item={id}
-                        className="flex size-9 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                      >
-                        <Slot name="app.titlebar.brand" fallback={<BrandMark size={20} />} />
-                      </div>
-                    ) : (
-                      <IconButton
-                        {...sortable.itemProps(id)}
-                        label={item.label}
-                        size="md"
-                        variant="ghost"
-                        active={item.active}
-                        disabled={item.disabled}
-                        data-rail-item={id}
-                        onClick={item.onSelect}
-                        className={cn(!sortable.disabled && 'cursor-grab active:cursor-grabbing')}
-                      >
-                        <item.icon aria-hidden className="size-4" />
-                      </IconButton>
-                    )}
+                    <IconButton
+                      {...sortable.itemProps(id)}
+                      label={item.label}
+                      size="md"
+                      variant="ghost"
+                      active={item.active}
+                      disabled={item.disabled}
+                      data-rail-item={id}
+                      onClick={item.onSelect}
+                      className={cn(!sortable.disabled && 'cursor-grab active:cursor-grabbing')}
+                    >
+                      <item.icon aria-hidden className="size-4" />
+                    </IconButton>
                   </div>
                 </Tooltip>
               );

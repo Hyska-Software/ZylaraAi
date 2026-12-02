@@ -99,7 +99,6 @@ import {
 import type { Agent, AgentChannel, Conversation } from '@/lib/types';
 import { cn, compareConversationOrder, createSerialRunner } from '@/lib/utils';
 import { SidebarChromeRow } from '@/components/layout/SidebarChromeRow';
-import { NewSessionButton } from '@/components/layout/NewSessionButton';
 
 const runChannelReorder = createSerialRunner();
 
@@ -987,12 +986,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
 
   return (
     <aside className={cn('flex h-full min-h-0 flex-col bg-surface', className)}>
-      <SidebarChromeRow
-        onClose={onClose}
-        primaryAction={
-          compactRailEnabled ? <NewSessionButton layout="agent" onSelect={onClose} /> : undefined
-        }
-      />
+      <SidebarChromeRow onClose={onClose} />
       <div className="flex h-9 shrink-0 items-center justify-between px-3">
         <span className="text-[12px] font-semibold uppercase tracking-wide text-foreground-subtle">
           {t('sidebar.header')}
@@ -1044,28 +1038,26 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
         </div>
       </div>
 
-      {compactRailEnabled ? null : (
-        <div className="px-3">
-          <Button
-            variant="secondary"
-            size="sm"
-            className="w-full justify-start"
-            disabled={!activeAgentId}
-            title={
-              activeAgentId ? t('sidebar.newConversationTitle') : t('sidebar.selectAgentTitle')
+      <div className="px-3 pb-1.5 pt-2">
+        <Button
+          variant="secondary"
+          size="md"
+          className="h-9 w-full justify-start rounded-xl px-3 text-[13px] font-medium"
+          disabled={!activeAgentId}
+          title={
+            activeAgentId ? t('sidebar.newConversationTitle') : t('sidebar.selectAgentTitle')
+          }
+          onClick={() => {
+            if (activeAgentId) {
+              void startNewConversation('agent', { agentId: activeAgentId });
+              onClose?.();
             }
-            onClick={() => {
-              if (activeAgentId) {
-                void startNewConversation('agent', { agentId: activeAgentId });
-                onClose?.();
-              }
-            }}
-          >
-            <MessageSquarePlus className="mr-2 size-4" />
-            {t('sidebar.newConversation')}
-          </Button>
-        </div>
-      )}
+          }}
+          leftIcon={<MessageSquarePlus className="size-4" />}
+        >
+          {t('sidebar.newConversation')}
+        </Button>
+      </div>
 
       <Slot name="agent.sidebar.header" owner={{ layout: 'agent' }} />
 

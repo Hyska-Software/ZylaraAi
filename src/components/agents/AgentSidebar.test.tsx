@@ -485,9 +485,9 @@ describe('AgentSidebar — compact activity bar', () => {
     });
     render(<AgentSidebar />);
 
-    // New conversation moves into the chrome row, in place of the moved icons.
+    // New conversation keeps the classic full-width button; host nav rows move to the rail.
     expect(screen.getByRole('button', { name: 'Nova conversa' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Alternar barra lateral' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Alternar barra lateral' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Configurações' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Modo do aplicativo' })).toBeNull();
     expect(screen.getByRole('button', { name: /Quadro de tarefas/ })).toBeTruthy();

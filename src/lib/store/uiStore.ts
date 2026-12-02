@@ -298,6 +298,8 @@ export const RAIL_ITEM_IDS: Record<RailLayout, readonly string[]> = {
     'action:sidebar-toggle',
     'host:plugins-code',
     'host:skills-code',
+    'action:pull-requests',
+    'action:issues',
     'action:settings',
     'action:layout-switch',
   ],

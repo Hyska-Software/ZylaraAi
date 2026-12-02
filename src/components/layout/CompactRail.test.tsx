@@ -5,7 +5,24 @@ import userEvent from '@testing-library/user-event';
 
 import { CompactRail } from '@/components/layout/CompactRail';
 import { setLanguage } from '@/lib/i18n';
-import { normalizeRailOrder, useUiStore } from '@/lib/store';
+import { normalizeRailOrder, useChatStore, useUiStore } from '@/lib/store';
+import type { Conversation } from '@/lib/types';
+
+function conversation(overrides: Partial<Conversation> = {}): Conversation {
+  return {
+    id: 'c-1',
+    title: 'Session',
+    createdAt: 1,
+    updatedAt: 1,
+    pinned: false,
+    providerId: 'opencode-go',
+    modelId: 'deepseek-v4.1-flash',
+    messageCount: 0,
+    preview: null,
+    mode: 'code',
+    ...overrides,
+  };
+}
 
 function rect(top: number, height = 36, left = 0, right = 44): DOMRect {
   return {
@@ -24,9 +41,11 @@ function rect(top: number, height = 36, left = 0, right = 44): DOMRect {
 beforeEach(async () => {
   await setLanguage('en', { persist: false });
   Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1400 });
+  useChatStore.setState({ activeId: null, conversations: [] });
   useUiStore.setState({
     settingsOpen: false,
     codeView: 'session',
+    activeWorkspaceId: null,
     agentView: 'team',
     activeAgentId: 'agent-1',
     activeChannelId: null,
@@ -53,13 +72,57 @@ describe('CompactRail', () => {
     useUiStore.setState({ codeView: 'plugins' });
     render(<CompactRail layout="code" />);
 
-    expect(screen.getByRole('navigation', { name: 'Activity bar' })).toBeTruthy();
+    const rail = screen.getByRole('navigation', { name: 'Activity bar' });
+    expect(rail.className).not.toContain('border-r');
     expect(screen.getByRole('img', { name: 'App' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Toggle sidebar' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'New session' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Plugins' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Skills' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
+  });
+
+  it('opens Pull requests and Issues for the current Code workspace', () => {
+    useChatStore.setState({
+      activeId: 'c-1',
+      conversations: [conversation({ workspaceId: 'ws-1' })],
+    });
+    useUiStore.setState({ activeWorkspaceId: 'ws-fallback' });
+    render(<CompactRail layout="code" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pull requests' }));
+    expect(useUiStore.getState().codePullRequestsTab).toEqual({ workspaceId: 'ws-1' });
+    expect(useUiStore.getState().codeView).toBe('prs');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Issues' }));
+    expect(useUiStore.getState().codeIssuesTab).toEqual({ workspaceId: 'ws-1' });
+    expect(useUiStore.getState().codeView).toBe('issues');
+  });
+
+  it('falls back to the selected workspace and disables both buttons without one', () => {
+    useChatStore.setState({ activeId: null, conversations: [] });
+    useUiStore.setState({ activeWorkspaceId: 'ws-selected' });
+    const view = render(<CompactRail layout="code" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pull requests' }));
+    expect(useUiStore.getState().codePullRequestsTab).toEqual({ workspaceId: 'ws-selected' });
+
+    view.unmount();
+    useUiStore.setState({ activeWorkspaceId: null });
+    render(<CompactRail layout="code" />);
+    expect(
+      (screen.getByRole('button', { name: 'Pull requests' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect((screen.getByRole('button', { name: 'Issues' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it('does not show the GitHub buttons in Agents', () => {
+    render(<CompactRail layout="agent" />);
+
+    expect(screen.queryByRole('button', { name: 'Pull requests' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Issues' })).toBeNull();
   });
 
   it('opens settings but leaves the panel toggle in the Code header', () => {
@@ -110,7 +173,11 @@ describe('CompactRail', () => {
     const container = document.querySelector<HTMLElement>('[data-rail-container="code"]');
     expect(container).not.toBeNull();
     const ids = normalizeRailOrder('code', []).filter(
-      (id) => id !== 'action:settings' && id !== 'action:layout-switch',
+      (id) =>
+        id !== 'action:brand' &&
+        id !== 'action:sidebar-toggle' &&
+        id !== 'action:settings' &&
+        id !== 'action:layout-switch',
     );
     const root = container as HTMLElement;
     root.getBoundingClientRect = () => rect(0, ids.length * 36, 0, 44);
@@ -120,14 +187,33 @@ describe('CompactRail', () => {
       (item as HTMLElement).getBoundingClientRect = () => rect(index * 36);
     });
 
-    const first = root.querySelector<HTMLElement>('[data-rail-item="action:brand"]');
+    const first = root.querySelector<HTMLElement>('[data-rail-item="host:plugins-code"]');
     fireEvent.pointerDown(first as HTMLElement, { button: 0, clientX: 20, clientY: 18 });
     fireEvent.pointerMove(window, { clientX: 20, clientY: 110 });
     fireEvent.pointerUp(window, { clientX: 20, clientY: 110 });
 
     const order = useUiStore.getState().railOrder.code;
-    expect(order.indexOf('action:brand')).toBeGreaterThan(0);
+    expect(order.indexOf('host:plugins-code')).toBeGreaterThan(0);
     expect(new Set(order).size).toBe(order.length);
+  });
+
+  it('pins the app mark and sidebar toggle as the first two controls without an active state', () => {
+    render(<CompactRail layout="code" />);
+
+    const top = document.querySelector<HTMLElement>('[data-rail-top="code"]');
+    expect(top).not.toBeNull();
+    const brand = screen.getByRole('img', { name: 'App' });
+    const toggle = screen.getByRole('button', { name: 'Toggle sidebar' });
+    expect((top as HTMLElement).children).toHaveLength(2);
+    expect((top as HTMLElement).children[0].contains(brand)).toBe(true);
+    expect((top as HTMLElement).children[1].contains(toggle)).toBe(true);
+    expect(brand.hasAttribute('data-rail-fixed')).toBe(true);
+    expect(toggle.hasAttribute('data-rail-fixed')).toBe(true);
+    expect(toggle.getAttribute('aria-pressed')).toBeNull();
+    expect(toggle.getAttribute('aria-keyshortcuts')).toBeNull();
+    expect(
+      document.querySelector('[data-rail-container="code"] [data-rail-fixed]'),
+    ).toBeNull();
   });
 
   it('keeps Settings and the layout selector pinned in the footer', () => {
