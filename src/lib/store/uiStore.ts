@@ -298,7 +298,6 @@ export const RAIL_ITEM_IDS: Record<RailLayout, readonly string[]> = {
     'host:plugins-code',
     'host:skills-code',
     'action:settings',
-    'action:panel',
     'action:layout-switch',
   ],
   agent: [
@@ -307,7 +306,6 @@ export const RAIL_ITEM_IDS: Record<RailLayout, readonly string[]> = {
     'host:team-agent',
     'host:routines-agent',
     'action:settings',
-    'action:panel',
     'action:layout-switch',
   ],
 };

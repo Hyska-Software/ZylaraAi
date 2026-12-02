@@ -1,8 +1,8 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
   IconButton,
   type IconButtonSize,
@@ -28,6 +28,7 @@ export interface LayoutModeSwitchProps {
  */
 export function LayoutModeSwitch({ className, size = 'md', onSelect }: LayoutModeSwitchProps) {
   const { t } = useTranslation('common');
+  const [open, setOpen] = useState(false);
   const layoutMode = useUiStore((state) => state.layoutMode);
   const enabledLayouts = useUiStore((state) => state.enabledLayouts);
   const setLayoutMode = useUiStore((state) => state.setLayoutMode);
@@ -39,7 +40,7 @@ export function LayoutModeSwitch({ className, size = 'md', onSelect }: LayoutMod
   const CurrentIcon = current.icon;
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <IconButton
           label={t('layouts.groupAria')}
@@ -55,23 +56,28 @@ export function LayoutModeSwitch({ className, size = 'md', onSelect }: LayoutMod
         {visibleModes.map(({ value, labelKey, titleKey, icon: Icon }) => {
           const active = layoutMode === value;
           return (
-            <DropdownMenuItem
+            <button
               key={value}
+              type="button"
+              role="menuitem"
               aria-label={t(labelKey)}
               title={t(titleKey)}
               aria-current={active ? 'true' : undefined}
-              onSelect={() => {
+              onClick={() => {
                 setLayoutMode(value);
+                setOpen(false);
                 onSelect?.();
               }}
-              icon={<Icon aria-hidden className="size-4" />}
               className={cn(
-                'justify-start',
+                'relative flex w-full cursor-default select-none items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] outline-none',
+                'transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none',
+                '[&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-foreground-subtle',
                 active && 'bg-accent-soft text-accent [&_svg]:text-accent',
               )}
             >
-              {t(labelKey)}
-            </DropdownMenuItem>
+              <Icon aria-hidden />
+              <span className="min-w-0 flex-1 truncate">{t(labelKey)}</span>
+            </button>
           );
         })}
       </DropdownMenuContent>

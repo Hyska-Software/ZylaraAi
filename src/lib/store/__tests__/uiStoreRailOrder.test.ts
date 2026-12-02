@@ -36,13 +36,13 @@ describe('uiStore — compact activity bar order', () => {
 
   it('persists an order independently for each layout', () => {
     useUiStore.getState().setRailOrder('agent', [
-      'action:panel',
+      'action:settings',
       'host:team-agent',
       'action:new-session',
     ]);
 
     expect(useUiStore.getState().railOrder.agent.slice(0, 3)).toEqual([
-      'action:panel',
+      'action:settings',
       'host:team-agent',
       'action:new-session',
     ]);

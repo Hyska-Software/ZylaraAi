@@ -1,14 +1,7 @@
 /** Icon-only activity bar for the Code and Agents layouts. */
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  LayoutGrid,
-  MessageSquarePlus,
-  PanelRight,
-  Settings,
-  SquarePen,
-  type LucideIcon,
-} from 'lucide-react';
+import { LayoutGrid, MessageSquarePlus, Settings, SquarePen, type LucideIcon } from 'lucide-react';
 
 import { IconButton, SortableList, sortableDropClass, type SortableListApi } from '@/components/ui';
 import { LAYOUT_MODES } from '@/lib/layoutModes';
@@ -16,7 +9,6 @@ import { navEntries, openNavTarget } from '@/lib/plugins/ui/nav';
 import { pluginIcon } from '@/lib/plugins/icons';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import { usePluginUi } from '@/lib/plugins/ui/registry';
-import { SIDE_PANEL_DOCK_MIN_VIEWPORT, useViewportWidth } from '@/lib/sidePanel';
 import { useChatStore, useUiStore, type RailLayout } from '@/lib/store';
 import { cn, sortStableByOrder } from '@/lib/utils';
 
@@ -24,6 +16,9 @@ import { LayoutModeSwitch } from './LayoutModeSwitch';
 
 /** Total width of the rail, including its 1px border (border-box). */
 export const RAIL_WIDTH = 44;
+
+/** Footer controls are pinned and never take part in drag-and-drop ordering. */
+const FIXED_RAIL_IDS = new Set(['action:settings', 'action:layout-switch']);
 
 interface RailItem {
   id: string;
@@ -49,7 +44,6 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
   const { t } = useTranslation('common');
   const ui = usePluginUi();
   const prefs = usePluginUiPrefs();
-  const viewportWidth = useViewportWidth();
 
   const enabledLayouts = useUiStore((state) => state.enabledLayouts);
   const railOrder = useUiStore((state) => state.railOrder[layout]);
@@ -59,12 +53,6 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
   const activeAgentId = useUiStore((state) => state.activeAgentId);
   const activeChannelId = useUiStore((state) => state.activeChannelId);
   const pluginPages = useUiStore((state) => state.pluginPages[layout]);
-  const codePanelOpen = useUiStore((state) => state.codePanelOpen);
-  const agentPanelOpen = useUiStore((state) => state.agentPanelOpen);
-  const agentRightPanel = useUiStore((state) => state.agentRightPanel);
-  const toggleCodePanel = useUiStore((state) => state.toggleCodePanel);
-  const setAgentPanelOpen = useUiStore((state) => state.setAgentPanelOpen);
-  const setAgentRightPanel = useUiStore((state) => state.setAgentRightPanel);
   const setActiveAgentId = useUiStore((state) => state.setActiveAgentId);
   const setActiveChannelId = useUiStore((state) => state.setActiveChannelId);
   const openSettings = useUiStore((state) => state.openSettings);
@@ -79,7 +67,6 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
       }).filter((entry) => entry.source === 'host'),
     [layout, ui.nav, prefs.navHidden, prefs.navOrder],
   );
-  const canDock = viewportWidth >= SIDE_PANEL_DOCK_MIN_VIEWPORT;
   const showLayoutSwitch = LAYOUT_MODES.filter((mode) => enabledLayouts[mode.value]).length > 1;
 
   const items = useMemo<RailItem[]>(() => {
@@ -132,32 +119,6 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
       },
     };
 
-    const panelActive =
-      layout === 'code' ? codePanelOpen : agentPanelOpen && agentRightPanel === 'agent';
-    const panel: RailItem = {
-      id: 'action:panel',
-      icon: PanelRight,
-      label:
-        layout === 'code'
-          ? panelActive
-            ? t('code:header.panel.hide')
-            : t('code:header.panel.show')
-          : panelActive
-            ? t('agents:panelToggle.collapse')
-            : t('agents:panelToggle.open'),
-      active: panelActive,
-      disabled: layout === 'code' && !canDock,
-      onSelect: () => {
-        if (layout === 'code') {
-          if (canDock) toggleCodePanel();
-          return;
-        }
-        setAgentRightPanel('agent');
-        setAgentPanelOpen(!panelActive);
-        onClose?.();
-      },
-    };
-
     const layoutSwitch: RailItem = {
       id: 'action:layout-switch',
       icon: LayoutGrid,
@@ -166,16 +127,12 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
       onSelect: () => undefined,
     };
 
-    return [newSession, ...hostItems, settings, panel, ...(showLayoutSwitch ? [layoutSwitch] : [])];
+    return [newSession, ...hostItems, settings, ...(showLayoutSwitch ? [layoutSwitch] : [])];
   }, [
     activeAgentId,
     activeChannelId,
-    agentPanelOpen,
-    agentRightPanel,
     agentView,
-    canDock,
     clearActiveConversation,
-    codePanelOpen,
     codeView,
     entries,
     layout,
@@ -184,17 +141,16 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
     pluginPages,
     setActiveAgentId,
     setActiveChannelId,
-    setAgentPanelOpen,
-    setAgentRightPanel,
     showLayoutSwitch,
     startNewConversation,
     t,
-    toggleCodePanel,
   ]);
 
+  const movableItems = items.filter((item) => !FIXED_RAIL_IDS.has(item.id));
+  const footerItems = items.filter((item) => FIXED_RAIL_IDS.has(item.id));
   const orderedIds = useMemo(
-    () => sortStableByOrder(items.map((item) => item.id), railOrder),
-    [items, railOrder],
+    () => sortStableByOrder(movableItems.map((item) => item.id), railOrder),
+    [movableItems, railOrder],
   );
   const labelFor = (id: string) => items.find((item) => item.id === id)?.label ?? id;
 
@@ -219,47 +175,67 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
             className="flex flex-col items-center gap-1"
           >
             {orderedIds.map((id) => {
-              const item = items.find((candidate) => candidate.id === id);
+              const item = movableItems.find((candidate) => candidate.id === id);
               if (!item) return null;
-              const itemProps = sortable.itemProps(id);
               return (
                 <div
                   key={id}
                   {...sortable.dropProps(id)}
                   className={cn('shrink-0', sortableDropClass)}
                 >
-                  {id === 'action:layout-switch' ? (
-                    <div
-                      {...itemProps}
-                      role="group"
-                      aria-label={item.label}
-                      data-rail-item={id}
-                      className="flex size-9 items-center justify-center"
-                    >
-                      <LayoutModeSwitch size="sm" onSelect={onClose} />
-                    </div>
-                  ) : (
-                    <IconButton
-                      {...itemProps}
-                      label={item.label}
-                      title={item.label}
-                      size="md"
-                      variant="ghost"
-                      active={item.active}
-                      disabled={item.disabled}
-                      data-rail-item={id}
-                      onClick={item.onSelect}
-                      className={cn(!sortable.disabled && 'cursor-grab active:cursor-grabbing')}
-                    >
-                      <item.icon aria-hidden className="size-4" />
-                    </IconButton>
-                  )}
+                  <IconButton
+                    {...sortable.itemProps(id)}
+                    label={item.label}
+                    title={item.label}
+                    size="md"
+                    variant="ghost"
+                    active={item.active}
+                    disabled={item.disabled}
+                    data-rail-item={id}
+                    onClick={item.onSelect}
+                    className={cn(!sortable.disabled && 'cursor-grab active:cursor-grabbing')}
+                  >
+                    <item.icon aria-hidden className="size-4" />
+                  </IconButton>
                 </div>
               );
             })}
           </div>
         )}
       </SortableList>
+
+      <div
+        data-rail-footer={layout}
+        className="mt-auto flex w-full flex-col items-center gap-1 border-t border-border pt-2"
+      >
+        {footerItems.map((item) =>
+          item.id === 'action:layout-switch' ? (
+            <div
+              key={item.id}
+              role="group"
+              aria-label={item.label}
+              data-rail-fixed={item.id}
+              className="flex size-9 items-center justify-center"
+            >
+              <LayoutModeSwitch size="sm" onSelect={onClose} />
+            </div>
+          ) : (
+            <IconButton
+              key={item.id}
+              label={item.label}
+              title={item.label}
+              size="md"
+              variant="ghost"
+              active={item.active}
+              disabled={item.disabled}
+              data-rail-fixed={item.id}
+              onClick={item.onSelect}
+            >
+              <item.icon aria-hidden className="size-4" />
+            </IconButton>
+          ),
+        )}
+      </div>
     </nav>
   );
 }

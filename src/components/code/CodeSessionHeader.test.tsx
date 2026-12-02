@@ -958,12 +958,12 @@ describe('CodeSessionHeader — teclado e painel', () => {
     expect(screen.getByTitle('Aumente a janela para ver o painel de arquivos')).toBeTruthy();
   });
 
-  it('hides the panel toggle while the compact rail is active', () => {
+  it('keeps the panel toggle beside the context chip while the compact rail is active', () => {
     useAppStore.setState({ settings: settings({ legacyLayoutEnabled: false }) });
 
     render(<CodeSessionHeader />);
 
-    expect(screen.queryByRole('button', { name: /painel de arquivos/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /painel de arquivos/ })).toBeTruthy();
   });
 });
 

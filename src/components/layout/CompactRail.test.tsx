@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { CompactRail } from '@/components/layout/CompactRail';
 import { setLanguage } from '@/lib/i18n';
@@ -59,16 +60,14 @@ describe('CompactRail', () => {
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
   });
 
-  it('opens settings and toggles the Code panel', () => {
+  it('opens settings but leaves the panel toggle in the Code header', () => {
     render(<CompactRail layout="code" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(useUiStore.getState().settingsOpen).toBe(true);
 
-    const panel = screen.getByRole('button', { name: 'Show file panel' });
-    fireEvent.click(panel);
-    expect(useUiStore.getState().codePanelOpen).toBe(true);
-    expect(screen.getByRole('button', { name: 'Hide file panel' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /file panel/ })).toBeNull();
+    expect(useUiStore.getState().codePanelOpen).toBe(false);
   });
 
   it('shows the Agents navigation and disables new session without an agent', () => {
@@ -88,7 +87,9 @@ describe('CompactRail', () => {
 
     const container = document.querySelector<HTMLElement>('[data-rail-container="code"]');
     expect(container).not.toBeNull();
-    const ids = normalizeRailOrder('code', []);
+    const ids = normalizeRailOrder('code', []).filter(
+      (id) => id !== 'action:settings' && id !== 'action:layout-switch',
+    );
     const root = container as HTMLElement;
     root.getBoundingClientRect = () => rect(0, ids.length * 36, 0, 44);
     ids.forEach((id, index) => {
@@ -105,5 +106,49 @@ describe('CompactRail', () => {
     const order = useUiStore.getState().railOrder.code;
     expect(order.indexOf('action:new-session')).toBeGreaterThan(0);
     expect(new Set(order).size).toBe(order.length);
+  });
+
+  it('keeps Settings and the layout selector pinned in the footer', () => {
+    render(<CompactRail layout="code" />);
+
+    const footer = document.querySelector<HTMLElement>('[data-rail-footer="code"]');
+    expect(footer).not.toBeNull();
+    const settings = screen.getByRole('button', { name: 'Settings' });
+    const selector = screen.getByRole('group', { name: 'Application mode' });
+    expect((footer as HTMLElement).contains(settings)).toBe(true);
+    expect((footer as HTMLElement).contains(selector)).toBe(true);
+    expect(settings.hasAttribute('data-rail-fixed')).toBe(true);
+    expect(selector.hasAttribute('data-rail-fixed')).toBe(true);
+    expect(settings.hasAttribute('aria-keyshortcuts')).toBe(false);
+    expect(selector.hasAttribute('aria-keyshortcuts')).toBe(false);
+    expect(
+      document.querySelector('[data-rail-container="code"] [data-rail-fixed]'),
+    ).toBeNull();
+  });
+
+  it('switches layouts from the pinned selector', async () => {
+    const user = userEvent.setup();
+    useUiStore.setState({ layoutMode: 'code' });
+    render(<CompactRail layout="code" />);
+
+    await user.click(screen.getByRole('button', { name: 'Application mode' }));
+    const menu = await screen.findByRole('menu');
+    await user.click(within(menu).getByRole('menuitem', { name: 'Chat' }));
+
+    expect(useUiStore.getState().layoutMode).toBe('chat');
+  });
+
+  it('switches layouts with the pointerdown sequence used by Radix menus', async () => {
+    useUiStore.setState({ layoutMode: 'code' });
+    render(<CompactRail layout="code" />);
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Application mode' }), {
+      button: 0,
+      pointerType: 'mouse',
+    });
+    const menu = await screen.findByRole('menu');
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Agents' }));
+
+    expect(useUiStore.getState().layoutMode).toBe('agent');
   });
 });

@@ -1003,24 +1003,22 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
               {activeTurnCount}
             </button>
           ) : null}
-          {compactRailEnabled ? null : (
-            <IconButton
-              label={
-                agentPanelOpen && agentRightPanel === 'agent'
-                  ? t('panelToggle.collapse')
-                  : t('panelToggle.open')
-              }
-              size="sm"
-              variant="ghost"
-              active={agentPanelOpen && agentRightPanel === 'agent'}
-              onClick={() => {
-                setAgentRightPanel('agent');
-                setAgentPanelOpen(!(agentPanelOpen && agentRightPanel === 'agent'));
-              }}
-            >
-              <PanelRight className="size-4" />
-            </IconButton>
-          )}
+          <IconButton
+            label={
+              agentPanelOpen && agentRightPanel === 'agent'
+                ? t('panelToggle.collapse')
+                : t('panelToggle.open')
+            }
+            size="sm"
+            variant="ghost"
+            active={agentPanelOpen && agentRightPanel === 'agent'}
+            onClick={() => {
+              setAgentRightPanel('agent');
+              setAgentPanelOpen(!(agentPanelOpen && agentRightPanel === 'agent'));
+            }}
+          >
+            <PanelRight className="size-4" />
+          </IconButton>
           <IconButton
             label={t('sidebar.taskBoard')}
             size="sm"
