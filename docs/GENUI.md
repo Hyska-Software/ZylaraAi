@@ -93,7 +93,11 @@ não duplique o mesmo conteúdo nos dois formatos.
 | Dados tabulares curtos | `table` (até 8 colunas) |
 | Cronograma/etapas | `timeline` ou `steps` |
 | Especificações curtas | `keyvalue` |
-| Feed de notícias/cards com imagem, status e fonte | `section` + `stack` row + `image` (`size: thumb`) + `source` |
+| Feed de notícias/cards com imagem, status e fonte | `section` + `stack` row + `image` (`size: thumb`) + `source`, ou `newsFeed` com `items` (até 6) |
+| Vídeo, produto, evento, lugar ou perfil com miniatura e link | `videoCard`, `productCard`, `eventCard`, `mapCard` ou `entityCard` |
+| Prévia de link, galeria de imagens ou comparação de opções | `linkPreview`, `gallery` ou `comparison` (2–4 opções) |
+| Diff, comando executado, arquivos alterados ou resultado de testes | `codeDiff`, `terminal`, `fileChanges` ou `testRun` (layout Code e Agentes) |
+| Identidade e atividade de agente, com ações sugeridas | `agentCard` (container) + `actions`; `activityFeed` para o histórico |
 | Nota/ressalva/lembrete no meio de um resultado | **Markdown normal** (texto ou `>` citação) — nunca `callout` |
 | Configuração/formulário de escolhas | `choices` (rádio/checkbox/segmentado + envio) |
 | Próximos passos concretos | `actions` (1–4 botões) |
@@ -143,6 +147,7 @@ descartadas com aviso — use exatamente estes nomes.
 | `tabs` | — (children = painéis) | Cada painel precisa de `props.label` curto. 2–4 abas (máx. 6). |
 | `reveal` | `title` (obrigatório), `open?` | Seção recolhível para metodologia/detalhe. |
 | `section` | `title?` (≤ 100), `eyebrow?` (≤ 40), `description?` (≤ 200), `icon?`, `divider?` | Cabeçalho de seção + conteúdo, **sem** moldura de card. Use para feeds, listas temáticas e blocos numerados. |
+| `agentCard` | `name` (obrigatório), `role?`, `description?`, `avatar?`, `alt?`, `model?`, `queue?`, `status?` (`idle\|running\|waiting\|error\|offline`), `href?` | Cartão de identidade do agente; aceita `children` (normalmente `actions`). |
 | `divider` | `label?` (≤ 40) | Máx. 2 por bloco. |
 
 ### 5.2 Dados
@@ -158,6 +163,13 @@ descartadas com aviso — use exatamente estes nomes.
 | `checklist` | `items` (1–20 `{label, description?, status?, icon?}`) | Status `done\|active\|pending\|disabled\|error` com ícone + texto acessível. Ideal para simulações e capacidades. |
 | `keyvalue` | `items` (1–20 `{label, value}`) | Pares curtos; > 12 use `table`. |
 | `list` | `items` (1–40 strings ou `{text, description?, href?, icon?, status?}`), `ordered?` | Com `href` vira link externo; máx. 20 itens. |
+| `newsFeed` | `title?`, `items` (1–6 `{title, href, source?, publishedAt?, summary?, thumbnail?, alt?}`) | Miniaturas com `imageSrc`; cada `href` abre no navegador padrão. |
+| `comparison` | `title?`, `items` (2–4 `{name, price?, summary?, image?, alt?, highlights?, href?, recommended?, badge?}`) | `highlights` aceita até 4 textos curtos; uma opção pode ser `recommended`. |
+| `codeDiff` | `file` (obrigatório), `language?`, `additions?`, `deletions?`, `href?`, `lines` (1–40 `{kind, text, oldLine?, newLine?}`) | `kind` = `context\|add\|remove`; linhas adicionadas/removidas com contraste acessível. |
+| `terminal` | `command` (obrigatório), `output?`, `exitCode?` (0–255), `duration?`, `cwd?` | Botão copia o comando; nunca executa nada. |
+| `fileChanges` | `title?`, `summary?`, `href?`, `files` (1–30 `{path, status, additions?, deletions?}`) | `status` = `added\|modified\|deleted\|renamed\|untracked`. |
+| `testRun` | `passed` (obrigatório), `failed` (obrigatório), `skipped?`, `duration?`, `command?`, `href?`, `failures?` (1–10 `{name, message?, file?}`) | Resumo de testes com falhas em destaque. |
+| `activityFeed` | `title?`, `items` (1–12 `{actor, action, avatar?, alt?, target?, time?, href?, status?}`) | `status` = `done\|active\|pending\|error`; use para histórico de agentes e canais. |
 
 ### 5.3 Conteúdo
 
@@ -171,6 +183,13 @@ descartadas com aviso — use exatamente estes nomes.
 | `image` | `src`, `alt` (obrigatório), `caption?`, `size?` (`full\|thumb\|avatar`), `aspect?` (`auto\|video\|square\|wide`) | `http(s)` ou `data:image/...`; em `stack` row use `size: thumb`. |
 | `source` | `label` (≤ 80), `href` (http(s)), `title?` (≤ 120) | Chip de fonte/link externo (nome do site); abre no navegador padrão. |
 | `link` | `href`, `label` | Abre no navegador padrão. |
+| `videoCard` | `title`, `thumbnail`, `alt`, `href` (obrigatórios), `channel?`, `duration?`, `publishedAt?`, `badge?`, `aspect?` (`auto\|video\|square\|wide`) | Miniatura com botão de reprodução visual e link de visualização. |
+| `linkPreview` | `href`, `title` (obrigatórios), `description?`, `domain?`, `thumbnail?`, `alt?`, `kind?` (`article\|video\|product\|profile`) | Prévia rica de link; domínio deduzido de `href` quando ausente. |
+| `gallery` | `columns?` (1–4), `aspect?` (`square\|video\|wide`), `items` (1–8 `{src, alt, caption?, href?}`) | `src` usa `imageSrc`; `alt` obrigatório por imagem. |
+| `productCard` | `name`, `price`, `href` (obrigatórios), `image?`, `alt?`, `oldPrice?`, `merchant?`, `rating?` (0–5), `reviews?`, `badge?` | Estrelas são SVG; avaliação e preço em texto. |
+| `entityCard` | `name` (obrigatório), `avatar?`, `alt?`, `subtitle?`, `description?`, `href?`, `facts?` (1–6 `{label, value}`) | Pessoa, empresa ou lugar com fatos curtos. |
+| `eventCard` | `title`, `start` (obrigatórios), `end?`, `location?`, `description?`, `image?`, `alt?`, `href?`, `status?` (`scheduled\|ongoing\|past\|cancelled`) | Data e local com imagem de capa e status textual. |
+| `mapCard` | `label`, `href` (obrigatórios), `address?`, `latitude?`, `longitude?`, `image?`, `alt?`, `badge?` | Miniatura estática + link para abrir no mapa; coordenadas numéricas. |
 
 ### 5.4 Interação
 
@@ -663,7 +682,72 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-### 12.7 Ruim (não emitir)
+### 12.7 Bom — mídia, notícias e local (Chat, Code e Agentes)
+
+```ui
+{
+  "components": [
+    {
+      "type": "card",
+      "props": { "title": "Pesquisa sobre transporte", "subtitle": "Vídeo, notícias e local" },
+      "children": [
+        {
+          "type": "videoCard",
+          "props": {
+            "title": "Como funciona o metrô",
+            "thumbnail": "https://example.com/metro-thumb.jpg",
+            "alt": "Prévia do vídeo sobre o metrô",
+            "href": "https://example.com/videos/metro",
+            "channel": "Canal da cidade",
+            "duration": "04:12"
+          }
+        },
+        {
+          "type": "newsFeed",
+          "props": { "items": [
+            { "title": "Nova linha começa a operar", "href": "https://example.com/noticias/nova-linha", "source": "Jornal da cidade", "publishedAt": "Hoje", "thumbnail": "https://example.com/noticias/nova-linha.jpg", "alt": "Trem na estação" }
+          ] }
+        },
+        {
+          "type": "mapCard",
+          "props": {
+            "label": "Estação central",
+            "address": "Praça Principal",
+            "href": "https://example.com/mapa/estacao-central",
+            "image": "https://example.com/mapa/estacao-central.png",
+            "alt": "Mapa da estação central"
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+### 12.8 Bom — comando, testes e arquivos no layout Code
+
+```ui
+{
+  "components": [
+    {
+      "type": "card",
+      "props": { "title": "Verificação do turno" },
+      "children": [
+        { "type": "terminal", "props": { "command": "pnpm test", "output": "42 passed", "exitCode": 0, "duration": "12,4 s" } },
+        { "type": "testRun", "props": { "passed": 42, "failed": 0, "skipped": 1, "duration": "12,4 s" } },
+        { "type": "fileChanges", "props": { "title": "Arquivos alterados", "files": [
+          { "path": "src/lib/genui/index.ts", "status": "modified", "additions": 12, "deletions": 3 }
+        ] } },
+        { "type": "actions", "props": { "items": [
+          { "label": "Rodar o build", "prompt": "Rode pnpm build e corrija o que falhar.", "tone": "primary" }
+        ] } }
+      ]
+    }
+  ]
+}
+```
+
+### 12.9 Ruim (não emitir)
 
 ```json
 {

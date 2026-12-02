@@ -12,7 +12,8 @@
       "Unknown properties are ignored with a warning; prop names are exactly the ones in the contract.",
       "Legacy shapes are normalized: chart with `labels`+`values`, keyvalue as an object, list/steps items as strings.",
       "Plain text: Markdown is not rendered inside props; no HTML/JS/CSS.",
-      "URLs in image.src/link.href must be http(s); image.src also accepts data:image/png|jpeg|webp|gif."
+      "URLs in image.src/link.href must be http(s); image.src also accepts data:image/png|jpeg|webp|gif.",
+      "Media thumbnails use `imageSrc`; external destinations use `url` and open in the default browser."
     ]
   },
   "blocks": {
@@ -997,6 +998,819 @@
         "submitPrefix": {
           "type": "text",
           "maxChars": 300
+        }
+      }
+    },
+    {
+      "type": "videoCard",
+      "kind": "leaf",
+      "category": "content",
+      "summary": "Video card with a thumbnail and watch link.",
+      "doc": "`title`, `thumbnail`, `alt`, `href` required; `channel?`, `duration?`, `publishedAt?`, `badge?`, `aspect?`.",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "required": true,
+          "maxChars": 80
+        },
+        "thumbnail": {
+          "type": "imageSrc",
+          "required": true
+        },
+        "alt": {
+          "type": "text",
+          "required": true,
+          "maxChars": 160
+        },
+        "href": {
+          "type": "url",
+          "required": true
+        },
+        "channel": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "duration": {
+          "type": "text",
+          "maxChars": 20
+        },
+        "publishedAt": {
+          "type": "text",
+          "maxChars": 40
+        },
+        "badge": {
+          "type": "text",
+          "maxChars": 40
+        },
+        "aspect": {
+          "type": "enum",
+          "values": [
+            "auto",
+            "video",
+            "square",
+            "wide"
+          ],
+          "default": "video"
+        }
+      }
+    },
+    {
+      "type": "newsFeed",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "News feed with thumbnails and links.",
+      "doc": "`title?`, `items` (1–6 `{title, href, source?, publishedAt?, summary?, thumbnail?, alt?}`).",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "item": {
+              "type": "object",
+              "props": {
+                "title": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 160
+                },
+                "href": {
+                  "type": "url",
+                  "required": true
+                },
+                "source": {
+                  "type": "text",
+                  "maxChars": 80
+                },
+                "publishedAt": {
+                  "type": "text",
+                  "maxChars": 40
+                },
+                "summary": {
+                  "type": "text",
+                  "maxChars": 200
+                },
+                "thumbnail": {
+                  "type": "imageSrc"
+                },
+                "alt": {
+                  "type": "text",
+                  "maxChars": 160
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "linkPreview",
+      "kind": "leaf",
+      "category": "content",
+      "summary": "Link preview with a thumbnail.",
+      "doc": "`href`, `title` required; `description?`, `domain?`, `thumbnail?`, `alt?`, `kind?` (`article|video|product|profile`).",
+      "acceptsChildren": false,
+      "props": {
+        "href": {
+          "type": "url",
+          "required": true
+        },
+        "title": {
+          "type": "text",
+          "required": true,
+          "maxChars": 120
+        },
+        "description": {
+          "type": "text",
+          "maxChars": 200
+        },
+        "domain": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "thumbnail": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "kind": {
+          "type": "enum",
+          "values": [
+            "article",
+            "video",
+            "product",
+            "profile"
+          ],
+          "default": "article"
+        }
+      }
+    },
+    {
+      "type": "gallery",
+      "kind": "leaf",
+      "category": "content",
+      "summary": "Image grid with alt text and links.",
+      "doc": "`items` (1–8 `{src, alt, caption?, href?}`), `columns?` (1–4), `aspect?` (`square|video|wide`).",
+      "acceptsChildren": false,
+      "props": {
+        "columns": {
+          "type": "number",
+          "min": 1,
+          "max": 4,
+          "default": 2
+        },
+        "aspect": {
+          "type": "enum",
+          "values": [
+            "square",
+            "video",
+            "wide"
+          ],
+          "default": "square"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "item": {
+              "type": "object",
+              "props": {
+                "src": {
+                  "type": "imageSrc",
+                  "required": true
+                },
+                "alt": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 160
+                },
+                "caption": {
+                  "type": "text",
+                  "maxChars": 80
+                },
+                "href": {
+                  "type": "url"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "productCard",
+      "kind": "leaf",
+      "category": "content",
+      "summary": "Product card with image, price and rating.",
+      "doc": "`name`, `price`, `href` required; `image?`, `alt?`, `oldPrice?`, `merchant?`, `rating?` (0–5), `reviews?`, `badge?`.",
+      "acceptsChildren": false,
+      "props": {
+        "name": {
+          "type": "text",
+          "required": true,
+          "maxChars": 80
+        },
+        "price": {
+          "type": "text",
+          "required": true,
+          "maxChars": 40
+        },
+        "href": {
+          "type": "url",
+          "required": true
+        },
+        "image": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "oldPrice": {
+          "type": "text",
+          "maxChars": 40
+        },
+        "merchant": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "rating": {
+          "type": "number",
+          "min": 0,
+          "max": 5
+        },
+        "reviews": {
+          "type": "number",
+          "min": 0,
+          "max": 200000
+        },
+        "badge": {
+          "type": "text",
+          "maxChars": 40
+        }
+      }
+    },
+    {
+      "type": "entityCard",
+      "kind": "leaf",
+      "category": "content",
+      "summary": "Entity card with avatar and facts.",
+      "doc": "`name` required; `avatar?`, `alt?`, `subtitle?`, `description?`, `href?`, `facts?` (1–6 `{label, value}`).",
+      "acceptsChildren": false,
+      "props": {
+        "name": {
+          "type": "text",
+          "required": true,
+          "maxChars": 120
+        },
+        "avatar": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "subtitle": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "description": {
+          "type": "text",
+          "maxChars": 200
+        },
+        "href": {
+          "type": "url"
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "item": {
+              "type": "object",
+              "props": {
+                "label": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 80
+                },
+                "value": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 160
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "eventCard",
+      "kind": "leaf",
+      "category": "content",
+      "summary": "Event card with date, cover and status.",
+      "doc": "`title`, `start` required; `end?`, `location?`, `description?`, `image?`, `alt?`, `href?`, `status?` (`scheduled|ongoing|past|cancelled`).",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "required": true,
+          "maxChars": 120
+        },
+        "start": {
+          "type": "text",
+          "required": true,
+          "maxChars": 80
+        },
+        "end": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "location": {
+          "type": "text",
+          "maxChars": 120
+        },
+        "description": {
+          "type": "text",
+          "maxChars": 200
+        },
+        "image": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "href": {
+          "type": "url"
+        },
+        "status": {
+          "type": "enum",
+          "values": [
+            "scheduled",
+            "ongoing",
+            "past",
+            "cancelled"
+          ],
+          "default": "scheduled"
+        }
+      }
+    },
+    {
+      "type": "mapCard",
+      "kind": "leaf",
+      "category": "content",
+      "summary": "Location card with a map thumbnail.",
+      "doc": "`label`, `href` required; `address?`, `latitude?`, `longitude?`, `image?`, `alt?`, `badge?`.",
+      "acceptsChildren": false,
+      "props": {
+        "label": {
+          "type": "text",
+          "required": true,
+          "maxChars": 120
+        },
+        "address": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "latitude": {
+          "type": "number",
+          "min": -90,
+          "max": 90
+        },
+        "longitude": {
+          "type": "number",
+          "min": -180,
+          "max": 180
+        },
+        "image": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "href": {
+          "type": "url",
+          "required": true
+        },
+        "badge": {
+          "type": "text",
+          "maxChars": 40
+        }
+      }
+    },
+    {
+      "type": "comparison",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Side-by-side options with highlights.",
+      "doc": "`items` (2–4 `{name, price?, summary?, image?, alt?, highlights?, href?, recommended?, badge?}`), `title?`.",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 4,
+            "item": {
+              "type": "object",
+              "props": {
+                "name": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 80
+                },
+                "price": {
+                  "type": "text",
+                  "maxChars": 40
+                },
+                "summary": {
+                  "type": "text",
+                  "maxChars": 200
+                },
+                "image": {
+                  "type": "imageSrc"
+                },
+                "alt": {
+                  "type": "text",
+                  "maxChars": 160
+                },
+                "highlights": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 4,
+                    "item": {
+                      "type": "text",
+                      "maxChars": 80
+                    }
+                  }
+                },
+                "href": {
+                  "type": "url"
+                },
+                "recommended": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "badge": {
+                  "type": "text",
+                  "maxChars": 40
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "codeDiff",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Unified code diff with counts.",
+      "doc": "`file` required; `lines` (1–40 `{kind: context|add|remove, text, oldLine?, newLine?}`), `additions?`, `deletions?`, `href?`.",
+      "acceptsChildren": false,
+      "props": {
+        "file": {
+          "type": "text",
+          "required": true,
+          "maxChars": 160
+        },
+        "language": {
+          "type": "text",
+          "maxChars": 40
+        },
+        "additions": {
+          "type": "number",
+          "min": 0
+        },
+        "deletions": {
+          "type": "number",
+          "min": 0
+        },
+        "href": {
+          "type": "url"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 40,
+            "item": {
+              "type": "object",
+              "props": {
+                "kind": {
+                  "type": "enum",
+                  "values": [
+                    "context",
+                    "add",
+                    "remove"
+                  ]
+                },
+                "text": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 400
+                },
+                "oldLine": {
+                  "type": "number",
+                  "min": 0
+                },
+                "newLine": {
+                  "type": "number",
+                  "min": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "terminal",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Command with output and copy button; never runs it.",
+      "doc": "`command` required; `output?`, `exitCode?` (0–255), `duration?`, `cwd?`.",
+      "acceptsChildren": false,
+      "props": {
+        "command": {
+          "type": "text",
+          "required": true,
+          "maxChars": 400
+        },
+        "output": {
+          "type": "text",
+          "maxChars": 4000
+        },
+        "exitCode": {
+          "type": "number",
+          "min": 0,
+          "max": 255,
+          "default": 0
+        },
+        "duration": {
+          "type": "text",
+          "maxChars": 40
+        },
+        "cwd": {
+          "type": "text",
+          "maxChars": 200
+        }
+      }
+    },
+    {
+      "type": "fileChanges",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Changed files with status and counts.",
+      "doc": "`files` (1–30 `{path, status, additions?, deletions?}`), `title?`, `summary?`, `href?`.",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "summary": {
+          "type": "text",
+          "maxChars": 200
+        },
+        "href": {
+          "type": "url"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 30,
+            "item": {
+              "type": "object",
+              "props": {
+                "path": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 200
+                },
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "added",
+                    "modified",
+                    "deleted",
+                    "renamed",
+                    "untracked"
+                  ]
+                },
+                "additions": {
+                  "type": "number",
+                  "min": 0
+                },
+                "deletions": {
+                  "type": "number",
+                  "min": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "testRun",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Test summary with failures.",
+      "doc": "`passed`, `failed` required; `skipped?`, `duration?`, `command?`, `href?`, `failures?` (1–10 `{name, message?, file?}`).",
+      "acceptsChildren": false,
+      "props": {
+        "passed": {
+          "type": "number",
+          "required": true,
+          "min": 0
+        },
+        "failed": {
+          "type": "number",
+          "required": true,
+          "min": 0
+        },
+        "skipped": {
+          "type": "number",
+          "min": 0
+        },
+        "duration": {
+          "type": "text",
+          "maxChars": 40
+        },
+        "command": {
+          "type": "text",
+          "maxChars": 200
+        },
+        "href": {
+          "type": "url"
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "item": {
+              "type": "object",
+              "props": {
+                "name": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 160
+                },
+                "message": {
+                  "type": "text",
+                  "maxChars": 400
+                },
+                "file": {
+                  "type": "text",
+                  "maxChars": 200
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "agentCard",
+      "kind": "container",
+      "category": "layout",
+      "summary": "Agent card with status and child actions.",
+      "doc": "`name` required; `role?`, `description?`, `avatar?`, `alt?`, `model?`, `queue?`, `status?`, `href?`; accepts `children`.",
+      "acceptsChildren": true,
+      "props": {
+        "name": {
+          "type": "text",
+          "required": true,
+          "maxChars": 80
+        },
+        "role": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "description": {
+          "type": "text",
+          "maxChars": 200
+        },
+        "avatar": {
+          "type": "imageSrc"
+        },
+        "alt": {
+          "type": "text",
+          "maxChars": 160
+        },
+        "model": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "queue": {
+          "type": "number",
+          "min": 0
+        },
+        "status": {
+          "type": "enum",
+          "values": [
+            "idle",
+            "running",
+            "waiting",
+            "error",
+            "offline"
+          ],
+          "default": "idle"
+        },
+        "href": {
+          "type": "url"
+        }
+      }
+    },
+    {
+      "type": "activityFeed",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Activity feed with actors and status.",
+      "doc": "`items` (1–12 `{actor, action, avatar?, alt?, target?, time?, href?, status?}`), `title?`.",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 80
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "item": {
+              "type": "object",
+              "props": {
+                "actor": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 80
+                },
+                "action": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 120
+                },
+                "avatar": {
+                  "type": "imageSrc"
+                },
+                "alt": {
+                  "type": "text",
+                  "maxChars": 160
+                },
+                "target": {
+                  "type": "text",
+                  "maxChars": 160
+                },
+                "time": {
+                  "type": "text",
+                  "maxChars": 40
+                },
+                "href": {
+                  "type": "url"
+                },
+                "status": {
+                  "type": "enum",
+                  "values": [
+                    "done",
+                    "active",
+                    "pending",
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
         }
       }
     }

@@ -23,7 +23,7 @@ use crate::tools::skills::Skill;
 /// Part of the persisted `prompt_snapshots` identity (`snapshot_key`, F2a):
 /// bump it whenever the prompt text/sections change so a session never reuses a
 /// snapshot built by an older prompt.
-pub const PROMPT_VERSION: u32 = 5;
+pub const PROMPT_VERSION: u32 = 6;
 
 /// Session date (`YYYY-MM-DD`) frozen from the conversation creation time.
 ///

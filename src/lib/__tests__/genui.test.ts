@@ -110,10 +110,25 @@ describe('parseGenUI', () => {
       'keyvalue',
       'actions',
       'choices',
+      'videoCard',
+      'newsFeed',
+      'linkPreview',
+      'gallery',
+      'productCard',
+      'entityCard',
+      'eventCard',
+      'mapCard',
+      'comparison',
+      'codeDiff',
+      'terminal',
+      'fileChanges',
+      'testRun',
+      'agentCard',
+      'activityFeed',
     ]) {
       expect(GENUI_TYPES).toContain(type);
     }
-    expect(GENUI_TYPES).toHaveLength(26);
+    expect(GENUI_TYPES).toHaveLength(41);
   });
 
   it('keeps the limits aligned with the shared contract', () => {

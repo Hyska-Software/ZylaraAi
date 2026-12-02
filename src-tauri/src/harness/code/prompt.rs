@@ -28,7 +28,7 @@ use super::goal::{GOAL_BLOCKED_STREAK, GOAL_MAX_OBJECTIVE_CHARS};
 
 /// Version of the Code prompt layout (part of the `prompt_snapshots` identity).
 /// Bump whenever the stable prompt text changes.
-pub const PROMPT_VERSION: u32 = 15;
+pub const PROMPT_VERSION: u32 = 16;
 
 /// Orientação de uma ferramenta habilitada no turno (gerada pelo registry).
 #[derive(Debug, Clone, Copy)]
@@ -739,8 +739,12 @@ fn generative_ui_section(locale: &str) -> String {
          - Next steps after the work: `actions` with 1–4 real prompts (they only fill the composer \
            for review); do not use `actions` when there is no real next step.\n\
          - The turn already ends with the \"files changed\" summary card and the Changes panel owns \
-           diffs and file lists: never repeat that data in a `ui` block and never paste diffs in the \
-           response.\n\
+           the complete diff/file list: do not duplicate that full list in a `ui` block. Use \
+           `codeDiff`/`fileChanges` only for a small, deliberately selected excerpt and never paste \
+           long diffs in prose.\n\
+         - Prefer `terminal`, `testRun`, `codeDiff` and `fileChanges` for verification evidence; \
+           `videoCard`, `newsFeed`, `linkPreview` and `mapCard` for linked media; `agentCard` and \
+           `activityFeed` in Agents threads/channels.\n\
          - Decisions that block the work belong to `ask_user` (it pauses the turn), not to \
            `choices`/`actions`; use `choices` only for optional configuration the user can review in \
            the composer.\n\
@@ -1340,9 +1344,9 @@ mod tests {
         assert!(prompt.contains("…[truncated]"));
         // O prompt estável não carrega a árvore (volátil) e não explode.
         assert!(!prompt.contains("yyyy"));
-        // Instruções truncadas + seções fixas + estilo de trabalho + contrato de
-        // UI generativa (~0,5k tokens a mais que o teto antigo de 24k chars).
-        assert!(prompt.chars().count() < MAX_AGENTS_MD_CHARS + 26_000);
+        // Truncated instructions + fixed sections + working style + the 41-type
+        // generative UI contract (15 media/code/agent types were added).
+        assert!(prompt.chars().count() < MAX_AGENTS_MD_CHARS + 30_000);
         // A árvore truncada vai para o contexto volátil do turno.
         let runtime = build_runtime_context(&context, true);
         assert!(runtime.contains("…[truncated]"));

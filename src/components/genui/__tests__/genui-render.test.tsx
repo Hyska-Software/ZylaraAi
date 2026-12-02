@@ -856,7 +856,7 @@ describe('mapa de ícones do contrato', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* todos os 26 tipos têm caminho de render                             */
+/* todos os 41 tipos têm caminho de render                             */
 /* ------------------------------------------------------------------ */
 
 interface TypeFixture {
@@ -1106,7 +1106,218 @@ const TYPE_FIXTURES: Record<string, TypeFixture> = {
       expect(screen.getByText('Item pendente')).toBeTruthy();
     },
   },
+  videoCard: {
+    component: {
+      type: 'videoCard',
+      props: { title: 'Vídeo de teste', thumbnail: 'https://example.com/v.jpg', alt: 'Miniatura do vídeo', href: 'https://example.com/v' },
+    },
+    assert: () => {
+      expect(screen.getByText('Vídeo de teste')).toBeTruthy();
+      expect(screen.getByRole('img', { name: 'Miniatura do vídeo' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Assistir Vídeo de teste' })).toBeTruthy();
+    },
+  },
+  newsFeed: {
+    component: {
+      type: 'newsFeed',
+      props: {
+        title: 'Notícias',
+        items: [{ title: 'Manhã', href: 'https://example.com/a', source: 'Fonte', thumbnail: 'https://example.com/a.jpg', alt: 'Foto da manhã' }],
+      },
+    },
+    assert: () => {
+      expect(screen.getByText('Notícias')).toBeTruthy();
+      expect(screen.getByText('Manhã')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Abrir Manhã no navegador padrão' })).toBeTruthy();
+    },
+  },
+  linkPreview: {
+    component: {
+      type: 'linkPreview',
+      props: { href: 'https://example.com/artigo', title: 'Artigo', description: 'Resumo do artigo', thumbnail: 'https://example.com/og.png', alt: 'Imagem do artigo' },
+    },
+    assert: () => {
+      expect(screen.getByText('Artigo')).toBeTruthy();
+      expect(screen.getByText('Resumo do artigo')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Abrir Artigo no navegador padrão' })).toBeTruthy();
+    },
+  },
+  gallery: {
+    component: {
+      type: 'gallery',
+      props: {
+        columns: 2,
+        items: [{ src: 'https://example.com/1.png', alt: 'Foto um', caption: 'Legenda um' }],
+      },
+    },
+    assert: () => {
+      expect(screen.getByRole('group', { name: 'Galeria de imagens' })).toBeTruthy();
+      expect(screen.getByRole('img', { name: 'Foto um' })).toBeTruthy();
+      expect(screen.getByText('Legenda um')).toBeTruthy();
+    },
+  },
+  productCard: {
+    component: {
+      type: 'productCard',
+      props: { name: 'Produto', price: 'R$ 10', href: 'https://example.com/p', rating: 4, reviews: 3 },
+    },
+    assert: () => {
+      expect(screen.getByText('Produto')).toBeTruthy();
+      expect(screen.getByText('R$ 10')).toBeTruthy();
+      expect(screen.getByRole('img', { name: 'Nota 4 de 5' })).toBeTruthy();
+    },
+  },
+  entityCard: {
+    component: {
+      type: 'entityCard',
+      props: { name: 'Pessoa', href: 'https://example.com/pessoa', facts: [{ label: 'Área', value: 'TI' }] },
+    },
+    assert: () => {
+      expect(screen.getByText('Pessoa')).toBeTruthy();
+      expect(screen.getByText('Área')).toBeTruthy();
+      expect(screen.getByText('TI')).toBeTruthy();
+    },
+  },
+  eventCard: {
+    component: {
+      type: 'eventCard',
+      props: { title: 'Evento', start: 'Amanhã', status: 'scheduled', href: 'https://example.com/e' },
+    },
+    assert: () => {
+      expect(screen.getByText('Evento')).toBeTruthy();
+      expect(screen.getByText('Agendado')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Abrir Evento no navegador padrão' })).toBeTruthy();
+    },
+  },
+  mapCard: {
+    component: {
+      type: 'mapCard',
+      props: { label: 'Local', address: 'Rua A', href: 'https://example.com/mapa', badge: 'Matriz' },
+    },
+    assert: () => {
+      expect(screen.getByText('Local')).toBeTruthy();
+      expect(screen.getByText('Rua A')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Abrir Local no navegador padrão' })).toBeTruthy();
+    },
+  },
+  comparison: {
+    component: {
+      type: 'comparison',
+      props: {
+        title: 'Planos',
+        items: [
+          { name: 'Básico', price: 'R$ 1', recommended: true },
+          { name: 'Pro', price: 'R$ 2' },
+        ],
+      },
+    },
+    assert: () => {
+      expect(screen.getByText('Planos')).toBeTruthy();
+      expect(screen.getByText('Básico')).toBeTruthy();
+      expect(screen.getByText('Recomendado')).toBeTruthy();
+    },
+  },
+  codeDiff: {
+    component: {
+      type: 'codeDiff',
+      props: { file: 'a.ts', additions: 1, lines: [{ kind: 'add', text: 'linha nova' }] },
+    },
+    assert: () => {
+      expect(screen.getByText('a.ts')).toBeTruthy();
+      expect(screen.getByText('linha nova')).toBeTruthy();
+      expect(screen.getByText('+1')).toBeTruthy();
+    },
+  },
+  terminal: {
+    component: {
+      type: 'terminal',
+      props: { command: 'npm test', output: 'ok', exitCode: 0 },
+    },
+    assert: () => {
+      expect(screen.getByText('npm test')).toBeTruthy();
+      expect(screen.getByText('ok')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Copiar comando' })).toBeTruthy();
+    },
+  },
+  fileChanges: {
+    component: {
+      type: 'fileChanges',
+      props: { title: 'Alterações', files: [{ path: 'src/a.ts', status: 'modified', additions: 2 }] },
+    },
+    assert: () => {
+      expect(screen.getByText('Alterações')).toBeTruthy();
+      expect(screen.getByText('src/a.ts')).toBeTruthy();
+      expect(screen.getByText('Modificado')).toBeTruthy();
+    },
+  },
+  testRun: {
+    component: {
+      type: 'testRun',
+      props: { passed: 3, failed: 1, skipped: 0, failures: [{ name: 'teste falho' }] },
+    },
+    assert: () => {
+      expect(screen.getByText('3 aprovados')).toBeTruthy();
+      expect(screen.getByText('1 falharam')).toBeTruthy();
+      expect(screen.getByText('teste falho')).toBeTruthy();
+    },
+  },
+  agentCard: {
+    component: {
+      type: 'agentCard',
+      props: { name: 'Agente', role: 'Dev', status: 'running' },
+      children: [{ type: 'actions', props: { items: [{ label: 'Ver detalhes', prompt: 'Mostre os detalhes do agente.' }] } }],
+    },
+    assert: () => {
+      expect(screen.getByRole('region', { name: 'Agente' })).toBeTruthy();
+      expect(screen.getByText('Executando')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Ver detalhes' })).toBeTruthy();
+    },
+  },
+  activityFeed: {
+    component: {
+      type: 'activityFeed',
+      props: { title: 'Atividade', items: [{ actor: 'Ana', action: 'abriu', target: 'PR 1', status: 'done', time: '10:00' }] },
+    },
+    assert: () => {
+      expect(screen.getByText('Atividade')).toBeTruthy();
+      expect(screen.getByText('Ana', { exact: false })).toBeTruthy();
+      expect(screen.getByText('Concluído')).toBeTruthy();
+    },
+  },
 };
+
+describe('novos cartões de mídia e trabalho', () => {
+  it('abre links dinâmicos no navegador padrão', () => {
+    renderBlock([
+      {
+        type: 'newsFeed',
+        props: { items: [{ title: 'Notícia externa', href: 'https://example.com/noticia' }] },
+      },
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Notícia externa no navegador padrão' }));
+    expect(openExternal).toHaveBeenCalledWith('https://example.com/noticia');
+  });
+
+  it('copia o comando do terminal sem executá-lo', async () => {
+    const source = JSON.stringify({
+      version: 2,
+      components: [{ type: 'terminal', props: { command: 'npm test', output: 'ok' } }],
+    });
+    render(<GenUIBlock source={source} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar comando' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('npm test'));
+  });
+
+  it('desativa links com protocolo inseguro', () => {
+    const source = JSON.stringify({
+      version: 2,
+      components: [{ type: 'linkPreview', props: { title: 'Link', href: 'javascript:alert(1)' } }],
+    });
+    render(<GenUIBlock source={source} />);
+    // O validador rejeita o bloco; nada navegável é renderizado.
+    expect(screen.queryByRole('button', { name: /Link/ })).toBeNull();
+  });
+});
 
 describe('dispatch de tipos do contrato', () => {
   it('todo tipo de GENUI_TYPES tem fixture e teste de render', () => {

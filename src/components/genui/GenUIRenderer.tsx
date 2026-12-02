@@ -26,6 +26,25 @@ import { GenUIChoices } from './GenUIChoices';
 import { GenUIReveal } from './GenUIReveal';
 import { pluginGenuiComponent } from '@/lib/genui/extension';
 import { PluginGenuiView } from '@/components/plugins/ui/PluginGenuiView';
+import {
+  GenUIEntityCard,
+  GenUIEventCard,
+  GenUIGallery,
+  GenUILinkPreview,
+  GenUIMapCard,
+  GenUINewsFeed,
+  GenUIProductCard,
+  GenUIVideoCard,
+} from './components/GenUIWebCards';
+import {
+  GenUIActivityFeed,
+  GenUIComparison,
+  GenUICodeDiff,
+  GenUIFileChanges,
+  GenUITerminal,
+  GenUITestRun,
+} from './components/GenUIWorkCards';
+import { GenUIAgentCard } from './components/GenUIAgentCard';
 
 interface RenderNodeProps {
   node: GenUIComponent;
@@ -115,6 +134,36 @@ function GenUINode({ node, depth }: RenderNodeProps) {
       return <GenUIKeyValue props={props} />;
     case 'actions':
       return <GenUIActions props={props} />;
+    case 'videoCard':
+      return <GenUIVideoCard props={props} />;
+    case 'newsFeed':
+      return <GenUINewsFeed props={props} />;
+    case 'linkPreview':
+      return <GenUILinkPreview props={props} />;
+    case 'gallery':
+      return <GenUIGallery props={props} />;
+    case 'productCard':
+      return <GenUIProductCard props={props} />;
+    case 'entityCard':
+      return <GenUIEntityCard props={props} />;
+    case 'eventCard':
+      return <GenUIEventCard props={props} />;
+    case 'mapCard':
+      return <GenUIMapCard props={props} />;
+    case 'comparison':
+      return <GenUIComparison props={props} />;
+    case 'codeDiff':
+      return <GenUICodeDiff props={props} />;
+    case 'terminal':
+      return <GenUITerminal props={props} />;
+    case 'fileChanges':
+      return <GenUIFileChanges props={props} />;
+    case 'testRun':
+      return <GenUITestRun props={props} />;
+    case 'agentCard':
+      return <GenUIAgentCard props={props}>{children}</GenUIAgentCard>;
+    case 'activityFeed':
+      return <GenUIActivityFeed props={props} />;
     default:
       // O parser já rejeita tipos fora da whitelist; este ramo é só uma rede de
       // segurança para specs construídos fora do parseGenUI.

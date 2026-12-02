@@ -77,5 +77,84 @@
     "title": "Mermaid diagram",
     "renderError": "Could not render the diagram: {{error}}",
     "rendering": "Rendering diagram…"
+  },
+  "media": {
+    "play": "Play video",
+    "rating": "Rating {{value}} out of 5",
+    "unavailable": "Image unavailable",
+    "watch": "Watch",
+    "watchAria": "Watch {{title}}",
+    "openAria": "Open {{label}} in the default browser",
+    "openLink": "Open link",
+    "altFallback": "Media image",
+    "reviews": "{{count}} reviews",
+    "viewProduct": "View product",
+    "openProfile": "Open profile",
+    "viewEvent": "View event"
+  },
+  "gallery": {
+    "aria": "Image gallery"
+  },
+  "newsFeed": {
+    "aria": "News feed"
+  },
+  "map": {
+    "open": "Open in maps"
+  },
+  "eventStatus": {
+    "scheduled": "Scheduled",
+    "ongoing": "Ongoing",
+    "past": "Past",
+    "cancelled": "Cancelled"
+  },
+  "comparison": {
+    "aria": "Comparison",
+    "recommended": "Recommended",
+    "open": "View {{name}}"
+  },
+  "codeDiff": {
+    "open": "Open source"
+  },
+  "terminal": {
+    "copy": "Copy command",
+    "copied": "Command copied",
+    "copyError": "Could not copy the command.",
+    "exitCode": "Exit code {{code}}"
+  },
+  "fileChanges": {
+    "aria": "Changed files",
+    "open": "Open changes"
+  },
+  "testRun": {
+    "passed": "{{count}} passed",
+    "failed": "{{count}} failed",
+    "skipped": "{{count}} skipped",
+    "open": "Open results"
+  },
+  "activityFeed": {
+    "aria": "Recent activity"
+  },
+  "genuiStatus": {
+    "added": "Added",
+    "modified": "Modified",
+    "deleted": "Deleted",
+    "renamed": "Renamed",
+    "untracked": "Untracked",
+    "done": "Done",
+    "active": "Active",
+    "pending": "Pending",
+    "error": "Error"
+  },
+  "agentStatus": {
+    "idle": "Idle",
+    "running": "Running",
+    "waiting": "Waiting",
+    "error": "Error",
+    "offline": "Offline"
+  },
+  "agentCard": {
+    "model": "Model {{model}}",
+    "queue": "{{count}} queued",
+    "open": "Open agent"
   }
 }

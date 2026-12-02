@@ -77,5 +77,84 @@
     "title": "Diagrama Mermaid",
     "renderError": "No se pudo renderizar el diagrama: {{error}}",
     "rendering": "Renderizando diagrama…"
+  },
+  "media": {
+    "play": "Reproducir vídeo",
+    "rating": "Calificación {{value}} de 5",
+    "unavailable": "Imagen no disponible",
+    "watch": "Ver",
+    "watchAria": "Ver {{title}}",
+    "openAria": "Abrir {{label}} en el navegador predeterminado",
+    "openLink": "Abrir enlace",
+    "altFallback": "Imagen multimedia",
+    "reviews": "{{count}} reseñas",
+    "viewProduct": "Ver producto",
+    "openProfile": "Abrir perfil",
+    "viewEvent": "Ver evento"
+  },
+  "gallery": {
+    "aria": "Galería de imágenes"
+  },
+  "newsFeed": {
+    "aria": "Noticias"
+  },
+  "map": {
+    "open": "Abrir en el mapa"
+  },
+  "eventStatus": {
+    "scheduled": "Programado",
+    "ongoing": "En curso",
+    "past": "Finalizado",
+    "cancelled": "Cancelado"
+  },
+  "comparison": {
+    "aria": "Comparación",
+    "recommended": "Recomendado",
+    "open": "Ver {{name}}"
+  },
+  "codeDiff": {
+    "open": "Abrir código"
+  },
+  "terminal": {
+    "copy": "Copiar comando",
+    "copied": "Comando copiado",
+    "copyError": "No se pudo copiar el comando.",
+    "exitCode": "Código de salida {{code}}"
+  },
+  "fileChanges": {
+    "aria": "Archivos modificados",
+    "open": "Ver cambios"
+  },
+  "testRun": {
+    "passed": "{{count}} superados",
+    "failed": "{{count}} fallidos",
+    "skipped": "{{count}} omitidos",
+    "open": "Ver resultados"
+  },
+  "activityFeed": {
+    "aria": "Actividad reciente"
+  },
+  "genuiStatus": {
+    "added": "Añadido",
+    "modified": "Modificado",
+    "deleted": "Eliminado",
+    "renamed": "Renombrado",
+    "untracked": "Sin seguimiento",
+    "done": "Completado",
+    "active": "Activo",
+    "pending": "Pendiente",
+    "error": "Error"
+  },
+  "agentStatus": {
+    "idle": "Inactivo",
+    "running": "Ejecutando",
+    "waiting": "Esperando",
+    "error": "Error",
+    "offline": "Sin conexión"
+  },
+  "agentCard": {
+    "model": "Modelo {{model}}",
+    "queue": "{{count}} en cola",
+    "open": "Abrir agente"
   }
 }

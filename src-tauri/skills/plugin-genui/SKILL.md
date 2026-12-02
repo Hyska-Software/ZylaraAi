@@ -41,6 +41,21 @@ GenUI component, or when a plugin renders a `presentation` of kind `genui`.
 | `link` | leaf | content | External link that opens in the default browser. | `href`: url; `label`: text ≤120 |
 | `actions` | leaf | interaction | Row of suggested actions that fill the composer or copy text. | `items`: array; `align`: enum (start/end) |
 | `choices` | leaf | interaction | Interactive options group (radio, checkbox or segmented) with a count and a submit that sends the selection to the composer. | `label`: text ≤80; `mode`: enum (single/multiple); `layout`: enum (list/segmented); `options`: array; `default`: array; `countLabel`: text ≤60; `submitLabel`: text ≤40; `submitPrefix`: text ≤300 |
+| `videoCard` | leaf | content | Video card with a thumbnail and watch link. | `title`: text ≤80; `thumbnail`: imageSrc; `alt`: text ≤160; `href`: url; `channel`: text ≤80; `duration`: text ≤20; `publishedAt`: text ≤40; `badge`: text ≤40; `aspect`: enum (auto/video/square/wide) |
+| `newsFeed` | leaf | data | News feed with thumbnails and links. | `title`: text ≤80; `items`: array |
+| `linkPreview` | leaf | content | Link preview with a thumbnail. | `href`: url; `title`: text ≤120; `description`: text ≤200; `domain`: text ≤80; `thumbnail`: imageSrc; `alt`: text ≤160; `kind`: enum (article/video/product/profile) |
+| `gallery` | leaf | content | Image grid with alt text and links. | `columns`: number; `aspect`: enum (square/video/wide); `items`: array |
+| `productCard` | leaf | content | Product card with image, price and rating. | `name`: text ≤80; `price`: text ≤40; `href`: url; `image`: imageSrc; `alt`: text ≤160; `oldPrice`: text ≤40; `merchant`: text ≤80; `rating`: number; `reviews`: number; `badge`: text ≤40 |
+| `entityCard` | leaf | content | Entity card with avatar and facts. | `name`: text ≤120; `avatar`: imageSrc; `alt`: text ≤160; `subtitle`: text ≤80; `description`: text ≤200; `href`: url; `facts`: array |
+| `eventCard` | leaf | content | Event card with date, cover and status. | `title`: text ≤120; `start`: text ≤80; `end`: text ≤80; `location`: text ≤120; `description`: text ≤200; `image`: imageSrc; `alt`: text ≤160; `href`: url; `status`: enum (scheduled/ongoing/past/cancelled) |
+| `mapCard` | leaf | content | Location card with a map thumbnail. | `label`: text ≤120; `address`: text ≤160; `latitude`: number; `longitude`: number; `image`: imageSrc; `alt`: text ≤160; `href`: url; `badge`: text ≤40 |
+| `comparison` | leaf | data | Side-by-side options with highlights. | `title`: text ≤80; `items`: array |
+| `codeDiff` | leaf | data | Unified code diff with counts. | `file`: text ≤160; `language`: text ≤40; `additions`: number; `deletions`: number; `href`: url; `lines`: array |
+| `terminal` | leaf | data | Command with output and copy button; never runs it. | `command`: text ≤400; `output`: text ≤4000; `exitCode`: number; `duration`: text ≤40; `cwd`: text ≤200 |
+| `fileChanges` | leaf | data | Changed files with status and counts. | `title`: text ≤80; `summary`: text ≤200; `href`: url; `files`: array |
+| `testRun` | leaf | data | Test summary with failures. | `passed`: number; `failed`: number; `skipped`: number; `duration`: text ≤40; `command`: text ≤200; `href`: url; `failures`: array |
+| `agentCard` | container | layout | Agent card with status and child actions. | `name`: text ≤80; `role`: text ≤80; `description`: text ≤200; `avatar`: imageSrc; `alt`: text ≤160; `model`: text ≤80; `queue`: number; `status`: enum (idle/running/waiting/error/offline); `href`: url |
+| `activityFeed` | leaf | data | Activity feed with actors and status. | `title`: text ≤80; `items`: array |
 
 ### GenUI rules
 

@@ -3657,6 +3657,470 @@
       "errors": [
         "ui.invalid-url"
       ]
+    },
+    {
+      "name": "videoCard com miniatura e link externo",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"videoCard\",\"props\":{\"title\":\"Demonstração do produto\",\"thumbnail\":\"https://example.com/thumb.jpg\",\"alt\":\"Prévia do vídeo\",\"href\":\"https://example.com/watch\",\"channel\":\"Canal Oficial\",\"duration\":\"03:24\",\"aspect\":\"video\"}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "videoCard",
+            "props": {
+              "title": "Demonstração do produto",
+              "thumbnail": "https://example.com/thumb.jpg",
+              "alt": "Prévia do vídeo",
+              "href": "https://example.com/watch",
+              "channel": "Canal Oficial",
+              "duration": "03:24",
+              "aspect": "video"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "newsFeed com notícias e miniaturas",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"newsFeed\",\"props\":{\"title\":\"Notícias recentes\",\"items\":[{\"title\":\"Lançamento da versão\",\"href\":\"https://example.com/noticia-1\",\"source\":\"Portal\",\"publishedAt\":\"Hoje\",\"thumbnail\":\"https://example.com/a.jpg\",\"alt\":\"Foto da notícia\",\"summary\":\"Resumo da notícia\"},{\"title\":\"Próximos passos\",\"href\":\"https://example.com/noticia-2\",\"source\":\"Portal\",\"publishedAt\":\"Ontem\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "newsFeed",
+            "props": {
+              "title": "Notícias recentes",
+              "items": [
+                {
+                  "title": "Lançamento da versão",
+                  "href": "https://example.com/noticia-1",
+                  "source": "Portal",
+                  "publishedAt": "Hoje",
+                  "summary": "Resumo da notícia",
+                  "thumbnail": "https://example.com/a.jpg",
+                  "alt": "Foto da notícia"
+                },
+                {
+                  "title": "Próximos passos",
+                  "href": "https://example.com/noticia-2",
+                  "source": "Portal",
+                  "publishedAt": "Ontem"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "linkPreview com domínio e descrição",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"linkPreview\",\"props\":{\"href\":\"https://example.com/artigo\",\"title\":\"Artigo sobre arquitetura\",\"description\":\"Um resumo do artigo\",\"domain\":\"example.com\",\"thumbnail\":\"https://example.com/og.png\",\"alt\":\"Imagem do artigo\",\"kind\":\"article\"}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "linkPreview",
+            "props": {
+              "href": "https://example.com/artigo",
+              "title": "Artigo sobre arquitetura",
+              "description": "Um resumo do artigo",
+              "domain": "example.com",
+              "thumbnail": "https://example.com/og.png",
+              "alt": "Imagem do artigo",
+              "kind": "article"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "gallery com imagens e links",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"gallery\",\"props\":{\"columns\":2,\"aspect\":\"square\",\"items\":[{\"src\":\"https://example.com/1.png\",\"alt\":\"Primeira imagem\",\"caption\":\"Figura um\",\"href\":\"https://example.com/fig1\"},{\"src\":\"https://example.com/2.png\",\"alt\":\"Segunda imagem\",\"caption\":\"Figura dois\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "gallery",
+            "props": {
+              "columns": 2,
+              "aspect": "square",
+              "items": [
+                {
+                  "src": "https://example.com/1.png",
+                  "alt": "Primeira imagem",
+                  "caption": "Figura um",
+                  "href": "https://example.com/fig1"
+                },
+                {
+                  "src": "https://example.com/2.png",
+                  "alt": "Segunda imagem",
+                  "caption": "Figura dois"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "gallery com imagem em data URI",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"gallery\",\"props\":{\"columns\":1,\"items\":[{\"src\":\"data:image/png;base64,AAAA\",\"alt\":\"Imagem embutida\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "gallery",
+            "props": {
+              "columns": 1,
+              "items": [
+                {
+                  "src": "data:image/png;base64,AAAA",
+                  "alt": "Imagem embutida"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "productCard com preço e avaliação",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"productCard\",\"props\":{\"name\":\"Teclado mecânico\",\"price\":\"R$ 349\",\"href\":\"https://example.com/produto\",\"image\":\"https://example.com/produto.png\",\"alt\":\"Foto do produto\",\"oldPrice\":\"R$ 399\",\"merchant\":\"Loja\",\"rating\":4.5,\"reviews\":128,\"badge\":\"Oferta\"}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "productCard",
+            "props": {
+              "name": "Teclado mecânico",
+              "price": "R$ 349",
+              "href": "https://example.com/produto",
+              "image": "https://example.com/produto.png",
+              "alt": "Foto do produto",
+              "oldPrice": "R$ 399",
+              "merchant": "Loja",
+              "rating": 4.5,
+              "reviews": 128,
+              "badge": "Oferta"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "entityCard com fatos",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"entityCard\",\"props\":{\"name\":\"Ada Lovelace\",\"avatar\":\"https://example.com/ada.png\",\"alt\":\"Retrato de Ada\",\"subtitle\":\"Matemática\",\"description\":\"Pioneira da computação\",\"href\":\"https://example.com/ada\",\"facts\":[{\"label\":\"Nascimento\",\"value\":\"1815\"},{\"label\":\"Área\",\"value\":\"Matemática\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "entityCard",
+            "props": {
+              "name": "Ada Lovelace",
+              "avatar": "https://example.com/ada.png",
+              "alt": "Retrato de Ada",
+              "subtitle": "Matemática",
+              "description": "Pioneira da computação",
+              "href": "https://example.com/ada",
+              "facts": [
+                {
+                  "label": "Nascimento",
+                  "value": "1815"
+                },
+                {
+                  "label": "Área",
+                  "value": "Matemática"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "eventCard com data e local",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"eventCard\",\"props\":{\"title\":\"Conferência de tecnologia\",\"start\":\"2026-12-10 09:00\",\"end\":\"2026-12-11 18:00\",\"location\":\"São Paulo\",\"image\":\"https://example.com/evento.jpg\",\"alt\":\"Cartaz do evento\",\"href\":\"https://example.com/evento\",\"status\":\"scheduled\",\"description\":\"Três trilhas de conteúdo\"}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "eventCard",
+            "props": {
+              "title": "Conferência de tecnologia",
+              "start": "2026-12-10 09:00",
+              "end": "2026-12-11 18:00",
+              "location": "São Paulo",
+              "description": "Três trilhas de conteúdo",
+              "image": "https://example.com/evento.jpg",
+              "alt": "Cartaz do evento",
+              "href": "https://example.com/evento",
+              "status": "scheduled"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "mapCard com coordenadas",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"mapCard\",\"props\":{\"label\":\"Sede da empresa\",\"address\":\"Rua Principal, 100\",\"latitude\":-23.55,\"longitude\":-46.63,\"image\":\"https://example.com/mapa.png\",\"alt\":\"Mapa da região\",\"href\":\"https://example.com/mapa\",\"badge\":\"Matriz\"}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "mapCard",
+            "props": {
+              "label": "Sede da empresa",
+              "address": "Rua Principal, 100",
+              "latitude": -23.55,
+              "longitude": -46.63,
+              "image": "https://example.com/mapa.png",
+              "alt": "Mapa da região",
+              "href": "https://example.com/mapa",
+              "badge": "Matriz"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "comparison com opção recomendada",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"comparison\",\"props\":{\"title\":\"Planos\",\"items\":[{\"name\":\"Plano básico\",\"price\":\"R$ 29\",\"summary\":\"Para começar\",\"image\":\"https://example.com/basico.png\",\"alt\":\"Plano básico\",\"highlights\":[\"5 projetos\",\"Suporte por e-mail\"],\"href\":\"https://example.com/basico\"},{\"name\":\"Plano pro\",\"price\":\"R$ 79\",\"summary\":\"Para times\",\"recommended\":true,\"highlights\":[\"Projetos ilimitados\",\"Suporte prioritário\"],\"badge\":\"Mais escolhido\",\"href\":\"https://example.com/pro\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "comparison",
+            "props": {
+              "title": "Planos",
+              "items": [
+                {
+                  "name": "Plano básico",
+                  "price": "R$ 29",
+                  "summary": "Para começar",
+                  "image": "https://example.com/basico.png",
+                  "alt": "Plano básico",
+                  "highlights": [
+                    "5 projetos",
+                    "Suporte por e-mail"
+                  ],
+                  "href": "https://example.com/basico"
+                },
+                {
+                  "name": "Plano pro",
+                  "price": "R$ 79",
+                  "summary": "Para times",
+                  "highlights": [
+                    "Projetos ilimitados",
+                    "Suporte prioritário"
+                  ],
+                  "href": "https://example.com/pro",
+                  "recommended": true,
+                  "badge": "Mais escolhido"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "codeDiff com linhas adicionadas e removidas",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"codeDiff\",\"props\":{\"file\":\"src/lib/genui/index.ts\",\"language\":\"typescript\",\"additions\":2,\"deletions\":1,\"href\":\"https://example.com/pull/12\",\"lines\":[{\"kind\":\"context\",\"text\":\"export const answer = 41;\",\"oldLine\":1,\"newLine\":1},{\"kind\":\"remove\",\"text\":\"export const answer = 41;\",\"oldLine\":2},{\"kind\":\"add\",\"text\":\"export const answer = 42;\",\"newLine\":2}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "codeDiff",
+            "props": {
+              "file": "src/lib/genui/index.ts",
+              "language": "typescript",
+              "additions": 2,
+              "deletions": 1,
+              "href": "https://example.com/pull/12",
+              "lines": [
+                {
+                  "kind": "context",
+                  "text": "export const answer = 41;",
+                  "oldLine": 1,
+                  "newLine": 1
+                },
+                {
+                  "kind": "remove",
+                  "text": "export const answer = 41;",
+                  "oldLine": 2
+                },
+                {
+                  "kind": "add",
+                  "text": "export const answer = 42;",
+                  "newLine": 2
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "terminal com comando e saída",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"terminal\",\"props\":{\"command\":\"npm test\",\"output\":\"Tests: 42 passed\",\"exitCode\":0,\"duration\":\"3.2s\",\"cwd\":\"apps/web\"}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "terminal",
+            "props": {
+              "command": "npm test",
+              "output": "Tests: 42 passed",
+              "exitCode": 0,
+              "duration": "3.2s",
+              "cwd": "apps/web"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fileChanges com status dos arquivos",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"fileChanges\",\"props\":{\"title\":\"Alterações\",\"summary\":\"3 arquivos\",\"href\":\"https://example.com/commit\",\"files\":[{\"path\":\"src/a.ts\",\"status\":\"modified\",\"additions\":4,\"deletions\":2},{\"path\":\"src/b.ts\",\"status\":\"added\",\"additions\":10},{\"path\":\"src/c.ts\",\"status\":\"deleted\",\"deletions\":8}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "fileChanges",
+            "props": {
+              "title": "Alterações",
+              "summary": "3 arquivos",
+              "href": "https://example.com/commit",
+              "files": [
+                {
+                  "path": "src/a.ts",
+                  "status": "modified",
+                  "additions": 4,
+                  "deletions": 2
+                },
+                {
+                  "path": "src/b.ts",
+                  "status": "added",
+                  "additions": 10
+                },
+                {
+                  "path": "src/c.ts",
+                  "status": "deleted",
+                  "deletions": 8
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "testRun com falhas",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"testRun\",\"props\":{\"passed\":41,\"failed\":1,\"skipped\":2,\"duration\":\"8.4s\",\"command\":\"pnpm test\",\"href\":\"https://example.com/ci/9\",\"failures\":[{\"name\":\"genui > parity\",\"message\":\"árvore divergente\",\"file\":\"src/lib/genui.test.ts\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "testRun",
+            "props": {
+              "passed": 41,
+              "failed": 1,
+              "skipped": 2,
+              "duration": "8.4s",
+              "command": "pnpm test",
+              "href": "https://example.com/ci/9",
+              "failures": [
+                {
+                  "name": "genui > parity",
+                  "message": "árvore divergente",
+                  "file": "src/lib/genui.test.ts"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "agentCard com ações filhas",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"agentCard\",\"props\":{\"name\":\"Agente de código\",\"role\":\"Implementação\",\"description\":\"Edita e testa o workspace\",\"avatar\":\"https://example.com/agente.png\",\"alt\":\"Avatar do agente\",\"model\":\"gpt\",\"queue\":3,\"status\":\"running\",\"href\":\"https://example.com/agente\"},\"children\":[{\"type\":\"actions\",\"props\":{\"items\":[{\"label\":\"Ver fila\",\"prompt\":\"Mostre a fila deste agente.\"}]}}]}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "agentCard",
+            "props": {
+              "name": "Agente de código",
+              "role": "Implementação",
+              "description": "Edita e testa o workspace",
+              "avatar": "https://example.com/agente.png",
+              "alt": "Avatar do agente",
+              "model": "gpt",
+              "queue": 3,
+              "status": "running",
+              "href": "https://example.com/agente"
+            },
+            "children": [
+              {
+                "type": "actions",
+                "props": {
+                  "items": [
+                    {
+                      "label": "Ver fila",
+                      "prompt": "Mostre a fila deste agente."
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "activityFeed com atores e status",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"activityFeed\",\"props\":{\"title\":\"Atividade\",\"items\":[{\"actor\":\"Ana\",\"action\":\"abriu\",\"target\":\"PR 42\",\"avatar\":\"https://example.com/ana.png\",\"alt\":\"Avatar da Ana\",\"time\":\"10:32\",\"status\":\"done\",\"href\":\"https://example.com/pr/42\"},{\"actor\":\"Bot\",\"action\":\"iniciou\",\"target\":\"build\",\"time\":\"10:35\",\"status\":\"active\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "activityFeed",
+            "props": {
+              "title": "Atividade",
+              "items": [
+                {
+                  "actor": "Ana",
+                  "action": "abriu",
+                  "avatar": "https://example.com/ana.png",
+                  "alt": "Avatar da Ana",
+                  "target": "PR 42",
+                  "time": "10:32",
+                  "href": "https://example.com/pr/42",
+                  "status": "done"
+                },
+                {
+                  "actor": "Bot",
+                  "action": "iniciou",
+                  "target": "build",
+                  "time": "10:35",
+                  "status": "active"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "videoCard com link inválido",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"videoCard\",\"props\":{\"title\":\"Vídeo inválido\",\"thumbnail\":\"https://example.com/t.jpg\",\"alt\":\"Miniatura\",\"href\":\"javascript:alert(1)\"}}]}",
+      "errors": [
+        "ui.invalid-url"
+      ]
+    },
+    {
+      "name": "gallery com imagem inválida",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"gallery\",\"props\":{\"items\":[{\"src\":\"ftp://example.com/a.png\",\"alt\":\"Imagem inválida\"}]}}]}",
+      "errors": [
+        "ui.invalid-url"
+      ]
+    },
+    {
+      "name": "comparison com menos de dois itens",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"comparison\",\"props\":{\"items\":[{\"name\":\"Única opção\"}]}}]}",
+      "errors": [
+        "ui.array-size"
+      ]
+    },
+    {
+      "name": "newsFeed sem título no item",
+      "source": "{\"version\":2,\"components\":[{\"type\":\"newsFeed\",\"props\":{\"items\":[{\"href\":\"https://example.com/noticia\"}]}}]}",
+      "errors": [
+        "ui.missing-prop"
+      ]
     }
   ]
 }

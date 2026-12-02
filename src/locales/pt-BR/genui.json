@@ -77,5 +77,84 @@
     "title": "Diagrama Mermaid",
     "renderError": "Não foi possível renderizar o diagrama: {{error}}",
     "rendering": "Renderizando diagrama…"
+  },
+  "media": {
+    "play": "Reproduzir vídeo",
+    "rating": "Nota {{value}} de 5",
+    "unavailable": "Imagem indisponível",
+    "watch": "Assistir",
+    "watchAria": "Assistir {{title}}",
+    "openAria": "Abrir {{label}} no navegador padrão",
+    "openLink": "Abrir link",
+    "altFallback": "Imagem de mídia",
+    "reviews": "{{count}} avaliações",
+    "viewProduct": "Ver produto",
+    "openProfile": "Abrir perfil",
+    "viewEvent": "Ver evento"
+  },
+  "gallery": {
+    "aria": "Galeria de imagens"
+  },
+  "newsFeed": {
+    "aria": "Feed de notícias"
+  },
+  "map": {
+    "open": "Abrir no mapa"
+  },
+  "eventStatus": {
+    "scheduled": "Agendado",
+    "ongoing": "Em andamento",
+    "past": "Encerrado",
+    "cancelled": "Cancelado"
+  },
+  "comparison": {
+    "aria": "Comparação",
+    "recommended": "Recomendado",
+    "open": "Ver {{name}}"
+  },
+  "codeDiff": {
+    "open": "Abrir código"
+  },
+  "terminal": {
+    "copy": "Copiar comando",
+    "copied": "Comando copiado",
+    "copyError": "Não foi possível copiar o comando.",
+    "exitCode": "Código de saída {{code}}"
+  },
+  "fileChanges": {
+    "aria": "Arquivos alterados",
+    "open": "Ver alterações"
+  },
+  "testRun": {
+    "passed": "{{count}} aprovados",
+    "failed": "{{count}} falharam",
+    "skipped": "{{count}} ignorados",
+    "open": "Ver resultados"
+  },
+  "activityFeed": {
+    "aria": "Atividade recente"
+  },
+  "genuiStatus": {
+    "added": "Adicionado",
+    "modified": "Modificado",
+    "deleted": "Excluído",
+    "renamed": "Renomeado",
+    "untracked": "Não rastreado",
+    "done": "Concluído",
+    "active": "Ativo",
+    "pending": "Pendente",
+    "error": "Erro"
+  },
+  "agentStatus": {
+    "idle": "Ocioso",
+    "running": "Executando",
+    "waiting": "Aguardando",
+    "error": "Erro",
+    "offline": "Offline"
+  },
+  "agentCard": {
+    "model": "Modelo {{model}}",
+    "queue": "{{count}} na fila",
+    "open": "Abrir agente"
   }
 }
