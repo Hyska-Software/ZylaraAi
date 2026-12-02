@@ -5,6 +5,8 @@ import { Highlight } from 'prism-react-renderer';
 import { prism, SYNTAX_THEME, normalizeLanguage } from '@/lib/highlight';
 import { cn, copyText } from '@/lib/utils';
 import { toast } from 'sonner';
+import { useReduceMotion } from '@/components/layout/hooks';
+import { chatInteraction } from './interactionMotion';
 
 // Markdown.tsx keeps importing `normalizeLanguage` from here; the language
 // aliases and the Prism theme now live in `@/lib/highlight` (shared with the
@@ -23,6 +25,7 @@ export interface CodeBlockProps {
 /** Fenced code block with a language header and a copy action. */
 export function CodeBlock({ code, language = 'text', label, className }: CodeBlockProps) {
   const { t } = useTranslation('chat');
+  const reduceMotion = useReduceMotion();
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -58,9 +61,14 @@ export function CodeBlock({ code, language = 'text', label, className }: CodeBlo
             'ml-auto flex h-8 items-center gap-1 rounded-md px-2 text-[11px] text-foreground-subtle',
             'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+            chatInteraction(reduceMotion, '', { press: true }),
           )}
         >
-          {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+          {copied ? (
+            <Check className={cn('size-3.5 text-success', !reduceMotion && 'animate-scale-in')} />
+          ) : (
+            <Copy className="size-3.5" />
+          )}
           <span>{copied ? t('code.copied') : t('code.copy')}</span>
         </button>
       </div>

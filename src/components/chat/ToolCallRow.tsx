@@ -12,11 +12,13 @@ import { toast } from 'sonner';
 import { DiffView } from '@/components/code/DiffView';
 import { GenUIBlock } from '@/components/genui';
 import { Spinner } from '@/components/ui';
+import { useReduceMotion } from '@/components/layout/hooks';
 import { describeCodeTool, type CodeToolLabel } from '@/lib/agentTrace';
 import { useChatStore, useUiStore, type CodeSubagentTab } from '@/lib/store';
 import { api } from '@/lib/api';
 import type { ToolCallRecord, ToolImageRef } from '@/lib/types';
 import { cn, copyText, formatDuration } from '@/lib/utils';
+import { chatInteraction } from './interactionMotion';
 
 export interface ToolCallRowProps {
   tool: ToolCallRecord;
@@ -79,6 +81,7 @@ function ExpandedOutput({
   id: string;
 }) {
   const { t } = useTranslation('chat');
+  const reduceMotion = useReduceMotion();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     const ok = await copyText(body);
@@ -103,9 +106,15 @@ function ExpandedOutput({
           type="button"
           onClick={() => void copy()}
           aria-label={t('tool.copyOutput')}
-          className="flex size-6 shrink-0 items-center justify-center rounded text-foreground-subtle transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          className={cn(
+            'flex size-6 shrink-0 items-center justify-center rounded text-foreground-subtle transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+            chatInteraction(reduceMotion, '', { press: true }),
+          )}
         >
-          <Copy aria-hidden className={cn('size-3', copied && 'text-success')} />
+          <Copy
+            aria-hidden
+            className={cn('size-3', copied && 'text-success', !reduceMotion && copied && 'animate-scale-in')}
+          />
         </button>
       </div>
       <pre
@@ -184,6 +193,7 @@ function ToolImages({ images }: { images: ToolImageRef[] }) {
  */
 export function ToolCallRow({ tool, icon: Icon, className }: ToolCallRowProps) {
   const { t } = useTranslation('chat');
+  const reduceMotion = useReduceMotion();
   const detailsId = useId();
   const meta: CodeToolLabel = describeCodeTool(tool);
   const change = fileChangeOf(tool);
@@ -298,7 +308,10 @@ export function ToolCallRow({ tool, icon: Icon, className }: ToolCallRowProps) {
             aria-expanded={expanded}
             aria-controls={detailsId}
             onClick={() => setExpanded((value) => !value)}
-            className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className={cn(
+              'min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+              chatInteraction(reduceMotion, '', { press: true }),
+            )}
           >
             {header}
           </button>
@@ -369,7 +382,7 @@ export function ToolCallRow({ tool, icon: Icon, className }: ToolCallRowProps) {
       ) : null}
 
       {expanded && hasDetails ? (
-        <div className="ml-[26px]">
+        <div className={cn('ml-[26px]', !reduceMotion && 'animate-fade-in-up')}>
           <ToolImages images={tool.images ?? []} />
           {diff ? (
             <div

@@ -12,6 +12,7 @@ import type { ChatMessage } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { MessageList } from './MessageList';
+import { chatInteraction } from './interactionMotion';
 import { TurnErrorBanner } from './TurnErrorBanner';
 import { planUsageUrl } from './turnError';
 import { WelcomeScreen } from './WelcomeScreen';
@@ -290,10 +291,12 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
                 onClick={() => scrollToEnd(reduceMotion ? 'auto' : 'smooth')}
                 aria-label={t('chatView.jumpToLatest')}
                 className={cn(
-                  'pointer-events-auto flex size-9 items-center justify-center rounded-full ',
+                  'pointer-events-auto flex size-9 items-center justify-center rounded-full',
                   'bg-surface-raised text-foreground-muted shadow-md',
                   'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                  !reduceMotion && 'animate-fade-in-up',
+                  chatInteraction(reduceMotion, '', { press: true }),
                 )}
               >
                 <ArrowDown className="size-4" />

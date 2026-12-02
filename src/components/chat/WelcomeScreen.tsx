@@ -7,7 +7,7 @@ import { PluginSlot } from '@/components/plugins/PluginHosts';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { useStyleRecipe } from '@/lib/plugins/ui/recipe';
 import { Kbd } from '@/components/ui';
-import { modKey } from '@/lib/utils';
+import { cn, modKey } from '@/lib/utils';
 import { BrandMark } from './BrandMark';
 
 const EASE_OUT_SOFT: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -107,6 +107,8 @@ export function WelcomeScreen() {
           const title = t(keys.title);
           const description = t(keys.description);
           const prompt = t(keys.prompt);
+          /* Entrance is owned by motion, so hover/press use the same inline
+             transform channel instead of CSS classes (which would lose). */
           return (
             <motion.button
               key={suggestion.id}
@@ -119,13 +121,20 @@ export function WelcomeScreen() {
                 delay: reduceMotion ? 0 : 0.04 * index,
                 ease: EASE_OUT_SOFT,
               }}
-              className={
-                'group flex items-start gap-3 rounded-2xl bg-surface px-4 py-3.5 text-left ' +
-                'transition-colors duration-150 hover:bg-surface-hover ' +
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40'
-              }
+              whileHover={reduceMotion ? undefined : { y: -1 }}
+              whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+              className={cn(
+                'group flex items-start gap-3 rounded-2xl bg-surface px-4 py-3.5 text-left',
+                'transition-colors duration-150 hover:bg-surface-hover',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+              )}
             >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-hover text-foreground-muted transition-colors duration-150 group-hover:text-accent">
+              <span
+                className={cn(
+                  'flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-hover text-foreground-muted transition-colors duration-150 group-hover:text-accent',
+                  !reduceMotion && 'group-hover:scale-105',
+                )}
+              >
                 <Icon className="size-4" />
               </span>
               <span className="min-w-0">

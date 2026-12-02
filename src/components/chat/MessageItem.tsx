@@ -17,6 +17,7 @@ import type { ChatMessage } from '@/lib/types';
 import { cn, copyText, formatDuration, formatTokens } from '@/lib/utils';
 import { AgentAvatar } from '@/components/agents/AgentAvatar';
 import { hasTraceText } from '@/lib/agentTrace';
+import { chatInteraction } from './interactionMotion';
 import { CitationChips } from './CitationChips';
 import { BrandMark } from './BrandMark';
 import { GoalRoundDivider } from './GoalRoundDivider';
@@ -170,7 +171,10 @@ const UserMessageItem = memo(function UserMessageItem({
               </div>
             </div>
           ) : message.content ? (
-            <div className={bubble.className} data-variant={bubble.variantId ?? undefined}>
+            <div
+              className={cn(bubble.className, chatInteraction(reduceMotion))}
+              data-variant={bubble.variantId ?? undefined}
+            >
               {message.content}
             </div>
           ) : null}
@@ -178,15 +182,25 @@ const UserMessageItem = memo(function UserMessageItem({
       </div>
 
       {!editing ? (
-        <div className="mt-1 flex items-center gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/message:opacity-100">
+        <div
+          className={cn(
+            'mt-1 flex items-center gap-0.5 opacity-0 transition-[opacity,transform] duration-150 focus-within:opacity-100 group-hover/message:opacity-100',
+            !reduceMotion &&
+              'translate-y-1 focus-within:translate-y-0 group-hover/message:translate-y-0',
+          )}
+        >
           <IconButton
             label={copied ? t('message.copied') : t('message.copy')}
             size="sm"
             variant="ghost"
-            className="size-8"
+            className={cn('size-8', chatInteraction(reduceMotion, '', { press: true }))}
             onClick={() => void copy(message.content)}
           >
-            {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+            {copied ? (
+              <Check className={cn('size-3.5 text-success', !reduceMotion && 'animate-scale-in')} />
+            ) : (
+              <Copy className="size-3.5" />
+            )}
           </IconButton>
           <PluginSlot
             slot="chat.message.actions"
@@ -198,7 +212,7 @@ const UserMessageItem = memo(function UserMessageItem({
               label={t('message.edit')}
               size="sm"
               variant="ghost"
-              className="size-8"
+              className={cn('size-8', chatInteraction(reduceMotion, '', { press: true }))}
               disabled={isStreaming}
               onClick={startEditing}
             >
@@ -468,16 +482,26 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
         {!isStreaming &&
         message.status !== 'error' &&
         (message.content || messageArtifacts.length > 0) ? (
-          <div className="mt-2 flex flex-wrap items-center gap-0.5 text-foreground-subtle opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/message:opacity-100">
+          <div
+            className={cn(
+              'mt-2 flex flex-wrap items-center gap-0.5 text-foreground-subtle opacity-0 transition-[opacity,transform] duration-150 focus-within:opacity-100 group-hover/message:opacity-100',
+              !reduceMotion &&
+                'translate-y-1 focus-within:translate-y-0 group-hover/message:translate-y-0',
+            )}
+          >
             <IconButton
               label={copied ? t('message.responseCopied') : t('message.copyResponse')}
               size="sm"
               variant="ghost"
-              className="size-8"
+              className={cn('size-8', chatInteraction(reduceMotion, '', { press: true }))}
               disabled={!message.content}
               onClick={() => void copy(message.content)}
             >
-              {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+              {copied ? (
+                <Check className={cn('size-3.5 text-success', !reduceMotion && 'animate-scale-in')} />
+              ) : (
+                <Copy className="size-3.5" />
+              )}
             </IconButton>
             <PluginSlot
               slot="chat.message.actions"
@@ -490,7 +514,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
                   label={t('message.regenerate')}
                   size="sm"
                   variant="ghost"
-                  className="size-8"
+                  className={cn('size-8', chatInteraction(reduceMotion, '', { press: true }))}
                   disabled={anyStreaming}
                   onClick={regenerate}
                 >
@@ -500,7 +524,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
                   label={t('message.useful')}
                   size="sm"
                   variant="ghost"
-                  className="size-8"
+                  className={cn('size-8', chatInteraction(reduceMotion, '', { press: true }))}
                   active={feedback === 'up'}
                   aria-pressed={feedback === 'up'}
                   onClick={() => setFeedback((current) => (current === 'up' ? null : 'up'))}
@@ -511,7 +535,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
                   label={t('message.notUseful')}
                   size="sm"
                   variant="ghost"
-                  className="size-8"
+                  className={cn('size-8', chatInteraction(reduceMotion, '', { press: true }))}
                   active={feedback === 'down'}
                   aria-pressed={feedback === 'down'}
                   onClick={() => setFeedback((current) => (current === 'down' ? null : 'down'))}

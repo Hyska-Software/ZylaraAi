@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { Plus } from 'lucide-react';
 import { citationDomain, MAX_INLINE_CITATIONS, uniqueCitations } from '@/lib/citations';
+import { useReduceMotion } from '@/components/layout/hooks';
 import { useUiStore } from '@/lib/store';
 import type { Citation } from '@/lib/types';
 import { cn, truncate } from '@/lib/utils';
 import { openExternalUrl } from './external';
+import { chatInteraction } from './interactionMotion';
 
 export interface CitationChipsProps {
   citations: Citation[];
@@ -18,6 +20,7 @@ export interface CitationChipsProps {
  */
 export function CitationChips({ citations, className }: CitationChipsProps) {
   const { t } = useTranslation('chat');
+  const reduceMotion = useReduceMotion();
   const unique = uniqueCitations(citations);
   if (!unique.length) return null;
 
@@ -38,6 +41,7 @@ export function CitationChips({ citations, className }: CitationChipsProps) {
               'group flex h-6 max-w-60 items-center gap-1.5 rounded-full bg-surface px-2',
               'text-[11px] text-foreground-muted transition-colors duration-150',
               ' hover:bg-surface-hover hover:text-foreground',
+              chatInteraction(reduceMotion, '', { press: true }),
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             )}
           >
@@ -66,6 +70,7 @@ export function CitationChips({ citations, className }: CitationChipsProps) {
             'flex h-6 items-center gap-1 rounded-full border-dashed bg-transparent px-2',
             'text-[11px] font-medium text-foreground-subtle transition-colors duration-150',
             ' hover:text-foreground',
+            chatInteraction(reduceMotion, '', { press: true }),
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
           )}
         >
