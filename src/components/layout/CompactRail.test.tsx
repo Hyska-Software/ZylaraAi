@@ -92,6 +92,18 @@ describe('CompactRail', () => {
     expect(useUiStore.getState().sidebarOpen).toBe(false);
   });
 
+  it('shows the shared tooltip on rail icons without a native title', async () => {
+    const user = userEvent.setup();
+    render(<CompactRail layout="code" />);
+
+    const settings = screen.getByRole('button', { name: 'Settings' });
+    expect(settings.getAttribute('title')).toBeNull();
+
+    await user.hover(settings);
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip.textContent).toBe('Settings');
+  });
+
   it('reorders icons with a pointer drag and persists the new order', () => {
     render(<CompactRail layout="code" />);
 

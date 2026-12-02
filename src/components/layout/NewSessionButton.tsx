@@ -31,7 +31,6 @@ export function NewSessionButton({ layout, onSelect, className }: NewSessionButt
     <Tooltip content={label} side="bottom">
       <IconButton
         label={label}
-        title={label}
         size="sm"
         variant="ghost"
         disabled={disabled}

@@ -5,7 +5,13 @@ import { LayoutGrid, PanelLeft, Settings, type LucideIcon } from 'lucide-react';
 
 import { BrandMark } from '@/components/chat/BrandMark';
 import { Slot } from '@/components/plugins/ui/Slot';
-import { IconButton, SortableList, sortableDropClass, type SortableListApi } from '@/components/ui';
+import {
+  IconButton,
+  SortableList,
+  Tooltip,
+  sortableDropClass,
+  type SortableListApi,
+} from '@/components/ui';
 import { LAYOUT_MODES } from '@/lib/layoutModes';
 import { navEntries, openNavTarget } from '@/lib/plugins/ui/nav';
 import { pluginIcon } from '@/lib/plugins/icons';
@@ -189,39 +195,36 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
               const item = movableItems.find((candidate) => candidate.id === id);
               if (!item) return null;
               return (
-                <div
-                  key={id}
-                  {...sortable.dropProps(id)}
-                  className={cn('shrink-0', sortableDropClass)}
-                >
-                  {id === 'action:brand' ? (
-                    <div
-                      {...sortable.itemProps(id)}
-                      role="img"
-                      aria-label={item.label}
-                      tabIndex={0}
-                      data-rail-item={id}
-                      className="flex size-9 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                    >
-                      <Slot name="app.titlebar.brand" fallback={<BrandMark size={20} />} />
-                    </div>
-                  ) : (
-                    <IconButton
-                      {...sortable.itemProps(id)}
-                      label={item.label}
-                      title={item.label}
-                      size="md"
-                      variant="ghost"
-                      active={item.active}
-                      disabled={item.disabled}
-                      data-rail-item={id}
-                      onClick={item.onSelect}
-                      className={cn(!sortable.disabled && 'cursor-grab active:cursor-grabbing')}
-                    >
-                      <item.icon aria-hidden className="size-4" />
-                    </IconButton>
-                  )}
-                </div>
+                <Tooltip key={id} content={item.label} side="bottom">
+                  <div {...sortable.dropProps(id)} className={cn('shrink-0', sortableDropClass)}>
+                    {id === 'action:brand' ? (
+                      <div
+                        {...sortable.itemProps(id)}
+                        role="img"
+                        aria-label={item.label}
+                        tabIndex={0}
+                        data-rail-item={id}
+                        className="flex size-9 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                      >
+                        <Slot name="app.titlebar.brand" fallback={<BrandMark size={20} />} />
+                      </div>
+                    ) : (
+                      <IconButton
+                        {...sortable.itemProps(id)}
+                        label={item.label}
+                        size="md"
+                        variant="ghost"
+                        active={item.active}
+                        disabled={item.disabled}
+                        data-rail-item={id}
+                        onClick={item.onSelect}
+                        className={cn(!sortable.disabled && 'cursor-grab active:cursor-grabbing')}
+                      >
+                        <item.icon aria-hidden className="size-4" />
+                      </IconButton>
+                    )}
+                  </div>
+                </Tooltip>
               );
             })}
           </div>
@@ -234,29 +237,30 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
       >
         {footerItems.map((item) =>
           item.id === 'action:layout-switch' ? (
-            <div
-              key={item.id}
-              role="group"
-              aria-label={item.label}
-              data-rail-fixed={item.id}
-              className="flex size-9 items-center justify-center"
-            >
-              <LayoutModeSwitch size="sm" onSelect={onClose} />
-            </div>
+            <Tooltip key={item.id} content={item.label} side="bottom">
+              <div
+                role="group"
+                aria-label={item.label}
+                data-rail-fixed={item.id}
+                className="flex size-9 items-center justify-center"
+              >
+                <LayoutModeSwitch size="sm" showTitle={false} onSelect={onClose} />
+              </div>
+            </Tooltip>
           ) : (
-            <IconButton
-              key={item.id}
-              label={item.label}
-              title={item.label}
-              size="md"
-              variant="ghost"
-              active={item.active}
-              disabled={item.disabled}
-              data-rail-fixed={item.id}
-              onClick={item.onSelect}
-            >
-              <item.icon aria-hidden className="size-4" />
-            </IconButton>
+            <Tooltip key={item.id} content={item.label} side="bottom">
+              <IconButton
+                label={item.label}
+                size="md"
+                variant="ghost"
+                active={item.active}
+                disabled={item.disabled}
+                data-rail-fixed={item.id}
+                onClick={item.onSelect}
+              >
+                <item.icon aria-hidden className="size-4" />
+              </IconButton>
+            </Tooltip>
           ),
         )}
       </div>

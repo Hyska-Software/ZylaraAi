@@ -17,6 +17,8 @@ export interface LayoutModeSwitchProps {
   size?: IconButtonSize;
   /** Called after switching so a compact drawer can dismiss itself. */
   onSelect?: () => void;
+  /** Set false when a host Tooltip already names the trigger (avoids a native double tooltip). */
+  showTitle?: boolean;
 }
 
 /**
@@ -26,7 +28,12 @@ export interface LayoutModeSwitchProps {
  * state. With a single enabled layout there is nothing to switch, so the
  * control disappears.
  */
-export function LayoutModeSwitch({ className, size = 'md', onSelect }: LayoutModeSwitchProps) {
+export function LayoutModeSwitch({
+  className,
+  size = 'md',
+  onSelect,
+  showTitle = true,
+}: LayoutModeSwitchProps) {
   const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
   const layoutMode = useUiStore((state) => state.layoutMode);
@@ -44,7 +51,7 @@ export function LayoutModeSwitch({ className, size = 'md', onSelect }: LayoutMod
       <DropdownMenuTrigger asChild>
         <IconButton
           label={t('layouts.groupAria')}
-          title={t(current.titleKey)}
+          title={showTitle ? t(current.titleKey) : undefined}
           size={size}
           variant="ghost"
           className={cn('shrink-0', className)}
