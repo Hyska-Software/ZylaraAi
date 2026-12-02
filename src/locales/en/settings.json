@@ -27,6 +27,11 @@
       "description": "Choose which modes appear in the title-bar selector. With only one layout enabled the selector is hidden; at least one stays enabled.",
       "toggleAria": "Layout {{name}}"
     },
+    "legacyLayout": {
+      "label": "Classic layout",
+      "description": "Restores the original Code and Agents sidebars without the compact activity bar. Other layouts are unaffected.",
+      "aria": "Classic layout without the compact activity bar"
+    },
     "behavior": {
       "title": "Behavior",
       "description": "How the composer sends and displays messages."

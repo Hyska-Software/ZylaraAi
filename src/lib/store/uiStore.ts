@@ -288,6 +288,49 @@ export function normalizeAgentPanelTabOrder(value: unknown): AgentPanelTab[] {
   return order;
 }
 
+/** Layouts that own a compact activity bar (Chat keeps its original sidebar). */
+export type RailLayout = 'code' | 'agent';
+
+/** Ids of every rail item, in their factory order. */
+export const RAIL_ITEM_IDS: Record<RailLayout, readonly string[]> = {
+  code: [
+    'action:new-session',
+    'host:plugins-code',
+    'host:skills-code',
+    'action:settings',
+    'action:panel',
+    'action:layout-switch',
+  ],
+  agent: [
+    'action:new-session',
+    'host:plugins-agent',
+    'host:team-agent',
+    'host:routines-agent',
+    'action:settings',
+    'action:panel',
+    'action:layout-switch',
+  ],
+};
+
+const MAX_RAIL_ORDER = 32;
+
+/** Keeps a persisted rail order inside the known ids, deduped and complete. */
+export function normalizeRailOrder(layout: RailLayout, value: unknown): string[] {
+  const defaults = RAIL_ITEM_IDS[layout];
+  const known = new Set(defaults);
+  const order: string[] = [];
+  if (Array.isArray(value)) {
+    for (const entry of value.slice(0, MAX_RAIL_ORDER)) {
+      if (typeof entry !== 'string' || !known.has(entry) || order.includes(entry)) continue;
+      order.push(entry);
+    }
+  }
+  for (const id of defaults) {
+    if (!order.includes(id)) order.push(id);
+  }
+  return order;
+}
+
 /** Empty per-layout order for plugin-owned tab strips. */
 export function emptyPluginTabOrder(): Record<LayoutMode, string[]> {
   return { chat: [], code: [], agent: [] };
@@ -480,6 +523,8 @@ interface UiState {
   pluginDockTabOrder: Record<LayoutMode, string[]>;
   /** Persisted user order of plugin sidebar tabs, keyed by layout. */
   pluginSidebarTabOrder: Record<LayoutMode, string[]>;
+  /** Persisted user order of compact activity bar icons (Code/Agents only). */
+  railOrder: Record<RailLayout, string[]>;
   /** A takeover panel was explicitly dismissed in this layout. */
   pluginDockClosed: Record<LayoutMode, boolean>;
   activeArtifactId: string | null;
@@ -637,6 +682,8 @@ interface UiState {
   setPluginDockTabOrder: (layout: LayoutMode, order: readonly string[]) => void;
   /** Persists the drag-and-drop order of plugin sidebar tabs in one layout. */
   setPluginSidebarTabOrder: (layout: LayoutMode, order: readonly string[]) => void;
+  /** Persists the drag-and-drop order of compact activity bar icons in one layout. */
+  setRailOrder: (layout: RailLayout, order: readonly string[]) => void;
   /** Opens the panel on the artifact preview (or the list when there is none). */
   openArtifactPanel: (artifactId?: string | null) => void;
   /** Opens the panel on the generated-artifact list. */
@@ -762,6 +809,10 @@ export const useUiStore = create<UiState>()(
       pluginSidebarTab: { chat: null, code: null, agent: null },
       pluginDockTabOrder: emptyPluginTabOrder(),
       pluginSidebarTabOrder: emptyPluginTabOrder(),
+      railOrder: {
+        code: normalizeRailOrder('code', RAIL_ITEM_IDS.code),
+        agent: normalizeRailOrder('agent', RAIL_ITEM_IDS.agent),
+      },
       pluginDockTab: { chat: null, code: null, agent: null },
       pluginDockClosed: { chat: false, code: false, agent: false },
       activeArtifactId: null,
@@ -1280,6 +1331,13 @@ export const useUiStore = create<UiState>()(
             [layout]: normalizeTabOrder(order),
           },
         })),
+      setRailOrder: (layout, order) =>
+        set((state) => ({
+          railOrder: {
+            ...state.railOrder,
+            [layout]: normalizeRailOrder(layout, order),
+          },
+        })),
       dismissPluginDockTakeover: (layout) =>
         set((state) => {
           const targetLayout = layout ?? state.layoutMode;
@@ -1395,6 +1453,7 @@ export const useUiStore = create<UiState>()(
         pluginDockTab: state.pluginDockTab,
         pluginDockTabOrder: state.pluginDockTabOrder,
         pluginSidebarTabOrder: state.pluginSidebarTabOrder,
+        railOrder: state.railOrder,
       }),
       /**
        * Rehydrated layouts may carry an out-of-range width (manually edited
@@ -1499,6 +1558,10 @@ export const useUiStore = create<UiState>()(
           agentPanelTabOrder: normalizeAgentPanelTabOrder(stored.agentPanelTabOrder),
           pluginDockTabOrder: normalizePluginTabOrderByLayout(stored.pluginDockTabOrder),
           pluginSidebarTabOrder: normalizePluginTabOrderByLayout(stored.pluginSidebarTabOrder),
+          railOrder: {
+            code: normalizeRailOrder('code', stored.railOrder?.code),
+            agent: normalizeRailOrder('agent', stored.railOrder?.agent),
+          },
           agentRightPanel:
             stored.agentRightPanel === 'workspace' ? 'workspace' : current.agentRightPanel,
           sidebarWidth: clampSidebarWidth(stored.sidebarWidth ?? current.sidebarWidth),

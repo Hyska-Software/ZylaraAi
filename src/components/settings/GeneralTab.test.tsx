@@ -335,3 +335,44 @@ describe('GeneralTab — text size baseline', () => {
     });
   });
 });
+
+describe('GeneralTab — classic layout', () => {
+  function classicSwitch(): HTMLButtonElement {
+    return screen.getByRole('switch', {
+      name: 'Layout clássico sem a barra compacta de ícones',
+    }) as HTMLButtonElement;
+  }
+
+  it('is off by default and saves legacyLayoutEnabled when activated', async () => {
+    render(<GeneralTab />);
+
+    expect(screen.getByText('Layout clássico')).toBeTruthy();
+    expect(classicSwitch().getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(classicSwitch());
+
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ legacyLayoutEnabled: true }),
+      );
+    });
+    expect(useAppStore.getState().settings.legacyLayoutEnabled).toBe(true);
+  });
+
+  it('shows enabled and saves false when deactivated', async () => {
+    useAppStore.setState({ settings: settings({ legacyLayoutEnabled: true }) });
+
+    render(<GeneralTab />);
+
+    expect(classicSwitch().getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(classicSwitch());
+
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ legacyLayoutEnabled: false }),
+      );
+    });
+    expect(useAppStore.getState().settings.legacyLayoutEnabled).toBe(false);
+  });
+});

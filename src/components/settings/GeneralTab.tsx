@@ -91,6 +91,16 @@ export function GeneralTab() {
             </SettingRow>
           );
         })}
+        <SettingRow
+          label={t('general.legacyLayout.label')}
+          description={t('general.legacyLayout.description')}
+        >
+          <Switch
+            checked={settings.legacyLayoutEnabled === true}
+            onCheckedChange={(checked) => void saveSettings({ legacyLayoutEnabled: checked })}
+            aria-label={t('general.legacyLayout.aria')}
+          />
+        </SettingRow>
       </SettingsSection>
 
       <SettingsSection

@@ -85,6 +85,7 @@ import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import { navEntries, openNavTarget } from '@/lib/plugins/ui/nav';
 import type { SortableListApi } from '@/components/ui';
 import { LayoutModeSwitch } from '@/components/layout/LayoutModeSwitch';
+import { useCompactRailEnabled } from '@/components/layout/hooks';
 import {
   selectActiveAgents,
   selectPinnedAgents,
@@ -680,6 +681,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
   const pluginPages = useUiStore((state) => state.pluginPages.agent);
   const ui = usePluginUi();
   const prefs = usePluginUiPrefs();
+  const compactRailEnabled = useCompactRailEnabled();
   const agentNav = useMemo(
     () =>
       navEntries('agent', ui.nav, {
@@ -1001,22 +1003,24 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
               {activeTurnCount}
             </button>
           ) : null}
-          <IconButton
-            label={
-              agentPanelOpen && agentRightPanel === 'agent'
-                ? t('panelToggle.collapse')
-                : t('panelToggle.open')
-            }
-            size="sm"
-            variant="ghost"
-            active={agentPanelOpen && agentRightPanel === 'agent'}
-            onClick={() => {
-              setAgentRightPanel('agent');
-              setAgentPanelOpen(!(agentPanelOpen && agentRightPanel === 'agent'));
-            }}
-          >
-            <PanelRight className="size-4" />
-          </IconButton>
+          {compactRailEnabled ? null : (
+            <IconButton
+              label={
+                agentPanelOpen && agentRightPanel === 'agent'
+                  ? t('panelToggle.collapse')
+                  : t('panelToggle.open')
+              }
+              size="sm"
+              variant="ghost"
+              active={agentPanelOpen && agentRightPanel === 'agent'}
+              onClick={() => {
+                setAgentRightPanel('agent');
+                setAgentPanelOpen(!(agentPanelOpen && agentRightPanel === 'agent'));
+              }}
+            >
+              <PanelRight className="size-4" />
+            </IconButton>
+          )}
           <IconButton
             label={t('sidebar.taskBoard')}
             size="sm"
@@ -1036,24 +1040,28 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
         </div>
       </div>
 
-      <div className="px-3">
-        <Button
-          variant="secondary"
-          size="sm"
-          className="w-full justify-start"
-          disabled={!activeAgentId}
-          title={activeAgentId ? t('sidebar.newConversationTitle') : t('sidebar.selectAgentTitle')}
-          onClick={() => {
-            if (activeAgentId) {
-              void startNewConversation('agent', { agentId: activeAgentId });
-              onClose?.();
+      {compactRailEnabled ? null : (
+        <div className="px-3">
+          <Button
+            variant="secondary"
+            size="sm"
+            className="w-full justify-start"
+            disabled={!activeAgentId}
+            title={
+              activeAgentId ? t('sidebar.newConversationTitle') : t('sidebar.selectAgentTitle')
             }
-          }}
-        >
-          <MessageSquarePlus className="mr-2 size-4" />
-          {t('sidebar.newConversation')}
-        </Button>
-      </div>
+            onClick={() => {
+              if (activeAgentId) {
+                void startNewConversation('agent', { agentId: activeAgentId });
+                onClose?.();
+              }
+            }}
+          >
+            <MessageSquarePlus className="mr-2 size-4" />
+            {t('sidebar.newConversation')}
+          </Button>
+        </div>
+      )}
 
       <Slot name="agent.sidebar.header" owner={{ layout: 'agent' }} />
 
@@ -1313,57 +1321,61 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
       <div className="shrink-0 border-t border-border px-3 py-2">
         <PluginSlot slot="agent.sidebar.footer" className="mb-1 px-1" compact />
         <Slot name="sidebar.nav.before" owner={{ layout: 'agent' }} />
-        {agentNav.map((entry) => {
-          const Icon = pluginIcon(entry.icon);
-          const current =
-            entry.source === 'plugin'
-              ? pluginPages?.pluginId === entry.pluginId && pluginPages.pageId === entry.page
-              : activeAgentId === null &&
-                activeChannelId === null &&
-                !pluginPages &&
-                agentView === entry.page;
-          return (
-            <button
-              key={entry.key}
-              type="button"
-              onClick={() => {
-                openNavTarget(entry);
-                if (entry.source === 'host') {
-                  setActiveAgentId(null);
-                  setActiveChannelId(null);
-                  clearActiveConversation();
-                }
-                onClose?.();
-              }}
-              aria-label={entry.ariaLabel ?? entry.title}
-              aria-current={current ? 'page' : undefined}
-              className={cn(
-                'flex h-8 w-full items-center gap-2 rounded-lg px-2 text-[12px]',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                current
-                  ? 'bg-surface-active text-foreground'
-                  : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
-              )}
-            >
-              <Icon className="size-3.5" />
-              {entry.title}
-            </button>
-          );
-        })}
+        {(compactRailEnabled ? agentNav.filter((entry) => entry.source !== 'host') : agentNav).map(
+          (entry) => {
+            const Icon = pluginIcon(entry.icon);
+            const current =
+              entry.source === 'plugin'
+                ? pluginPages?.pluginId === entry.pluginId && pluginPages.pageId === entry.page
+                : activeAgentId === null &&
+                  activeChannelId === null &&
+                  !pluginPages &&
+                  agentView === entry.page;
+            return (
+              <button
+                key={entry.key}
+                type="button"
+                onClick={() => {
+                  openNavTarget(entry);
+                  if (entry.source === 'host') {
+                    setActiveAgentId(null);
+                    setActiveChannelId(null);
+                    clearActiveConversation();
+                  }
+                  onClose?.();
+                }}
+                aria-label={entry.ariaLabel ?? entry.title}
+                aria-current={current ? 'page' : undefined}
+                className={cn(
+                  'flex h-8 w-full items-center gap-2 rounded-lg px-2 text-[12px]',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                  current
+                    ? 'bg-surface-active text-foreground'
+                    : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
+                )}
+              >
+                <Icon className="size-3.5" />
+                {entry.title}
+              </button>
+            );
+          },
+        )}
         <Slot name="sidebar.nav.after" owner={{ layout: 'agent' }} />
         <PluginSidebarTabStrip layout="agent" />
         <PluginSidebarTabHost layout="agent" />
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => openSettings()}
-            className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-[12px] text-foreground-muted hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-          >
-            <Settings className="size-3.5" />
-            <span className="truncate">{t('sidebar.settings')}</span>
-          </button>
-          <LayoutModeSwitch size="sm" onSelect={onClose} />
-        </div>
+        {compactRailEnabled ? null : (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => openSettings()}
+              className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-[12px] text-foreground-muted hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              <Settings className="size-3.5" />
+              <span className="truncate">{t('sidebar.settings')}</span>
+            </button>
+            <LayoutModeSwitch size="sm" onSelect={onClose} />
+          </div>
+        )}
       </div>
 
       <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>

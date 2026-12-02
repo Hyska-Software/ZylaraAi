@@ -9,6 +9,7 @@ import { usePluginUi } from '@/lib/plugins/ui/registry';
 import { ComponentSlot } from '@/components/plugins/ui/Slot';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { LayoutSidebar } from '@/components/layout/LayoutSidebar';
+import { CompactRail } from '@/components/layout/CompactRail';
 import { PluginUiRuntime } from '@/components/plugins/PluginUiRuntime';
 import { PluginRuntime } from '@/lib/plugins/runtime';
 import { usePluginStore } from '@/lib/plugins/store';
@@ -46,6 +47,7 @@ import type {
 import { useUpdateCheck } from '@/components/layout/useUpdateCheck';
 import { useCatalogAutoRefresh } from '@/components/layout/useCatalogAutoRefresh';
 import { useIsDark } from '@/components/genui/useIsDark';
+import { useCompactRailEnabled } from '@/components/layout/hooks';
 
 /** Ensures bootstrap runs once even under React StrictMode double-effects. */
 let bootstrapPromise: Promise<void> | null = null;
@@ -153,6 +155,7 @@ export default function App() {
   const ready = useAppStore((state) => state.ready);
   const initializing = useAppStore((state) => state.initializing);
   const error = useAppStore((state) => state.error);
+  const compactRailEnabled = useCompactRailEnabled();
   const theme = useUiStore((state) => state.theme);
   // Sonner needs the resolved mode, not "system": the app may force light/dark
   // regardless of the OS preference.
@@ -649,6 +652,10 @@ export default function App() {
           name="layout.shell"
           fallback={AppShell as unknown as PluginComponent}
           props={{
+            rail:
+              compactRailEnabled && (layoutMode === 'code' || layoutMode === 'agent') ? (
+                <CompactRail layout={layoutMode} />
+              ) : undefined,
             sidebar: (context: { onClose?: () => void }) => (
               <ComponentSlot
                 name="layout.sidebar"

@@ -145,6 +145,7 @@ const DEFAULT_SETTINGS: Settings = {
   reduceMotion: false,
   thinkingCollapsedByDefault: false,
   compactContextManager: false,
+  legacyLayoutEnabled: false,
   fontScale: BASE_FONT_SCALE,
   terminalFontFamily: '',
   terminalFontSize: 12,

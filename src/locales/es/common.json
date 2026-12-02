@@ -76,6 +76,9 @@
     "sidebarLabel": "Redimensionar barra lateral"
   },
   "shell": {
+    "rail": {
+      "aria": "Barra de actividades"
+    },
     "labels": {
       "conversations": "Conversaciones",
       "sessions": "Sesiones",

@@ -2208,6 +2208,20 @@ mod tests {
     }
 
     #[test]
+    fn compact_activity_bar_is_enabled_by_default_and_legacy_opt_in_round_trips() {
+        let settings = parse_settings_json("{}").expect("parse empty settings");
+        assert!(!settings.legacy_layout_enabled);
+
+        let legacy =
+            parse_settings_json(r#"{"legacyLayoutEnabled":true}"#).expect("parse legacy flag");
+        assert!(legacy.legacy_layout_enabled);
+
+        let raw = serialize_settings_json(&legacy).expect("serialize settings");
+        let value: serde_json::Value = serde_json::from_str(&raw).expect("json");
+        assert_eq!(value["legacyLayoutEnabled"], true);
+    }
+
+    #[test]
     fn terminal_settings_default_to_theme_font_and_12px() {
         let settings = parse_settings_json("{}").expect("parse empty settings");
         assert_eq!(settings.terminal_font_family, "");

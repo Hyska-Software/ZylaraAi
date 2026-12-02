@@ -2542,6 +2542,11 @@ export interface Settings {
    * shows only the essential lines. Session cost is unaffected.
    */
   compactContextManager?: boolean;
+  /**
+   * Opt-in: hides the compact activity bar in Code/Agents and restores the
+   * original sidebar controls. Absent means false (the rail is enabled).
+   */
+  legacyLayoutEnabled?: boolean;
   fontScale: number;
   /** Custom font stack for the code terminal; empty = the bundled JetBrains Mono stack. */
   terminalFontFamily?: string;

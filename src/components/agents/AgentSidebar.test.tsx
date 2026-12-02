@@ -150,6 +150,7 @@ beforeEach(() => {
   useAppStore.setState({
     settings: {
       ...useAppStore.getState().settings,
+      legacyLayoutEnabled: true,
       enabledExperimentalFeatures: { agentChannels: true },
     },
   });
@@ -474,5 +475,19 @@ describe('AgentSidebar — footer layout selector', () => {
     const selector = screen.getByRole('button', { name: 'Modo do aplicativo' });
     expect(settings.compareDocumentPosition(selector) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(selector.className).toContain('size-8');
+  });
+});
+
+describe('AgentSidebar — compact activity bar', () => {
+  it('hides the controls moved to the rail while the classic layout is off', () => {
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: false },
+    });
+    render(<AgentSidebar />);
+
+    expect(screen.queryByRole('button', { name: 'Nova conversa' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Configurações' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Modo do aplicativo' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Quadro de tarefas/ })).toBeTruthy();
   });
 });

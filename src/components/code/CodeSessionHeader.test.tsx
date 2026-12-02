@@ -165,6 +165,7 @@ function settings(overrides: Partial<Settings> = {}): Settings {
     showTokenUsage: true,
     reduceMotion: false,
     thinkingCollapsedByDefault: false,
+    legacyLayoutEnabled: true,
     fontScale: 1,
     includeAttachments: true,
     autoTitle: true,
@@ -955,6 +956,14 @@ describe('CodeSessionHeader — teclado e painel', () => {
     const button = screen.getByRole('button', { name: 'Ocultar painel de arquivos' }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(screen.getByTitle('Aumente a janela para ver o painel de arquivos')).toBeTruthy();
+  });
+
+  it('hides the panel toggle while the compact rail is active', () => {
+    useAppStore.setState({ settings: settings({ legacyLayoutEnabled: false }) });
+
+    render(<CodeSessionHeader />);
+
+    expect(screen.queryByRole('button', { name: /painel de arquivos/ })).toBeNull();
   });
 });
 

@@ -27,6 +27,11 @@
       "description": "Elige qué modos aparecen en el selector de la barra de título. Con un solo diseño activo, el selector se oculta; al menos uno permanece activo.",
       "toggleAria": "Diseño {{name}}"
     },
+    "legacyLayout": {
+      "label": "Diseño clásico",
+      "description": "Restaura las barras laterales originales de Code y Agents, sin la barra compacta de iconos. Los otros diseños no cambian.",
+      "aria": "Diseño clásico sin la barra compacta de iconos"
+    },
     "behavior": {
       "title": "Comportamiento",
       "description": "Cómo el compositor envía y muestra los mensajes."

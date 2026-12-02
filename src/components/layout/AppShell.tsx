@@ -7,6 +7,7 @@ import { ChromeCorner, ChromeCornerProvider } from './ChromeCorner';
 import { ComponentSlot } from '@/components/plugins/ui/Slot';
 import { Sidebar } from './Sidebar';
 import { SidebarResizer } from './SidebarResizer';
+import { RAIL_WIDTH } from './CompactRail';
 import { useIsCompact, useReduceMotion } from './hooks';
 
 const EASE_OUT_SOFT: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -19,6 +20,11 @@ function RightPanelFallback({ children }: { children?: ReactNode }) {
 
 export interface AppShellProps {
   children: ReactNode;
+  /**
+   * Optional compact activity bar rendered before the sidebar. Code/Agents pass
+   * it when the classic layout setting is off; Chat never does.
+   */
+  rail?: ReactNode;
   /**
    * Sidebar surface of the active layout. Chat passes the conversation sidebar
    * (default), Code passes its sessions sidebar. The drawer variant receives
@@ -66,6 +72,7 @@ export interface AppShellProps {
  */
 export function AppShell({
   children,
+  rail,
   sidebar,
   sidebarLabel,
   rightPanel,
@@ -88,6 +95,7 @@ export function AppShell({
   const [liveWidth, setLiveWidth] = useState<number | null>(null);
   const width = clampSidebarWidth(liveWidth ?? sidebarWidth);
   const drawerWidth = clampSidebarWidth(sidebarWidth);
+  const railWidth = rail ? RAIL_WIDTH : 0;
 
   /* A persisted "open" sidebar must not cover the chat on small windows. */
   useEffect(() => {
@@ -144,6 +152,7 @@ export function AppShell({
           the window controls float in the corner owned by this shell. */}
       <ChromeCornerProvider docked={rightPanelDocked ?? rightPanelOpen}>
         <div className="relative flex min-h-0 flex-1">
+          {rail}
           {!isCompact ? (
             <motion.div
               initial={false}
@@ -160,7 +169,7 @@ export function AppShell({
           {/* Absolutely positioned after the sidebar edge: no layout width and no
               overlap with the conversation list scrollbar. */}
           {!isCompact && sidebarOpen ? (
-            <div className="absolute inset-y-0 z-30" style={{ left: width }}>
+            <div className="absolute inset-y-0 z-30" style={{ left: width + railWidth }}>
               <SidebarResizer
                 width={width}
                 onResize={handleResize}
@@ -202,7 +211,8 @@ export function AppShell({
                   transition={{ duration: reduceMotion ? 0 : 0.18 }}
                   onClick={() => setSidebarOpen(false)}
                   aria-hidden
-                  className="fixed inset-0 z-40 bg-background/70 backdrop-blur-sm"
+                  style={{ left: railWidth }}
+                  className="fixed inset-y-0 right-0 z-40 bg-background/70 backdrop-blur-sm"
                 />,
                 <motion.div
                   key="sidebar-drawer"
@@ -213,8 +223,8 @@ export function AppShell({
                   animate={{ x: 0 }}
                   exit={{ x: reduceMotion ? 0 : -drawerWidth }}
                   transition={transition}
-                  style={{ width: drawerWidth }}
-                  className="fixed inset-y-0 left-0 z-50 max-w-[calc(100vw-3rem)] shadow-2xl"
+                  style={{ width: drawerWidth, left: railWidth }}
+                  className="fixed inset-y-0 z-50 max-w-[calc(100vw-3rem)] shadow-2xl"
                 >
                   {renderSidebar({ onClose: () => setSidebarOpen(false) })}
                 </motion.div>,

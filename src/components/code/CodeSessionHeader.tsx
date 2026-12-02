@@ -48,6 +48,7 @@ import {
 import { PluginSlot } from '@/components/plugins/PluginHosts';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { LayoutTopRow } from '@/components/layout/LayoutTopRow';
+import { useCompactRailEnabled } from '@/components/layout/hooks';
 import { RecipeDiv } from '@/lib/plugins/ui/recipe';
 import type { SortableListApi } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -455,6 +456,7 @@ export function CodeSessionHeader() {
   const viewportWidth = useViewportWidth();
   /** The docked code panel only exists on wide windows (see CodePanel). */
   const canDock = viewportWidth >= SIDE_PANEL_DOCK_MIN_VIEWPORT;
+  const compactRailEnabled = useCompactRailEnabled();
 
   const { workspaces, pendingTrust, refreshContext, resolveTrust, cancelTrust, startSession } =
     useWorkspaces();
@@ -1487,7 +1489,7 @@ export function CodeSessionHeader() {
           {activeConversation ? (
             <CodeContextMeterChip conversationId={activeConversation.id} />
           ) : null}
-          {canDock ? (
+          {compactRailEnabled ? null : canDock ? (
             <Tooltip content={panelLabel} side="bottom">
               {panelButton}
             </Tooltip>

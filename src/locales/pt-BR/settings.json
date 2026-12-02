@@ -27,6 +27,11 @@
       "description": "Escolha quais modos aparecem no seletor da barra de título. Com apenas um layout ativo, o seletor fica oculto; pelo menos um permanece ativo.",
       "toggleAria": "Layout {{name}}"
     },
+    "legacyLayout": {
+      "label": "Layout clássico",
+      "description": "Restaura as barras laterais originais de Code e Agents, sem a barra compacta de ícones. Os outros layouts não mudam.",
+      "aria": "Layout clássico sem a barra compacta de ícones"
+    },
     "behavior": {
       "title": "Comportamento",
       "description": "Como o composer envia e exibe as mensagens."

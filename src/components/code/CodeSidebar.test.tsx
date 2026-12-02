@@ -87,6 +87,7 @@ function settings(overrides: Partial<Settings> = {}): Settings {
     showTokenUsage: true,
     reduceMotion: false,
     thinkingCollapsedByDefault: false,
+    legacyLayoutEnabled: true,
     fontScale: 1,
     includeAttachments: true,
     autoTitle: true,
@@ -1228,5 +1229,18 @@ describe('CodeSidebar — footer layout selector', () => {
     const selector = screen.getByRole('button', { name: 'Modo do aplicativo' });
     expect(settings.compareDocumentPosition(selector) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.body.textContent).not.toContain('v9.9.9');
+  });
+});
+
+describe('CodeSidebar — compact activity bar', () => {
+  it('hides the controls moved to the rail while the classic layout is off', () => {
+    useAppStore.setState({ settings: settings({ legacyLayoutEnabled: false }) });
+    renderSidebar();
+
+    expect(screen.queryByRole('button', { name: /Nova sess/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Plugins' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Skills' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Configurações' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Modo do aplicativo' })).toBeNull();
   });
 });

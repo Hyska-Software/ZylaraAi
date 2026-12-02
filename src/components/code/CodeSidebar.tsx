@@ -79,7 +79,7 @@ import { runningSubagentCount } from '@/components/layout/conversationSubagentRo
 import { useConversationSubagentCount } from '@/components/layout/useConversationSubagentCount';
 import { LayoutModeSwitch } from '@/components/layout/LayoutModeSwitch';
 import { FamilyAvatar } from '@/components/models/FamilyAvatar';
-import { useIsCompact } from '@/components/layout/hooks';
+import { useCompactRailEnabled, useIsCompact } from '@/components/layout/hooks';
 import { terminalManager } from './terminalManager';
 import { openWorkspaceTerminal } from './terminalOpen';
 import { NO_WORKSPACE_KEY, useWorkspaces } from './useWorkspaces';
@@ -887,6 +887,7 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
   const ui = usePluginUi();
   const prefs = usePluginUiPrefs();
   const isCompact = useIsCompact();
+  const compactRailEnabled = useCompactRailEnabled();
   const codeNav = useMemo(
     () =>
       navEntries('code', ui.nav, {
@@ -1228,41 +1229,45 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
     >
       <SidebarChromeRow onClose={onClose} />
 
-      <div className="flex items-center gap-1.5 px-3 pb-1.5 pt-2">
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={() => void handleNewAgent()}
-          loading={creatingSession || openingFolder}
-          leftIcon={<SquarePen className="size-4" />}
-          className="h-9 flex-1 justify-start rounded-xl px-3 text-[13px] font-medium"
-        >
-          {t('code:sidebar.newSession')}
-        </Button>
-      </div>
+      {compactRailEnabled ? null : (
+        <div className="flex items-center gap-1.5 px-3 pb-1.5 pt-2">
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => void handleNewAgent()}
+            loading={creatingSession || openingFolder}
+            leftIcon={<SquarePen className="size-4" />}
+            className="h-9 flex-1 justify-start rounded-xl px-3 text-[13px] font-medium"
+          >
+            {t('code:sidebar.newSession')}
+          </Button>
+        </div>
+      )}
 
       <Slot name="code.sidebar.header" owner={{ layout: 'code' }} />
       <Slot name="sidebar.nav.before" owner={{ layout: 'code' }} />
-      {codeNav.map((entry) => {
-        const Icon = pluginIcon(entry.icon);
-        const current =
-          entry.source === 'plugin'
-            ? pluginPages?.pluginId === entry.pluginId && pluginPages.pageId === entry.page
-            : !pluginPages && codeView === entry.page;
-        return (
-          <SidebarAction
-            key={entry.key}
-            icon={<Icon className="size-4" />}
-            label={entry.title}
-            ariaLabel={entry.ariaLabel ?? entry.title}
-            current={current}
-            onSelect={() => {
-              openNavTarget(entry);
-              if (isCompact) onClose?.();
-            }}
-          />
-        );
-      })}
+      {(compactRailEnabled ? codeNav.filter((entry) => entry.source !== 'host') : codeNav).map(
+        (entry) => {
+          const Icon = pluginIcon(entry.icon);
+          const current =
+            entry.source === 'plugin'
+              ? pluginPages?.pluginId === entry.pluginId && pluginPages.pageId === entry.page
+              : !pluginPages && codeView === entry.page;
+          return (
+            <SidebarAction
+              key={entry.key}
+              icon={<Icon className="size-4" />}
+              label={entry.title}
+              ariaLabel={entry.ariaLabel ?? entry.title}
+              current={current}
+              onSelect={() => {
+                openNavTarget(entry);
+                if (isCompact) onClose?.();
+              }}
+            />
+          );
+        },
+      )}
       <Slot name="sidebar.nav.after" owner={{ layout: 'code' }} />
       <PluginSidebarTabStrip layout="code" />
       <PluginSidebarTabHost layout="code" />
@@ -1587,21 +1592,23 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
       </div>
 
       <div className="border-t border-border px-2 py-2">
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={handleOpenSettings}
-            className={cn(
-              'flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-[13px] text-foreground-muted',
-              'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            )}
-          >
-            <Settings className="size-4" />
-            <span className="truncate">{t('code:sidebar.settings')}</span>
-          </button>
-          <LayoutModeSwitch onSelect={onClose} />
-        </div>
+        {compactRailEnabled ? null : (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={handleOpenSettings}
+              className={cn(
+                'flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-[13px] text-foreground-muted',
+                'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+              )}
+            >
+              <Settings className="size-4" />
+              <span className="truncate">{t('code:sidebar.settings')}</span>
+            </button>
+            <LayoutModeSwitch onSelect={onClose} />
+          </div>
+        )}
         <Slot name="code.sidebar.footer" owner={{ layout: 'code' }} />
       </div>
 

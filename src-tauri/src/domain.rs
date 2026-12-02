@@ -1485,6 +1485,9 @@ pub struct Settings {
     /// Opt-in: the context manager popover (usage, composition, prompt cache)
     /// shows only the essential lines. Session cost is unaffected.
     pub compact_context_manager: bool,
+    /// Opt-in: hides the compact activity bar in Code/Agents and restores the
+    /// original sidebar controls. Legacy config files keep the rail enabled.
+    pub legacy_layout_enabled: bool,
     /// Opt-in: replaces the reasoning selector with a sliding level control.
     pub reasoning_slider_enabled: bool,
     /// Root font-size multiplier relative to 16px; `DEFAULT_FONT_SCALE` is the new 100%.
@@ -1722,6 +1725,7 @@ impl Default for Settings {
             thinking_collapsed_by_default: false,
             detailed_agent_steps_enabled: false,
             compact_context_manager: false,
+            legacy_layout_enabled: false,
             reasoning_slider_enabled: false,
             font_scale: DEFAULT_FONT_SCALE,
             terminal_font_family: String::new(),

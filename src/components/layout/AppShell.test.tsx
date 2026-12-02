@@ -75,6 +75,25 @@ afterEach(() => {
   document.body.style.removeProperty('user-select');
 });
 
+describe('AppShell — compact activity bar', () => {
+  it('renders the rail before the sidebar and offsets the resizer by its width', () => {
+    useUiStore.setState({ sidebarWidth: 320 });
+
+    render(
+      <AppShell rail={<div data-testid="rail" />}>
+        <div data-testid="content" />
+      </AppShell>,
+    );
+
+    const rail = screen.getByTestId('rail');
+    expect(
+      rail.compareDocumentPosition(screen.getByTestId('sidebar')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(requiredSeparator().parentElement?.style.left).toBe('364px');
+  });
+});
+
 describe('AppShell — sidebar redimensionável', () => {
   it('applies the persisted width to the sidebar container and to the divider', () => {
     useUiStore.setState({ sidebarWidth: 320 });

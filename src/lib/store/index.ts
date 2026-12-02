@@ -72,6 +72,8 @@ export {
   normalizeCodePanelTabOrder,
   normalizeCodePanelOpenTabs,
   normalizeAgentPanelTabOrder,
+  normalizeRailOrder,
+  RAIL_ITEM_IDS,
   CODE_PANEL_TAB_ORDER_DEFAULT,
   AGENT_PANEL_TAB_ORDER_DEFAULT,
   clampSidebarWidth,
@@ -104,5 +106,6 @@ export type {
   CodeView,
   LayoutMode,
   MainView,
+  RailLayout,
   SidePanelMode,
 } from './uiStore';

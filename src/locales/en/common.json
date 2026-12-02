@@ -76,6 +76,9 @@
     "sidebarLabel": "Resize sidebar"
   },
   "shell": {
+    "rail": {
+      "aria": "Activity bar"
+    },
     "labels": {
       "conversations": "Conversations",
       "sessions": "Sessions",

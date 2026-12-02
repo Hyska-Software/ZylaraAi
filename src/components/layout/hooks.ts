@@ -31,6 +31,11 @@ export function useIsCompact(): boolean {
   return useMediaQuery(COMPACT_SIDEBAR_QUERY);
 }
 
+/** `true` while the compact activity bar replaces the moved sidebar controls. */
+export function useCompactRailEnabled(): boolean {
+  return useAppStore((state) => state.settings.legacyLayoutEnabled !== true);
+}
+
 /**
  * Motion should be reduced when the user asks so either through app settings
  * (DESIGN §11) or through the OS level `prefers-reduced-motion` media query.
