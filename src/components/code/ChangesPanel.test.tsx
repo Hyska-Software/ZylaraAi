@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useAppStore } from '@/lib/store';
 import type { FileChange, WorkspaceGitStatus } from '@/lib/types';
 
 const mocks = vi.hoisted(() => ({
@@ -60,7 +61,18 @@ const sessionChanges: FileChange[] = [
 const rowButton = (path: string) =>
   screen.getAllByTitle(path).find((element) => element.tagName === 'BUTTON') as HTMLElement;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  useAppStore.setState({
+    settings: {
+      ...useAppStore.getState().settings,
+      editorFontFamily: '',
+      editorFontSize: 12,
+      editorLineHeight: 1.7,
+      editorTabSize: 2,
+    },
+  });
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -375,6 +387,27 @@ describe('ChangesPanel', () => {
     expect(screen.queryByRole('group', { name: /Diff de/ })).toBeNull();
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(rowButton('src/b.ts')).toBeTruthy();
+  });
+
+  it('uses the app default font for the inline diff, ignoring viewer settings', () => {
+    useAppStore.setState({
+      settings: {
+        ...useAppStore.getState().settings,
+        editorFontFamily: 'Fira Code, monospace',
+        editorFontSize: 22,
+        editorLineHeight: 2,
+        editorTabSize: 5,
+      },
+    });
+    render(<ChangesPanel workspaceId="ws-1" gitStatus={status()} sessionChanges={sessionChanges} />);
+    fireEvent.click(rowButton('src/b.ts'));
+
+    const group = screen.getByRole('group', { name: 'Diff de src/b.ts' }) as HTMLElement;
+    expect(group.style.fontSize).toBe('12px');
+    expect(group.style.lineHeight).toBe('1.7');
+    expect(group.style.tabSize).toBe('2');
+    expect(group.style.fontFamily).toBe('');
+    expect(group.className).toContain('font-mono');
   });
 
   it('loads the diff through the api when the session has none', async () => {

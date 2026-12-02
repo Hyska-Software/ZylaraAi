@@ -5,6 +5,9 @@ import { Highlight } from 'prism-react-renderer';
 import { Spinner } from '@/components/ui';
 import { parseUnifiedDiff, type DiffLine, type DiffLineKind } from '@/lib/diff';
 import {
+  EDITOR_FONT_SIZE_DEFAULT,
+  EDITOR_LINE_HEIGHT_DEFAULT,
+  EDITOR_TAB_SIZE_DEFAULT,
   normalizeEditorFontFamily,
   normalizeEditorFontSize,
   normalizeEditorLineHeight,
@@ -27,6 +30,11 @@ export interface DiffViewProps {
   error?: string | null;
   /** Forces the binary card when the backend already knows there is no text diff. */
   binary?: boolean;
+  /**
+   * Uses the app's bundled monospace font at its factory size instead of the
+   * user's file-viewer typography. Useful for compact inline previews.
+   */
+  useDefaultTypography?: boolean;
   className?: string;
 }
 
@@ -48,7 +56,15 @@ export const SYNTAX_HIGHLIGHT_LINE_LIMIT = 4_000;
  * `bg-danger-soft`) and collapses hunks over 200 lines behind "ver mais".
  * Binary/large/empty diffs have honest states instead of a fake patch.
  */
-export function DiffView({ path, diff, loading, error, binary = false, className }: DiffViewProps) {
+export function DiffView({
+  path,
+  diff,
+  loading,
+  error,
+  binary = false,
+  useDefaultTypography = false,
+  className,
+}: DiffViewProps) {
   const { t } = useTranslation('code');
   const [copied, setCopied] = useState(false);
   const [expandedHunks, setExpandedHunks] = useState<ReadonlySet<number>>(() => new Set());
@@ -58,10 +74,18 @@ export function DiffView({ path, diff, loading, error, binary = false, className
     state.themes.find((entry) => entry.id === state.activeId),
   );
   const editorTheme = normalizeEditorTheme(settings.editorTheme);
-  const editorFontSize = normalizeEditorFontSize(settings.editorFontSize);
-  const editorLineHeight = normalizeEditorLineHeight(settings.editorLineHeight);
-  const editorTabSize = normalizeEditorTabSize(settings.editorTabSize);
-  const editorFontFamily = normalizeEditorFontFamily(settings.editorFontFamily);
+  const editorFontSize = useDefaultTypography
+    ? EDITOR_FONT_SIZE_DEFAULT
+    : normalizeEditorFontSize(settings.editorFontSize);
+  const editorLineHeight = useDefaultTypography
+    ? EDITOR_LINE_HEIGHT_DEFAULT
+    : normalizeEditorLineHeight(settings.editorLineHeight);
+  const editorTabSize = useDefaultTypography
+    ? EDITOR_TAB_SIZE_DEFAULT
+    : normalizeEditorTabSize(settings.editorTabSize);
+  const editorFontFamily = useDefaultTypography
+    ? ''
+    : normalizeEditorFontFamily(settings.editorFontFamily);
   const showLineNumbers = settings.editorLineNumbers !== false;
   const viewerStyle = useMemo(
     () => editorThemeStyle(activeTheme, editorTheme),

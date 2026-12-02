@@ -1131,6 +1131,7 @@ export function ChangesPanel({
                               diff={diffText}
                               loading={diffLoading}
                               error={diffError}
+                              useDefaultTypography
                               className="min-h-0 flex-1"
                             />
                           </li>
