@@ -73,6 +73,8 @@ describe('CompactRail', () => {
     render(<CompactRail layout="code" />);
 
     const rail = screen.getByRole('navigation', { name: 'Activity bar' });
+    expect(rail.className).toContain('bg-background');
+    expect(rail.className).not.toContain('bg-surface');
     expect(rail.className).not.toContain('border-r');
     expect(screen.getByRole('img', { name: 'App' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Toggle sidebar' })).toBeTruthy();
