@@ -35,6 +35,7 @@ import {
   Spinner,
   Switch,
 } from '@/components/ui';
+import { LayoutTopRow } from '@/components/layout/LayoutTopRow';
 import { api } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
 import { useUiStore } from '@/lib/store/uiStore';
@@ -474,72 +475,82 @@ export function PluginsView() {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
-      <header className="flex shrink-0 flex-col gap-3 border-b border-border px-5 pb-3 pt-4">
-        <div className="flex items-center gap-2">
-          <Puzzle aria-hidden className="size-4 text-accent" strokeWidth={2} />
-          <h1 className="text-[15px] font-semibold text-foreground">{t('view.title')}</h1>
-          <span className="rounded-full bg-surface-active px-2 py-0.5 text-[10.5px] text-foreground-muted">
-            {t('view.installedCount', { count: snapshot.plugins.length })}
-          </span>
-          <div className="ml-auto flex items-center gap-1.5">
-            <Button size="sm" variant="secondary" onClick={() => void openFilePicker()} disabled={busy}>
-              <Upload aria-hidden className="size-3.5" />
-              {t('actions.installFile')}
-            </Button>
-            {snapshot.devMode ? (
-              <Button size="sm" variant="ghost" onClick={() => void openFolderPicker()} disabled={busy}>
-                <FolderOpen aria-hidden className="size-3.5" />
-                {t('actions.installFolder')}
-              </Button>
-            ) : null}
-            <Button size="sm" variant="ghost" onClick={() => setUrlDialog(true)}>
-              <Link2 aria-hidden className="size-3.5" />
-              {t('actions.installUrl')}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setSettingsOpen('plugins')}
-              aria-label={t('actions.settings')}
-              title={t('actions.settings')}
-            >
-              <Settings aria-hidden className="size-3.5" />
-            </Button>
+      {/* Row 1 is the layout's chrome row: page identity on the left, page
+          actions before the global chrome cluster, with the window-control
+          corner reserved by `LayoutTopRow`. */}
+      <LayoutTopRow
+        className="border-b border-border px-3"
+        leading={
+          <div className="flex min-w-0 items-center gap-2">
+            <Puzzle aria-hidden className="size-4 shrink-0 text-accent" strokeWidth={2} />
+            <h1 className="min-w-0 truncate text-[13px] font-semibold text-foreground">
+              {t('view.title')}
+            </h1>
+            <span className="shrink-0 rounded-full bg-surface-active px-2 py-0.5 text-[10.5px] text-foreground-muted">
+              {t('view.installedCount', { count: snapshot.plugins.length })}
+            </span>
+            <Slot name="plugins.view.header" />
           </div>
-          <Slot name="plugins.view.header" />
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="relative min-w-0 flex-1">
-            <Search
-              aria-hidden
-              className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-foreground-subtle"
-            />
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t('view.searchPlaceholder')}
-              aria-label={t('view.searchPlaceholder')}
-              className="h-8 pl-8 text-[12px]"
-            />
-          </div>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={t('actions.refresh')}
-            title={t('actions.refresh')}
-            onClick={() => void usePluginStore.getState().reload()}
-          >
-            <RefreshCw aria-hidden className="size-3.5" />
+        }
+      >
+        <div className="flex items-center gap-1.5">
+          <Button size="sm" variant="secondary" onClick={() => void openFilePicker()} disabled={busy}>
+            <Upload aria-hidden className="size-3.5" />
+            {t('actions.installFile')}
+          </Button>
+          {snapshot.devMode ? (
+            <Button size="sm" variant="ghost" onClick={() => void openFolderPicker()} disabled={busy}>
+              <FolderOpen aria-hidden className="size-3.5" />
+              {t('actions.installFolder')}
+            </Button>
+          ) : null}
+          <Button size="sm" variant="ghost" onClick={() => setUrlDialog(true)}>
+            <Link2 aria-hidden className="size-3.5" />
+            {t('actions.installUrl')}
           </Button>
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => void api.openPluginsDir().catch((error) => toast.error(String(error)))}
+            onClick={() => setSettingsOpen('plugins')}
+            aria-label={t('actions.settings')}
+            title={t('actions.settings')}
           >
-            <FolderOpen aria-hidden className="size-3.5" />
-            {t('actions.openFolder')}
+            <Settings aria-hidden className="size-3.5" />
           </Button>
         </div>
+      </LayoutTopRow>
+
+      <header className="flex shrink-0 items-center gap-2 border-b border-border px-5 pb-3 pt-3">
+        <div className="relative min-w-0 flex-1">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-foreground-subtle"
+          />
+          <Input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t('view.searchPlaceholder')}
+            aria-label={t('view.searchPlaceholder')}
+            className="h-8 pl-8 text-[12px]"
+          />
+        </div>
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={t('actions.refresh')}
+          title={t('actions.refresh')}
+          onClick={() => void usePluginStore.getState().reload()}
+        >
+          <RefreshCw aria-hidden className="size-3.5" />
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => void api.openPluginsDir().catch((error) => toast.error(String(error)))}
+        >
+          <FolderOpen aria-hidden className="size-3.5" />
+          {t('actions.openFolder')}
+        </Button>
       </header>
 
       <PluginExperimentalNotice />

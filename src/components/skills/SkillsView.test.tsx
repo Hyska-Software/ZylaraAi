@@ -214,7 +214,8 @@ describe('SkillsView — carregamento e listagem', () => {
 
     // The four external repositories are read-only; disable still allowed.
     expect(screen.getAllByText('Somente leitura')).toHaveLength(4);
-    expect(screen.getAllByText(/desative para o agente ignorar/i)).toHaveLength(4);
+    // One shared notice replaces the four repeated per-group descriptions.
+    expect(screen.getAllByText(/desative para o agente ignorar/i)).toHaveLength(1);
   });
 
   it('mostra o estado vazio quando não há skills', async () => {
@@ -516,5 +517,61 @@ describe('SkillsView — prévia em Markdown', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByRole('button', { name: 'Visualizar skill office-docx' })).toBeTruthy();
+  });
+});
+
+describe('SkillsView — layout alinhado ao de Plugins', () => {
+  it('usa a linha de chrome como cabeçalho, sem faixa vazia acima', async () => {
+    renderView();
+    await screen.findByRole('region', { name: 'Zylara' });
+
+    const chromeRows = document.querySelectorAll('[data-tauri-drag-region].h-10');
+    expect(chromeRows).toHaveLength(1);
+    expect(chromeRows[0].textContent).toContain('Skills');
+    expect(chromeRows[0].textContent).toContain('Abrir pasta de skills');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+
+  it('filtra as skills pela busca em todas as origens', async () => {
+    renderView();
+    await screen.findByRole('region', { name: 'Zylara' });
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Buscar skills' }), {
+      target: { value: 'git-helper' },
+    });
+
+    expect(screen.queryByRole('switch', { name: 'Ativar skill office-docx' })).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Ativar skill git-helper' })).toBeTruthy();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Agentes',
+    ]);
+  });
+
+  it('filtra por origem pelas abas e mostra estado vazio para busca sem resultados', async () => {
+    renderView();
+    await screen.findByRole('region', { name: 'Zylara' });
+
+    // Radix Tabs activates on pointer/mouse down, not on a bare click.
+    fireEvent.mouseDown(screen.getByRole('tab', { name: /Outros agentes/ }));
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Agentes',
+      'Codex',
+      'Claude',
+      'OpenCode',
+    ]);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Buscar skills' }), {
+      target: { value: 'inexistente' },
+    });
+    expect(await screen.findByText('Nenhuma skill corresponde')).toBeTruthy();
+  });
+
+  it('recarrega a lista pelo botão de atualizar', async () => {
+    renderView();
+    await screen.findByRole('region', { name: 'Zylara' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar skills' }));
+
+    await waitFor(() => expect(mocks.getSkills).toHaveBeenCalledTimes(2));
   });
 });

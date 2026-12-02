@@ -192,6 +192,21 @@ describe('WorkspaceCenter — modo Chat', () => {
     expect(screen.getByTestId('library-view')).toBeTruthy();
     expect(screen.getByTestId('chat-view').parentElement?.className).toContain('hidden');
   });
+
+  it('does not add an empty chrome row above Plugins or Skills', () => {
+    useUiStore.setState({ activeView: 'plugins' });
+    const plugins = render(<WorkspaceCenter />);
+
+    expect(screen.getByTestId('plugins-view')).toBeTruthy();
+    expect(document.querySelectorAll('[data-tauri-drag-region]')).toHaveLength(0);
+    plugins.unmount();
+
+    useUiStore.setState({ activeView: 'skills' });
+    render(<WorkspaceCenter />);
+
+    expect(screen.getByTestId('skills-view')).toBeTruthy();
+    expect(document.querySelectorAll('[data-tauri-drag-region]')).toHaveLength(0);
+  });
 });
 
 describe('WorkspaceCenter — modo Code', () => {

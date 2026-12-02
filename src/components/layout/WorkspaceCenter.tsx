@@ -143,15 +143,14 @@ export function WorkspaceCenter() {
       activeChannelId === null &&
       activeId === null
     ) {
+      // PluginsView paints its own chrome row (DESIGN §5), so the shell must
+      // not add a second, empty row above it.
       return (
-        <div className="flex h-full min-h-0 flex-col">
-          <LayoutTopRow />
-          <div className="min-h-0 flex-1">
-            <ComponentSlot
-              name="plugins.view"
-              fallback={PluginsView as unknown as PluginComponent}
-            />
-          </div>
+        <div className="min-h-0 flex-1">
+          <ComponentSlot
+            name="plugins.view"
+            fallback={PluginsView as unknown as PluginComponent}
+          />
         </div>
       );
     }
@@ -219,11 +218,9 @@ export function WorkspaceCenter() {
 
   const body = (
     <>
-      {/* Pages that replace the conversation column (Biblioteca, Skills, Plugins
-          e páginas de plugin) still need the layout chrome row. */}
-      {isCode ? (showHeader ? null : <LayoutTopRow />) : showPlugins || showSkills || showLibrary ? (
-        <LayoutTopRow />
-      ) : null}
+      {/* Skills and Plugins own their chrome row. Biblioteca still uses the
+          shared row until it gets the same treatment. */}
+      {!isCode && showLibrary ? <LayoutTopRow /> : null}
       {/* Stable wrapper: the conversation below keeps its DOM position across
           layout switches (see `aria-controls` of the Code session tabs). The
           header stays mounted while the Code Skills page is open so the open
