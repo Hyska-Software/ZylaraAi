@@ -221,6 +221,7 @@ describe('CompactRail', () => {
 
     const footer = document.querySelector<HTMLElement>('[data-rail-footer="code"]');
     expect(footer).not.toBeNull();
+    expect((footer as HTMLElement).className).not.toContain('border-t');
     const settings = screen.getByRole('button', { name: 'Settings' });
     const selector = screen.getByRole('group', { name: 'Application mode' });
     expect((footer as HTMLElement).contains(settings)).toBe(true);

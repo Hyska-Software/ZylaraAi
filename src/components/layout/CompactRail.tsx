@@ -306,7 +306,7 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
 
       <div
         data-rail-footer={layout}
-        className="mt-auto flex w-full flex-col items-center gap-1 border-t border-border pt-2"
+        className="mt-auto flex w-full flex-col items-center gap-1 pt-2"
       >
         {footerItems.map((item) =>
           item.id === 'action:layout-switch' ? (
