@@ -1,8 +1,10 @@
 /** Icon-only activity bar for the Code and Agents layouts. */
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LayoutGrid, MessageSquarePlus, Settings, SquarePen, type LucideIcon } from 'lucide-react';
+import { LayoutGrid, PanelLeft, Settings, type LucideIcon } from 'lucide-react';
 
+import { BrandMark } from '@/components/chat/BrandMark';
+import { Slot } from '@/components/plugins/ui/Slot';
 import { IconButton, SortableList, sortableDropClass, type SortableListApi } from '@/components/ui';
 import { LAYOUT_MODES } from '@/lib/layoutModes';
 import { navEntries, openNavTarget } from '@/lib/plugins/ui/nav';
@@ -53,10 +55,11 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
   const activeAgentId = useUiStore((state) => state.activeAgentId);
   const activeChannelId = useUiStore((state) => state.activeChannelId);
   const pluginPages = useUiStore((state) => state.pluginPages[layout]);
+  const sidebarOpen = useUiStore((state) => state.sidebarOpen);
+  const toggleSidebar = useUiStore((state) => state.toggleSidebar);
   const setActiveAgentId = useUiStore((state) => state.setActiveAgentId);
   const setActiveChannelId = useUiStore((state) => state.setActiveChannelId);
   const openSettings = useUiStore((state) => state.openSettings);
-  const startNewConversation = useChatStore((state) => state.startNewConversation);
   const clearActiveConversation = useChatStore((state) => state.clearActiveConversation);
 
   const entries = useMemo(
@@ -90,20 +93,21 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
       },
     }));
 
-    const newSession: RailItem = {
-      id: 'action:new-session',
-      icon: layout === 'code' ? SquarePen : MessageSquarePlus,
-      label:
-        layout === 'code' ? t('code:sidebar.newSession') : t('agents:sidebar.newConversation'),
+    const brand: RailItem = {
+      id: 'action:brand',
+      icon: LayoutGrid,
+      label: t('shell.rail.brand'),
       active: false,
-      disabled: layout === 'agent' && !activeAgentId,
+      onSelect: () => undefined,
+    };
+
+    const sidebarToggle: RailItem = {
+      id: 'action:sidebar-toggle',
+      icon: PanelLeft,
+      label: t('shell.titlebar.toggleSidebar'),
+      active: sidebarOpen,
       onSelect: () => {
-        if (layout === 'code') {
-          /* CodeSessionHeader owns session creation; reuse its global event. */
-          window.dispatchEvent(new Event('zylara:code-new-session'));
-        } else if (activeAgentId) {
-          void startNewConversation('agent', { agentId: activeAgentId });
-        }
+        toggleSidebar();
         onClose?.();
       },
     };
@@ -127,7 +131,13 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
       onSelect: () => undefined,
     };
 
-    return [newSession, ...hostItems, settings, ...(showLayoutSwitch ? [layoutSwitch] : [])];
+    return [
+      brand,
+      sidebarToggle,
+      ...hostItems,
+      settings,
+      ...(showLayoutSwitch ? [layoutSwitch] : []),
+    ];
   }, [
     activeAgentId,
     activeChannelId,
@@ -142,8 +152,9 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
     setActiveAgentId,
     setActiveChannelId,
     showLayoutSwitch,
-    startNewConversation,
+    sidebarOpen,
     t,
+    toggleSidebar,
   ]);
 
   const movableItems = items.filter((item) => !FIXED_RAIL_IDS.has(item.id));
@@ -183,20 +194,33 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
                   {...sortable.dropProps(id)}
                   className={cn('shrink-0', sortableDropClass)}
                 >
-                  <IconButton
-                    {...sortable.itemProps(id)}
-                    label={item.label}
-                    title={item.label}
-                    size="md"
-                    variant="ghost"
-                    active={item.active}
-                    disabled={item.disabled}
-                    data-rail-item={id}
-                    onClick={item.onSelect}
-                    className={cn(!sortable.disabled && 'cursor-grab active:cursor-grabbing')}
-                  >
-                    <item.icon aria-hidden className="size-4" />
-                  </IconButton>
+                  {id === 'action:brand' ? (
+                    <div
+                      {...sortable.itemProps(id)}
+                      role="img"
+                      aria-label={item.label}
+                      tabIndex={0}
+                      data-rail-item={id}
+                      className="flex size-9 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    >
+                      <Slot name="app.titlebar.brand" fallback={<BrandMark size={20} />} />
+                    </div>
+                  ) : (
+                    <IconButton
+                      {...sortable.itemProps(id)}
+                      label={item.label}
+                      title={item.label}
+                      size="md"
+                      variant="ghost"
+                      active={item.active}
+                      disabled={item.disabled}
+                      data-rail-item={id}
+                      onClick={item.onSelect}
+                      className={cn(!sortable.disabled && 'cursor-grab active:cursor-grabbing')}
+                    >
+                      <item.icon aria-hidden className="size-4" />
+                    </IconButton>
+                  )}
                 </div>
               );
             })}

@@ -64,4 +64,12 @@ describe('SidebarChromeRow', () => {
     expect(screen.getByRole('button', { name: 'Atualização v0.2.0 disponível' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Fechar barra lateral' })).toBeTruthy();
   });
+
+  it('replaces the app mark and sidebar toggle with the primary action', () => {
+    render(<SidebarChromeRow primaryAction={<button type="button" aria-label="Nova sessão" />} />);
+
+    expect(screen.getByRole('button', { name: 'Nova sessão' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Alternar barra lateral' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Atualização v0.2.0 disponível' })).toBeTruthy();
+  });
 });

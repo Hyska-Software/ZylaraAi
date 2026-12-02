@@ -294,14 +294,16 @@ export type RailLayout = 'code' | 'agent';
 /** Ids of every rail item, in their factory order. */
 export const RAIL_ITEM_IDS: Record<RailLayout, readonly string[]> = {
   code: [
-    'action:new-session',
+    'action:brand',
+    'action:sidebar-toggle',
     'host:plugins-code',
     'host:skills-code',
     'action:settings',
     'action:layout-switch',
   ],
   agent: [
-    'action:new-session',
+    'action:brand',
+    'action:sidebar-toggle',
     'host:plugins-agent',
     'host:team-agent',
     'host:routines-agent',

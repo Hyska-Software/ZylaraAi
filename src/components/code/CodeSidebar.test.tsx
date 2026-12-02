@@ -1237,7 +1237,9 @@ describe('CodeSidebar — compact activity bar', () => {
     useAppStore.setState({ settings: settings({ legacyLayoutEnabled: false }) });
     renderSidebar();
 
-    expect(screen.queryByRole('button', { name: /Nova sess/i })).toBeNull();
+    // New session moves into the chrome row, in place of the app mark and toggle.
+    expect(screen.getByRole('button', { name: /Nova sess/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Alternar barra lateral' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Plugins' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Skills' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Configurações' })).toBeNull();

@@ -77,7 +77,8 @@
   },
   "shell": {
     "rail": {
-      "aria": "Activity bar"
+      "aria": "Activity bar",
+      "brand": "App"
     },
     "labels": {
       "conversations": "Conversations",

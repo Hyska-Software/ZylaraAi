@@ -51,6 +51,7 @@ import {
 } from '@/components/ui';
 import type { SortableListApi } from '@/components/ui';
 import { SidebarChromeRow } from '@/components/layout/SidebarChromeRow';
+import { NewSessionButton } from '@/components/layout/NewSessionButton';
 import { api } from '@/lib/api';
 import { localeLowerCase } from '@/lib/i18n/format';
 import { usePluginUi } from '@/lib/plugins/ui/registry';
@@ -1227,7 +1228,12 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
       aria-label={t('code:sidebar.aria')}
       className={cn('flex h-full w-full min-w-0 flex-col bg-surface', className)}
     >
-      <SidebarChromeRow onClose={onClose} />
+      <SidebarChromeRow
+        onClose={onClose}
+        primaryAction={
+          compactRailEnabled ? <NewSessionButton layout="code" onSelect={onClose} /> : undefined
+        }
+      />
 
       {compactRailEnabled ? null : (
         <div className="flex items-center gap-1.5 px-3 pb-1.5 pt-2">

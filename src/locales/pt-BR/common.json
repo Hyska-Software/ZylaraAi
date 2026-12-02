@@ -77,7 +77,8 @@
   },
   "shell": {
     "rail": {
-      "aria": "Barra de atividades"
+      "aria": "Barra de atividades",
+      "brand": "Aplicativo"
     },
     "labels": {
       "conversations": "Conversas",

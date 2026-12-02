@@ -99,6 +99,7 @@ import {
 import type { Agent, AgentChannel, Conversation } from '@/lib/types';
 import { cn, compareConversationOrder, createSerialRunner } from '@/lib/utils';
 import { SidebarChromeRow } from '@/components/layout/SidebarChromeRow';
+import { NewSessionButton } from '@/components/layout/NewSessionButton';
 
 const runChannelReorder = createSerialRunner();
 
@@ -986,7 +987,12 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
 
   return (
     <aside className={cn('flex h-full min-h-0 flex-col bg-surface', className)}>
-      <SidebarChromeRow onClose={onClose} />
+      <SidebarChromeRow
+        onClose={onClose}
+        primaryAction={
+          compactRailEnabled ? <NewSessionButton layout="agent" onSelect={onClose} /> : undefined
+        }
+      />
       <div className="flex h-9 shrink-0 items-center justify-between px-3">
         <span className="text-[12px] font-semibold uppercase tracking-wide text-foreground-subtle">
           {t('sidebar.header')}

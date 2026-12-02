@@ -54,7 +54,9 @@ describe('CompactRail', () => {
     render(<CompactRail layout="code" />);
 
     expect(screen.getByRole('navigation', { name: 'Activity bar' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'New session' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'App' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Toggle sidebar' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'New session' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Plugins' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Skills' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
@@ -70,16 +72,24 @@ describe('CompactRail', () => {
     expect(useUiStore.getState().codePanelOpen).toBe(false);
   });
 
-  it('shows the Agents navigation and disables new session without an agent', () => {
+  it('shows the Agents navigation without the new conversation button', () => {
     useUiStore.setState({ activeAgentId: null });
     render(<CompactRail layout="agent" />);
 
-    expect((screen.getByRole('button', { name: 'New conversation' }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect(screen.queryByRole('button', { name: 'New conversation' })).toBeNull();
+    expect(screen.getByRole('img', { name: 'App' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Toggle sidebar' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Plugins' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Team' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Routines' })).toBeTruthy();
+  });
+
+  it('toggles the left sidebar from the rail', () => {
+    useUiStore.setState({ sidebarOpen: true });
+    render(<CompactRail layout="code" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle sidebar' }));
+    expect(useUiStore.getState().sidebarOpen).toBe(false);
   });
 
   it('reorders icons with a pointer drag and persists the new order', () => {
@@ -98,13 +108,13 @@ describe('CompactRail', () => {
       (item as HTMLElement).getBoundingClientRect = () => rect(index * 36);
     });
 
-    const first = root.querySelector<HTMLElement>('[data-rail-item="action:new-session"]');
+    const first = root.querySelector<HTMLElement>('[data-rail-item="action:brand"]');
     fireEvent.pointerDown(first as HTMLElement, { button: 0, clientX: 20, clientY: 18 });
     fireEvent.pointerMove(window, { clientX: 20, clientY: 110 });
     fireEvent.pointerUp(window, { clientX: 20, clientY: 110 });
 
     const order = useUiStore.getState().railOrder.code;
-    expect(order.indexOf('action:new-session')).toBeGreaterThan(0);
+    expect(order.indexOf('action:brand')).toBeGreaterThan(0);
     expect(new Set(order).size).toBe(order.length);
   });
 

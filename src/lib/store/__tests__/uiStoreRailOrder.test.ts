@@ -38,13 +38,13 @@ describe('uiStore — compact activity bar order', () => {
     useUiStore.getState().setRailOrder('agent', [
       'action:settings',
       'host:team-agent',
-      'action:new-session',
+      'action:sidebar-toggle',
     ]);
 
     expect(useUiStore.getState().railOrder.agent.slice(0, 3)).toEqual([
       'action:settings',
       'host:team-agent',
-      'action:new-session',
+      'action:sidebar-toggle',
     ]);
     expect(useUiStore.getState().railOrder.code).toEqual(RAIL_ITEM_IDS.code);
   });
@@ -66,7 +66,7 @@ describe('uiStore — compact activity bar order', () => {
     await useUiStore.persist.rehydrate();
 
     const code = useUiStore.getState().railOrder.code;
-    expect(code.slice(0, 2)).toEqual(['host:skills-code', 'action:new-session']);
+    expect(code.slice(0, 2)).toEqual(['host:skills-code', 'action:brand']);
     expect(code).not.toContain('removed-plugin');
     expect(new Set(code).size).toBe(code.length);
     expect(useUiStore.getState().railOrder.agent).toEqual(RAIL_ITEM_IDS.agent);

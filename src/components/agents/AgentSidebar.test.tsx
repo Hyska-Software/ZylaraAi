@@ -485,7 +485,9 @@ describe('AgentSidebar — compact activity bar', () => {
     });
     render(<AgentSidebar />);
 
-    expect(screen.queryByRole('button', { name: 'Nova conversa' })).toBeNull();
+    // New conversation moves into the chrome row, in place of the moved icons.
+    expect(screen.getByRole('button', { name: 'Nova conversa' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Alternar barra lateral' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Configurações' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Modo do aplicativo' })).toBeNull();
     expect(screen.getByRole('button', { name: /Quadro de tarefas/ })).toBeTruthy();
