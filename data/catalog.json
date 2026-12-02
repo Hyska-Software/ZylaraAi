@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-02T13:17:26.929Z",
+ "generatedAt": "2026-12-02T21:57:09.140Z",
  "sources": {
   "docs": [
    "https://opencode.ai/v2/docs/console/go/",
@@ -10866,7 +10866,7 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "MISTRAL_API_KEY",
-   "defaultModelId": "deepseek-v4-1-flash-1017",
+   "defaultModelId": "zai-glm-5-4",
    "models": [
     {
      "id": "deepseek-v4-1-flash-1017",
@@ -11240,41 +11240,6 @@
      "status": "stable"
     },
     {
-     "id": "voxtral-small-latest",
-     "name": "Voxtral Small (latest)",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": false,
-     "reasoningOptions": [],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "audio",
-       "pdf"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 32768,
-     "maxOutput": 32000,
-     "cost": {
-      "input": 0.1,
-      "output": 0.3
-     },
-     "releaseDate": "2025-07-15",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Instruct model with native audio input for speech understanding and tool use",
-     "tags": [
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "zai-glm-5-3",
      "name": "GLM-5.3",
      "family": "glm",
@@ -11363,6 +11328,50 @@
       "fast",
       "reasoning",
       "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "zai-glm-5-4",
+     "name": "GLM-5.4",
+     "family": "glm",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": false,
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 1.4,
+      "output": 4.4,
+      "cache_read": 0.14
+     },
+     "releaseDate": "2026-11-23",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Multimodal GLM flagship model for coding, agents, and complex project delivery",
+     "tags": [
+      "open-weights",
+      "reasoning"
      ],
      "status": "stable"
     },
@@ -13896,7 +13905,7 @@
     },
     {
      "id": "upstage/solar-mini-4-5",
-     "name": "Solar Mini 4.5",
+     "name": "Solar Mini 4.5 (Preview)",
      "family": "default",
      "protocols": [
       "openai-chat"
@@ -14710,7 +14719,7 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "AI_GATEWAY_API_KEY",
-   "defaultModelId": "amazon/ergo-1.0",
+   "defaultModelId": "subquadratic/subq-savant-1.4",
    "models": [
     {
      "id": "anthropic/claude-fable-5.2",
@@ -14750,55 +14759,6 @@
       "output": 40,
       "cache_read": 0.2,
       "cache_write": 10
-     },
-     "releaseDate": "2026-11-09",
-     "knowledge": "2026-06",
-     "openWeights": false,
-     "description": "Claude model for creative writing, analysis, and controlled agent workflows",
-     "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "anthropic/claude-fable-5.2-fast",
-     "name": "Claude Fable 5.2 (Fast)",
-     "family": "claude",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "pdf"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1000000,
-     "maxOutput": 128000,
-     "cost": {
-      "input": 16,
-      "output": 80,
-      "cache_read": 0.4,
-      "cache_write": 20
      },
      "releaseDate": "2026-11-09",
      "knowledge": "2026-06",
@@ -14987,6 +14947,52 @@
      "description": "Looped MoE reasoning model (26.4B total, 3.4B active) for agentic coding, vision, and knowledge work",
      "tags": [
       "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "subquadratic/subq-savant-1.4",
+     "name": "SubQ Savant 1.4",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 4194304,
+     "maxOutput": 4194304,
+     "cost": {
+      "input": 0.1,
+      "output": 0.5,
+      "cache_read": 0.01
+     },
+     "releaseDate": "2026-12-02",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
+     "tags": [
       "reasoning",
       "vision"
      ],
