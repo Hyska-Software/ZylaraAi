@@ -492,6 +492,18 @@ describe('AgentSidebar — compact activity bar', () => {
     expect(screen.queryByRole('button', { name: 'Modo do aplicativo' })).toBeNull();
     expect(screen.getByRole('button', { name: /Quadro de tarefas/ })).toBeTruthy();
   });
+
+  it('drops the host pages from the footer while the rail owns the navigation', () => {
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: false },
+    });
+    render(<AgentSidebar />);
+
+    // Team, Routines and Plugins live in the compact rail now.
+    expect(screen.queryByRole('button', { name: 'Equipe' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rotinas' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Plugins' })).toBeNull();
+  });
 });
 
 describe('AgentSidebar — novo desenho', () => {

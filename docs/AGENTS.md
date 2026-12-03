@@ -561,8 +561,9 @@ Contrato completo: `docs/DOCKER.md`.
   título **Agentes**, contador de personas e cluster de ações (painel direito,
   quadro de tarefas, novo agente), botão **Nova conversa** (desabilitado sem
   persona ativa), slot `agent.sidebar.header`, busca preenchida, faixa de
-  atividade (`accent-soft`) exibida só com streams e o rodapé com
-  Equipe/Rotinas/Plugins, Configurações e seletor de layout.
+  atividade (`accent-soft`) exibida só com streams e o rodapé com as páginas do
+  host (Equipe/Rotinas/Plugins), as páginas contribuídas por plugins,
+  Configurações e o seletor de layout.
 - Seções na ordem **Fixados → departamentos → Canais**; cada cabeçalho tem
   11 px, rótulo sentence case, contador e uma única ação (`+` dos canais).
   Departamentos são disclosure (`aria-expanded`/`aria-controls`) e a busca força
@@ -574,7 +575,8 @@ Contrato completo: `docs/DOCKER.md`.
   `agent.sidebar.header`, `agent.thread.row.frame`, `agent.channel.row.frame`,
   `agent.sidebar.footer` e `sidebar.nav.before|after` são preservados.
 - Com `CompactRail` ativo (`legacyLayoutEnabled: false`) os controles de chrome e
-  do rodapé desaparecem, como nos demais layouts.
+  do rodapé saem da sidebar: o rail assume as páginas do host, o seletor de
+  layout e Configurações, e o rodapé fica apenas com as páginas de plugins.
 
 ## 10. Cache e segurança
 

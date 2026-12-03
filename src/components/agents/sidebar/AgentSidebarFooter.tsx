@@ -27,9 +27,10 @@ export interface AgentSidebarFooterProps {
 }
 
 /**
- * Footer of the Agentes sidebar: navigation rows (Team, Routines, Plugins and
- * plugin pages) followed by the settings row and the layout switch. The plugin
- * slots and the contributed tab strip keep their original order.
+ * Footer of the Agentes sidebar: navigation rows (host pages when the compact
+ * rail is off, always the plugin-contributed pages), then the settings row and
+ * the layout switch. The plugin slots and the contributed tab strip keep their
+ * original order.
  */
 export function AgentSidebarFooter({
   entries,
@@ -43,11 +44,16 @@ export function AgentSidebarFooter({
   onClose,
 }: AgentSidebarFooterProps) {
   const { t } = useTranslation('agents');
+  // The compact rail already renders the host pages (Team, Routines, Plugins),
+  // so the sidebar keeps only plugin-contributed entries in that mode.
+  const visibleEntries = compactRailEnabled
+    ? entries.filter((entry) => entry.source !== 'host')
+    : entries;
   return (
     <div className="shrink-0 border-t border-border px-2 py-2">
       <PluginSlot slot="agent.sidebar.footer" className="mb-1 px-1" compact />
       <Slot name="sidebar.nav.before" owner={{ layout: 'agent' }} />
-      {entries.map((entry) => {
+      {visibleEntries.map((entry) => {
         const Icon = pluginIcon(entry.icon);
         const current =
           entry.source === 'plugin'
