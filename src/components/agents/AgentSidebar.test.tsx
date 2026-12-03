@@ -168,8 +168,8 @@ afterEach(() => {
   cleanup();
 });
 
-describe('AgentSidebar — linhas alinhadas à borda esquerda', () => {
-  it('keeps the list flush left with symmetric padding inside thread and channel rows', async () => {
+describe('AgentSidebar — gutters laterais simétricos', () => {
+  it('keeps equal gutters on the list and symmetric padding inside thread and channel rows', async () => {
     mocks.listAgentChannels.mockResolvedValue([channel()]);
     render(<AgentSidebar />);
 
@@ -182,10 +182,12 @@ describe('AgentSidebar — linhas alinhadas à borda esquerda', () => {
     expect(channelRow.className).toContain('pl-2');
     expect(channelRow.className).toContain('pr-8');
 
+    // The scroller owns the symmetric gutter, so row backgrounds never touch an
+    // edge and the left inset matches the right one.
     const scroller = threadRow?.closest('.overflow-y-auto');
     expect(scroller).not.toBeNull();
-    expect(scroller?.className).not.toMatch(/(^|\s)(px|pl)-\d/);
-    expect(scroller?.className).toContain('pr-2');
+    expect(scroller?.className).toContain('px-3');
+    expect(scroller?.className).not.toMatch(/\bpr-2\b/);
   });
 });
 

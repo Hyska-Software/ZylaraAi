@@ -135,7 +135,7 @@ export function AgentSidebarAgentRow({
     <div {...sortable.dropProps(agent.id)} className={sortableDropClass}>
       <div
         className={cn(
-          'group/agent relative flex items-center rounded-xl pl-0.5 pr-1',
+          'group/agent relative flex items-center rounded-xl pl-1 pr-1',
           'transition-colors duration-150 motion-reduce:transition-none',
           active ? 'bg-surface-active' : 'hover:bg-surface-hover',
         )}

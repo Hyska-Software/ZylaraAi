@@ -50,7 +50,7 @@ export function AgentSidebarFooter({
     ? entries.filter((entry) => entry.source !== 'host')
     : entries;
   return (
-    <div className="shrink-0 border-t border-border px-2 py-2">
+    <div className="shrink-0 border-t border-border px-3 py-2">
       <PluginSlot slot="agent.sidebar.footer" className="mb-1 px-1" compact />
       <Slot name="sidebar.nav.before" owner={{ layout: 'agent' }} />
       {visibleEntries.map((entry) => {

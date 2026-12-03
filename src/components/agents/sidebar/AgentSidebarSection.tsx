@@ -61,7 +61,7 @@ export function AgentSidebarSectionHeader({
           aria-controls={collapsed ? undefined : controlsId}
           onClick={onToggle}
           className={cn(
-            'flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md pl-2 pr-1 text-[11px] font-medium text-foreground-subtle',
+            'flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md pl-1 pr-1 text-[11px] font-medium text-foreground-subtle',
             'transition-colors duration-150 hover:text-foreground-muted',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none',
           )}
@@ -76,7 +76,7 @@ export function AgentSidebarSectionHeader({
           {content}
         </button>
       ) : (
-        <div className="flex h-7 min-w-0 flex-1 items-center gap-1 pl-2 pr-1 text-[11px] font-medium text-foreground-subtle">
+        <div className="flex h-7 min-w-0 flex-1 items-center gap-1 pl-1 pr-1 text-[11px] font-medium text-foreground-subtle">
           {content}
         </div>
       )}
