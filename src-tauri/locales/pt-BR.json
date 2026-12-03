@@ -768,5 +768,10 @@
   "github.errors.server": "o GitHub retornou um erro ({status})",
   "github.errors.timeout": "o GitHub demorou demais para responder",
   "github.errors.unauthorized": "token do GitHub inválido ou expirado",
-  "github.errors.validation": "o GitHub recusou os dados: {detail}"
+  "github.errors.validation": "o GitHub recusou os dados: {detail}",
+  "composio.errors.noKey": "COMPOSIO_KEY_REQUIRED: informe a chave do seu projeto Composio nas Configurações",
+  "composio.errors.keyTooShort": "COMPOSIO_KEY_INVALID: a chave do projeto é muito curta",
+  "composio.errors.keyWhitespace": "COMPOSIO_KEY_INVALID: a chave não pode conter espaços",
+  "composio.errors.invalidToolkit": "COMPOSIO_TOOLKIT_INVALID: slug de toolkit inválido",
+  "composio.errors.invalidUserId": "COMPOSIO_IDENTITY_INVALID: o id local do usuário é inválido"
 }

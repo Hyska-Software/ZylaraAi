@@ -15,6 +15,7 @@ mod agents;
 mod acp;
 mod catalog;
 mod commands;
+mod composio;
 mod computer;
 mod concurrency;
 mod config;
@@ -483,6 +484,13 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::code::respond_approval,
             commands::code::respond_question,
             commands::code::mcp_status,
+            /* -------- Composio apps (F1) -------- */
+            commands::composio::composio_status,
+            commands::composio::composio_set_key,
+            commands::composio::composio_sessions_reset,
+            commands::composio::composio_connections,
+            commands::composio::composio_link,
+            commands::composio::composio_toolkits,
             commands::code::list_approval_rules,
             commands::code::save_approval_rule,
             commands::code::delete_approval_rule,

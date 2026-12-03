@@ -603,6 +603,9 @@ pub struct SecretsFile {
     /// ACP agent environment under `<provider-id>:<ENV_NAME>`. Kept out of the
     /// SQLite row so agent env values never reach the renderer or the database.
     pub acp: BTreeMap<String, String>,
+    /// BYOK Composio project key. Additive block: older files parse with `None`.
+    #[serde(default)]
+    pub composio: Option<String>,
 }
 
 impl Default for SecretsFile {
@@ -614,6 +617,7 @@ impl Default for SecretsFile {
             github: GitHubSecrets::default(),
             plugins: BTreeMap::new(),
             acp: BTreeMap::new(),
+            composio: None,
         }
     }
 }
@@ -630,6 +634,7 @@ impl std::fmt::Debug for SecretsFile {
                 &self.plugins.keys().collect::<Vec<_>>(),
             )
             .field("acp", &self.acp.keys().collect::<Vec<_>>())
+            .field("composio", &self.composio.as_ref().map(|_| REDACTED))
             .finish()
     }
 }
@@ -1260,6 +1265,81 @@ pub fn set_api_key(app: &AppHandle, provider_id: &str, key: Option<&str>) -> any
 }
 
 /* ------------------------------------------------------------------ */
+/* Composio (BYOK key + stable local user id)                          */
+/* ------------------------------------------------------------------ */
+
+fn secrets_path_at(data_dir: &Path) -> PathBuf {
+    data_dir.join("secrets.json")
+}
+
+fn composio_identity_path(data_dir: &Path) -> PathBuf {
+    data_dir.join("composio.json")
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ComposioIdentity {
+    user_id: String,
+}
+
+/// Stable `user_id` for Composio sessions. Created once next to `secrets.json`;
+/// a corrupt existing file is never overwritten.
+pub fn composio_user_id_at(data_dir: &Path) -> anyhow::Result<String> {
+    let path = composio_identity_path(data_dir);
+    if path.exists() {
+        let raw = std::fs::read_to_string(&path)
+            .with_context(|| format!("falha ao ler {}", path.display()))?;
+        let identity: ComposioIdentity = serde_json::from_str(&raw)
+            .with_context(|| crate::i18n::t("composio.errors.invalidUserId"))?;
+        if identity.user_id.trim().is_empty() {
+            bail!("{}", crate::i18n::t("composio.errors.invalidUserId"));
+        }
+        return Ok(identity.user_id);
+    }
+    let user_id = uuid::Uuid::new_v4().to_string();
+    let raw = serde_json::to_string_pretty(&ComposioIdentity {
+        user_id: user_id.clone(),
+    })?;
+    write_private(&path, &raw)?;
+    Ok(user_id)
+}
+
+pub fn composio_user_id(app: &AppHandle) -> anyhow::Result<String> {
+    composio_user_id_at(&data_dir(app)?)
+}
+
+pub fn composio_key_at(data_dir: &Path) -> Option<String> {
+    load_secrets_reporting(&secrets_path_at(data_dir))
+        .composio
+        .map(|key| key.trim().to_string())
+        .filter(|key| !key.is_empty())
+}
+
+pub fn set_composio_key_at(data_dir: &Path, key: Option<&str>) -> anyhow::Result<()> {
+    let path = secrets_path_at(data_dir);
+    let _guard = credentials_lock().lock();
+    let mut secrets = read_secrets_for_write_at(&path)?;
+    match key.map(str::trim).filter(|key| !key.is_empty()) {
+        Some(key) => {
+            if key.chars().count() < 20 {
+                bail!("{}", crate::i18n::t("composio.errors.keyTooShort"));
+            }
+            if key.chars().any(char::is_whitespace) {
+                bail!("{}", crate::i18n::t("composio.errors.keyWhitespace"));
+            }
+            secrets.composio = Some(key.to_string());
+        }
+        None => secrets.composio = None,
+    }
+    secrets.version = SECRETS_VERSION;
+    save_secrets_at(&path, &secrets)
+}
+
+pub fn set_composio_key(app: &AppHandle, key: Option<&str>) -> anyhow::Result<()> {
+    set_composio_key_at(&data_dir(app)?, key)
+}
+
+/* ------------------------------------------------------------------ */
 /* Plugin secrets                                                      */
 /* ------------------------------------------------------------------ */
 
@@ -1497,7 +1577,7 @@ pub fn set_github_credentials(
 }
 
 /// Masked identifier shown in the UI. Keys are never logged or returned whole.
-fn mask_key(key: &str) -> String {
+pub fn mask_key(key: &str) -> String {
     let chars: Vec<char> = key.chars().collect();
     if chars.len() < 16 {
         return "••••••".to_string();
@@ -3044,5 +3124,51 @@ mod tests {
             parsed.code_default_permission_mode,
             crate::domain::PermissionMode::Autonomous
         );
+    }
+
+    #[test]
+    fn composio_key_round_trips_and_is_redacted_in_debug() {
+        let temp = TempDir::new();
+        let key = "ckey_1234567890abcdefghij";
+        set_composio_key_at(&temp.path, Some(key)).expect("save key");
+        assert_eq!(composio_key_at(&temp.path).as_deref(), Some(key));
+        let secrets = read_secrets_at(&temp.secrets())
+            .expect("parse")
+            .expect("file");
+        let debug = format!("{secrets:?}");
+        assert!(!debug.contains(key));
+        assert!(debug.contains("<redacted>"));
+        set_composio_key_at(&temp.path, None).expect("clear key");
+        assert!(composio_key_at(&temp.path).is_none());
+    }
+
+    #[test]
+    fn composio_key_validation_rejects_short_and_spaced_values() {
+        let temp = TempDir::new();
+        assert!(set_composio_key_at(&temp.path, Some("too-short")).is_err());
+        assert!(set_composio_key_at(&temp.path, Some("ckey with space 123456")).is_err());
+        assert!(composio_key_at(&temp.path).is_none());
+    }
+
+    #[test]
+    fn composio_user_id_is_stable_across_reads() {
+        let temp = TempDir::new();
+        let first = composio_user_id_at(&temp.path).expect("create identity");
+        let second = composio_user_id_at(&temp.path).expect("read identity");
+        assert_eq!(first, second);
+        assert!(uuid::Uuid::parse_str(&first).is_ok());
+    }
+
+    #[test]
+    fn composio_corrupt_secrets_are_preserved() {
+        let _guard = error_slot_guard();
+        let temp = TempDir::new();
+        std::fs::write(temp.secrets(), "{not json").expect("write corrupt file");
+        assert!(set_composio_key_at(&temp.path, Some("ckey_1234567890abcdefghij")).is_err());
+        assert_eq!(
+            std::fs::read_to_string(temp.secrets()).expect("read"),
+            "{not json"
+        );
+        assert!(temp.path.join("secrets.bak").exists());
     }
 }

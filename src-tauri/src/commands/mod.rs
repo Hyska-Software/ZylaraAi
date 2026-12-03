@@ -7,6 +7,7 @@ pub mod agent_hooks;
 pub mod browser;
 pub mod channels;
 pub mod computer;
+pub mod composio;
 pub mod diagnostics;
 pub mod inbox;
 pub mod routines;

@@ -98,6 +98,25 @@ PRAGMA busy_timeout = 5000;
 ";
 
 const SCHEMA: &str = "
+-- Composio (F1): one hosted session per conversation, scoped to a local user.
+CREATE TABLE IF NOT EXISTS composio_sessions (
+  conversation_id TEXT PRIMARY KEY,
+  session_id      TEXT NOT NULL,
+  user_id         TEXT NOT NULL,
+  created_at      INTEGER NOT NULL,
+  updated_at      INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS composio_connections_cache (
+  user_id             TEXT NOT NULL,
+  toolkit             TEXT NOT NULL,
+  status              TEXT NOT NULL,
+  connected_account_id TEXT,
+  alias               TEXT,
+  word_id             TEXT,
+  updated_at          INTEGER NOT NULL,
+  PRIMARY KEY (user_id, toolkit)
+);
+
 CREATE TABLE IF NOT EXISTS agents (
   id                TEXT PRIMARY KEY,
   name              TEXT NOT NULL,
@@ -3471,6 +3490,60 @@ impl Db {
         ] {
             conn.execute(&format!("DELETE FROM {table}"), [])?;
         }
+        Ok(())
+    }
+
+    /* ---------------- composio sessions ---------------- */
+
+    pub fn composio_session(
+        &self,
+        conversation_id: &str,
+    ) -> anyhow::Result<Option<(String, String)>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn.prepare(
+            "SELECT session_id, user_id FROM composio_sessions WHERE conversation_id = ?1",
+        )?;
+        let row = stmt
+            .query_row(params![conversation_id], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
+            .optional()?;
+        Ok(row)
+    }
+
+    pub fn upsert_composio_session(
+        &self,
+        conversation_id: &str,
+        session_id: &str,
+        user_id: &str,
+        now: i64,
+    ) -> anyhow::Result<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "INSERT INTO composio_sessions
+                (conversation_id, session_id, user_id, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?4)
+             ON CONFLICT(conversation_id) DO UPDATE SET
+                session_id = excluded.session_id,
+                user_id = excluded.user_id,
+                updated_at = excluded.updated_at",
+            params![conversation_id, session_id, user_id, now],
+        )?;
+        Ok(())
+    }
+
+    pub fn reset_composio_session(&self, conversation_id: &str) -> anyhow::Result<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "DELETE FROM composio_sessions WHERE conversation_id = ?1",
+            params![conversation_id],
+        )?;
+        Ok(())
+    }
+
+    pub fn clear_composio_sessions(&self) -> anyhow::Result<()> {
+        let conn = self.conn.lock();
+        conn.execute("DELETE FROM composio_sessions", [])?;
         Ok(())
     }
 
@@ -14785,5 +14858,30 @@ mod tests {
         let point = stored.resume_state.expect("resume point survives the restart");
         assert_eq!(point.step, 2);
         assert_eq!(point.reason, crate::domain::ResumeReason::AppClosed);
+    }
+
+    #[test]
+    fn composio_sessions_are_scoped_by_conversation_and_clearable() {
+        let db = test_db();
+        assert!(db.composio_session("conv-1").expect("read").is_none());
+        db.upsert_composio_session("conv-1", "sess-1", "user-1", 1_700_000_000_000)
+            .expect("insert");
+        assert_eq!(
+            db.composio_session("conv-1").expect("read"),
+            Some(("sess-1".into(), "user-1".into()))
+        );
+        db.upsert_composio_session("conv-1", "sess-2", "user-2", 1_700_000_000_001)
+            .expect("update");
+        assert_eq!(
+            db.composio_session("conv-1").expect("read"),
+            Some(("sess-2".into(), "user-2".into()))
+        );
+        db.reset_composio_session("conv-1").expect("reset");
+        assert!(db.composio_session("conv-1").expect("read").is_none());
+
+        db.upsert_composio_session("conv-2", "sess-3", "user-1", 1_700_000_000_002)
+            .expect("insert second");
+        db.clear_composio_sessions().expect("clear all");
+        assert!(db.composio_session("conv-2").expect("read").is_none());
     }
 }

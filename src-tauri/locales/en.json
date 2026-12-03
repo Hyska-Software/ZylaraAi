@@ -768,5 +768,10 @@
   "github.errors.server": "GitHub returned an error ({status})",
   "github.errors.timeout": "GitHub took too long to respond",
   "github.errors.unauthorized": "invalid or expired GitHub token",
-  "github.errors.validation": "GitHub rejected the data: {detail}"
+  "github.errors.validation": "GitHub rejected the data: {detail}",
+  "composio.errors.noKey": "COMPOSIO_KEY_REQUIRED: add your Composio project key in Settings",
+  "composio.errors.keyTooShort": "COMPOSIO_KEY_INVALID: the project key is too short",
+  "composio.errors.keyWhitespace": "COMPOSIO_KEY_INVALID: the key cannot contain whitespace",
+  "composio.errors.invalidToolkit": "COMPOSIO_TOOLKIT_INVALID: invalid toolkit slug",
+  "composio.errors.invalidUserId": "COMPOSIO_IDENTITY_INVALID: the local user id is invalid"
 }

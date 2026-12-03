@@ -1,0 +1,242 @@
+//! Composio apps foundation (F1): REST v3.1 client, local identity, BYOK key,
+//! session persistence and Tauri commands. Tool registration is F2.
+
+pub mod client;
+pub mod connections;
+pub mod model;
+pub mod sessions;
+pub mod transport;
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use anyhow::Result;
+use serde_json::Value;
+
+use crate::db::Db;
+use crate::domain::{
+    ComposioConnectionList, ComposioExecuteResult, ComposioStatus, ComposioToolkitSummary,
+};
+
+use self::client::ComposioClient;
+use self::sessions::ComposioSessionStore;
+use self::transport::{HttpTransport, SharedTransport};
+
+pub struct ComposioManager {
+    db: Arc<Db>,
+    data_dir: PathBuf,
+    transport: SharedTransport,
+    sessions: ComposioSessionStore,
+}
+
+impl ComposioManager {
+    pub fn new(db: Arc<Db>, data_dir: &Path, http: reqwest::Client) -> Self {
+        Self::with_transport(db, data_dir, Arc::new(HttpTransport::new(http)))
+    }
+
+    pub fn with_transport(db: Arc<Db>, data_dir: &Path, transport: SharedTransport) -> Self {
+        Self {
+            sessions: ComposioSessionStore::new(db.clone()),
+            db,
+            data_dir: data_dir.to_path_buf(),
+            transport,
+        }
+    }
+
+    fn key(&self) -> Option<String> {
+        crate::config::composio_key_at(&self.data_dir)
+    }
+
+    fn client(&self) -> Result<ComposioClient> {
+        let key = self.key().ok_or_else(|| {
+            anyhow::anyhow!("{}", crate::i18n::t("composio.errors.noKey"))
+        })?;
+        Ok(ComposioClient::new(self.transport.clone(), key))
+    }
+
+    pub fn status(&self) -> Result<ComposioStatus> {
+        let user_id = crate::config::composio_user_id_at(&self.data_dir)?;
+        let key = self.key();
+        let masked = key.as_deref().map(crate::config::mask_key);
+        Ok(client::local_status(user_id, key, masked, None))
+    }
+
+    pub fn reset_sessions(&self) -> Result<()> {
+        self.db.clear_composio_sessions()
+    }
+
+    pub fn reset_session(&self, conversation_id: &str) -> Result<()> {
+        self.sessions.reset(conversation_id)
+    }
+
+    async fn session_id(&self, conversation_id: &str) -> Result<String> {
+        let user_id = crate::config::composio_user_id_at(&self.data_dir)?;
+        let client = self.client()?;
+        self.sessions
+            .get_or_create(&client, conversation_id, &user_id)
+            .await
+    }
+
+    pub async fn link(&self, conversation_id: &str, toolkit: &str) -> Result<String> {
+        self::connections::validate_toolkit(toolkit)?;
+        let session_id = self.session_id(conversation_id).await?;
+        self.client()?.link(&session_id, toolkit).await
+    }
+
+    pub async fn connections(&self) -> Result<ComposioConnectionList> {
+        let user_id = crate::config::composio_user_id_at(&self.data_dir)?;
+        self.client()?.list_connections(&user_id, None).await
+    }
+
+    pub async fn toolkits(&self) -> Result<Vec<ComposioToolkitSummary>> {
+        self.client()?.list_toolkits().await
+    }
+
+    pub async fn execute(
+        &self,
+        conversation_id: &str,
+        tool_slug: &str,
+        arguments: Value,
+    ) -> Result<ComposioExecuteResult> {
+        self::connections::validate_tool_slug(tool_slug)?;
+        let session_id = self.session_id(conversation_id).await?;
+        self.client()?.execute(&session_id, tool_slug, arguments).await
+    }
+
+    /// Identity is stable for the lifetime of `<app-data>/composio.json`.
+    pub fn user_id(&self) -> Result<String> {
+        crate::config::composio_user_id_at(&self.data_dir)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::composio::transport::fake::FakeTransport;
+    use serde_json::json;
+
+    const KEY: &str = "ckey_1234567890abcdefghij";
+    const KEY_2: &str = "ckey_other_project_987654321";
+
+    fn setup() -> (tempfile::TempDir, Arc<FakeTransport>, ComposioManager) {
+        let dir = tempfile::tempdir().expect("temp dir");
+        crate::config::set_composio_key_at(dir.path(), Some(KEY)).expect("key");
+        let db = Arc::new(Db::open_in_memory().expect("db"));
+        let fake = Arc::new(FakeTransport::new());
+        let manager = ComposioManager::with_transport(db, dir.path(), fake.clone());
+        (dir, fake, manager)
+    }
+
+    #[test]
+    fn status_without_key_never_calls_the_api() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let db = Arc::new(Db::open_in_memory().expect("db"));
+        let fake = Arc::new(FakeTransport::new());
+        let manager = ComposioManager::with_transport(db, dir.path(), fake.clone());
+        let status = manager.status().expect("status");
+        assert_eq!(status.state, "not_configured");
+        assert_eq!(status.source, "none");
+        assert!(status.masked_key.is_none());
+        assert!(fake.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn session_is_created_once_per_conversation() {
+        let (_dir, fake, manager) = setup();
+        fake.push(json!({ "session_id": "sess-1" }));
+        assert_eq!(manager.session_id("conv-1").await.expect("first"), "sess-1");
+        assert_eq!(manager.session_id("conv-1").await.expect("reuse"), "sess-1");
+        let calls = fake.calls();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].path, "/tool_router/session");
+        assert_eq!(calls[0].body.as_ref().unwrap()["user_id"], manager.user_id().unwrap());
+    }
+
+    #[tokio::test]
+    async fn resetting_sessions_after_a_key_change_forces_a_new_session() {
+        let (dir, fake, manager) = setup();
+        fake.push(json!({ "session_id": "sess-old" }));
+        manager.session_id("conv-1").await.expect("old session");
+        crate::config::set_composio_key_at(dir.path(), Some(KEY_2)).expect("new key");
+        manager.reset_sessions().expect("clear cache");
+        fake.push(json!({ "session_id": "sess-new" }));
+        assert_eq!(manager.session_id("conv-1").await.expect("new"), "sess-new");
+        assert_eq!(fake.calls().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn connections_are_filtered_by_user_and_provider_secrets_are_dropped() {
+        let (_dir, fake, manager) = setup();
+        fake.push(json!({
+            "items": [{
+                "id": "ca-1",
+                "status": "ACTIVE",
+                "toolkit": { "slug": "gmail" },
+                "alias": "work",
+                "word_id": "gmail_work",
+                "state": { "val": { "oauth_token": "SECRET-TOKEN" } }
+            }],
+            "next_cursor": null
+        }));
+        let list = manager.connections().await.expect("connections");
+        assert_eq!(list.items.len(), 1);
+        assert_eq!(list.items[0].toolkit, "gmail");
+        assert_eq!(list.items[0].connected_account_id, "ca-1");
+        let wire = serde_json::to_string(&list).expect("serialize");
+        assert!(!wire.contains("SECRET-TOKEN"));
+        let calls = fake.calls();
+        assert_eq!(calls[0].path, "/connected_accounts");
+        assert!(calls[0].query.iter().any(|(key, value)| {
+            key == "user_ids" && value == &manager.user_id().unwrap()
+        }));
+    }
+
+    #[tokio::test]
+    async fn link_validates_the_toolkit_and_returns_the_connect_url() {
+        let (_dir, fake, manager) = setup();
+        fake.push(json!({ "session_id": "sess-1" }));
+        fake.push(json!({ "redirect_url": "https://connect.composio.dev/link/ln_1" }));
+        let url = manager.link("conv-1", "gmail").await.expect("link");
+        assert_eq!(url, "https://connect.composio.dev/link/ln_1");
+        assert!(fake.calls()[1].path.ends_with("/link"));
+        assert!(manager.link("conv-1", "../gmail").await.is_err());
+        assert_eq!(fake.calls().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn execute_uses_result_type_and_keeps_input_requests() {
+        let (_dir, fake, manager) = setup();
+        fake.push(json!({ "session_id": "sess-1" }));
+        fake.push(json!({
+            "resultType": "failed",
+            "data": {},
+            "error": null,
+            "logId": "log-1",
+            "inputRequests": [{ "question": "approve?" }],
+            "requestState": { "state": "opaque" }
+        }));
+        let result = manager
+            .execute("conv-1", "GMAIL_FETCH_EMAILS", json!({}))
+            .await
+            .expect("result");
+        assert_eq!(result.result_type, "failed");
+        assert!(result.error.is_none());
+        assert_eq!(result.log_id.as_deref(), Some("log-1"));
+        assert_eq!(result.input_requests.len(), 1);
+        assert!(result.request_state.is_some());
+        let calls = fake.calls();
+        assert_eq!(
+            calls[1].body.as_ref().unwrap()["tool_slug"],
+            "GMAIL_FETCH_EMAILS"
+        );
+    }
+
+    #[tokio::test]
+    async fn upstream_errors_are_reported_without_the_key() {
+        let (_dir, fake, manager) = setup();
+        fake.push_error("COMPOSIO_HTTP_401: AUTH: bad key");
+        let error = manager.toolkits().await.expect_err("upstream error");
+        assert!(error.to_string().contains("COMPOSIO_HTTP_401"));
+        assert!(!error.to_string().contains(KEY));
+    }
+}

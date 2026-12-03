@@ -1849,6 +1849,69 @@ pub struct ProviderKeyStatus {
     pub mode: String,
 }
 
+/// Composio connection state exposed to the renderer. Provider secrets and
+/// `state.val` from the Composio API are deliberately absent.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ComposioStatus {
+    /// not_configured | configured | error
+    pub state: String,
+    pub user_id: String,
+    /// settings | none
+    pub source: String,
+    #[serde(default)]
+    pub masked_key: Option<String>,
+    #[serde(default)]
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ComposioConnectionSummary {
+    pub toolkit: String,
+    pub status: String,
+    pub connected_account_id: String,
+    #[serde(default)]
+    pub alias: Option<String>,
+    #[serde(default)]
+    pub word_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ComposioConnectionList {
+    pub items: Vec<ComposioConnectionSummary>,
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ComposioToolkitSummary {
+    pub slug: String,
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+/// Session tool result envelope. `resultType` is authoritative for success;
+/// `error` may be empty on a failed execution.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ComposioExecuteResult {
+    #[serde(default)]
+    pub result_type: String,
+    #[serde(default)]
+    pub data: serde_json::Value,
+    #[serde(default)]
+    pub error: Option<String>,
+    #[serde(default)]
+    pub log_id: Option<String>,
+    #[serde(default)]
+    pub input_requests: Vec<serde_json::Value>,
+    #[serde(default)]
+    pub request_state: Option<serde_json::Value>,
+}
+
 /// Two-phase login attempt handle returned by `openai_login_start`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

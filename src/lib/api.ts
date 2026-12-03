@@ -57,6 +57,9 @@ import type {
   ArtifactThumbnail,
   AskUserAnswer,
   McpStatus,
+  ComposioConnectionList,
+  ComposioStatus,
+  ComposioToolkitSummary,
   AttachmentContent,
   AttachmentInfo,
   CatalogView,
@@ -421,6 +424,16 @@ export const api = {
       attachmentIds,
     }),
   mcpStatus: () => invoke<McpStatus>('mcp_status'),
+  /* -------- Composio apps (F1) -------- */
+  composioStatus: () => invoke<ComposioStatus>('composio_status'),
+  composioSetKey: (key: string | null) =>
+    invoke<ComposioStatus>('composio_set_key', { key }),
+  composioSessionsReset: (conversationId: string) =>
+    invoke<void>('composio_sessions_reset', { conversationId }),
+  composioConnections: () => invoke<ComposioConnectionList>('composio_connections'),
+  composioLink: (conversationId: string, toolkit: string) =>
+    invoke<string>('composio_link', { conversationId, toolkit }),
+  composioToolkits: () => invoke<ComposioToolkitSummary[]>('composio_toolkits'),
   getConversation: (id: string) =>
     invoke<ConversationDetail | null>('get_conversation', { id }),
   /** Cache telemetry aggregate for the context-meter indicator. */

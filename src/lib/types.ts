@@ -2016,6 +2016,32 @@ export interface McpStatus {
   tools: Array<{ server: string; name: string; wireName: string }>;
 }
 
+export interface ComposioStatus {
+  state: 'not_configured' | 'configured' | 'error';
+  userId: string;
+  source: 'settings' | 'none';
+  maskedKey?: string | null;
+  error?: string | null;
+}
+
+export interface ComposioConnectionSummary {
+  toolkit: string;
+  status: string;
+  connectedAccountId: string;
+  alias?: string | null;
+  wordId?: string | null;
+}
+
+export interface ComposioConnectionList {
+  items: ComposioConnectionSummary[];
+  nextCursor?: string | null;
+}
+
+export interface ComposioToolkitSummary {
+  slug: string;
+  name?: string | null;
+}
+
 export interface AgentThreadCursor {
   updatedAt: number;
   id: string;
