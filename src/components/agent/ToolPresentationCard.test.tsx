@@ -257,6 +257,54 @@ describe('ToolPresentationCard — tarefas, job, changes e subagente', () => {
   });
 });
 
+describe('ToolPresentationCard — composio connection link', () => {
+  const url = 'https://connect.composio.dev/link/ln_x';
+
+  function renderLink(status: string, extra: Record<string, unknown> = {}) {
+    const presentation = {
+      kind: 'connect_link',
+      toolkit: 'gmail',
+      url,
+      status,
+      ...extra,
+    } as unknown as ToolPresentation;
+    return render(<ToolPresentationCard presentation={presentation} />);
+  }
+
+  it('shows a safe link with a localized label for the initiated status', () => {
+    const { container } = renderLink('initiated', { token: 'raw-token-must-not-render' });
+    expect(screen.getByText('gmail')).toBeTruthy();
+    const link = screen.getByRole('link', {
+      name: 'Abrir o link de conexão com gmail em uma nova aba',
+    });
+    expect(link.textContent).toBe('Conectar gmail');
+    expect(link.getAttribute('href')).toBe(url);
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(container.textContent).not.toContain('raw-token-must-not-render');
+  });
+
+  it('shows a localized connected label for the active status', () => {
+    renderLink('active');
+    expect(screen.getByRole('link', { name: /gmail/ }).textContent).toBe(
+      'Conectado a gmail',
+    );
+  });
+
+  it('shows a localized failure label for the failed status', () => {
+    renderLink('failed');
+    expect(screen.getByRole('link', { name: /gmail/ }).textContent).toBe(
+      'Falha ao conectar com gmail',
+    );
+  });
+
+  it('degrades an unsafe link instead of exposing it', () => {
+    renderLink('initiated', { url: 'javascript:alert(1)' });
+    expect(screen.getByText('Não foi possível mostrar esta apresentação.')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
 describe('PresentationBoundary', () => {
   function Bomb(): never {
     throw new Error('render explodiu');

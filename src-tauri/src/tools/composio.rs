@@ -1,0 +1,963 @@
+//! Native Composio meta-tools (F2).
+//!
+//! The model discovers app tools, fetches schemas, manages connections and
+//! executes them through one session per conversation. Only meta-tools are
+//! exposed; the app tool catalog is never loaded into the prompt.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use serde_json::{json, Value};
+use tokio_util::sync::CancellationToken;
+
+use crate::domain::{
+    now_ms, ApprovalDetail, ApprovalOption, ApprovalRequest, RiskClass, TurnProfile,
+};
+use crate::events::TurnEvent;
+use crate::harness::EventEmitter;
+use crate::providers::ToolDefinition;
+use crate::tools::registry::{ParallelClass, ToolCtx, ToolSpec};
+use crate::tools::{ToolOutcome, ToolRuntime, MAX_TOOL_RESULT_CHARS};
+
+pub const SEARCH: &str = "composio__search";
+pub const SCHEMAS: &str = "composio__schemas";
+pub const MULTI_EXECUTE: &str = "composio__multi_execute";
+pub const CONNECTIONS: &str = "composio__connections";
+pub const WAIT: &str = "composio__wait";
+pub const NAMES: [&str; 5] = [SEARCH, SCHEMAS, MULTI_EXECUTE, CONNECTIONS, WAIT];
+
+const META_SEARCH: &str = "COMPOSIO_SEARCH_TOOLS";
+const META_SCHEMAS: &str = "COMPOSIO_GET_TOOL_SCHEMAS";
+const META_MULTI_EXECUTE: &str = "COMPOSIO_MULTI_EXECUTE_TOOL";
+const META_CONNECTIONS: &str = "COMPOSIO_MANAGE_CONNECTIONS";
+const META_WAIT: &str = "COMPOSIO_WAIT_FOR_CONNECTIONS";
+
+const CHAT_PROFILES: &[TurnProfile] = &[TurnProfile::Chat];
+const CODE_PROFILES: &[TurnProfile] = &[TurnProfile::Code];
+
+fn object(properties: Value, required: &[&str]) -> Value {
+    json!({
+        "type": "object",
+        "properties": properties,
+        "required": required,
+        "additionalProperties": false,
+    })
+}
+
+pub fn search_schema() -> Value {
+    object(
+        json!({
+            "queries": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 5,
+                "items": object(json!({
+                    "use_case": { "type": "string", "minLength": 3, "maxLength": 400 },
+                    "known_fields": { "type": "string", "maxLength": 400 }
+                }), &["use_case"]),
+                "description": "One atomic English use case per app action."
+            },
+            "model": { "type": "string", "description": "Optional model name used for planning." }
+        }),
+        &["queries"],
+    )
+}
+
+pub fn schemas_schema() -> Value {
+    object(
+        json!({
+            "tool_slugs": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" }
+            }
+        }),
+        &["tool_slugs"],
+    )
+}
+
+pub fn multi_execute_schema() -> Value {
+    object(
+        json!({
+            "tools": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "items": object(json!({
+                    "tool_slug": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+                    "arguments": { "type": "object" }
+                }), &["tool_slug", "arguments"])
+            },
+            "thought": { "type": "string", "maxLength": 400 },
+            "current_step": { "type": "string", "maxLength": 120 },
+            "current_step_metric": { "type": "string", "maxLength": 120 },
+            "input_responses": {
+                "type": "array",
+                "description": "Answers to a prior inputRequests result; repeat the same call unchanged otherwise."
+            },
+            "request_state": {
+                "description": "Opaque state from a prior inputRequests result; pass it back unchanged."
+            }
+        }),
+        &["tools"],
+    )
+}
+
+pub fn connections_schema() -> Value {
+    object(
+        json!({
+            "toolkits": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "items": { "type": "string", "pattern": "^[a-z0-9_-]+$" }
+            },
+            "reinitiate_all": { "type": "boolean", "description": "Force a fresh connection." }
+        }),
+        &["toolkits"],
+    )
+}
+
+pub fn wait_schema() -> Value {
+    object(
+        json!({
+            "toolkits": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "items": { "type": "string", "pattern": "^[a-z0-9_-]+$" }
+            },
+            "timeout_seconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 300,
+                "default": 120
+            }
+        }),
+        &["toolkits"],
+    )
+}
+
+const fn make_spec(
+    name: &'static str,
+    description: &'static str,
+    schema: fn() -> Value,
+    risk: RiskClass,
+    mutating: bool,
+    guidance: &'static str,
+    profiles: &'static [TurnProfile],
+) -> ToolSpec {
+    ToolSpec {
+        name,
+        description,
+        schema,
+        parallel: ParallelClass::Safe,
+        risk,
+        mutating,
+        requires_workspace: false,
+        profiles,
+        guidance,
+    }
+}
+
+const SEARCH_DESC: &str = "Find Composio app tools for a task.";
+const SEARCH_GUIDANCE: &str = "Call `composio__search` first for any external-app task. Keep each query atomic and name the app; reuse the returned session id in later Composio calls.";
+const SCHEMAS_DESC: &str = "Fetch input schemas for discovered Composio tools.";
+const SCHEMAS_GUIDANCE: &str = "Call `composio__schemas` only with slugs returned by `composio__search`; never invent a slug.";
+const MULTI_DESC: &str = "Execute discovered tools in one Composio app workflow.";
+const MULTI_GUIDANCE: &str = "Call `composio__multi_execute` only after `composio__search`/`composio__schemas`, with an active connection and schema-compliant arguments. It changes external systems and requires approval. If the result contains `inputRequests`, repeat the same call with `inputResponses` and the unchanged `requestState`.";
+const CONNECTIONS_DESC: &str = "Check or start a connection to a Composio toolkit.";
+const CONNECTIONS_GUIDANCE: &str = "Call `composio__connections` when search reports a missing toolkit connection; show the returned link to the user and wait before executing that toolkit's tools.";
+const WAIT_DESC: &str = "Wait for the user to finish a Composio connection.";
+const WAIT_GUIDANCE: &str = "Call `composio__wait` after sharing a connect link instead of polling. It is bounded by timeout_seconds and respects turn cancellation.";
+
+pub static SEARCH_SPEC_CHAT: ToolSpec =
+    make_spec(SEARCH, SEARCH_DESC, search_schema, RiskClass::Network, false, SEARCH_GUIDANCE, CHAT_PROFILES);
+pub static SCHEMAS_SPEC_CHAT: ToolSpec =
+    make_spec(SCHEMAS, SCHEMAS_DESC, schemas_schema, RiskClass::Network, false, SCHEMAS_GUIDANCE, CHAT_PROFILES);
+pub static MULTI_EXECUTE_SPEC_CHAT: ToolSpec =
+    make_spec(MULTI_EXECUTE, MULTI_DESC, multi_execute_schema, RiskClass::Network, true, MULTI_GUIDANCE, CHAT_PROFILES);
+pub static CONNECTIONS_SPEC_CHAT: ToolSpec =
+    make_spec(CONNECTIONS, CONNECTIONS_DESC, connections_schema, RiskClass::Network, false, CONNECTIONS_GUIDANCE, CHAT_PROFILES);
+pub static WAIT_SPEC_CHAT: ToolSpec =
+    make_spec(WAIT, WAIT_DESC, wait_schema, RiskClass::Network, false, WAIT_GUIDANCE, CHAT_PROFILES);
+
+pub static SEARCH_SPEC_CODE: ToolSpec =
+    make_spec(SEARCH, SEARCH_DESC, search_schema, RiskClass::Network, false, SEARCH_GUIDANCE, CODE_PROFILES);
+pub static SCHEMAS_SPEC_CODE: ToolSpec =
+    make_spec(SCHEMAS, SCHEMAS_DESC, schemas_schema, RiskClass::Network, false, SCHEMAS_GUIDANCE, CODE_PROFILES);
+pub static MULTI_EXECUTE_SPEC_CODE: ToolSpec =
+    make_spec(MULTI_EXECUTE, MULTI_DESC, multi_execute_schema, RiskClass::Network, true, MULTI_GUIDANCE, CODE_PROFILES);
+pub static CONNECTIONS_SPEC_CODE: ToolSpec =
+    make_spec(CONNECTIONS, CONNECTIONS_DESC, connections_schema, RiskClass::Network, false, CONNECTIONS_GUIDANCE, CODE_PROFILES);
+pub static WAIT_SPEC_CODE: ToolSpec =
+    make_spec(WAIT, WAIT_DESC, wait_schema, RiskClass::Network, false, WAIT_GUIDANCE, CODE_PROFILES);
+
+pub static CHAT_SPECS: [&ToolSpec; 5] = [
+    &SEARCH_SPEC_CHAT,
+    &SCHEMAS_SPEC_CHAT,
+    &MULTI_EXECUTE_SPEC_CHAT,
+    &CONNECTIONS_SPEC_CHAT,
+    &WAIT_SPEC_CHAT,
+];
+pub static CODE_SPECS: [&ToolSpec; 5] = [
+    &SEARCH_SPEC_CODE,
+    &SCHEMAS_SPEC_CODE,
+    &MULTI_EXECUTE_SPEC_CODE,
+    &CONNECTIONS_SPEC_CODE,
+    &WAIT_SPEC_CODE,
+];
+
+fn meta_slug(name: &str) -> Option<&'static str> {
+    match name {
+        SEARCH => Some(META_SEARCH),
+        SCHEMAS => Some(META_SCHEMAS),
+        MULTI_EXECUTE => Some(META_MULTI_EXECUTE),
+        CONNECTIONS => Some(META_CONNECTIONS),
+        WAIT => Some(META_WAIT),
+        _ => None,
+    }
+}
+
+fn timeout_for(name: &str) -> Duration {
+    match name {
+        MULTI_EXECUTE => Duration::from_secs(120),
+        WAIT => Duration::from_secs(180),
+        _ => Duration::from_secs(60),
+    }
+}
+
+pub fn definitions(profile: TurnProfile) -> Vec<ToolDefinition> {
+    let specs: &[&ToolSpec] = match profile {
+        TurnProfile::Chat => &CHAT_SPECS,
+        TurnProfile::Code => &CODE_SPECS,
+    };
+    specs
+        .iter()
+        .map(|spec| ToolDefinition {
+            name: spec.name.to_string(),
+            description: spec.description.to_string(),
+            parameters: (spec.schema)(),
+        })
+        .collect()
+}
+
+fn invalid(message: impl Into<String>) -> ToolOutcome {
+    ToolOutcome::error(format!("COMPOSIO_INVALID_ARGS: {}", message.into()))
+}
+
+fn normalize_args(name: &str, args: &Value) -> Result<Value, ToolOutcome> {
+    let arguments = args
+        .as_object()
+        .ok_or_else(|| invalid("arguments must be an object"))?;
+    match name {
+        SEARCH => {
+            let queries = arguments
+                .get("queries")
+                .and_then(Value::as_array)
+                .ok_or_else(|| invalid("queries must be an array"))?;
+            if queries.is_empty() || queries.len() > 5 {
+                return Err(invalid("queries must contain 1 to 5 items"));
+            }
+            for query in queries {
+                let use_case = query.get("use_case").and_then(Value::as_str).unwrap_or("");
+                if use_case.chars().count() < 3 {
+                    return Err(invalid("each query needs a use_case of at least 3 chars"));
+                }
+            }
+            let mut out = json!({ "queries": queries });
+            if let Some(model) = arguments.get("model") {
+                out["model"] = model.clone();
+            }
+            Ok(out)
+        }
+        SCHEMAS => {
+            let slugs = arguments
+                .get("tool_slugs")
+                .and_then(Value::as_array)
+                .ok_or_else(|| invalid("tool_slugs must be an array"))?;
+            if slugs.is_empty() || slugs.len() > 50 {
+                return Err(invalid("tool_slugs must contain 1 to 50 items"));
+            }
+            for slug in slugs {
+                crate::composio::connections::validate_tool_slug(
+                    slug.as_str().unwrap_or_default(),
+                )
+                .map_err(|error| invalid(error.to_string()))?;
+            }
+            Ok(json!({ "tool_slugs": slugs }))
+        }
+        MULTI_EXECUTE => {
+            let tools = arguments
+                .get("tools")
+                .and_then(Value::as_array)
+                .ok_or_else(|| invalid("tools must be an array"))?;
+            if tools.is_empty() || tools.len() > 50 {
+                return Err(invalid("tools must contain 1 to 50 items"));
+            }
+            for tool in tools {
+                let slug = tool.get("tool_slug").and_then(Value::as_str).unwrap_or("");
+                crate::composio::connections::validate_tool_slug(slug)
+                    .map_err(|error| invalid(error.to_string()))?;
+                if tool.get("arguments").and_then(Value::as_object).is_none() {
+                    return Err(invalid("each tool needs an arguments object"));
+                }
+            }
+            let mut out = json!({ "tools": tools });
+            for key in [
+                "thought",
+                "current_step",
+                "current_step_metric",
+                "input_responses",
+                "request_state",
+            ] {
+                if let Some(value) = arguments.get(key) {
+                    out[key] = value.clone();
+                }
+            }
+            Ok(out)
+        }
+        CONNECTIONS | WAIT => {
+            let toolkits = arguments
+                .get("toolkits")
+                .and_then(Value::as_array)
+                .ok_or_else(|| invalid("toolkits must be an array"))?;
+            if toolkits.is_empty() || toolkits.len() > 20 {
+                return Err(invalid("toolkits must contain 1 to 20 items"));
+            }
+            for toolkit in toolkits {
+                crate::composio::connections::validate_toolkit(
+                    toolkit.as_str().unwrap_or_default(),
+                )
+                .map_err(|error| invalid(error.to_string()))?;
+            }
+            if name == CONNECTIONS {
+                let mut out = json!({ "toolkits": toolkits });
+                if let Some(reinitiate) = arguments.get("reinitiate_all") {
+                    out["reinitiate_all"] = reinitiate.clone();
+                }
+                Ok(out)
+            } else {
+                let seconds = arguments
+                    .get("timeout_seconds")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(120)
+                    .clamp(1, 300);
+                Ok(json!({ "toolkits": toolkits, "timeout_seconds": seconds }))
+            }
+        }
+        _ => Err(invalid("unknown tool")),
+    }
+}
+
+fn needs_approval(name: &str, args: &Value) -> bool {
+    if name == MULTI_EXECUTE {
+        return true;
+    }
+    name == CONNECTIONS
+        && args
+            .get("reinitiate_all")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+}
+
+struct CallEnv {
+    conversation_id: String,
+    tool_call_id: String,
+    cancel: CancellationToken,
+    emit: Option<Arc<dyn EventEmitter>>,
+    timeout: Duration,
+}
+
+impl CallEnv {
+    fn progress(&self, delta: String) {
+        if let Some(emit) = &self.emit {
+            emit.emit(TurnEvent::ToolProgress {
+                id: self.tool_call_id.clone(),
+                stream: Some("composio".to_string()),
+                delta,
+            });
+        }
+    }
+}
+
+/// Drops credential-shaped fields before a tool result reaches the model or a
+/// card. Composio redacts tokens server-side; this is defense in depth.
+fn redact_sensitive(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => {
+            let mut out = serde_json::Map::new();
+            for (key, child) in map {
+                let lower = key.to_ascii_lowercase();
+                if matches!(
+                    lower.as_str(),
+                    "state"
+                        | "oauth_token"
+                        | "access_token"
+                        | "refresh_token"
+                        | "api_key"
+                        | "authorization"
+                        | "password"
+                        | "secret"
+                        | "token"
+                ) {
+                    continue;
+                }
+                out.insert(key.clone(), redact_sensitive(child));
+            }
+            Value::Object(out)
+        }
+        Value::Array(items) => Value::Array(items.iter().map(redact_sensitive).collect()),
+        _ => value.clone(),
+    }
+}
+
+fn outcome_from_result(name: &str, result: crate::domain::ComposioExecuteResult) -> ToolOutcome {
+    if result.result_type != "completed" {
+        let detail = result.error.unwrap_or_default();
+        let suffix = result
+            .log_id
+            .filter(|value| !value.is_empty())
+            .map(|value| format!(" (log {value})"))
+            .unwrap_or_default();
+        return ToolOutcome::error(format!(
+            "COMPOSIO_FAILED: {}{suffix}",
+            crate::i18n::t_args("tools.composio.summary.failed", &[("detail", &detail)])
+        ));
+    }
+    let safe_data = redact_sensitive(&result.data);
+    let mut content = serde_json::to_string(&safe_data).unwrap_or_else(|_| "{}".to_string());
+    if !result.input_requests.is_empty() {
+        content = json!({
+            "message": crate::i18n::t("tools.composio.summary.inputRequired"),
+            "inputRequests": result.input_requests,
+            "requestState": result.request_state,
+        })
+        .to_string();
+    }
+    if content.chars().count() > MAX_TOOL_RESULT_CHARS {
+        content = content.chars().take(MAX_TOOL_RESULT_CHARS).collect();
+    }
+    let toolkit = safe_data
+        .get("results")
+        .and_then(Value::as_object)
+        .and_then(|results| results.values().next())
+        .and_then(|value| value.get("toolkit").and_then(Value::as_str))
+        .unwrap_or("app")
+        .to_string();
+    let summary = match name {
+        SEARCH => crate::i18n::t_args(
+            "tools.composio.summary.search",
+            &[("count", &safe_data.get("results").map_or(0, |v| v.as_array().map_or(0, Vec::len)).to_string())],
+        ),
+        SCHEMAS => crate::i18n::t("tools.composio.summary.schemas"),
+        MULTI_EXECUTE => crate::i18n::t("tools.composio.summary.multiExecute"),
+        CONNECTIONS => crate::i18n::t_args("tools.composio.summary.connections", &[("toolkit", &toolkit)]),
+        WAIT => crate::i18n::t_args("tools.composio.summary.wait", &[("toolkit", &toolkit)]),
+        _ => crate::i18n::t("tools.composio.summary.connections"),
+    };
+    let presentation = if name == CONNECTIONS {
+        connect_link_presentation(&safe_data)
+    } else {
+        None
+    };
+    ToolOutcome {
+        content,
+        summary: Some(summary),
+        presentation,
+        ..Default::default()
+    }
+}
+
+fn connect_link_presentation(data: &Value) -> Option<Value> {
+    let results = data.get("results")?.as_object()?;
+    for (key, value) in results {
+        let url = value.get("redirect_url").and_then(Value::as_str).unwrap_or("");
+        if !url.starts_with("https://") {
+            continue;
+        }
+        let status = value
+            .get("status")
+            .and_then(Value::as_str)
+            .filter(|status| matches!(*status, "initiated" | "active" | "failed"))
+            .unwrap_or("initiated")
+            .to_string();
+        let toolkit = value
+            .get("toolkit")
+            .and_then(Value::as_str)
+            .unwrap_or(key.as_str())
+            .to_string();
+        return Some(json!({
+            "kind": "connect_link",
+            "toolkit": toolkit,
+            "url": url,
+            "status": status,
+        }));
+    }
+    None
+}
+
+fn approval_options() -> Vec<ApprovalOption> {
+    vec![
+        ApprovalOption {
+            id: "allow".into(),
+            label: crate::i18n::t("approvals.allowOnce"),
+            scope: None,
+        },
+        ApprovalOption {
+            id: "deny".into(),
+            label: crate::i18n::t("approvals.deny"),
+            scope: None,
+        },
+    ]
+}
+
+fn approval_detail(name: &str, args: &Value) -> ApprovalDetail {
+    let arguments = serde_json::to_string(args).unwrap_or_else(|_| "{}".to_string());
+    let arguments = arguments.chars().take(1200).collect::<String>();
+    ApprovalDetail::Other {
+        text: crate::i18n::t_args(
+            "tools.composio.approve.detail",
+            &[("tool", name), ("args", &arguments)],
+        ),
+    }
+}
+
+async fn run(env: CallEnv, name: &str, args: &Value) -> ToolOutcome {
+    let Some(manager) = crate::composio::global_manager() else {
+        return ToolOutcome::error(crate::i18n::t("tools.composio.errors.unavailable"));
+    };
+    let arguments = match normalize_args(name, args) {
+        Ok(arguments) => arguments,
+        Err(outcome) => return outcome,
+    };
+    env.progress(crate::i18n::t_args(
+        "tools.composio.progress.start",
+        &[("tool", name)],
+    ));
+    let slug = meta_slug(name).unwrap_or_default();
+    let request = manager.execute_meta_tool(&env.conversation_id, slug, arguments);
+    let result = tokio::select! {
+        _ = env.cancel.cancelled() => {
+            return ToolOutcome::error(crate::i18n::t("tools.composio.errors.cancelled"));
+        }
+        response = tokio::time::timeout(env.timeout, request) => match response {
+            Ok(Ok(result)) => result,
+            Ok(Err(error)) => {
+                return ToolOutcome::error(format!(
+                    "COMPOSIO_FAILED: {error}"
+                ));
+            }
+            Err(_) => {
+                return ToolOutcome::error(crate::i18n::t("tools.composio.errors.timeout"));
+            }
+        },
+    };
+    env.progress(crate::i18n::t_args(
+        "tools.composio.progress.done",
+        &[("tool", name)],
+    ));
+    outcome_from_result(name, result)
+}
+
+async fn approve_chat(
+    rt: &ToolRuntime,
+    call_id: &str,
+    name: &str,
+    args: &Value,
+) -> Result<(), ToolOutcome> {
+    let Some(registry) = &rt.approval else {
+        return Err(ToolOutcome::error(crate::i18n::t(
+            "tools.composio.errors.approvalUnavailable",
+        )));
+    };
+    let request = ApprovalRequest {
+        id: format!("apr-{}", uuid::Uuid::new_v4().simple()),
+        conversation_id: rt.conversation_id.clone(),
+        tool_call_id: call_id.to_string(),
+        tool: name.to_string(),
+        title: crate::i18n::t_args("tools.composio.approve.title", &[("tool", name)]),
+        detail: approval_detail(name, args),
+        risk: RiskClass::Network,
+        preview: None,
+        options: approval_options(),
+        created_at: now_ms(),
+    };
+    let outcome = crate::policy::approval::request_interactive(
+        registry,
+        rt.emit.clone(),
+        request,
+        Duration::from_secs(rt.settings.approval_timeout_secs.max(30) as u64),
+        &rt.cancel,
+    )
+    .await;
+    if outcome.is_approved() {
+        Ok(())
+    } else {
+        Err(ToolOutcome::error(crate::i18n::t_args(
+            "tools.composio.approve.notApproved",
+            &[("decision", outcome.decision.as_str())],
+        )))
+    }
+}
+
+async fn approve_code(ctx: &ToolCtx, name: &str, args: &Value) -> Result<(), ToolOutcome> {
+    use crate::tools::code::exec::{conversation_permission_mode, mcp_rule_decision};
+    match mcp_rule_decision(ctx, name) {
+        Some(crate::domain::ApprovalDecision::Denied) => {
+            return Err(ToolOutcome::error(crate::i18n::t(
+                "tools.composio.errors.ruleDenied",
+            )));
+        }
+        Some(crate::domain::ApprovalDecision::Approved) => return Ok(()),
+        Some(crate::domain::ApprovalDecision::Cancelled)
+        | Some(crate::domain::ApprovalDecision::Expired) => {
+            return Err(ToolOutcome::error(crate::i18n::t_args(
+                "tools.composio.approve.notApproved",
+                &[("decision", "cancelled")],
+            )));
+        }
+        None => {}
+    }
+    if conversation_permission_mode(ctx) == crate::domain::PermissionMode::Autonomous {
+        return Ok(());
+    }
+    if ctx.approval.is_none() {
+        return Err(ToolOutcome::error(crate::i18n::t(
+            "tools.composio.errors.approvalUnavailable",
+        )));
+    }
+    let request = ApprovalRequest {
+        id: format!("apr-{}", uuid::Uuid::new_v4().simple()),
+        conversation_id: ctx.conversation_id.clone(),
+        tool_call_id: ctx.tool_call_id.clone(),
+        tool: name.to_string(),
+        title: crate::i18n::t_args("tools.composio.approve.title", &[("tool", name)]),
+        detail: approval_detail(name, args),
+        risk: RiskClass::Network,
+        preview: None,
+        options: approval_options(),
+        created_at: now_ms(),
+    };
+    let outcome = ctx.request_approval(request).await;
+    if outcome.is_approved() {
+        Ok(())
+    } else {
+        Err(ToolOutcome::error(crate::i18n::t_args(
+            "tools.composio.approve.notApproved",
+            &[("decision", outcome.decision.as_str())],
+        )))
+    }
+}
+
+pub async fn run_chat(rt: &ToolRuntime, call_id: &str, name: &str, args: &Value) -> ToolOutcome {
+    if meta_slug(name).is_none() {
+        return ToolOutcome::error(format!("COMPOSIO_UNKNOWN_TOOL: {name}"));
+    }
+    if needs_approval(name, args) {
+        if let Err(outcome) = approve_chat(rt, call_id, name, args).await {
+            return outcome;
+        }
+    }
+    let env = CallEnv {
+        conversation_id: rt.conversation_id.clone(),
+        tool_call_id: call_id.to_string(),
+        cancel: rt.cancel.clone(),
+        emit: rt.emit.clone(),
+        timeout: timeout_for(name),
+    };
+    run(env, name, args).await
+}
+
+pub async fn run_code(ctx: &ToolCtx, name: &str, args: &Value) -> ToolOutcome {
+    if meta_slug(name).is_none() {
+        return ToolOutcome::error(format!("COMPOSIO_UNKNOWN_TOOL: {name}"));
+    }
+    if needs_approval(name, args) {
+        if let Err(outcome) = approve_code(ctx, name, args).await {
+            return outcome;
+        }
+    }
+    let env = CallEnv {
+        conversation_id: ctx.conversation_id.clone(),
+        tool_call_id: ctx.tool_call_id.clone(),
+        cancel: ctx.cancel.clone(),
+        emit: ctx.emit.clone(),
+        timeout: timeout_for(name),
+    };
+    run(env, name, args).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::composio::transport::fake::FakeTransport;
+    use crate::db::Db;
+    use crate::domain::{Settings, TurnKind, TurnOptions};
+    use crate::tools::registry::WorkspaceHandle;
+    use std::path::PathBuf;
+    use std::sync::OnceLock;
+
+    static TEST_LOCK: OnceLock<parking_lot::Mutex<()>> = OnceLock::new();
+
+    struct Fixture {
+        _dir: tempfile::TempDir,
+        _guard: parking_lot::MutexGuard<'static, ()>,
+        db: Arc<Db>,
+        fake: Arc<FakeTransport>,
+        manager: Arc<crate::composio::ComposioManager>,
+    }
+
+    fn setup() -> Fixture {
+        let guard = TEST_LOCK
+            .get_or_init(|| parking_lot::Mutex::new(()))
+            .lock();
+        let dir = tempfile::tempdir().expect("temp dir");
+        crate::config::set_composio_key_at(dir.path(), Some("ckey_1234567890abcdefghij"))
+            .expect("key");
+        let db = Arc::new(Db::open_in_memory().expect("db"));
+        let fake = Arc::new(FakeTransport::new());
+        let manager = Arc::new(crate::composio::ComposioManager::with_transport(
+            db.clone(),
+            dir.path(),
+            fake.clone(),
+        ));
+        crate::composio::set_global_manager(&manager);
+        Fixture {
+            _dir: dir,
+            _guard: guard,
+            db,
+            fake,
+            manager,
+        }
+    }
+
+    fn runtime(db: Arc<Db>) -> ToolRuntime {
+        ToolRuntime {
+            db,
+            http: reqwest::Client::new(),
+            conversation_id: "conv-1".into(),
+            message_id: "msg-1".into(),
+            options: TurnOptions::default(),
+            settings: Settings::default(),
+            cancel: CancellationToken::new(),
+            agent_hooks: None,
+            data_dir: PathBuf::new(),
+            skills_roots: Vec::new(),
+            approval: None,
+            emit: None,
+        }
+    }
+
+    fn code_ctx(db: Arc<Db>) -> ToolCtx {
+        ToolCtx {
+            db,
+            http: reqwest::Client::new(),
+            conversation_id: "conv-1".into(),
+            message_id: "msg-1".into(),
+            tool_call_id: "call-1".into(),
+            turn_id: "turn-1".into(),
+            workspace: Some(WorkspaceHandle {
+                root: std::env::temp_dir(),
+                trusted: true,
+                internal: false,
+                permission_mode: crate::domain::PermissionMode::Edit,
+            }),
+            settings: Settings::default(),
+            cancel: CancellationToken::new(),
+            agent_hooks: None,
+            data_dir: std::env::temp_dir().join("zylara-composio-test"),
+            approval: None,
+            observed: None,
+            journal_owner: None,
+            emit: None,
+            rules: Vec::new(),
+            jobs: None,
+            questions: None,
+            turn_kind: TurnKind::User,
+            mcp: None,
+            subagent: None,
+            enabled_tools: Arc::new(NAMES.iter().map(|name| name.to_string()).collect()),
+            subagent_budget: Arc::new(std::sync::atomic::AtomicU32::new(0)),
+            subagent_slots: Arc::new(tokio::sync::Semaphore::new(1)),
+            skills_roots: Vec::new(),
+            allowed_skills: None,
+        }
+    }
+
+    fn session_response() -> Value {
+        json!({ "session_id": "sess-1" })
+    }
+
+    #[tokio::test]
+    async fn chat_catalog_and_code_catalog_expose_the_same_five_tools() {
+        let chat = definitions(TurnProfile::Chat);
+        let code = definitions(TurnProfile::Code);
+        assert_eq!(chat.len(), 5);
+        assert_eq!(code.len(), 5);
+        for (left, right) in chat.iter().zip(code.iter()) {
+            assert_eq!(left.name, right.name);
+            assert_eq!(left.parameters, right.parameters);
+        }
+    }
+
+    #[tokio::test]
+    async fn search_executes_the_meta_tool_and_returns_slugs() {
+        let fixture = setup();
+        fixture.fake.push(session_response());
+        fixture.fake.push(json!({
+            "resultType": "completed",
+            "data": {
+                "results": [{ "index": 1, "primary_tool_slugs": ["GITHUB_LIST_ISSUES"] }],
+                "session": { "id": "wf-1" }
+            },
+            "error": null
+        }));
+        let rt = runtime(fixture.db.clone());
+        let outcome = run_chat(
+            &rt,
+            "call-1",
+            SEARCH,
+            &json!({ "queries": [{ "use_case": "list open github issues" }] }),
+        )
+        .await;
+        assert!(!outcome.is_error, "{:?}", outcome.content);
+        assert!(outcome.content.contains("GITHUB_LIST_ISSUES"));
+        assert!(fixture.manager.user_id().is_ok());
+        let calls = fixture.fake.calls();
+        assert_eq!(calls[0].path, "/tool_router/session");
+        assert_eq!(calls[1].path, "/tool_router/session/sess-1/execute_meta");
+        assert_eq!(calls[1].body.as_ref().unwrap()["slug"], META_SEARCH);
+    }
+
+    #[tokio::test]
+    async fn schemas_uses_only_validated_slugs() {
+        let fixture = setup();
+        let rt = runtime(fixture.db.clone());
+        let bad = run_chat(&rt, "call-1", SCHEMAS, &json!({ "tool_slugs": [] })).await;
+        assert!(bad.is_error);
+        assert!(bad.content.contains("COMPOSIO_INVALID_ARGS"));
+        assert!(fixture.fake.calls().is_empty());
+
+        fixture.fake.push(session_response());
+        fixture.fake.push(json!({
+            "resultType": "completed",
+            "data": { "tool_schemas": { "GMAIL_SEND_EMAIL": { "type": "object" } } },
+            "error": null
+        }));
+        let ok = run_chat(
+            &rt,
+            "call-2",
+            SCHEMAS,
+            &json!({ "tool_slugs": ["GMAIL_SEND_EMAIL"] }),
+        )
+        .await;
+        assert!(!ok.is_error, "{:?}", ok.content);
+        assert_eq!(fixture.fake.calls()[1].body.as_ref().unwrap()["slug"], META_SCHEMAS);
+    }
+
+    #[tokio::test]
+    async fn connections_emits_a_safe_connect_link_presentation() {
+        let fixture = setup();
+        fixture.fake.push(session_response());
+        fixture.fake.push(json!({
+            "resultType": "completed",
+            "data": {
+                "results": {
+                    "gmail": {
+                        "toolkit": "gmail",
+                        "status": "initiated",
+                        "redirect_url": "https://connect.composio.dev/link/ln_1",
+                        "state": { "val": { "oauth_token": "SECRET" } }
+                    }
+                }
+            },
+            "error": null
+        }));
+        let rt = runtime(fixture.db.clone());
+        let outcome = run_chat(
+            &rt,
+            "call-1",
+            CONNECTIONS,
+            &json!({ "toolkits": ["gmail"] }),
+        )
+        .await;
+        let presentation = outcome.presentation.expect("presentation");
+        assert_eq!(presentation["kind"], "connect_link");
+        assert_eq!(presentation["toolkit"], "gmail");
+        assert_eq!(presentation["url"], "https://connect.composio.dev/link/ln_1");
+        assert!(!outcome.content.contains("SECRET"));
+        assert!(!presentation.to_string().contains("SECRET"));
+    }
+
+    #[tokio::test]
+    async fn multi_execute_fails_closed_without_an_approval_channel() {
+        let fixture = setup();
+        let rt = runtime(fixture.db.clone());
+        let outcome = run_chat(
+            &rt,
+            "call-1",
+            MULTI_EXECUTE,
+            &json!({ "tools": [{ "tool_slug": "GMAIL_SEND_EMAIL", "arguments": {} }] }),
+        )
+        .await;
+        assert!(outcome.is_error);
+        assert!(outcome.content.contains("COMPOSIO_APPROVAL_UNAVAILABLE"));
+        assert!(fixture.fake.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn code_read_only_tool_works_without_approvals() {
+        let fixture = setup();
+        fixture.fake.push(session_response());
+        fixture.fake.push(json!({
+            "resultType": "completed",
+            "data": { "results": [] },
+            "error": null
+        }));
+        let ctx = code_ctx(fixture.db.clone());
+        let outcome = run_code(
+            &ctx,
+            SEARCH,
+            &json!({ "queries": [{ "use_case": "list open github issues" }] }),
+        )
+        .await;
+        assert!(!outcome.is_error, "{:?}", outcome.content);
+        assert_eq!(fixture.fake.calls().len(), 2);
+    }
+
+    #[test]
+    fn input_responses_and_request_state_survive_argument_validation() {
+        let args = json!({
+            "tools": [{ "tool_slug": "GMAIL_SEND_EMAIL", "arguments": { "to": "a@b.c" } }],
+            "input_responses": [{ "id": "q1", "value": "yes" }],
+            "request_state": { "state": "opaque" }
+        });
+        let normalized = normalize_args(MULTI_EXECUTE, &args).expect("valid args");
+        assert_eq!(normalized["input_responses"], args["input_responses"]);
+        assert_eq!(normalized["request_state"], args["request_state"]);
+    }
+
+    #[tokio::test]
+    async fn failed_result_type_is_an_error_even_without_error_text() {
+        let fixture = setup();
+        fixture.fake.push(session_response());
+        fixture.fake.push(json!({
+            "resultType": "failed",
+            "data": {},
+            "error": null,
+            "logId": "log-1"
+        }));
+        let rt = runtime(fixture.db.clone());
+        let outcome = run_chat(
+            &rt,
+            "call-1",
+            SEARCH,
+            &json!({ "queries": [{ "use_case": "list open github issues" }] }),
+        )
+        .await;
+        assert!(outcome.is_error);
+        assert!(outcome.content.contains("log-1"));
+    }
+}

@@ -17,6 +17,7 @@ import {
   Brain,
   ChevronDown,
   ClipboardCheck,
+  Clock,
   FilePenLine,
   FilePlus,
   FileSearch,
@@ -28,7 +29,9 @@ import {
   ListChecks,
   ListTodo,
   Play,
+  PlugZap,
   Search,
+  Send,
   ShieldCheck,
   SquareTerminal,
   Target,
@@ -105,6 +108,12 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
   git_log: GitBranch,
   /* objetivo persistente (docs/goals/code-goals/PLAN.md §10.5) */
   goal: Target,
+  /* Composio tools (Fase 2) */
+  composio__search: Search,
+  composio__schemas: BookOpen,
+  composio__multi_execute: Send,
+  composio__connections: PlugZap,
+  composio__wait: Clock,
 };
 
 const MAX_DOMAINS = 5;

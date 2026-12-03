@@ -338,6 +338,11 @@ const TOOL_FAMILY_KEYS: Record<string, string> = {
   read_skill: 'chat:trace.families.skills',
   list_artifacts: 'chat:trace.families.artifacts',
   read_artifact: 'chat:trace.families.artifacts',
+  composio__search: 'chat:trace.families.composio',
+  composio__schemas: 'chat:trace.families.composio',
+  composio__multi_execute: 'chat:trace.families.composio',
+  composio__connections: 'chat:trace.families.composio',
+  composio__wait: 'chat:trace.families.composio',
 };
 
 /** Human family of a tool (e.g. `run_command` → "Shell"). */
@@ -377,6 +382,11 @@ const TOOL_ACTIVITY_KEYS: Record<string, string> = {
   read_skill: 'chat:trace.activity.read_skill',
   list_artifacts: 'chat:trace.activity.list_artifacts',
   read_artifact: 'chat:trace.activity.read_artifact',
+  composio__search: 'chat:trace.activity.composio__search',
+  composio__schemas: 'chat:trace.activity.composio__schemas',
+  composio__multi_execute: 'chat:trace.activity.composio__multi_execute',
+  composio__connections: 'chat:trace.activity.composio__connections',
+  composio__wait: 'chat:trace.activity.composio__wait',
 };
 
 /** Present-tense status phrase of a tool (fallback to its family). */
@@ -1336,6 +1346,55 @@ export function describeCodeTool(tool: ToolCallRecord): CodeToolLabel {
     case 'validate_ui':
       return make(
         failed ? t('chat:trace.verb.uiFailed') : t('chat:trace.verb.uiDone'),
+      );
+    case 'composio__search':
+      return make(
+        tool.status === 'running'
+          ? t('chat:trace.activity.composio__search')
+          : failed
+            ? t('chat:trace.verb.composioSearchFailed')
+            : t('chat:trace.verb.composioSearchDone'),
+        codeArg(tool, 'query'),
+      );
+    case 'composio__schemas':
+      return make(
+        tool.status === 'running'
+          ? t('chat:trace.activity.composio__schemas')
+          : failed
+            ? t('chat:trace.verb.composioSchemasFailed')
+            : t('chat:trace.verb.composioSchemasDone'),
+        codeArg(tool, 'toolkit'),
+      );
+    case 'composio__multi_execute':
+      return make(
+        tool.status === 'running'
+          ? t('chat:trace.activity.composio__multi_execute')
+          : failed
+            ? t('chat:trace.verb.composioExecuteFailed')
+            : t('chat:trace.verb.composioExecuteDone'),
+        codeArg(tool, 'toolkit'),
+      );
+    case 'composio__connections': {
+      const link = presentation?.kind === 'connect_link' ? presentation : null;
+      const toolkit = link?.toolkit ?? codeArg(tool, 'toolkit');
+      if (failed || link?.status === 'failed') {
+        return make(t('chat:trace.verb.composioConnectFailed'), toolkit);
+      }
+      if (link?.status === 'active') {
+        return make(t('chat:trace.verb.composioConnectDone'), toolkit);
+      }
+      if (link?.status === 'initiated' && tool.status !== 'running') {
+        return make(t('chat:trace.verb.composioConnectInitiated'), toolkit);
+      }
+      return make(t('chat:trace.activity.composio__connections'), toolkit);
+    }
+    case 'composio__wait':
+      return make(
+        tool.status === 'running'
+          ? t('chat:trace.activity.composio__wait')
+          : failed
+            ? t('chat:trace.verb.composioWaitFailed')
+            : t('chat:trace.verb.composioWaitDone'),
       );
     default: {
       const name = tool.name.replace(/_/g, ' ');

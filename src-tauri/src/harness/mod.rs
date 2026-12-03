@@ -15644,7 +15644,7 @@ mod agent_loop_tests {
             .collect();
         assert!(top_level.contains(&"goal"));
         assert!(top_level.contains(&"validate_ui"));
-        assert_eq!(top_level.len(), 26, "catálogo Code: 26 tools");
+        assert_eq!(top_level.len(), 31, "catálogo Code: 31 tools");
         let subagent: Vec<&str> = code_enabled_specs(&context, &settings, 1, false)
             .iter()
             .map(|spec| spec.name)
@@ -15658,6 +15658,10 @@ mod agent_loop_tests {
         assert!(
             !subagent.contains(&"install_plugin"),
             "subagente não instala plugins no host"
+        );
+        assert!(
+            !subagent.contains(&"composio__multi_execute"),
+            "subagente não executa ferramentas externas mutantes"
         );
         assert!(subagent.contains(&"read_file"));
     }

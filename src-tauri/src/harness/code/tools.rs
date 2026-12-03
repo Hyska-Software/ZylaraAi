@@ -38,6 +38,9 @@ fn default_timeout_ms(name: &str) -> Option<u64> {
         "write_file" | "edit_file" => Some(30_000),
         "validate_ui" => Some(10_000),
         "todo_write" => Some(60_000),
+        "composio__search" | "composio__schemas" | "composio__connections" => Some(70_000),
+        "composio__multi_execute" => Some(130_000),
+        "composio__wait" => Some(190_000),
         // `submit_plan` waits for the plan review without a deadline (only turn
         // cancellation); `ask_user` uses `settings.approval_timeout_secs`,
         // never a short runtime cap (B-03; `TOOLS.md` §4).

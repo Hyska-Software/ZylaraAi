@@ -16,6 +16,7 @@ pub mod artifacts;
 pub mod agents;
 pub mod code;
 pub mod code_exec;
+pub mod composio;
 pub mod create_file;
 pub mod fetch_url;
 pub mod genui;
@@ -237,6 +238,9 @@ pub fn definitions(options: &TurnOptions) -> Vec<ToolDefinition> {
     if options.agent_delegation {
         tools.extend(tasks::definitions());
     }
+    // Composio meta-tools: always listed after the built-ins so the Chat spec
+    // order and the wire catalog stay identical (`CHAT_SPECS` parity test).
+    tools.extend(composio::definitions(crate::domain::TurnProfile::Chat));
     // Agent capabilities restrict the catalog **after** the global gates: a
     // persona can remove tools, never add ones the app disabled globally.
     tools.retain(|tool| tool_allowed(options, &tool.name));
@@ -400,6 +404,9 @@ pub async fn execute(rt: &ToolRuntime, call: &ToolCallRecord) -> ToolOutcome {
             };
             tasks::run_with_hooks(&rt.db, agent_id, &rt.conversation_id, name, &arguments, rt.agent_hooks.as_deref())
         }
+        name if composio::NAMES.contains(&name) => {
+            composio::run_chat(rt, &call.id, name, &arguments).await
+        }
         other => ToolOutcome::error(i18n::t_args(
             "tools.mod.unknownTool",
             &[("tool", other)],
@@ -533,7 +540,12 @@ mod tests {
                 "list_artifacts",
                 "read_artifact",
                 "validate_ui",
-                "install_plugin"
+                "install_plugin",
+                "composio__search",
+                "composio__schemas",
+                "composio__multi_execute",
+                "composio__connections",
+                "composio__wait"
             ]
         );
 
@@ -554,7 +566,12 @@ mod tests {
                 "list_artifacts",
                 "read_artifact",
                 "validate_ui",
-                "install_plugin"
+                "install_plugin",
+                "composio__search",
+                "composio__schemas",
+                "composio__multi_execute",
+                "composio__connections",
+                "composio__wait"
             ]
         );
     }

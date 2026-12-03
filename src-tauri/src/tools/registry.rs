@@ -259,7 +259,7 @@ const CHAT_ONLY: &[TurnProfile] = &[TurnProfile::Chat];
 
 /// Catálogo do Chat na mesma ordem de [`crate::tools::definitions`] (a ordem
 /// faz parte do prompt/cache: não reordene sem atualizar os testes).
-pub static CHAT_SPECS: [ToolSpec; 10] = [
+pub static CHAT_SPECS: [ToolSpec; 15] = [
     ToolSpec {
         name: "web_search",
         description: "Search the web.",
@@ -370,6 +370,11 @@ pub static CHAT_SPECS: [ToolSpec; 10] = [
         profiles: CHAT_ONLY,
         guidance: "Use `install_plugin` only when the user asks to install a plugin; it stages the package disabled, so tell the user to review and enable it in Settings → Plugins.",
     },
+    crate::tools::composio::SEARCH_SPEC_CHAT,
+    crate::tools::composio::SCHEMAS_SPEC_CHAT,
+    crate::tools::composio::MULTI_EXECUTE_SPEC_CHAT,
+    crate::tools::composio::CONNECTIONS_SPEC_CHAT,
+    crate::tools::composio::WAIT_SPEC_CHAT,
 ];
 
 /* ------------------------------------------------------------------ */
@@ -377,7 +382,7 @@ pub static CHAT_SPECS: [ToolSpec; 10] = [
 /* ------------------------------------------------------------------ */
 
 /// Ordem estável do catálogo Code (a ordem entra no prompt: não reordene).
-static CODE_SPECS: [&ToolSpec; 27] = [
+static CODE_SPECS: [&ToolSpec; 32] = [
     &code::fs_read::READ_FILE_SPEC,
     &code::fs_read::LIST_DIR_SPEC,
     &code::fs_read::SEARCH_FILES_SPEC,
@@ -405,6 +410,11 @@ static CODE_SPECS: [&ToolSpec; 27] = [
     &CODE_VALIDATE_UI_SPEC,
     &crate::tools::plugins::CODE_SPEC,
     &crate::tools::plugins_studio::SPEC,
+    &crate::tools::composio::SEARCH_SPEC_CODE,
+    &crate::tools::composio::SCHEMAS_SPEC_CODE,
+    &crate::tools::composio::MULTI_EXECUTE_SPEC_CODE,
+    &crate::tools::composio::CONNECTIONS_SPEC_CODE,
+    &crate::tools::composio::WAIT_SPEC_CODE,
 ];
 
 /// Perfil Code reaproveita web/skills do Chat (`TOOLS.md` §2.7).
@@ -597,6 +607,11 @@ pub enum ToolExec {
     InstallPlugin,
     ValidatePlugin,
     PluginStudio,
+    ComposioSearch,
+    ComposioSchemas,
+    ComposioMultiExecute,
+    ComposioConnections,
+    ComposioWait,
 }
 
 impl ToolExec {
@@ -631,6 +646,11 @@ impl ToolExec {
             "install_plugin" => Self::InstallPlugin,
             "validate_plugin" => Self::ValidatePlugin,
             "plugin_studio" => Self::PluginStudio,
+            "composio__search" => Self::ComposioSearch,
+            "composio__schemas" => Self::ComposioSchemas,
+            "composio__multi_execute" => Self::ComposioMultiExecute,
+            "composio__connections" => Self::ComposioConnections,
+            "composio__wait" => Self::ComposioWait,
             _ => return None,
         })
     }
@@ -665,6 +685,11 @@ impl ToolExec {
             Self::InstallPlugin => "install_plugin",
             Self::ValidatePlugin => "validate_plugin",
             Self::PluginStudio => "plugin_studio",
+            Self::ComposioSearch => "composio__search",
+            Self::ComposioSchemas => "composio__schemas",
+            Self::ComposioMultiExecute => "composio__multi_execute",
+            Self::ComposioConnections => "composio__connections",
+            Self::ComposioWait => "composio__wait",
         }
     }
 
@@ -683,7 +708,7 @@ mod tests {
     }
 
     #[test]
-    fn chat_catalog_keeps_the_exact_ten_tools_in_order() {
+    fn chat_catalog_keeps_the_exact_fifteen_tools_in_order() {
         assert_eq!(
             chat_spec_refs().iter().map(|spec| spec.name).collect::<Vec<_>>(),
             vec![
@@ -697,13 +722,18 @@ mod tests {
                 "read_artifact",
                 "validate_ui",
                 "install_plugin",
+                "composio__search",
+                "composio__schemas",
+                "composio__multi_execute",
+                "composio__connections",
+                "composio__wait",
             ]
         );
-        assert_eq!(chat_specs().len(), 10);
+        assert_eq!(chat_specs().len(), 15);
     }
 
     #[test]
-    fn code_catalog_lists_the_twenty_six_tools_in_order() {
+    fn code_catalog_lists_the_thirty_two_tools_in_order() {
         assert_eq!(
             names(&code_spec_refs()),
             vec![
@@ -734,9 +764,14 @@ mod tests {
                 "validate_ui",
                 "install_plugin",
                 "plugin_studio",
+                "composio__search",
+                "composio__schemas",
+                "composio__multi_execute",
+                "composio__connections",
+                "composio__wait",
             ]
         );
-        assert_eq!(code_specs().len(), 27);
+        assert_eq!(code_specs().len(), 32);
     }
 
     #[test]
@@ -801,6 +836,11 @@ mod tests {
             "read_skill",
             "validate_ui",
             "install_plugin",
+            "composio__search",
+            "composio__schemas",
+            "composio__multi_execute",
+            "composio__connections",
+            "composio__wait",
         ];
         let code_only: Vec<&str> = code_spec_refs()
             .iter()
@@ -841,7 +881,7 @@ mod tests {
     #[test]
     fn code_definitions_expose_wire_fields_only() {
         let definitions = definitions_for(TurnProfile::Code);
-        assert_eq!(definitions.len(), 27);
+        assert_eq!(definitions.len(), 32);
         for definition in &definitions {
             assert!(!definition.description.is_empty(), "{}", definition.name);
             assert_eq!(definition.parameters["type"], "object", "{}", definition.name);

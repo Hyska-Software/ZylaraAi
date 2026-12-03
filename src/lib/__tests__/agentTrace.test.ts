@@ -148,6 +148,69 @@ describe('buildAgentTrace', () => {
     ).toBe('A validação da interface falhou');
   });
 
+  it('describes all composio tools with readable running, done and error labels', () => {
+    const search = tool({
+      name: 'composio__search',
+      arguments: '{"query":"gmail"}',
+    });
+    expect(describeCodeTool(search).verb).toBe('Buscou ferramentas na Composio');
+    expect(describeCodeTool(search).detail).toBe('gmail');
+    expect(
+      describeCodeTool(tool({ name: 'composio__search', status: 'running' })).verb,
+    ).toBe('Buscando ferramentas na Composio');
+    expect(
+      describeCodeTool(tool({ name: 'composio__search', status: 'error' })).verb,
+    ).toBe('A busca de ferramentas na Composio falhou');
+
+    expect(
+      describeCodeTool(
+        tool({ name: 'composio__schemas', arguments: '{"toolkit":"gmail"}' }),
+      ).verb,
+    ).toBe('Leu os esquemas das ferramentas da Composio');
+    expect(
+      describeCodeTool(tool({ name: 'composio__schemas', status: 'error' })).verb,
+    ).toBe('Não foi possível ler os esquemas das ferramentas da Composio');
+
+    expect(
+      describeCodeTool(tool({ name: 'composio__multi_execute' })).verb,
+    ).toBe('Executou ações da Composio');
+    expect(
+      describeCodeTool(tool({ name: 'composio__multi_execute', status: 'error' })).verb,
+    ).toBe('As ações da Composio falharam');
+
+    const connectLink = (status: 'initiated' | 'active' | 'failed') => ({
+      kind: 'connect_link' as const,
+      toolkit: 'gmail',
+      url: 'https://connect.composio.dev/link/ln_x',
+      status,
+    });
+    expect(
+      describeCodeTool(
+        tool({ name: 'composio__connections', presentation: connectLink('initiated') }),
+      ).verb,
+    ).toBe('Iniciou a conexão com');
+    expect(
+      describeCodeTool(
+        tool({ name: 'composio__connections', presentation: connectLink('active') }),
+      ).verb,
+    ).toBe('Conectado a');
+    expect(
+      describeCodeTool(
+        tool({ name: 'composio__connections', presentation: connectLink('failed') }),
+      ).verb,
+    ).toBe('Falha ao conectar com');
+
+    expect(describeCodeTool(tool({ name: 'composio__wait' })).verb).toBe(
+      'Terminou de aguardar uma conexão',
+    );
+    expect(
+      describeCodeTool(tool({ name: 'composio__wait', status: 'running' })).verb,
+    ).toBe('Aguardando uma conexão da Composio');
+    expect(
+      describeCodeTool(tool({ name: 'composio__wait', status: 'error' })).verb,
+    ).toBe('Tempo esgotado aguardando uma conexão');
+  });
+
   it('keeps adjacent calls of the same tool in one row and separates different tools', () => {
     const trace: TraceStep[] = [{ reasoning: null, toolCalls: 3 }];
     const tools = [
@@ -1053,6 +1116,21 @@ describe('describeTraceActivity', () => {
 
   it('traduz a atividade e mantém fallback legível', () => {
     expect(toolActivityLabel('run_checks')).toBe('Rodando verificações');
+    expect(toolActivityLabel('composio__search')).toBe(
+      'Buscando ferramentas na Composio',
+    );
+    expect(toolActivityLabel('composio__schemas')).toBe(
+      'Lendo os esquemas das ferramentas da Composio',
+    );
+    expect(toolActivityLabel('composio__multi_execute')).toBe(
+      'Executando ações da Composio',
+    );
+    expect(toolActivityLabel('composio__connections')).toBe(
+      'Consultando as conexões da Composio',
+    );
+    expect(toolActivityLabel('composio__wait')).toBe(
+      'Aguardando uma conexão da Composio',
+    );
     expect(toolActivityLabel('minha_tool_nova')).toBe('Usando minha tool nova');
   });
 });
@@ -1069,6 +1147,7 @@ describe('hasTraceText / toolFamilyLabel', () => {
   it('traduz famílias de tool e mantém fallback legível', () => {
     expect(toolFamilyLabel('run_command')).toBe('Shell');
     expect(toolFamilyLabel('edit_file')).toBe('Editar');
+    expect(toolFamilyLabel('composio__connections')).toBe('Composio');
     expect(toolFamilyLabel('minha_tool_nova')).toBe('minha tool nova');
   });
 });

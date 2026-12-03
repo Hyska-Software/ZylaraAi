@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { ToolPresentationCard } from '@/components/agent/ToolPresentationCard';
 import { DiffView } from '@/components/code/DiffView';
 import { GenUIBlock } from '@/components/genui';
 import { Spinner } from '@/components/ui';
@@ -216,6 +217,8 @@ export function ToolCallRow({ tool, icon: Icon, className }: ToolCallRowProps) {
     tool.presentation?.kind === 'genui' && typeof tool.presentation.source === 'string'
       ? tool.presentation.source
       : null;
+  const connectLinkPresentation =
+    tool.presentation?.kind === 'connect_link' ? tool.presentation : null;
   const subagentConversationId =
     liveSubagent?.conversationId ?? subagentPresentation?.conversationId ?? null;
 
@@ -379,6 +382,13 @@ export function ToolCallRow({ tool, icon: Icon, className }: ToolCallRowProps) {
         <div className="ml-[26px] mt-1 min-w-0">
           <GenUIBlock source={genuiSource} />
         </div>
+      ) : null}
+
+      {connectLinkPresentation ? (
+        <ToolPresentationCard
+          presentation={connectLinkPresentation}
+          className="ml-[26px] mt-1 min-w-0"
+        />
       ) : null}
 
       {expanded && hasDetails ? (

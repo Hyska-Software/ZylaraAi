@@ -308,6 +308,7 @@ impl AppState {
             close_intent: CloseIntent::default(),
         };
         state.restore_models_cache();
+        crate::composio::set_global_manager(&state.composio);
         Ok(state)
     }
 

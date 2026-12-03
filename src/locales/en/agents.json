@@ -552,6 +552,12 @@
       "steps": "{{count}} steps",
       "steps_zero": "{{count}} steps"
     },
+    "connectLink": {
+      "initiated": "Connect {{toolkit}}",
+      "active": "Connected to {{toolkit}}",
+      "failed": "Connection to {{toolkit}} failed",
+      "openAria": "Open the {{toolkit}} connection link in a new tab"
+    },
     "change": {
       "created": "Created",
       "modified": "Changed",

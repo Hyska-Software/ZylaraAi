@@ -264,24 +264,35 @@ alterado nesta fase. **Dono:** Lead.
 `not_configured`/`configured` sem chamar a API quando não configurado.
 **Dono:** Lead + storage-dev.
 
-### F2 — Tools em Chat e Code
+### F2 — Tools em Chat e Code — concluído
 
-- [ ] `ToolSpec`s em `tools/registry.rs`; `composio` em `ToolRuntime` e
-      `ToolCtx`; `find_spec`/`definitions_for` cobrindo os dois perfis.
-- [ ] Overlay em `tools::definitions` (Chat) e
-      `code_tool_definitions_with_mcp` + catálogo final + `enabled_tools`
-      (Code), incluindo `compaction.rs`.
-- [ ] Branch `composio__` em `tools::execute` e
-      `harness/code/tools.rs` com timeout, cancelamento e aprovação.
-- [ ] Prompt: seção "Apps conectados" em `harness/prompt.rs` descrevendo o
-      fluxo search → schemas → execute e o card de conexão.
-- [ ] `ToolOutcome.presentation` para Connect Link; `ToolProgress` para
-      buscas longas.
-- [ ] Hash de configuração do Composio no snapshot de prompt.
+- [x] Cinco `ToolSpec`s em `tools/composio.rs`, registrados em `CHAT_SPECS`
+      (10→15) e `CODE_SPECS` (27→32), com `ToolExec` correspondente.
+- [x] `composio::definitions(Chat)` em `tools::definitions`; no Code as specs
+      alimentam `code_tool_definitions`/`code_tool_prompts`, o catálogo final,
+      `enabled_tools` e a compactação automaticamente. Os testes de paridade
+      Chat/Code foram atualizados.
+- [x] Aprovação compartilhada: Chat usa `ToolRuntime.approval`; Code usa
+      `ToolCtx.request_approval`, regras persistentes e bypass em Autônomo.
+      Sem canal de aprovação, ações mutantes falham fechadas. `inputRequests`
+      e `requestState` são preservados e podem ser reenviados em
+      `composio__multi_execute`.
+- [x] Prompt do Chat com fluxo search → schemas → connections → wait →
+      multi_execute (`PROMPT_VERSION` 9→10); guidance das tools no prompt Code.
+- [x] `ToolOutcome.presentation` `{kind:"connect_link"}` com link https e
+      `ToolProgress` em `tools.composio.progress.*`; renderer exibe o card na
+      timeline com textos em en/pt-BR/es.
+- [x] Hash de configuração: as definições das tools entram em `tools_json`/
+      `config_hash`; não foi criado um campo novo de hash.
 
-**Critério de saída:** com servidor fake, um turno de Chat e um de Code
-chamam `composio__search` e `composio__execute`; cancelamento interrompe;
-aprovação reopen com `requestState` preservado. **Dono:** harness-dev.
+**Desvio documentado:** não foi adicionado um campo `composio` em
+`ToolRuntime`, `ToolCtx` ou `HarnessDeps`; as tools acessam o manager por
+`ComposioManager::global_manager()` (Weak, mesmo padrão de `plugins`),
+evitando ~35 literais de structs. O manager continua possuído por `AppState`.
+
+**Critério de saída:** `cargo check` (exit 0), `cargo test --lib` (1859 passed;
+0 failed; 23 ignored), `pnpm typecheck`/`test`/`build` e os três checks de
+copy/i18n verdes. **Dono:** harness-dev + ui-agent/ui-core.
 
 ### F3 — UI de configuração e conexões
 

@@ -76,6 +76,21 @@ pub async fn run(ctx: &ToolCtx, exec: ToolExec, args: Value) -> ToolOutcome {
         ToolExec::InstallPlugin => crate::tools::plugins::run_code(ctx, &args).await,
         ToolExec::ValidatePlugin => crate::tools::plugins::run_validate(ctx, &args),
         ToolExec::PluginStudio => crate::tools::plugins_studio::run_code(ctx, &args).await,
+        ToolExec::ComposioSearch => {
+            crate::tools::composio::run_code(ctx, "composio__search", &args).await
+        }
+        ToolExec::ComposioSchemas => {
+            crate::tools::composio::run_code(ctx, "composio__schemas", &args).await
+        }
+        ToolExec::ComposioMultiExecute => {
+            crate::tools::composio::run_code(ctx, "composio__multi_execute", &args).await
+        }
+        ToolExec::ComposioConnections => {
+            crate::tools::composio::run_code(ctx, "composio__connections", &args).await
+        }
+        ToolExec::ComposioWait => {
+            crate::tools::composio::run_code(ctx, "composio__wait", &args).await
+        }
         ToolExec::WebSearch | ToolExec::FetchUrl | ToolExec::ListSkills | ToolExec::ReadSkill => {
             bridge_chat_tool(ctx, exec.name(), &args).await
         }
@@ -591,7 +606,10 @@ pub async fn run_mcp(ctx: &ToolCtx, wire: &str, args: Value) -> ToolOutcome {
 }
 
 /// Regra "sempre permitir/negar" que casa com a tool MCP (exact/prefix/glob).
-fn mcp_rule_decision(ctx: &ToolCtx, wire: &str) -> Option<crate::domain::ApprovalDecision> {
+pub(crate) fn mcp_rule_decision(
+    ctx: &ToolCtx,
+    wire: &str,
+) -> Option<crate::domain::ApprovalDecision> {
     let conversation = ctx
         .db
         .get_conversation(&ctx.conversation_id)
@@ -605,7 +623,12 @@ fn mcp_rule_decision(ctx: &ToolCtx, wire: &str) -> Option<crate::domain::Approva
         .and_then(|conversation| conversation.agent_id.as_deref());
     let mut approved = false;
     for rule in ctx.policy_rules() {
-        if rule.tool != wire && rule.tool != "mcp" && rule.tool != "mcp__*" {
+        if rule.tool != wire
+            && rule.tool != "mcp"
+            && rule.tool != "mcp__*"
+            && rule.tool != "composio"
+            && rule.tool != "composio__*"
+        {
             continue;
         }
         if !crate::policy::rule_scope_applies(
@@ -3144,7 +3167,7 @@ fn goal_input_for_approved_plan() -> CreateGoalInput {
 }
 
 /// Modo de permissão corrente da conversa (o gate Goal o preserva).
-fn conversation_permission_mode(ctx: &ToolCtx) -> PermissionMode {
+pub(crate) fn conversation_permission_mode(ctx: &ToolCtx) -> PermissionMode {
     ctx.db
         .get_conversation(&ctx.conversation_id)
         .ok()

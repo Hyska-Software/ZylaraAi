@@ -714,6 +714,7 @@ export type ToolPresentation =
     }
   | { kind: 'output'; lines?: number | null; spillId?: string | null }
   | { kind: 'genui'; source: string }
+  | { kind: 'connect_link'; toolkit: string; url: string; status: string }
   | { kind: 'terminal'; sessionId: string; title: string };
 
 /** Snapshot completo da sessão de código (`get_code_session_state`). */

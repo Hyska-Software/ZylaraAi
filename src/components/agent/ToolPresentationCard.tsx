@@ -395,6 +395,36 @@ function PresentationContent({ presentation, className }: ToolPresentationCardPr
         </div>
       );
     }
+    case 'connect_link': {
+      const value = asRecord(presentation) ?? {};
+      const toolkit = nonEmptyString(value.toolkit);
+      const url = nonEmptyString(value.url);
+      const status = nonEmptyString(value.status);
+      // Only http(s) links are safe to expose as an anchor href.
+      if (!toolkit || !url || !/^https?:\/\//i.test(url)) {
+        return <DegradedPresentation kind={kind} />;
+      }
+      const statusLabel =
+        status === 'active'
+          ? t('presentation.connectLink.active', { toolkit })
+          : status === 'failed'
+            ? t('presentation.connectLink.failed', { toolkit })
+            : t('presentation.connectLink.initiated', { toolkit });
+      return (
+        <div className={cn('rounded-lg bg-surface px-3 py-2 text-[12px]', className)}>
+          <p className="font-medium text-foreground">{toolkit}</p>
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t('presentation.connectLink.openAria', { toolkit })}
+            className="mt-1 inline-flex items-center text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          >
+            {statusLabel}
+          </a>
+        </div>
+      );
+    }
     default:
       // Kinds sem UI nesta fase (`output`, `terminal`) e desconhecidos.
       return null;

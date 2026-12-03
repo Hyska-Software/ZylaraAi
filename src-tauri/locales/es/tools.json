@@ -610,5 +610,22 @@
   "tools.web_search.summary.one": "1 resultado",
   "tools.web_search.summary.other": "{count} resultados",
   "tools.web_search.summary.zero": "0 resultados",
-  "tools.web_search.tooLarge": "respuesta de búsqueda demasiado grande"
+  "tools.web_search.tooLarge": "respuesta de búsqueda demasiado grande",
+  "tools.composio.approve.detail": "Composio quiere ejecutar `{tool}` con {args}.",
+  "tools.composio.approve.notApproved": "la acción de Composio no fue aprobada ({decision})",
+  "tools.composio.approve.title": "Conectar una app · {tool}",
+  "tools.composio.errors.approvalUnavailable": "COMPOSIO_APPROVAL_UNAVAILABLE: esta acción requiere un canal de aprobación interactivo",
+  "tools.composio.errors.cancelled": "COMPOSIO_CANCELLED: el turno fue cancelado",
+  "tools.composio.errors.ruleDenied": "COMPOSIO_APPROVAL_DENIED: una regla del usuario deniega esta herramienta",
+  "tools.composio.errors.timeout": "COMPOSIO_TIMEOUT: la herramienta de la app tardó demasiado",
+  "tools.composio.errors.unavailable": "COMPOSIO_UNAVAILABLE: ningún administrador de Composio está activo",
+  "tools.composio.progress.done": "Composio `{tool}` terminado",
+  "tools.composio.progress.start": "Llamando a Composio `{tool}`…",
+  "tools.composio.summary.connections": "Composio · conexión de {toolkit}",
+  "tools.composio.summary.failed": "la llamada a Composio falló: {detail}",
+  "tools.composio.summary.inputRequired": "Composio necesita tu entrada antes de continuar.",
+  "tools.composio.summary.multiExecute": "Composio · herramientas de apps ejecutadas",
+  "tools.composio.summary.schemas": "Composio · esquemas de herramientas",
+  "tools.composio.summary.search": "Composio · {count} resultados de búsqueda",
+  "tools.composio.summary.wait": "Composio · esperó a {toolkit}"
 }

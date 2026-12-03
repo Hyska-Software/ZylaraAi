@@ -198,7 +198,8 @@
       "files": "Arquivos",
       "code": "Código",
       "skills": "Skills",
-      "artifacts": "Artefatos"
+      "artifacts": "Artefatos",
+      "composio": "Composio"
     },
     "activity": {
       "run_command": "Executando comandos",
@@ -230,6 +231,11 @@
       "read_skill": "Lendo uma skill",
       "list_artifacts": "Consultando os artefatos",
       "read_artifact": "Lendo um artefato",
+      "composio__search": "Buscando ferramentas na Composio",
+      "composio__schemas": "Lendo os esquemas das ferramentas da Composio",
+      "composio__multi_execute": "Executando ações da Composio",
+      "composio__connections": "Consultando as conexões da Composio",
+      "composio__wait": "Aguardando uma conexão da Composio",
       "fallback": "Usando {{family}}"
     },
     "analyzing": "Analisando a solicitação",
@@ -454,6 +460,17 @@
       "readOutputDone": "Leu a saída completa de uma ferramenta",
       "uiFailed": "A validação da interface falhou",
       "uiDone": "Validou a interface",
+      "composioSearchDone": "Buscou ferramentas na Composio",
+      "composioSearchFailed": "A busca de ferramentas na Composio falhou",
+      "composioSchemasDone": "Leu os esquemas das ferramentas da Composio",
+      "composioSchemasFailed": "Não foi possível ler os esquemas das ferramentas da Composio",
+      "composioExecuteDone": "Executou ações da Composio",
+      "composioExecuteFailed": "As ações da Composio falharam",
+      "composioConnectInitiated": "Iniciou a conexão com",
+      "composioConnectDone": "Conectado a",
+      "composioConnectFailed": "Falha ao conectar com",
+      "composioWaitDone": "Terminou de aguardar uma conexão",
+      "composioWaitFailed": "Tempo esgotado aguardando uma conexão",
       "defaultFailed": "Falha em {{name}}",
       "defaultDone": "Executou {{name}}"
     }

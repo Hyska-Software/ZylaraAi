@@ -610,5 +610,22 @@
   "tools.web_search.summary.one": "1 result",
   "tools.web_search.summary.other": "{count} results",
   "tools.web_search.summary.zero": "0 results",
-  "tools.web_search.tooLarge": "search response too large"
+  "tools.web_search.tooLarge": "search response too large",
+  "tools.composio.approve.detail": "Composio wants to run `{tool}` with {args}.",
+  "tools.composio.approve.notApproved": "the Composio action was not approved ({decision})",
+  "tools.composio.approve.title": "Connect an app · {tool}",
+  "tools.composio.errors.approvalUnavailable": "COMPOSIO_APPROVAL_UNAVAILABLE: this action requires an interactive approval channel",
+  "tools.composio.errors.cancelled": "COMPOSIO_CANCELLED: the turn was cancelled",
+  "tools.composio.errors.ruleDenied": "COMPOSIO_APPROVAL_DENIED: a user rule denies this tool",
+  "tools.composio.errors.timeout": "COMPOSIO_TIMEOUT: the app tool took too long",
+  "tools.composio.errors.unavailable": "COMPOSIO_UNAVAILABLE: no Composio manager is active",
+  "tools.composio.progress.done": "Composio `{tool}` finished",
+  "tools.composio.progress.start": "Calling Composio `{tool}`…",
+  "tools.composio.summary.connections": "Composio · {toolkit} connection",
+  "tools.composio.summary.failed": "the Composio call failed: {detail}",
+  "tools.composio.summary.inputRequired": "Composio needs your input before continuing.",
+  "tools.composio.summary.multiExecute": "Composio · app tools executed",
+  "tools.composio.summary.schemas": "Composio · tool schemas",
+  "tools.composio.summary.search": "Composio · {count} search results",
+  "tools.composio.summary.wait": "Composio · waited for {toolkit}"
 }

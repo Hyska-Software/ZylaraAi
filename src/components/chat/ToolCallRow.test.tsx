@@ -72,6 +72,28 @@ describe('ToolCallRow subagent chat tab', () => {
     expect(mocks.info).toHaveBeenCalledWith('Este subagente já está aberto em uma aba.');
   });
 
+  it('renders the composio connect link presentation in the timeline', () => {
+    const tool: ToolCallRecord = {
+      id: 'composio-1',
+      name: 'composio__connections',
+      arguments: '{}',
+      status: 'done',
+      result: null,
+      presentation: {
+        kind: 'connect_link',
+        toolkit: 'gmail',
+        url: 'https://connect.composio.dev/link/ln_x',
+        status: 'initiated',
+      },
+    };
+    render(<ToolCallRow tool={tool} icon={Bot} />);
+    const link = screen.getByRole('link', {
+      name: 'Abrir o link de conexão com gmail em uma nova aba',
+    });
+    expect(link.getAttribute('href')).toBe('https://connect.composio.dev/link/ln_x');
+    expect(link.getAttribute('target')).toBe('_blank');
+  });
+
   it('renders persisted tool screenshots from the app-data folder', async () => {
     mocks.toolImagePreview.mockResolvedValue('data:image/jpeg;base64,abc');
     const tool: ToolCallRecord = {

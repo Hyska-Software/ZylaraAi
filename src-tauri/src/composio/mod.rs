@@ -8,9 +8,10 @@ pub mod sessions;
 pub mod transport;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock, Weak};
 
 use anyhow::Result;
+use parking_lot::RwLock;
 use serde_json::Value;
 
 use crate::db::Db;
@@ -21,6 +22,21 @@ use crate::domain::{
 use self::client::ComposioClient;
 use self::sessions::ComposioSessionStore;
 use self::transport::{HttpTransport, SharedTransport};
+
+/// Tools reach the manager through a weak global, like `plugins::global_manager`.
+/// `AppState` owns the strong reference, so dropping it makes tools fail closed.
+static GLOBAL_MANAGER: OnceLock<RwLock<Weak<ComposioManager>>> = OnceLock::new();
+
+pub fn set_global_manager(manager: &Arc<ComposioManager>) {
+    let slot = GLOBAL_MANAGER.get_or_init(|| RwLock::new(Weak::new()));
+    *slot.write() = Arc::downgrade(manager);
+}
+
+pub fn global_manager() -> Option<Arc<ComposioManager>> {
+    GLOBAL_MANAGER
+        .get()
+        .and_then(|slot| slot.read().upgrade())
+}
 
 pub struct ComposioManager {
     db: Arc<Db>,
@@ -106,6 +122,19 @@ impl ComposioManager {
     /// Identity is stable for the lifetime of `<app-data>/composio.json`.
     pub fn user_id(&self) -> Result<String> {
         crate::config::composio_user_id_at(&self.data_dir)
+    }
+
+    /// Runs a Composio meta-tool inside the conversation's session. Tool names
+    /// and arguments are validated by the caller; the session id comes from
+    /// the backend, never from the model.
+    pub async fn execute_meta_tool(
+        &self,
+        conversation_id: &str,
+        slug: &'static str,
+        arguments: serde_json::Value,
+    ) -> Result<crate::domain::ComposioExecuteResult> {
+        let session_id = self.session_id(conversation_id).await?;
+        self.client()?.execute_meta(&session_id, slug, arguments).await
     }
 }
 

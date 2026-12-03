@@ -198,7 +198,8 @@
       "files": "Files",
       "code": "Code",
       "skills": "Skills",
-      "artifacts": "Artifacts"
+      "artifacts": "Artifacts",
+      "composio": "Composio"
     },
     "activity": {
       "run_command": "Running commands",
@@ -230,6 +231,11 @@
       "read_skill": "Reading a skill",
       "list_artifacts": "Checking the artifacts",
       "read_artifact": "Reading an artifact",
+      "composio__search": "Searching Composio tools",
+      "composio__schemas": "Reading Composio tool schemas",
+      "composio__multi_execute": "Running Composio actions",
+      "composio__connections": "Checking Composio connections",
+      "composio__wait": "Waiting for a Composio connection",
       "fallback": "Using {{family}}"
     },
     "analyzing": "Analyzing the request",
@@ -454,6 +460,17 @@
       "readOutputDone": "Read the full output of a tool",
       "uiFailed": "The UI validation failed",
       "uiDone": "Validated the UI",
+      "composioSearchDone": "Searched Composio tools",
+      "composioSearchFailed": "Composio tool search failed",
+      "composioSchemasDone": "Read Composio tool schemas",
+      "composioSchemasFailed": "Could not read Composio tool schemas",
+      "composioExecuteDone": "Ran Composio actions",
+      "composioExecuteFailed": "Composio actions failed",
+      "composioConnectInitiated": "Started connecting",
+      "composioConnectDone": "Connected",
+      "composioConnectFailed": "Failed to connect",
+      "composioWaitDone": "Finished waiting for a connection",
+      "composioWaitFailed": "Timed out waiting for a connection",
       "defaultFailed": "Failed at {{name}}",
       "defaultDone": "Ran {{name}}"
     }
