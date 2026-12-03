@@ -42,6 +42,8 @@ pub struct PolicyContext<'a> {
     pub trusted: bool,
     pub session_id: &'a str,
     pub workspace_id: Option<&'a str>,
+    /// Persona bound to the conversation; enables `agent` scope boundaries.
+    pub agent_id: Option<&'a str>,
     pub rules: &'a [ApprovalRule],
 }
 
@@ -197,8 +199,9 @@ fn match_rule(ctx: &PolicyContext<'_>, facts: &CallFacts<'_>) -> Option<PolicyDe
     // Escopo mais específico primeiro; dentro do mesmo escopo, negar vence.
     candidates.sort_by_key(|rule| match rule.scope {
         crate::domain::ApprovalScope::Session => 0u8,
-        crate::domain::ApprovalScope::Workspace => 1,
-        crate::domain::ApprovalScope::Global => 2,
+        crate::domain::ApprovalScope::Agent => 1,
+        crate::domain::ApprovalScope::Workspace => 2,
+        crate::domain::ApprovalScope::Global => 3,
     });
     let denied = candidates
         .iter()
@@ -218,16 +221,31 @@ fn match_rule(ctx: &PolicyContext<'_>, facts: &CallFacts<'_>) -> Option<PolicyDe
         .map(|_| PolicyDecision::Allow)
 }
 
+/// Shared scope filter for the policy engine and the MCP path, so a boundary
+/// rule for one persona can never leak into another agent's tools.
+pub(crate) fn rule_scope_applies(
+    rule: &ApprovalRule,
+    session_id: &str,
+    workspace_id: Option<&str>,
+    agent_id: Option<&str>,
+) -> bool {
+    match rule.scope {
+        crate::domain::ApprovalScope::Session => rule.scope_id.as_deref() == Some(session_id),
+        crate::domain::ApprovalScope::Agent => match (rule.scope_id.as_deref(), agent_id) {
+            (Some(rule_agent), Some(agent)) => rule_agent == agent,
+            _ => false,
+        },
+        crate::domain::ApprovalScope::Workspace => match (rule.scope_id.as_deref(), workspace_id) {
+            (Some(rule_ws), Some(ws)) => rule_ws == ws,
+            _ => false,
+        },
+        crate::domain::ApprovalScope::Global => true,
+    }
+}
+
 impl ApprovalRule {
     fn scope_id_applies(&self, ctx: &PolicyContext<'_>) -> bool {
-        match self.scope {
-            crate::domain::ApprovalScope::Session => self.scope_id.as_deref() == Some(ctx.session_id),
-            crate::domain::ApprovalScope::Workspace => match (self.scope_id.as_deref(), ctx.workspace_id) {
-                (Some(rule_ws), Some(ws)) => rule_ws == ws,
-                _ => false,
-            },
-            crate::domain::ApprovalScope::Global => true,
-        }
+        rule_scope_applies(self, ctx.session_id, ctx.workspace_id, ctx.agent_id)
     }
 
     fn matches(&self, target: Option<&str>) -> bool {
@@ -285,6 +303,7 @@ mod tests {
             trusted: true,
             session_id: "sess-1",
             workspace_id: Some("ws-1"),
+            agent_id: None,
             rules: &[],
         }
     }
@@ -527,12 +546,78 @@ mod tests {
             trusted: true,
             session_id: "sess-1",
             workspace_id: Some("ws-1"),
+            agent_id: None,
             rules: &rules,
         };
         assert!(matches!(
             decide(&c, &shell("rm -rf build", None)),
             PolicyDecision::Deny { code: "POLICY_DENIED", .. }
         ));
+    }
+
+    #[test]
+    fn agent_boundary_deny_applies_only_to_its_persona() {
+        let deny = ApprovalRule {
+            id: "boundary-1".into(),
+            scope: ApprovalScope::Agent,
+            scope_id: Some("agent-1".into()),
+            tool: "run_command".into(),
+            matcher: "prefix".into(),
+            pattern: "rm".into(),
+            decision: ApprovalDecision::Denied,
+            created_at: 0,
+        };
+        let rules = vec![deny];
+        let for_agent = PolicyContext {
+            mode: PermissionMode::Autonomous,
+            plan_mode: false,
+            trusted: true,
+            session_id: "sess-1",
+            workspace_id: Some("ws-1"),
+            agent_id: Some("agent-1"),
+            rules: &rules,
+        };
+        assert!(matches!(
+            decide(&for_agent, &shell("rm -rf build", None)),
+            PolicyDecision::Deny { code: "POLICY_DENIED", .. }
+        ));
+        let other_agent = PolicyContext {
+            agent_id: Some("agent-2"),
+            ..for_agent
+        };
+        assert!(decide(&other_agent, &shell("rm -rf build", None)).is_allow());
+        // Without a persona the boundary must never apply.
+        let no_agent = PolicyContext {
+            agent_id: None,
+            ..for_agent
+        };
+        assert!(decide(&no_agent, &shell("rm -rf build", None)).is_allow());
+    }
+
+    #[test]
+    fn agent_boundary_allow_skips_the_question_in_interactive_mode() {
+        let allow = ApprovalRule {
+            id: "boundary-2".into(),
+            scope: ApprovalScope::Agent,
+            scope_id: Some("agent-1".into()),
+            tool: "run_command".into(),
+            matcher: "prefix".into(),
+            pattern: "npm test".into(),
+            decision: ApprovalDecision::Approved,
+            created_at: 0,
+        };
+        let rules = vec![allow];
+        let c = PolicyContext {
+            mode: PermissionMode::Edit,
+            plan_mode: false,
+            trusted: true,
+            session_id: "sess-1",
+            workspace_id: Some("ws-1"),
+            agent_id: Some("agent-1"),
+            rules: &rules,
+        };
+        assert_eq!(decide(&c, &shell("npm test -- --watch", None)), PolicyDecision::Allow);
+        assert!(matches!(decide(&c, &shell("npm install", None)), PolicyDecision::Ask { .. }));
     }
 
     #[test]
@@ -564,6 +649,7 @@ mod tests {
             trusted: true,
             session_id: "sess-1",
             workspace_id: Some("ws-1"),
+            agent_id: None,
             rules: &rules,
         };
         // sessão (deny) vence workspace (allow)
@@ -589,6 +675,7 @@ mod tests {
             trusted: true,
             session_id: "sess-1",
             workspace_id: Some("ws-1"),
+            agent_id: None,
             rules: &rules,
         };
         assert_eq!(decide(&c, &shell("git status --short", None)), PolicyDecision::Allow);

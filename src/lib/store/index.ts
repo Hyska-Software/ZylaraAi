@@ -44,6 +44,7 @@ export {
   describeGitHubError,
 } from './githubStore';
 export type { AsyncData, GitHubMeta } from './githubStore';
+export { useAgentSuggestionStore } from './agentSuggestionStore';
 export { useMessageQueueStore, compactMessageQueue } from './messageQueueStore';
 export type { MessageQueueItem } from './messageQueueStore';
 export {

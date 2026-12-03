@@ -43,7 +43,7 @@ export interface PluginPageTarget {
  * Center surface inside the Agentes layout when no agent/channel is selected.
  * Volatile: `stats` and `routines` never survive an app restart.
  */
-export type AgentView = 'team' | 'stats' | 'routines' | 'plugins';
+export type AgentView = 'team' | 'work' | 'stats' | 'routines' | 'plugins';
 
 /** Dialog de criação/edição de agente (volátil). */
 export type AgentEditorState =
@@ -309,7 +309,6 @@ export const RAIL_ITEM_IDS: Record<RailLayout, readonly string[]> = {
     'action:agent-search',
     'action:agent-task-board',
     'action:agent-new',
-    'action:agent-panel',
     'host:plugins-agent',
     'host:team-agent',
     'host:routines-agent',

@@ -549,7 +549,8 @@ describe('AgentSidebar — novo desenho', () => {
 
     expect(screen.getByText('Agentes')).toBeTruthy();
     expect(screen.getByTitle('1 agente')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /painel do agente/ })).toBeTruthy();
+    // The right panel toggle belongs to the layout chrome row (AgentTopBar).
+    expect(screen.queryByRole('button', { name: /painel do agente/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Quadro de tarefas' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Novo agente' })).toBeTruthy();
   });

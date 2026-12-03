@@ -10,6 +10,7 @@ pub mod computer;
 pub mod diagnostics;
 pub mod inbox;
 pub mod routines;
+pub mod playbooks;
 pub mod tasks;
 pub mod artifacts;
 pub mod attachments;

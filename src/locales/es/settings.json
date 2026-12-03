@@ -1046,6 +1046,15 @@
         "aria": "Límite diario de coste por agente en dólares"
       }
     },
+    "suggestions": {
+      "title": "Sugerencias proactivas",
+      "description": "Ideas deterministas de los turnos del agente, como convertir una petición repetida en una rutina. Nada se aplica sin tu confirmación.",
+      "enabled": {
+        "label": "Sugerencias activadas",
+        "description": "Desactivado: no se crean tarjetas. Las pendientes siguen hasta que decidas.",
+        "aria": "Sugerencias proactivas activadas"
+      }
+    },
     "notifications": {
       "title": "Notificaciones",
       "description": "Avisos de hilos de agente en segundo plano. El sistema operativo y el toast de la app respetan estas opciones.",

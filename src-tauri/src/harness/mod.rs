@@ -2095,6 +2095,16 @@ pub async fn run_turn(
                     // The turn continues with the agent's backup route. The
                     // reasoning selection may not exist there; let the provider
                     // choose a safe default instead of sending an invalid effort.
+                    // Tell the renderer so the switch is visible in the thread.
+                    emit(
+                        &on_event,
+                        TurnEvent::ModelFallback {
+                            from_provider: primary_provider_id.clone(),
+                            from_model: primary_model_id.clone(),
+                            to_provider: fallback_provider_id.clone(),
+                            to_model: fallback_model_id.clone(),
+                        },
+                    );
                     payload.provider_id = fallback_provider_id;
                     payload.model_id = fallback_model_id;
                     payload.reasoning = None;
@@ -2554,10 +2564,13 @@ pub async fn run_turn(
         );
     }
     let code_rules = if profile == TurnProfile::Code {
+        // Boundary rules belong to the persona bound to this conversation and
+        // travel with it across sessions/workspaces.
         deps.db
-            .list_approval_rules_for_context(
+            .list_approval_rules_for_context_with_agent(
                 Some(&conversation.id),
                 conversation.workspace_id.as_deref(),
+                conversation.agent_id.as_deref(),
             )
             .unwrap_or_default()
     } else {
@@ -4495,6 +4508,69 @@ pub async fn run_turn(
             },
         );
     } else {
+        // Deterministic, opt-in suggestion. Emit BEFORE `Done`: the renderer
+        // drops events that arrive after a terminal event.
+        if settings.agent_suggestions_enabled
+            && agent.is_some()
+            && conversation.mode == crate::domain::CONVERSATION_MODE_AGENT
+        {
+            let normalize = |text: &str| {
+                text.split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+                    .to_lowercase()
+            };
+            let normalized = normalize(&payload.content);
+            if normalized.chars().count() >= 12 {
+                let since = crate::domain::now_ms() - 7 * 24 * 60 * 60 * 1000;
+                let repeats = deps
+                    .db
+                    .list_recent_user_message_texts(&conversation.id, since, 100)
+                    .unwrap_or_default()
+                    .iter()
+                    .filter(|text| normalize(text) == normalized)
+                    .count()
+                    + 1;
+                if repeats >= 3 {
+                    let id = uuid::Uuid::new_v4().to_string();
+                    let dedupe_key: String = normalized.chars().take(200).collect();
+                    let title = crate::i18n::t("suggestions.routine.title");
+                    let description = crate::i18n::t("suggestions.routine.description");
+                    let prompt = crate::i18n::t_args(
+                        "suggestions.routine.prompt",
+                        &[("task", &normalized)],
+                    );
+                    let suggestion = crate::agents::AgentSuggestion {
+                        id: id.clone(),
+                        agent_id: agent.as_ref().map(|agent| agent.id.clone()),
+                        conversation_id: conversation.id.clone(),
+                        kind: "routine".to_string(),
+                        dedupe_key,
+                        title: title.clone(),
+                        description: Some(description.clone()),
+                        prompt: prompt.clone(),
+                        payload_json: None,
+                        status: "pending".to_string(),
+                        created_at: crate::domain::now_ms(),
+                        resolved_at: None,
+                    };
+                    if deps.db.insert_agent_suggestion(&suggestion).unwrap_or(false) {
+                        emit(
+                            &on_event,
+                            TurnEvent::Suggestion {
+                                suggestion_id: id,
+                                agent_id: suggestion.agent_id.clone(),
+                                kind: suggestion.kind.clone(),
+                                title,
+                                description: Some(description),
+                                prompt,
+                                payload_json: None,
+                            },
+                        );
+                    }
+                }
+            }
+        }
         emit(
             &on_event,
             TurnEvent::Done {

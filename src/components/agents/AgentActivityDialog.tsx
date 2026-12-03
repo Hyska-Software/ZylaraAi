@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Activity, AlertTriangle, ListChecks, MessageSquare, Square, Timer } from 'lucide-react';
 
@@ -14,11 +14,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui';
-import { api } from '@/lib/api';
+import { useAgentActivity } from '@/lib/agentActivity';
 import { useAgentStore, useChatStore, useCodeStore, useUiStore } from '@/lib/store';
-import type { ActiveTurnInfo, AgentTask, Conversation } from '@/lib/types';
+import type { Conversation } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { TASK_ATTENTION_STATUSES, taskStatusMeta } from './agentTaskStatus';
+import { taskStatusMeta } from './agentTaskStatus';
 
 function elapsedLabel(startedAt: number): string {
   const seconds = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
@@ -43,43 +43,14 @@ export function AgentActivityDialog({
   const stopAll = useChatStore((state) => state.stopAllTurns);
   const agents = useAgentStore((state) => state.agentsById);
   const codeSessions = useCodeStore((state) => state.byConversation);
-  const [tasks, setTasks] = useState<AgentTask[]>([]);
-  const [tasksError, setTasksError] = useState<string | null>(null);
-  const [activeTurns, setActiveTurns] = useState<ActiveTurnInfo[]>([]);
+  const { attentionTasks: tasks, activeTurns, error: tasksError } = useAgentActivity(open);
   const [, setClock] = useState(0);
-
-  const loadTasks = useCallback(async () => {
-    try {
-      const list = await api.listAgentTasks();
-      setTasks(list.filter((task) => TASK_ATTENTION_STATUSES.includes(task.status)));
-      setTasksError(null);
-    } catch (error) {
-      setTasksError(String(error));
-    }
-  }, []);
-
-  const loadActiveTurns = useCallback(async () => {
-    try {
-      setActiveTurns(await api.listActiveTurns());
-    } catch {
-      setActiveTurns([]);
-    }
-  }, []);
 
   useEffect(() => {
     if (!open) return;
-    void loadTasks();
-    void loadActiveTurns();
-    const reload = () => void loadTasks();
-    window.addEventListener('zylara:agent-task-updated', reload);
-    const poll = window.setInterval(() => void loadActiveTurns(), 2000);
     const clock = window.setInterval(() => setClock((value) => value + 1), 1000);
-    return () => {
-      window.clearInterval(poll);
-      window.clearInterval(clock);
-      window.removeEventListener('zylara:agent-task-updated', reload);
-    };
-  }, [open, loadTasks, loadActiveTurns]);
+    return () => window.clearInterval(clock);
+  }, [open]);
 
   const entries = Object.values(streams);
   const backgroundTurns = activeTurns.filter(

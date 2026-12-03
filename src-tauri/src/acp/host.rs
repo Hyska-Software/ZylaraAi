@@ -304,9 +304,12 @@ async fn permission(
     let state = app.state::<crate::state::AppState>();
     let conversation = state.db.get_conversation(conversation_id).ok().flatten();
     let workspace_id = conversation.as_ref().and_then(|conv| conv.workspace_id.as_deref());
+    let agent_id = conversation
+        .as_ref()
+        .and_then(|conv| conv.agent_id.as_deref());
     let rules = state
         .db
-        .list_approval_rules_for_context(Some(conversation_id), workspace_id)
+        .list_approval_rules_for_context_with_agent(Some(conversation_id), workspace_id, agent_id)
         .unwrap_or_default();
     let decision = crate::policy::decide(
         &PolicyContext {
@@ -322,6 +325,7 @@ async fn permission(
                 .and_then(Value::as_str)
                 .unwrap_or(conversation_id),
             workspace_id,
+            agent_id,
             rules: &rules,
         },
         &CallFacts {
@@ -662,9 +666,12 @@ async fn write_file(
     let state = app.state::<crate::state::AppState>();
     let conversation = state.db.get_conversation(conversation_id).ok().flatten();
     let workspace_id = conversation.as_ref().and_then(|conv| conv.workspace_id.as_deref());
+    let agent_id = conversation
+        .as_ref()
+        .and_then(|conv| conv.agent_id.as_deref());
     let rules = state
         .db
-        .list_approval_rules_for_context(Some(conversation_id), workspace_id)
+        .list_approval_rules_for_context_with_agent(Some(conversation_id), workspace_id, agent_id)
         .unwrap_or_default();
     let decision = crate::policy::decide(
         &PolicyContext {
@@ -677,6 +684,7 @@ async fn write_file(
             trusted: row.trusted,
             session_id: conversation_id,
             workspace_id,
+            agent_id,
             rules: &rules,
         },
         &CallFacts {
@@ -826,9 +834,12 @@ async fn terminal_create(
     let state = app.state::<crate::state::AppState>();
     let conversation = state.db.get_conversation(conversation_id).ok().flatten();
     let workspace_id = conversation.as_ref().and_then(|conv| conv.workspace_id.as_deref());
+    let agent_id = conversation
+        .as_ref()
+        .and_then(|conv| conv.agent_id.as_deref());
     let rules = state
         .db
-        .list_approval_rules_for_context(Some(conversation_id), workspace_id)
+        .list_approval_rules_for_context_with_agent(Some(conversation_id), workspace_id, agent_id)
         .unwrap_or_default();
     let decision = crate::policy::decide(
         &PolicyContext {
@@ -841,6 +852,7 @@ async fn terminal_create(
             trusted: row.trusted,
             session_id: conversation_id,
             workspace_id,
+            agent_id,
             rules: &rules,
         },
         &CallFacts {

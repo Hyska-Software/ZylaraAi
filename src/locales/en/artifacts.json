@@ -73,7 +73,22 @@
     "saveSuccess": "File saved",
     "saveError": "Could not save the file",
     "openError": "Could not open the file",
-    "subtitle": "{{kind}} · {{size}}"
+    "subtitle": "{{kind}} · {{size}}",
+    "share": "Share with agent",
+    "shareNamed": "Share {{name}} with an agent",
+    "shareSuccess": "File shared with the agent"
+  },
+  "share": {
+    "title": "Share with an agent",
+    "description": "Copies this file into the selected agent's workspace. The copy is explicit and recorded in the audit trail.",
+    "target": "Target agent conversation",
+    "path": "Destination path",
+    "pathPlaceholder": "reports/relatorio.pdf",
+    "pathHint": "Relative to the agent's workspace. Absolute paths and parent traversal are refused.",
+    "empty": "No agent conversations available",
+    "unknownAgent": "Unknown agent",
+    "cancel": "Cancel",
+    "confirm": "Copy file"
   },
   "list": {
     "ariaLabel": "Conversation artifacts",

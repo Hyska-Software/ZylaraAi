@@ -4,9 +4,11 @@
  * Every agent surface (thread, home, team, routines, stats, channel) starts with
  * this 40px row, so the layout keeps a single top band with the app chrome
  * (brand when the sidebar is hidden, global actions and the window-controls
- * corner).
+ * corner) and the right panel toggle — one control per action, on every surface.
  */
 import { LayoutTopRow } from '@/components/layout/LayoutTopRow';
+
+import { AgentPanelButton } from './AgentPanelToggle';
 
 export interface AgentTopBarProps {
   /** Current agent, channel or view name; omitted when the surface is generic. */
@@ -27,7 +29,9 @@ export function AgentTopBar({ title }: AgentTopBarProps) {
           </span>
         ) : null
       }
-    />
+    >
+      <AgentPanelButton />
+    </LayoutTopRow>
   );
 }
 

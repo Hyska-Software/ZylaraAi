@@ -1100,6 +1100,21 @@ pub struct Artifact {
     pub favorite: bool,
 }
 
+/// Explicit, audited copy of an artifact into another agent's workspace.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArtifactShare {
+    pub id: String,
+    pub artifact_id: String,
+    pub from_conversation_id: Option<String>,
+    pub to_conversation_id: String,
+    pub from_agent_id: Option<String>,
+    pub to_agent_id: Option<String>,
+    pub relative_path: String,
+    pub actor: String,
+    pub created_at: i64,
+}
+
 /// Artefato + título da conversa de origem, usado pela página Biblioteca.
 ///
 /// `conversation_title == None` identifica os arquivos enviados direto à
@@ -1644,6 +1659,9 @@ pub struct Settings {
     /// Do not disturb: keep notifications in the in-app list only.
     #[serde(default)]
     pub notifications_dnd: bool,
+    /// Opt-in deterministic suggestions from agent turns (off by default).
+    #[serde(default)]
+    pub agent_suggestions_enabled: bool,
     /// Keep the process alive with the window hidden when the user closes it.
     #[serde(default = "default_true")]
     pub close_to_tray: bool,
@@ -1787,6 +1805,7 @@ impl Default for Settings {
             notifications_completions: true,
             notifications_tasks: true,
             notifications_dnd: false,
+            agent_suggestions_enabled: false,
             close_to_tray: true,
             close_to_tray_prompted: false,
             // Padrão do produto: o Code nasce Autônomo (o usuário troca em
@@ -2023,6 +2042,8 @@ pub enum RiskClass {
 #[serde(rename_all = "lowercase")]
 pub enum ApprovalScope {
     Session,
+    /// Boundary rule bound to one persona (`scope_id` = agent id).
+    Agent,
     Workspace,
     Global,
 }
@@ -2031,6 +2052,7 @@ impl ApprovalScope {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Session => "session",
+            Self::Agent => "agent",
             Self::Workspace => "workspace",
             Self::Global => "global",
         }
@@ -2039,6 +2061,7 @@ impl ApprovalScope {
     pub fn from_str(value: &str) -> Self {
         match value.trim().to_ascii_lowercase().as_str() {
             "session" | "sessao" | "sessão" => Self::Session,
+            "agent" => Self::Agent,
             "workspace" => Self::Workspace,
             _ => Self::Global,
         }

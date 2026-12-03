@@ -107,30 +107,26 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('AgentWorkspace — right panel', () => {
-  it('leaves the reopen control to the compact rail on the agent home', async () => {
+  it('offers a single panel control in the layout chrome row', async () => {
     render(<AgentWorkspace />);
 
-    // The rail owns the panel toggle, so no floating duplicate is painted.
     expect(await screen.findByTestId('chat-view')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Abrir painel do agente' })).toBeNull();
+    const controls = screen.getAllByRole('button', { name: 'Abrir painel do agente' });
+    expect(controls).toHaveLength(1);
+    expect(controls[0].closest('[data-tauri-drag-region]')).not.toBeNull();
   });
 
-  it('offers a reopen control on the agent home when the panel is closed', async () => {
-    useAppStore.setState({
-      settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: true },
-    });
+  it('opens the panel from the chrome row and keeps it closed once collapsed', async () => {
     render(<AgentWorkspace />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Abrir painel do agente' }));
-
     expect(useUiStore.getState().agentPanelOpen).toBe(true);
-    expect(screen.queryByRole('button', { name: 'Abrir painel do agente' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Recolher painel do agente' }));
+    expect(useUiStore.getState().agentPanelOpen).toBe(false);
   });
 
-  it('keeps the reopen control on an archived agent home', async () => {
-    useAppStore.setState({
-      settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: true },
-    });
+  it('keeps the panel control on an archived agent home', async () => {
     useAgentStore.setState({
       agentsById: { [agent.id]: { ...agent, archivedAt: 2 } },
       orderedIds: [agent.id],

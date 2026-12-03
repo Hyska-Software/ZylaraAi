@@ -14,7 +14,8 @@ use crate::documents::preview::{
     archive_preview, binary_preview, docx_html, image_preview, pptx_slides, xlsx_sheets,
 };
 use crate::domain::{
-    Artifact, ArtifactContent, ArtifactKind, ArtifactPreview, ArtifactThumbnail, LibraryArtifact,
+    now_ms, Artifact, ArtifactContent, ArtifactKind, ArtifactPreview, ArtifactShare,
+    ArtifactThumbnail, LibraryArtifact, CONVERSATION_MODE_AGENT,
 };
 use crate::state::AppState;
 use crate::tools::artifacts::{classify_file, sanitize_filename, write_artifact_file};
@@ -689,6 +690,141 @@ pub fn delete_artifact(
 ) -> Result<(), String> {
     let _ = &app;
     delete_artifact_impl(&state.db, &id)
+}
+
+/* ------------------------------------------------------------------ */
+/* Explicit cross-agent sharing                                        */
+/* ------------------------------------------------------------------ */
+
+/// Copies one app-owned artifact into a target agent workspace. Only ids and
+/// a destination relative path cross IPC; both ends are resolved in Rust.
+fn share_artifact_impl(
+    state: &AppState,
+    artifact_id: &str,
+    to_conversation_id: &str,
+    relative_path: &str,
+) -> Result<ArtifactShare, String> {
+    let relative_path = relative_path.trim();
+    if relative_path.is_empty() {
+        return Err(crate::i18n::t("artifacts.errors.shareInvalidPath"));
+    }
+    let Some(stored) = state.db.get_artifact(artifact_id).map_err(to_error)? else {
+        return Err(crate::i18n::t_args(
+            "artifacts.errors.notFound",
+            &[("artifact_id", artifact_id)],
+        ));
+    };
+    let source = PathBuf::from(&stored.path);
+    if !source.is_file() {
+        return Err(crate::i18n::t_args(
+            "artifacts.errors.fileGone",
+            &[("path", &stored.path)],
+        ));
+    }
+    let target = state
+        .db
+        .get_conversation(to_conversation_id)
+        .map_err(to_error)?
+        .ok_or_else(|| {
+            crate::i18n::t_args(
+                "artifacts.errors.shareTargetMissing",
+                &[("conversation_id", to_conversation_id)],
+            )
+        })?;
+    if target.mode != CONVERSATION_MODE_AGENT {
+        return Err(crate::i18n::t("artifacts.errors.shareNotAgent"));
+    }
+    // Never copy into a workspace while a turn can mutate it.
+    let gate = crate::agents::workspace_gate(to_conversation_id);
+    let _gate = gate
+        .try_write()
+        .map_err(|_| crate::i18n::t("artifacts.errors.shareBusy"))?;
+    let root = match target.workspace_id.as_deref() {
+        Some(workspace_id) => {
+            let workspace = state
+                .db
+                .get_workspace(workspace_id)
+                .map_err(to_error)?
+                .ok_or_else(|| {
+                    crate::i18n::t_args(
+                        "artifacts.errors.shareWorkspaceMissing",
+                        &[("workspace_id", workspace_id)],
+                    )
+                })?;
+            if !workspace.trusted {
+                return Err(crate::i18n::t("artifacts.errors.shareUntrusted"));
+            }
+            crate::commands::workspace::workspace_path(state, workspace_id)?
+        }
+        None => match target.task_id.as_deref() {
+            Some(task_id) => crate::harness::agent_workspace::prepare_for_task(
+                &state.data_dir,
+                task_id,
+            )
+            .map_err(to_error)?,
+            None => crate::harness::agent_workspace::prepare(&state.data_dir, to_conversation_id)
+                .map_err(to_error)?,
+        },
+    };
+    let destination =
+        crate::workspace::safe_path::resolve(&root, relative_path, crate::workspace::Access::Write)
+            .map_err(to_error)?;
+    if destination.exists() {
+        return Err(crate::i18n::t("artifacts.errors.shareExists"));
+    }
+    if let Some(parent) = destination.parent() {
+        std::fs::create_dir_all(parent).map_err(to_error)?;
+    }
+    std::fs::copy(&source, &destination).map_err(to_error)?;
+    // Register a NEW artifact whose stored bytes remain in app-owned storage;
+    // deleting it can never remove a file in the target workspace.
+    write_artifact_file(
+        &state.db,
+        &state.data_dir,
+        Some(to_conversation_id),
+        &destination,
+    )
+    .map_err(to_error)?;
+    let from = stored
+        .artifact
+        .conversation_id
+        .as_deref()
+        .and_then(|id| state.db.get_conversation(id).ok().flatten());
+    let share = ArtifactShare {
+        id: uuid::Uuid::new_v4().to_string(),
+        artifact_id: artifact_id.to_string(),
+        from_conversation_id: stored.artifact.conversation_id.clone(),
+        to_conversation_id: to_conversation_id.to_string(),
+        from_agent_id: from.as_ref().and_then(|conversation| conversation.agent_id.clone()),
+        to_agent_id: target.agent_id.clone(),
+        relative_path: relative_path.to_string(),
+        actor: "user".to_string(),
+        created_at: now_ms(),
+    };
+    state.db.insert_artifact_share(&share).map_err(to_error)?;
+    Ok(share)
+}
+
+#[tauri::command]
+pub fn share_agent_artifact(
+    state: State<'_, AppState>,
+    artifact_id: String,
+    to_conversation_id: String,
+    relative_path: String,
+) -> Result<ArtifactShare, String> {
+    share_artifact_impl(&state, &artifact_id, &to_conversation_id, &relative_path)
+}
+
+#[tauri::command]
+pub fn list_artifact_shares(
+    state: State<'_, AppState>,
+    conversation_id: Option<String>,
+    limit: Option<i64>,
+) -> Result<Vec<ArtifactShare>, String> {
+    state
+        .db
+        .list_artifact_shares(conversation_id.as_deref(), limit.unwrap_or(20).clamp(1, 100))
+        .map_err(to_error)
 }
 
 /* ------------------------------------------------------------------ */

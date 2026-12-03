@@ -350,7 +350,7 @@ export type RiskClass =
   | 'computer'
   | 'ask';
 
-export type ApprovalScope = 'session' | 'workspace' | 'global';
+export type ApprovalScope = 'session' | 'agent' | 'workspace' | 'global';
 
 export type ApprovalDecision = 'approved' | 'denied' | 'cancelled' | 'expired';
 
@@ -808,6 +808,67 @@ export interface ApprovalRuleInput {
   matcher: 'exact' | 'prefix' | 'glob';
   pattern: string;
   decision: ApprovalDecision;
+}
+
+/** One ordered step of a reusable playbook. */
+export interface AgentPlaybookStep {
+  id: string;
+  prompt: string;
+  toAgentId?: string | null;
+  gate?: boolean;
+}
+
+export interface AgentPlaybook {
+  id: string;
+  ownerAgentId: string;
+  title: string;
+  description: string;
+  stepsJson: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AgentPlaybookRun {
+  id: string;
+  playbookId: string;
+  ownerAgentId: string;
+  status: string;
+  currentStep: number;
+  lastResult?: string | null;
+  error?: string | null;
+  taskIdsJson: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AgentPlaybookInput {
+  title: string;
+  description: string;
+  stepsJson: string;
+}
+
+/** Deterministic suggestion awaiting explicit acceptance or dismissal. */
+export interface AgentSuggestion {
+  id: string;
+  agentId: string | null;
+  conversationId: string;
+  kind: string;
+  dedupeKey: string;
+  title: string;
+  description?: string | null;
+  prompt: string;
+  payloadJson?: string | null;
+  status: 'pending' | 'accepted' | 'dismissed';
+  createdAt: number;
+  resolvedAt?: number | null;
+}
+
+/** Regra de fronteira criada no editor de uma persona. */
+export interface AgentBoundaryRuleInput {
+  tool: string;
+  matcher: 'exact' | 'prefix' | 'glob';
+  pattern: string;
+  decision: 'approved' | 'denied';
 }
 
 /** Arquivo no status do git (painel Alterações). */
@@ -2226,6 +2287,23 @@ export type TurnEvent =
   | { type: 'error'; message: string; code?: string; hint?: string; retryable?: boolean; attempts?: number }
   /* -------- ACP (agentes externos) -------- */
   | { type: 'notice'; severity: string; title: string; description?: string }
+  | {
+      type: 'model_fallback';
+      fromProvider: string;
+      fromModel: string;
+      toProvider: string;
+      toModel: string;
+    }
+  | {
+      type: 'suggestion';
+      suggestionId: string;
+      agentId?: string | null;
+      kind: string;
+      title: string;
+      description?: string;
+      prompt: string;
+      payloadJson?: string;
+    }
   | { type: 'config_option_updated'; configId: string; value: unknown }
   | { type: 'acp_plan'; plan: unknown }
   | { type: 'acp_compaction'; data: unknown }
@@ -2295,6 +2373,19 @@ export type ArtifactKind =
   | 'video'
   | 'archive'
   | 'binary';
+
+/** Explicit, audited copy of an artifact into another agent's workspace. */
+export interface ArtifactShare {
+  id: string;
+  artifactId: string;
+  fromConversationId: string | null;
+  toConversationId: string;
+  fromAgentId: string | null;
+  toAgentId: string | null;
+  relativePath: string;
+  actor: string;
+  createdAt: number;
+}
 
 export interface Artifact {
   id: string;
@@ -2665,6 +2756,8 @@ export interface Settings {
   notificationsTasks?: boolean;
   /** Não perturbe: mantém só os avisos in-app da Atividade. */
   notificationsDnd?: boolean;
+  /** Opt-in deterministic suggestions from agent turns (off by default). */
+  agentSuggestionsEnabled?: boolean;
   /** Keep running in the system tray when the window is closed. */
   closeToTray?: boolean;
   /** False until the one-time first-run prompt has been answered. */

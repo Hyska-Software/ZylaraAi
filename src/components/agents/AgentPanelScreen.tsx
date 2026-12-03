@@ -4,7 +4,6 @@ import type { TFunction } from 'i18next';
 import {
   CalendarClock,
   ChevronRight,
-  Cloud,
   Expand,
   Globe2,
   Laptop,
@@ -37,7 +36,7 @@ import { cn } from '@/lib/utils';
 type Translate = TFunction<'agents'>;
 
 const ENVIRONMENTS: Array<{
-  id: ComputerEnvironment | 'cloud';
+  id: ComputerEnvironment;
   titleKey: string;
   descriptionKey: string;
   icon: typeof Monitor;
@@ -73,14 +72,6 @@ const ENVIRONMENTS: Array<{
     titleKey: 'screen.environments.off.title',
     descriptionKey: 'screen.environments.off.description',
     icon: Square,
-  },
-  {
-    id: 'cloud',
-    titleKey: 'screen.environments.cloud.title',
-    descriptionKey: 'screen.environments.cloud.description',
-    icon: Cloud,
-    disabled: true,
-    badgeKey: 'screen.environments.cloud.badge',
   },
 ];
 
@@ -505,9 +496,7 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
                   type="button"
                   disabled={disabled}
                   aria-pressed={selected}
-                  onClick={() => {
-                    if (entry.id !== 'cloud') void selectEnvironment(entry.id);
-                  }}
+                  onClick={() => void selectEnvironment(entry.id)}
                   className={cn(
                     'flex min-h-16 items-start gap-2 rounded-xl p-2.5 text-left transition-colors',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',

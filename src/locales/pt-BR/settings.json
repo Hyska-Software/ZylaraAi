@@ -1047,6 +1047,15 @@
         "aria": "Limite diário de custo por agente em dólares"
       }
     },
+    "suggestions": {
+      "title": "Sugestões proativas",
+      "description": "Ideias determinísticas dos turnos do agente, como transformar uma solicitação repetida em rotina. Nada é aplicado sem sua confirmação.",
+      "enabled": {
+        "label": "Sugestões ativadas",
+        "description": "Desativado: nenhum card é criado. Cards pendentes continuam até você decidir.",
+        "aria": "Sugestões proativas ativadas"
+      }
+    },
     "notifications": {
       "title": "Notificações",
       "description": "Avisos de threads de agente em segundo plano. O SO e o toast in-app respeitam estas opções.",

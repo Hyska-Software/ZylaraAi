@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, FolderKanban, Loader2, PanelRight, Pencil } from 'lucide-react';
+import { ArrowLeft, FolderKanban, Loader2, Pencil } from 'lucide-react';
 
 import { AgentAvatar } from './AgentAvatar';
 import { AgentActivityDots } from './AgentActivityDots';
@@ -9,7 +9,6 @@ import { AgentConversationWorkspace } from './AgentConversationWorkspace';
 import { TASK_TERMINAL_STATUSES, taskStatusMeta } from './agentTaskStatus';
 import { modelLabel } from './agentUtils';
 import { CodeContextMeterChip } from '@/components/code/CodeAgentWidgets';
-import { useCompactRailEnabled } from '@/components/layout/hooks';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { Button, IconButton } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -72,17 +71,12 @@ export function AgentThreadHeader({
   const taskMeta = taskStatus ? taskStatusMeta(taskStatus) : null;
   const taskActive = taskStatus ? !TASK_TERMINAL_STATUSES.includes(taskStatus) : false;
   const openEditor = useUiStore((state) => state.openAgentEditor);
-  const panelOpen = useUiStore((state) => state.agentPanelOpen);
   const setPanelOpen = useUiStore((state) => state.setAgentPanelOpen);
   const rightPanel = useUiStore((state) => state.agentRightPanel);
   const setRightPanel = useUiStore((state) => state.setAgentRightPanel);
   const codePanelOpen = useUiStore((state) => state.codePanelOpen);
   const setCodePanelOpen = useUiStore((state) => state.setCodePanelOpen);
-  const agentPanelActive = panelOpen && rightPanel === 'agent';
   const workspacePanelActive = codePanelOpen && rightPanel === 'workspace';
-  /* The compact rail owns the agent panel toggle, so the header only keeps it
-     in the classic layout (one control per action). */
-  const compactRailEnabled = useCompactRailEnabled();
   return (
     <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border/70 px-3">
       <IconButton label={t('threadHeader.back')} size="sm" variant="ghost" onClick={onBack}>
@@ -128,24 +122,9 @@ export function AgentThreadHeader({
           conversations: state.conversations.map((item) => item.id === updated.id ? updated : item),
         }));
       }} />
-      {conversation.workspaceId ? (
-        <CodeContextMeterChip conversationId={conversation.id} showCache={false} />
-      ) : null}
-      {compactRailEnabled ? null : (
-        <IconButton
-          label={agentPanelActive ? t('panelToggle.collapse') : t('panelToggle.open')}
-          size="sm"
-          variant="ghost"
-          active={agentPanelActive}
-          onClick={() => {
-            setRightPanel('agent');
-            setPanelOpen(!agentPanelActive);
-            if (!agentPanelActive) setCodePanelOpen(false);
-          }}
-        >
-          <PanelRight className="size-4" />
-        </IconButton>
-      )}
+      {/* Agent threads always use the Code profile, including the internal
+          workspace, so context health belongs in the thread header too. */}
+      <CodeContextMeterChip conversationId={conversation.id} showCache={false} />
       {conversation.workspaceId ? (
         <IconButton
           label={

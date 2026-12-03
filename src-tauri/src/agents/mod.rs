@@ -91,6 +91,48 @@ pub struct AgentRoutine {
     pub updated_at: i64,
 }
 
+/// One step of a reusable playbook. `gate = true` pauses the run for a human
+/// decision before the step is executed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentPlaybookStep {
+    pub id: String,
+    pub prompt: String,
+    #[serde(default)]
+    pub to_agent_id: Option<String>,
+    #[serde(default)]
+    pub gate: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentPlaybook {
+    pub id: String,
+    pub owner_agent_id: String,
+    pub title: String,
+    pub description: String,
+    /// JSON array of `AgentPlaybookStep`; validated on write.
+    pub steps_json: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentPlaybookRun {
+    pub id: String,
+    pub playbook_id: String,
+    pub owner_agent_id: String,
+    pub status: String,
+    pub current_step: usize,
+    pub last_result: Option<String>,
+    pub error: Option<String>,
+    /// JSON array of task ids, one per executed step.
+    pub task_ids_json: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
 /// One queued routine execution waiting for the agent's primary conversation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentRoutineQueueItem {
@@ -692,6 +734,24 @@ pub struct AgentInboxItem {
 pub struct AgentInboxCount {
     pub channel_id: String,
     pub pending: i64,
+}
+
+/// Deterministic, opt-in suggestion awaiting an explicit user decision.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentSuggestion {
+    pub id: String,
+    pub agent_id: Option<String>,
+    pub conversation_id: String,
+    pub kind: String,
+    pub dedupe_key: String,
+    pub title: String,
+    pub description: Option<String>,
+    pub prompt: String,
+    pub payload_json: Option<String>,
+    pub status: String,
+    pub created_at: i64,
+    pub resolved_at: Option<i64>,
 }
 
 /// Persisted internal event used by event-triggered routines.

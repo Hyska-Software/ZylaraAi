@@ -1,0 +1,254 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Loader2, Play, Plus, Route, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+
+import {
+  Badge,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  NativeSelect,
+  Textarea,
+} from '@/components/ui';
+import { api } from '@/lib/api';
+import type { AgentPlaybook, AgentPlaybookRun, AgentPlaybookStep } from '@/lib/types';
+
+function parseSteps(text: string): AgentPlaybookStep[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line, index) => ({
+      id: `step-${index + 1}`,
+      prompt: line.startsWith('!') ? line.slice(1).trim() : line,
+      gate: line.startsWith('!'),
+    }));
+}
+
+/** Playbooks are hosted in the routines page; runs appear as ordinary tasks. */
+export function AgentPlaybooksView({ agentId }: { agentId: string | null }) {
+  const { t } = useTranslation('agents');
+  const [playbooks, setPlaybooks] = useState<AgentPlaybook[]>([]);
+  const [runs, setRuns] = useState<AgentPlaybookRun[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [stepsText, setStepsText] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!agentId) {
+      setPlaybooks([]);
+      setRuns([]);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const [nextPlaybooks, nextRuns] = await Promise.all([
+        api.listAgentPlaybooks(agentId),
+        api.listAgentPlaybookRuns(null, 30),
+      ]);
+      setPlaybooks(nextPlaybooks);
+      setRuns(nextRuns.filter((run) => run.ownerAgentId === agentId));
+    } catch (caught) {
+      setError(String(caught));
+    } finally {
+      setLoading(false);
+    }
+  }, [agentId]);
+
+  useEffect(() => {
+    void load();
+    const reload = () => void load();
+    window.addEventListener('zylara:agent-playbook-run', reload);
+    return () => window.removeEventListener('zylara:agent-playbook-run', reload);
+  }, [load]);
+
+  const runsByPlaybook = useMemo(() => {
+    const map = new Map<string, AgentPlaybookRun[]>();
+    for (const run of runs) {
+      const list = map.get(run.playbookId) ?? [];
+      list.push(run);
+      map.set(run.playbookId, list);
+    }
+    return map;
+  }, [runs]);
+
+  const save = async () => {
+    if (!agentId || busy) return;
+    const steps = parseSteps(stepsText);
+    if (!title.trim() || steps.length === 0) {
+      setError(t('playbooks.validation'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api.createAgentPlaybook(agentId, {
+        title: title.trim(),
+        description: description.trim(),
+        stepsJson: JSON.stringify(steps),
+      });
+      setTitle('');
+      setDescription('');
+      setStepsText('');
+      setEditorOpen(false);
+      toast.success(t('playbooks.created'));
+      await load();
+    } catch (caught) {
+      setError(String(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const start = async (id: string) => {
+    setBusy(true);
+    try {
+      await api.startAgentPlaybook(id);
+      toast.success(t('playbooks.started'));
+      await load();
+    } catch (caught) {
+      setError(String(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (id: string) => {
+    setBusy(true);
+    try {
+      await api.deleteAgentPlaybook(id);
+      await load();
+    } catch (caught) {
+      setError(String(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-label={t('playbooks.title')} className="mb-4 rounded-xl bg-surface p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
+            <Route className="size-4 text-accent" />
+            {t('playbooks.title')}
+          </h2>
+          <p className="mt-1 text-[11px] leading-relaxed text-foreground-muted">
+            {t('playbooks.description')}
+          </p>
+        </div>
+        <Button size="sm" disabled={!agentId || busy} onClick={() => setEditorOpen(true)}>
+          <Plus className="mr-1.5 size-3.5" />
+          {t('playbooks.new')}
+        </Button>
+      </div>
+
+      {error ? (
+        <p role="alert" className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[11px] text-danger">
+          {error}
+        </p>
+      ) : null}
+      {!agentId ? <p className="mt-3 text-[11px] text-foreground-muted">{t('playbooks.selectAgent')}</p> : null}
+      {loading ? <p className="mt-3 text-[11px] text-foreground-muted">{t('playbooks.loading')}</p> : null}
+
+      <ul className="mt-3 space-y-2">
+        {playbooks.map((playbook) => {
+          const steps: AgentPlaybookStep[] = JSON.parse(playbook.stepsJson || '[]');
+          const lastRun = runsByPlaybook.get(playbook.id)?.[0];
+          return (
+            <li
+              key={playbook.id}
+              className="flex flex-wrap items-center gap-2 rounded-xl bg-surface-hover px-3 py-2"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[12px] font-medium text-foreground">{playbook.title}</p>
+                <p className="truncate text-[10px] text-foreground-muted">
+                  {t('playbooks.stepCount', { count: steps.length })}
+                  {lastRun
+                    ? ` · ${lastRun.status} (${lastRun.currentStep}/${steps.length})`
+                    : ''}
+                </p>
+              </div>
+              {lastRun ? <Badge tone="accent">{lastRun.status}</Badge> : null}
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void start(playbook.id)}>
+                <Play className="mr-1 size-3.5" />
+                {t('playbooks.run')}
+              </Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(playbook.id)}>
+                <Trash2 className="size-3.5" />
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+
+      <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('playbooks.new')}</DialogTitle>
+            <DialogDescription>{t('playbooks.editorDescription')}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="playbook-title">{t('playbooks.titleLabel')}</Label>
+              <Input id="playbook-title" value={title} onChange={(event) => setTitle(event.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="playbook-description">{t('playbooks.descriptionLabel')}</Label>
+              <Input
+                id="playbook-description"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="playbook-steps">{t('playbooks.stepsLabel')}</Label>
+              <Textarea
+                id="playbook-steps"
+                value={stepsText}
+                onChange={(event) => setStepsText(event.target.value)}
+                placeholder={t('playbooks.stepsPlaceholder')}
+                rows={8}
+              />
+              <p className="text-[11px] text-foreground-muted">{t('playbooks.stepsHint')}</p>
+              <div className="rounded-lg bg-surface-hover px-2 py-1">
+                <NativeSelect
+                  aria-label={t('playbooks.gateHint')}
+                  value="hint"
+                  onChange={(event) => {
+                    if (event.target.value === 'gate') setStepsText((current) => `${current}${current.endsWith('\n') || !current ? '' : '\n'}!`);
+                  }}
+                >
+                  <option value="hint">{t('playbooks.gateHint')}</option>
+                  <option value="gate">{t('playbooks.addGate')}</option>
+                </NativeSelect>
+              </div>
+            </div>
+            {error ? <p role="alert" className="text-[11px] text-danger">{error}</p> : null}
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setEditorOpen(false)} disabled={busy}>
+              {t('playbooks.cancel')}
+            </Button>
+            <Button variant="primary" onClick={() => void save()} disabled={busy}>
+              {busy ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
+              {t('playbooks.save')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}

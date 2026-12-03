@@ -73,7 +73,22 @@
     "saveSuccess": "Arquivo salvo",
     "saveError": "Não foi possível salvar",
     "openError": "Não foi possível abrir o arquivo",
-    "subtitle": "{{kind}} · {{size}}"
+    "subtitle": "{{kind}} · {{size}}",
+    "share": "Compartilhar com agente",
+    "shareNamed": "Compartilhar {{name}} com um agente",
+    "shareSuccess": "Arquivo compartilhado com o agente"
+  },
+  "share": {
+    "title": "Compartilhar com um agente",
+    "description": "Copia este arquivo para o workspace do agente selecionado. A cópia é explícita e registrada na auditoria.",
+    "target": "Conversa do agente de destino",
+    "path": "Caminho de destino",
+    "pathPlaceholder": "relatorios/relatorio.pdf",
+    "pathHint": "Relativo ao workspace do agente. Caminhos absolutos e subida de diretório são recusados.",
+    "empty": "Nenhuma conversa de agente disponível",
+    "unknownAgent": "Agente desconhecido",
+    "cancel": "Cancelar",
+    "confirm": "Copiar arquivo"
   },
   "list": {
     "ariaLabel": "Artefatos da conversa",

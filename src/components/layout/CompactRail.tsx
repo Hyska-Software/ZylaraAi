@@ -60,10 +60,10 @@ export interface CompactRailProps {
 /**
  * Vertical shortcut strip shared by Code/Agents. It hosts only controls that
  * used to live in those layouts' sidebars — in Agentes that is the search
- * toggle, the task board, the new persona action and the right panel toggle,
- * while the New conversation button stays in the sidebar. The icon order is
- * persisted per layout with the rest of the UI state. Chat keeps its original
- * sidebar.
+ * toggle, the task board and the new persona action, while the New conversation
+ * button stays in the sidebar and the right panel toggle lives in the Agentes
+ * chrome row. The icon order is persisted per layout with the rest of the UI
+ * state. Chat keeps its original sidebar.
  */
 export function CompactRail({ layout, onClose }: CompactRailProps) {
   const { t } = useTranslation('common');
@@ -87,12 +87,8 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
   const setActiveChannelId = useUiStore((state) => state.setActiveChannelId);
   const openSettings = useUiStore((state) => state.openSettings);
   const openAgentEditor = useUiStore((state) => state.openAgentEditor);
-  const agentPanelOpen = useUiStore((state) => state.agentPanelOpen);
-  const agentRightPanel = useUiStore((state) => state.agentRightPanel);
   const agentSearchOpen = useUiStore((state) => state.agentSearchOpen);
   const agentTaskBoardOpen = useUiStore((state) => state.agentTaskBoardOpen);
-  const setAgentPanelOpen = useUiStore((state) => state.setAgentPanelOpen);
-  const setAgentRightPanel = useUiStore((state) => state.setAgentRightPanel);
   const setAgentSearchOpen = useUiStore((state) => state.setAgentSearchOpen);
   const setAgentTaskBoardOpen = useUiStore((state) => state.setAgentTaskBoardOpen);
   const clearActiveConversation = useChatStore((state) => state.clearActiveConversation);
@@ -170,10 +166,10 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
       onSelect: () => undefined,
     };
 
-    /* Agentes sidebar actions owned by the rail: search, task board, new persona
-       and the right panel toggle. The New conversation button stays in the
-       sidebar, so it never appears here. */
-    const agentPanelActive = agentPanelOpen && agentRightPanel === 'agent';
+    /* Agentes sidebar actions owned by the rail: search, task board and the new
+       persona action. The New conversation button stays in the sidebar and the
+       right panel toggle lives in the Agentes chrome row (AgentTopBar), so
+       neither appears here. */
     const agentActionItems: RailItem[] =
       layout === 'agent'
         ? [
@@ -208,19 +204,6 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
               active: false,
               onSelect: () => {
                 openAgentEditor({ mode: 'create' });
-                onClose?.();
-              },
-            },
-            {
-              id: 'action:agent-panel',
-              icon: PanelRight,
-              label: t(
-                agentPanelActive ? 'agents:panelToggle.collapse' : 'agents:panelToggle.open',
-              ),
-              active: agentPanelActive,
-              onSelect: () => {
-                setAgentRightPanel('agent');
-                setAgentPanelOpen(!agentPanelActive);
                 onClose?.();
               },
             },
@@ -271,8 +254,6 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
     activeAgentId,
     activeChannelId,
     activeWorkspaceId,
-    agentPanelOpen,
-    agentRightPanel,
     agentSearchOpen,
     agentTaskBoardOpen,
     agentView,
@@ -289,8 +270,6 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
     pluginPages,
     setActiveAgentId,
     setActiveChannelId,
-    setAgentPanelOpen,
-    setAgentRightPanel,
     setAgentSearchOpen,
     setAgentTaskBoardOpen,
     setSidebarOpen,

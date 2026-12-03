@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bot, Loader2, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { AgentBoundaryRules } from './AgentBoundaryRules';
 import { AgentMemoryPanel } from './AgentMemoryPanel';
 import { AgentAvatar } from './AgentAvatar';
 import { AgentAvatarPicker } from './AgentAvatarPicker';
@@ -420,6 +421,7 @@ export function AgentEditorDialog() {
               <TabsTrigger value="model">{t('editor.tabs.model')}</TabsTrigger>
               <TabsTrigger value="behavior">{t('editor.tabs.behavior')}</TabsTrigger>
               <TabsTrigger value="capabilities">{t('editor.tabs.capabilities')}</TabsTrigger>
+              <TabsTrigger value="boundaries">{t('editor.tabs.boundaries')}</TabsTrigger>
               <TabsTrigger value="memory">{t('editor.tabs.memory')}</TabsTrigger>
             </TabsList>
           </div>
@@ -886,6 +888,12 @@ export function AgentEditorDialog() {
                 }
                 loading={mcpLoading}
                 empty={t('editor.capabilities.mcp.empty')}
+              />
+            </TabsContent>
+
+            <TabsContent value="boundaries" className="space-y-4">
+              <AgentBoundaryRules
+                agentId={editor?.mode === 'edit' ? editor.agentId : null}
               />
             </TabsContent>
 

@@ -55,6 +55,7 @@ describe('plugin navigation', () => {
     expect(navEntries('agent', [pluginEntry]).map((entry) => entry.key)).toEqual([
       'host:plugins-agent',
       'host:team-agent',
+      'host:work-agent',
       'host:routines-agent',
     ]);
     expect(navEntries('code', [pluginEntry]).map((entry) => entry.key)).toContain(
@@ -99,6 +100,13 @@ describe('plugin navigation', () => {
     openNavTarget(library as NavEntry);
     expect(useUiStore.getState().activeView).toBe('library');
     expect(useUiStore.getState().pluginPages.chat).toBeNull();
+  });
+
+  it('opens the central Work surface from the agent host entry', () => {
+    const work = navEntries('agent', []).find((entry) => entry.key === 'host:work-agent');
+    expect(work).toBeTruthy();
+    openNavTarget(work as NavEntry);
+    expect(useUiStore.getState().agentView).toBe('work');
   });
 
   it('declares the three sidebars', () => {

@@ -28,7 +28,6 @@ import { toast } from 'sonner';
 import { AgentAvatar } from './AgentAvatar';
 import { AgentAvatarStack } from './AgentAvatarStack';
 import { AgentTaskBoardDialog } from './AgentTaskBoardDialog';
-import { AgentPanelButton, AgentPanelOpener } from './AgentPanelToggle';
 import { TASK_TERMINAL_STATUSES, taskStatusMeta } from './agentTaskStatus';
 import { Markdown } from '@/components/chat/Markdown';
 import { AttachmentChips } from '@/components/composer/AttachmentChips';
@@ -38,13 +37,13 @@ import {
   pickAttachmentPaths,
 } from '@/components/composer/attachmentFiles';
 import { ComposerActivity } from '@/components/composer/ComposerActivity';
-import { useCompactRailEnabled, useReduceMotion } from '@/components/layout/hooks';
-import { IconButton, Spinner } from '@/components/ui';
+import { useReduceMotion } from '@/components/layout/hooks';
+import { Button, IconButton, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { agentAvatarForEmoji, DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { localeLowerCase } from '@/lib/i18n/format';
-import { useAgentStore, useAppStore, useUiStore } from '@/lib/store';
+import { useAgentStore, useAppStore, useChatStore, useUiStore } from '@/lib/store';
 import type {
   AgentAvatar as AgentAvatarSpec,
   AgentChannel,
@@ -157,9 +156,6 @@ export function AgentChannelView({
   const attachmentsRef = useRef<AttachmentInfo[]>([]);
   const [showJump, setShowJump] = useState(false);
   const reduceMotion = useReduceMotion();
-  /* The compact rail owns the agent panel toggle, so the channel header only
-     renders it in the classic layout. */
-  const compactRailEnabled = useCompactRailEnabled();
   const activeChannelId = useUiStore((state) => state.activeChannelId);
   const setActiveChannelId = useUiStore((state) => state.setActiveChannelId);
 
@@ -215,6 +211,17 @@ export function AgentChannelView({
     mentionCandidates.length > 0 ? Math.min(mentionIndex, mentionCandidates.length - 1) : 0;
   const isDm = channel?.kind === 'dm';
   const memberNames = members.map((member) => member.name).join(', ');
+
+  /* A DM channel is an agent-to-agent inbox: the human cannot post in it.
+     Offer a direct route to a real conversation with either participant
+     instead of leaving the user with a dead end. */
+  const openDmAgent = (agentId: string) => {
+    const ui = useUiStore.getState();
+    ui.setActiveChannelId(null);
+    ui.setActiveAgentId(agentId);
+    ui.setLayoutMode('agent');
+    useChatStore.getState().clearActiveConversation();
+  };
 
   const resizeTextarea = useCallback(() => {
     const element = textareaRef.current;
@@ -460,7 +467,6 @@ export function AgentChannelView({
       <div className="relative flex h-full items-center justify-center text-[13px] text-foreground-muted">
         <Loader2 className="mr-2 size-4 animate-spin" />
         {t('channel.loading')}
-        <AgentPanelOpener />
       </div>
     );
   }
@@ -468,7 +474,6 @@ export function AgentChannelView({
     return (
       <div className="relative flex h-full items-center justify-center px-6 text-center text-[13px] text-foreground-muted">
         {t('channel.unavailable')}
-        <AgentPanelOpener />
       </div>
     );
   }
@@ -526,7 +531,6 @@ export function AgentChannelView({
             </span>
           </p>
         </div>
-        {compactRailEnabled ? null : <AgentPanelButton />}
         <IconButton
           label={t('channel.tasks')}
           size="sm"
@@ -749,9 +753,22 @@ export function AgentChannelView({
             </div>
           ) : null}
           {isDm ? (
-            <p className="rounded-xl bg-surface-hover px-3 py-2 text-center text-[11px] text-foreground-muted">
-              {t('channel.dmNotice')}
-            </p>
+            <div className="rounded-xl bg-surface-hover px-3 py-2 text-center">
+              <p className="text-[11px] text-foreground-muted">{t('channel.dmNotice')}</p>
+              <div className="mt-2 flex flex-wrap justify-center gap-2">
+                {members.map((member) => (
+                  <Button
+                    key={member.id}
+                    size="sm"
+                    variant="secondary"
+                    aria-label={t('channel.openDmAgent', { name: member.name })}
+                    onClick={() => openDmAgent(member.id)}
+                  >
+                    {t('channel.openDmAgent', { name: member.name })}
+                  </Button>
+                ))}
+              </div>
+            </div>
           ) : (
             <>
               <Slot

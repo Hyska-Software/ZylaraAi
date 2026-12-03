@@ -147,3 +147,40 @@ multi-usuário com papéis.
 - [x] Dados: identidade, uso, memória, tarefas, fila e auditoria.
 - [x] `CodePanel` continua separado; header alterna os dois painéis.
 - [ ] macOS/Linux local; containers gráficos por sessão; compose/devcontainer.
+
+## F5 — Work-first UX (em andamento)
+
+Comparação com OpenBot (local-first) e Grok Bot (teammates proativos) registrada
+nas referências de `docs/AGENTS.md`. Nesta rodada:
+
+- [x] Visão central **Trabalho** (`AgentView='work'`, `AgentWorkView`): aprovações,
+      perguntas, tarefas que precisam de humano, turnos locais/background, fila e
+      tarefas concluídas. Mesma fonte de dados do diálogo Atividade
+      (`src/lib/agentActivity.ts`).
+- [x] Entrada **Trabalho** na navegação da sidebar e do rail (host page `work`).
+- [x] Fallback de modelo visível: evento `model_fallback` vira nota de sistema na
+      thread (sem duplicata) — antes a troca de rota era silenciosa.
+- [x] Medidor de contexto no header de qualquer thread de agente, inclusive com
+      workspace interno.
+- [x] Canais DM sem composer morto: ações para abrir conversa com cada participante.
+- [x] Stub de "Desktop na nuvem" removido (fora do escopo local-first) e flag
+      experimental `agentChannels` removida do runtime do layout.
+- [x] Auditoria do painel de dados inclui atividade recente de tarefas.
+- [x] Regras de fronteira por agente: escopo `agent` reusa `approval_rules`
+      (`scope_id = agent id`), aplicado pelo mesmo `policy::decide` no harness,
+      ACP e caminho MCP; aba **Fronteiras** no editor cria/exclui regras
+      allow/deny por ferramenta e padrão.
+- [x] Playbooks reutilizáveis: `agent_playbooks`/`agent_playbook_runs` e
+      coordenador em `commands/playbooks.rs` materializam cada etapa como
+      `AgentTask` encadeada; `!` no texto da etapa cria gate
+      `waiting_approval` retomável na visão Trabalho. UI na página Rotinas.
+      Fora de escopo: paralelismo, loops e edição de etapas pelo agente.
+- [x] Sugestões proativas opt-in: flag `agent_suggestions_enabled` (default
+      off), `TurnEvent::Suggestion` emitido antes de `Done` por regra
+      determinística (prompt repetido 3x/7 dias), tabela `agent_suggestions`,
+      comandos list/accept/dismiss e card nativo na thread + visão Trabalho.
+      Aceitar só prepara o prompt no composer; nada muda sem confirmação.
+- [x] Transferência explícita de artefatos: `share_agent_artifact` copia um
+      artefato app-owned para o workspace de outro agente com confinement
+      (`safe_path`), gate de turno ativo e auditoria em `artifact_shares`;
+      ação Confirmar no card do artefato e histórico no painel Dados.

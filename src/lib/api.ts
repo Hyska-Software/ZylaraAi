@@ -11,6 +11,7 @@ import type {
   AcpRegistryAgent,
   Agent,
   AgentAvatar,
+  AgentBoundaryRuleInput,
   AgentChannel,
   AgentChannelInput,
   AgentChannelMessage,
@@ -19,7 +20,11 @@ import type {
   AgentInput,
   AgentMemory,
   AgentMemoryInput,
+  AgentPlaybook,
+  AgentPlaybookInput,
+  AgentPlaybookRun,
   AgentSharedMemory,
+  AgentSuggestion,
   AgentRevision,
   AgentRoutine,
   AgentRoutineRun,
@@ -47,6 +52,7 @@ import type {
   ApprovalScope,
   Artifact,
   ArtifactContent,
+  ArtifactShare,
   ArtifactPreview,
   ArtifactThumbnail,
   AskUserAnswer,
@@ -301,6 +307,36 @@ export const api = {
     invoke<AgentInput>('suggest_agent', { prompt, providerId, modelId }),
   reviseAgent: (agentId: string, prompt: string, providerId: string, modelId: string) =>
     invoke<AgentRevision>('revise_agent', { agentId, prompt, providerId, modelId }),
+  listAgentBoundaryRules: (agentId: string) =>
+    invoke<ApprovalRule[]>('list_agent_boundary_rules', { agentId }),
+  createAgentBoundaryRule: (agentId: string, input: AgentBoundaryRuleInput) =>
+    invoke<ApprovalRule>('create_agent_boundary_rule', { agentId, input }),
+  deleteAgentBoundaryRule: (agentId: string, ruleId: string) =>
+    invoke<void>('delete_agent_boundary_rule', { agentId, ruleId }),
+  listAgentSuggestions: (conversationId?: string | null, status?: string | null, limit?: number) =>
+    invoke<AgentSuggestion[]>('list_agent_suggestions', {
+      conversationId: conversationId ?? null,
+      status: status ?? null,
+      limit: limit ?? null,
+    }),
+  acceptAgentSuggestion: (id: string) =>
+    invoke<AgentSuggestion>('accept_agent_suggestion', { id }),
+  dismissAgentSuggestion: (id: string) =>
+    invoke<AgentSuggestion>('dismiss_agent_suggestion', { id }),
+  listAgentPlaybooks: (agentId: string) =>
+    invoke<AgentPlaybook[]>('list_agent_playbooks', { agentId }),
+  createAgentPlaybook: (agentId: string, input: AgentPlaybookInput) =>
+    invoke<AgentPlaybook>('create_agent_playbook', { agentId, input }),
+  updateAgentPlaybook: (id: string, input: AgentPlaybookInput) =>
+    invoke<AgentPlaybook>('update_agent_playbook', { id, input }),
+  deleteAgentPlaybook: (id: string) => invoke<void>('delete_agent_playbook', { id }),
+  startAgentPlaybook: (id: string) =>
+    invoke<AgentPlaybookRun>('start_agent_playbook', { id }),
+  listAgentPlaybookRuns: (playbookId?: string | null, limit?: number) =>
+    invoke<AgentPlaybookRun[]>('list_agent_playbook_runs', {
+      playbookId: playbookId ?? null,
+      limit: limit ?? null,
+    }),
   listAgentThreads: (
     agentId: string,
     cursor?: AgentThreadCursor | null,
@@ -451,6 +487,18 @@ export const api = {
     invoke<string | null>('save_artifact', { id, suggestedName: suggestedName ?? null }),
   openArtifact: (id: string) => invoke<void>('open_artifact', { id }),
   deleteArtifact: (id: string) => invoke<void>('delete_artifact', { id }),
+  /** Explicitly copies an artifact into a target agent's workspace. */
+  shareAgentArtifact: (artifactId: string, toConversationId: string, relativePath: string) =>
+    invoke<ArtifactShare>('share_agent_artifact', {
+      artifactId,
+      toConversationId,
+      relativePath,
+    }),
+  listArtifactShares: (conversationId?: string | null, limit?: number) =>
+    invoke<ArtifactShare[]>('list_artifact_shares', {
+      conversationId: conversationId ?? null,
+      limit: limit ?? null,
+    }),
 
   /* -------- turn streaming -------- */
   cancelTurn: (turnId: string) => invoke<boolean>('cancel_turn', { turnId }),

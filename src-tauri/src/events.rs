@@ -231,6 +231,27 @@ pub enum TurnEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         description: Option<String>,
     },
+    /// The primary route was unavailable and the turn continued on the agent's
+    /// backup model. Rendered as a system note so the switch is never silent.
+    ModelFallback {
+        from_provider: String,
+        from_model: String,
+        to_provider: String,
+        to_model: String,
+    },
+    /// Deterministic, opt-in suggestion produced after a successful agent turn.
+    /// Carries no authority: the renderer must ask before applying it.
+    Suggestion {
+        suggestion_id: String,
+        agent_id: Option<String>,
+        kind: String,
+        title: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        description: Option<String>,
+        prompt: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        payload_json: Option<String>,
+    },
     /// An ACP session configuration option changed (model, mode, ...).
     ConfigOptionUpdated {
         config_id: String,

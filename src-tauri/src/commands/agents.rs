@@ -3,15 +3,18 @@
 //! The command layer validates catalog references (provider/model) and maps
 //! domain errors to the stable `AGENT_*` codes consumed by the renderer.
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::agents::{
     Agent, AgentAvatar, AgentExportDocument, AgentInput, AgentMemory, AgentMemoryInput,
-    AgentRevision, AgentSharedMemory, AgentThreadCursor, AgentThreadPage, AgentUsage, UsageStats,
+    AgentRevision, AgentSharedMemory, AgentSuggestion, AgentThreadCursor, AgentThreadPage,
+    AgentUsage, UsageStats,
 };
+use crate::domain::{ApprovalDecision, ApprovalRule};
 use crate::harness::{self, HarnessDeps};
 use crate::state::AppState;
+use serde::Deserialize;
 use serde_json::Value;
 
 fn to_error(error: impl std::fmt::Display) -> String {
@@ -857,6 +860,166 @@ pub fn import_agent(
             .map_err(to_error)?;
     }
     Ok(Some(agent))
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AgentSuggestionResolvedEvent {
+    suggestion_id: String,
+    conversation_id: String,
+    status: String,
+}
+
+#[tauri::command]
+pub fn list_agent_suggestions(
+    state: State<'_, AppState>,
+    conversation_id: Option<String>,
+    status: Option<String>,
+    limit: Option<i64>,
+) -> Result<Vec<AgentSuggestion>, String> {
+    state
+        .db
+        .list_agent_suggestions(
+            conversation_id.as_deref(),
+            status.as_deref(),
+            limit.unwrap_or(20).clamp(1, 100),
+        )
+        .map_err(to_error)
+}
+
+fn resolve_agent_suggestion(
+    app: &AppHandle,
+    state: &AppState,
+    id: &str,
+    status: &str,
+) -> Result<AgentSuggestion, String> {
+    let resolved = state
+        .db
+        .resolve_agent_suggestion(id, status, crate::domain::now_ms())
+        .map_err(to_error)?
+        .ok_or_else(|| crate::i18n::t("agents.errors.suggestionNotFound"))?;
+    let _ = app.emit(
+        "zylara:agent-suggestion",
+        AgentSuggestionResolvedEvent {
+            suggestion_id: resolved.id.clone(),
+            conversation_id: resolved.conversation_id.clone(),
+            status: resolved.status.clone(),
+        },
+    );
+    Ok(resolved)
+}
+
+#[tauri::command]
+pub fn accept_agent_suggestion(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<AgentSuggestion, String> {
+    resolve_agent_suggestion(&app, &state, &id, "accepted")
+}
+
+#[tauri::command]
+pub fn dismiss_agent_suggestion(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<AgentSuggestion, String> {
+    resolve_agent_suggestion(&app, &state, &id, "dismissed")
+}
+
+/// Manual boundary rule for one persona. `approved` skips the confirmation
+/// card; `denied` blocks the tool. Absence of a rule keeps the normal policy.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentBoundaryRuleInput {
+    pub tool: String,
+    pub matcher: String,
+    pub pattern: String,
+    pub decision: ApprovalDecision,
+}
+
+fn require_agent(state: &AppState, agent_id: &str) -> Result<(), String> {
+    state
+        .db
+        .get_agent(agent_id)
+        .map_err(to_error)?
+        .ok_or_else(|| {
+            crate::i18n::t_args(
+                "agents.errors.boundaryAgentMissing",
+                &[("agent_id", agent_id)],
+            )
+        })?;
+    Ok(())
+}
+
+fn normalize_boundary_input(input: &AgentBoundaryRuleInput) -> Result<(String, String, String), String> {
+    let tool = input.tool.trim();
+    let matcher = input.matcher.trim();
+    let pattern = input.pattern.trim();
+    if tool.is_empty() || tool.chars().count() > 120 {
+        return Err(crate::i18n::t("agents.errors.boundaryToolInvalid"));
+    }
+    if !matches!(matcher, "exact" | "prefix" | "glob") {
+        return Err(crate::i18n::t("agents.errors.boundaryMatcherInvalid"));
+    }
+    if pattern.is_empty() || pattern.chars().count() > 4_000 {
+        return Err(crate::i18n::t("agents.errors.boundaryPatternInvalid"));
+    }
+    if !matches!(input.decision, ApprovalDecision::Approved | ApprovalDecision::Denied) {
+        return Err(crate::i18n::t("agents.errors.boundaryDecisionInvalid"));
+    }
+    Ok((tool.to_string(), matcher.to_string(), pattern.to_string()))
+}
+
+#[tauri::command]
+pub fn list_agent_boundary_rules(
+    state: State<'_, AppState>,
+    agent_id: String,
+) -> Result<Vec<ApprovalRule>, String> {
+    require_agent(&state, &agent_id)?;
+    state
+        .db
+        .list_approval_rules_for_scope(crate::domain::ApprovalScope::Agent, Some(&agent_id))
+        .map_err(to_error)
+}
+
+#[tauri::command]
+pub fn create_agent_boundary_rule(
+    state: State<'_, AppState>,
+    agent_id: String,
+    input: AgentBoundaryRuleInput,
+) -> Result<ApprovalRule, String> {
+    require_agent(&state, &agent_id)?;
+    let (tool, matcher, pattern) = normalize_boundary_input(&input)?;
+    state
+        .db
+        .create_approval_rule(&crate::db::NewApprovalRule {
+            scope: crate::domain::ApprovalScope::Agent,
+            scope_id: Some(&agent_id),
+            tool: &tool,
+            matcher: &matcher,
+            pattern: &pattern,
+            decision: input.decision,
+        })
+        .map_err(to_error)
+}
+
+#[tauri::command]
+pub fn delete_agent_boundary_rule(
+    state: State<'_, AppState>,
+    agent_id: String,
+    rule_id: String,
+) -> Result<(), String> {
+    require_agent(&state, &agent_id)?;
+    let rules = state
+        .db
+        .list_approval_rules_for_scope(crate::domain::ApprovalScope::Agent, Some(&agent_id))
+        .map_err(to_error)?;
+    if !rules.iter().any(|rule| rule.id == rule_id) {
+        return Err(crate::i18n::t("agents.errors.boundaryRuleNotFound"));
+    }
+    state.db.delete_approval_rule(&rule_id).map_err(to_error)?;
+    Ok(())
 }
 
 #[cfg(test)]

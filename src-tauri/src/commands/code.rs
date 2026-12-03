@@ -748,6 +748,12 @@ fn rule_from_request(
 ) -> Result<(String, String, Option<String>), String> {
     let scope_id = match scope {
         ApprovalScope::Session => Some(request.conversation_id.clone()),
+        ApprovalScope::Agent => {
+            let conversation = ensure_conversation(db, &request.conversation_id)?;
+            Some(conversation.agent_id.ok_or_else(|| {
+                crate::i18n::t("code.errors.sessionNoAgent")
+            })?)
+        }
         ApprovalScope::Workspace => {
             let conversation = ensure_conversation(db, &request.conversation_id)?;
             Some(conversation.workspace_id.ok_or_else(|| {
@@ -821,6 +827,15 @@ pub async fn save_approval_rule(
         if let Some(conversation_id) = input.conversation_id.as_deref() {
             match input.scope {
                 ApprovalScope::Session => scope_id = Some(conversation_id.to_string()),
+                ApprovalScope::Agent => {
+                    if let Some(conversation) = state
+                        .db
+                        .get_conversation(conversation_id)
+                        .map_err(map_err)?
+                    {
+                        scope_id = conversation.agent_id;
+                    }
+                }
                 ApprovalScope::Workspace => {
                     if let Some(conversation) = state
                         .db

@@ -1,4 +1,5 @@
-import { Download, ExternalLink } from 'lucide-react';
+import { useState } from 'react';
+import { Download, ExternalLink, Share2 } from 'lucide-react';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +11,7 @@ import { cn, formatBytes } from '@/lib/utils';
 import { useUiStore } from '@/lib/store';
 import { Button, IconButton, Tooltip } from '@/components/ui';
 import { artifactKindMeta } from './kinds';
+import { ArtifactShareDialog } from './ArtifactShareDialog';
 
 export interface ArtifactCardProps {
   artifact: Artifact;
@@ -57,6 +59,7 @@ export function ArtifactCard({
   className,
 }: ArtifactCardProps) {
   const { t } = useTranslation('artifacts');
+  const [shareOpen, setShareOpen] = useState(false);
   const meta = artifactKindMeta(artifact.kind);
   const Icon = meta.icon;
 
@@ -139,11 +142,25 @@ export function ArtifactCard({
             <Download className="size-3.5" />
           </IconButton>
         </Tooltip>
+        <Tooltip content={t('card.share')} side="top">
+          <IconButton
+            label={t('card.shareNamed', { name: artifact.name })}
+            size="sm"
+            onClick={() => setShareOpen(true)}
+          >
+            <Share2 className="size-3.5" />
+          </IconButton>
+        </Tooltip>
         <Slot
           name="artifact.card.actions"
           owner={{ artifactId: artifact.id, artifactKind: artifact.kind }}
         />
       </div>
+      <ArtifactShareDialog
+        artifact={artifact}
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+      />
     </div>
   );
 }

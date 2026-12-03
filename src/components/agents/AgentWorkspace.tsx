@@ -6,11 +6,12 @@ import { AgentChannelDialog } from './AgentChannelDialog';
 import { AgentChannelView } from './AgentChannelView';
 import { AgentEditorDialog } from './AgentEditorDialog';
 import { AgentHome, AgentWelcome } from './AgentHome';
-import { AgentPanelOpener } from './AgentPanelToggle';
 import { AgentRoutinesView } from './AgentRoutinesView';
+import { AgentSuggestionStrip } from './AgentSuggestionStrip';
 import { AgentStatsView } from './AgentStatsView';
 import { AgentThreadHeader } from './AgentThreadHeader';
 import { AgentTopBar } from './AgentTopBar';
+import { AgentWorkView } from './AgentWorkView';
 import { TeamView } from './TeamView';
 import { ChatView } from '@/components/chat/ChatView';
 import {
@@ -21,11 +22,9 @@ import {
 } from '@/components/code';
 import { GoalPanel } from '@/components/code/GoalPanel';
 import { Button, IconButton } from '@/components/ui';
-import { isExperimentalFeatureEnabled } from '@/lib/experiments';
 import {
   selectAgent,
   useAgentStore,
-  useAppStore,
   useChatStore,
   useUiStore,
 } from '@/lib/store';
@@ -157,9 +156,6 @@ export function AgentWorkspace() {
   const activeChannelId = useUiStore((state) => state.activeChannelId);
   const agentView = useUiStore((state) => state.agentView);
   const setActiveChannelId = useUiStore((state) => state.setActiveChannelId);
-  const channelsEnabled = useAppStore((state) =>
-    isExperimentalFeatureEnabled(state.settings, 'agentChannels'),
-  );
   const [editingChannel, setEditingChannel] = useState<AgentChannel | null>(null);
   const [channelRevision, setChannelRevision] = useState(0);
   const agent = useAgentStore((state) => selectAgent(state, activeAgentId));
@@ -200,20 +196,17 @@ export function AgentWorkspace() {
       ? agent.name
       : agentView === 'stats'
         ? t('team.stats')
-        : agentView === 'routines'
-          ? t('panel.tabs.routines')
-          : t('team.title');
+        : agentView === 'work'
+          ? t('workView.title')
+          : agentView === 'routines'
+            ? t('panel.tabs.routines')
+            : t('team.title');
 
   // A layout switch can leave the Chat/Code active id around for one paint. It
   // must never leak into the Agentes composer as an invisible send target.
   useEffect(() => {
     if (agent && activeId && !isThread) clearActiveConversation();
   }, [agent, activeId, isThread, clearActiveConversation]);
-
-  // Disabling the experimental channel surface leaves any open channel view.
-  useEffect(() => {
-    if (!channelsEnabled && activeChannelId) setActiveChannelId(null);
-  }, [channelsEnabled, activeChannelId, setActiveChannelId]);
 
   // A queue that survived a layout switch drains when the thread is opened
   // again, as long as no other turn is running.
@@ -223,7 +216,7 @@ export function AgentWorkspace() {
     void processQueue(activeId);
   }, [activeConversation?.mode, activeId, processQueue, streaming]);
 
-  if (channelsEnabled && activeChannelId) {
+  if (activeChannelId) {
     return (
       <AgentSurface title={chromeTitle}>
         <AgentChannelView
@@ -257,6 +250,8 @@ export function AgentWorkspace() {
       <AgentSurface title={chromeTitle}>
         {agentView === 'stats' ? (
           <AgentStatsView />
+        ) : agentView === 'work' ? (
+          <AgentWorkView />
         ) : agentView === 'routines' ? (
           <AgentRoutinesView />
         ) : (
@@ -271,7 +266,6 @@ export function AgentWorkspace() {
       <AgentSurface title={chromeTitle}>
         <div className="relative min-h-0 flex-1">
           <ArchivedAgentHome agent={agent} />
-          <AgentPanelOpener />
           <AgentEditorDialog />
         </div>
       </AgentSurface>
@@ -308,6 +302,7 @@ export function AgentWorkspace() {
           conversation={activeConversation}
           onBack={clearActiveConversation}
         />
+        <AgentSuggestionStrip conversationId={activeConversation.id} />
         <div className="min-h-0 flex-1">
           <ChatView
             key={activeConversation.id}
@@ -333,7 +328,6 @@ export function AgentWorkspace() {
     <AgentSurface title={chromeTitle}>
       <div className="relative min-h-0 flex-1">
         <AgentHome agent={agent} />
-        <AgentPanelOpener />
         <AgentEditorDialog />
       </div>
     </AgentSurface>

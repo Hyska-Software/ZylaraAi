@@ -11,6 +11,9 @@
     "attachments": "{{count}} anexo(s)",
     "more": "+{{count}} mensagem(ns)"
   },
+  "system": {
+    "fallback": "O modelo principal {{from}} não estava disponível — continuando com a reserva {{to}}."
+  },
   "turnError": {
     "planLimit": {
       "title": "Limite de uso atingido",

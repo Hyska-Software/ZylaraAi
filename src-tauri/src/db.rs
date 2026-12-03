@@ -18,15 +18,16 @@ use sha2::{Digest, Sha256};
 
 use crate::agents::{
     Agent, AgentChannel, AgentChannelInput, AgentChannelMessage, AgentEvent, AgentInboxCount,
-    AgentInboxItem, AgentInput, AgentMemory, AgentMemoryInput, AgentRoutine, AgentRoutineInput,
-    AgentRoutineQueueItem, AgentRoutineRun, AgentSharedMemory, AgentTask, AgentTaskEvent,
+    AgentInboxItem, AgentInput, AgentMemory, AgentMemoryInput, AgentPlaybook, AgentPlaybookRun,
+    AgentRoutine, AgentRoutineInput, AgentRoutineQueueItem, AgentRoutineRun, AgentSharedMemory,
+    AgentSuggestion, AgentTask, AgentTaskEvent,
     AgentTaskInput, AgentThreadCursor, AgentThreadPage, AgentUsage, DailyUsageStats,
     ModelUsageStats, UsageStats, UsageStatsTotals,
 };
 use crate::computer::{ComputerActionRecord, ComputerSession};
 use crate::domain::{
     conversation_mode_or_default, now_ms, ApprovalDecision, ApprovalRule, ApprovalScope, Artifact,
-    ArtifactKind, AttachmentInfo, CacheBreakReason, CacheSample, CacheState, ChatMessage,
+    ArtifactKind, ArtifactShare, AttachmentInfo, CacheBreakReason, CacheSample, CacheState, ChatMessage,
     Conversation, ConversationDetail, FileChangeKind, LibraryArtifact, MessageError, MessageRole,
     MessageStatus, PermissionMode, SegmentDigest, ToolCallRecord, ToolCallStatus, TurnKind,
     UsageInfo, Workspace, CONVERSATION_MODE_AGENT, CONVERSATION_MODE_CHAT, CONVERSATION_MODE_CODE,
@@ -203,6 +204,35 @@ CREATE TABLE IF NOT EXISTS agent_routine_runs (
 CREATE INDEX IF NOT EXISTS idx_agent_routine_runs_routine
   ON agent_routine_runs(routine_id, started_at DESC);
 
+-- Reusable multi-step workflows. Steps are materialized as ordinary agent
+-- tasks so the existing scheduler/governor/lease machinery executes them.
+CREATE TABLE IF NOT EXISTS agent_playbooks (
+  id              TEXT PRIMARY KEY,
+  owner_agent_id  TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+  title           TEXT NOT NULL,
+  description     TEXT NOT NULL DEFAULT '',
+  steps_json      TEXT NOT NULL,
+  created_at      INTEGER NOT NULL,
+  updated_at      INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_agent_playbooks_owner
+  ON agent_playbooks(owner_agent_id, created_at);
+
+CREATE TABLE IF NOT EXISTS agent_playbook_runs (
+  id              TEXT PRIMARY KEY,
+  playbook_id     TEXT NOT NULL REFERENCES agent_playbooks(id) ON DELETE CASCADE,
+  owner_agent_id  TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+  status          TEXT NOT NULL DEFAULT 'queued',
+  current_step    INTEGER NOT NULL DEFAULT 0,
+  last_result     TEXT,
+  error           TEXT,
+  task_ids_json   TEXT NOT NULL DEFAULT '[]',
+  created_at      INTEGER NOT NULL,
+  updated_at      INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_agent_playbook_runs_playbook
+  ON agent_playbook_runs(playbook_id, created_at DESC);
+
 -- Shared team channels: several agents read/write one thread (v1.14).
 CREATE TABLE IF NOT EXISTS agent_channels (
   id          TEXT PRIMARY KEY,
@@ -324,6 +354,26 @@ CREATE TABLE IF NOT EXISTS agent_event_deliveries (
 );
 CREATE INDEX IF NOT EXISTS idx_agent_event_deliveries_status
   ON agent_event_deliveries(status, created_at);
+
+-- Opt-in suggestions produced by deterministic post-turn rules.
+CREATE TABLE IF NOT EXISTS agent_suggestions (
+  id              TEXT PRIMARY KEY,
+  agent_id        TEXT,
+  conversation_id TEXT NOT NULL,
+  kind            TEXT NOT NULL,
+  dedupe_key      TEXT NOT NULL,
+  title           TEXT NOT NULL,
+  description     TEXT,
+  prompt          TEXT NOT NULL,
+  payload_json    TEXT,
+  status          TEXT NOT NULL DEFAULT 'pending',
+  created_at      INTEGER NOT NULL,
+  resolved_at     INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_agent_suggestions_pending
+  ON agent_suggestions(conversation_id, status, created_at);
+CREATE INDEX IF NOT EXISTS idx_agent_suggestions_dedupe
+  ON agent_suggestions(agent_id, kind, dedupe_key);
 
 -- FIFO of routine executions waiting for the agent's primary conversation.
 CREATE TABLE IF NOT EXISTS agent_routine_queue (
@@ -497,6 +547,21 @@ CREATE TABLE IF NOT EXISTS artifacts (
   path            TEXT NOT NULL,
   favorite        INTEGER NOT NULL DEFAULT 0
 );
+
+-- Explicit user-initiated copies of an artifact into another agent's workspace.
+CREATE TABLE IF NOT EXISTS artifact_shares (
+  id                  TEXT PRIMARY KEY,
+  artifact_id         TEXT NOT NULL,
+  from_conversation_id TEXT,
+  to_conversation_id  TEXT NOT NULL,
+  from_agent_id       TEXT,
+  to_agent_id         TEXT,
+  relative_path       TEXT NOT NULL,
+  actor               TEXT NOT NULL,
+  created_at          INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_artifact_shares_target
+  ON artifact_shares(to_conversation_id, created_at);
 
 CREATE TABLE IF NOT EXISTS usage_log (
   id               INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2278,6 +2343,50 @@ fn agent_event_from_row(row: &Row<'_>) -> rusqlite::Result<AgentEvent> {
     })
 }
 
+fn agent_playbook_from_row(row: &Row<'_>) -> rusqlite::Result<AgentPlaybook> {
+    Ok(AgentPlaybook {
+        id: row.get(0)?,
+        owner_agent_id: row.get(1)?,
+        title: row.get(2)?,
+        description: row.get(3)?,
+        steps_json: row.get(4)?,
+        created_at: row.get(5)?,
+        updated_at: row.get(6)?,
+    })
+}
+
+fn agent_playbook_run_from_row(row: &Row<'_>) -> rusqlite::Result<AgentPlaybookRun> {
+    Ok(AgentPlaybookRun {
+        id: row.get(0)?,
+        playbook_id: row.get(1)?,
+        owner_agent_id: row.get(2)?,
+        status: row.get(3)?,
+        current_step: row.get::<_, i64>(4)?.max(0) as usize,
+        last_result: row.get(5)?,
+        error: row.get(6)?,
+        task_ids_json: row.get(7)?,
+        created_at: row.get(8)?,
+        updated_at: row.get(9)?,
+    })
+}
+
+fn agent_suggestion_from_row(row: &Row<'_>) -> rusqlite::Result<AgentSuggestion> {
+    Ok(AgentSuggestion {
+        id: row.get(0)?,
+        agent_id: row.get(1)?,
+        conversation_id: row.get(2)?,
+        kind: row.get(3)?,
+        dedupe_key: row.get(4)?,
+        title: row.get(5)?,
+        description: row.get(6)?,
+        prompt: row.get(7)?,
+        payload_json: row.get(8)?,
+        status: row.get(9)?,
+        created_at: row.get(10)?,
+        resolved_at: row.get(11)?,
+    })
+}
+
 fn agent_shared_memory_from_row(row: &Row<'_>) -> rusqlite::Result<AgentSharedMemory> {
     Ok(AgentSharedMemory {
         id: row.get(0)?,
@@ -2633,6 +2742,20 @@ fn artifact_from_row(row: &Row<'_>) -> rusqlite::Result<Artifact> {
         size: row.get(7)?,
         created_at: row.get(8)?,
         favorite: row.get::<_, i64>(9)? != 0,
+    })
+}
+
+fn artifact_share_from_row(row: &Row<'_>) -> rusqlite::Result<ArtifactShare> {
+    Ok(ArtifactShare {
+        id: row.get(0)?,
+        artifact_id: row.get(1)?,
+        from_conversation_id: row.get(2)?,
+        to_conversation_id: row.get(3)?,
+        from_agent_id: row.get(4)?,
+        to_agent_id: row.get(5)?,
+        relative_path: row.get(6)?,
+        actor: row.get(7)?,
+        created_at: row.get(8)?,
     })
 }
 
@@ -5448,6 +5571,149 @@ impl Db {
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
+    /* ---------------- agent playbooks ---------------- */
+
+    pub fn list_agent_playbooks(&self, owner_agent_id: &str) -> Result<Vec<AgentPlaybook>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn.prepare(
+            "SELECT id, owner_agent_id, title, description, steps_json, created_at, updated_at \
+             FROM agent_playbooks WHERE owner_agent_id = ?1 ORDER BY created_at DESC, id DESC",
+        )?;
+        let rows = stmt.query_map([owner_agent_id], agent_playbook_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn get_agent_playbook(&self, id: &str) -> Result<Option<AgentPlaybook>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn.prepare(
+            "SELECT id, owner_agent_id, title, description, steps_json, created_at, updated_at \
+             FROM agent_playbooks WHERE id = ?1",
+        )?;
+        let mut rows = stmt.query_map([id], agent_playbook_from_row)?;
+        Ok(rows.next().transpose()?)
+    }
+
+    pub fn create_agent_playbook(
+        &self,
+        playbook: &AgentPlaybook,
+    ) -> Result<AgentPlaybook> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "INSERT INTO agent_playbooks (id, owner_agent_id, title, description, steps_json, \
+             created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                &playbook.id,
+                &playbook.owner_agent_id,
+                &playbook.title,
+                &playbook.description,
+                &playbook.steps_json,
+                playbook.created_at,
+                playbook.updated_at,
+            ],
+        )?;
+        Ok(playbook.clone())
+    }
+
+    pub fn update_agent_playbook(
+        &self,
+        id: &str,
+        title: &str,
+        description: &str,
+        steps_json: &str,
+        updated_at: i64,
+    ) -> Result<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "UPDATE agent_playbooks SET title = ?2, description = ?3, steps_json = ?4, \
+             updated_at = ?5 WHERE id = ?1",
+            params![id, title, description, steps_json, updated_at],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_agent_playbook(&self, id: &str) -> Result<bool> {
+        let conn = self.conn.lock();
+        Ok(conn.execute("DELETE FROM agent_playbooks WHERE id = ?1", [id])? > 0)
+    }
+
+    pub fn create_agent_playbook_run(&self, run: &AgentPlaybookRun) -> Result<AgentPlaybookRun> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "INSERT INTO agent_playbook_runs (id, playbook_id, owner_agent_id, status, \
+             current_step, last_result, error, task_ids_json, created_at, updated_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            params![
+                &run.id,
+                &run.playbook_id,
+                &run.owner_agent_id,
+                &run.status,
+                run.current_step as i64,
+                &run.last_result,
+                &run.error,
+                &run.task_ids_json,
+                run.created_at,
+                run.updated_at,
+            ],
+        )?;
+        Ok(run.clone())
+    }
+
+    pub fn get_agent_playbook_run(&self, id: &str) -> Result<Option<AgentPlaybookRun>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn.prepare(
+            "SELECT id, playbook_id, owner_agent_id, status, current_step, last_result, error, \
+             task_ids_json, created_at, updated_at FROM agent_playbook_runs WHERE id = ?1",
+        )?;
+        let mut rows = stmt.query_map([id], agent_playbook_run_from_row)?;
+        Ok(rows.next().transpose()?)
+    }
+
+    pub fn list_agent_playbook_runs(
+        &self,
+        playbook_id: Option<&str>,
+        limit: i64,
+    ) -> Result<Vec<AgentPlaybookRun>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn.prepare(
+            "SELECT id, playbook_id, owner_agent_id, status, current_step, last_result, error, \
+             task_ids_json, created_at, updated_at FROM agent_playbook_runs \
+             WHERE ?1 IS NULL OR playbook_id = ?1 \
+             ORDER BY created_at DESC, id DESC LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(
+            params![playbook_id, limit.clamp(1, 100)],
+            agent_playbook_run_from_row,
+        )?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn update_agent_playbook_run(
+        &self,
+        id: &str,
+        status: &str,
+        current_step: usize,
+        last_result: Option<&str>,
+        error: Option<&str>,
+        task_ids_json: &str,
+        updated_at: i64,
+    ) -> Result<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "UPDATE agent_playbook_runs SET status = ?2, current_step = ?3, last_result = ?4, \
+             error = ?5, task_ids_json = ?6, updated_at = ?7 WHERE id = ?1",
+            params![
+                id,
+                status,
+                current_step as i64,
+                last_result,
+                error,
+                task_ids_json,
+                updated_at
+            ],
+        )?;
+        Ok(())
+    }
+
     /* ---------------- agent routines ---------------- */
 
     pub fn list_agent_routines(&self, agent_id: &str) -> Result<Vec<AgentRoutine>> {
@@ -6351,6 +6617,130 @@ impl Db {
             params![id, now],
         )?;
         Ok(())
+    }
+
+    /* ---------------- agent suggestions ---------------- */
+
+    const AGENT_SUGGESTION_COLUMNS: &'static str =
+        "id, agent_id, conversation_id, kind, dedupe_key, title, description, \
+         prompt, payload_json, status, created_at, resolved_at";
+
+    /// Recent user message texts for deterministic repeat detection.
+    pub fn list_recent_user_message_texts(
+        &self,
+        conversation_id: &str,
+        since: i64,
+        limit: i64,
+    ) -> Result<Vec<String>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn.prepare(
+            "SELECT content FROM messages WHERE conversation_id = ?1 AND role = 'user' \
+             AND created_at > ?2 ORDER BY created_at DESC LIMIT ?3",
+        )?;
+        let rows = stmt.query_map(
+            params![conversation_id, since, limit.clamp(1, 200)],
+            |row| row.get::<_, String>(0),
+        )?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    /// `false` means a pending suggestion with the same dedupe key already
+    /// exists (or was recently resolved), so the turn must not emit another.
+    pub fn insert_agent_suggestion(&self, suggestion: &AgentSuggestion) -> Result<bool> {
+        let conn = self.conn.lock();
+        let duplicate: Option<String> = conn
+            .query_row(
+                "SELECT id FROM agent_suggestions WHERE agent_id IS ?1 AND kind = ?2 \
+                 AND dedupe_key = ?3 AND created_at > ?4 LIMIT 1",
+                params![
+                    &suggestion.agent_id,
+                    &suggestion.kind,
+                    &suggestion.dedupe_key,
+                    suggestion.created_at.saturating_sub(7 * 24 * 60 * 60 * 1000),
+                ],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if duplicate.is_some() {
+            return Ok(false);
+        }
+        conn.execute(
+            "INSERT INTO agent_suggestions (id, agent_id, conversation_id, kind, dedupe_key, \
+             title, description, prompt, payload_json, status, created_at, resolved_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, NULL)",
+            params![
+                &suggestion.id,
+                &suggestion.agent_id,
+                &suggestion.conversation_id,
+                &suggestion.kind,
+                &suggestion.dedupe_key,
+                &suggestion.title,
+                &suggestion.description,
+                &suggestion.prompt,
+                &suggestion.payload_json,
+                &suggestion.status,
+                suggestion.created_at,
+            ],
+        )?;
+        Ok(true)
+    }
+
+    pub fn list_agent_suggestions(
+        &self,
+        conversation_id: Option<&str>,
+        status: Option<&str>,
+        limit: i64,
+    ) -> Result<Vec<AgentSuggestion>> {
+        let conn = self.conn.lock();
+        let sql = format!(
+            "SELECT {} FROM agent_suggestions \
+             WHERE (?1 IS NULL OR conversation_id = ?1) \
+               AND (?2 IS NULL OR status = ?2) \
+             ORDER BY created_at DESC, id DESC LIMIT ?3",
+            Self::AGENT_SUGGESTION_COLUMNS
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(
+            params![conversation_id, status, limit.clamp(1, 100)],
+            agent_suggestion_from_row,
+        )?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn get_agent_suggestion(&self, id: &str) -> Result<Option<AgentSuggestion>> {
+        let conn = self.conn.lock();
+        let sql = format!(
+            "SELECT {} FROM agent_suggestions WHERE id = ?1",
+            Self::AGENT_SUGGESTION_COLUMNS
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let mut rows = stmt.query_map([id], agent_suggestion_from_row)?;
+        Ok(rows.next().transpose()?)
+    }
+
+    /// CAS: only a pending suggestion can be resolved; returns the row when
+    /// this call performed the transition.
+    pub fn resolve_agent_suggestion(
+        &self,
+        id: &str,
+        status: &str,
+        now: i64,
+    ) -> Result<Option<AgentSuggestion>> {
+        let conn = self.conn.lock();
+        let changed = conn.execute(
+            "UPDATE agent_suggestions SET status = ?2, resolved_at = ?3 \
+             WHERE id = ?1 AND status = 'pending'",
+            params![id, status, now],
+        )?;
+        if changed == 0 {
+            return Ok(None);
+        }
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {} FROM agent_suggestions WHERE id = ?1",
+            Self::AGENT_SUGGESTION_COLUMNS
+        ))?;
+        let mut rows = stmt.query_map([id], agent_suggestion_from_row)?;
+        Ok(rows.next().transpose()?)
     }
 
     pub fn list_event_routines(&self, event_kind: &str) -> Result<Vec<AgentRoutine>> {
@@ -7666,6 +8056,17 @@ impl Db {
         conversation_id: Option<&str>,
         workspace_id: Option<&str>,
     ) -> anyhow::Result<Vec<ApprovalRule>> {
+        self.list_approval_rules_for_context_with_agent(conversation_id, workspace_id, None)
+    }
+
+    /// Regras da sessão incluindo as fronteiras da persona vinculada à
+    /// conversa. `agent_id = None` preserva o comportamento anterior.
+    pub fn list_approval_rules_for_context_with_agent(
+        &self,
+        conversation_id: Option<&str>,
+        workspace_id: Option<&str>,
+        agent_id: Option<&str>,
+    ) -> anyhow::Result<Vec<ApprovalRule>> {
         let conn = self.conn.lock();
         let mut stmt = conn.prepare(
             "SELECT id, scope, scope_id, tool, matcher, pattern, decision, created_at \
@@ -7673,9 +8074,10 @@ impl Db {
              WHERE scope = 'global' \
                 OR (scope = 'session' AND scope_id = ?1) \
                 OR (scope = 'workspace' AND scope_id = ?2) \
+                OR (scope = 'agent' AND scope_id = ?3) \
              ORDER BY created_at ASC, id ASC",
         )?;
-        let rows = stmt.query_map(params![conversation_id, workspace_id], |row| {
+        let rows = stmt.query_map(params![conversation_id, workspace_id, agent_id], |row| {
             approval_rule_from_row(row)
         })?;
         rows.collect::<rusqlite::Result<Vec<_>>>()
@@ -7963,6 +8365,49 @@ impl Db {
         conn.execute("DELETE FROM attachments WHERE id = ?1", [id])
             .context("falha ao remover anexo")?;
         Ok(())
+    }
+
+    /* ---------------- artifact shares ---------------- */
+
+    pub fn insert_artifact_share(&self, share: &ArtifactShare) -> anyhow::Result<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "INSERT INTO artifact_shares (id, artifact_id, from_conversation_id, \
+             to_conversation_id, from_agent_id, to_agent_id, relative_path, actor, created_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                &share.id,
+                &share.artifact_id,
+                &share.from_conversation_id,
+                &share.to_conversation_id,
+                &share.from_agent_id,
+                &share.to_agent_id,
+                &share.relative_path,
+                &share.actor,
+                share.created_at,
+            ],
+        )
+        .context("falha ao registrar compartilhamento de artefato")?;
+        Ok(())
+    }
+
+    /// Most recent shares first; `None` lists every target.
+    pub fn list_artifact_shares(
+        &self,
+        to_conversation_id: Option<&str>,
+        limit: i64,
+    ) -> anyhow::Result<Vec<ArtifactShare>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn.prepare(
+            "SELECT id, artifact_id, from_conversation_id, to_conversation_id, \
+             from_agent_id, to_agent_id, relative_path, actor, created_at \
+             FROM artifact_shares \
+             WHERE ?1 IS NULL OR to_conversation_id = ?1 \
+             ORDER BY created_at DESC, id DESC LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![to_conversation_id, limit], artifact_share_from_row)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()
+            .context("falha ao listar compartilhamentos de artefato")
     }
 
     /* ---------------- artifacts ---------------- */
@@ -11378,6 +11823,35 @@ mod tests {
     }
 
     #[test]
+    fn artifact_shares_are_audited_and_filtered_by_target() {
+        let db = test_db();
+        let share = ArtifactShare {
+            id: "share-1".into(),
+            artifact_id: "art-1".into(),
+            from_conversation_id: Some("conv-a".into()),
+            to_conversation_id: "conv-b".into(),
+            from_agent_id: Some("agent-a".into()),
+            to_agent_id: Some("agent-b".into()),
+            relative_path: "reports/relatorio.pdf".into(),
+            actor: "user".into(),
+            created_at: 1,
+        };
+        db.insert_artifact_share(&share).expect("inserir compartilhamento");
+
+        let target = db
+            .list_artifact_shares(Some("conv-b"), 10)
+            .expect("listar por destino");
+        assert_eq!(target.len(), 1);
+        assert_eq!(target[0].relative_path, "reports/relatorio.pdf");
+        assert_eq!(target[0].actor, "user");
+        assert!(db
+            .list_artifact_shares(Some("conv-c"), 10)
+            .expect("outro destino")
+            .is_empty());
+        assert_eq!(db.list_artifact_shares(None, 10).expect("todos").len(), 1);
+    }
+
+    #[test]
     fn list_library_artifacts_orders_desc_and_joins_conversation_titles() {
         let db = test_db();
         let first = db
@@ -12312,6 +12786,156 @@ mod tests {
             .expect("regra individual");
         assert!(db.delete_approval_rule(&single.id).expect("apagar"));
         assert!(!db.delete_approval_rule(&single.id).expect("apagar de novo"));
+    }
+
+    #[test]
+    fn agent_suggestions_are_deduplicated_and_resolved_once() {
+        let db = test_db();
+        let suggestion = AgentSuggestion {
+            id: "sug-1".into(),
+            agent_id: Some("agent-1".into()),
+            conversation_id: "conv-1".into(),
+            kind: "routine".into(),
+            dedupe_key: "repeat-task".into(),
+            title: "Repeat".into(),
+            description: None,
+            prompt: "Create a routine".into(),
+            payload_json: None,
+            status: "pending".into(),
+            created_at: 1_000,
+            resolved_at: None,
+        };
+        assert!(db.insert_agent_suggestion(&suggestion).expect("first"));
+        let duplicate = AgentSuggestion {
+            id: "sug-2".into(),
+            created_at: 2_000,
+            ..suggestion.clone()
+        };
+        assert!(!db.insert_agent_suggestion(&duplicate).expect("dedupe"));
+        let pending = db
+            .list_agent_suggestions(Some("conv-1"), Some("pending"), 10)
+            .expect("pending");
+        assert_eq!(pending.len(), 1);
+        assert!(db
+            .resolve_agent_suggestion("sug-1", "accepted", 3_000)
+            .expect("resolve")
+            .is_some());
+        assert!(db
+            .resolve_agent_suggestion("sug-1", "dismissed", 4_000)
+            .expect("second resolve")
+            .is_none());
+    }
+
+    #[test]
+    fn playbook_runs_keep_step_progress_and_task_ids() {
+        let db = test_db();
+        let agent = db.create_agent(&agent_input("Irineu")).expect("agente");
+        let steps = serde_json::json!([
+            { "id": "s1", "prompt": "Pesquisar", "gate": false },
+            { "id": "s2", "prompt": "Revisar", "gate": true }
+        ])
+        .to_string();
+        let now = 1_000;
+        let playbook = db
+            .create_agent_playbook(&AgentPlaybook {
+                id: "pb-1".into(),
+                owner_agent_id: agent.id.clone(),
+                title: "Entrega".into(),
+                description: "Fluxo de exemplo".into(),
+                steps_json: steps,
+                created_at: now,
+                updated_at: now,
+            })
+            .expect("criar playbook");
+        assert_eq!(db.list_agent_playbooks(&agent.id).expect("listar").len(), 1);
+
+        let run = db
+            .create_agent_playbook_run(&AgentPlaybookRun {
+                id: "run-1".into(),
+                playbook_id: playbook.id.clone(),
+                owner_agent_id: playbook.owner_agent_id.clone(),
+                status: "queued".into(),
+                current_step: 0,
+                last_result: None,
+                error: None,
+                task_ids_json: "[]".into(),
+                created_at: now,
+                updated_at: now,
+            })
+            .expect("criar run");
+        assert_eq!(run.current_step, 0);
+
+        db.update_agent_playbook_run(
+            "run-1",
+            "running",
+            1,
+            Some("resultado da etapa 1"),
+            None,
+            "[\"task-1\"]",
+            2_000,
+        )
+        .expect("atualizar run");
+        let updated = db
+            .get_agent_playbook_run("run-1")
+            .expect("ler run")
+            .expect("run presente");
+        assert_eq!(updated.current_step, 1);
+        assert_eq!(updated.task_ids_json, "[\"task-1\"]");
+        assert_eq!(updated.last_result.as_deref(), Some("resultado da etapa 1"));
+        assert_eq!(
+            db.list_agent_playbook_runs(Some("pb-1"), 10)
+                .expect("runs do playbook")
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn agent_scope_rules_are_isolated_and_follow_the_agent() {
+        let db = test_db();
+        db.create_approval_rule(&code_harness_rule(
+            ApprovalScope::Agent,
+            Some("agent-1"),
+            "run_command",
+        ))
+        .expect("agente 1");
+        db.create_approval_rule(&code_harness_rule(
+            ApprovalScope::Agent,
+            Some("agent-2"),
+            "run_command",
+        ))
+        .expect("agente 2");
+        db.create_approval_rule(&code_harness_rule(ApprovalScope::Global, None, "shell"))
+            .expect("global");
+
+        let first = db
+            .list_approval_rules_for_scope(ApprovalScope::Agent, Some("agent-1"))
+            .expect("fronteiras do agente 1");
+        assert_eq!(first.len(), 1);
+        assert_eq!(first[0].scope_id.as_deref(), Some("agent-1"));
+
+        let context = db
+            .list_approval_rules_for_context_with_agent(
+                Some("conv-1"),
+                Some("ws-1"),
+                Some("agent-1"),
+            )
+            .expect("contexto com agente");
+        assert_eq!(context.len(), 2);
+        assert!(context
+            .iter()
+            .any(|rule| rule.scope == ApprovalScope::Agent
+                && rule.scope_id.as_deref() == Some("agent-1")));
+        assert!(!context
+            .iter()
+            .any(|rule| rule.scope == ApprovalScope::Agent
+                && rule.scope_id.as_deref() == Some("agent-2")));
+
+        // The legacy loader still excludes agent rules.
+        let legacy = db
+            .list_approval_rules_for_context(Some("conv-1"), Some("ws-1"))
+            .expect("contexto legado");
+        assert_eq!(legacy.len(), 1);
     }
 
     #[test]

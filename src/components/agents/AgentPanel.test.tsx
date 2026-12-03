@@ -147,17 +147,14 @@ describe('AgentPanel — Tela', () => {
     rerender(<AgentPanelScreen context={{ ...context, agent, conversation: { id: 'conv-1', workspaceId: 'existing' } as never }} />);
     expect(screen.queryByText(/pasta interna do aplicativo/i)).toBeNull();
   });
-  it('mostra os ambientes e mantém a nuvem desabilitada como Em breve', async () => {
+  it('mostra apenas os ambientes locais disponíveis', async () => {
     render(<AgentPanelScreen context={context} />);
 
     expect(await screen.findByText('Tela de Irineu')).toBeTruthy();
     expect(screen.getByText('Trabalha em')).toBeTruthy();
     expect(screen.getAllByText('Automático').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Este computador').length).toBeGreaterThan(0);
-    expect(screen.getByText('Desktop na nuvem')).toBeTruthy();
-    expect(screen.getByText('Em breve')).toBeTruthy();
-    const cloud = screen.getByText('Desktop na nuvem').closest('button');
-    expect(cloud?.disabled).toBe(true);
+    expect(screen.queryByText('Desktop na nuvem')).toBeNull();
     expect(screen.getByText('Abra uma conversa com Irineu para ver o desktop.')).toBeTruthy();
   });
 

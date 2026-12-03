@@ -19,6 +19,7 @@ import {
 import { toast } from 'sonner';
 
 import { AgentAvatar } from './AgentAvatar';
+import { AgentPlaybooksView } from './AgentPlaybooksView';
 import { AgentRoutineEditorDialog } from './AgentRoutineEditorDialog';
 import { AgentRoutineRunsDialog } from './AgentRoutineRunsDialog';
 import {
@@ -786,6 +787,9 @@ export function AgentRoutinesView() {
 
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="w-full px-5 py-4">
+          <AgentPlaybooksView
+            agentId={effectiveFilter === 'all' ? (creatableAgents[0]?.id ?? null) : effectiveFilter}
+          />
           {error ? (
             <div
               role="alert"

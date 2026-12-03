@@ -13,11 +13,17 @@ O aplicativo tem três layouts, persistidos em `uiStore.layoutMode`:
 | --- | --- | --- | --- |
 | `chat` | `conversations.mode = 'chat'` | conversas, Biblioteca, Skills | `ChatView` |
 | `code` | `mode = 'code'` + sessões do Chat com `code_linked` | workspaces/sessões | workbench de código |
-| `agent` | `mode = 'agent'` de uma persona | agentes, canais, threads | home/thread do agente ou canal + `AgentPanel` à direita |
+| `agent` | `mode = 'agent'` de uma persona | agentes, Trabalho, canais, threads | visão **Trabalho**, home/thread do agente ou canal + `AgentPanel` à direita |
 
 Uma sessão nasce em um layout e não vaza para os outros. A única exceção é
 `code_linked` (sessão do Chat adicionada ao Code). Threads de canal têm
 `channel_id` e são **ocultas** das listas de agente; elas pertencem ao canal.
+
+A visão **Trabalho** (`AgentView='work'`) é a superfície inicial orientada a
+tarefas: aprovações/perguntas, tarefas que aguardam decisão, turnos locais e de
+background, mensagens enfileiradas e conclusões recentes. Ela e o diálogo
+**Atividade** compartilham `src/lib/agentActivity.ts`; a navegação de host
+`work` está em `src/lib/plugins/ui/nav.ts`.
 
 Arquivos principais:
 
@@ -26,8 +32,10 @@ Arquivos principais:
   seletor normal, e a thread registra `conversations.agent_kind = 'acp:<registry-id>'`. O modelo
   do agente é escolhido no **mesmo** seletor do composer — não existe seletor ACP separado
   (detalhes em `docs/goals/acp-providers/PLAN.md` D13).
-- `src/components/agents/**` — sidebar, home, editor, memória, rotinas, canais,
-  templates e construtor por IA.
+- `src/components/agents/**` — sidebar, home, visão Trabalho, editor, memória,
+  rotinas, canais, templates e construtor por IA.
+- `src/lib/agentActivity.ts` — fonte compartilhada (turnos, tasks, atenção) do
+  diálogo Atividade e da visão Trabalho.
 - `src/lib/store/agentStore.ts` — catálogo de personas.
 - `src/lib/store/messageQueueStore.ts` — fila FIFO de mensagens por conversa
   (localStorage), compartilhada por Chat, Code e Agentes.
@@ -126,6 +134,18 @@ thread privada oculta (`conversations.channel_id`) usada para o turno real.
 - `skills: null` herda todas; `Some([...])` é allowlist (`Some([])` nega todas);
 - `tools: null` herda todas; `Some([...])` é allowlist;
 - `mcpServers: null` herda todos os servidores MCP; `Some([...])` é allowlist.
+
+### Fronteiras por agente
+
+Além das capabilities (que só removem acesso), cada persona pode ter regras
+de ação persistentes em `approval_rules` com `scope = agent` e
+`scope_id = agent.id`. A aba **Fronteiras** do editor cria e exclui regras
+`allow`/`deny` por ferramenta (`*` casa todas), com comparador `exact`,
+`prefix` ou `glob`. A ausência de regra mantém a política de confirmação
+normal. As regras viajam com a persona entre sessões/workspaces e são
+carregadas pelo harness, pelos gates ACP e pelo caminho MCP; nunca são
+confiadas ao renderer. `deny` vence `allow`, e uma regra de agente nunca se
+aplica a outra persona.
 
 A aplicação acontece em três camadas:
 
@@ -242,8 +262,10 @@ negação e o modo Plano continuam valendo.
 (provedor/modelo indisponível) ou não tem credencial utilizável, o harness tenta
 a rota de reserva antes de persistir o turno. A conversa continua a mesma e o
 modo de raciocínio vai como `Auto`, porque o esforço do modelo principal pode
-não existir na reserva. Falhas de quota no meio do stream ainda encerram o turno
-com erro — o fallback é de rota, não um retry infinito.
+não existir na reserva. O harness emite `TurnEvent::ModelFallback`; o renderer
+mostra uma nota de sistema na thread (`chat:system.fallback`), sem duplicatas.
+Falhas de quota no meio do stream ainda encerram o turno com erro — o fallback é
+de rota, não um retry infinito.
 
 ## 6. Concorrência e fila (FIFO por thread)
 
@@ -509,8 +531,9 @@ Contrato completo: `docs/DOCKER.md`.
   instruções, workspace, permissões e capabilities continuam por persona no
   editor do agente; o composer também oferece a troca rápida de modelo e
   raciocínio (a mesma rota do editor). O chip de cache do composer do Chat e o
-  segmento de cache do medidor de contexto do header não aparecem no layout
-  Agentes.
+  segmento de cache do medidor de contexto não aparecem no layout Agentes, mas
+  o **medidor de contexto** aparece no header de toda thread (o perfil Code é
+  sempre usado, inclusive com workspace interno).
 - `AgentPanel` é a sidebar direita do layout Agentes, com abas **Tela**,
   **Rotinas**, **Navegador** e **Dados**. Docked acima de 1120 px; overlay com
   backdrop/Escape abaixo disso. Com um canal ativo, o painel mostra o canal real
@@ -558,12 +581,14 @@ Contrato completo: `docs/DOCKER.md`.
 
 - `AgentSidebar` (`src/components/agents/**`) compõe, de cima para baixo:
   `SidebarChromeRow` (quando o rail compacto não assume o chrome), masthead com
-  título **Agentes**, contador de personas e cluster de ações (painel direito,
-  quadro de tarefas, novo agente), botão **Nova conversa** (desabilitado sem
-  persona ativa), slot `agent.sidebar.header`, busca preenchida, faixa de
-  atividade (`accent-soft`) exibida só com streams e o rodapé com as páginas do
-  host (Equipe/Rotinas/Plugins), as páginas contribuídas por plugins,
-  Configurações e o seletor de layout.
+  título **Agentes**, contador de personas e cluster de ações (quadro de tarefas,
+  novo agente), botão **Nova conversa** (desabilitado sem persona ativa), slot
+  `agent.sidebar.header`, busca preenchida, faixa de atividade (`accent-soft`)
+  exibida só com streams e o rodapé com as páginas do host
+  (Equipe/Rotinas/Plugins), as páginas contribuídas por plugins, Configurações e
+  o seletor de layout. O botão de recolher/abrir o painel direito **não** mora
+  aqui: fica na chrome row do layout (`AgentTopBar`), presente em toda superfície
+  (thread, home, equipe, rotinas, estatísticas e canal) e único ponto de toggle.
 - Seções na ordem **Fixados → departamentos → Canais**; cada cabeçalho tem
   11 px, rótulo sentence case, contador e uma única ação (`+` dos canais).
   Departamentos são disclosure (`aria-expanded`/`aria-controls`) e a busca força
@@ -581,14 +606,34 @@ Contrato completo: `docs/DOCKER.md`.
   (revela a busca da sidebar — `agentSearchOpen` no `uiStore` — e expande a
   sidebar quando recolhida), `action:agent-task-board` (`agentTaskBoardOpen`,
   diálogo global do quadro de tarefas, com ícone kanban para não repetir o
-  checklist de Rotinas), `action:agent-new` (abre o editor de persona) e
-  `action:agent-panel` (painel direito, com estado ativo). Nesse modo o masthead
-  mantém só título e contador, a busca some até o rail pedir por ela (esconder a
-  linha também limpa o filtro), o header da thread, o header do canal e o atalho
-  flutuante `AgentPanelOpener` deixam de renderizar o próprio botão do painel do
-  agente (o rail é o único controle) e o
-  botão **Nova conversa** continua na sidebar, inalterado. As quatro ações são
-  reordenáveis e persistidas em `railOrder.agent` como os demais ícones do rail.
+  checklist de Rotinas) e `action:agent-new` (abre o editor de persona). Nesse
+  modo o masthead mantém só título e contador, a busca some até o rail pedir por
+  ela (esconder a linha também limpa o filtro) e o botão **Nova conversa**
+  continua na sidebar, inalterado. As três ações são reordenáveis e persistidas
+  em `railOrder.agent` como os demais ícones do rail.
+- O toggle do painel direito é exclusivo da chrome row do layout (`AgentTopBar` →
+  `AgentPanelButton`): não aparece no rail, nem no masthead, nem no header da
+  thread/canal, nem como atalho flutuante — uma ação, um controle.
+
+### Playbooks, sugestões e compartilhamento de arquivos
+
+- **Playbooks** (`agent_playbooks`/`agent_playbook_runs`, `commands/playbooks.rs`)
+  são fluxos reutilizáveis: cada etapa vira uma `AgentTask` encadeada e roda no
+  scheduler/governor existente. Uma etapa prefixada com `!` na UI vira um gate
+  `waiting_approval`, retomável pela visão **Trabalho**. Sem paralelismo, loops
+  ou mutação de etapas pelo agente. A página Rotinas hospeda a edição e a
+  execução; `zylara:agent-playbook-run` atualiza a UI.
+- **Sugestões** são opt-in (`agent_suggestions_enabled`, default off). Regras
+  determinísticas no harness emitem `TurnEvent::Suggestion` **antes** de
+  `Done` (eventos após o terminal são descartados pelo renderer). A linha
+  `agent_suggestions` guarda o estado; `accept`/`dismiss` são explícitos.
+  Aceitar apenas prepara o prompt no composer — nunca cria rotina, memória ou
+  tarefa sem outra confirmação. O card aparece na thread e na visão Trabalho.
+- **Compartilhamento de arquivos** é humano e local: `share_agent_artifact`
+  recebe ids e um caminho relativo, reresolve as duas conversas no backend,
+  exige workspace confiável, segura a gate da conversa de destino, confina o
+  destino com `safe_path` e registra `artifact_shares`. O arquivo copiado vira
+  um artefato app-owned novo; apagá-lo nunca remove um arquivo do workspace.
 
 ## 10. Cache e segurança
 
@@ -617,6 +662,8 @@ Testes específicos deste contrato:
 - `src/lib/__tests__/chatStore.test.ts` (streams simultâneos, fila em segundo
   plano, Enviar agora e notificações)
 - `src/components/agents/AgentSidebar.test.tsx`
+- `src/components/agents/AgentWorkView.test.tsx`
+- `src/lib/__tests__/agentFallbackNote.test.ts`
 - `src/components/agents/AgentMemoryPanel.test.tsx`
 - `src/components/agents/AgentRevisionDialog.test.tsx`
 - `src/components/agents/TeamView.test.tsx`

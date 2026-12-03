@@ -1046,6 +1046,15 @@
         "aria": "Daily cost limit per agent in dollars"
       }
     },
+    "suggestions": {
+      "title": "Proactive suggestions",
+      "description": "Deterministic ideas from agent turns, such as turning a repeated request into a routine. Nothing is applied without your confirmation.",
+      "enabled": {
+        "label": "Suggestions enabled",
+        "description": "When off, no suggestion cards are created. Existing pending cards stay until you decide.",
+        "aria": "Proactive suggestions enabled"
+      }
+    },
     "notifications": {
       "title": "Notifications",
       "description": "Alerts for background agent threads. The OS and the in-app toast respect these options.",

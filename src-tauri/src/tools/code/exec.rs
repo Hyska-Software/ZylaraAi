@@ -433,6 +433,11 @@ fn approval_options() -> Vec<ApprovalOption> {
             scope: None,
         },
         ApprovalOption {
+            id: "allow_agent".into(),
+            label: crate::i18n::t("approvals.alwaysAgent"),
+            scope: Some(ApprovalScope::Agent),
+        },
+        ApprovalOption {
             id: "allow_session".into(),
             label: crate::i18n::t("approvals.alwaysSession"),
             scope: Some(ApprovalScope::Session),
@@ -587,8 +592,28 @@ pub async fn run_mcp(ctx: &ToolCtx, wire: &str, args: Value) -> ToolOutcome {
 
 /// Regra "sempre permitir/negar" que casa com a tool MCP (exact/prefix/glob).
 fn mcp_rule_decision(ctx: &ToolCtx, wire: &str) -> Option<crate::domain::ApprovalDecision> {
+    let conversation = ctx
+        .db
+        .get_conversation(&ctx.conversation_id)
+        .ok()
+        .flatten();
+    let workspace_id = conversation
+        .as_ref()
+        .and_then(|conversation| conversation.workspace_id.as_deref());
+    let agent_id = conversation
+        .as_ref()
+        .and_then(|conversation| conversation.agent_id.as_deref());
+    let mut approved = false;
     for rule in ctx.policy_rules() {
         if rule.tool != wire && rule.tool != "mcp" && rule.tool != "mcp__*" {
+            continue;
+        }
+        if !crate::policy::rule_scope_applies(
+            rule,
+            ctx.conversation_id.as_str(),
+            workspace_id,
+            agent_id,
+        ) {
             continue;
         }
         let matches = match rule.matcher.as_str() {
@@ -597,10 +622,17 @@ fn mcp_rule_decision(ctx: &ToolCtx, wire: &str) -> Option<crate::domain::Approva
             _ => rule.pattern == wire,
         };
         if matches {
-            return Some(rule.decision);
+            // Same precedence as `policy::decide`: a deny rule wins over any
+            // allow rule regardless of insertion order or scope.
+            if rule.decision == crate::domain::ApprovalDecision::Denied {
+                return Some(rule.decision);
+            }
+            if rule.decision == crate::domain::ApprovalDecision::Approved {
+                approved = true;
+            }
         }
     }
-    None
+    approved.then_some(crate::domain::ApprovalDecision::Approved)
 }
 
 fn truncate_json(value: &Value, max: usize) -> String {
@@ -696,6 +728,9 @@ pub(crate) async fn policy_check(
         trusted: workspace.trusted,
         session_id: ctx.conversation_id.as_str(),
         workspace_id,
+        agent_id: conversation
+            .as_ref()
+            .and_then(|conversation| conversation.agent_id.as_deref()),
         rules: ctx.policy_rules(),
     };
     match decide(&policy_ctx, &facts) {
@@ -5481,7 +5516,7 @@ mod tests {
         let rule = |id: &str, matcher: &str, pattern: &str, decision: ApprovalDecision| ApprovalRule {
             id: id.to_string(),
             scope: ApprovalScope::Session,
-            scope_id: None,
+            scope_id: Some(fixture.conversation_id.clone()),
             tool: "mcp".to_string(),
             matcher: matcher.to_string(),
             pattern: pattern.to_string(),
@@ -5500,6 +5535,23 @@ mod tests {
         );
         ctx.rules = vec![rule("r3", "exact", "mcp__fs__read", ApprovalDecision::Approved)];
         assert_eq!(super::mcp_rule_decision(&ctx, "mcp__fs__other"), None);
+
+        // A boundary for another persona must not affect this conversation.
+        let mut other_agent = rule("r4", "prefix", "mcp__fs__", ApprovalDecision::Denied);
+        other_agent.scope = ApprovalScope::Agent;
+        other_agent.scope_id = Some("another-agent".to_string());
+        ctx.rules = vec![other_agent];
+        assert_eq!(super::mcp_rule_decision(&ctx, "mcp__fs__read"), None);
+
+        // Deny wins even when an allow rule was inserted first.
+        ctx.rules = vec![
+            rule("allow", "prefix", "mcp__fs__", ApprovalDecision::Approved),
+            rule("deny", "exact", "mcp__fs__read", ApprovalDecision::Denied),
+        ];
+        assert_eq!(
+            super::mcp_rule_decision(&ctx, "mcp__fs__read"),
+            Some(ApprovalDecision::Denied)
+        );
     }
     #[tokio::test]
     async fn run_checks_reports_missing_project_checks_and_plan_mode() {

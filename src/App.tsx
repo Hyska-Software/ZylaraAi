@@ -27,7 +27,14 @@ import { dockTabsForLayout } from '@/lib/plugins/ui/dock';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import { CommandPalette } from '@/components/palette/CommandPalette';
 import { TooltipProvider } from '@/components/ui';
-import { useAgentStore, useAppStore, useChatStore, useThemeStore, useUiStore } from '@/lib/store';
+import {
+  useAgentStore,
+  useAgentSuggestionStore,
+  useAppStore,
+  useChatStore,
+  useThemeStore,
+  useUiStore,
+} from '@/lib/store';
 import { t } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { BASE_FONT_SCALE } from '@/lib/fontScale';
@@ -317,6 +324,18 @@ export default function App() {
       .catch(() => {
         /* event bridge unavailable outside Tauri */
       });
+
+    void listen<{
+      runId: string;
+      playbookId: string;
+      status: string;
+      currentStep: number;
+    }>('zylara:agent-playbook-run', (event) => {
+      if (disposed) return;
+      window.dispatchEvent(
+        new CustomEvent('zylara:agent-playbook-run', { detail: event.payload }),
+      );
+    });
     return () => {
       disposed = true;
       unlisten?.();
@@ -411,6 +430,17 @@ export default function App() {
       .catch(() => {
         /* event bridge unavailable outside Tauri */
       });
+
+    void listen<{
+      suggestionId: string;
+      conversationId: string;
+      status: 'accepted' | 'dismissed';
+    }>('zylara:agent-suggestion', (event) => {
+      if (disposed) return;
+      useAgentSuggestionStore
+        .getState()
+        .resolve(event.payload.conversationId, event.payload.suggestionId, event.payload.status);
+    });
     return () => {
       disposed = true;
       unlisten?.();

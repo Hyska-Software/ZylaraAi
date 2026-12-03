@@ -1,4 +1,10 @@
+import {
+  AGENT_TASK_ATTENTION_STATUSES,
+  AGENT_TASK_TERMINAL_STATUSES,
+} from '@/lib/agentActivity';
 import type { AgentTaskStatus } from '@/lib/types';
+
+export { AGENT_TASK_ATTENTION_STATUSES, AGENT_TASK_TERMINAL_STATUSES };
 
 export interface TaskStatusMeta {
   labelKey: string;
@@ -37,19 +43,9 @@ export function taskStatusMeta(status: AgentTaskStatus): TaskStatusMeta {
   return TASK_STATUS_META[status] ?? TASK_STATUS_META.queued;
 }
 
-export const TASK_ATTENTION_STATUSES: AgentTaskStatus[] = [
-  'waiting_input',
-  'waiting_approval',
-  'handoff_pending',
-  'review',
-];
+export const TASK_ATTENTION_STATUSES: AgentTaskStatus[] = AGENT_TASK_ATTENTION_STATUSES;
 
-export const TASK_TERMINAL_STATUSES: AgentTaskStatus[] = [
-  'done',
-  'failed',
-  'cancelled',
-  'declined',
-];
+export const TASK_TERMINAL_STATUSES: AgentTaskStatus[] = AGENT_TASK_TERMINAL_STATUSES;
 
 export const TASK_RESUMABLE_STATUSES: AgentTaskStatus[] = [
   'waiting_input',

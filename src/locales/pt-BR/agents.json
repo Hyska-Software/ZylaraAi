@@ -159,11 +159,13 @@
     },
     "scope": {
       "session": "Nesta sessão",
+      "agent": "Este agente",
       "workspace": "Neste workspace",
       "global": "Sempre"
     },
     "scopeShort": {
       "session": "nesta sessão",
+      "agent": "neste agente",
       "workspace": "neste workspace",
       "global": "sempre"
     },
@@ -983,7 +985,8 @@
     "viewBoard": "Ver quadro",
     "moreTasks_one": "+{{count}} tarefa",
     "moreTasks_other": "+{{count}} tarefas",
-    "dmNotice": "Conversa direta entre agentes. As respostas são geradas pelo inbox e aparecem aqui; o composer do usuário fica desativado.",
+    "dmNotice": "Conversa direta entre agentes. As respostas são geradas pelo inbox e aparecem aqui. Para falar com um participante, abra uma conversa com ele.",
+    "openDmAgent": "Abrir conversa com {{name}}",
     "membersAria": "Membros do canal",
     "mentionAria": "Mencionar {{name}}",
     "messagePlaceholder": "Mensagem para {{prefix}}{{name}}…",
@@ -1060,6 +1063,96 @@
     },
     "turns_zero": "{{count}} turnos",
     "handoffs_zero": "{{count}} handoffs"
+  },
+  "playbooks": {
+    "title": "Playbooks",
+    "description": "Fluxos reutilizáveis de várias etapas. Cada etapa vira uma tarefa comum; uma etapa marcada com ! pausa para sua aprovação na visão Trabalho.",
+    "new": "Novo playbook",
+    "selectAgent": "Selecione um agente para gerenciar playbooks.",
+    "loading": "Carregando playbooks…",
+    "validation": "Preencha um título e pelo menos uma etapa",
+    "created": "Playbook criado",
+    "started": "Playbook iniciado",
+    "run": "Executar",
+    "cancel": "Cancelar",
+    "save": "Salvar playbook",
+    "stepCount": "{{count}} etapas",
+    "editorDescription": "Uma etapa por linha. Comece uma linha com ! para exigir sua aprovação antes dessa etapa.",
+    "titleLabel": "Título",
+    "descriptionLabel": "Descrição",
+    "stepsLabel": "Etapas",
+    "stepsPlaceholder": "Pesquisar o tema\n!Revisar os achados\nRedigir o resumo",
+    "stepsHint": "Até 20 etapas. Linhas que começam com ! viram portões de aprovação.",
+    "gateHint": "Comece uma linha com ! para criar um portão",
+    "addGate": "Inserir prefixo de portão"
+  },
+  "suggestion": {
+    "accept": "Aceitar",
+    "dismiss": "Dispensar",
+    "accepted": "Sugestão aceita — o prompt está pronto no composer",
+    "error": "Não foi possível atualizar a sugestão"
+  },
+  "boundaries": {
+    "saveFirst": "Salve o agente antes de adicionar fronteiras.",
+    "description": "Fronteiras são regras de ação desta persona. Elas acompanham o agente entre sessões e workspaces e são aplicadas no backend.",
+    "hint": "Sem regra, vale a política de confirmação normal. Use * como ferramenta para casar com todas; exact/prefix/glob definem como o padrão é comparado ao alvo da ação.",
+    "tool": "Ferramenta",
+    "toolPlaceholder": "* ou computer_click",
+    "matcher": "Comparar como",
+    "matchers": {
+      "exact": "Exato",
+      "prefix": "Prefixo",
+      "glob": "Glob"
+    },
+    "pattern": "Padrão",
+    "patternPlaceholder": "rm, git push, /secrets/*",
+    "decision": "Decisão",
+    "decisions": {
+      "denied": "Negar sempre",
+      "approved": "Permitir sempre"
+    },
+    "add": "Adicionar regra",
+    "added": "Regra de fronteira adicionada",
+    "removed": "Regra de fronteira removida",
+    "validation": "Preencha a ferramenta e o padrão",
+    "listAria": "Regras de fronteira do agente",
+    "list": "Regras deste agente",
+    "loading": "Carregando regras…",
+    "empty": "Nenhuma regra de fronteira ainda.",
+    "remove": "Remover regra"
+  },
+  "workView": {
+    "title": "Trabalho",
+    "subtitle": "Acompanhe tudo que seus agentes estão fazendo em um só lugar.",
+    "refresh": "Atualizar",
+    "board": "Quadro de tarefas",
+    "filtersAria": "Filtrar trabalho",
+    "filters": {
+      "all": "Tudo",
+      "attention": "Precisa de você",
+      "running": "Em execução",
+      "queued": "Na fila",
+      "done": "Concluído"
+    },
+    "sections": {
+      "attention": "Precisa de você",
+      "running": "Em execução",
+      "queued": "Na fila",
+      "done": "Concluídas recentemente"
+    },
+    "approval": "Aprovação: {{title}}",
+    "question": "Pergunta: {{text}}",
+    "task": "Tarefa: {{title}}",
+    "stream": "Turno em {{conversation}}",
+    "background": "Turno em segundo plano em {{conversation}}",
+    "queued": "{{count}} na fila em {{conversation}}",
+    "elapsed": "{{elapsed}} decorridos",
+    "open": "Abrir",
+    "resume": "Retomar",
+    "review": "Revisar",
+    "answer": "Responder",
+    "empty": "Nada por aqui agora.",
+    "error": "Não foi possível carregar a atividade: {{error}}"
   },
   "team": {
     "noDescription": "Sem descrição.",
@@ -1328,6 +1421,7 @@
       "model": "Modelo",
       "behavior": "Comportamento",
       "capabilities": "Capacidades",
+      "boundaries": "Fronteiras",
       "memory": "Memória"
     },
     "avatar": {
@@ -1729,6 +1823,8 @@
     "auditAria": "Auditoria de computer use",
     "audit": "Auditoria",
     "noComputerActions": "Nenhuma ação de computador nesta conversa.",
+    "recentTasks": "Atividade recente de tarefas",
+    "recentShares": "Arquivos compartilhados com este agente",
     "memoryAria": "Memória do agente",
     "memory": "Memória",
     "editAgent": "Editar agente",

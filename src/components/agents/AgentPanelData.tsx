@@ -11,6 +11,7 @@ import {
   ListChecks,
   Loader2,
   Pencil,
+  Share2,
   ShieldCheck,
   Square,
   Wrench,
@@ -19,6 +20,7 @@ import {
 import type { AgentPanelContext } from './AgentPanel';
 import { AgentMemoryPanel } from './AgentMemoryPanel';
 import { AgentTaskBoardDialog } from './AgentTaskBoardDialog';
+import { taskStatusMeta } from './agentTaskStatus';
 import {
   formatUsageCost,
   formatUsageTokens,
@@ -34,7 +36,7 @@ import {
   useChatStore,
   useUiStore,
 } from '@/lib/store';
-import type { AgentTask, AgentUsage, ComputerActionRecord } from '@/lib/types';
+import type { AgentTask, AgentUsage, ArtifactShare, ComputerActionRecord } from '@/lib/types';
 
 type Translate = TFunction<'agents'>;
 
@@ -96,6 +98,7 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
   const [usage, setUsage] = useState<AgentUsage | null>(null);
   const [tasks, setTasks] = useState<AgentTask[]>([]);
   const [actions, setActions] = useState<ComputerActionRecord[]>([]);
+  const [shares, setShares] = useState<ArtifactShare[]>([]);
   const [boardOpen, setBoardOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,9 +114,15 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
       setUsage(nextUsage);
       setTasks(nextTasks);
       if (conversation) {
-        setActions(await api.listComputerActions(conversation.id, 8));
+        const [nextActions, nextShares] = await Promise.all([
+          api.listComputerActions(conversation.id, 8),
+          api.listArtifactShares(conversation.id, 8),
+        ]);
+        setActions(nextActions);
+        setShares(nextShares);
       } else {
         setActions([]);
+        setShares([]);
       }
     } catch (caught) {
       setError(String(caught));
@@ -315,6 +324,50 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
               ))}
             </ul>
           )}
+          {tasks.length > 0 ? (
+            <div className="mt-3 border-t border-border/60 pt-2">
+              <p className="text-[11px] font-medium text-foreground-muted">
+                {t('panelData.recentTasks')}
+              </p>
+              <ul className="mt-1.5 space-y-1.5">
+                {[...tasks]
+                  .sort((left, right) => right.updatedAt - left.updatedAt)
+                  .slice(0, 5)
+                  .map((task) => (
+                    <li key={task.id} className="flex items-start gap-1.5 text-[10px]">
+                      <ListChecks className="mt-0.5 size-3 shrink-0 text-accent" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-foreground">{task.title}</span>
+                        <span className="block truncate text-foreground-subtle">
+                          {t(taskStatusMeta(task.status).labelKey as never)} ·{' '}
+                          {relativeTime(task.updatedAt)}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ) : null}
+          {shares.length > 0 ? (
+            <div className="mt-3 border-t border-border/60 pt-2">
+              <p className="text-[11px] font-medium text-foreground-muted">
+                {t('panelData.recentShares')}
+              </p>
+              <ul className="mt-1.5 space-y-1.5">
+                {shares.map((share) => (
+                  <li key={share.id} className="flex items-start gap-1.5 text-[10px]">
+                    <Share2 className="mt-0.5 size-3 shrink-0 text-accent" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-foreground">{share.relativePath}</span>
+                      <span className="block truncate text-foreground-subtle">
+                        {share.actor} · {relativeTime(share.createdAt)}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </section>
 
         <section aria-label={t('panelData.memoryAria')} className="rounded-xl bg-surface-hover p-3">

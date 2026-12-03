@@ -131,17 +131,19 @@ const RISK: Record<RiskClass, RiskMeta> = {
 
 const SCOPE_LABEL: Record<ApprovalScope, string> = {
   session: 'approval.scope.session',
+  agent: 'approval.scope.agent',
   workspace: 'approval.scope.workspace',
   global: 'approval.scope.global',
 };
 
 const SCOPE_SHORT: Record<ApprovalScope, string> = {
   session: 'approval.scopeShort.session',
+  agent: 'approval.scopeShort.agent',
   workspace: 'approval.scopeShort.workspace',
   global: 'approval.scopeShort.global',
 };
 
-const SCOPE_ORDER: ApprovalScope[] = ['session', 'workspace', 'global'];
+const SCOPE_ORDER: ApprovalScope[] = ['session', 'agent', 'workspace', 'global'];
 
 const MAX_LISTED_PATHS = 5;
 

@@ -86,6 +86,14 @@ export const HOST_NAV: HostNavEntry[] = [
     titleKey: 'agents:sidebar.team',
   },
   {
+    key: 'host:work-agent',
+    layouts: ['agent'],
+    order: 65,
+    page: 'work',
+    icon: 'LayoutGrid',
+    titleKey: 'agents:workView.title',
+  },
+  {
     key: 'host:routines-agent',
     layouts: ['agent'],
     order: 70,
@@ -176,6 +184,7 @@ function openHostNavTarget(page: string, layout: LayoutMode): void {
   }
   if (layout === 'agent') {
     if (page === 'plugins') ui.setAgentView('plugins');
+    else if (page === 'work') ui.setAgentView('work');
     else if (page === 'routines') ui.setAgentView('routines');
     else if (page === 'stats') ui.setAgentView('stats');
     else ui.setAgentView('team');

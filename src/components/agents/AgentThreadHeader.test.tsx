@@ -154,20 +154,9 @@ describe('AgentThreadHeader', () => {
     expect(screen.queryByRole('status', { name: 'Executando' })).toBeNull();
   });
 
-  it('deixa o botão do painel do agente só para o rail compacto', () => {
-    useAppStore.setState({
-      settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: true },
-    });
-    const view = render(
-      <AgentThreadHeader agent={agent} conversation={conversation} onBack={vi.fn()} />,
-    );
-    expect(screen.getByRole('button', { name: /painel do agente/ })).toBeTruthy();
-
-    view.unmount();
-    useAppStore.setState({
-      settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: false },
-    });
+  it('não duplica o botão do painel do agente no header da thread', () => {
     render(<AgentThreadHeader agent={agent} conversation={conversation} onBack={vi.fn()} />);
+    // The right panel toggle lives in the layout chrome row (AgentTopBar).
     expect(screen.queryByRole('button', { name: /painel do agente/ })).toBeNull();
   });
 });

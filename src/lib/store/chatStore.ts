@@ -5,6 +5,7 @@ import { api } from '../api';
 import type {
   Agent,
   AgentInput,
+  AgentSuggestion,
   Artifact,
   AttachmentInfo,
   ChatMessage,
@@ -32,6 +33,7 @@ import { filterConversationsForLayout } from '../conversations';
 import { reasoningForModel } from '../modelMenu';
 import { shouldContinueGoal } from '../goalRunner';
 import { useMessageQueueStore, compactMessageQueue, type MessageQueueItem } from './messageQueueStore';
+import { useAgentSuggestionStore } from './agentSuggestionStore';
 import { useAgentStore } from './agentStore';
 import { useAppStore } from './appStore';
 import { isCodeEvent, useCodeStore } from './codeStore';
@@ -615,6 +617,53 @@ export const useChatStore = create<ChatState>()((set, get) => {
     });
   };
 
+  /** Out-of-band system note (e.g. a route switch) shown inline in the thread. */
+  const appendSystemNote = (conversationId: string, content: string, noteId: string) => {
+    set((state) => {
+      const list = state.messagesByConversation[conversationId];
+      if (!list || list.some((message) => message.id === noteId)) return {};
+      const note: ChatMessage = {
+        id: noteId,
+        conversationId,
+        role: 'system',
+        content,
+        status: 'complete',
+        toolCalls: [],
+        citations: [],
+        attachments: [],
+        createdAt: Date.now(),
+      };
+      return {
+        messagesByConversation: {
+          ...state.messagesByConversation,
+          [conversationId]: [...list, note],
+        },
+      };
+    });
+  };
+
+  /** Out-of-band suggestion: stored separately, never injected as assistant text. */
+  const recordSuggestion = (
+    conversationId: string,
+    event: Extract<TurnEvent, { type: 'suggestion' }>,
+  ) => {
+    const suggestion: AgentSuggestion = {
+      id: event.suggestionId,
+      agentId: event.agentId ?? null,
+      conversationId,
+      kind: event.kind,
+      dedupeKey: event.suggestionId,
+      title: event.title,
+      description: event.description ?? null,
+      prompt: event.prompt,
+      payloadJson: event.payloadJson ?? null,
+      status: 'pending',
+      createdAt: Date.now(),
+      resolvedAt: null,
+    };
+    useAgentSuggestionStore.getState().upsert(conversationId, suggestion);
+  };
+
   const replaceMessageId = (conversationId: string, fromId: string, toId: string) => {
     // A resumed turn announces the id it already has (the same row keeps
     // streaming), so there is nothing to remap.
@@ -1040,6 +1089,19 @@ export const useChatStore = create<ChatState>()((set, get) => {
         case 'queued':
           // Legacy journal row from the former slot queue (replay only).
           patchStream(context.conversationId, (stream) => ({ ...stream, phase: 'queued' }));
+          break;
+        case 'model_fallback':
+          appendSystemNote(
+            context.conversationId,
+            t('chat:system.fallback', {
+              from: `${event.fromProvider}/${event.fromModel}`,
+              to: `${event.toProvider}/${event.toModel}`,
+            }),
+            `fallback-${context.conversationId}-${event.fromModel}-${event.toModel}`,
+          );
+          break;
+        case 'suggestion':
+          recordSuggestion(context.conversationId, event);
           break;
         case 'turn_started': {
           started = true;
@@ -3305,6 +3367,23 @@ export const useChatStore = create<ChatState>()((set, get) => {
         await loadConversationIntoCache(conversationId);
       }
       const conversation = get().conversations.find((entry) => entry.id === conversationId);
+      if (event.type === 'model_fallback') {
+        // The route switch happens before `turn_started`, so no assistant row
+        // (and no stream) exists yet. Treat the note as out-of-band.
+        appendSystemNote(
+          conversationId,
+          t('chat:system.fallback', {
+            from: `${event.fromProvider}/${event.fromModel}`,
+            to: `${event.toProvider}/${event.toModel}`,
+          }),
+          `fallback-${conversationId}-${event.fromModel}-${event.toModel}`,
+        );
+        return;
+      }
+      if (event.type === 'suggestion') {
+        recordSuggestion(conversationId, event);
+        return;
+      }
       if (
         event.type === 'notice' ||
         event.type === 'acp_plan' ||

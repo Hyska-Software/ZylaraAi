@@ -2,6 +2,58 @@
 
 Datas: 2026-11-02 (v1.15) e 2026-12-01 (F4 — robustez dos sistemas existentes, working tree).
 
+## Verificação F5 — fronteiras por agente
+
+```text
+pnpm typecheck        -> 0 erros
+pnpm test             -> suíte completa do renderer sem falhas
+pnpm build            -> build de produção concluído
+cd src-tauri && cargo check  -> 0 erros (warnings pré-existentes)
+cd src-tauri && cargo test --lib
+test result: ok. 1833 passed; 0 failed; 23 ignored
+node scripts/check-ui-copy.mjs      -> no hardcoded UI copy found.
+node scripts/check-rust-copy.mjs    -> no unlocalized Rust UI copy found.
+node scripts/check-i18n.mjs         -> i18n catalogs are in parity.
+```
+
+Cobertura adicionada:
+
+- `policy::tests::agent_boundary_deny_applies_only_to_its_persona` e
+  `agent_boundary_allow_skips_the_question_in_interactive_mode`: isolamento por
+  persona e precedência allow/deny.
+- `db::tests::agent_scope_rules_are_isolated_and_follow_the_agent`: `scope_id`
+  por agente, loader com agente e compatibilidade do loader legado.
+- `tools::code::exec::tests::mcp_rules_match_exact_prefix_and_glob`: regras de
+  outro agente não afetam a conversa e `deny` vence `allow` no caminho MCP.
+- `src/components/agents/AgentBoundaryRules.test.tsx`: listagem, criação,
+  exclusão e erro do backend na aba **Fronteiras**.
+
+## Verificação F5 — compartilhamento, sugestões e playbooks
+
+```text
+pnpm typecheck        -> 0 erros
+pnpm test             -> 280 files / 3930 tests passed; 0 failed
+pnpm build            -> build de produção concluído
+cd src-tauri && cargo check  -> 0 erros (warnings pré-existentes)
+cd src-tauri && cargo test --lib
+test result: ok. 1836 passed; 0 failed; 23 ignored
+node scripts/check-ui-copy.mjs      -> no hardcoded UI copy found.
+node scripts/check-rust-copy.mjs    -> no unlocalized Rust UI copy found.
+node scripts/check-i18n.mjs         -> i18n catalogs are in parity.
+```
+
+Cobertura adicionada:
+
+- `db::tests::artifact_shares_are_audited_and_filtered_by_target`,
+  `src/components/artifacts/ArtifactShareDialog.test.tsx`: compartilhamento
+  explícito com auditoria e confirmação no renderer.
+- `db::tests::agent_suggestions_are_deduplicated_and_resolved_once`,
+  `src/components/agents/AgentSuggestionCard.test.tsx`: dedupe por 7 dias,
+  resolução CAS uma única vez e aceite/dispensa explícitos.
+- `db::tests::playbook_runs_keep_step_progress_and_task_ids`,
+  `src/components/agents/AgentPlaybooksView.test.tsx`: progresso/ids das
+  etapas, gates `!` e criação/execução na página Rotinas.
+
 ## Verificações executadas
 
 ```text

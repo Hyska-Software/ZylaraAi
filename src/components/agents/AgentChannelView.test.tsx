@@ -20,7 +20,7 @@ vi.mock('sonner', () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }),
 }));
 
-import { useAgentStore, useAppStore, useUiStore } from '@/lib/store';
+import { useAgentStore, useUiStore } from '@/lib/store';
 import type { Agent, AgentChannel, AttachmentInfo } from '@/lib/types';
 import { AgentChannelView } from './AgentChannelView';
 
@@ -127,33 +127,21 @@ describe('AgentChannelView mention picker', () => {
     expect(mocks.postAgentChannelMessage).not.toHaveBeenCalled();
   });
 
-  it('não mostra composer em uma conversa direta', async () => {
+  it('oferta conversa direta com os participantes em uma conversa direta', async () => {
     mocks.listAgentChannels.mockResolvedValue([{ ...channel, kind: 'dm', name: 'DM · Ana ↔ Bia' }]);
     render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
     expect(await screen.findByText(/Conversa direta entre agentes/)).toBeTruthy();
     expect(screen.queryByLabelText(/Mensagem para o canal/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir conversa com Bia' }));
+    expect(useUiStore.getState().activeChannelId).toBeNull();
+    expect(useUiStore.getState().activeAgentId).toBe('agent-2');
   });
 
-  it('deixa o botão do painel do agente só para o rail compacto', async () => {
-    useAppStore.setState({
-      settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: false },
-    });
-    const view = render(
-      <AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />,
-    );
-    await screen.findByLabelText('Mensagem para o canal Lançamento');
-    expect(screen.queryByRole('button', { name: /painel do agente/ })).toBeNull();
-
-    view.unmount();
-    useAppStore.setState({
-      settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: true },
-    });
+  it('não duplica o botão do painel do agente no header do canal', async () => {
     render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
-    expect(await screen.findByRole('button', { name: /painel do agente/ })).toBeTruthy();
-
-    useAppStore.setState({
-      settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: false },
-    });
+    await screen.findByLabelText('Mensagem para o canal Lançamento');
+    // The right panel toggle lives in the layout chrome row (AgentTopBar).
+    expect(screen.queryByRole('button', { name: /painel do agente/ })).toBeNull();
   });
 });
 

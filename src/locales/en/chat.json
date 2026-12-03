@@ -11,6 +11,9 @@
     "attachments": "{{count}} attachment(s)",
     "more": "+{{count}} message(s)"
   },
+  "system": {
+    "fallback": "Primary model {{from}} was unavailable — continuing with backup {{to}}."
+  },
   "turnError": {
     "planLimit": {
       "title": "Usage limit reached",

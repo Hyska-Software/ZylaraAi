@@ -203,6 +203,24 @@ export function AgentsTab() {
       </SettingsSection>
 
       <SettingsSection
+        title={t('agents.suggestions.title')}
+        description={t('agents.suggestions.description')}
+      >
+        <SettingRow
+          label={t('agents.suggestions.enabled.label')}
+          description={t('agents.suggestions.enabled.description')}
+        >
+          <Switch
+            checked={settings.agentSuggestionsEnabled ?? false}
+            onCheckedChange={(checked) =>
+              void saveSettings({ agentSuggestionsEnabled: checked })
+            }
+            aria-label={t('agents.suggestions.enabled.aria')}
+          />
+        </SettingRow>
+      </SettingsSection>
+
+      <SettingsSection
         title={t('agents.notifications.title')}
         description={t('agents.notifications.description')}
       >

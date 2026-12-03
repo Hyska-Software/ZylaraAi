@@ -159,11 +159,13 @@
     },
     "scope": {
       "session": "En esta sesión",
+      "agent": "Este agente",
       "workspace": "En este espacio de trabajo",
       "global": "Siempre"
     },
     "scopeShort": {
       "session": "esta sesión",
+      "agent": "este agente",
       "workspace": "este espacio de trabajo",
       "global": "siempre"
     },
@@ -983,7 +985,8 @@
     "viewBoard": "Ver tablero",
     "moreTasks_one": "+{{count}} tarea",
     "moreTasks_other": "+{{count}} tareas",
-    "dmNotice": "Conversación directa entre agentes. Las respuestas se generan por el inbox y aparecen aquí; el compositor del usuario está desactivado.",
+    "dmNotice": "Conversación directa entre agentes. Las respuestas se generan por el inbox y aparecen aquí. Para hablar con un participante, abre una conversación con él.",
+    "openDmAgent": "Abrir conversación con {{name}}",
     "membersAria": "Miembros del canal",
     "mentionAria": "Mencionar a {{name}}",
     "messagePlaceholder": "Mensaje para {{prefix}}{{name}}…",
@@ -1060,6 +1063,96 @@
     },
     "turns_zero": "{{count}} turnos",
     "handoffs_zero": "{{count}} handoffs"
+  },
+  "playbooks": {
+    "title": "Playbooks",
+    "description": "Flujos reutilizables de varios pasos. Cada paso se convierte en una tarea normal; un paso marcado con ! se pausa para tu aprobación en la vista Trabajo.",
+    "new": "Nuevo playbook",
+    "selectAgent": "Selecciona un agente para gestionar playbooks.",
+    "loading": "Cargando playbooks…",
+    "validation": "Introduce un título y al menos un paso",
+    "created": "Playbook creado",
+    "started": "Playbook iniciado",
+    "run": "Ejecutar",
+    "cancel": "Cancelar",
+    "save": "Guardar playbook",
+    "stepCount": "{{count}} pasos",
+    "editorDescription": "Un paso por línea. Empieza una línea con ! para exigir tu aprobación antes de ese paso.",
+    "titleLabel": "Título",
+    "descriptionLabel": "Descripción",
+    "stepsLabel": "Pasos",
+    "stepsPlaceholder": "Investigar el tema\n!Revisar los hallazgos\nRedactar el resumen",
+    "stepsHint": "Hasta 20 pasos. Las líneas que empiezan con ! se convierten en compuertas de aprobación.",
+    "gateHint": "Empieza una línea con ! para crear una compuerta",
+    "addGate": "Insertar prefijo de compuerta"
+  },
+  "suggestion": {
+    "accept": "Aceptar",
+    "dismiss": "Descartar",
+    "accepted": "Sugerencia aceptada: el prompt está listo en el compositor",
+    "error": "No se pudo actualizar la sugerencia"
+  },
+  "boundaries": {
+    "saveFirst": "Guarda el agente antes de añadir fronteras.",
+    "description": "Las fronteras son reglas de acción para esta persona. Siguen al agente entre sesiones y espacios de trabajo y se aplican en el backend.",
+    "hint": "Sin regla se mantiene la política de confirmación normal. Usa * como herramienta para casar con todas; exact/prefix/glob definen cómo se compara el patrón con el objetivo de la acción.",
+    "tool": "Herramienta",
+    "toolPlaceholder": "* o computer_click",
+    "matcher": "Comparar como",
+    "matchers": {
+      "exact": "Exacto",
+      "prefix": "Prefijo",
+      "glob": "Glob"
+    },
+    "pattern": "Patrón",
+    "patternPlaceholder": "rm, git push, /secrets/*",
+    "decision": "Decisión",
+    "decisions": {
+      "denied": "Denegar siempre",
+      "approved": "Permitir siempre"
+    },
+    "add": "Añadir regla",
+    "added": "Regla de frontera añadida",
+    "removed": "Regla de frontera eliminada",
+    "validation": "Introduce la herramienta y el patrón",
+    "listAria": "Reglas de frontera del agente",
+    "list": "Reglas de este agente",
+    "loading": "Cargando reglas…",
+    "empty": "Todavía no hay reglas de frontera.",
+    "remove": "Eliminar regla"
+  },
+  "workView": {
+    "title": "Trabajo",
+    "subtitle": "Sigue todo lo que hacen tus agentes desde un solo lugar.",
+    "refresh": "Actualizar",
+    "board": "Tablero de tareas",
+    "filtersAria": "Filtrar trabajo",
+    "filters": {
+      "all": "Todo",
+      "attention": "Necesita tu atención",
+      "running": "En curso",
+      "queued": "En cola",
+      "done": "Hecho"
+    },
+    "sections": {
+      "attention": "Necesita tu atención",
+      "running": "En curso",
+      "queued": "En cola",
+      "done": "Recién terminado"
+    },
+    "approval": "Aprobación: {{title}}",
+    "question": "Pregunta: {{text}}",
+    "task": "Tarea: {{title}}",
+    "stream": "Turno en {{conversation}}",
+    "background": "Turno en segundo plano en {{conversation}}",
+    "queued": "{{count}} en cola en {{conversation}}",
+    "elapsed": "{{elapsed}} transcurridos",
+    "open": "Abrir",
+    "resume": "Reanudar",
+    "review": "Revisar",
+    "answer": "Responder",
+    "empty": "No hay nada aquí ahora mismo.",
+    "error": "No se pudo cargar la actividad: {{error}}"
   },
   "team": {
     "noDescription": "Sin descripción.",
@@ -1328,6 +1421,7 @@
       "model": "Modelo",
       "behavior": "Comportamiento",
       "capabilities": "Capacidades",
+      "boundaries": "Fronteras",
       "memory": "Memoria"
     },
     "avatar": {
@@ -1729,6 +1823,8 @@
     "auditAria": "Auditoría de computer use",
     "audit": "Auditoría",
     "noComputerActions": "Ninguna acción de computadora en esta conversación.",
+    "recentTasks": "Actividad reciente de tareas",
+    "recentShares": "Archivos compartidos con este agente",
     "memoryAria": "Memoria del agente",
     "memory": "Memoria",
     "editAgent": "Editar agente",

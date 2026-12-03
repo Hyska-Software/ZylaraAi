@@ -86,12 +86,8 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
   const activeTurnCount = useChatStore(
     (state) => Object.keys(state.streamsByConversation).length,
   );
-  const agentPanelOpen = useUiStore((state) => state.agentPanelOpen);
-  const agentRightPanel = useUiStore((state) => state.agentRightPanel);
   const agentSearchOpen = useUiStore((state) => state.agentSearchOpen);
   const agentTaskBoardOpen = useUiStore((state) => state.agentTaskBoardOpen);
-  const setAgentPanelOpen = useUiStore((state) => state.setAgentPanelOpen);
-  const setAgentRightPanel = useUiStore((state) => state.setAgentRightPanel);
   const setAgentTaskBoardOpen = useUiStore((state) => state.setAgentTaskBoardOpen);
   const [channels, setChannels] = useState<AgentChannel[]>([]);
   const [inboxCounts, setInboxCounts] = useState<Record<string, number>>({});
@@ -509,12 +505,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
 
       <AgentSidebarMasthead
         agentCount={agents.length}
-        panelOpen={agentPanelOpen && agentRightPanel === 'agent'}
         showActions={!compactRailEnabled}
-        onTogglePanel={() => {
-          setAgentRightPanel('agent');
-          setAgentPanelOpen(!(agentPanelOpen && agentRightPanel === 'agent'));
-        }}
         onOpenTaskBoard={() => setAgentTaskBoardOpen(true)}
         onNewAgent={() => openEditor({ mode: 'create' })}
       />
