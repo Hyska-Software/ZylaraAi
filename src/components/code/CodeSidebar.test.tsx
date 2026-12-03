@@ -289,16 +289,21 @@ describe('CodeSidebar — chrome e ações', () => {
     expect(scroller?.classList.contains('overflow-y-auto')).toBe(true);
   });
 
-  it('oferece Novo agente, Plugins e Skills na ordem, sem as ações removidas', async () => {
+  it('move o novo agente para o cabeçalho de Workspaces, antes da busca', async () => {
     renderSidebar();
 
-    const newAgent = screen.getByRole('button', { name: /Nova sess/i });
     const plugins = screen.getByRole('button', { name: 'Plugins' });
     const skills = screen.getByRole('button', { name: 'Skills' });
+    const workspaces = screen.getByRole('region', { name: 'Workspaces' });
+    const newAgent = within(workspaces).getByRole('button', { name: 'Nova sessão' });
+    const search = within(workspaces).getByRole('button', { name: 'Pesquisar workspaces' });
 
+    // The action is now an icon in the section header, immediately before search.
     expect(
-      newAgent.compareDocumentPosition(plugins) & Node.DOCUMENT_POSITION_FOLLOWING,
+      newAgent.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    expect(newAgent.className).toContain('size-6');
+    expect(newAgent.className).not.toContain('w-full');
     expect(plugins.compareDocumentPosition(skills) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Abrir pasta' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Adicionar sessão do Chat' })).toBeNull();
@@ -311,7 +316,7 @@ describe('CodeSidebar — chrome e ações', () => {
     useUiStore.setState({ activeWorkspaceId: 'ws-1', codeView: 'skills' });
     renderSidebar();
 
-    fireEvent.click(screen.getByRole('button', { name: /Nova sess/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nova sessão' }));
 
     // O centro volta para a sessão imediatamente.
     expect(useUiStore.getState().codeView).toBe('session');
@@ -331,7 +336,7 @@ describe('CodeSidebar — chrome e ações', () => {
     mocks.listWorkspaces.mockResolvedValue([ws]);
     renderSidebar();
 
-    fireEvent.click(screen.getByRole('button', { name: /Nova sess/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nova sessão' }));
 
     await waitFor(() => expect(mocks.pickWorkspaceFolder).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(useUiStore.getState().activeWorkspaceId).toBe('ws-1'));
@@ -367,7 +372,7 @@ describe('CodeSidebar — chrome e ações', () => {
 
     expect(screen.queryByRole('button', { name: 'Skills' })).toBeNull();
     // O resto das ações continua disponível.
-    expect(screen.getByRole('button', { name: /Nova sess/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Nova sessão' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Plugins' })).toBeTruthy();
   });
 
@@ -1237,8 +1242,8 @@ describe('CodeSidebar — compact activity bar', () => {
     useAppStore.setState({ settings: settings({ legacyLayoutEnabled: false }) });
     renderSidebar();
 
-    // Only the full-width New session button remains in the sidebar top area.
-    expect(screen.getByRole('button', { name: /Nova sess/i })).toBeTruthy();
+    // Only the compact New session icon remains in the sidebar header area.
+    expect(screen.getByRole('button', { name: 'Nova sessão' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Alternar barra lateral' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Plugins' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Skills' })).toBeNull();

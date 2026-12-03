@@ -13,6 +13,7 @@ import {
   FolderPlus,
   GitBranch,
   Image as ImageIcon,
+  Loader2,
   MessageSquare,
   Pencil,
   Pin,
@@ -896,6 +897,11 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
       }),
     [ui.nav, prefs.enabled, prefs.navHidden, prefs.navOrder],
   );
+  /** The compact rail already hosts the host entries, so the sidebar drops them there. */
+  const visibleCodeNav = useMemo(
+    () => (compactRailEnabled ? codeNav.filter((entry) => entry.source !== 'host') : codeNav),
+    [codeNav, compactRailEnabled],
+  );
 
   const {
     workspaces,
@@ -1229,22 +1235,9 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
     >
       {compactRailEnabled ? null : <SidebarChromeRow onClose={onClose} />}
 
-      <div className="px-3 pb-1.5 pt-2">
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={() => void handleNewAgent()}
-          loading={creatingSession || openingFolder}
-          leftIcon={<SquarePen className="size-4" />}
-          className="h-9 w-full justify-start rounded-xl px-3 text-[13px] font-medium"
-        >
-          {t('code:sidebar.newSession')}
-        </Button>
-      </div>
-
       <Slot name="code.sidebar.header" owner={{ layout: 'code' }} />
       <Slot name="sidebar.nav.before" owner={{ layout: 'code' }} />
-      {(compactRailEnabled ? codeNav.filter((entry) => entry.source !== 'host') : codeNav).map(
+      {visibleCodeNav.map(
         (entry) => {
           const Icon = pluginIcon(entry.icon);
           const current =
@@ -1273,7 +1266,11 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
       <div className="mt-2 flex min-h-0 flex-1 flex-col overflow-hidden">
         <section
           aria-labelledby="code-workspaces-heading"
-          className="flex min-h-0 flex-1 flex-col border-t border-border pr-2 pb-1 pt-3"
+          className={cn(
+            'flex min-h-0 flex-1 flex-col pr-2 pb-1 pt-3',
+            // Without nav/plugin entries above there is nothing to separate from.
+            visibleCodeNav.length > 0 && 'border-t border-border',
+          )}
         >
           <div className="flex items-center justify-between gap-1 pl-2">
             <h2
@@ -1283,6 +1280,21 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
               {t('code:sidebar.workspacesHeading')}
             </h2>
             <div className="flex items-center gap-0.5">
+              <SectionIconButton
+                label={t('code:sidebar.newSession')}
+                disabled={creatingSession || openingFolder}
+                onClick={() => void handleNewAgent()}
+              >
+                {creatingSession || openingFolder ? (
+                  <Loader2
+                    aria-hidden
+                    className="size-3.5 animate-spin motion-reduce:animate-none"
+                    strokeWidth={1.75}
+                  />
+                ) : (
+                  <SquarePen aria-hidden className="size-3.5" strokeWidth={1.75} />
+                )}
+              </SectionIconButton>
               <SectionIconButton
                 label={t('code:sidebar.searchWorkspaces')}
                 active={workspaceSearchOpen || normalizedQuery.length > 0}
