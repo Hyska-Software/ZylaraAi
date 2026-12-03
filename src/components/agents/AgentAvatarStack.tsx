@@ -1,4 +1,4 @@
-import { AgentAvatar } from './AgentAvatar';
+import { AgentAvatar, type AgentAvatarActivity } from './AgentAvatar';
 import type { AgentAvatar as AgentAvatarSpec } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -14,12 +14,14 @@ export interface AgentAvatarStackMember {
  *
  * `ringClassName` separates overlapping avatars from the surface behind them;
  * it is skipped for mascot silhouettes, whose transparent box corners would
- * otherwise draw a square outline instead of following the character.
+ * otherwise draw a square outline instead of following the character. Set
+ * `activity="running"` when the members are currently working.
  */
 export function AgentAvatarStack({
   members,
   size = 'xs',
   max = 2,
+  activity = 'idle',
   className,
   avatarClassName,
   ringClassName,
@@ -28,6 +30,7 @@ export function AgentAvatarStack({
   members: AgentAvatarStackMember[];
   size?: 'xs' | 'sm';
   max?: number;
+  activity?: AgentAvatarActivity;
   className?: string;
   avatarClassName?: string;
   ringClassName?: string;
@@ -51,6 +54,7 @@ export function AgentAvatarStack({
             key={member.id}
             avatar={member.avatar}
             size={size}
+            activity={activity}
             className={cn('relative', framed && ringClassName, avatarClassName)}
           />
         );

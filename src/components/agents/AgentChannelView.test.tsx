@@ -34,13 +34,17 @@ const channel: AgentChannel = {
   lastMessageAt: null,
 };
 
-function agent(id: string, name: string): Agent {
+function agent(
+  id: string,
+  name: string,
+  avatar: Agent['avatar'] = { kind: 'emoji', value: '🤖', shape: 'rounded' },
+): Agent {
   return {
     id,
     name,
     role: '',
     description: '',
-    avatar: { kind: 'emoji', value: '🤖', shape: 'rounded' },
+    avatar,
     department: 'Geral',
     pinned: false,
     sortOrder: 0,
@@ -345,5 +349,97 @@ describe('AgentChannelView — anexos', () => {
 
     expect(await screen.findByText('resposta publicada')).toBeTruthy();
     expect(mocks.listAgentChannelMessages.mock.calls.length).toBeGreaterThan(before);
+  });
+});
+
+describe('AgentChannelView — avatares de quem está trabalhando', () => {
+  function holdPost() {
+    let resolve!: (value: { messages: []; errors: [] }) => void;
+    mocks.postAgentChannelMessage.mockImplementation(
+      () =>
+        new Promise<{ messages: []; errors: [] }>((done) => {
+          resolve = done;
+        }),
+    );
+    return () => resolve({ messages: [], errors: [] });
+  }
+
+  function distinctAvatars() {
+    useAgentStore.setState({
+      agentsById: {
+        'agent-1': agent('agent-1', 'Ana', { kind: 'emoji', value: '👷', shape: 'rounded' }),
+        'agent-2': agent('agent-2', 'Bia'),
+      },
+    });
+  }
+
+  it('mostra o avatar do líder que responde ao post', async () => {
+    distinctAvatars();
+    mocks.listAgentChannels.mockResolvedValue([{ ...channel, leaderAgentId: 'agent-1' }]);
+    const finish = holdPost();
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+    const composer = await screen.findByLabelText('Mensagem para o canal Lançamento');
+    fireEvent.change(composer, { target: { value: 'oi equipe' } });
+    fireEvent.keyDown(composer, { key: 'Enter' });
+
+    const row = await screen.findByTestId('channel-replying-avatars');
+    await waitFor(() => expect(row.querySelectorAll('[data-activity="running"]')).toHaveLength(1));
+    expect(within(row).getByText('👷')).toBeTruthy();
+    expect(within(row).queryByText('🤖')).toBeNull();
+    expect(within(row).getByText('Ana está respondendo…')).toBeTruthy();
+    await act(async () => finish());
+  });
+
+  it('mostra apenas o avatar do agente mencionado quando não há líder', async () => {
+    distinctAvatars();
+    const finish = holdPost();
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+    const composer = await screen.findByLabelText('Mensagem para o canal Lançamento');
+    fireEvent.change(composer, { target: { value: 'pergunta @Bia ' } });
+    fireEvent.keyDown(composer, { key: 'Enter' });
+
+    const row = await screen.findByTestId('channel-replying-avatars');
+    await waitFor(() => expect(row.querySelectorAll('[data-activity="running"]')).toHaveLength(1));
+    expect(within(row).getByText('🤖')).toBeTruthy();
+    expect(within(row).queryByText('👷')).toBeNull();
+    expect(within(row).getByText('Os agentes do canal estão respondendo…')).toBeTruthy();
+    await act(async () => finish());
+  });
+
+  it('mostra o avatar do dono da tarefa delegada com estado de execução', async () => {
+    distinctAvatars();
+    mocks.listAgentTasks.mockResolvedValue([
+      {
+        id: 'task-1',
+        channelId: 'channel-1',
+        parentTaskId: null,
+        ownerAgentId: 'agent-2',
+        createdByAgentId: 'agent-1',
+        createdByUser: false,
+        title: 'Resumir notícias de hoje',
+        brief: 'Pesquise e resuma.',
+        acceptance: '',
+        status: 'running',
+        priority: 0,
+        maxTurns: 5,
+        maxTokens: 5000,
+        maxCost: 1,
+        deadlineAt: null,
+        conversationId: null,
+        originConversationId: null,
+        result: null,
+        resultArtifactIds: [],
+        leaseUntil: null,
+        handoffCount: 0,
+        version: 1,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+    ]);
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+    const task = await screen.findByRole('button', { name: /Resumir notícias de hoje/ });
+    const avatar = task.querySelector('[data-avatar-kind][data-activity="running"]');
+    expect(avatar).not.toBeNull();
+    expect(avatar?.textContent).toBe('🤖');
   });
 });

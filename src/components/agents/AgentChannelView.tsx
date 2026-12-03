@@ -27,6 +27,7 @@ import { toast } from 'sonner';
 
 import { AgentAvatar } from './AgentAvatar';
 import { AgentAvatarStack } from './AgentAvatarStack';
+import { channelReplyTargets } from './agentUtils';
 import { AgentTaskBoardDialog } from './AgentTaskBoardDialog';
 import { TASK_TERMINAL_STATUSES, taskStatusMeta } from './agentTaskStatus';
 import { Markdown } from '@/components/chat/Markdown';
@@ -142,6 +143,7 @@ export function AgentChannelView({
   const [tasks, setTasks] = useState<AgentTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [respondingIds, setRespondingIds] = useState<string[]>([]);
   const [draft, setDraft] = useState('');
   const [attachments, setAttachments] = useState<AttachmentInfo[]>([]);
   const [attaching, setAttaching] = useState(false);
@@ -410,6 +412,14 @@ export function AgentChannelView({
     const content = draft.trim();
     const pendingAttachments = attachments;
     if ((!content && pendingAttachments.length === 0) || sending) return;
+    // The draft is cleared on send: capture who the backend will wake while we
+    // still have the text and the resolved member list.
+    const configuredLeader = channel?.leaderAgentId ?? null;
+    const leaderId =
+      configuredLeader && members.some((member) => member.id === configuredLeader)
+        ? configuredLeader
+        : null;
+    setRespondingIds(leaderId ? [leaderId] : channelReplyTargets(content, members));
     setSending(true);
     setErrors([]);
     setMentionOpen(false);
@@ -454,6 +464,7 @@ export function AgentChannelView({
       void load(true);
       toast.error(t('channel.postError'), { description: String(error) });
     } finally {
+      setRespondingIds([]);
       setSending(false);
       requestAnimationFrame(() => {
         resizeTextarea();
@@ -481,6 +492,13 @@ export function AgentChannelView({
   const leader = channel.leaderAgentId
     ? (members.find((member) => member.id === channel.leaderAgentId) ?? null)
     : null;
+  const respondingMembers = respondingIds.map((id) => ({
+    id,
+    ...(names.get(id) ?? {
+      name: t('channel.unknownAgent'),
+      avatar: DEFAULT_AGENT_AVATAR,
+    }),
+  }));
   const canPost = draft.trim().length > 0 || attachments.length > 0;
 
   return (
@@ -669,10 +687,23 @@ export function AgentChannelView({
                 );
               })}
               {sending ? (
-                <div className="mt-7 flex items-start gap-3">
-                  <div className="size-7 shrink-0" aria-hidden />
+                <div
+                  className="mt-7 flex items-start gap-3"
+                  data-testid="channel-replying-avatars"
+                >
+                  {respondingMembers.length > 0 ? (
+                    <AgentAvatarStack
+                      members={respondingMembers}
+                      size="sm"
+                      max={3}
+                      activity="running"
+                      ringClassName="ring-background"
+                    />
+                  ) : (
+                    <div className="size-7 shrink-0" aria-hidden />
+                  )}
                   <div className="flex items-center gap-2 py-1 text-[13px] text-foreground-subtle">
-                    <Spinner size="xs" />
+                    {respondingMembers.length === 0 ? <Spinner size="xs" /> : null}
                     <span>
                       {leader
                         ? t('channel.leaderResponding', { name: leader.name })
@@ -718,7 +749,11 @@ export function AgentChannelView({
                       onClick={() => setTaskBoardOpen(true)}
                       className="flex w-full min-w-0 items-center gap-2 rounded-lg px-1.5 py-1 text-left transition-colors duration-150 hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
-                      {owner ? <AgentAvatar avatar={owner.avatar} size="xs" /> : null}
+                      <AgentAvatar
+                        avatar={owner?.avatar ?? DEFAULT_AGENT_AVATAR}
+                        size="xs"
+                        activity="running"
+                      />
                       <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">
                         {task.title}
                       </span>

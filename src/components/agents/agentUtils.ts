@@ -104,3 +104,58 @@ export function subagentTypeLabel(type: string): string {
       return type;
   }
 }
+
+export interface ChannelMentionMember {
+  id: string;
+  name: string;
+}
+
+/** Same word boundary rule as `is_boundary` in `channels.rs`. */
+function isMentionBoundary(char: string | undefined): boolean {
+  return char === undefined || !/[\p{L}\p{N}_-]/u.test(char);
+}
+
+/**
+ * Mirrors `channel_targets` in `src-tauri/src/commands/channels.rs`: without a
+ * leader the backend wakes mentioned members, broadcasts on `@everyone`, or
+ * falls back to every member. An unknown-only mention wakes nobody.
+ */
+export function channelReplyTargets(
+  content: string,
+  members: readonly ChannelMentionMember[],
+): string[] {
+  const chars = Array.from(content.toLowerCase());
+  const candidates = members
+    .flatMap((member) => [
+      { key: member.id.toLowerCase(), id: member.id },
+      { key: member.name.toLowerCase(), id: member.id },
+    ])
+    .sort((left, right) => Array.from(right.key).length - Array.from(left.key).length);
+  const targets: string[] = [];
+  let sawMention = false;
+  let foundKnown = false;
+
+  for (let index = 0; index < chars.length; index += 1) {
+    if (chars[index] !== '@' || (index > 0 && !isMentionBoundary(chars[index - 1]))) continue;
+    sawMention = true;
+    const rest = chars.slice(index + 1).join('');
+    if (
+      rest.startsWith('everyone') &&
+      isMentionBoundary(Array.from(rest)[Array.from('everyone').length])
+    ) {
+      return members.map((member) => member.id);
+    }
+    const matched = candidates.find((candidate) => {
+      if (!rest.startsWith(candidate.key)) return false;
+      return isMentionBoundary(Array.from(rest)[Array.from(candidate.key).length]);
+    });
+    if (matched) {
+      foundKnown = true;
+      if (!targets.includes(matched.id)) targets.push(matched.id);
+      index += Array.from(matched.key).length;
+    }
+  }
+
+  if (sawMention && !foundKnown) return [];
+  return foundKnown ? targets : members.map((member) => member.id);
+}
