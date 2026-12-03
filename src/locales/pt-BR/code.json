@@ -1010,7 +1010,6 @@
     },
     "messageAria": "Mensagem do commit",
     "messagePlaceholder": "Mensagem do commit…",
-    "suggest": "Sugerir",
     "suggestAria": "Sugerir mensagem",
     "suggestTooltip": "Sugerir mensagem com IA",
     "scope": {

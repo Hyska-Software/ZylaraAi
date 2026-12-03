@@ -293,87 +293,88 @@ export function CommitBar({
       </div>
 
       <div className="flex items-center gap-2 px-3 py-2">
-        <Tooltip
-          content={suggestDisabledReason ?? t('code:commit.suggestTooltip')}
-          side="top"
-        >
-          <Button
-            size="sm"
-            variant="subtle"
-            loading={suggesting}
-            disabled={Boolean(suggestDisabledReason)}
-            title={suggestDisabledReason ?? t('code:commit.suggestTooltip')}
-            aria-label={t('code:commit.suggestAria')}
-            leftIcon={<Sparkles aria-hidden className="size-3.5" strokeWidth={1.75} />}
-            onClick={() => void handleSuggest()}
+        <div className="ml-auto flex items-center gap-2">
+          <Tooltip
+            content={suggestDisabledReason ?? t('code:commit.suggestTooltip')}
+            side="top"
           >
-            {t('code:commit.suggest')}
-          </Button>
-        </Tooltip>
+            <IconButton
+              label={t('code:commit.suggestAria')}
+              size="sm"
+              variant="subtle"
+              loading={suggesting}
+              disabled={Boolean(suggestDisabledReason)}
+              title={suggestDisabledReason ?? t('code:commit.suggestTooltip')}
+              onClick={() => void handleSuggest()}
+            >
+              <Sparkles aria-hidden className="size-3.5" strokeWidth={1.75} />
+            </IconButton>
+          </Tooltip>
 
-        {/* Disabled buttons swallow pointer events: the wrapper carries the hint. */}
-        <span className="ml-auto inline-flex" title={disabledReason ?? undefined}>
-          <Button
-            size="sm"
-            variant="primary"
-            loading={committing}
-            disabled={!canCommit}
-            title={disabledReason ?? t('code:commit.button')}
-            leftIcon={<GitCommitHorizontal aria-hidden className="size-3.5" strokeWidth={1.75} />}
-            className="rounded-r-none"
-            onClick={() => void runCommit()}
-          >
-            {t('code:commit.button')}
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton
-                label={t('code:commit.menuAria')}
-                variant="primary"
-                size="sm"
-                disabled={!canCommit}
-                title={disabledReason ?? t('code:commit.menuAria')}
-                className="h-8 w-6 rounded-l-none px-0"
-              >
-                <ChevronDown aria-hidden className="size-3.5" strokeWidth={1.75} />
-              </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" side="top" className="min-w-52">
-              <DropdownMenuItem onSelect={() => void runCommit()}>
-                {t('code:commit.menu.commit')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={stageCount === 0}
-                onSelect={() => void runCommit({ target: 'staged' })}
-              >
-                {t('code:commit.menu.staged')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void runCommit({ target: 'all' })}>
-                {t('code:commit.menu.all')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={selectionCount === 0}
-                onSelect={() => void runCommit({ target: 'selection' })}
-              >
-                {t('code:commit.menu.selection')}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                disabled={!canAmend}
-                title={canAmend ? undefined : t('code:commit.reason.noHead')}
-                onSelect={() => void runCommit({ amend: true })}
-              >
-                {t('code:commit.menu.amend')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void runCommit({ push: true })}>
-                {t('code:commit.menu.push')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void runCommit({ sync: true })}>
-                {t('code:commit.menu.sync')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </span>
+          {/* Disabled buttons swallow pointer events: the wrapper carries the hint. */}
+          <span className="inline-flex" title={disabledReason ?? undefined}>
+            <Button
+              size="sm"
+              variant="primary"
+              loading={committing}
+              disabled={!canCommit}
+              title={disabledReason ?? t('code:commit.button')}
+              leftIcon={<GitCommitHorizontal aria-hidden className="size-3.5" strokeWidth={1.75} />}
+              className="rounded-r-none"
+              onClick={() => void runCommit()}
+            >
+              {t('code:commit.button')}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton
+                  label={t('code:commit.menuAria')}
+                  variant="primary"
+                  size="sm"
+                  disabled={!canCommit}
+                  title={disabledReason ?? t('code:commit.menuAria')}
+                  className="h-8 w-6 rounded-l-none px-0"
+                >
+                  <ChevronDown aria-hidden className="size-3.5" strokeWidth={1.75} />
+                </IconButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" side="top" className="min-w-52">
+                <DropdownMenuItem onSelect={() => void runCommit()}>
+                  {t('code:commit.menu.commit')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={stageCount === 0}
+                  onSelect={() => void runCommit({ target: 'staged' })}
+                >
+                  {t('code:commit.menu.staged')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void runCommit({ target: 'all' })}>
+                  {t('code:commit.menu.all')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={selectionCount === 0}
+                  onSelect={() => void runCommit({ target: 'selection' })}
+                >
+                  {t('code:commit.menu.selection')}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  disabled={!canAmend}
+                  title={canAmend ? undefined : t('code:commit.reason.noHead')}
+                  onSelect={() => void runCommit({ amend: true })}
+                >
+                  {t('code:commit.menu.amend')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void runCommit({ push: true })}>
+                  {t('code:commit.menu.push')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void runCommit({ sync: true })}>
+                  {t('code:commit.menu.sync')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </span>
+        </div>
       </div>
 
       {suggestError ? (

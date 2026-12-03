@@ -1010,7 +1010,6 @@
     },
     "messageAria": "Commit message",
     "messagePlaceholder": "Commit message…",
-    "suggest": "Suggest",
     "suggestAria": "Suggest message",
     "suggestTooltip": "Suggest message with AI",
     "scope": {
