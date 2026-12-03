@@ -14,6 +14,7 @@ import {
   GenUIScatter,
   GenUIWaterfall,
 } from './components/GenUICharts';
+import { GenUIMindmap, GenUIMindmapExplorer } from './components/GenUIMindmap';
 import { GenUIChecklist, GenUISection, GenUISource, GenUIText } from './components/GenUIStructure';
 import {
   GenUIBadge,
@@ -139,6 +140,10 @@ function GenUINode({ node, depth }: RenderNodeProps) {
       return <GenUIRadar props={props} />;
     case 'candlestick':
       return <GenUICandlestick props={props} />;
+    case 'mindmap':
+      return <GenUIMindmap props={props} />;
+    case 'mindmapExplorer':
+      return <GenUIMindmapExplorer props={props} />;
     case 'stat':
       return <GenUIStat props={props} />;
     case 'progress':

@@ -10,6 +10,7 @@
  */
 import { GENUI_CONTRACT, GENUI_RULE_MAP } from './contract';
 import { capDiagnostics } from './diagnostics';
+import { buildMindmap, readMindmapNodes } from './mindmap';
 import { asStringArray, propArray, propNumber, propObjectArray, propString } from './props';
 import type { GenUIComponent, GenUIDiagnostic, GenUISpec, GenUIValue } from './types';
 
@@ -211,6 +212,13 @@ export function lintGenUI(spec: GenUISpec): GenUIDiagnostic[] {
         const kind = propString(props, 'kind').trim();
         const detected = mermaidKind(propString(props, 'source'));
         if (kind && detected && detected !== kind) push('ui.diagram-kind', path);
+        break;
+      }
+      case 'mindmap':
+      case 'mindmapExplorer': {
+        const tree = buildMindmap(readMindmapNodes(props), propString(props, 'root') || undefined);
+        if (tree.roots.length !== 1) push('ui.mindmap-roots', path);
+        if (tree.maxDepth > (ruleParams('ui.mindmap-depth').max ?? 5)) push('ui.mindmap-depth', path);
         break;
       }
       case 'table': {

@@ -93,6 +93,23 @@
   "candlestick": {
     "aria": "Candlestick chart"
   },
+  "mindmap": {
+    "aria": "Mind map",
+    "empty": "Mind map without topics.",
+    "toggleExpand": "Expand {{label}}",
+    "toggleCollapse": "Collapse {{label}}",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "views": "Mind map views",
+    "viewMap": "Map",
+    "viewOutline": "Outline",
+    "select": "Show {{label}}",
+    "selected": "Selected topic",
+    "noDescription": "No details for this topic."
+  },
+  "mindmapExplorer": {
+    "aria": "Interactive mind map"
+  },
   "source": {
     "openAria": "Open {{label}} in a new tab"
   },

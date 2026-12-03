@@ -93,6 +93,23 @@
   "candlestick": {
     "aria": "Gráfico de candles"
   },
+  "mindmap": {
+    "aria": "Mapa mental",
+    "empty": "Mapa mental sem tópicos.",
+    "toggleExpand": "Expandir {{label}}",
+    "toggleCollapse": "Recolher {{label}}",
+    "expandAll": "Expandir tudo",
+    "collapseAll": "Recolher tudo",
+    "views": "Visões do mapa mental",
+    "viewMap": "Mapa",
+    "viewOutline": "Contorno",
+    "select": "Mostrar {{label}}",
+    "selected": "Tópico selecionado",
+    "noDescription": "Sem detalhes para este tópico."
+  },
+  "mindmapExplorer": {
+    "aria": "Mapa mental interativo"
+  },
   "source": {
     "openAria": "Abrir {{label}} em nova aba"
   },

@@ -23,7 +23,7 @@ use crate::tools::skills::Skill;
 /// Part of the persisted `prompt_snapshots` identity (`snapshot_key`, F2a):
 /// bump it whenever the prompt text/sections change so a session never reuses a
 /// snapshot built by an older prompt.
-pub const PROMPT_VERSION: u32 = 8;
+pub const PROMPT_VERSION: u32 = 9;
 
 /// Session date (`YYYY-MM-DD`) frozen from the conversation creation time.
 ///
@@ -562,8 +562,9 @@ fn generative_ui_section_with(
         "- Pick the visualization that matches the data: `chart` for series (`bar`, `line`, `area`, \
          `pie`), `gauge` for one metric against a target, `funnel` for stage conversion, `waterfall` \
          for cumulative deltas, `heatmap` for a matrix, `scatter` for correlation, `radar` for a \
-         profile across axes, `candlestick` for OHLC prices, and `diagram` (Mermaid `source` plus \
-         the matching `kind`) for any other diagram.\n",
+         profile across axes, `candlestick` for OHLC prices, `mindmap` for a hierarchy (or \
+         `mindmapExplorer` for a collapsible map with outline and details), and `diagram` (Mermaid \
+         `source` plus the matching `kind`) for any other diagram.\n",
     );
     section.push_str(&format!(
         "- Contract catalog: {} components in {} categories — {}. Use only components and props \

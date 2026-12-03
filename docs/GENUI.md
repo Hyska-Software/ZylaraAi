@@ -97,6 +97,7 @@ não duplique o mesmo conteúdo nos dois formatos.
 | Correlação entre duas variáveis | `scatter` |
 | Perfil em várias dimensões (competências, atributos) | `radar` |
 | Série financeira OHLC (abertura, máxima, mínima, fechamento) | `candlestick` |
+| Hierarquia de ideias (mapa mental) | `mindmap` (radial ou árvore) ou `mindmapExplorer` (recolhível, com contorno e detalhes) |
 | Dados tabulares curtos | `table` (até 8 colunas) |
 | Cronograma/etapas | `timeline` ou `steps` |
 | Especificações curtas | `keyvalue` |
@@ -184,6 +185,7 @@ descartadas com aviso — use exatamente estes nomes.
 | `scatter` | `points` (2–40 `{x, y, label?}`), `xLabel?`, `yLabel?`, `title?`, `caption?` | Correlação entre duas variáveis; rótulos por ponto até 12 pontos. |
 | `radar` | `axes` (3–8 `{label, value}`), `max?`, `title?`, `caption?` | Perfil em várias dimensões com anéis de referência. |
 | `candlestick` | `items` (2–30 `{label, open, high, low, close}`), `suffix?`, `title?`, `caption?` | Série financeira OHLC; alta/baixa com cor e tabela acessível. |
+| `mindmap` | `nodes` (3–60 `{id, label, parent?, description?}`), `root?`, `layout?` (`radial\|tree`), `title?`, `caption?` | Uma raiz; `parent` liga os nós (duplicado/pai desconhecido/ciclo são normalizados). |
 | `stat` | `label` (≤ 32), `value` (≤ 20), `trend?` (`up\|down\|flat`), `hint?` (≤ 100) | Números tabulares; `hint` para a variação. |
 | `progress` | `value` (0–`max`), `max?` (padrão 100), `label?`, `suffix?` | Fração concluída. |
 | `timeline` | `items` (2–20 `{title, time?, description?, status?}`) | Status `done\|active\|pending\|error`; máx. 12 itens. |
@@ -236,6 +238,7 @@ descartadas com aviso — use exatamente estes nomes.
 | `quiz` | `questions` (1–8 `{prompt, options: 2–4 textos, answer, explanation?, hint?}`), `title?`, `submitLabel?`, `submitPrefix?`, visuais | Revelação local da resposta e da explicação; `submitLabel` opcional preenche o composer com a pontuação. |
 | `flashcards` | `cards` (1–12 `{front, back}`), `title?`, visuais por cartão | Virada e navegação locais; sem envio automático. |
 | `carousel` | `items` (2–8 `{title, description?, href?, image?, alt?, svg?}`), `title?`, `loop?`, `image?`, `alt?`, `svg?` | Paginação local com botões e pontos; sem reprodução automática. Cada item aceita no máximo um link externo. |
+| `mindmapExplorer` | `nodes` (3–60 `{id, label, parent?, description?}`), `root?`, `layout?` (`radial\|tree`), `defaultDepth?` (1–4), `title?`, `caption?` | Mapa recolhível com visões Mapa/Contorno, expandir/recolher tudo e painel do tópico; tudo local, nunca envia turno. |
 
 Semântica:
 
@@ -292,6 +295,8 @@ renderização, mas o agente deve corrigi-las antes de emitir (a ferramenta
 | `ui.chart-points-min` | Mínimo de 2 pontos; valor único → `stat`. |
 | `ui.chart-pie-slices` | Pizza: no máximo 7 fatias (agrupe o resto em “Outros”). |
 | `ui.diagram-kind` | O `kind` do `diagram` deve casar com o tipo do Mermaid no `source` (ou ser omitido). |
+| `ui.mindmap-roots` | Todo mapa mental precisa de uma única raiz (defina `root` ou ligue todos os nós com `parent`). |
+| `ui.mindmap-depth` | No máximo 5 níveis; divida mapas maiores. |
 | `ui.table-columns` | No máximo 8 colunas visíveis. |
 | `ui.table-arity` | Toda linha com o mesmo número de células das colunas. |
 | `ui.stat-long` | `label` ≤ 32, `value` ≤ 20, `hint` ≤ 100. |
@@ -337,6 +342,10 @@ renderização, mas o agente deve corrigi-las antes de emitir (a ferramenta
   visualizações (`chart`, `gauge`, `funnel`, `waterfall`, `heatmap`, `scatter`,
   `radar`, `candlestick`) repete os dados em uma tabela `sr-only`; imagens sem
   `alt` são recusadas pelo validador.
+- `mindmap` expõe a árvore em uma lista `sr-only`; `mindmapExplorer` usa
+  `role="tree"`/`treeitem` com `aria-expanded`, `aria-selected`, botões com
+  rótulo acessível e painel de detalhes em `aria-live` — as interações
+  (recolher, expandir, trocar de visão, selecionar tópico) são locais.
 - `source` e itens de `list` com `href` são botões com `aria-label`
   (“Abrir <site> em nova aba”) e nunca navegam dentro do webview.
 - Componentes didáticos usam papéis explícitos: `quiz` = `radiogroup` com
@@ -368,6 +377,8 @@ renderização, mas o agente deve corrigi-las antes de emitir (a ferramenta
 | `radar.axes` | 3–8 | `max` opcional (padrão: maior valor arredondado) |
 | `candlestick.items` | 2–30 | `open`/`high`/`low`/`close` em todo item |
 | `diagram.kind` | enum do contrato | precisa casar com o `source` (`ui.diagram-kind`) |
+| `mindmap.nodes` | 3–60 | uma raiz; ≤ 5 níveis (`ui.mindmap-depth`) |
+| `mindmapExplorer.defaultDepth` | 1–4 | ramos abertos ao montar |
 | `actions.items` | 1–4 | uma `primary`, rótulo ≤ 40 |
 | `choices.options` | 2–12 | `submitLabel` obrigatório (`ui.choices-submit`) |
 | `checklist.items` | 1–20 | status padronizados |
@@ -922,7 +933,48 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-### 12.12 Ruim (não emitir)
+### 12.12 Bom — mapa mental e explorador interativo
+
+```ui
+{
+  "components": [
+    {
+      "type": "card",
+      "props": { "title": "Plano de descoberta", "subtitle": "Mapa mental e exploração por tópico" },
+      "children": [
+        {
+          "type": "mindmap",
+          "props": {
+            "title": "Descoberta do produto",
+            "layout": "tree",
+            "nodes": [
+              { "id": "raiz", "label": "Descoberta" },
+              { "id": "mkt", "label": "Marketing", "parent": "raiz" },
+              { "id": "prod", "label": "Produto", "parent": "raiz", "description": "Escopo do MVP" },
+              { "id": "site", "label": "Site", "parent": "mkt" }
+            ]
+          }
+        },
+        {
+          "type": "mindmapExplorer",
+          "props": {
+            "title": "Explorar descoberta",
+            "defaultDepth": 2,
+            "nodes": [
+              { "id": "r", "label": "Descoberta", "description": "Objetivo do trimestre" },
+              { "id": "a", "label": "Marketing", "parent": "r", "description": "Campanhas" },
+              { "id": "b", "label": "Produto", "parent": "r" },
+              { "id": "c", "label": "Site", "parent": "a" }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+### 12.13 Ruim (não emitir)
 
 ```json
 {

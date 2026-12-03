@@ -4830,6 +4830,192 @@
           }
         ]
       }
+    },
+    {
+      "name": "mapa mental em árvore",
+      "source": "{\"components\":[{\"type\":\"mindmap\",\"props\":{\"title\":\"Lançamento\",\"layout\":\"tree\",\"nodes\":[{\"id\":\"raiz\",\"label\":\"Lançamento\"},{\"id\":\"mkt\",\"label\":\"Marketing\",\"parent\":\"raiz\",\"description\":\"Campanhas\"},{\"id\":\"prod\",\"label\":\"Produto\",\"parent\":\"raiz\"},{\"id\":\"site\",\"label\":\"Site\",\"parent\":\"mkt\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "mindmap",
+            "props": {
+              "title": "Lançamento",
+              "nodes": [
+                {
+                  "id": "raiz",
+                  "label": "Lançamento"
+                },
+                {
+                  "id": "mkt",
+                  "label": "Marketing",
+                  "parent": "raiz",
+                  "description": "Campanhas"
+                },
+                {
+                  "id": "prod",
+                  "label": "Produto",
+                  "parent": "raiz"
+                },
+                {
+                  "id": "site",
+                  "label": "Site",
+                  "parent": "mkt"
+                }
+              ],
+              "layout": "tree"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "mapa mental interativo",
+      "source": "{\"components\":[{\"type\":\"mindmapExplorer\",\"props\":{\"title\":\"Estudo de caso\",\"defaultDepth\":1,\"nodes\":[{\"id\":\"r\",\"label\":\"Sistema\"},{\"id\":\"a\",\"label\":\"Entrada\",\"parent\":\"r\",\"description\":\"Fontes de dados\"},{\"id\":\"b\",\"label\":\"Saída\",\"parent\":\"r\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "mindmapExplorer",
+            "props": {
+              "title": "Estudo de caso",
+              "nodes": [
+                {
+                  "id": "r",
+                  "label": "Sistema"
+                },
+                {
+                  "id": "a",
+                  "label": "Entrada",
+                  "parent": "r",
+                  "description": "Fontes de dados"
+                },
+                {
+                  "id": "b",
+                  "label": "Saída",
+                  "parent": "r"
+                }
+              ],
+              "defaultDepth": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "mapa mental com root explícito",
+      "source": "{\"components\":[{\"type\":\"mindmap\",\"props\":{\"title\":\"Mapa\",\"root\":\"r\",\"nodes\":[{\"id\":\"a\",\"label\":\"A\",\"parent\":\"r\"},{\"id\":\"r\",\"label\":\"R\",\"parent\":\"x\"},{\"id\":\"b\",\"label\":\"B\",\"parent\":\"a\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "mindmap",
+            "props": {
+              "title": "Mapa",
+              "nodes": [
+                {
+                  "id": "a",
+                  "label": "A",
+                  "parent": "r"
+                },
+                {
+                  "id": "r",
+                  "label": "R",
+                  "parent": "x"
+                },
+                {
+                  "id": "b",
+                  "label": "B",
+                  "parent": "a"
+                }
+              ],
+              "root": "r"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "mapa mental com duas raízes",
+      "source": "{\"components\":[{\"type\":\"mindmap\",\"props\":{\"title\":\"Mapa\",\"nodes\":[{\"id\":\"a\",\"label\":\"A\"},{\"id\":\"b\",\"label\":\"B\"},{\"id\":\"c\",\"label\":\"C\",\"parent\":\"a\"}]}}]}",
+      "warnings": [
+        "ui.mindmap-roots"
+      ],
+      "normalized": {
+        "components": [
+          {
+            "type": "mindmap",
+            "props": {
+              "title": "Mapa",
+              "nodes": [
+                {
+                  "id": "a",
+                  "label": "A"
+                },
+                {
+                  "id": "b",
+                  "label": "B"
+                },
+                {
+                  "id": "c",
+                  "label": "C",
+                  "parent": "a"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "mapa mental profundo demais",
+      "source": "{\"components\":[{\"type\":\"mindmap\",\"props\":{\"title\":\"Profundo\",\"nodes\":[{\"id\":\"n0\",\"label\":\"N0\"},{\"id\":\"n1\",\"label\":\"N1\",\"parent\":\"n0\"},{\"id\":\"n2\",\"label\":\"N2\",\"parent\":\"n1\"},{\"id\":\"n3\",\"label\":\"N3\",\"parent\":\"n2\"},{\"id\":\"n4\",\"label\":\"N4\",\"parent\":\"n3\"},{\"id\":\"n5\",\"label\":\"N5\",\"parent\":\"n4\"},{\"id\":\"n6\",\"label\":\"N6\",\"parent\":\"n5\"}]}}]}",
+      "warnings": [
+        "ui.mindmap-depth"
+      ],
+      "normalized": {
+        "components": [
+          {
+            "type": "mindmap",
+            "props": {
+              "title": "Profundo",
+              "nodes": [
+                {
+                  "id": "n0",
+                  "label": "N0"
+                },
+                {
+                  "id": "n1",
+                  "label": "N1",
+                  "parent": "n0"
+                },
+                {
+                  "id": "n2",
+                  "label": "N2",
+                  "parent": "n1"
+                },
+                {
+                  "id": "n3",
+                  "label": "N3",
+                  "parent": "n2"
+                },
+                {
+                  "id": "n4",
+                  "label": "N4",
+                  "parent": "n3"
+                },
+                {
+                  "id": "n5",
+                  "label": "N5",
+                  "parent": "n4"
+                },
+                {
+                  "id": "n6",
+                  "label": "N6",
+                  "parent": "n5"
+                }
+              ]
+            }
+          }
+        ]
+      }
     }
   ]
 }

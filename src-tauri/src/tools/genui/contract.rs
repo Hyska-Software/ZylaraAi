@@ -331,7 +331,7 @@ mod tests {
             "promptIntro e description têm papéis diferentes"
         );
         assert!(!contract.components.is_empty());
-        assert_eq!(contract.rules.len(), 31, "o contrato declara 31 regras de design");
+        assert_eq!(contract.rules.len(), 33, "o contrato declara 33 regras de design");
         assert!(contract.limits.depth > 0);
         assert!(contract.limits.nodes > contract.limits.depth);
         assert!(contract.limits.diagnostics_per_code > 0);
@@ -515,5 +515,21 @@ mod tests {
                 "`diagram.kind` sem `{expected}`"
             );
         }
+        // Mapas mentais: estático (data) e explorador interativo (interaction).
+        for (type_name, category) in [("mindmap", "data"), ("mindmapExplorer", "interaction")] {
+            let component = contract
+                .component(type_name)
+                .unwrap_or_else(|| panic!("componente `{type_name}` ausente"));
+            assert_eq!(component.category, category);
+            assert!(!component.is_container());
+            assert!(component.props.contains_key("nodes"));
+            assert!(component.props.contains_key("title"));
+        }
+        assert_eq!(
+            contract
+                .prop_default("mindmapExplorer", "defaultDepth")
+                .and_then(Value::as_u64),
+            Some(2)
+        );
     }
 }

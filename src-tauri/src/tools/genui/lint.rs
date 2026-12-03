@@ -245,6 +245,88 @@ fn mermaid_kind(source: &str) -> Option<&'static str> {
 /* Traversal                                                           */
 /* ------------------------------------------------------------------ */
 
+/// Resolved mind map shape (mirror of `buildMindmap` in
+/// `src/lib/genui/mindmap.ts`): returns `(roots, max_depth)`. Duplicate ids are
+/// ignored after the first occurrence, unknown/self parents become roots and a
+/// link that would close a cycle is rejected.
+fn mindmap_stats(props: Option<&Map<String, Value>>, root: &str) -> (usize, usize) {
+    let mut ids: Vec<String> = Vec::new();
+    let mut raw_parents: Vec<String> = Vec::new();
+    for node in prop_array(props, "nodes") {
+        let Some(map) = node.as_object() else {
+            continue;
+        };
+        let id = prop_string(Some(map), "id", "");
+        let id = id.trim().to_string();
+        if id.is_empty() || ids.iter().any(|existing| existing == &id) {
+            continue;
+        }
+        ids.push(id);
+        raw_parents.push(prop_string(Some(map), "parent", "").trim().to_string());
+    }
+
+    let mut parent_of: Vec<Option<usize>> = Vec::with_capacity(ids.len());
+    for (position, parent_raw) in raw_parents.iter().enumerate() {
+        let mut parent = if parent_raw.is_empty() {
+            None
+        } else {
+            ids.iter().position(|id| id == parent_raw)
+        };
+        if parent == Some(position) {
+            parent = None;
+        }
+        if let Some(mut cursor) = parent {
+            let mut guard = 0usize;
+            let mut cycle = false;
+            while cursor < ids.len() && guard <= ids.len() {
+                if cursor == position {
+                    cycle = true;
+                    break;
+                }
+                match parent_of.get(cursor).copied().flatten() {
+                    Some(next) => {
+                        cursor = next;
+                        guard += 1;
+                    }
+                    None => break,
+                }
+            }
+            if cycle {
+                parent = None;
+            }
+        }
+        parent_of.push(parent);
+    }
+
+    let root = root.trim();
+    let explicit_root = if root.is_empty() {
+        None
+    } else {
+        ids.iter().position(|id| id == root)
+    };
+    if let Some(index) = explicit_root {
+        parent_of[index] = None;
+    }
+
+    let roots = parent_of.iter().filter(|parent| parent.is_none()).count();
+    let mut max_depth = 0usize;
+    for start in 0..ids.len() {
+        let mut depth = 0usize;
+        let mut cursor = parent_of[start];
+        let mut guard = 0usize;
+        while let Some(next) = cursor {
+            depth += 1;
+            guard += 1;
+            if guard > ids.len() {
+                break;
+            }
+            cursor = parent_of[next];
+        }
+        max_depth = max_depth.max(depth);
+    }
+    (roots, max_depth)
+}
+
 fn visit_components(
     state: &mut LintState<'_>,
     components: &[Value],
@@ -343,6 +425,15 @@ fn visit_node(
                         push_rule(state, "ui.diagram-kind", path);
                     }
                 }
+            }
+        }
+        "mindmap" | "mindmapExplorer" => {
+            let (roots, max_depth) = mindmap_stats(props, &prop_string(props, "root", ""));
+            if roots != 1 {
+                push_rule(state, "ui.mindmap-roots", path);
+            }
+            if max_depth as u64 > rule_param(state.contract, "ui.mindmap-depth", "max", 5) {
+                push_rule(state, "ui.mindmap-depth", path);
             }
         }
         "table" => {
@@ -606,7 +697,7 @@ mod tests {
 
     #[test]
     fn each_rule_fires_for_its_canonical_case() {
-        let cases: [(&str, &str); 21] = [
+        let cases: [(&str, &str); 23] = [
             ("ui.root-count", r#"{"components":[{"type":"badge","props":{"label":"a"}},{"type":"badge","props":{"label":"b"}},{"type":"badge","props":{"label":"c"}},{"type":"badge","props":{"label":"d"}},{"type":"badge","props":{"label":"e"}}]}"#),
             ("ui.card-title", r#"{"components":[{"type":"card","children":[{"type":"badge","props":{"label":"x"}}]}]}"#),
             ("ui.card-nested", r#"{"components":[{"type":"card","props":{"title":"a"},"children":[{"type":"card","props":{"title":"b"},"children":[{"type":"badge","props":{"label":"x"}}]}]}]}"#),
@@ -619,6 +710,8 @@ mod tests {
             ("ui.chart-points-min", r#"{"components":[{"type":"chart","props":{"type":"bar","title":"t","data":[{"label":"A","value":1}]}}]}"#),
             ("ui.chart-pie-slices", r#"{"components":[{"type":"chart","props":{"type":"pie","title":"t","data":[{"label":"a","value":1},{"label":"b","value":2},{"label":"c","value":3},{"label":"d","value":4},{"label":"e","value":5},{"label":"f","value":6},{"label":"g","value":7},{"label":"h","value":8}]}}]}"#),
             ("ui.diagram-kind", r#"{"components":[{"type":"diagram","props":{"kind":"flowchart","source":"sequenceDiagram\nA->>B: ok"}}]}"#),
+            ("ui.mindmap-roots", r#"{"components":[{"type":"mindmap","props":{"title":"Mapa","nodes":[{"id":"a","label":"A"},{"id":"b","label":"B"},{"id":"c","label":"C","parent":"a"}]}}]}"#),
+            ("ui.mindmap-depth", r#"{"components":[{"type":"mindmap","props":{"title":"Profundo","nodes":[{"id":"n0","label":"N0"},{"id":"n1","label":"N1","parent":"n0"},{"id":"n2","label":"N2","parent":"n1"},{"id":"n3","label":"N3","parent":"n2"},{"id":"n4","label":"N4","parent":"n3"},{"id":"n5","label":"N5","parent":"n4"},{"id":"n6","label":"N6","parent":"n5"}]}}]}"#),
             ("ui.table-columns", r#"{"components":[{"type":"table","props":{"columns":["1","2","3","4","5","6","7","8","9"],"rows":[["x"]]}}]}"#),
             ("ui.table-arity", r#"{"components":[{"type":"table","props":{"columns":["A","B"],"rows":[["1","2","3"]]}}]}"#),
             ("ui.stat-long", r#"{"components":[{"type":"stat","props":{"label":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","value":"1"}}]}"#),
@@ -890,5 +983,20 @@ mod tests {
 
         let titled = r#"{"components":[{"type":"gauge","props":{"title":"CPU","value":42}}]}"#;
         assert!(!warning_ids(titled).iter().any(|id| id == "ui.chart-title"));
+    }
+
+    #[test]
+    fn mindmap_rules_respect_explicit_root_and_cycles() {
+        // `root` explícito ignora o `parent` declarado no próprio nó raiz.
+        let explicit = r#"{"components":[{"type":"mindmap","props":{"title":"t","root":"r","nodes":[{"id":"r","label":"R","parent":"x"},{"id":"a","label":"A","parent":"r"},{"id":"b","label":"B","parent":"a"}]}}]}"#;
+        assert!(!warning_ids(explicit).iter().any(|id| id == "ui.mindmap-roots"));
+
+        // Ciclo A→B→A é quebrado: B vira raiz, A e C ficam sob ela.
+        let cycle = r#"{"components":[{"type":"mindmapExplorer","props":{"title":"t","defaultDepth":1,"nodes":[{"id":"a","label":"A","parent":"b"},{"id":"b","label":"B","parent":"a"},{"id":"c","label":"C","parent":"a"}]}}]}"#;
+        assert!(!warning_ids(cycle).iter().any(|id| id == "ui.mindmap-roots"));
+
+        // Pai desconhecido vira uma raiz adicional.
+        let unknown = r#"{"components":[{"type":"mindmap","props":{"title":"t","nodes":[{"id":"a","label":"A"},{"id":"b","label":"B","parent":"z"},{"id":"c","label":"C","parent":"a"}]}}]}"#;
+        assert!(warning_ids(unknown).iter().any(|id| id == "ui.mindmap-roots"));
     }
 }

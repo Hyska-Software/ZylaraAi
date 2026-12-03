@@ -147,6 +147,52 @@ describe('renderização das primitivas', () => {
 });
 
 /* ------------------------------------------------------------------ */
+/* mindmap explorer                                                    */
+/* ------------------------------------------------------------------ */
+
+describe('mapa mental interativo', () => {
+  const nodes = [
+    { id: 'r', label: 'Sistema', description: 'Visão geral' },
+    { id: 'a', label: 'Entrada', parent: 'r', description: 'Fontes de dados' },
+    { id: 'b', label: 'Saída', parent: 'r' },
+    { id: 'c', label: 'Detalhe', parent: 'a' },
+  ];
+
+  it('recolhe, expande e seleciona tópicos sem enviar mensagem', () => {
+    const suggestions: string[] = [];
+    const listener = (event: Event) => suggestions.push((event as CustomEvent<string>).detail);
+    window.addEventListener('zylara:suggest', listener);
+    try {
+      renderBlock([
+        {
+          type: 'mindmapExplorer',
+          props: { title: 'Explorador', defaultDepth: 1, nodes },
+        },
+      ]);
+
+      // O contorno expõe a árvore navegável; `defaultDepth: 1` recolhe o ramo
+      // "Entrada", então o neto "Detalhe" começa oculto.
+      fireEvent.click(screen.getByRole('button', { name: 'Contorno' }));
+      expect(screen.getByRole('tree', { name: 'Explorador' })).toBeTruthy();
+      expect(screen.getByText('Entrada')).toBeTruthy();
+      expect(screen.queryByText('Detalhe')).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Expandir tudo' }));
+      expect(screen.getByText('Detalhe')).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Recolher tudo' }));
+      expect(screen.queryByText('Detalhe')).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Mostrar Entrada' }));
+      expect(screen.getByText('Fontes de dados')).toBeTruthy();
+      expect(suggestions).toEqual([]);
+    } finally {
+      window.removeEventListener('zylara:suggest', listener);
+    }
+  });
+});
+
+/* ------------------------------------------------------------------ */
 /* actions                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -1078,6 +1124,43 @@ const TYPE_FIXTURES: Record<string, TypeFixture> = {
       },
     },
     assert: () => expect(screen.getByRole('img', { name: 'Candles de teste' })).toBeTruthy(),
+  },
+  mindmap: {
+    component: {
+      type: 'mindmap',
+      props: {
+        title: 'Mapa de teste',
+        layout: 'tree',
+        nodes: [
+          { id: 'r', label: 'Raiz' },
+          { id: 'a', label: 'Ramo A', parent: 'r' },
+          { id: 'b', label: 'Ramo B', parent: 'a' },
+        ],
+      },
+    },
+    assert: () => {
+      expect(screen.getByRole('img', { name: 'Mapa de teste' })).toBeTruthy();
+      expect(screen.getAllByText('Ramo A').length).toBeGreaterThan(0);
+    },
+  },
+  mindmapExplorer: {
+    component: {
+      type: 'mindmapExplorer',
+      props: {
+        title: 'Explorador de teste',
+        defaultDepth: 1,
+        nodes: [
+          { id: 'r', label: 'Sistema' },
+          { id: 'a', label: 'Entrada', parent: 'r' },
+          { id: 'b', label: 'Saída', parent: 'r' },
+        ],
+      },
+    },
+    assert: () => {
+      expect(screen.getByRole('button', { name: 'Expandir tudo' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Recolher tudo' })).toBeTruthy();
+      expect(screen.getByRole('group', { name: 'Visões do mapa mental' })).toBeTruthy();
+    },
   },
   stat: {
     component: { type: 'stat', props: { label: 'Métrica de teste', value: '42' } },

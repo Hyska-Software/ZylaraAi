@@ -31,6 +31,7 @@ GenUI component, or when a plugin renders a `presentation` of kind `genui`.
 | `scatter` | leaf | data | Scatter plot for correlation between two variables. | `title`: text ≤120; `points`: array; `xLabel`: text ≤60; `yLabel`: text ≤60; `caption`: text ≤200 |
 | `radar` | leaf | data | Radar chart for a profile across 3 to 8 axes. | `title`: text ≤120; `axes`: array; `max`: number; `caption`: text ≤200 |
 | `candlestick` | leaf | data | Candlestick chart for open, high, low and close series. | `title`: text ≤120; `items`: array; `suffix`: text ≤24; `caption`: text ≤200 |
+| `mindmap` | leaf | data | Radial or tree mind map built from parent links. | `title`: text ≤120; `nodes`: array; `root`: text ≤60; `layout`: enum (radial/tree); `caption`: text ≤200 |
 | `stat` | leaf | data | Single metric with label, value and trend. | `label`: text ≤60; `value`: text ≤32; `trend`: enum (up/down/flat); `hint`: text ≤200 |
 | `progress` | leaf | data | Progress bar for a completed fraction. | `value`: number; `max`: number; `label`: text ≤100; `suffix`: text ≤24 |
 | `timeline` | leaf | data | Timeline of events with status. | `items`: array |
@@ -65,6 +66,7 @@ GenUI component, or when a plugin renders a `presentation` of kind `genui`.
 | `activityFeed` | leaf | data | Activity feed with actors and status. | `title`: text ≤80; `items`: array |
 | `quiz` | leaf | interaction | Multiple-choice quiz with local answer reveal and explanation. | `title`: text ≤80; `questions`: array; `submitLabel`: text ≤40; `submitPrefix`: text ≤200; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
 | `flashcards` | leaf | interaction | Flip cards with local reveal and prev/next navigation. | `title`: text ≤80; `cards`: array; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
+| `mindmapExplorer` | leaf | interaction | Collapsible mind map with map/outline views and a details panel. | `title`: text ≤120; `nodes`: array; `root`: text ≤60; `layout`: enum (radial/tree); `defaultDepth`: number; `caption`: text ≤200 |
 | `carousel` | leaf | content | Horizontally paged cards with images, captions and optional links. | `title`: text ≤80; `loop`: boolean; `items`: array; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
 | `walkthrough` | container | layout | Step-by-step lesson with locally navigated child panels. | `title`: text ≤80; `stepLabel`: text ≤40; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
 | `lesson` | leaf | content | Structured lesson with objective, prerequisites, sections and outcomes. | `title`: text ≤120; `objective`: text ≤300; `prerequisites`: array; `sections`: array; `outcomes`: array; `href`: url; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
@@ -93,6 +95,8 @@ GenUI component, or when a plugin renders a `presentation` of kind `genui`.
 | warning | Gráfico com menos de 2 pontos. | `chart` needs 2+ points; a single value goes in `stat`. |
 | warning | Gráfico de pizza com fatias demais fica ilegível. | Pie: at most 7 slices. |
 | warning | O `kind` do diagrama não corresponde ao tipo do código Mermaid. | `diagram.kind` must match the Mermaid diagram type (or omit `kind`). |
+| warning | Mapa mental sem uma única raiz. | Mind maps need a single root (connect every node with `parent`). |
+| warning | Mapa mental profundo demais. | Mind maps: at most 5 levels deep. |
 | warning | Tabela com muitas colunas. | Table: at most 8 columns. |
 | warning | Há linha com número de células diferente das colunas. | Each table row must have the same number of cells as the columns. |
 | warning | Métrica com texto longo demais. | `stat`: label ≤ 32, value ≤ 20, hint ≤ 100. |

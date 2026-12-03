@@ -735,6 +735,68 @@
       }
     },
     {
+      "type": "mindmap",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Radial or tree mind map built from parent links.",
+      "doc": "`nodes` (3–60 `{id, label, parent?, description?}`), `root?` (node id), `layout?` (`radial|tree`), `title?` (≤ 80), `caption?` (≤ 160). One root; link every node with `parent`.",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 120
+        },
+        "nodes": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 60,
+            "item": {
+              "type": "object",
+              "props": {
+                "id": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 60
+                },
+                "label": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 80
+                },
+                "parent": {
+                  "type": "text",
+                  "maxChars": 60
+                },
+                "description": {
+                  "type": "text",
+                  "maxChars": 160
+                }
+              }
+            }
+          }
+        },
+        "root": {
+          "type": "text",
+          "maxChars": 60
+        },
+        "layout": {
+          "type": "enum",
+          "values": [
+            "radial",
+            "tree"
+          ],
+          "default": "radial"
+        },
+        "caption": {
+          "type": "text",
+          "maxChars": 200
+        }
+      }
+    },
+    {
       "type": "stat",
       "kind": "leaf",
       "category": "data",
@@ -2321,6 +2383,74 @@
       }
     },
     {
+      "type": "mindmapExplorer",
+      "kind": "leaf",
+      "category": "interaction",
+      "summary": "Collapsible mind map with map/outline views and a details panel.",
+      "doc": "`nodes` (3–60 `{id, label, parent?, description?}`), `root?`, `layout?` (`radial|tree`), `defaultDepth?` (1–4, default 2), `title?` (≤ 80), `caption?` (≤ 160). Collapse, view toggle and topic selection are local.",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 120
+        },
+        "nodes": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 60,
+            "item": {
+              "type": "object",
+              "props": {
+                "id": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 60
+                },
+                "label": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 80
+                },
+                "parent": {
+                  "type": "text",
+                  "maxChars": 60
+                },
+                "description": {
+                  "type": "text",
+                  "maxChars": 160
+                }
+              }
+            }
+          }
+        },
+        "root": {
+          "type": "text",
+          "maxChars": 60
+        },
+        "layout": {
+          "type": "enum",
+          "values": [
+            "radial",
+            "tree"
+          ],
+          "default": "radial"
+        },
+        "defaultDepth": {
+          "type": "number",
+          "min": 1,
+          "max": 4,
+          "default": 2
+        },
+        "caption": {
+          "type": "text",
+          "maxChars": 200
+        }
+      }
+    },
+    {
       "type": "carousel",
       "kind": "leaf",
       "category": "content",
@@ -3053,6 +3183,27 @@
       "message": "O `kind` do diagrama não corresponde ao tipo do código Mermaid.",
       "hint": "Declare o `kind` igual ao diagrama do Mermaid (`flowchart`, `sequence`, `class`, `state`, `er`, `gantt`, `mindmap`, `timeline`, `journey`, `quadrant`, `sankey`, `xy`, `block`, `packet`, `architecture`, `git`, `pie`) ou omita o `kind`.",
       "prompt": "`diagram.kind` must match the Mermaid diagram type (or omit `kind`)."
+    },
+    {
+      "id": "ui.mindmap-roots",
+      "severity": "warning",
+      "scope": "block",
+      "category": "data",
+      "message": "Mapa mental sem uma única raiz.",
+      "hint": "Ligue todos os nós a uma única raiz (ou defina `root`) para manter a hierarquia legível.",
+      "prompt": "Mind maps need a single root (connect every node with `parent`)."
+    },
+    {
+      "id": "ui.mindmap-depth",
+      "severity": "warning",
+      "scope": "block",
+      "category": "data",
+      "params": {
+        "max": 5
+      },
+      "message": "Mapa mental profundo demais.",
+      "hint": "Mantenha no máximo 5 níveis; divida em mapas menores.",
+      "prompt": "Mind maps: at most 5 levels deep."
     },
     {
       "id": "ui.table-columns",

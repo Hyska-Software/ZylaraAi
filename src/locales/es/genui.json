@@ -93,6 +93,23 @@
   "candlestick": {
     "aria": "Gráfico de velas"
   },
+  "mindmap": {
+    "aria": "Mapa mental",
+    "empty": "Mapa mental sin temas.",
+    "toggleExpand": "Expandir {{label}}",
+    "toggleCollapse": "Contraer {{label}}",
+    "expandAll": "Expandir todo",
+    "collapseAll": "Contraer todo",
+    "views": "Vistas del mapa mental",
+    "viewMap": "Mapa",
+    "viewOutline": "Esquema",
+    "select": "Mostrar {{label}}",
+    "selected": "Tema seleccionado",
+    "noDescription": "Sin detalles para este tema."
+  },
+  "mindmapExplorer": {
+    "aria": "Mapa mental interactivo"
+  },
   "source": {
     "openAria": "Abrir {{label}} en una pestaña nueva"
   },

@@ -99,6 +99,8 @@ describe('parseGenUI', () => {
       'scatter',
       'radar',
       'candlestick',
+      'mindmap',
+      'mindmapExplorer',
       'stat',
       'progress',
       'timeline',
@@ -147,7 +149,7 @@ describe('parseGenUI', () => {
     ]) {
       expect(GENUI_TYPES).toContain(type);
     }
-    expect(GENUI_TYPES).toHaveLength(60);
+    expect(GENUI_TYPES).toHaveLength(62);
   });
 
   it('keeps the limits aligned with the shared contract', () => {
