@@ -289,6 +289,16 @@ describe('CodeSidebar — chrome e ações', () => {
     expect(scroller?.classList.contains('overflow-y-auto')).toBe(true);
   });
 
+  it('keeps the unassigned group without a top divider bar', () => {
+    useChatStore.setState({ conversations: [conversation()] });
+    renderSidebar();
+
+    const section = document.getElementById('code-unassigned-sessions')?.closest('section');
+    expect(section).not.toBeNull();
+    expect(section?.classList.contains('border-t')).toBe(false);
+    expect(screen.getByRole('region', { name: 'Sem workspace' })).toBe(section);
+  });
+
   it('move o novo agente para o cabeçalho de Workspaces, antes da busca', async () => {
     renderSidebar();
 
@@ -1249,5 +1259,37 @@ describe('CodeSidebar — compact activity bar', () => {
     expect(screen.queryByRole('button', { name: 'Skills' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Configurações' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Modo do aplicativo' })).toBeNull();
+  });
+
+  it('keeps the rail inset above the workspaces header when nothing sits above it', () => {
+    useAppStore.setState({ settings: settings({ legacyLayoutEnabled: false }) });
+    renderSidebar();
+
+    const workspaces = screen.getByRole('region', { name: 'Workspaces' });
+    expect(workspaces.className).toContain('pr-2');
+    // Same 8px inset the compact rail uses on its own column.
+    expect(workspaces.className).toContain('pt-2');
+    expect(workspaces.className).not.toContain('pt-3');
+    expect(workspaces.className).not.toContain('border-t');
+  });
+
+  it('keeps the separation above the workspaces header in the classic layout', () => {
+    useAppStore.setState({ settings: settings({ legacyLayoutEnabled: true }) });
+    renderSidebar();
+
+    const workspaces = screen.getByRole('region', { name: 'Workspaces' });
+    expect(workspaces.className).toContain('pt-3');
+    expect(workspaces.className).toContain('border-t');
+    // The settings row still owns the footer in the classic layout.
+    expect(screen.getByRole('button', { name: /Configurações/ })).toBeTruthy();
+  });
+
+  it('does not render an empty footer box when the rail owns the settings controls', () => {
+    useAppStore.setState({ settings: settings({ legacyLayoutEnabled: false }) });
+    renderSidebar();
+
+    const aside = screen.getByRole('complementary', { name: 'Sessões' });
+    expect(aside.querySelector('.border-t.py-2')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Configurações' })).toBeNull();
   });
 });

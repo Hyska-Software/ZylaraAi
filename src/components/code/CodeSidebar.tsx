@@ -57,7 +57,7 @@ import { localeLowerCase } from '@/lib/i18n/format';
 import { usePluginUi } from '@/lib/plugins/ui/registry';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import { navEntries, openNavTarget } from '@/lib/plugins/ui/nav';
-import { Slot } from '@/components/plugins/ui/Slot';
+import { Slot, useSlotContributions } from '@/components/plugins/ui/Slot';
 import {
   PluginSidebarTabHost,
   PluginSidebarTabStrip,
@@ -902,6 +902,11 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
     () => (compactRailEnabled ? codeNav.filter((entry) => entry.source !== 'host') : codeNav),
     [codeNav, compactRailEnabled],
   );
+  /** Nothing sits above the workspaces section without nav/plugin entries. */
+  const hasRowAboveWorkspaces = visibleCodeNav.length > 0;
+  /** The rail already owns the settings/layout controls, so the footer collapses to plugins. */
+  const footerContributions = useSlotContributions('code.sidebar.footer', { layout: 'code' });
+  const showSidebarFooter = !compactRailEnabled || footerContributions.length > 0;
 
   const {
     workspaces,
@@ -1263,13 +1268,20 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
       <PluginSidebarTabStrip layout="code" />
       <PluginSidebarTabHost layout="code" />
 
-      <div className="mt-2 flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div
+        className={cn(
+          'flex min-h-0 flex-1 flex-col overflow-hidden',
+          // Without nav/plugin entries above there is nothing to separate from.
+          hasRowAboveWorkspaces && 'mt-2',
+        )}
+      >
         <section
           aria-labelledby="code-workspaces-heading"
           className={cn(
-            'flex min-h-0 flex-1 flex-col pr-2 pb-1 pt-3',
-            // Without nav/plugin entries above there is nothing to separate from.
-            visibleCodeNav.length > 0 && 'border-t border-border',
+            'flex min-h-0 flex-1 flex-col pr-2 pb-1',
+            // With nav/plugin entries above the divider separates them from the header;
+            // without them the header keeps the same 8px inset as the compact rail.
+            hasRowAboveWorkspaces ? 'border-t border-border pt-3' : 'pt-2',
           )}
         >
           <div className="flex items-center justify-between gap-1 pl-2">
@@ -1521,7 +1533,7 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
         {visibleUnassignedSessions.length > 0 ? (
           <section
             aria-labelledby="code-unassigned-heading"
-            className="shrink-0 border-t border-border pr-2 pb-1 pt-2"
+            className="shrink-0 pr-2 pb-1 pt-2"
           >
             <div className="flex h-7 min-w-0 items-center gap-0.5">
               <button
@@ -1601,26 +1613,28 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
         ) : null}
       </div>
 
-      <div className="border-t border-border px-2 py-2">
-        {compactRailEnabled ? null : (
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={handleOpenSettings}
-              className={cn(
-                'flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-[13px] text-foreground-muted',
-                'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-              )}
-            >
-              <Settings className="size-4" />
-              <span className="truncate">{t('code:sidebar.settings')}</span>
-            </button>
-            <LayoutModeSwitch onSelect={onClose} />
-          </div>
-        )}
-        <Slot name="code.sidebar.footer" owner={{ layout: 'code' }} />
-      </div>
+      {showSidebarFooter ? (
+        <div className="border-t border-border px-2 py-2">
+          {compactRailEnabled ? null : (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={handleOpenSettings}
+                className={cn(
+                  'flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-[13px] text-foreground-muted',
+                  'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                )}
+              >
+                <Settings className="size-4" />
+                <span className="truncate">{t('code:sidebar.settings')}</span>
+              </button>
+              <LayoutModeSwitch onSelect={onClose} />
+            </div>
+          )}
+          <Slot name="code.sidebar.footer" owner={{ layout: 'code' }} />
+        </div>
+      ) : null}
 
       <EditWorkspaceDialog
         workspace={editTarget}
