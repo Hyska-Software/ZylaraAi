@@ -119,6 +119,13 @@ impl ComposioManager {
         self.client()?.execute(&session_id, tool_slug, arguments).await
     }
 
+    pub async fn disconnect(&self, connected_account_id: &str) -> Result<()> {
+        self::connections::validate_connected_account_id(connected_account_id)?;
+        self.client()?
+            .delete_connection(connected_account_id)
+            .await
+    }
+
     /// Identity is stable for the lifetime of `<app-data>/composio.json`.
     pub fn user_id(&self) -> Result<String> {
         crate::config::composio_user_id_at(&self.data_dir)
@@ -267,5 +274,18 @@ mod tests {
         let error = manager.toolkits().await.expect_err("upstream error");
         assert!(error.to_string().contains("COMPOSIO_HTTP_401"));
         assert!(!error.to_string().contains(KEY));
+    }
+
+    #[tokio::test]
+    async fn disconnect_deletes_a_connection_and_rejects_unsafe_ids() {
+        let (_dir, fake, manager) = setup();
+        fake.push(json!({}));
+        manager.disconnect("ca_abc123").await.expect("delete");
+        let calls = fake.calls();
+        assert_eq!(calls[0].method, "DELETE");
+        assert_eq!(calls[0].path, "/connected_accounts/ca_abc123");
+
+        assert!(manager.disconnect("../ca").await.is_err());
+        assert_eq!(fake.calls().len(), 1);
     }
 }

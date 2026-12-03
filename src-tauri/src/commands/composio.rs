@@ -65,3 +65,16 @@ pub async fn composio_toolkits(
 ) -> Result<Vec<ComposioToolkitSummary>, String> {
     state.composio.toolkits().await.map_err(to_error)
 }
+
+/// Removes a connected account from Composio (not a provider-side revoke).
+#[tauri::command]
+pub async fn composio_disconnect(
+    state: State<'_, AppState>,
+    connected_account_id: String,
+) -> Result<(), String> {
+    state
+        .composio
+        .disconnect(&connected_account_id)
+        .await
+        .map_err(to_error)
+}

@@ -91,6 +91,7 @@
     "terminal": "Fonte e tamanho do terminal",
     "editor": "Fonte, tema e números de linha do visualizador",
     "providers": "Chaves de API e status dos provedores",
+    "apps": "Chave do Composio e apps conectados",
     "model": "Modelo padrão, pensamento e janela de contexto",
     "instructions": "Instruções do sistema",
     "tools": "Ferramentas do agente, execução, sandbox e workbench",

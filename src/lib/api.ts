@@ -155,6 +155,9 @@ import type {
   PluginUpdateInfo,
 } from './plugins/types';
 
+/** Synthetic conversation id used for Connect Links started from Settings. */
+export const COMPOSIO_SETTINGS_CONVERSATION = 'composio:settings';
+
 export const api = {
   /* -------- app / settings -------- */
   appInfo: () => invoke<AppInfo>('app_info'),
@@ -434,6 +437,8 @@ export const api = {
   composioLink: (conversationId: string, toolkit: string) =>
     invoke<string>('composio_link', { conversationId, toolkit }),
   composioToolkits: () => invoke<ComposioToolkitSummary[]>('composio_toolkits'),
+  composioDisconnect: (connectedAccountId: string) =>
+    invoke<void>('composio_disconnect', { connectedAccountId }),
   getConversation: (id: string) =>
     invoke<ConversationDetail | null>('get_conversation', { id }),
   /** Cache telemetry aggregate for the context-meter indicator. */

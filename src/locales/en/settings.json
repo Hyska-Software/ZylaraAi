@@ -333,6 +333,7 @@
     "terminal": "Terminal",
     "editor": "Editor",
     "providers": "Providers",
+    "apps": "Apps",
     "model": "Model and context",
     "instructions": "Instructions",
     "tools": "Tools",
@@ -1294,5 +1295,58 @@
     "skip": "Skip this version",
     "skipped": "Version v{{version}} is skipped.",
     "unskip": "Show again"
+  },
+  "apps": {
+    "key": {
+      "title": "Composio project key",
+      "description": "Bring your own key from your Composio project. It is stored locally and never embedded in the app.",
+      "label": "Project API key",
+      "placeholder": "Paste your Composio project key",
+      "save": "Save key",
+      "remove": "Remove key"
+    },
+    "status": {
+      "not_configured": "Not configured",
+      "configured": "Configured",
+      "error": "Error",
+      "active": "Connected",
+      "reconnect": "Reconnect needed",
+      "pending": "Pending",
+      "unknown": "Unknown"
+    },
+    "notice": {
+      "title": "How connected apps work",
+      "body": "Composio stores the OAuth credentials for each connected app. Tool arguments and results leave this device and pass through Composio's cloud.",
+      "cost": "Usage is billed to your own Composio project. The free Hobby plan includes 100,000 tool calls per month."
+    },
+    "errors": {
+      "invalidLink": "The backend returned an invalid connection link."
+    },
+    "toasts": {
+      "keySaved": "Composio key saved.",
+      "keyRemoved": "Composio key removed.",
+      "connectionRemoved": "Connection removed from Composio."
+    },
+    "actions": {
+      "retry": "Retry",
+      "confirmRemove": "Confirm removal",
+      "cancel": "Cancel",
+      "connect": "Connect",
+      "reconnect": "Reconnect",
+      "connectAria": "Connect or reconnect {{toolkit}}",
+      "removeAria": "Remove the {{toolkit}} connection"
+    },
+    "connections": {
+      "title": "Connected apps",
+      "description": "Connections are scoped to this local user id and shared by Chat, Code and Agents.",
+      "needKey": "Add a project key above to manage app connections.",
+      "empty": "No apps are connected yet. Start one from the catalog below or ask the agent to connect an app."
+    },
+    "catalog": {
+      "title": "Available toolkits",
+      "description": "Start a connection for an app before the agent uses its tools.",
+      "search": "Search toolkits",
+      "empty": "No toolkit matches this search."
+    }
   }
 }

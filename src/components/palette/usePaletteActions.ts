@@ -88,6 +88,8 @@ function settingsTabDescription(id: SettingsTabId): string {
       return t('palette:settingsTabDescriptions.editor');
     case 'providers':
       return t('palette:settingsTabDescriptions.providers');
+    case 'apps':
+      return t('palette:settingsTabDescriptions.apps');
     case 'model':
       return t('palette:settingsTabDescriptions.model');
     case 'instructions':

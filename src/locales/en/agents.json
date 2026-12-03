@@ -556,7 +556,9 @@
       "initiated": "Connect {{toolkit}}",
       "active": "Connected to {{toolkit}}",
       "failed": "Connection to {{toolkit}} failed",
-      "openAria": "Open the {{toolkit}} connection link in a new tab"
+      "openAria": "Open the {{toolkit}} connection link in a new tab",
+      "manage": "Manage connections",
+      "manageAria": "Manage the {{toolkit}} connection in Settings"
     },
     "change": {
       "created": "Created",
@@ -1033,6 +1035,8 @@
     "messagePlaceholder": "Message to {{prefix}}{{name}}…",
     "messageAria": "Message to the {{name}} channel",
     "attach": "Attach files",
+    "appsAria": "Manage connected apps",
+    "appsTooltip": "Manage connected apps in Settings",
     "posting": "Posting to the channel",
     "post": "Post to the channel",
     "jumpToEnd": "Jump to the end of the channel",

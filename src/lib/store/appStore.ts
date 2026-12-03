@@ -12,6 +12,9 @@ import {
   findProviderIn,
 } from '../catalog';
 import type {
+  ComposioConnectionSummary,
+  ComposioStatus,
+  ComposioToolkitSummary,
   AcpAgentView,
   AcpAuthAction,
   AcpAuthView,
@@ -29,6 +32,9 @@ import type {
   Settings,
   SettingsView,
 } from '../types';
+
+/** Synthetic conversation id used by Settings-initiated Connect Links. */
+const COMPOSIO_SETTINGS_CONVERSATION = 'composio:settings';
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -196,6 +202,12 @@ interface AppState {
   auth: ProviderAuthStatus[];
   /** Present when `secrets.json` could not be parsed (backend-reported). */
   secretsError: string | null;
+  /** Composio BYOK status and cached connection list (never contains tokens). */
+  composioStatus: ComposioStatus | null;
+  composioConnections: ComposioConnectionSummary[];
+  composioToolkits: ComposioToolkitSummary[];
+  composioLoading: boolean;
+  composioError: string | null;
   providers: ProviderInfo[];
   selection: ModelSelection;
   favorites: string[];
@@ -217,6 +229,10 @@ interface AppState {
    */
   reloadSettings: () => Promise<void>;
   setProviderKey: (providerId: string, key: string | null) => Promise<void>;
+  refreshComposio: () => Promise<void>;
+  setComposioKey: (key: string | null) => Promise<void>;
+  connectComposio: (toolkit: string) => Promise<string | null>;
+  disconnectComposio: (connectedAccountId: string) => Promise<void>;
   setSelection: (selection: ModelSelection) => void;
   /**
    * Updates the active selection without touching the persisted defaults.
@@ -298,6 +314,11 @@ export const useAppStore = create<AppState>()(
       keys: [],
       auth: [],
       secretsError: null,
+      composioStatus: null,
+      composioConnections: [],
+      composioToolkits: [],
+      composioLoading: false,
+      composioError: null,
       providers: [],
       selection: defaultSelection(DEFAULT_SETTINGS),
       favorites: ['glm-5.3-flash', 'claude-haiku-5-5', 'gpt-6-luna', 'kimi-k3'],
@@ -413,6 +434,68 @@ export const useAppStore = create<AppState>()(
           }
         } catch (error) {
           set({ error: error instanceof Error ? error.message : String(error) });
+        }
+      },
+
+      refreshComposio: async () => {
+        set({ composioLoading: true, composioError: null });
+        try {
+          const status = await api.composioStatus();
+          if (status.state === 'not_configured') {
+            set({
+              composioStatus: status,
+              composioConnections: [],
+              composioToolkits: [],
+              composioLoading: false,
+            });
+            return;
+          }
+          const [connections, toolkits] = await Promise.all([
+            api.composioConnections(),
+            api.composioToolkits().catch(() => []),
+          ]);
+          set({
+            composioStatus: status,
+            composioConnections: connections.items,
+            composioToolkits: toolkits,
+            composioLoading: false,
+          });
+        } catch (error) {
+          set({ composioError: errorMessage(error), composioLoading: false });
+        }
+      },
+
+      setComposioKey: async (key) => {
+        set({ composioLoading: true, composioError: null });
+        try {
+          const status = await api.composioSetKey(key);
+          set({ composioStatus: status });
+          await get().refreshComposio();
+        } catch (error) {
+          set({ composioError: errorMessage(error), composioLoading: false });
+        }
+      },
+
+      connectComposio: async (toolkit) => {
+        set({ composioError: null });
+        try {
+          const url = await api.composioLink(COMPOSIO_SETTINGS_CONVERSATION, toolkit);
+          if (/^https?:\/\//i.test(url)) return url;
+          set({ composioError: 'COMPOSIO_INVALID_LINK' });
+          return null;
+        } catch (error) {
+          set({ composioError: errorMessage(error) });
+          return null;
+        }
+      },
+
+      disconnectComposio: async (connectedAccountId) => {
+        set({ composioError: null });
+        try {
+          await api.composioDisconnect(connectedAccountId);
+          await get().refreshComposio();
+        } catch (error) {
+          set({ composioError: errorMessage(error) });
         }
       },
 

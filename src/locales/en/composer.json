@@ -234,5 +234,10 @@
     "newRound": "New round now",
     "newRoundUnavailable": "Unavailable while a plan, pending approval/question or an exhausted budget exists.",
     "costNote": "Each round is a full turn and consumes provider tokens."
+  },
+  "composioChip": {
+    "label": "Apps",
+    "tooltip": "Manage connected apps",
+    "aria": "Manage connected apps; {{count}} active"
   }
 }

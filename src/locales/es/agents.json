@@ -556,7 +556,9 @@
       "initiated": "Conectar {{toolkit}}",
       "active": "Conectado a {{toolkit}}",
       "failed": "Falló la conexión con {{toolkit}}",
-      "openAria": "Abrir el enlace de conexión con {{toolkit}} en una pestaña nueva"
+      "openAria": "Abrir el enlace de conexión con {{toolkit}} en una pestaña nueva",
+      "manage": "Gestionar conexiones",
+      "manageAria": "Gestionar la conexión con {{toolkit}} en Ajustes"
     },
     "change": {
       "created": "Creó",
@@ -1033,6 +1035,8 @@
     "messagePlaceholder": "Mensaje para {{prefix}}{{name}}…",
     "messageAria": "Mensaje para el canal {{name}}",
     "attach": "Adjuntar archivos",
+    "appsAria": "Gestionar apps conectadas",
+    "appsTooltip": "Gestionar apps conectadas en Ajustes",
     "posting": "Publicando en el canal",
     "post": "Publicar en el canal",
     "jumpToEnd": "Ir al final del canal",

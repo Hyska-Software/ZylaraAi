@@ -176,6 +176,20 @@ impl ComposioClient {
         })
     }
 
+    /// Removes a connected account from Composio. It does not revoke the grant
+    /// at the upstream provider (a separate endpoint).
+    pub async fn delete_connection(&self, connected_account_id: &str) -> Result<()> {
+        self.request(
+            "DELETE",
+            &format!("/connected_accounts/{connected_account_id}"),
+            Vec::new(),
+            None,
+            false,
+        )
+        .await?;
+        Ok(())
+    }
+
     pub async fn list_toolkits(&self) -> Result<Vec<ComposioToolkitSummary>> {
         let value = self
             .request("GET", "/toolkits", vec![("limit".into(), "200".into())], None, true)

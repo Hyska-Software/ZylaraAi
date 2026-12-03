@@ -27,6 +27,7 @@ import {
   TabsTrigger,
 } from '@/components/ui';
 import { AboutTab } from './AboutTab';
+import { AppsTab } from './AppsTab';
 import { AgentsTab } from './AgentsTab';
 import { DataTab } from './DataTab';
 import { EditorTab } from './EditorTab';
@@ -200,6 +201,9 @@ export function SettingsDialog() {
                   </TabsContent>
                   <TabsContent value="providers">
                     <ProvidersTab />
+                  </TabsContent>
+                  <TabsContent value="apps">
+                    <AppsTab />
                   </TabsContent>
                   <TabsContent value="model">
                     <ModelTab />

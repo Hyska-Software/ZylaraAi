@@ -20,6 +20,7 @@ import { TodoCard } from './TodoCard';
 import { subagentTypeLabel } from '@/components/agents/agentUtils';
 import { DiffView } from '@/components/code/DiffView';
 import { t as globalT } from '@/lib/i18n';
+import { useUiStore } from '@/lib/store';
 import type {
   AskUserAnswer,
   FileChangeKind,
@@ -277,6 +278,7 @@ export function ToolPresentationCard({ presentation, className }: ToolPresentati
 }
 
 function PresentationContent({ presentation, className }: ToolPresentationCardProps) {
+  const openSettings = useUiStore((state) => state.openSettings);
   const { t } = useTranslation('agents');
   const kind = asRecord(presentation)?.kind;
   switch (kind) {
@@ -422,6 +424,14 @@ function PresentationContent({ presentation, className }: ToolPresentationCardPr
           >
             {statusLabel}
           </a>
+          <button
+            type="button"
+            onClick={() => openSettings('apps')}
+            aria-label={t('presentation.connectLink.manageAria', { toolkit })}
+            className="ml-2 inline-flex text-foreground-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          >
+            {t('presentation.connectLink.manage')}
+          </button>
         </div>
       );
     }

@@ -91,6 +91,7 @@
     "terminal": "Terminal font and size",
     "editor": "File viewer font, theme and line numbers",
     "providers": "API keys and provider status",
+    "apps": "Composio key and connected apps",
     "model": "Default model, thinking and context window",
     "instructions": "System instructions",
     "tools": "Agent tools, execution, sandbox and code workbench",

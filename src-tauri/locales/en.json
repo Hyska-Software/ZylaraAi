@@ -773,5 +773,6 @@
   "composio.errors.keyTooShort": "COMPOSIO_KEY_INVALID: the project key is too short",
   "composio.errors.keyWhitespace": "COMPOSIO_KEY_INVALID: the key cannot contain whitespace",
   "composio.errors.invalidToolkit": "COMPOSIO_TOOLKIT_INVALID: invalid toolkit slug",
-  "composio.errors.invalidUserId": "COMPOSIO_IDENTITY_INVALID: the local user id is invalid"
+  "composio.errors.invalidUserId": "COMPOSIO_IDENTITY_INVALID: the local user id is invalid",
+  "composio.errors.invalidConnectionId": "COMPOSIO_CONNECTION_INVALID: invalid connected account id"
 }

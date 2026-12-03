@@ -34,6 +34,22 @@ pub fn validate_tool_slug(slug: &str) -> Result<()> {
     Ok(())
 }
 
+/// Connected-account nanoids are interpolated into a REST path. Reject
+/// anything that is not a simple identifier to prevent traversal/injection.
+pub fn validate_connected_account_id(id: &str) -> Result<()> {
+    let length = id.chars().count();
+    if length == 0 || length > 128 {
+        bail!("{}", crate::i18n::t("composio.errors.invalidConnectionId"));
+    }
+    if !id
+        .chars()
+        .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')
+    {
+        bail!("{}", crate::i18n::t("composio.errors.invalidConnectionId"));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -55,6 +71,16 @@ mod tests {
         }
         for slug in ["gmail", "../GMAIL", "GMAIL FETCH", ""] {
             assert!(validate_tool_slug(slug).is_err(), "{slug}");
+        }
+    }
+
+    #[test]
+    fn accepts_connected_account_ids_and_rejects_path_traversal() {
+        for id in ["ca_abc123", "nanoid-42", "ABC123"] {
+            assert!(validate_connected_account_id(id).is_ok(), "{id}");
+        }
+        for id in ["", "../ca", "ca/1", "ca 1", &"a".repeat(129)] {
+            assert!(validate_connected_account_id(id).is_err(), "{id}");
         }
     }
 }

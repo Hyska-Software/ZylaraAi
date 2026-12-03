@@ -294,20 +294,31 @@ evitando ~35 literais de structs. O manager continua possuído por `AppState`.
 0 failed; 23 ignored), `pnpm typecheck`/`test`/`build` e os três checks de
 copy/i18n verdes. **Dono:** harness-dev + ui-agent/ui-core.
 
-### F3 — UI de configuração e conexões
+### F3 — UI de configuração e conexões — concluído
 
-- [ ] Aba **Apps** em `SettingsDialog.tsx` + `settingsTabs.ts`: campo de
-      chave, status, lista de toolkits conectados, Conectar/Reconectar/
-      Remover, aviso de nuvem e de custo.
-- [ ] `AccountBadge`/`Badge` para `connected`/`reconnect`/`not_configured`.
-- [ ] Chip de apps no `Composer` (chat/code/thread de agente) e ação no
-      composer de canal.
-- [ ] Card de conexão na timeline via `presentation`, com botão que abre o
-      link no navegador.
-- [ ] i18n nos três idiomas; tokens e ARIA; testes Vitest.
+- [x] Aba **Apps** (`src/components/settings/AppsTab.tsx`) registrada em
+      `settingsTabs.ts`, `tabIcons.ts`, `SettingsDialog.tsx` e na paleta:
+      campo de chave, status, conexões e catálogo de toolkits, com
+      Conectar/Reconectar/Remover e avisos de nuvem/custo.
+- [x] `Badge` de status por conexão (`ACTIVE`/`INITIATED`/`FAILED`/`EXPIRED`)
+      e da chave (`not_configured`/`configured`/`error`).
+- [x] Chip `ComposerAppsChip` na toolbar do `Composer` (Chat, Code e threads
+      de agente) e botão no composer do canal, ambos abrindo Configurações → Apps.
+- [x] Card `connect_link` da timeline (F2) ganhou ação "Gerenciar conexões"
+      que abre a mesma aba.
+- [x] Slice `composio` no `appStore` (status/conexões/toolkits/erro) e
+      comando `composio_disconnect` no backend (`DELETE /connected_accounts/{id}`),
+      com chave sintética `composio:settings` para links iniciados na aba.
 
-**Critério de saída:** `pnpm typecheck`, `pnpm test`, `pnpm build` e
-`check-i18n`/`check-ui-copy` verdes. **Dono:** ui-systems + ui-core.
+**Desvio documentado:** Conectar/Reconectar reutiliza o endpoint
+`POST /tool_router/session/{id}/link` (managed auth), não
+`POST /connected_accounts/link`, que exige `auth_config_id` que o app não possui.
+"Remover" apaga a conta no Composio; não revoga o grant no provedor.
+
+**Critério de saída:** `cargo test --lib` (1861 passed; 0 failed; 23 ignored),
+`pnpm typecheck`, `pnpm test`, `pnpm build` e os três checks de i18n/copy verdes.
+Novos testes: `AppsTab` (5), `ComposerAppsChip` (2), card/canal (2) e
+`appStore` slice (3). **Dono:** ui-systems + ui-core + Lead.
 
 ### F4 — Agentes e trabalho não supervisionado
 

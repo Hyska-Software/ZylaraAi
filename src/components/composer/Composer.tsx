@@ -49,6 +49,7 @@ import {
 } from './attachmentFiles';
 import { ChatContextMeterChip } from './ChatContextMeterChip';
 import { CodeSessionControls } from './CodeSessionControls';
+import { ComposerAppsChip } from './ComposerAppsChip';
 import { CreatorModeChip } from './CreatorModeChip';
 import { filterSlashCommands, type SlashCommand, type SlashCommandView } from './commands';
 import { ComposerActivity } from './ComposerActivity';
@@ -1106,6 +1107,8 @@ export function Composer() {
               />
             </>
           )}
+
+          <ComposerAppsChip />
 
           <PluginSlot
             slot="chat.composer.toolbar"

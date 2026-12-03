@@ -773,5 +773,6 @@
   "composio.errors.keyTooShort": "COMPOSIO_KEY_INVALID: a chave do projeto é muito curta",
   "composio.errors.keyWhitespace": "COMPOSIO_KEY_INVALID: a chave não pode conter espaços",
   "composio.errors.invalidToolkit": "COMPOSIO_TOOLKIT_INVALID: slug de toolkit inválido",
-  "composio.errors.invalidUserId": "COMPOSIO_IDENTITY_INVALID: o id local do usuário é inválido"
+  "composio.errors.invalidUserId": "COMPOSIO_IDENTITY_INVALID: o id local do usuário é inválido",
+  "composio.errors.invalidConnectionId": "COMPOSIO_CONNECTION_INVALID: id de conta conectada inválido"
 }

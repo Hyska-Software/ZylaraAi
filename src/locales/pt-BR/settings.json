@@ -333,6 +333,7 @@
     "terminal": "Terminal",
     "editor": "Editor",
     "providers": "Provedores",
+    "apps": "Apps",
     "model": "Modelo e contexto",
     "instructions": "Instruções",
     "tools": "Ferramentas",
@@ -1295,5 +1296,58 @@
     "skip": "Ignorar esta versão",
     "skipped": "A versão v{{version}} está ignorada.",
     "unskip": "Mostrar novamente"
+  },
+  "apps": {
+    "key": {
+      "title": "Chave do projeto Composio",
+      "description": "Use a chave do seu próprio projeto Composio. Ela fica no dispositivo e nunca é embutida no app.",
+      "label": "Chave de API do projeto",
+      "placeholder": "Cole a chave do projeto Composio",
+      "save": "Salvar chave",
+      "remove": "Remover chave"
+    },
+    "status": {
+      "not_configured": "Não configurado",
+      "configured": "Configurado",
+      "error": "Erro",
+      "active": "Conectado",
+      "reconnect": "Reconectar necessário",
+      "pending": "Pendente",
+      "unknown": "Desconhecido"
+    },
+    "notice": {
+      "title": "Como funcionam os apps conectados",
+      "body": "O Composio armazena as credenciais OAuth de cada app conectado. Argumentos e resultados das ferramentas saem deste dispositivo e passam pela nuvem do Composio.",
+      "cost": "O consumo é cobrado no seu próprio projeto Composio. O plano Hobby gratuito inclui 100.000 chamadas de ferramenta por mês."
+    },
+    "errors": {
+      "invalidLink": "O backend retornou um link de conexão inválido."
+    },
+    "toasts": {
+      "keySaved": "Chave do Composio salva.",
+      "keyRemoved": "Chave do Composio removida.",
+      "connectionRemoved": "Conexão removida do Composio."
+    },
+    "actions": {
+      "retry": "Tentar novamente",
+      "confirmRemove": "Confirmar remoção",
+      "cancel": "Cancelar",
+      "connect": "Conectar",
+      "reconnect": "Reconectar",
+      "connectAria": "Conectar ou reconectar {{toolkit}}",
+      "removeAria": "Remover a conexão de {{toolkit}}"
+    },
+    "connections": {
+      "title": "Apps conectados",
+      "description": "As conexões usam este id de usuário local e são compartilhadas por Chat, Code e Agentes.",
+      "needKey": "Adicione uma chave de projeto acima para gerenciar conexões de apps.",
+      "empty": "Nenhum app conectado ainda. Conecte um no catálogo abaixo ou peça ao agente para conectar um app."
+    },
+    "catalog": {
+      "title": "Toolkits disponíveis",
+      "description": "Inicie uma conexão para um app antes de o agente usar suas ferramentas.",
+      "search": "Buscar toolkits",
+      "empty": "Nenhum toolkit corresponde a esta busca."
+    }
   }
 }

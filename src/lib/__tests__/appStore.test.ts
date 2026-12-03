@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   CatalogView,
+  ComposioStatus,
   LoginChallenge,
   ModelInfo,
   ProviderAuthStatus,
@@ -27,6 +28,12 @@ const mocks = vi.hoisted(() => {
     openaiLoginCancel: vi.fn(),
     openaiSignOut: vi.fn(),
     openaiAuthStatus: vi.fn(),
+    composioStatus: vi.fn(),
+    composioSetKey: vi.fn(),
+    composioConnections: vi.fn(),
+    composioToolkits: vi.fn(),
+    composioLink: vi.fn(),
+    composioDisconnect: vi.fn(),
   };
   return { api };
 });
@@ -490,5 +497,52 @@ describe('appStore — interface language', () => {
     expect(useAppStore.getState().settings.locale).toBe('es');
     expect(i18n.language).toBe('es');
     expect(useAppStore.getState().error).toContain('save failed');
+  });
+});
+
+describe('appStore — Composio slice', () => {
+  const status: ComposioStatus = {
+    state: 'configured',
+    userId: 'user-1',
+    source: 'settings',
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.api.composioStatus.mockResolvedValue(status);
+    mocks.api.composioConnections.mockResolvedValue({ items: [], nextCursor: null });
+    mocks.api.composioToolkits.mockResolvedValue([{ slug: 'gmail', name: 'Gmail' }]);
+    mocks.api.composioSetKey.mockResolvedValue(status);
+    mocks.api.composioLink.mockResolvedValue('https://connect.composio.dev/link/ln_1');
+    mocks.api.composioDisconnect.mockResolvedValue(undefined);
+    useAppStore.setState({
+      composioStatus: null,
+      composioConnections: [],
+      composioToolkits: [],
+      composioLoading: false,
+      composioError: null,
+    });
+  });
+
+  it('caches status, connections and toolkits on refresh', async () => {
+    await useAppStore.getState().refreshComposio();
+    const state = useAppStore.getState();
+    expect(state.composioStatus).toEqual(status);
+    expect(state.composioToolkits).toEqual([{ slug: 'gmail', name: 'Gmail' }]);
+    expect(state.composioLoading).toBe(false);
+  });
+
+  it('uses a synthetic conversation id for Settings-initiated links', async () => {
+    const url = await useAppStore.getState().connectComposio('gmail');
+    expect(mocks.api.composioLink).toHaveBeenCalledWith('composio:settings', 'gmail');
+    expect(url).toBe('https://connect.composio.dev/link/ln_1');
+  });
+
+  it('reports a failed disconnect without clearing cached data', async () => {
+    mocks.api.composioDisconnect.mockRejectedValueOnce(new Error('backend offline'));
+    useAppStore.setState({ composioStatus: status });
+    await useAppStore.getState().disconnectComposio('ca_1');
+    expect(useAppStore.getState().composioError).toContain('backend offline');
+    expect(useAppStore.getState().composioStatus).toEqual(status);
   });
 });

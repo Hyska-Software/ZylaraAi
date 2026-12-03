@@ -333,6 +333,7 @@
     "terminal": "Terminal",
     "editor": "Editor",
     "providers": "Proveedores",
+    "apps": "Apps",
     "model": "Modelo y contexto",
     "instructions": "Instrucciones",
     "tools": "Herramientas",
@@ -1294,5 +1295,58 @@
     "skip": "Omitir esta versión",
     "skipped": "La versión v{{version}} está omitida.",
     "unskip": "Mostrar de nuevo"
+  },
+  "apps": {
+    "key": {
+      "title": "Clave del proyecto Composio",
+      "description": "Usa la clave de tu propio proyecto Composio. Se guarda en el dispositivo y nunca se incluye en la app.",
+      "label": "Clave de API del proyecto",
+      "placeholder": "Pega la clave del proyecto Composio",
+      "save": "Guardar clave",
+      "remove": "Quitar clave"
+    },
+    "status": {
+      "not_configured": "Sin configurar",
+      "configured": "Configurado",
+      "error": "Error",
+      "active": "Conectado",
+      "reconnect": "Reconexión necesaria",
+      "pending": "Pendiente",
+      "unknown": "Desconocido"
+    },
+    "notice": {
+      "title": "Cómo funcionan las apps conectadas",
+      "body": "Composio guarda las credenciales OAuth de cada app conectada. Los argumentos y resultados de las herramientas salen de este dispositivo y pasan por la nube de Composio.",
+      "cost": "El consumo se factura a tu propio proyecto Composio. El plan Hobby gratuito incluye 100.000 llamadas a herramientas al mes."
+    },
+    "errors": {
+      "invalidLink": "El backend devolvió un enlace de conexión no válido."
+    },
+    "toasts": {
+      "keySaved": "Clave de Composio guardada.",
+      "keyRemoved": "Clave de Composio quitada.",
+      "connectionRemoved": "Conexión eliminada de Composio."
+    },
+    "actions": {
+      "retry": "Reintentar",
+      "confirmRemove": "Confirmar eliminación",
+      "cancel": "Cancelar",
+      "connect": "Conectar",
+      "reconnect": "Reconectar",
+      "connectAria": "Conectar o reconectar {{toolkit}}",
+      "removeAria": "Eliminar la conexión de {{toolkit}}"
+    },
+    "connections": {
+      "title": "Apps conectadas",
+      "description": "Las conexiones usan este id de usuario local y se comparten entre Chat, Code y Agentes.",
+      "needKey": "Añade una clave de proyecto arriba para gestionar conexiones de apps.",
+      "empty": "Aún no hay apps conectadas. Conecta una en el catálogo o pide al agente que conecte una app."
+    },
+    "catalog": {
+      "title": "Toolkits disponibles",
+      "description": "Inicia una conexión para una app antes de que el agente use sus herramientas.",
+      "search": "Buscar toolkits",
+      "empty": "Ningún toolkit coincide con esta búsqueda."
+    }
   }
 }

@@ -491,6 +491,7 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::composio::composio_connections,
             commands::composio::composio_link,
             commands::composio::composio_toolkits,
+            commands::composio::composio_disconnect,
             commands::code::list_approval_rules,
             commands::code::save_approval_rule,
             commands::code::delete_approval_rule,
