@@ -434,11 +434,17 @@ de rota, não um retry infinito.
 
 - `src/lib/agentTemplates.ts` contém 8 templates locais (assistente,
   pesquisador, engenheiro, revisor, redator, operações, analista, suporte).
+  Cada um é um **perfil de papel**: instruções e starters alinhados a uma lista
+  explícita de ferramentas (`TEMPLATE_TOOLS`), capabilities reduzidas ao mínimo
+  do papel (sem computer use, delegação, criação de agentes ou Docker) e um modo
+  de permissão próprio (`read_only` para pesquisa, revisão, análise e suporte;
+  `edit` para assistente, engenheiro, redação e operações). Memória durável é
+  ativada nos papéis que dependem de contexto entre conversas.
 - A mesma galeria (`AgentTemplateGallery`) é a primeira aba — **Templates** — do
   editor em modo criação: escolher um card preenche identidade, instruções,
-  starters e capabilities e volta para a aba Identidade, mantendo modelo,
-  permissões, workspace e memória. O modal continua nos atalhos da Equipe, onde
-  o template cria o agente direto.
+  starters, capabilities, modo de permissão e memória, e volta para a aba
+  Identidade. Modelo, reserva, workspace e Docker continuam com o usuário. O
+  modal continua nos atalhos da Equipe, onde o template cria o agente direto.
 - “Criar com IA” (`suggest_agent`) usa o modelo selecionado para devolver um
   rascunho JSON; o editor abre com o draft e **nada é salvo sem revisão**.
 - “Editar com IA” (`revise_agent`) recebe um pedido em linguagem natural,

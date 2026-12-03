@@ -3,9 +3,10 @@ import type { AgentAvatar, AgentCapabilities, PermissionMode } from './types';
 import { DEFAULT_AGENT_CAPABILITIES } from './agentDefaults';
 import type { PluginTemplateView } from './plugins/types';
 
-/** A curated starting point for the Agentes layout. Templates are local,
- * versioned with the app and never grant capabilities beyond the factory
- * defaults: a template can only restrict them. */
+/** A curated starting point for the Agentes layout. Templates are local and
+ * versioned with the app: each one is a role profile that narrows the factory
+ * capabilities to the tools the role needs and sets a permission mode and
+ * memory policy. A template can only remove access, never grant it. */
 export interface AgentTemplate {
   id: string;
   nameKey: string;
@@ -55,6 +56,72 @@ export interface LocalizedAgentTemplate {
   template?: { pluginId: string; templateId: string } | null;
 }
 
+/** Tool groups used by the bundled profiles. Names must exist in
+ * `AGENT_TOOL_OPTIONS`; the editor shows them as an explicit allowlist. */
+export const TEMPLATE_TOOLS = {
+  WEB: ['web_search', 'fetch_url'],
+  READ: [
+    'read_file',
+    'list_dir',
+    'search_files',
+    'search_text',
+    'read_tool_output',
+    'list_artifacts',
+    'read_artifact',
+  ],
+  WRITE: ['create_file', 'write_file', 'edit_file'],
+  EXEC: [
+    'run_code',
+    'run_checks',
+    'git_status',
+    'git_diff',
+    'git_log',
+    'run_command',
+    'job_list',
+    'job_output',
+    'job_kill',
+  ],
+  ROUTINES: ['routine_list', 'routine_create', 'routine_update', 'routine_delete'],
+  MEMORY: ['memory'],
+  TODOS: ['todo_write'],
+} as const;
+
+type ProfileOptions = {
+  webSearch?: boolean;
+  fileAccess?: boolean;
+  codeExecution?: boolean;
+  automation?: boolean;
+  memoryEnabled?: boolean;
+  permissionMode: PermissionMode;
+  tools: readonly string[];
+};
+
+/** Factory defaults minus everything the role does not need. */
+function profile(options: ProfileOptions): Pick<
+  AgentTemplate,
+  'capabilities' | 'memoryEnabled' | 'permissionMode'
+> {
+  return {
+    capabilities: {
+      webSearch: options.webSearch ?? false,
+      fileAccess: options.fileAccess ?? false,
+      codeExecution: options.codeExecution ?? false,
+      delegation: false,
+      automation: options.automation ?? false,
+      sharedMemory: false,
+      skillsWrite: false,
+      createAgents: false,
+      computerUse: false,
+      screenCapture: false,
+      browserUse: false,
+      dockerExecution: false,
+      tools: [...options.tools],
+    },
+    memoryEnabled: options.memoryEnabled ?? false,
+    permissionMode: options.permissionMode,
+  };
+}
+
 export const AGENT_TEMPLATES: AgentTemplate[] = [
   {
     id: 'assistant',
@@ -65,6 +132,12 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
     departmentKey: 'departments.general',
     instructionsKey: 'templates.assistant.instructions',
     starterKeys: ['templates.assistant.starter.0', 'templates.assistant.starter.1'],
+    ...profile({
+      fileAccess: true,
+      memoryEnabled: true,
+      permissionMode: 'edit',
+      tools: [...TEMPLATE_TOOLS.READ, ...TEMPLATE_TOOLS.WRITE, ...TEMPLATE_TOOLS.MEMORY],
+    }),
   },
   {
     id: 'researcher',
@@ -75,6 +148,13 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
     departmentKey: 'departments.research',
     instructionsKey: 'templates.researcher.instructions',
     starterKeys: ['templates.researcher.starter.0', 'templates.researcher.starter.1'],
+    ...profile({
+      webSearch: true,
+      fileAccess: true,
+      memoryEnabled: true,
+      permissionMode: 'read_only',
+      tools: [...TEMPLATE_TOOLS.WEB, ...TEMPLATE_TOOLS.READ, ...TEMPLATE_TOOLS.MEMORY],
+    }),
   },
   {
     id: 'engineer',
@@ -85,6 +165,19 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
     departmentKey: 'departments.engineering',
     instructionsKey: 'templates.engineer.instructions',
     starterKeys: ['templates.engineer.starter.0', 'templates.engineer.starter.1'],
+    ...profile({
+      webSearch: true,
+      fileAccess: true,
+      codeExecution: true,
+      permissionMode: 'edit',
+      tools: [
+        ...TEMPLATE_TOOLS.WEB,
+        ...TEMPLATE_TOOLS.READ,
+        ...TEMPLATE_TOOLS.WRITE,
+        ...TEMPLATE_TOOLS.EXEC,
+        ...TEMPLATE_TOOLS.TODOS,
+      ],
+    }),
   },
   {
     id: 'reviewer',
@@ -95,6 +188,12 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
     departmentKey: 'departments.quality',
     instructionsKey: 'templates.reviewer.instructions',
     starterKeys: ['templates.reviewer.starter.0', 'templates.reviewer.starter.1'],
+    ...profile({
+      fileAccess: true,
+      codeExecution: true,
+      permissionMode: 'read_only',
+      tools: [...TEMPLATE_TOOLS.READ, ...TEMPLATE_TOOLS.EXEC],
+    }),
   },
   {
     id: 'writer',
@@ -105,6 +204,12 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
     departmentKey: 'departments.content',
     instructionsKey: 'templates.writer.instructions',
     starterKeys: ['templates.writer.starter.0', 'templates.writer.starter.1'],
+    ...profile({
+      fileAccess: true,
+      memoryEnabled: true,
+      permissionMode: 'edit',
+      tools: [...TEMPLATE_TOOLS.READ, ...TEMPLATE_TOOLS.WRITE, ...TEMPLATE_TOOLS.MEMORY],
+    }),
   },
   {
     id: 'ops',
@@ -115,6 +220,18 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
     departmentKey: 'departments.operations',
     instructionsKey: 'templates.ops.instructions',
     starterKeys: ['templates.ops.starter.0', 'templates.ops.starter.1'],
+    ...profile({
+      fileAccess: true,
+      codeExecution: true,
+      automation: true,
+      permissionMode: 'edit',
+      tools: [
+        ...TEMPLATE_TOOLS.READ,
+        ...TEMPLATE_TOOLS.EXEC,
+        ...TEMPLATE_TOOLS.ROUTINES,
+        ...TEMPLATE_TOOLS.TODOS,
+      ],
+    }),
   },
   {
     id: 'analyst',
@@ -125,6 +242,12 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
     departmentKey: 'departments.data',
     instructionsKey: 'templates.analyst.instructions',
     starterKeys: ['templates.analyst.starter.0', 'templates.analyst.starter.1'],
+    ...profile({
+      fileAccess: true,
+      codeExecution: true,
+      permissionMode: 'read_only',
+      tools: [...TEMPLATE_TOOLS.READ, ...TEMPLATE_TOOLS.EXEC],
+    }),
   },
   {
     id: 'support',
@@ -135,6 +258,13 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
     departmentKey: 'departments.support',
     instructionsKey: 'templates.support.instructions',
     starterKeys: ['templates.support.starter.0', 'templates.support.starter.1'],
+    ...profile({
+      webSearch: true,
+      fileAccess: true,
+      memoryEnabled: true,
+      permissionMode: 'read_only',
+      tools: [...TEMPLATE_TOOLS.WEB, ...TEMPLATE_TOOLS.READ, ...TEMPLATE_TOOLS.MEMORY],
+    }),
   },
 ];
 

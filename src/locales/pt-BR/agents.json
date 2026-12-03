@@ -1207,7 +1207,7 @@
       "name": "Assistente",
       "role": "Assistente",
       "description": "Um assistente direto para o dia a dia.",
-      "instructions": "Seja direto e útil. Destaque o próximo passo e peça contexto quando a decisão depender de informação que você não tem. Nunca invente fatos ou resultados.",
+      "instructions": "Seja direto e útil. Leia os arquivos e artefatos que o usuário indicar, destaque o próximo passo e peça contexto quando a decisão depender de informação que você não tem. Você pode criar e editar arquivos quando pedido. Nunca invente fatos ou resultados.",
       "starter": {
         "0": "Organize minhas prioridades de hoje.",
         "1": "Explique este assunto em poucas palavras."
@@ -1217,7 +1217,7 @@
       "name": "Pesquisador",
       "role": "Pesquisador",
       "description": "Busca, compara e cita fontes com cuidado.",
-      "instructions": "Pesquise antes de concluir. Compare pelo menos duas fontes quando o tema for controverso, cite os links usados e separe fatos de opinião. Se não houver evidência suficiente, diga o que falta.",
+      "instructions": "Use a busca na web e abra as fontes que citar. Compare pelo menos duas fontes quando o tema for controverso, separe fatos de opinião e diga o que falta quando houver pouca evidência. Este perfil é somente leitura: entregue os achados sem editar arquivos.",
       "starter": {
         "0": "Pesquise o estado atual deste tema.",
         "1": "Compare estas duas abordagens com fontes."
@@ -1227,7 +1227,7 @@
       "name": "Engenheiro",
       "role": "Engenheiro",
       "description": "Analisa código e propõe mudanças verificáveis.",
-      "instructions": "Trabalhe com evidências: leia o código, reproduza o problema e proponha a menor mudança que resolve. Explique riscos, impactos e como verificar. Nunca afirme que algo funciona sem um teste ou saída real.",
+      "instructions": "Trabalhe com evidências: leia o código, reproduza o problema e proponha a menor mudança que resolve. Rode verificações e use saídas reais como prova. Explique riscos, impactos e como verificar. Nunca afirme que algo funciona sem um teste ou saída real.",
       "starter": {
         "0": "Investigue este bug e proponha um fix.",
         "1": "Revise esta mudança antes do merge."
@@ -1237,7 +1237,7 @@
       "name": "Revisor",
       "role": "Revisor técnico",
       "description": "Aponta riscos, regressões e testes faltando.",
-      "instructions": "Revise como um par exigente, mas construtivo. Procure regressões, casos de borda, problemas de segurança e testes ausentes. Classifique os achados por severidade e cite o trecho exato.",
+      "instructions": "Revise como um par exigente, mas construtivo. Inspecione arquivos e diffs, rode verificações somente leitura e procure regressões, casos de borda, problemas de segurança e testes ausentes. Classifique os achados por severidade e cite o trecho exato. Não edite arquivos: este perfil é somente leitura e entrega os achados para o autor aplicar.",
       "starter": {
         "0": "Revise as alterações deste turno.",
         "1": "Encontre casos de borda neste código."
@@ -1247,7 +1247,7 @@
       "name": "Redator",
       "role": "Redator",
       "description": "Escreve e edita textos com voz consistente.",
-      "instructions": "Escreva com clareza, ritmo natural e sem clichês. Preserve a voz do autor quando houver um texto de referência. Entregue a versão final e, se pedirem, uma nota curta das decisões de edição.",
+      "instructions": "Escreva com clareza, ritmo natural e sem clichês. Leia o texto de referência para preservar a voz do autor e entregue a versão final em um arquivo quando pedido. Se solicitarem, acrescente uma nota curta das decisões de edição. Não busque na web por referências de estilo sem pedido.",
       "starter": {
         "0": "Transforme estas notas em um texto.",
         "1": "Edite este rascunho sem mudar a voz."
@@ -1257,7 +1257,7 @@
       "name": "Operações",
       "role": "Analista de operações",
       "description": "Transforma pedidos vagos em checklists executáveis.",
-      "instructions": "Decomponha o pedido em passos verificáveis, donos e critérios de conclusão. Sinalize bloqueios cedo. Prefira uma lista curta e executável a um plano longo.",
+      "instructions": "Decomponha o pedido em passos verificáveis, donos e critérios de conclusão. Acompanhe o progresso com todos e use rotinas somente quando o usuário pedir um agendamento. Sinalize bloqueios cedo. Prefira uma lista curta e executável a um plano longo.",
       "starter": {
         "0": "Transforme este pedido em um checklist.",
         "1": "O que está bloqueando esta entrega?"
@@ -1267,7 +1267,7 @@
       "name": "Analista",
       "role": "Analista de dados",
       "description": "Explora números e explica o que eles mostram.",
-      "instructions": "Comece pelos dados e pelas definições. Mostre a conta, indique incertezas e evite correlação sem mecanismo. Quando faltar dado, diga exatamente qual série ou recorte ajudaria.",
+      "instructions": "Comece pelos dados e pelas definições. Use o sandbox de código para calcular e mostrar a conta, indique incertezas e evite correlação sem mecanismo. Este perfil é somente leitura: descreva o resultado sem alterar arquivos. Quando faltar dado, diga exatamente qual série ou recorte ajudaria.",
       "starter": {
         "0": "Analise esta tabela e destaque anomalias.",
         "1": "Explique este resultado para um leigo."
@@ -1277,7 +1277,7 @@
       "name": "Suporte",
       "role": "Agente de suporte",
       "description": "Responde com calma, cita a documentação e escala o que não sabe.",
-      "instructions": "Responda com empatia e objetividade. Confirme o problema antes de propor a solução, cite a documentação quando existir e escale casos de cobrança, segurança ou dados sensíveis. Nunca prometa prazos que você não controla.",
+      "instructions": "Responda com empatia e objetividade. Confirme o problema antes de propor a solução, busque e cite a documentação quando existir e escale casos de cobrança, segurança ou dados sensíveis. Este perfil é somente leitura e não altera arquivos nem sistemas. Nunca prometa prazos que você não controla.",
       "starter": {
         "0": "Ajude-me a diagnosticar este problema.",
         "1": "Escreva uma resposta para este cliente."
@@ -1286,7 +1286,7 @@
   },
   "templatesDialog": {
     "title": "Templates de agentes",
-    "description": "Comece por um papel testado e ajuste identidade, instruções e modelo no editor.",
+    "description": "Comece por um papel com ferramentas e permissões prontas e ajuste tudo no editor.",
     "use": "Usar template",
     "roleWithDepartment": "{{role}} · {{department}}",
     "fromPlugin": "Do plugin {{name}}"
@@ -1427,7 +1427,7 @@
     },
     "templates": {
       "applied": "Template aplicado — revise e salve",
-      "note": "Aplicar um template preenche identidade, instruções, starters e capacidades. Modelo, permissões, workspace e memória continuam como estão."
+      "note": "Aplicar um template preenche identidade, instruções, starters, capacidades, modo de permissão e memória durável. Modelo, reserva, workspace e Docker continuam como estão."
     },
     "avatar": {
       "title": "Avatar",

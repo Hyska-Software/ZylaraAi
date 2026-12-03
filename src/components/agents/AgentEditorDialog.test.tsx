@@ -147,6 +147,32 @@ describe('AgentEditorDialog — templates', () => {
     expect(screen.getByRole('switch', { name: 'Busca web' }).getAttribute('aria-checked')).toBe(
       'true',
     );
+    expect(screen.getByRole('switch', { name: 'Executar código' }).getAttribute('aria-checked')).toBe(
+      'false',
+    );
+    expect((screen.getByLabelText('Permissões') as HTMLSelectElement).value).toBe('read_only');
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Memória' }));
+    expect(screen.getByRole('switch', { name: 'Memória durável' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+  });
+
+  it('substitui o perfil anterior ao aplicar outro template', () => {
+    render(<AgentEditorDialog />);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Templates' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Pesquisador/ }));
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Templates' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Engenheiro/ }));
+
+    expect((screen.getByLabelText('Nome') as HTMLInputElement).value).toBe('Engenheiro');
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
+    expect(screen.getByRole('switch', { name: 'Executar código' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect((screen.getByLabelText('Permissões') as HTMLSelectElement).value).toBe('edit');
   });
 
   it('não mostra a aba Templates ao editar um agente existente', () => {
