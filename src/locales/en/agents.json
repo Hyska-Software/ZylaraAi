@@ -1792,6 +1792,12 @@
     }
   },
   "sidebar": {
+    "agentCount_one": "{{count}} agent",
+    "agentCount_other": "{{count}} agents",
+    "activeRuns_one": "{{count}} run in progress",
+    "activeRuns_other": "{{count}} runs in progress",
+    "newThreadAria": "New conversation with {{name}}",
+    "emptyHint": "Create a persona with a role, model and memory.",
     "expandThreads": "Expand conversations",
     "collapseThreads": "Collapse conversations",
     "threadOptions": "Options for {{title}}",

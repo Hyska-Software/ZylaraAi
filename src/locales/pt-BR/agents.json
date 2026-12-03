@@ -1792,6 +1792,12 @@
     }
   },
   "sidebar": {
+    "agentCount_one": "{{count}} agente",
+    "agentCount_other": "{{count}} agentes",
+    "activeRuns_one": "{{count}} execução em andamento",
+    "activeRuns_other": "{{count}} execuções em andamento",
+    "newThreadAria": "Nova conversa com {{name}}",
+    "emptyHint": "Crie uma persona com papel, modelo e memória.",
     "expandThreads": "Expandir conversas",
     "collapseThreads": "Recolher conversas",
     "threadOptions": "Opções de {{title}}",

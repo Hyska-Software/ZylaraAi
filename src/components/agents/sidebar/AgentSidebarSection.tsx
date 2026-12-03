@@ -1,0 +1,115 @@
+import type { ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
+
+import { cn } from '@/lib/utils';
+
+export interface AgentSidebarSectionAction {
+  /** Accessible name of the icon action. */
+  label: string;
+  icon: ReactNode;
+  onSelect: () => void;
+}
+
+export interface AgentSidebarSectionHeaderProps {
+  /** Sentence-case section name (11px, subtle). */
+  label: string;
+  /** Optional trailing count rendered next to the label. */
+  count?: number;
+  /** Optional leading glyph (pin, hash, ...). Decorative. */
+  icon?: ReactNode;
+  /** Optional trailing icon action (create channel, ...). */
+  action?: AgentSidebarSectionAction;
+  /** Turns the label into a disclosure button. */
+  collapsible?: boolean;
+  collapsed?: boolean;
+  onToggle?: () => void;
+  /** Id of the region controlled by the disclosure button. */
+  controlsId?: string;
+}
+
+/**
+ * Section header of the Agentes sidebar: one calm 28px row with a sentence-case
+ * label, an optional count and a single icon action. Collapsible sections expose
+ * `aria-expanded`/`aria-controls` and rotate the chevron.
+ */
+export function AgentSidebarSectionHeader({
+  label,
+  count,
+  icon,
+  action,
+  collapsible = false,
+  collapsed = false,
+  onToggle,
+  controlsId,
+}: AgentSidebarSectionHeaderProps) {
+  const content = (
+    <>
+      {icon ? <span className="shrink-0 text-foreground-subtle">{icon}</span> : null}
+      <span className="min-w-0 truncate">{label}</span>
+      {typeof count === 'number' && count > 0 ? (
+        <span className="shrink-0 text-[10px] tabular-nums text-foreground-subtle">{count}</span>
+      ) : null}
+    </>
+  );
+
+  return (
+    <div className="flex items-center">
+      {collapsible ? (
+        <button
+          type="button"
+          aria-expanded={!collapsed}
+          aria-controls={collapsed ? undefined : controlsId}
+          onClick={onToggle}
+          className={cn(
+            'flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md pl-2 pr-1 text-[11px] font-medium text-foreground-subtle',
+            'transition-colors duration-150 hover:text-foreground-muted',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none',
+          )}
+        >
+          <ChevronRight
+            aria-hidden
+            className={cn(
+              'size-3 shrink-0 transition-transform duration-150 motion-reduce:transition-none',
+              !collapsed && 'rotate-90',
+            )}
+          />
+          {content}
+        </button>
+      ) : (
+        <div className="flex h-7 min-w-0 flex-1 items-center gap-1 pl-2 pr-1 text-[11px] font-medium text-foreground-subtle">
+          {content}
+        </div>
+      )}
+      {action ? (
+        <button
+          type="button"
+          aria-label={action.label}
+          title={action.label}
+          onClick={action.onSelect}
+          className={cn(
+            'mr-1 flex size-6 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
+            'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none',
+          )}
+        >
+          {action.icon}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+export interface AgentSidebarSectionProps extends AgentSidebarSectionHeaderProps {
+  children: ReactNode;
+  className?: string;
+}
+
+/** Header plus its rows; collapsed sections unmount the children. */
+export function AgentSidebarSection({ children, className, ...header }: AgentSidebarSectionProps) {
+  return (
+    <section className={cn('mb-2', className)}>
+      <AgentSidebarSectionHeader {...header} />
+      {header.collapsed ? null : children}
+    </section>
+  );
+}

@@ -493,3 +493,84 @@ describe('AgentSidebar — compact activity bar', () => {
     expect(screen.getByRole('button', { name: /Quadro de tarefas/ })).toBeTruthy();
   });
 });
+
+describe('AgentSidebar — novo desenho', () => {
+  it('mostra o cabeçalho com contador de personas e ações agrupadas', async () => {
+    render(<AgentSidebar />);
+    await screen.findByText('Planejamento');
+
+    expect(screen.getByText('Agentes')).toBeTruthy();
+    expect(screen.getByTitle('1 agente')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /painel do agente/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Quadro de tarefas' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Novo agente' })).toBeTruthy();
+  });
+
+  it('filtra a lista pelo campo cheio e limpa com um clique', async () => {
+    render(<AgentSidebar />);
+    const input = (await screen.findByLabelText('Buscar agentes ou conversas')) as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: 'zzz' } });
+    expect(await screen.findByText(/Nenhum agente ou conversa encontrado/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar busca' }));
+    expect(input.value).toBe('');
+    expect(await screen.findByText('Planejamento')).toBeTruthy();
+  });
+
+  it('não mostra a faixa de atividade sem turnos em execução', async () => {
+    render(<AgentSidebar />);
+    await screen.findByText('Planejamento');
+    expect(screen.queryByLabelText(/turno\(s\) em andamento/)).toBeNull();
+  });
+
+  it('mostra a faixa de atividade com o contador quando há turnos', async () => {
+    useChatStore.setState({ streamsByConversation: { 'thread-1': stream() } });
+    render(<AgentSidebar />);
+    expect(await screen.findByLabelText('Atividade: 1 turno(s) em andamento')).toBeTruthy();
+  });
+
+  it('recolhe e expande o grupo do departamento', async () => {
+    render(<AgentSidebar />);
+    const header = await screen.findByRole('button', { name: /^Engenharia/ });
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: /^Irineu/ })).toBeTruthy();
+
+    fireEvent.click(header);
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: /^Irineu/ })).toBeNull();
+
+    fireEvent.click(header);
+    expect(await screen.findByRole('button', { name: /^Irineu/ })).toBeTruthy();
+  });
+
+  it('expõe a ação rápida de nova conversa na linha do agente', async () => {
+    render(<AgentSidebar />);
+    expect(await screen.findByRole('button', { name: 'Nova conversa com Irineu' })).toBeTruthy();
+  });
+
+  it('mantém a criação de canal no cabeçalho da seção Canais', async () => {
+    mocks.listAgentChannels.mockResolvedValue([channel()]);
+    render(<AgentSidebar />);
+    await screen.findByRole('button', { name: 'Lançamento' });
+    expect(screen.getByText('Canais')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Novo canal' })).toBeTruthy();
+  });
+
+  it('mostra o estado vazio com a ação de criar agente', async () => {
+    useAgentStore.setState({
+      agentsById: {},
+      orderedIds: [],
+      status: 'ready',
+      error: null,
+      mutationById: {},
+      initialized: true,
+    });
+    useChatStore.setState({ conversations: [], activeId: null });
+    render(<AgentSidebar />);
+
+    expect(await screen.findByText('Nenhum agente ainda.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Criar agente' }));
+    expect(useUiStore.getState().agentEditor).toEqual({ mode: 'create' });
+  });
+});

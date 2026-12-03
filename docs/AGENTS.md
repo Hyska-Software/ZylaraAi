@@ -554,6 +554,28 @@ Contrato completo: `docs/DOCKER.md`.
 - Dados: identidade/modelo/capabilities, uso, memória, tarefas, fila, conversa e
   auditoria recente de computer use.
 
+## 9.5 Sidebar esquerda do agente
+
+- `AgentSidebar` (`src/components/agents/**`) compõe, de cima para baixo:
+  `SidebarChromeRow` (quando o rail compacto não assume o chrome), masthead com
+  título **Agentes**, contador de personas e cluster de ações (painel direito,
+  quadro de tarefas, novo agente), botão **Nova conversa** (desabilitado sem
+  persona ativa), slot `agent.sidebar.header`, busca preenchida, faixa de
+  atividade (`accent-soft`) exibida só com streams e o rodapé com
+  Equipe/Rotinas/Plugins, Configurações e seletor de layout.
+- Seções na ordem **Fixados → departamentos → Canais**; cada cabeçalho tem
+  11 px, rótulo sentence case, contador e uma única ação (`+` dos canais).
+  Departamentos são disclosure (`aria-expanded`/`aria-controls`) e a busca força
+  a expansão; a seção de canais some durante a busca quando não há resultado.
+- A linha do agente tem duas linhas (avatar, nome, papel, capacidades e total de
+  conversas) e ações no hover (**+** nova conversa e **…** menu). A thread
+  aninhada (28 px) mantém horário/status, contador de fila e Stop no menu.
+- Reordenar por arrasto e Alt+↑/↓ continua em agentes, threads e canais; os slots
+  `agent.sidebar.header`, `agent.thread.row.frame`, `agent.channel.row.frame`,
+  `agent.sidebar.footer` e `sidebar.nav.before|after` são preservados.
+- Com `CompactRail` ativo (`legacyLayoutEnabled: false`) os controles de chrome e
+  do rodapé desaparecem, como nos demais layouts.
+
 ## 10. Cache e segurança
 
 - O prompt do agente é congelado por sessão; a memória e o estado de rotina/
