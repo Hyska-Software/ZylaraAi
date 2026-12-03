@@ -25,7 +25,7 @@ import {
 } from '@/components/ui';
 import { JobsBar, PlanCard, SubagentList, TodoCard } from '@/components/agent';
 import { AUTONOMOUS_MODE_WARNING_KEY, AUTONOMOUS_MODE_WARNING_TITLE_KEY } from '@/lib/permissionModes';
-import { useChatStore, useCodeStore, useUiStore } from '@/lib/store';
+import { effectivePlanMode, useChatStore, useCodeStore, useUiStore } from '@/lib/store';
 import type { PermissionMode } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { GoalControls } from './GoalControls';
@@ -106,7 +106,6 @@ export function CodeSessionControls({
       state.conversations.find((conversation) => conversation.id === conversationId)?.permissionMode,
   );
   const setPermissionMode = useCodeStore((state) => state.setPermissionMode);
-  const setPlanMode = useCodeStore((state) => state.setPlanMode);
   const killJob = useCodeStore((state) => state.killJob);
   const refreshJobs = useCodeStore((state) => state.refreshJobs);
   const [permissionBusy, setPermissionBusy] = useState(false);
@@ -116,14 +115,16 @@ export function CodeSessionControls({
   // O modo real vem da sessão (snapshot) ou da linha da conversa; o fallback
   // final é o padrão de fábrica do Code (Autônomo) enquanto nada carregou.
   const permissionMode = session?.permissionMode ?? fallbackPermissionMode ?? 'autonomous';
-  const planMode = session?.planMode ?? false;
+  const planMode = effectivePlanMode(session);
+  const staged = session?.pendingPlanMode ?? null;
   const plan = session?.plan ?? null;
   const todos = session?.todos ?? [];
   const jobs = session?.jobs ?? [];
   const PermissionIcon = PERMISSION_ICONS[permissionMode];
   const permissionLabel = tc(PERMISSION_LABEL_KEYS[permissionMode]);
   const permissionDescription = tc(PERMISSION_DESCRIPTION_KEYS[permissionMode]);
-  const planTitle = tc(planMode ? PLAN_TITLE_ON_KEY : PLAN_TITLE_OFF_KEY);
+  const planTitle =
+    staged === true ? tc('planMode.pendingTooltip') : tc(planMode ? PLAN_TITLE_ON_KEY : PLAN_TITLE_OFF_KEY);
   const planStateLabel =
     plan?.state === 'planning'
       ? tc('session.planState.planning')
@@ -150,9 +151,20 @@ export function CodeSessionControls({
 
   const togglePlanMode = async () => {
     if (planBusy) return;
+    const store = useCodeStore.getState();
+    // Enabling is staged until a message is sent; cancelling a staged intent is
+    // also local. Only releasing a committed mode writes to the backend now.
+    if (store.byConversation[conversationId]?.pendingPlanMode != null) {
+      store.stagePlanMode(conversationId, null);
+      return;
+    }
+    if (!planMode) {
+      store.stagePlanMode(conversationId, true);
+      return;
+    }
     setPlanBusy(true);
     try {
-      await setPlanMode(conversationId, !planMode);
+      await store.setPlanMode(conversationId, false);
     } finally {
       setPlanBusy(false);
     }

@@ -38,6 +38,7 @@ import {
   useChatStore,
   useCodeStore,
   useUiStore,
+  effectivePlanMode,
 } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { AttachmentChips } from './AttachmentChips';
@@ -183,7 +184,7 @@ export function Composer() {
    */
   const planModeActive = useCodeStore((state) =>
     codeSessionConversation
-      ? (state.byConversation[codeSessionConversation.id]?.planMode ?? false)
+      ? effectivePlanMode(state.byConversation[codeSessionConversation.id])
       : false,
   );
   const creatorModeActive = useCodeStore((state) =>
@@ -566,19 +567,15 @@ export function Composer() {
             });
             return;
           }
-          const current = useCodeStore.getState().byConversation[conversationId];
-          if (current?.planMode) {
+          const store = useCodeStore.getState();
+          if (effectivePlanMode(store.byConversation[conversationId])) {
             toast.info(t('toasts.planAlreadyActive'));
             return;
           }
-          // Estado da sessão vive no `codeStore` (não chamar `api` direto): o
-          // chip do composer reflete a mudança otimista e faz rollback no erro.
-          void useCodeStore
-            .getState()
-            .setPlanMode(conversationId, true)
-            .then((ok) => {
-              if (ok) toast.success(t('toasts.planEnabled'));
-            });
+          // Staged only: the chip turns on now, but the backend (and therefore
+          // the running agent) sees the mode when the message is actually sent.
+          store.stagePlanMode(conversationId, true);
+          toast.success(t('toasts.planEnabled'));
           return;
         }
         case 'plan-off': {
@@ -588,12 +585,17 @@ export function Composer() {
             });
             return;
           }
-          void useCodeStore
-            .getState()
-            .setPlanMode(conversationId, false)
-            .then((ok) => {
-              if (ok) toast.success(t('toasts.planDisabled'));
-            });
+          const store = useCodeStore.getState();
+          // Cancelling a staged intent is renderer-only; releasing a committed
+          // mode stays immediate so the running turn can continue in this turn.
+          if (store.byConversation[conversationId]?.pendingPlanMode != null) {
+            store.stagePlanMode(conversationId, null);
+            toast.success(t('toasts.planDisabled'));
+            return;
+          }
+          void store.setPlanMode(conversationId, false).then((ok) => {
+            if (ok) toast.success(t('toasts.planDisabled'));
+          });
           return;
         }
         case 'creator-on': {

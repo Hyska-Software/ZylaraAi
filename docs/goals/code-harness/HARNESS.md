@@ -294,6 +294,13 @@ tratado como dado. `read_tool_output` só lê spills da própria sessão.
   (`permission/mode` em `code_events`) e informada ao modelo **no mesmo turno**: a política relê
   `permission_mode`/`plan_mode` do banco a cada tool call e o loop anexa uma nota de
   "# Permission update" ao system prompt quando o estado muda entre passos.
+- A **ativação** do Modo Plano pelo chip ou `/plan` é uma intenção **preparada no renderer**
+  (`codeStore.pendingPlanMode`): o badge acende na hora, mas nenhum evento `plan/mode` é gravado.
+  O modo só se torna autoritativo quando o usuário **envia uma mensagem** — o `chatStore` faz o
+  commit logo antes do turno, e uma mensagem enfileirada carrega sua própria intenção
+  (`MessageQueueItem.planMode`) e a aplica no despacho. Assim um toggle sozinho nunca muda o
+  agente em andamento. **Desativar** um modo já confirmado (chip, `/plan off` ou aprovação do
+  card) continua imediato e libera o turno corrente.
 - Modo Plano é overlay (vale sobre qualquer modo), ativado por `/plan` ou chip, e tem **quatro
   saídas** no gate do card: **Aprovar e executar** (Plano off, mantém o modo de permissão atual),
   **Aprovar e revisar cada edição** (Plano off → Revisar: cada escrita pede aprovação),

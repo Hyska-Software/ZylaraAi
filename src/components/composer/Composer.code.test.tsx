@@ -460,27 +460,19 @@ describe('Composer — comandos /', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('/plan ativa o modo Plano no codeStore e mantém o texto de instrução', async () => {
-    mocks.setPlanMode.mockResolvedValue({
-      conversationId: 'c-1',
-      permissionMode: 'edit',
-      planMode: true,
-      todos: [],
-      jobs: [],
-      approvals: [],
-    });
+  it('/plan prepara o modo Plano no codeStore sem escrever no backend e mantém o texto', async () => {
     render(<Composer />);
 
     typeInComposer('/plan');
     fireEvent.keyDown(textarea(), { key: 'Enter' });
 
-    await waitFor(() => expect(mocks.setPlanMode).toHaveBeenCalledWith('c-1', true));
     expect(textarea().value).toContain('Planeje a solução para esta tarefa');
-    await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'Modo Plano: ativado' }).getAttribute('aria-pressed'),
-      ).toBe('true'),
-    );
+    await waitFor(() => expect(useCodeStore.getState().byConversation['c-1']?.pendingPlanMode).toBe(true));
+    expect(useCodeStore.getState().byConversation['c-1']?.planMode).toBe(false);
+    expect(mocks.setPlanMode).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: 'Modo Plano: ativado' }).getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 
   it('/plan não chama o backend quando o modo já está ativo', async () => {
@@ -513,6 +505,23 @@ describe('Composer — comandos /', () => {
     expect(
       screen.getByRole('button', { name: 'Modo Plano: desativado' }).getAttribute('aria-pressed'),
     ).toBe('false');
+  });
+
+  it('/plan off cancela uma intenção pendente sem chamar o backend', async () => {
+    useCodeStore.setState({
+      byConversation: { 'c-1': { ...emptyCodeSession('c-1'), pendingPlanMode: true } },
+    });
+    render(<Composer />);
+
+    typeInComposer('/');
+    await screen.findByRole('option', { name: /\/plan off/ });
+    fireEvent.click(screen.getByRole('option', { name: /\/plan off/ }));
+
+    await waitFor(() =>
+      expect(useCodeStore.getState().byConversation['c-1']?.pendingPlanMode).toBeNull(),
+    );
+    expect(useCodeStore.getState().byConversation['c-1']?.planMode).toBe(false);
+    expect(mocks.setPlanMode).not.toHaveBeenCalled();
   });
 
   it('abre somente os comandos de plugin no Chat', async () => {

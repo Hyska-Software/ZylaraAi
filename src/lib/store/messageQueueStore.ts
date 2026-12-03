@@ -20,6 +20,11 @@ export interface MessageQueueItem {
   reasoning: ReasoningSelection | null;
   turnOptions?: Partial<TurnOptions>;
   goalRequest?: boolean;
+  /**
+   * Plan-mode intent captured when the message was queued. Committed right
+   * before this item becomes a turn — a composer toggle alone never writes it.
+   */
+  planMode?: boolean;
   createdAt: number;
 }
 
@@ -187,7 +192,11 @@ export function sanitizeMessageQueue(value: unknown): {
       raw.byConversation as Record<string, unknown>,
     )) {
       if (!Array.isArray(items)) continue;
-      const clean = items.filter(isQueueItem);
+      // A malformed optional intent must not discard an otherwise valid message.
+      const clean = items.filter(isQueueItem).map((entry) => {
+        const { planMode, ...rest } = entry;
+        return typeof planMode === 'boolean' ? { ...rest, planMode } : rest;
+      });
       if (clean.length > 0) byConversation[conversationId] = clean;
     }
   }

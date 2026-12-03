@@ -36,7 +36,7 @@ import { useMessageQueueStore, compactMessageQueue, type MessageQueueItem } from
 import { useAgentSuggestionStore } from './agentSuggestionStore';
 import { useAgentStore } from './agentStore';
 import { useAppStore } from './appStore';
-import { isCodeEvent, useCodeStore } from './codeStore';
+import { effectivePlanMode, isCodeEvent, useCodeStore } from './codeStore';
 import { useCacheStore } from './cacheStore';
 import { useUiStore, type LayoutMode } from './uiStore';
 
@@ -52,6 +52,26 @@ export function hasSendCredential(
     Boolean(keys?.find((entry) => entry.providerId === provider.id)?.hasKey) ||
     auth?.find((entry) => entry.providerId === provider.id)?.state === 'signed-in'
   );
+}
+
+/** Plan mode belongs to Code sessions (native or Agent with a workspace). */
+function codeSessionCapable(
+  layoutMode: LayoutMode,
+  conversation: Conversation | undefined,
+): boolean {
+  return layoutMode === 'code' || (layoutMode === 'agent' && Boolean(conversation?.workspaceId));
+}
+
+/** Reads (and, for non-Code targets, clears) the composer's staged Plan mode. */
+function stagedPlanMode(conversationId: string, conversation: Conversation | undefined): boolean | null {
+  const store = useCodeStore.getState();
+  const pending = store.byConversation[conversationId]?.pendingPlanMode ?? null;
+  if (pending === null) return null;
+  if (!codeSessionCapable(useUiStore.getState().layoutMode, conversation)) {
+    store.stagePlanMode(conversationId, null);
+    return null;
+  }
+  return pending;
 }
 
 const runReorder = createSerialRunner();
@@ -2001,16 +2021,25 @@ export const useChatStore = create<ChatState>()((set, get) => {
    * to an Agentes thread; Chat/Code resolve the route from the item, then the
    * conversation, then the global selection.
    */
-  const startQueueItem = (
+  const startQueueItem = async (
     conversationId: string,
     item: MessageQueueItem,
-  ): boolean => {
+  ): Promise<boolean> => {
     const agent = item.agentId
       ? useAgentStore.getState().agentsById[item.agentId]
       : undefined;
     if (item.agentId && (!agent || agent.archivedAt !== null)) {
       useMessageQueueStore.getState().pause(conversationId, true);
       toast.error(t('chat:toasts.queuePaused'));
+      return false;
+    }
+    // A queued item owns its intent: commit its own Plan mode snapshot (never
+    // the composer's current pending state) before the harness builds the turn.
+    const committed = await useCodeStore
+      .getState()
+      .commitPlanMode(conversationId, item.planMode ?? null);
+    if (!committed) {
+      useMessageQueueStore.getState().pause(conversationId, true);
       return false;
     }
     const conversation = get().conversations.find(
@@ -2071,7 +2100,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       if (selectConversationStream(get(), target)) return false;
       if (get().pendingTurnsByConversation[target]) return false;
       if (useMessageQueueStore.getState().isPaused(target)) return false;
-      if (!startQueueItem(target, item)) return false;
+      if (!(await startQueueItem(target, item))) return false;
       useMessageQueueStore.getState().dequeue(target);
       return true;
     } finally {
@@ -2113,7 +2142,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           toast.error(t('chat:toasts.interruptFailed'));
           return;
         }
-        if (startQueueItem(conversationId, preempt.item)) {
+        if (await startQueueItem(conversationId, preempt.item)) {
           useMessageQueueStore.getState().remove(conversationId, preempt.item.id);
         }
         return;
@@ -2714,7 +2743,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           toast.info(t('chat:toasts.waitForResponse'));
           return false;
         }
-        if (!startQueueItem(conversationId, item)) return false;
+        if (!(await startQueueItem(conversationId, item))) return false;
         useMessageQueueStore.getState().remove(conversationId, itemId);
         useMessageQueueStore.getState().pause(conversationId, false);
         return true;
@@ -2800,6 +2829,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
           useAppStore.getState().selection;
         const reasoning =
           options?.reasoning !== undefined ? options.reasoning : selection.reasoning;
+        // Snapshot the staged intent now; toggling the chip later does not
+        // rewrite a message that is already waiting in the FIFO.
+        const planMode = stagedPlanMode(conversationId, conversation);
         const item: MessageQueueItem = {
           id: newId(),
           conversationId,
@@ -2811,6 +2843,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           reasoning: reasoning ?? null,
           turnOptions: options?.turnOptions,
           goalRequest: options?.goalRequest,
+          ...(planMode === null ? {} : { planMode }),
           createdAt: Date.now(),
         };
         useMessageQueueStore.getState().enqueue(item);
@@ -2867,6 +2900,16 @@ export const useChatStore = create<ChatState>()((set, get) => {
         );
       } catch (error) {
         toast.error(t('chat:toasts.createConversationFailed'), { description: String(error) });
+        return false;
+      }
+
+      // A staged toggle becomes authoritative only here, immediately before the
+      // harness builds the turn. On failure the draft stays untouched.
+      const planMode = stagedPlanMode(
+        conversationId,
+        get().conversations.find((entry) => entry.id === conversationId),
+      );
+      if (!(await useCodeStore.getState().commitPlanMode(conversationId, planMode))) {
         return false;
       }
 
@@ -3317,7 +3360,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
       if (
         !shouldContinueGoal({
           goal: session.goal,
-          planMode: session.planMode,
+          // A staged toggle must not let an automatic round mutate the workspace.
+          planMode: effectivePlanMode(session),
           approvalCount: session.approvals.length,
           questionCount: session.questions.length,
           streaming: false,

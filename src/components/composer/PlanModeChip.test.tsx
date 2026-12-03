@@ -44,10 +44,10 @@ function sessionState(overrides: Partial<CodeSessionState> = {}): CodeSessionSta
   };
 }
 
-function seedPlanMode(planMode: boolean): void {
+function seedPlanMode(planMode: boolean, pendingPlanMode: boolean | null = null): void {
   useCodeStore.setState({
     byConversation: {
-      [CONVERSATION_ID]: { ...emptyCodeSession(CONVERSATION_ID), planMode },
+      [CONVERSATION_ID]: { ...emptyCodeSession(CONVERSATION_ID), planMode, pendingPlanMode },
     },
   });
 }
@@ -105,6 +105,21 @@ describe('PlanModeChip — badge com ícone e rótulo', () => {
     await waitFor(() => expect(mocks.setPlanMode).toHaveBeenCalledWith(CONVERSATION_ID, false));
     await waitFor(() => expect(screen.queryByRole('button', { name: BADGE_NAME })).toBeNull());
     expect(useCodeStore.getState().byConversation[CONVERSATION_ID]?.planMode).toBe(false);
+  });
+
+  it('mostra uma intenção pendente sem escrever no backend e o clique só a cancela', async () => {
+    seedPlanMode(false, true);
+    render(<PlanModeChip conversationId={CONVERSATION_ID} />);
+
+    expect(badge()).toBeTruthy();
+    expect(badge().getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(badge());
+
+    expect(useCodeStore.getState().byConversation[CONVERSATION_ID]?.pendingPlanMode).toBeNull();
+    expect(useCodeStore.getState().byConversation[CONVERSATION_ID]?.planMode).toBe(false);
+    expect(screen.queryByRole('button', { name: BADGE_NAME })).toBeNull();
+    expect(mocks.setPlanMode).not.toHaveBeenCalled();
   });
 
   it('volta a aparecer quando o backend falha (rollback e toast do store)', async () => {

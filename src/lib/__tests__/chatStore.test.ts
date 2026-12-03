@@ -38,6 +38,7 @@ const mocks = vi.hoisted(() => {
     runTurn: vi.fn(),
     cancelTurn: vi.fn(),
     getCodeSessionState: vi.fn(),
+    setPlanMode: vi.fn(),
     goalCanContinue: vi.fn(),
     updateGoal: vi.fn(),
     getSettings: vi.fn(),
@@ -274,6 +275,14 @@ beforeEach(() => {
     conversationId: 'conv-1',
     permissionMode: 'edit',
     planMode: false,
+    todos: [],
+    jobs: [],
+    approvals: [],
+  });
+  mocks.api.setPlanMode.mockResolvedValue({
+    conversationId: 'conv-1',
+    permissionMode: 'edit',
+    planMode: true,
     todos: [],
     jobs: [],
     approvals: [],
@@ -3513,6 +3522,72 @@ describe('chatStore — fila por conversa e Enviar agora', () => {
     expect(useMessageQueueStore.getState().count('conv-1')).toBe(0);
   });
 
+  it('commits a staged Plan mode only when a message is actually sent', async () => {
+    seedSession('code');
+    useCodeStore.getState().stagePlanMode('conv-1', true);
+    expect(mocks.api.setPlanMode).not.toHaveBeenCalled();
+    expect(useCodeStore.getState().byConversation['conv-1']?.planMode).toBe(false);
+
+    const pending = controlledTurns('code');
+    expect(await useChatStore.getState().send('planeje')).toBe(true);
+
+    expect(mocks.api.setPlanMode).toHaveBeenCalledTimes(1);
+    expect(mocks.api.setPlanMode).toHaveBeenCalledWith('conv-1', true);
+    expect(useCodeStore.getState().byConversation['conv-1']?.planMode).toBe(true);
+    expect(useCodeStore.getState().byConversation['conv-1']?.pendingPlanMode).toBeNull();
+    expect(pending[0].payload.content).toBe('planeje');
+  });
+
+  it('aborts the send when the staged mode cannot be committed', async () => {
+    seedSession('code');
+    mocks.api.setPlanMode.mockRejectedValue(new Error('negado'));
+    useCodeStore.getState().stagePlanMode('conv-1', true);
+    const pending = controlledTurns('code');
+
+    expect(await useChatStore.getState().send('planeje')).toBe(false);
+    expect(pending).toHaveLength(0);
+    expect(useCodeStore.getState().byConversation['conv-1']?.planMode).toBe(false);
+  });
+
+  it('carries a staged Plan mode in a queued item and commits it only at dispatch', async () => {
+    seedSession('code');
+    const pending = controlledTurns('code');
+
+    await useChatStore.getState().send('primeira');
+    useCodeStore.getState().stagePlanMode('conv-1', true);
+    await useChatStore.getState().send('planeje');
+
+    expect(useMessageQueueStore.getState().peek('conv-1')?.planMode).toBe(true);
+    expect(mocks.api.setPlanMode).not.toHaveBeenCalled();
+
+    // Changing the chip after enqueue does not rewrite the queued intent.
+    useCodeStore.getState().stagePlanMode('conv-1', null);
+    pending[0].finish('ok');
+    await vi.waitFor(() => expect(pending).toHaveLength(2), { timeout: 2000 });
+
+    expect(mocks.api.setPlanMode).toHaveBeenCalledWith('conv-1', true);
+    expect(useCodeStore.getState().byConversation['conv-1']?.planMode).toBe(true);
+    expect(pending[1].payload.content).toBe('planeje');
+  });
+
+  it('re-enqueues and pauses a queued item when its Plan mode cannot be committed', async () => {
+    seedSession('code');
+    const pending = controlledTurns('code');
+
+    await useChatStore.getState().send('primeira');
+    useCodeStore.getState().stagePlanMode('conv-1', true);
+    await useChatStore.getState().send('planeje');
+    mocks.api.setPlanMode.mockRejectedValue(new Error('negado'));
+
+    pending[0].finish('ok');
+    await vi.waitFor(
+      () => expect(useMessageQueueStore.getState().isPaused('conv-1')).toBe(true),
+      { timeout: 2000 },
+    );
+    expect(useMessageQueueStore.getState().count('conv-1')).toBe(1);
+    expect(pending).toHaveLength(1);
+  });
+
   it('Enviar agora cancela o turno e só então inicia a nova mensagem', async () => {
     seedSession('chat');
     const pending = controlledTurns('chat');
@@ -3560,6 +3635,33 @@ describe('chatStore — fila por conversa e Enviar agora', () => {
     pending[1].finish('ok');
     await vi.waitFor(() => expect(pending).toHaveLength(3), { timeout: 2000 });
     expect(pending[2].payload.turnKind).toBe('goal_round');
+  });
+
+  it('uma intenção de Plano preparada bloqueia a rodada automática do objetivo', async () => {
+    seedSession('code');
+    mocks.api.listConversations.mockResolvedValue([
+      conversation({ id: 'conv-1', mode: 'code' }),
+    ]);
+    const active = goalFixture();
+    useCodeStore.setState({
+      byConversation: { 'conv-1': { ...emptyCodeSession('conv-1'), goal: active } },
+    });
+    mocks.api.getCodeSessionState.mockResolvedValue(goalSnapshot(active));
+    mocks.api.goalCanContinue.mockResolvedValue({ ok: true, goal: active });
+    const pending = controlledTurns('code');
+
+    await useChatStore.getState().send('primeira');
+    // Staged while the turn runs: no message consumes it, so no round starts.
+    useCodeStore.getState().stagePlanMode('conv-1', true);
+    expect(mocks.api.setPlanMode).not.toHaveBeenCalled();
+    pending[0].finish('ok');
+    await vi.waitFor(
+      () => expect(mocks.api.getCodeSessionState.mock.calls.length).toBeGreaterThanOrEqual(1),
+      { timeout: 2000 },
+    );
+    for (let tick = 0; tick < 10; tick += 1) await Promise.resolve();
+    expect(mocks.api.goalCanContinue).not.toHaveBeenCalled();
+    expect(pending).toHaveLength(1);
   });
 
   it('interromper uma rodada do objetivo retoma o goal antes da nova mensagem', async () => {

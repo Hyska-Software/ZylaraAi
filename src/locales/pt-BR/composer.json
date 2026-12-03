@@ -202,6 +202,7 @@
   },
   "planMode": {
     "tooltip": "Modo Plano ativo — clique para desativar",
+    "pendingTooltip": "Modo Plano preparado — entra em vigor quando você enviar a próxima mensagem",
     "disable": "Desativar modo Plano",
     "label": "Plano"
   },

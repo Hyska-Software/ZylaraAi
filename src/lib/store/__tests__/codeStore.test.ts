@@ -331,6 +331,25 @@ describe('codeStore reducer', () => {
     expect(next.lastCompactionMethod).toBe('local');
     expect(next.compactionWarning).toBe('falhou');
   });
+
+  it('preserves a staged Plan intent until the backend snapshot confirms it', () => {
+    const snapshot: CodeSessionState = {
+      conversationId: 'conv-1',
+      permissionMode: 'edit',
+      planMode: false,
+      todos: [],
+      jobs: [],
+      approvals: [],
+    };
+    const previous = { ...emptyCodeSession('conv-1'), pendingPlanMode: true as const };
+    const pending = fromSnapshot(snapshot, previous);
+    expect(pending.pendingPlanMode).toBe(true);
+    expect(pending.planMode).toBe(false);
+
+    const confirmed = fromSnapshot({ ...snapshot, planMode: true }, pending);
+    expect(confirmed.planMode).toBe(true);
+    expect(confirmed.pendingPlanMode).toBeNull();
+  });
 });
 
 describe('codeStore — objetivo (Goal)', () => {

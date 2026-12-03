@@ -274,7 +274,7 @@ describe('CodeSessionControls — modo Plano', () => {
     expect(planToggle().getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('alterna o Plano de forma otimista e reflete o snapshot devolvido pela API', async () => {
+  it('liga o Plano como intenção preparada, sem gravar no backend', async () => {
     seedSession();
     render(<CodeSessionControls conversationId="c-1" />);
 
@@ -282,28 +282,43 @@ describe('CodeSessionControls — modo Plano', () => {
     expect(planToggle().getAttribute('aria-label')).toBe('Modo Plano: desativado');
     fireEvent.click(planToggle());
 
-    // Otimista: responde antes do IPC terminar (paridade com a permissão).
     expect(planToggle().getAttribute('aria-pressed')).toBe('true');
-    await waitFor(() => expect(mocks.setPlanMode).toHaveBeenCalledWith('c-1', true));
-    await waitFor(() => expect(planToggle().getAttribute('aria-pressed')).toBe('true'));
+    expect(useCodeStore.getState().byConversation['c-1']?.pendingPlanMode).toBe(true);
+    expect(useCodeStore.getState().byConversation['c-1']?.planMode).toBe(false);
+    expect(mocks.setPlanMode).not.toHaveBeenCalled();
+
+    // Um segundo clique cancela a intenção, também sem IPC.
+    fireEvent.click(planToggle());
+    expect(planToggle().getAttribute('aria-pressed')).toBe('false');
+    expect(mocks.setPlanMode).not.toHaveBeenCalled();
+  });
+
+  it('desativa um Plano já confirmado com escrita imediata no backend', async () => {
+    seedSession({ planMode: true });
+    mocks.setPlanMode.mockResolvedValue(sessionState({ planMode: false }));
+    render(<CodeSessionControls conversationId="c-1" />);
+
+    fireEvent.click(planToggle());
+
+    await waitFor(() => expect(mocks.setPlanMode).toHaveBeenCalledWith('c-1', false));
+    await waitFor(() => expect(planToggle().getAttribute('aria-pressed')).toBe('false'));
   });
 
   it('reverte o Plano (rollback) e mostra toast quando o backend falha', async () => {
-    seedSession();
+    seedSession({ planMode: true });
     mocks.setPlanMode.mockRejectedValue(new Error('negado'));
     render(<CodeSessionControls conversationId="c-1" />);
 
     fireEvent.click(planToggle());
-    expect(planToggle().getAttribute('aria-pressed')).toBe('true');
 
-    await waitFor(() => expect(mocks.setPlanMode).toHaveBeenCalledWith('c-1', true));
+    await waitFor(() => expect(mocks.setPlanMode).toHaveBeenCalledWith('c-1', false));
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
         'Não foi possível alterar o modo Plano',
         expect.objectContaining({ description: 'Error: negado' }),
       ),
     );
-    await waitFor(() => expect(planToggle().getAttribute('aria-pressed')).toBe('false'));
+    await waitFor(() => expect(planToggle().getAttribute('aria-pressed')).toBe('true'));
   });
 });
 

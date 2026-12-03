@@ -202,6 +202,7 @@
   },
   "planMode": {
     "tooltip": "Plan mode active — click to disable",
+    "pendingTooltip": "Plan mode staged — it takes effect when you send the next message",
     "disable": "Disable Plan mode",
     "label": "Plan"
   },

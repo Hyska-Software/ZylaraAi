@@ -40,7 +40,13 @@ import type {
 export interface CodeSessionUi {
   conversationId: string;
   permissionMode: PermissionMode;
+  /** Authoritative mode read from the backend snapshot. */
   planMode: boolean;
+  /**
+   * Staged composer intent, not written to the backend until a message is sent.
+   * `null` means there is no pending change.
+   */
+  pendingPlanMode: boolean | null;
   creatorMode: boolean;
   plan: PlanView | null;
   /** Objetivo persistente da sessão (docs/goals/code-goals/PLAN.md). */
@@ -83,6 +89,7 @@ export function emptyCodeSession(conversationId: string): CodeSessionUi {
     // Autônomo (a sessão real sempre carrega o modo persistido em seguida).
     permissionMode: 'autonomous',
     planMode: false,
+    pendingPlanMode: null,
     creatorMode: false,
     plan: null,
     goal: null,
@@ -105,6 +112,24 @@ export function emptyCodeSession(conversationId: string): CodeSessionUi {
     loading: false,
     error: null,
   };
+}
+
+/**
+ * Mode shown in the composer: a staged toggle wins over the last backend
+ * snapshot. The harness never sees `pendingPlanMode` — it is committed by
+ * `commitPlanMode` right before a user message becomes a turn.
+ */
+export function effectivePlanMode(session: CodeSessionUi | undefined): boolean {
+  if (!session) return false;
+  return session.pendingPlanMode ?? session.planMode;
+}
+
+/** Drops a staged value once the backend confirms the same state. */
+function alignPendingPlanMode(
+  session: CodeSessionUi,
+  authoritative: boolean,
+): boolean | null {
+  return session.pendingPlanMode === authoritative ? null : session.pendingPlanMode;
 }
 
 function upsertJob(jobs: JobView[], job: JobView): JobView[] {
@@ -228,12 +253,15 @@ export function applyCodeEvent(state: CodeSessionUi, event: TurnEvent): CodeSess
         },
       };
     }
-    case 'plan_updated':
+    case 'plan_updated': {
+      const planMode = event.plan.state === 'planning' || event.plan.state === 'reviewing';
       return {
         ...state,
         plan: event.plan,
-        planMode: event.plan.state === 'planning' || event.plan.state === 'reviewing',
+        planMode,
+        pendingPlanMode: alignPendingPlanMode(state, planMode),
       };
+    }
     case 'goal_updated': {
       const previousGoal = state.goal;
       const goal = event.goal;
@@ -307,6 +335,7 @@ export function applyCodeEvent(state: CodeSessionUi, event: TurnEvent): CodeSess
         ...state,
         permissionMode: event.permissionMode,
         planMode: event.planMode,
+        pendingPlanMode: alignPendingPlanMode(state, event.planMode),
       };
     default:
       return state;
@@ -350,6 +379,7 @@ export function fromSnapshot(
     conversationId: snapshot.conversationId,
     permissionMode: snapshot.permissionMode,
     planMode: snapshot.planMode,
+    pendingPlanMode: previous ? alignPendingPlanMode(previous, snapshot.planMode) : null,
     creatorMode: snapshot.creatorMode ?? false,
     plan: snapshot.plan ?? null,
     goal,
@@ -400,7 +430,15 @@ interface CodeStoreState {
     skipped?: boolean,
   ) => Promise<boolean>;
   setPermissionMode: (conversationId: string, mode: PermissionMode) => Promise<boolean>;
+  /** Authoritative write, used only to release a committed Plan mode immediately. */
   setPlanMode: (conversationId: string, enabled: boolean) => Promise<boolean>;
+  /** Stages a composer toggle in the renderer; never writes to the backend. */
+  stagePlanMode: (conversationId: string, enabled: boolean | null) => void;
+  /**
+   * Commits a staged (or explicitly forced, for a queued item) Plan mode right
+   * before a message becomes a turn. Returns false on IPC failure.
+   */
+  commitPlanMode: (conversationId: string, forced?: boolean | null) => Promise<boolean>;
   /** Liga/desliga o modo Plugin Creator (`/creator`) da sessão Code. */
   setCreatorMode: (conversationId: string, enabled: boolean) => Promise<boolean>;
   /** Cria o objetivo da sessão (UI: diálogo "Criar e começar"). */
@@ -623,7 +661,7 @@ export const useCodeStore = create<CodeStoreState>()((set, get) => ({
       set((state) => ({
         byConversation: {
           ...state.byConversation,
-          [conversationId]: fromSnapshot(snapshot, previous),
+          [conversationId]: { ...fromSnapshot(snapshot, previous), pendingPlanMode: null },
         },
       }));
       return true;
@@ -633,6 +671,49 @@ export const useCodeStore = create<CodeStoreState>()((set, get) => ({
           byConversation: { ...state.byConversation, [conversationId]: previous },
         }));
       }
+      toast.error(t('code:store.planModeError'), { description: String(error) });
+      return false;
+    }
+  },
+
+  stagePlanMode: (conversationId, enabled) => {
+    set((state) => ({
+      byConversation: patch(state.byConversation, conversationId, (current) => ({
+        ...current,
+        // Re-selecting the state already on screen cancels the staged intent.
+        pendingPlanMode:
+          enabled === null || enabled === effectivePlanMode(current) ? null : enabled,
+      })),
+    }));
+  },
+
+  commitPlanMode: async (conversationId, forced) => {
+    const current = get().byConversation[conversationId];
+    const target = forced === undefined ? (current?.pendingPlanMode ?? null) : forced;
+    if (target === null) return true;
+    if (current?.planMode === target) {
+      if (current.pendingPlanMode !== null) {
+        set((state) => ({
+          byConversation: patch(state.byConversation, conversationId, (session) => ({
+            ...session,
+            pendingPlanMode: null,
+          })),
+        }));
+      }
+      return true;
+    }
+    try {
+      const snapshot = await api.setPlanMode(conversationId, target);
+      set((state) => ({
+        byConversation: {
+          ...state.byConversation,
+          [conversationId]: { ...fromSnapshot(snapshot, current), pendingPlanMode: null },
+        },
+      }));
+      return true;
+    } catch (error) {
+      // The turn must not start with the wrong mode, so the staged intent stays
+      // visible and the caller (send/queue) aborts instead of dispatching.
       toast.error(t('code:store.planModeError'), { description: String(error) });
       return false;
     }

@@ -39,7 +39,7 @@ import {
   goalStatusLabel,
   goalStatusTone,
 } from '@/lib/goalRunner';
-import { useChatStore, useCodeStore, useUiStore } from '@/lib/store';
+import { effectivePlanMode, useChatStore, useCodeStore, useUiStore } from '@/lib/store';
 import type { GoalAction, GoalRound, GoalStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { requestGoalCreation } from './commands';
@@ -145,7 +145,7 @@ export function GoalControls({
   const canStart = goal
     ? canStartGoalRound({
         goal,
-        planMode: session?.planMode ?? false,
+        planMode: effectivePlanMode(session),
         approvalCount: session?.approvals.length ?? 0,
         questionCount: session?.questions.length ?? 0,
         streaming: streaming !== null,

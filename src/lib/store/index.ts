@@ -20,7 +20,13 @@ export {
   selectArchivedAgents,
   selectAgentsByDepartment,
 } from './agentStore';
-export { useCodeStore, emptyCodeSession, applyCodeEvent, isCodeEvent } from './codeStore';
+export {
+  useCodeStore,
+  emptyCodeSession,
+  applyCodeEvent,
+  isCodeEvent,
+  effectivePlanMode,
+} from './codeStore';
 export type { CodeSessionUi } from './codeStore';
 export {
   useEditorStore,

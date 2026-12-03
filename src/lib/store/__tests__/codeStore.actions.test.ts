@@ -23,7 +23,7 @@ vi.mock('sonner', () => ({
 
 // Imported after the mocks above.
 import { toast } from 'sonner';
-import { emptyCodeSession, useCodeStore } from '../codeStore';
+import { effectivePlanMode, emptyCodeSession, useCodeStore } from '../codeStore';
 
 function sessionState(overrides: Partial<CodeSessionState> = {}): CodeSessionState {
   return {
@@ -161,6 +161,85 @@ describe('codeStore — ações de plano/aprovação (Fase 0)', () => {
       expect.anything(),
     );
     expect(mocks.getCodeSessionState).toHaveBeenCalledWith('c-1');
+  });
+});
+
+describe('codeStore — modo Plano preparado (staged)', () => {
+  const session = () => useCodeStore.getState().byConversation['c-1'];
+
+  it('stagePlanMode só muda a intenção da UI e nunca chama o backend', () => {
+    seed();
+    expect(effectivePlanMode(session())).toBe(false);
+
+    useCodeStore.getState().stagePlanMode('c-1', true);
+    expect(session()?.planMode).toBe(false);
+    expect(session()?.pendingPlanMode).toBe(true);
+    expect(effectivePlanMode(session())).toBe(true);
+    expect(mocks.setPlanMode).not.toHaveBeenCalled();
+
+    // Re-selecionar o estado já visível cancela a intenção.
+    useCodeStore.getState().stagePlanMode('c-1', true);
+    expect(session()?.pendingPlanMode).toBeNull();
+    expect(mocks.setPlanMode).not.toHaveBeenCalled();
+  });
+
+  it('commitPlanMode grava uma vez e limpa a intenção', async () => {
+    seed();
+    useCodeStore.getState().stagePlanMode('c-1', true);
+    mocks.setPlanMode.mockResolvedValue(sessionState({ planMode: true }));
+
+    await expect(useCodeStore.getState().commitPlanMode('c-1')).resolves.toBe(true);
+    expect(mocks.setPlanMode).toHaveBeenCalledTimes(1);
+    expect(mocks.setPlanMode).toHaveBeenCalledWith('c-1', true);
+    expect(session()?.planMode).toBe(true);
+    expect(session()?.pendingPlanMode).toBeNull();
+  });
+
+  it('commitPlanMode com valor forçado usa o item da fila, não a intenção atual', async () => {
+    seed();
+    useCodeStore.setState({
+      byConversation: {
+        'c-1': { ...emptyCodeSession('c-1'), planMode: true, pendingPlanMode: true },
+      },
+    });
+    mocks.setPlanMode.mockResolvedValue(sessionState({ planMode: false }));
+
+    await expect(useCodeStore.getState().commitPlanMode('c-1', false)).resolves.toBe(true);
+    expect(mocks.setPlanMode).toHaveBeenCalledWith('c-1', false);
+    expect(session()?.pendingPlanMode).toBeNull();
+  });
+
+  it('commitPlanMode sem intenção é no-op', async () => {
+    seed();
+    await expect(useCodeStore.getState().commitPlanMode('c-1', null)).resolves.toBe(true);
+    expect(mocks.setPlanMode).not.toHaveBeenCalled();
+  });
+
+  it('commitPlanMode falha sem confirmar o modo e mantém a intenção visível', async () => {
+    seed();
+    useCodeStore.getState().stagePlanMode('c-1', true);
+    mocks.setPlanMode.mockRejectedValue(new Error('negado'));
+
+    await expect(useCodeStore.getState().commitPlanMode('c-1')).resolves.toBe(false);
+    expect(session()?.planMode).toBe(false);
+    expect(session()?.pendingPlanMode).toBe(true);
+    expect(toast.error).toHaveBeenCalledWith(
+      'Não foi possível alterar o modo Plano',
+      expect.objectContaining({ description: 'Error: negado' }),
+    );
+  });
+
+  it('profile_changed do backend cancela uma intenção que já foi confirmada', () => {
+    seed();
+    useCodeStore.getState().stagePlanMode('c-1', true);
+    useCodeStore.getState().applyEvent('c-1', {
+      type: 'profile_changed',
+      profile: 'code',
+      permissionMode: 'edit',
+      planMode: true,
+    });
+    expect(session()?.planMode).toBe(true);
+    expect(session()?.pendingPlanMode).toBeNull();
   });
 });
 

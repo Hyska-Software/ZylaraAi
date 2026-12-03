@@ -94,6 +94,18 @@ describe('messageQueueStore', () => {
     expect(sanitized.byConversation['conv-1'][1].agentId).toBe('agent-1');
   });
 
+  it('keeps the staged Plan intent of a queued item and drops invalid values', () => {
+    const withPlan = { ...item('planned'), planMode: true };
+    const withBadPlan = { ...item('bad'), planMode: 'yes' };
+    const sanitized = sanitizeMessageQueue({
+      byConversation: { 'conv-1': [withPlan, withBadPlan] },
+      pausedByConversation: {},
+    });
+    expect(sanitized.byConversation['conv-1'].map((entry) => entry.id)).toEqual(['planned', 'bad']);
+    expect(sanitized.byConversation['conv-1'][0].planMode).toBe(true);
+    expect(sanitized.byConversation['conv-1'][1].planMode).toBeUndefined();
+  });
+
   it('drops malformed persisted state instead of throwing', () => {
     const sanitized = sanitizeMessageQueue({
       byConversation: {
