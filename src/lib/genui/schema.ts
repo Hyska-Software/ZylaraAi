@@ -32,7 +32,7 @@ export {
 /* Chart helpers                                                       */
 /* ------------------------------------------------------------------ */
 
-export const CHART_TYPES = ['bar', 'line', 'pie'] as const;
+export const CHART_TYPES = ['bar', 'line', 'area', 'pie'] as const;
 export type ChartKind = (typeof CHART_TYPES)[number];
 
 export interface ChartDatum {

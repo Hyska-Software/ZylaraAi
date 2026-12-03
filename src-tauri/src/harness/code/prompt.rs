@@ -28,7 +28,7 @@ use super::goal::{GOAL_BLOCKED_STREAK, GOAL_MAX_OBJECTIVE_CHARS};
 
 /// Version of the Code prompt layout (part of the `prompt_snapshots` identity).
 /// Bump whenever the stable prompt text changes.
-pub const PROMPT_VERSION: u32 = 17;
+pub const PROMPT_VERSION: u32 = 18;
 
 /// Orientação de uma ferramenta habilitada no turno (gerada pelo registry).
 #[derive(Debug, Clone, Copy)]
@@ -1347,9 +1347,9 @@ mod tests {
         assert!(prompt.contains("…[truncated]"));
         // O prompt estável não carrega a árvore (volátil) e não explode.
         assert!(!prompt.contains("yyyy"));
-        // Truncated instructions + fixed sections + working style + the 53-type
-        // generative UI contract (12 didactic/interactive types were added).
-        assert!(prompt.chars().count() < MAX_AGENTS_MD_CHARS + 32_000);
+        // Truncated instructions + fixed sections + working style + the 60-type
+        // generative UI contract (chart/diagram family included).
+        assert!(prompt.chars().count() < MAX_AGENTS_MD_CHARS + 36_000);
         // A árvore truncada vai para o contexto volátil do turno.
         let runtime = build_runtime_context(&context, true);
         assert!(runtime.contains("…[truncated]"));

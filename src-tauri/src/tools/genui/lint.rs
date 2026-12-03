@@ -191,6 +191,56 @@ fn number_to_text(number: &serde_json::Number) -> String {
     }
 }
 
+/// Mermaid header keyword → contract `diagram.kind` value (mirror of
+/// `mermaidKind` in `src/lib/genui/lint.ts`). Skips frontmatter (`---` … `---`)
+/// and `%%` directives; returns `None` for an unknown header so a diagram kind
+/// we cannot verify never warns.
+fn mermaid_kind(source: &str) -> Option<&'static str> {
+    let lines: Vec<&str> = source.lines().map(str::trim).collect();
+    let mut index = 0usize;
+    if lines.first().copied() == Some("---") {
+        index = 1;
+        while index < lines.len() && lines[index] != "---" {
+            index += 1;
+        }
+        index += 1;
+    }
+    while index < lines.len() {
+        let line = lines[index];
+        index += 1;
+        if line.is_empty() || line.starts_with("%%") {
+            continue;
+        }
+        let token = line
+            .split(|character: char| character.is_whitespace() || character == ';')
+            .next()
+            .unwrap_or("")
+            .trim_end_matches(':')
+            .to_ascii_lowercase();
+        return match token.as_str() {
+            "graph" | "flowchart" | "flowchart-v2" | "flowchart-elk" => Some("flowchart"),
+            "sequencediagram" => Some("sequence"),
+            "classdiagram" | "classdiagram-v2" => Some("class"),
+            "statediagram" | "statediagram-v2" => Some("state"),
+            "erdiagram" => Some("er"),
+            "gantt" => Some("gantt"),
+            "mindmap" => Some("mindmap"),
+            "timeline" => Some("timeline"),
+            "journey" => Some("journey"),
+            "quadrantchart" => Some("quadrant"),
+            "sankey" | "sankey-beta" => Some("sankey"),
+            "xychart" | "xychart-beta" => Some("xy"),
+            "block" | "block-beta" => Some("block"),
+            "packet" | "packet-beta" => Some("packet"),
+            "architecture" | "architecture-beta" => Some("architecture"),
+            "gitgraph" => Some("git"),
+            "pie" => Some("pie"),
+            _ => None,
+        };
+    }
+    None
+}
+
 /* ------------------------------------------------------------------ */
 /* Traversal                                                           */
 /* ------------------------------------------------------------------ */
@@ -276,6 +326,23 @@ fn visit_node(
             let max_slices = rule_param(state.contract, "ui.chart-pie-slices", "max", 7) as usize;
             if chart_type == "pie" && data.len() > max_slices {
                 push_rule(state, "ui.chart-pie-slices", path);
+            }
+        }
+        // The whole visualization family shares `ui.chart-title`.
+        "gauge" | "funnel" | "waterfall" | "heatmap" | "scatter" | "radar" | "candlestick" => {
+            if prop_string(props, "title", "").trim().is_empty() {
+                push_rule(state, "ui.chart-title", format!("{path}.props.title"));
+            }
+        }
+        "diagram" => {
+            let kind = prop_string(props, "kind", "");
+            let kind = kind.trim();
+            if !kind.is_empty() {
+                if let Some(detected) = mermaid_kind(&prop_string(props, "source", "")) {
+                    if detected != kind {
+                        push_rule(state, "ui.diagram-kind", path);
+                    }
+                }
             }
         }
         "table" => {
@@ -539,7 +606,7 @@ mod tests {
 
     #[test]
     fn each_rule_fires_for_its_canonical_case() {
-        let cases: [(&str, &str); 20] = [
+        let cases: [(&str, &str); 21] = [
             ("ui.root-count", r#"{"components":[{"type":"badge","props":{"label":"a"}},{"type":"badge","props":{"label":"b"}},{"type":"badge","props":{"label":"c"}},{"type":"badge","props":{"label":"d"}},{"type":"badge","props":{"label":"e"}}]}"#),
             ("ui.card-title", r#"{"components":[{"type":"card","children":[{"type":"badge","props":{"label":"x"}}]}]}"#),
             ("ui.card-nested", r#"{"components":[{"type":"card","props":{"title":"a"},"children":[{"type":"card","props":{"title":"b"},"children":[{"type":"badge","props":{"label":"x"}}]}]}]}"#),
@@ -551,6 +618,7 @@ mod tests {
             ("ui.chart-title", r#"{"components":[{"type":"chart","props":{"type":"bar","data":[{"label":"A","value":1},{"label":"B","value":2}]}}]}"#),
             ("ui.chart-points-min", r#"{"components":[{"type":"chart","props":{"type":"bar","title":"t","data":[{"label":"A","value":1}]}}]}"#),
             ("ui.chart-pie-slices", r#"{"components":[{"type":"chart","props":{"type":"pie","title":"t","data":[{"label":"a","value":1},{"label":"b","value":2},{"label":"c","value":3},{"label":"d","value":4},{"label":"e","value":5},{"label":"f","value":6},{"label":"g","value":7},{"label":"h","value":8}]}}]}"#),
+            ("ui.diagram-kind", r#"{"components":[{"type":"diagram","props":{"kind":"flowchart","source":"sequenceDiagram\nA->>B: ok"}}]}"#),
             ("ui.table-columns", r#"{"components":[{"type":"table","props":{"columns":["1","2","3","4","5","6","7","8","9"],"rows":[["x"]]}}]}"#),
             ("ui.table-arity", r#"{"components":[{"type":"table","props":{"columns":["A","B"],"rows":[["1","2","3"]]}}]}"#),
             ("ui.stat-long", r#"{"components":[{"type":"stat","props":{"label":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","value":"1"}}]}"#),
@@ -785,5 +853,42 @@ mod tests {
             warning_ids(&over).iter().any(|id| id == "ui.stat-long"),
             "stat acima do param `label` deve gerar ui.stat-long"
         );
+    }
+
+    #[test]
+    fn diagram_kind_only_warns_on_a_verified_mismatch() {
+        // `graph` é o cabeçalho legado de flowchart; frontmatter e `%%` são metadados.
+        for source in [
+            r#"{"components":[{"type":"diagram","props":{"kind":"flowchart","source":"graph TD\nA-->B"}}]}"#,
+            r#"{"components":[{"type":"diagram","props":{"kind":"sequence","source":"%%{init: {}}%%\nsequenceDiagram\nA->>B: ok"}}]}"#,
+            r#"{"components":[{"type":"diagram","props":{"kind":"er","source":"---\ntitle: x\n---\nerDiagram\nA ||--o{ B : tem"}}]}"#,
+            // Sem `kind` declarado não há o que comparar.
+            r#"{"components":[{"type":"diagram","props":{"source":"gantt\nTarefa :a1, 2024-01-01, 1d"}}]}"#,
+            // Cabeçalho desconhecido não é verificado (evita falso positivo).
+            r#"{"components":[{"type":"diagram","props":{"kind":"flowchart","source":"c4Context\nA"}}]}"#,
+        ] {
+            assert!(
+                !warning_ids(source).iter().any(|id| id == "ui.diagram-kind"),
+                "não deveria avisar: {source}"
+            );
+        }
+
+        let mismatch =
+            r#"{"components":[{"type":"diagram","props":{"kind":"er","source":"flowchart LR\nA-->B"}}]}"#;
+        assert!(warning_ids(mismatch).iter().any(|id| id == "ui.diagram-kind"));
+    }
+
+    #[test]
+    fn visualization_family_requires_a_title() {
+        let untitled = r#"{"components":[{"type":"gauge","props":{"value":42}}]}"#;
+        let diagnostic = analyze(untitled)
+            .diagnostics
+            .into_iter()
+            .find(|diagnostic| diagnostic.code == "ui.chart-title")
+            .expect("ui.chart-title para gauge sem título");
+        assert_eq!(diagnostic.path, "components[0].props.title");
+
+        let titled = r#"{"components":[{"type":"gauge","props":{"title":"CPU","value":42}}]}"#;
+        assert!(!warning_ids(titled).iter().any(|id| id == "ui.chart-title"));
     }
 }

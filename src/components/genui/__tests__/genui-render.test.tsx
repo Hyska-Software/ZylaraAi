@@ -111,6 +111,39 @@ describe('renderização das primitivas', () => {
     expect(screen.getByText('Tabela sem dados.')).toBeTruthy();
     expect(document.body.textContent).toMatch(/nenhum valor|gráfico inválido/i);
   });
+
+  it('renderiza o gráfico de área', () => {
+    renderBlock([
+      {
+        type: 'chart',
+        props: {
+          type: 'area',
+          title: 'Receita acumulada',
+          data: [
+            { label: 'Jan', value: 1 },
+            { label: 'Fev', value: 3 },
+          ],
+        },
+      },
+    ]);
+    expect(screen.getByRole('img', { name: 'Receita acumulada' })).toBeTruthy();
+  });
+
+  it('expõe os dados do heatmap em uma tabela acessível', () => {
+    renderBlock([
+      {
+        type: 'heatmap',
+        props: {
+          title: 'Retenção',
+          columns: ['Semana 1', 'Semana 2'],
+          rows: [{ label: 'Coorte A', values: [80, 65] }],
+        },
+      },
+    ]);
+    const table = screen.getByRole('table');
+    expect(within(table).getByText('Coorte A')).toBeTruthy();
+    expect(within(table).getByText('Semana 2')).toBeTruthy();
+  });
 });
 
 /* ------------------------------------------------------------------ */
@@ -952,6 +985,99 @@ const TYPE_FIXTURES: Record<string, TypeFixture> = {
       },
     },
     assert: () => expect(screen.getByRole('img', { name: 'Gráfico de teste' })).toBeTruthy(),
+  },
+  gauge: {
+    component: { type: 'gauge', props: { title: 'CPU', value: 72, max: 100, target: 80, suffix: '%' } },
+    assert: () => {
+      expect(screen.getByRole('img', { name: /CPU/ })).toBeTruthy();
+      expect(screen.getAllByText('72%').length).toBeGreaterThan(0);
+    },
+  },
+  funnel: {
+    component: {
+      type: 'funnel',
+      props: {
+        title: 'Funil de teste',
+        stages: [
+          { label: 'Visitas', value: 100 },
+          { label: 'Leads', value: 40 },
+        ],
+      },
+    },
+    assert: () => {
+      expect(screen.getByRole('img', { name: 'Funil de teste' })).toBeTruthy();
+      expect(screen.getAllByText('Visitas').length).toBeGreaterThan(0);
+    },
+  },
+  waterfall: {
+    component: {
+      type: 'waterfall',
+      props: {
+        title: 'Cascata de teste',
+        items: [
+          { label: 'Base', value: 100 },
+          { label: 'Total', value: 120, kind: 'total' },
+        ],
+      },
+    },
+    assert: () => {
+      expect(screen.getByRole('img', { name: 'Cascata de teste' })).toBeTruthy();
+      expect(screen.getAllByText('Base').length).toBeGreaterThan(0);
+    },
+  },
+  heatmap: {
+    component: {
+      type: 'heatmap',
+      props: {
+        title: 'Calor de teste',
+        columns: ['A', 'B'],
+        rows: [{ label: 'Linha', values: [1, 2] }],
+      },
+    },
+    assert: () => expect(screen.getByRole('img', { name: 'Calor de teste' })).toBeTruthy(),
+  },
+  scatter: {
+    component: {
+      type: 'scatter',
+      props: {
+        title: 'Dispersão de teste',
+        points: [
+          { x: 1, y: 2 },
+          { x: 3, y: 5 },
+        ],
+      },
+    },
+    assert: () => expect(screen.getByRole('img', { name: 'Dispersão de teste' })).toBeTruthy(),
+  },
+  radar: {
+    component: {
+      type: 'radar',
+      props: {
+        title: 'Radar de teste',
+        axes: [
+          { label: 'Um', value: 1 },
+          { label: 'Dois', value: 2 },
+          { label: 'Três', value: 3 },
+        ],
+      },
+    },
+    assert: () => {
+      expect(screen.getByRole('img', { name: 'Radar de teste' })).toBeTruthy();
+      expect(screen.getAllByText('Um').length).toBeGreaterThan(0);
+    },
+  },
+  candlestick: {
+    component: {
+      type: 'candlestick',
+      props: {
+        title: 'Candles de teste',
+        items: [
+          { label: 'Seg', open: 10, high: 14, low: 9, close: 13 },
+          { label: 'Ter', open: 13, high: 15, low: 11, close: 12 },
+        ],
+      },
+    },
+    assert: () => expect(screen.getByRole('img', { name: 'Candles de teste' })).toBeTruthy(),
   },
   stat: {
     component: { type: 'stat', props: { label: 'Métrica de teste', value: '42' } },

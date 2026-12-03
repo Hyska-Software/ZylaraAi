@@ -333,8 +333,8 @@
       "type": "chart",
       "kind": "leaf",
       "category": "data",
-      "summary": "SVG bar, line or pie chart for numeric series.",
-      "doc": "`type` (`bar|line|pie`), `data` (2–60 `{label, value}`), `title` (recommended: metric + unit, ≤ 80), `suffix?` (unit, ≤ 12).",
+      "summary": "SVG bar, line, area or pie chart for numeric series.",
+      "doc": "`type` (`bar|line|area|pie`), `data` (2–60 `{label, value}`), `title` (recommended: metric + unit, ≤ 80), `suffix?` (unit, ≤ 12).",
       "acceptsChildren": false,
       "props": {
         "type": {
@@ -343,6 +343,7 @@
           "values": [
             "bar",
             "line",
+            "area",
             "pie"
           ]
         },
@@ -376,6 +377,360 @@
         "suffix": {
           "type": "text",
           "maxChars": 24
+        }
+      }
+    },
+    {
+      "type": "gauge",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Radial gauge for a single metric against a target.",
+      "doc": "`value` (required, number), `min?` (default 0), `max?` (default 100), `target?` (number), `suffix?` (unit, ≤ 12), `title?` (≤ 80), `caption?` (≤ 160).",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 120
+        },
+        "value": {
+          "type": "number",
+          "required": true
+        },
+        "min": {
+          "type": "number",
+          "default": 0
+        },
+        "max": {
+          "type": "number",
+          "default": 100
+        },
+        "target": {
+          "type": "number"
+        },
+        "suffix": {
+          "type": "text",
+          "maxChars": 24
+        },
+        "caption": {
+          "type": "text",
+          "maxChars": 200
+        }
+      }
+    },
+    {
+      "type": "funnel",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Stage-by-stage conversion funnel.",
+      "doc": "`stages` (2–8 `{label, value}`), `title?` (≤ 80), `suffix?` (unit, ≤ 12), `caption?` (≤ 160).",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 120
+        },
+        "stages": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "item": {
+              "type": "object",
+              "props": {
+                "label": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 80
+                },
+                "value": {
+                  "type": "number",
+                  "required": true
+                }
+              }
+            }
+          }
+        },
+        "suffix": {
+          "type": "text",
+          "maxChars": 24
+        },
+        "caption": {
+          "type": "text",
+          "maxChars": 200
+        }
+      }
+    },
+    {
+      "type": "waterfall",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Waterfall chart for cumulative deltas and totals.",
+      "doc": "`items` (2–12 `{label, value, kind?}`, `kind` = `delta|total`), `title?` (≤ 80), `suffix?` (unit, ≤ 12), `caption?` (≤ 160).",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 120
+        },
+        "items": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 12,
+            "item": {
+              "type": "object",
+              "props": {
+                "label": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 80
+                },
+                "value": {
+                  "type": "number",
+                  "required": true
+                },
+                "kind": {
+                  "type": "enum",
+                  "values": [
+                    "delta",
+                    "total"
+                  ],
+                  "default": "delta"
+                }
+              }
+            }
+          }
+        },
+        "suffix": {
+          "type": "text",
+          "maxChars": 24
+        },
+        "caption": {
+          "type": "text",
+          "maxChars": 200
+        }
+      }
+    },
+    {
+      "type": "heatmap",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Matrix heatmap with row and column labels.",
+      "doc": "`columns` (2–10 labels, ≤ 40), `rows` (1–12 `{label, values}`), `title?` (≤ 80), `suffix?` (unit, ≤ 12), `caption?` (≤ 160).",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 120
+        },
+        "columns": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 10,
+            "item": {
+              "type": "text",
+              "maxChars": 80
+            }
+          }
+        },
+        "rows": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "item": {
+              "type": "object",
+              "props": {
+                "label": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 80
+                },
+                "values": {
+                  "type": "array",
+                  "required": true,
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "item": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "suffix": {
+          "type": "text",
+          "maxChars": 24
+        },
+        "caption": {
+          "type": "text",
+          "maxChars": 200
+        }
+      }
+    },
+    {
+      "type": "scatter",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Scatter plot for correlation between two variables.",
+      "doc": "`points` (2–40 `{x, y, label?}`), `xLabel?` (≤ 40), `yLabel?` (≤ 40), `title?` (≤ 80), `caption?` (≤ 160).",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 120
+        },
+        "points": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 40,
+            "item": {
+              "type": "object",
+              "props": {
+                "x": {
+                  "type": "number",
+                  "required": true
+                },
+                "y": {
+                  "type": "number",
+                  "required": true
+                },
+                "label": {
+                  "type": "text",
+                  "maxChars": 80
+                }
+              }
+            }
+          }
+        },
+        "xLabel": {
+          "type": "text",
+          "maxChars": 60
+        },
+        "yLabel": {
+          "type": "text",
+          "maxChars": 60
+        },
+        "caption": {
+          "type": "text",
+          "maxChars": 200
+        }
+      }
+    },
+    {
+      "type": "radar",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Radar chart for a profile across 3 to 8 axes.",
+      "doc": "`axes` (3–8 `{label, value}`), `max?` (number), `title?` (≤ 80), `caption?` (≤ 160).",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 120
+        },
+        "axes": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 8,
+            "item": {
+              "type": "object",
+              "props": {
+                "label": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 60
+                },
+                "value": {
+                  "type": "number",
+                  "required": true
+                }
+              }
+            }
+          }
+        },
+        "max": {
+          "type": "number"
+        },
+        "caption": {
+          "type": "text",
+          "maxChars": 200
+        }
+      }
+    },
+    {
+      "type": "candlestick",
+      "kind": "leaf",
+      "category": "data",
+      "summary": "Candlestick chart for open, high, low and close series.",
+      "doc": "`items` (2–30 `{label, open, high, low, close}`), `title?` (≤ 80), `suffix?` (unit, ≤ 12), `caption?` (≤ 160).",
+      "acceptsChildren": false,
+      "props": {
+        "title": {
+          "type": "text",
+          "maxChars": 120
+        },
+        "items": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 30,
+            "item": {
+              "type": "object",
+              "props": {
+                "label": {
+                  "type": "text",
+                  "required": true,
+                  "maxChars": 60
+                },
+                "open": {
+                  "type": "number",
+                  "required": true
+                },
+                "high": {
+                  "type": "number",
+                  "required": true
+                },
+                "low": {
+                  "type": "number",
+                  "required": true
+                },
+                "close": {
+                  "type": "number",
+                  "required": true
+                }
+              }
+            }
+          }
+        },
+        "suffix": {
+          "type": "text",
+          "maxChars": 24
+        },
+        "caption": {
+          "type": "text",
+          "maxChars": 200
         }
       }
     },
@@ -2457,14 +2812,36 @@
       "type": "diagram",
       "kind": "leaf",
       "category": "content",
-      "summary": "Sanitized Mermaid diagram with a title and caption.",
-      "doc": "`source` (required, ≤4000), `title?`, `caption?`. Rendering failure degrades to code.",
+      "summary": "Sanitized Mermaid diagram (flowchart, sequence, ER, Gantt, mindmap and other kinds).",
+      "doc": "`source` (required, ≤4000), `kind?` (`flowchart|sequence|class|state|er|gantt|mindmap|timeline|journey|quadrant|sankey|xy|block|packet|architecture|git|pie`), `title?`, `caption?`. Rendering failure degrades to code.",
       "acceptsChildren": false,
       "props": {
         "source": {
           "type": "text",
           "required": true,
           "maxChars": 4000
+        },
+        "kind": {
+          "type": "enum",
+          "values": [
+            "flowchart",
+            "sequence",
+            "class",
+            "state",
+            "er",
+            "gantt",
+            "mindmap",
+            "timeline",
+            "journey",
+            "quadrant",
+            "sankey",
+            "xy",
+            "block",
+            "packet",
+            "architecture",
+            "git",
+            "pie"
+          ]
         },
         "title": {
           "type": "text",
@@ -2640,9 +3017,9 @@
       "severity": "warning",
       "scope": "block",
       "category": "data",
-      "message": "Gráfico sem `title`.",
+      "message": "Visualização sem `title`.",
       "hint": "O título deve dizer a métrica e a unidade.",
-      "prompt": "Every `chart` needs a `title`."
+      "prompt": "Every chart, gauge, funnel, waterfall, heatmap, scatter, radar and candlestick needs a `title`."
     },
     {
       "id": "ui.chart-points-min",
@@ -2667,6 +3044,15 @@
       "message": "Gráfico de pizza com fatias demais fica ilegível.",
       "hint": "Agrupe categorias menores em \"Outros\" ou use barras.",
       "prompt": "Pie: at most 7 slices."
+    },
+    {
+      "id": "ui.diagram-kind",
+      "severity": "warning",
+      "scope": "block",
+      "category": "data",
+      "message": "O `kind` do diagrama não corresponde ao tipo do código Mermaid.",
+      "hint": "Declare o `kind` igual ao diagrama do Mermaid (`flowchart`, `sequence`, `class`, `state`, `er`, `gantt`, `mindmap`, `timeline`, `journey`, `quadrant`, `sankey`, `xy`, `block`, `packet`, `architecture`, `git`, `pie`) ou omita o `kind`.",
+      "prompt": "`diagram.kind` must match the Mermaid diagram type (or omit `kind`)."
     },
     {
       "id": "ui.table-columns",

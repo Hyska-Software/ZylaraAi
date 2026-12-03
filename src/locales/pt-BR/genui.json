@@ -54,6 +54,45 @@
     "title_one": "Gráfico de {{count}} item",
     "title_other": "Gráfico de {{count}} itens"
   },
+  "viz": {
+    "label": "Rótulo",
+    "value": "Valor",
+    "change": "Variação",
+    "total": "Total",
+    "conversion": "Conversão",
+    "target": "Meta",
+    "min": "Mín.",
+    "max": "Máx.",
+    "open": "Abertura",
+    "high": "Máxima",
+    "low": "Mínima",
+    "close": "Fechamento",
+    "xAxis": "Eixo X",
+    "yAxis": "Eixo Y",
+    "tableCaption": "Dados do gráfico"
+  },
+  "gauge": {
+    "aria": "Medidor",
+    "invalidRange": "Intervalo do medidor inválido."
+  },
+  "funnel": {
+    "aria": "Funil de conversão"
+  },
+  "waterfall": {
+    "aria": "Gráfico de cascata"
+  },
+  "heatmap": {
+    "aria": "Mapa de calor"
+  },
+  "scatter": {
+    "aria": "Gráfico de dispersão"
+  },
+  "radar": {
+    "aria": "Gráfico de radar"
+  },
+  "candlestick": {
+    "aria": "Gráfico de candles"
+  },
   "source": {
     "openAria": "Abrir {{label}} em nova aba"
   },
@@ -224,7 +263,8 @@
     "aria": "Equação"
   },
   "diagram": {
-    "aria": "Diagrama"
+    "aria": "Diagrama",
+    "kindAria": "Diagrama {{kind}}"
   },
   "annotatedCode": {
     "aria": "Código anotado",

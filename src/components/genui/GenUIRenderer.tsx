@@ -5,6 +5,15 @@ import { GENUI_LIMITS, propString, type GenUIComponent, type GenUISpec } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
 import { GenUICard, GenUIGrid, GenUIStack } from './components/GenUILayout';
 import { GenUIChart, GenUITable } from './components/GenUIData';
+import {
+  GenUICandlestick,
+  GenUIFunnel,
+  GenUIGauge,
+  GenUIHeatmap,
+  GenUIRadar,
+  GenUIScatter,
+  GenUIWaterfall,
+} from './components/GenUICharts';
 import { GenUIChecklist, GenUISection, GenUISource, GenUIText } from './components/GenUIStructure';
 import {
   GenUIBadge,
@@ -116,6 +125,20 @@ function GenUINode({ node, depth }: RenderNodeProps) {
       return <GenUITable props={props} />;
     case 'chart':
       return <GenUIChart props={props} />;
+    case 'gauge':
+      return <GenUIGauge props={props} />;
+    case 'funnel':
+      return <GenUIFunnel props={props} />;
+    case 'waterfall':
+      return <GenUIWaterfall props={props} />;
+    case 'heatmap':
+      return <GenUIHeatmap props={props} />;
+    case 'scatter':
+      return <GenUIScatter props={props} />;
+    case 'radar':
+      return <GenUIRadar props={props} />;
+    case 'candlestick':
+      return <GenUICandlestick props={props} />;
     case 'stat':
       return <GenUIStat props={props} />;
     case 'progress':

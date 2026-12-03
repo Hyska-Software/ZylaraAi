@@ -16,7 +16,7 @@ export interface ChartBlockProps {
 }
 
 /**
- * Renders ` ```chart ` fenced blocks: `{ "type": "bar"|"line"|"pie",
+ * Renders ` ```chart ` fenced blocks: `{ "type": "bar"|"line"|"area"|"pie",
  * "data": [{ "label": "...", "value": 1 }] }`.
  */
 export function ChartBlock({ spec, code, title, className }: ChartBlockProps) {

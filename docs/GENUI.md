@@ -89,7 +89,14 @@ não duplique o mesmo conteúdo nos dois formatos.
 | Situação | Use |
 | --- | --- |
 | Comparar métricas/indicadores | `card` + `grid` de `stat` (+ `chart`) |
-| Série numérica (mês a mês, categorias) | `chart` `bar`/`line`/`pie` |
+| Série numérica (mês a mês, categorias) | `chart` `bar`/`line`/`area`/`pie` |
+| Métrica única contra uma meta (SLA, cota, nota) | `gauge` |
+| Conversão por etapa (funil comercial, onboarding) | `funnel` |
+| Variação acumulada (receita, custos, saldo) | `waterfall` |
+| Matriz por linha e coluna (horário × região) | `heatmap` |
+| Correlação entre duas variáveis | `scatter` |
+| Perfil em várias dimensões (competências, atributos) | `radar` |
+| Série financeira OHLC (abertura, máxima, mínima, fechamento) | `candlestick` |
 | Dados tabulares curtos | `table` (até 8 colunas) |
 | Cronograma/etapas | `timeline` ou `steps` |
 | Especificações curtas | `keyvalue` |
@@ -100,7 +107,7 @@ não duplique o mesmo conteúdo nos dois formatos.
 | Identidade e atividade de agente, com ações sugeridas | `agentCard` (container) + `actions`; `activityFeed` para o histórico |
 | Ensino com pergunta e resposta, cartões ou passos | `quiz`, `flashcards` ou `walkthrough` (container) |
 | Explicação estruturada (objetivo, seções, termos, exemplo) | `lesson`, `glossary`, `examplePair` ou `prosCons` |
-| Mapa conceitual, fórmula, diagrama ou código comentado | `conceptMap`, `equation`, `diagram` ou `annotatedCode` |
+| Mapa conceitual, fórmula, diagrama ou código comentado | `conceptMap`, `equation`, `diagram` (Mermaid com `kind`) ou `annotatedCode` |
 | Carrossel de opções visuais com paginação local | `carousel` (2–8 itens, sem reprodução automática) |
 | Nota/ressalva/lembrete no meio de um resultado | **Markdown normal** (texto ou `>` citação) — nunca `callout` |
 | Configuração/formulário de escolhas | `choices` (rádio/checkbox/segmentado + envio) |
@@ -169,7 +176,14 @@ descartadas com aviso — use exatamente estes nomes.
 | Tipo | Props | Notas |
 | --- | --- | --- |
 | `table` | `columns` (2–10), `rows` (1–200), `caption?` | Cada linha com o mesmo nº de colunas. Até 8 colunas recomendadas. Para muitas linhas, entregue um CSV via `create_file`. |
-| `chart` | `type` (`bar\|line\|pie`), `data` (2–60 `{label, value}`), `title?`, `suffix?` | Título recomendado (métrica + unidade). Pizza ≤ 7 fatias. Valor único vai em `stat`. |
+| `chart` | `type` (`bar\|line\|area\|pie`), `data` (2–60 `{label, value}`), `title?`, `suffix?` | Título recomendado (métrica + unidade). Pizza ≤ 7 fatias. Valor único vai em `stat`. |
+| `gauge` | `value` (obrigatório), `min?` (0), `max?` (100), `target?`, `suffix?`, `title?`, `caption?` | Métrica única contra uma meta; arco de 240° com marcador de `target`. |
+| `funnel` | `stages` (2–8 `{label, value}`), `suffix?`, `title?`, `caption?` | Conversão por etapa, relativa ao estágio anterior. |
+| `waterfall` | `items` (2–12 `{label, value, kind?}`, `kind` = `delta\|total`), `suffix?`, `title?`, `caption?` | Barras acumuladas com conectores; `total` recomeça do zero. |
+| `heatmap` | `columns` (2–10), `rows` (1–12 `{label, values}`), `suffix?`, `title?`, `caption?` | Matriz com escala sequencial e legenda mín./máx. |
+| `scatter` | `points` (2–40 `{x, y, label?}`), `xLabel?`, `yLabel?`, `title?`, `caption?` | Correlação entre duas variáveis; rótulos por ponto até 12 pontos. |
+| `radar` | `axes` (3–8 `{label, value}`), `max?`, `title?`, `caption?` | Perfil em várias dimensões com anéis de referência. |
+| `candlestick` | `items` (2–30 `{label, open, high, low, close}`), `suffix?`, `title?`, `caption?` | Série financeira OHLC; alta/baixa com cor e tabela acessível. |
 | `stat` | `label` (≤ 32), `value` (≤ 20), `trend?` (`up\|down\|flat`), `hint?` (≤ 100) | Números tabulares; `hint` para a variação. |
 | `progress` | `value` (0–`max`), `max?` (padrão 100), `label?`, `suffix?` | Fração concluída. |
 | `timeline` | `items` (2–20 `{title, time?, description?, status?}`) | Status `done\|active\|pending\|error`; máx. 12 itens. |
@@ -211,7 +225,7 @@ descartadas com aviso — use exatamente estes nomes.
 | `lesson` | `title`, `objective` (obrigatórios), `prerequisites?`, `sections` (1–8 `{title, summary?, duration?}`), `outcomes?`, `href?`, visuais | Objetivo, seções numeradas e resultados de aprendizagem. |
 | `examplePair` | `before`, `after` (obrigatórios), `beforeTitle?`, `afterTitle?`, `note?`, `direction?` (`to\|vs`), visuais | Dois painéis para exemplo resolvido ou entrada/saída. |
 | `equation` | `latex` (obrigatório), `caption?`, `display?`, visuais | KaTeX sanitizado; falha cai para o código LaTeX legível. |
-| `diagram` | `source` (obrigatório), `title?`, `caption?`, visuais | Mermaid com `securityLevel: strict` + SVG sanitizado; falha cai para código. |
+| `diagram` | `source` (obrigatório), `kind?` (`flowchart\|sequence\|class\|state\|er\|gantt\|mindmap\|timeline\|journey\|quadrant\|sankey\|xy\|block\|packet\|architecture\|git\|pie`), `title?`, `caption?`, visuais | Mermaid com `securityLevel: strict` + SVG sanitizado; `kind` precisa casar com o cabeçalho do `source` (regra `ui.diagram-kind`); falha cai para código. |
 
 ### 5.4 Interação
 
@@ -274,9 +288,10 @@ renderização, mas o agente deve corrigi-las antes de emitir (a ferramenta
 
 | ID | Regra |
 | --- | --- |
-| `ui.chart-title` | Todo gráfico precisa de `title` com métrica e unidade. |
+| `ui.chart-title` | Toda visualização (`chart`, `gauge`, `funnel`, `waterfall`, `heatmap`, `scatter`, `radar`, `candlestick`) precisa de `title` com métrica e unidade. |
 | `ui.chart-points-min` | Mínimo de 2 pontos; valor único → `stat`. |
 | `ui.chart-pie-slices` | Pizza: no máximo 7 fatias (agrupe o resto em “Outros”). |
+| `ui.diagram-kind` | O `kind` do `diagram` deve casar com o tipo do Mermaid no `source` (ou ser omitido). |
 | `ui.table-columns` | No máximo 8 colunas visíveis. |
 | `ui.table-arity` | Toda linha com o mesmo número de células das colunas. |
 | `ui.stat-long` | `label` ≤ 32, `value` ≤ 20, `hint` ≤ 100. |
@@ -318,7 +333,9 @@ renderização, mas o agente deve corrigi-las antes de emitir (a ferramenta
 - O renderer marca grupos de ações com `role="group"` e rótulo acessível;
   `choices` usa `radiogroup`/`group` com `aria-checked` por opção e painel
   segmentado com foco visível; `checklist` anuncia o status por texto
-  (`sr-only`) além do ícone; gráficos têm `<title>`/`aria-label`; imagens sem
+  (`sr-only`) além do ícone; gráficos têm `<title>`/`aria-label` e a família de
+  visualizações (`chart`, `gauge`, `funnel`, `waterfall`, `heatmap`, `scatter`,
+  `radar`, `candlestick`) repete os dados em uma tabela `sr-only`; imagens sem
   `alt` são recusadas pelo validador.
 - `source` e itens de `list` com `href` são botões com `aria-label`
   (“Abrir <site> em nova aba”) e nunca navegam dentro do webview.
@@ -343,6 +360,14 @@ renderização, mas o agente deve corrigi-las antes de emitir (a ferramenta
 | Arrays | `maxItems` da prop (ex.: `list.items` 40) | limites de §6 |
 | `table.columns` | 2–10 | 8 (`ui.table-columns`) |
 | `chart.data` | 1–60 pontos | 2+ (`ui.chart-points-min`), pizza ≤ 7 |
+| `gauge` | `value` numérico | `min` < `max`, título com unidade (`ui.chart-title`) |
+| `funnel.stages` | 2–8 | conversão calculada a partir do estágio anterior |
+| `waterfall.items` | 2–12 | `kind` = `delta`/`total` |
+| `heatmap` | `columns` 2–10, `rows` 1–12 | colunas sem valor ficam vazias |
+| `scatter.points` | 2–40 | rótulos por ponto até 12 pontos |
+| `radar.axes` | 3–8 | `max` opcional (padrão: maior valor arredondado) |
+| `candlestick.items` | 2–30 | `open`/`high`/`low`/`close` em todo item |
+| `diagram.kind` | enum do contrato | precisa casar com o `source` (`ui.diagram-kind`) |
 | `actions.items` | 1–4 | uma `primary`, rótulo ≤ 40 |
 | `choices.options` | 2–12 | `submitLabel` obrigatório (`ui.choices-submit`) |
 | `checklist.items` | 1–20 | status padronizados |
@@ -858,7 +883,46 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-### 12.11 Ruim (não emitir)
+### 12.11 Bom — painel de gráficos e diagrama
+
+```ui
+{
+  "components": [
+    {
+      "type": "card",
+      "props": { "title": "Saúde do serviço", "subtitle": "Disponibilidade, latência e fluxo" },
+      "children": [
+        {
+          "type": "gauge",
+          "props": { "title": "Disponibilidade", "value": 99.4, "max": 100, "target": 99.9, "suffix": "%" }
+        },
+        {
+          "type": "heatmap",
+          "props": {
+            "title": "Latência por região",
+            "columns": ["00h", "06h", "12h", "18h"],
+            "rows": [
+              { "label": "SP", "values": [120, 140, 180, 150] },
+              { "label": "RJ", "values": [130, 150, 170, 160] }
+            ],
+            "suffix": " ms"
+          }
+        },
+        {
+          "type": "diagram",
+          "props": {
+            "kind": "flowchart",
+            "title": "Fluxo de requisição",
+            "source": "flowchart LR\nA[Cliente]-->B[API]\nB-->C[Banco]"
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+### 12.12 Ruim (não emitir)
 
 ```json
 {

@@ -23,7 +23,7 @@ use crate::tools::skills::Skill;
 /// Part of the persisted `prompt_snapshots` identity (`snapshot_key`, F2a):
 /// bump it whenever the prompt text/sections change so a session never reuses a
 /// snapshot built by an older prompt.
-pub const PROMPT_VERSION: u32 = 7;
+pub const PROMPT_VERSION: u32 = 8;
 
 /// Session date (`YYYY-MM-DD`) frozen from the conversation creation time.
 ///
@@ -483,8 +483,8 @@ The interface renders **full GFM** and the extensions below. Use the simplest re
 - Do not invent LaTeX commands.
 
 ## App-specific fences
-- ` ```mermaid `: diagrams (flow, sequence, state). Use when the diagram explains better than text.
-- ` ```chart `: quick chart from JSON `{ "type": "bar|line|pie", "data": [{ "label": "…", "value": 0 }], "title": "…", "suffix": "…" }` (up to 60 points; `title` and `suffix` optional). For charts that need product context/actions, use the `chart` component of the `ui` block.
+- ` ```mermaid `: diagrams (flowchart, sequence, class, state, ER, Gantt, mindmap, timeline and others). Use when the diagram explains better than text.
+- ` ```chart `: quick chart from JSON `{ "type": "bar|line|area|pie", "data": [{ "label": "…", "value": 0 }], "title": "…", "suffix": "…" }` (up to 60 points; `title` and `suffix` optional). For charts that need product context/actions, use the `chart` component of the `ui` block.
 - ` ```html ` and ` ```svg `: preview rendered in an iframe sandbox isolated from the application — the preview's own internal scripts work, but without access to the IPC; do not include external scripts or trackers. To deliver a file, use `create_file`.
 - ` ```ui `: generative UI — see the **Generative UI (`ui` blocks)** section below; do not repeat the catalog here. Validate with `validate_ui` before emitting.
 
@@ -558,6 +558,13 @@ fn generative_ui_section_with(
         section.push_str(&format!(" (see **{name}**)"));
     }
     section.push_str("; when in doubt, prefer the `ui` block for the main data.\n");
+    section.push_str(
+        "- Pick the visualization that matches the data: `chart` for series (`bar`, `line`, `area`, \
+         `pie`), `gauge` for one metric against a target, `funnel` for stage conversion, `waterfall` \
+         for cumulative deltas, `heatmap` for a matrix, `scatter` for correlation, `radar` for a \
+         profile across axes, `candlestick` for OHLC prices, and `diagram` (Mermaid `source` plus \
+         the matching `kind`) for any other diagram.\n",
+    );
     section.push_str(&format!(
         "- Contract catalog: {} components in {} categories — {}. Use only components and props \
          documented below.\n",
@@ -1404,7 +1411,7 @@ mod tests {
         // `chart` documenta o JSON aceito pelo renderer, sem inventar props.
         assert!(prompt.contains("\"label\""));
         assert!(prompt.contains("\"value\""));
-        assert!(prompt.contains("bar|line|pie"));
+        assert!(prompt.contains("bar|line|area|pie"));
         // `html`/`svg`: iframe `sandbox="allow-scripts"` sem mesma origem —
         // scripts internos do preview rodam, mas não há acesso ao IPC do app.
         assert!(prompt.contains("iframe sandbox isolated from the application"));

@@ -92,6 +92,13 @@ describe('parseGenUI', () => {
       'section',
       'table',
       'chart',
+      'gauge',
+      'funnel',
+      'waterfall',
+      'heatmap',
+      'scatter',
+      'radar',
+      'candlestick',
       'stat',
       'progress',
       'timeline',
@@ -140,7 +147,7 @@ describe('parseGenUI', () => {
     ]) {
       expect(GENUI_TYPES).toContain(type);
     }
-    expect(GENUI_TYPES).toHaveLength(53);
+    expect(GENUI_TYPES).toHaveLength(60);
   });
 
   it('keeps the limits aligned with the shared contract', () => {
@@ -199,8 +206,16 @@ describe('chart spec', () => {
   });
 
   it('accepts only the documented chart types', () => {
-    expect(CHART_TYPES).toEqual(['bar', 'line', 'pie']);
+    expect(CHART_TYPES).toEqual(['bar', 'line', 'area', 'pie']);
     expect(parseChartSpec('{"type":"donut","data":[]}').chart).toBeNull();
+  });
+
+  it('parses the area type', () => {
+    const { chart, error } = parseChartSpec(
+      JSON.stringify({ type: 'area', data: [{ label: 'A', value: 1 }, { label: 'B', value: 2 }] }),
+    );
+    expect(error).toBeNull();
+    expect(chart?.type).toBe('area');
   });
 
   it('reports an error when there is no numeric data', () => {

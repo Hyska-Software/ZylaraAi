@@ -3,6 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { formatNumber } from '@/lib/i18n/format';
 import type { ChartDatum, ChartSpec } from '@/lib/genui/schema';
+import {
+  VIZ_COLORS as PIE_COLORS,
+  VIZ_VIEW_WIDTH as VIEW_WIDTH,
+  formatValue,
+  niceMax,
+  truncateLabel,
+} from './chartPrimitives';
 
 export interface ChartSvgProps {
   spec: ChartSpec;
@@ -10,47 +17,10 @@ export interface ChartSvgProps {
   height?: number;
 }
 
-const VIEW_WIDTH = 520;
-const PIE_COLORS = [
-  'var(--accent)',
-  'var(--success)',
-  'var(--warning)',
-  'var(--danger)',
-  'var(--foreground-muted)',
-  'var(--accent-hover)',
-  'var(--foreground-subtle)',
-];
-
-function formatValue(value: number, suffix?: string): string {
-  const abs = Math.abs(value);
-  let text: string;
-  if (abs >= 1_000_000) {
-    text = `${formatNumber(value / 1_000_000, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}M`;
-  } else if (abs >= 1000) {
-    text = `${formatNumber(value / 1000, { maximumFractionDigits: abs >= 10_000 ? 0 : 1 })}K`;
-  } else if (Number.isInteger(value)) {
-    text = formatNumber(value);
-  } else {
-    text = formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  }
-  return suffix ? `${text}${suffix}` : text;
-}
-
-function truncateLabel(label: string, max = 14): string {
-  return label.length > max ? `${label.slice(0, max - 1)}…` : label;
-}
-
-function niceMax(value: number): number {
-  if (value <= 0) return 1;
-  const magnitude = 10 ** Math.floor(Math.log10(value));
-  const normalized = value / magnitude;
-  const step = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
-  return step * magnitude;
-}
-
 /**
- * Dependency-free SVG charts (bar/line/pie) used by both ` ```chart ` blocks and
- * the `chart` primitive of the generative UI. Token-based colors, aria-labeled.
+ * Dependency-free SVG charts (bar/line/area/pie) used by both ` ```chart `
+ * blocks and the `chart` primitive of the generative UI. Token-based colors,
+ * aria-labeled.
  */
 export function ChartSvg({ spec, className, height = 220 }: ChartSvgProps) {
   const { t } = useTranslation('genui');
@@ -78,8 +48,14 @@ export function ChartSvg({ spec, className, height = 220 }: ChartSvgProps) {
         <title>{title}</title>
         {spec.type === 'pie' ? (
           <PieChart data={data} height={height} />
-        ) : spec.type === 'line' ? (
-          <LineChart data={data} height={height} gradientId={gradientId} suffix={spec.suffix} />
+        ) : spec.type === 'line' || spec.type === 'area' ? (
+          <LineSeries
+            data={data}
+            height={height}
+            gradientId={gradientId}
+            suffix={spec.suffix}
+            variant={spec.type}
+          />
         ) : (
           <BarChart data={data} height={height} suffix={spec.suffix} />
         )}
@@ -202,16 +178,19 @@ function BarChart({ data, height, suffix }: { data: ChartDatum[]; height: number
   );
 }
 
-function LineChart({
+function LineSeries({
   data,
   height,
   gradientId,
   suffix,
+  variant,
 }: {
   data: ChartDatum[];
   height: number;
   gradientId: string;
   suffix?: string;
+  /** `line`: faded gradient fill; `area`: solid low-opacity fill. */
+  variant: 'line' | 'area';
 }) {
   const left = 44;
   const right = 12;
@@ -228,17 +207,24 @@ function LineChart({
   const line = points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x},${point.y}`).join(' ');
   const area = `${line} L${points[points.length - 1]?.x ?? left},${top + plotHeight} L${points[0]?.x ?? left},${top + plotHeight} Z`;
   const labelStep = Math.ceil(data.length / 8);
+  const isArea = variant === 'area';
 
   return (
     <g>
-      <defs>
-        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.22} />
-          <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
-        </linearGradient>
-      </defs>
+      {isArea ? null : (
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.22} />
+            <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+      )}
       <GridAndAxis height={height} max={max} />
-      <path d={area} fill={`url(#${gradientId})`} />
+      <path
+        d={area}
+        fill={isArea ? 'var(--accent)' : `url(#${gradientId})`}
+        opacity={isArea ? 0.2 : 1}
+      />
       <path d={line} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
       {points.map((point, index) => (
         <g key={`${point.entry.label}-${index}`}>

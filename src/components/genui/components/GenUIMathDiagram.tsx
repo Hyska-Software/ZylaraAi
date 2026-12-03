@@ -54,13 +54,17 @@ export function GenUIEquation({ props }: GenUINodeProps) {
 export function GenUIDiagram({ props }: GenUINodeProps) {
   const { t } = useTranslation('genui');
   const source = propString(props, 'source');
+  const title = propString(props, 'title');
+  const kind = propString(props, 'kind');
   if (!source) return null;
+  // `kind` is a validated Mermaid kind; it names the diagram when there is no title.
+  const label = title || (kind ? t('diagram.kindAria', { kind }) : t('diagram.aria'));
 
   return (
     <figure className="flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-surface-raised px-2 py-1">
-      <GenUIVisual props={props} title={propString(props, 'title') || t('diagram.aria')} aspect="wide" className="w-full" />
-      {propString(props, 'title') ? (
-        <figcaption className="px-1 text-[11.5px] font-semibold text-foreground">{propString(props, 'title')}</figcaption>
+      <GenUIVisual props={props} title={label} aspect="wide" className="w-full" />
+      {title ? (
+        <figcaption className="px-1 text-[11.5px] font-semibold text-foreground">{title}</figcaption>
       ) : null}
       <MermaidBlock code={source} className="my-0 border-0 bg-transparent px-0" />
       {propString(props, 'caption') ? (

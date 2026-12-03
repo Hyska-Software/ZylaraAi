@@ -54,6 +54,45 @@
     "title_one": "Chart with {{count}} item",
     "title_other": "Chart with {{count}} items"
   },
+  "viz": {
+    "label": "Label",
+    "value": "Value",
+    "change": "Change",
+    "total": "Total",
+    "conversion": "Conversion",
+    "target": "Target",
+    "min": "Min",
+    "max": "Max",
+    "open": "Open",
+    "high": "High",
+    "low": "Low",
+    "close": "Close",
+    "xAxis": "X axis",
+    "yAxis": "Y axis",
+    "tableCaption": "Chart data"
+  },
+  "gauge": {
+    "aria": "Gauge",
+    "invalidRange": "Invalid gauge range."
+  },
+  "funnel": {
+    "aria": "Conversion funnel"
+  },
+  "waterfall": {
+    "aria": "Waterfall chart"
+  },
+  "heatmap": {
+    "aria": "Heatmap"
+  },
+  "scatter": {
+    "aria": "Scatter plot"
+  },
+  "radar": {
+    "aria": "Radar chart"
+  },
+  "candlestick": {
+    "aria": "Candlestick chart"
+  },
   "source": {
     "openAria": "Open {{label}} in a new tab"
   },
@@ -224,7 +263,8 @@
     "aria": "Equation"
   },
   "diagram": {
-    "aria": "Diagram"
+    "aria": "Diagram",
+    "kindAria": "{{kind}} diagram"
   },
   "annotatedCode": {
     "aria": "Annotated code",

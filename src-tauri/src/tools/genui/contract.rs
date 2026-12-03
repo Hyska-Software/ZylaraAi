@@ -331,7 +331,7 @@ mod tests {
             "promptIntro e description têm papéis diferentes"
         );
         assert!(!contract.components.is_empty());
-        assert_eq!(contract.rules.len(), 30, "o contrato declara 30 regras de design");
+        assert_eq!(contract.rules.len(), 31, "o contrato declara 31 regras de design");
         assert!(contract.limits.depth > 0);
         assert!(contract.limits.nodes > contract.limits.depth);
         assert!(contract.limits.diagnostics_per_code > 0);
@@ -484,5 +484,36 @@ mod tests {
         assert!(!chart.props["title"].required);
         assert!(chart.props["type"].required);
         assert!(chart.props["data"].required);
+        assert!(
+            chart.props["type"].values.iter().any(|value| value == "area"),
+            "`chart.type` precisa aceitar `area`"
+        );
+        // A família de visualizações entra no catálogo com título recomendado.
+        for kind in [
+            "gauge",
+            "funnel",
+            "waterfall",
+            "heatmap",
+            "scatter",
+            "radar",
+            "candlestick",
+        ] {
+            let component = contract
+                .component(kind)
+                .unwrap_or_else(|| panic!("componente `{kind}` ausente"));
+            assert_eq!(component.category, "data");
+            assert!(!component.is_container());
+            assert!(component.props.contains_key("title"));
+        }
+        // `diagram.kind` documenta os tipos Mermaid suportados e é opcional.
+        let diagram = contract.component("diagram").expect("diagram");
+        let kind = &diagram.props["kind"];
+        assert!(!kind.required);
+        for expected in ["flowchart", "sequence", "er", "gantt", "mindmap", "pie"] {
+            assert!(
+                kind.values.iter().any(|value| value == expected),
+                "`diagram.kind` sem `{expected}`"
+            );
+        }
     }
 }

@@ -23,7 +23,14 @@ GenUI component, or when a plugin renders a `presentation` of kind `genui`.
 | `section` | container | layout | Section header (eyebrow, title, icon, description and divider) with content below — no card frame. | `title`: text ≤100; `eyebrow`: text ≤40; `description`: text ≤200; `icon`: icon; `divider`: boolean |
 | `divider` | leaf | layout | Horizontal separator with an optional label. | `label`: text ≤60 |
 | `table` | leaf | data | Compact data table with a fixed header. | `columns`: array; `rows`: array; `caption`: text ≤200 |
-| `chart` | leaf | data | SVG bar, line or pie chart for numeric series. | `type`: enum (bar/line/pie); `data`: array; `title`: text ≤120; `suffix`: text ≤24 |
+| `chart` | leaf | data | SVG bar, line, area or pie chart for numeric series. | `type`: enum (bar/line/area/pie); `data`: array; `title`: text ≤120; `suffix`: text ≤24 |
+| `gauge` | leaf | data | Radial gauge for a single metric against a target. | `title`: text ≤120; `value`: number; `min`: number; `max`: number; `target`: number; `suffix`: text ≤24; `caption`: text ≤200 |
+| `funnel` | leaf | data | Stage-by-stage conversion funnel. | `title`: text ≤120; `stages`: array; `suffix`: text ≤24; `caption`: text ≤200 |
+| `waterfall` | leaf | data | Waterfall chart for cumulative deltas and totals. | `title`: text ≤120; `items`: array; `suffix`: text ≤24; `caption`: text ≤200 |
+| `heatmap` | leaf | data | Matrix heatmap with row and column labels. | `title`: text ≤120; `columns`: array; `rows`: array; `suffix`: text ≤24; `caption`: text ≤200 |
+| `scatter` | leaf | data | Scatter plot for correlation between two variables. | `title`: text ≤120; `points`: array; `xLabel`: text ≤60; `yLabel`: text ≤60; `caption`: text ≤200 |
+| `radar` | leaf | data | Radar chart for a profile across 3 to 8 axes. | `title`: text ≤120; `axes`: array; `max`: number; `caption`: text ≤200 |
+| `candlestick` | leaf | data | Candlestick chart for open, high, low and close series. | `title`: text ≤120; `items`: array; `suffix`: text ≤24; `caption`: text ≤200 |
 | `stat` | leaf | data | Single metric with label, value and trend. | `label`: text ≤60; `value`: text ≤32; `trend`: enum (up/down/flat); `hint`: text ≤200 |
 | `progress` | leaf | data | Progress bar for a completed fraction. | `value`: number; `max`: number; `label`: text ≤100; `suffix`: text ≤24 |
 | `timeline` | leaf | data | Timeline of events with status. | `items`: array |
@@ -66,7 +73,7 @@ GenUI component, or when a plugin renders a `presentation` of kind `genui`.
 | `prosCons` | leaf | data | Two-column advantages and disadvantages with a short summary. | `title`: text ≤80; `pros`: array; `cons`: array; `summary`: text ≤300; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
 | `conceptMap` | leaf | data | Concept nodes grouped by level with an accessible relation list. | `title`: text ≤80; `nodes`: array; `edges`: array; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
 | `equation` | leaf | content | KaTeX math expression with an accessible source label. | `latex`: text ≤400; `caption`: text ≤200; `display`: boolean; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
-| `diagram` | leaf | content | Sanitized Mermaid diagram with a title and caption. | `source`: text ≤4000; `title`: text ≤80; `caption`: text ≤200; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
+| `diagram` | leaf | content | Sanitized Mermaid diagram (flowchart, sequence, ER, Gantt, mindmap and other kinds). | `source`: text ≤4000; `kind`: enum (flowchart/sequence/class/state/er/gantt/mindmap/timeline/journey/quadrant/sankey/xy/block/packet/architecture/git/pie); `title`: text ≤80; `caption`: text ≤200; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
 | `annotatedCode` | leaf | data | Code snippet with line annotations and a copy button. | `code`: text ≤4000; `language`: text ≤40; `annotations`: array; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
 
 ### GenUI rules
@@ -82,9 +89,10 @@ GenUI component, or when a plugin renders a `presentation` of kind `genui`.
 | warning | Grid com muitos filhos por linha. | At most 3 children per column in `grid`. |
 | warning | Divisores demais fragmentam o conteúdo. | Use at most 2 `divider`. |
 | warning | Container sem filhos não tem conteúdo. | Do not emit empty containers. |
-| warning | Gráfico sem `title`. | Every `chart` needs a `title`. |
+| warning | Visualização sem `title`. | Every chart, gauge, funnel, waterfall, heatmap, scatter, radar and candlestick needs a `title`. |
 | warning | Gráfico com menos de 2 pontos. | `chart` needs 2+ points; a single value goes in `stat`. |
 | warning | Gráfico de pizza com fatias demais fica ilegível. | Pie: at most 7 slices. |
+| warning | O `kind` do diagrama não corresponde ao tipo do código Mermaid. | `diagram.kind` must match the Mermaid diagram type (or omit `kind`). |
 | warning | Tabela com muitas colunas. | Table: at most 8 columns. |
 | warning | Há linha com número de células diferente das colunas. | Each table row must have the same number of cells as the columns. |
 | warning | Métrica com texto longo demais. | `stat`: label ≤ 32, value ≤ 20, hint ≤ 100. |

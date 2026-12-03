@@ -4542,6 +4542,294 @@
       "errors": [
         "ui.invalid-url"
       ]
+    },
+    {
+      "name": "gráfico de área",
+      "source": "{\"components\":[{\"type\":\"chart\",\"props\":{\"type\":\"area\",\"title\":\"Receita mensal\",\"suffix\":\"mi\",\"data\":[{\"label\":\"Jan\",\"value\":3.2},{\"label\":\"Fev\",\"value\":4.1}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "chart",
+            "props": {
+              "type": "area",
+              "data": [
+                {
+                  "label": "Jan",
+                  "value": 3.2
+                },
+                {
+                  "label": "Fev",
+                  "value": 4.1
+                }
+              ],
+              "title": "Receita mensal",
+              "suffix": "mi"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "medidor com meta",
+      "source": "{\"components\":[{\"type\":\"gauge\",\"props\":{\"title\":\"Disponibilidade\",\"value\":99.4,\"min\":90,\"max\":100,\"target\":99.9,\"suffix\":\"%\"}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "gauge",
+            "props": {
+              "title": "Disponibilidade",
+              "value": 99.4,
+              "min": 90,
+              "max": 100,
+              "target": 99.9,
+              "suffix": "%"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "funil de conversão",
+      "source": "{\"components\":[{\"type\":\"funnel\",\"props\":{\"title\":\"Funil de vendas\",\"stages\":[{\"label\":\"Visitas\",\"value\":1200},{\"label\":\"Leads\",\"value\":300},{\"label\":\"Vendas\",\"value\":45}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "funnel",
+            "props": {
+              "title": "Funil de vendas",
+              "stages": [
+                {
+                  "label": "Visitas",
+                  "value": 1200
+                },
+                {
+                  "label": "Leads",
+                  "value": 300
+                },
+                {
+                  "label": "Vendas",
+                  "value": 45
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "cascata com total",
+      "source": "{\"components\":[{\"type\":\"waterfall\",\"props\":{\"title\":\"Receita por trimestre\",\"suffix\":\"K\",\"items\":[{\"label\":\"Base\",\"value\":120},{\"label\":\"Novos\",\"value\":40},{\"label\":\"Churn\",\"value\":-25},{\"label\":\"Total\",\"value\":135,\"kind\":\"total\"}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "waterfall",
+            "props": {
+              "title": "Receita por trimestre",
+              "items": [
+                {
+                  "label": "Base",
+                  "value": 120
+                },
+                {
+                  "label": "Novos",
+                  "value": 40
+                },
+                {
+                  "label": "Churn",
+                  "value": -25
+                },
+                {
+                  "label": "Total",
+                  "value": 135,
+                  "kind": "total"
+                }
+              ],
+              "suffix": "K"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "mapa de calor",
+      "source": "{\"components\":[{\"type\":\"heatmap\",\"props\":{\"title\":\"Latência por região\",\"columns\":[\"00h\",\"06h\",\"12h\"],\"rows\":[{\"label\":\"SP\",\"values\":[120,140,180]},{\"label\":\"RJ\",\"values\":[130,150,170]}],\"suffix\":\" ms\"}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "heatmap",
+            "props": {
+              "title": "Latência por região",
+              "columns": [
+                "00h",
+                "06h",
+                "12h"
+              ],
+              "rows": [
+                {
+                  "label": "SP",
+                  "values": [
+                    120,
+                    140,
+                    180
+                  ]
+                },
+                {
+                  "label": "RJ",
+                  "values": [
+                    130,
+                    150,
+                    170
+                  ]
+                }
+              ],
+              "suffix": " ms"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "dispersão com rótulos de eixo",
+      "source": "{\"components\":[{\"type\":\"scatter\",\"props\":{\"title\":\"Investimento e retorno\",\"xLabel\":\"Investimento\",\"yLabel\":\"Retorno\",\"points\":[{\"x\":10,\"y\":18,\"label\":\"Campanha A\"},{\"x\":20,\"y\":32,\"label\":\"Campanha B\"},{\"x\":35,\"y\":40}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "scatter",
+            "props": {
+              "title": "Investimento e retorno",
+              "points": [
+                {
+                  "x": 10,
+                  "y": 18,
+                  "label": "Campanha A"
+                },
+                {
+                  "x": 20,
+                  "y": 32,
+                  "label": "Campanha B"
+                },
+                {
+                  "x": 35,
+                  "y": 40
+                }
+              ],
+              "xLabel": "Investimento",
+              "yLabel": "Retorno"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "radar de competências",
+      "source": "{\"components\":[{\"type\":\"radar\",\"props\":{\"title\":\"Perfil técnico\",\"axes\":[{\"label\":\"Backend\",\"value\":8},{\"label\":\"Frontend\",\"value\":6},{\"label\":\"Dados\",\"value\":7},{\"label\":\"Infra\",\"value\":5}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "radar",
+            "props": {
+              "title": "Perfil técnico",
+              "axes": [
+                {
+                  "label": "Backend",
+                  "value": 8
+                },
+                {
+                  "label": "Frontend",
+                  "value": 6
+                },
+                {
+                  "label": "Dados",
+                  "value": 7
+                },
+                {
+                  "label": "Infra",
+                  "value": 5
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "candlestick de preços",
+      "source": "{\"components\":[{\"type\":\"candlestick\",\"props\":{\"title\":\"Ação XYZ\",\"suffix\":\"R$\",\"items\":[{\"label\":\"Seg\",\"open\":100,\"high\":108,\"low\":98,\"close\":106},{\"label\":\"Ter\",\"open\":106,\"high\":110,\"low\":101,\"close\":102}]}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "candlestick",
+            "props": {
+              "title": "Ação XYZ",
+              "items": [
+                {
+                  "label": "Seg",
+                  "open": 100,
+                  "high": 108,
+                  "low": 98,
+                  "close": 106
+                },
+                {
+                  "label": "Ter",
+                  "open": 106,
+                  "high": 110,
+                  "low": 101,
+                  "close": 102
+                }
+              ],
+              "suffix": "R$"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "diagrama com kind correspondente",
+      "source": "{\"components\":[{\"type\":\"diagram\",\"props\":{\"kind\":\"flowchart\",\"title\":\"Fluxo de pedido\",\"source\":\"flowchart LR\\nA[Pedido]-->B[Pagamento]\"}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "diagram",
+            "props": {
+              "source": "flowchart LR\nA[Pedido]-->B[Pagamento]",
+              "kind": "flowchart",
+              "title": "Fluxo de pedido"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "diagrama com kind divergente",
+      "source": "{\"components\":[{\"type\":\"diagram\",\"props\":{\"kind\":\"sequence\",\"source\":\"flowchart LR\\nA-->B\"}}]}",
+      "warnings": [
+        "ui.diagram-kind"
+      ],
+      "normalized": {
+        "components": [
+          {
+            "type": "diagram",
+            "props": {
+              "source": "flowchart LR\nA-->B",
+              "kind": "sequence"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "diagrama sem kind",
+      "source": "{\"components\":[{\"type\":\"diagram\",\"props\":{\"source\":\"graph TD\\nA-->B\"}}]}",
+      "normalized": {
+        "components": [
+          {
+            "type": "diagram",
+            "props": {
+              "source": "graph TD\nA-->B"
+            }
+          }
+        ]
+      }
     }
   ]
 }

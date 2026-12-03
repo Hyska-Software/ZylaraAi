@@ -74,6 +74,63 @@ function labelOf(item: Record<string, GenUIValue>): string {
   return propString(item, 'label', propString(item, 'title')).trim();
 }
 
+/**
+ * Mermaid header keyword → contract `diagram.kind` value. Aliases cover the
+ * legacy `graph` header and the `-beta` variants so a valid diagram never warns.
+ */
+const MERMAID_KINDS: Readonly<Record<string, string>> = {
+  graph: 'flowchart',
+  flowchart: 'flowchart',
+  'flowchart-v2': 'flowchart',
+  'flowchart-elk': 'flowchart',
+  sequencediagram: 'sequence',
+  classdiagram: 'class',
+  'classdiagram-v2': 'class',
+  statediagram: 'state',
+  'statediagram-v2': 'state',
+  erdiagram: 'er',
+  gantt: 'gantt',
+  mindmap: 'mindmap',
+  timeline: 'timeline',
+  journey: 'journey',
+  quadrantchart: 'quadrant',
+  sankey: 'sankey',
+  'sankey-beta': 'sankey',
+  xychart: 'xy',
+  'xychart-beta': 'xy',
+  block: 'block',
+  'block-beta': 'block',
+  packet: 'packet',
+  'packet-beta': 'packet',
+  architecture: 'architecture',
+  'architecture-beta': 'architecture',
+  gitgraph: 'git',
+  pie: 'pie',
+};
+
+/**
+ * Detects the Mermaid diagram kind from the source header. Skips frontmatter
+ * (`---` … `---`) and `%%` directives/comments; returns `null` when the header
+ * is unknown (never warn on a kind we cannot verify).
+ */
+function mermaidKind(source: string): string | null {
+  const lines = source.split(/\r?\n/).map((line) => line.trim());
+  let index = 0;
+  if (lines[0] === '---') {
+    index = 1;
+    while (index < lines.length && lines[index] !== '---') index += 1;
+    index += 1;
+  }
+  while (index < lines.length) {
+    const line = lines[index] ?? '';
+    index += 1;
+    if (!line || line.startsWith('%%')) continue;
+    const token = (line.split(/[\s;]/)[0] ?? '').replace(/:+$/, '').toLowerCase();
+    return token ? MERMAID_KINDS[token] ?? null : null;
+  }
+  return null;
+}
+
 /** Roda todas as regras de design do contrato sobre uma árvore normalizada. */
 export function lintGenUI(spec: GenUISpec): GenUIDiagnostic[] {
   const diagnostics: GenUIDiagnostic[] = [];
@@ -136,6 +193,24 @@ export function lintGenUI(spec: GenUISpec): GenUIDiagnostic[] {
         if (type === 'pie' && data.length > (ruleParams('ui.chart-pie-slices').max ?? 7)) {
           push('ui.chart-pie-slices', path);
         }
+        break;
+      }
+      // The whole visualization family shares the `ui.chart-title` rule: a
+      // chart without a title/unit is unreadable in a transcript.
+      case 'gauge':
+      case 'funnel':
+      case 'waterfall':
+      case 'heatmap':
+      case 'scatter':
+      case 'radar':
+      case 'candlestick': {
+        if (!propString(props, 'title').trim()) push('ui.chart-title', `${path}.props.title`);
+        break;
+      }
+      case 'diagram': {
+        const kind = propString(props, 'kind').trim();
+        const detected = mermaidKind(propString(props, 'source'));
+        if (kind && detected && detected !== kind) push('ui.diagram-kind', path);
         break;
       }
       case 'table': {
