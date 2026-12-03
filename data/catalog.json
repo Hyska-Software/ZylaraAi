@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-02T21:57:09.140Z",
+ "generatedAt": "2026-12-03T19:54:43.349Z",
  "sources": {
   "docs": [
    "https://opencode.ai/v2/docs/console/go/",
@@ -733,6 +733,53 @@
      "tags": [
       "open-weights",
       "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "glm-5.4",
+     "name": "GLM-5.4",
+     "family": "glm",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 131072,
+     "cost": {
+      "input": 1.4,
+      "output": 4.4,
+      "cache_read": 0.26
+     },
+     "releaseDate": "2026-12-03",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Multimodal GLM flagship model for coding, agents, and complex project delivery",
+     "tags": [
+      "open-weights",
       "reasoning",
       "vision"
      ],
@@ -1804,6 +1851,55 @@
      "knowledge": null,
      "openWeights": true,
      "description": "Frontier multimodal coding model with 1M context window and tunable thinking depth",
+     "tags": [
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "minimax-m4",
+     "name": "MiniMax M4",
+     "family": "minimax",
+     "protocols": [
+      "openai-chat",
+      "anthropic"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 262144,
+     "cost": {
+      "input": 0.8,
+      "output": 3.1,
+      "cache_read": 0.05
+     },
+     "releaseDate": "2026-12-03",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "MiniMax flagship natively multimodal model for long-horizon coding and agentic tasks",
      "tags": [
       "fast",
       "reasoning",
@@ -14719,57 +14815,8 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "AI_GATEWAY_API_KEY",
-   "defaultModelId": "subquadratic/subq-savant-1.4",
+   "defaultModelId": "minimax/minimax-m4",
    "models": [
-    {
-     "id": "anthropic/claude-fable-5.2",
-     "name": "Claude Fable 5.2",
-     "family": "claude",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "pdf"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1000000,
-     "maxOutput": 128000,
-     "cost": {
-      "input": 8,
-      "output": 40,
-      "cache_read": 0.2,
-      "cache_write": 10
-     },
-     "releaseDate": "2026-11-09",
-     "knowledge": "2026-06",
-     "openWeights": false,
-     "description": "Claude model for creative writing, analysis, and controlled agent workflows",
-     "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
     {
      "id": "reflection/beam-contributor",
      "name": "Beam 1.0 Contributor",
@@ -14861,8 +14908,8 @@
      "status": "stable"
     },
     {
-     "id": "recursive/flint-v1.0",
-     "name": "Flint",
+     "id": "recursive/flint-v1.1",
+     "name": "Flint v1.1",
      "family": "default",
      "protocols": [
       "openai-chat"
@@ -14893,7 +14940,7 @@
       "input": 0,
       "output": 0
      },
-     "releaseDate": "2026-11-16",
+     "releaseDate": "2026-12-02",
      "knowledge": null,
      "openWeights": false,
      "description": "Reasoning model for deliberate analysis, multi-step problem solving, and tool use",
@@ -15622,6 +15669,54 @@
      "knowledge": null,
      "openWeights": true,
      "description": "Tencent's lower-cost Hy4 tier for everyday agent and productivity tasks, with image understanding and a 1M-token context window.",
+     "tags": [
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "minimax/minimax-m4",
+     "name": "MiniMax M4",
+     "family": "minimax",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 262144,
+     "cost": {
+      "input": 0.8,
+      "output": 3.1,
+      "cache_read": 0.05
+     },
+     "releaseDate": "2026-12-03",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "MiniMax flagship natively multimodal model for long-horizon coding and agentic tasks",
      "tags": [
       "fast",
       "reasoning",
@@ -19323,9 +19418,9 @@
      "contextWindow": 1048576,
      "maxOutput": 131072,
      "cost": {
-      "input": 0.09,
-      "output": 0.3,
-      "cache_read": 0.018
+      "input": 0.15,
+      "output": 0.5,
+      "cache_read": 0.03
      },
      "releaseDate": "2026-08-26",
      "knowledge": null,
@@ -22373,7 +22468,7 @@
       ]
      },
      "contextWindow": 1000000,
-     "maxOutput": 262144,
+     "maxOutput": 131072,
      "cost": {
       "input": 1.413,
       "output": 4.24,
