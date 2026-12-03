@@ -1416,6 +1416,7 @@
     "description": "Identity, behavior, model and limits. Instructions do not grant permissions to the agent.",
     "created": "Agent created",
     "tabs": {
+      "templates": "Templates",
       "identity": "Identity",
       "avatar": "Avatar",
       "model": "Model",
@@ -1423,6 +1424,10 @@
       "capabilities": "Capabilities",
       "boundaries": "Boundaries",
       "memory": "Memory"
+    },
+    "templates": {
+      "applied": "Template applied — review and save",
+      "note": "Applying a template fills identity, instructions, starters and capabilities. Model, permissions, workspace and memory stay as they are."
     },
     "avatar": {
       "title": "Avatar",

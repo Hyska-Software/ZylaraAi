@@ -7,6 +7,7 @@ import { AgentBoundaryRules } from './AgentBoundaryRules';
 import { AgentMemoryPanel } from './AgentMemoryPanel';
 import { AgentAvatar } from './AgentAvatar';
 import { AgentAvatarPicker } from './AgentAvatarPicker';
+import { AgentTemplateGallery } from './AgentTemplateGallery';
 import { AgentWorkspacePicker } from './AgentWorkspacePicker';
 import { inputFromAgent } from './agentUtils';
 import {
@@ -31,6 +32,11 @@ import { ThinkingSelector } from '@/components/models/ThinkingSelector';
 import { api } from '@/lib/api';
 import { DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
 import { DEFAULT_AGENT_CAPABILITIES } from '@/lib/agentDefaults';
+import {
+  localizedAgentTemplate,
+  templateCapabilities,
+  type AgentTemplate,
+} from '@/lib/agentTemplates';
 import { reasoningForModel } from '@/lib/modelMenu';
 import { AUTONOMOUS_MODE_WARNING_KEY } from '@/lib/permissionModes';
 import { selectAgent, useAgentStore, useAppStore, useChatStore, useUiStore } from '@/lib/store';
@@ -131,6 +137,8 @@ interface FormState {
   permissionMode: PermissionMode;
   dockerImage: string;
   computerEnvironment: ComputerEnvironment;
+  /** Plugin template this draft came from (audit only, never editable). */
+  template: AgentInput['template'];
 }
 
 function emptyForm(providerId: string, modelId: string): FormState {
@@ -153,6 +161,7 @@ function emptyForm(providerId: string, modelId: string): FormState {
     permissionMode: 'autonomous',
     dockerImage: '',
     computerEnvironment: 'auto',
+    template: null,
   };
 }
 
@@ -188,6 +197,7 @@ export function AgentEditorDialog() {
     emptyForm(fallbackProvider?.id ?? '', fallbackProvider?.defaultModelId ?? ''),
   );
   const [tab, setTab] = useState('identity');
+  const [appliedTemplateId, setAppliedTemplateId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [skills, setSkills] = useState<SkillSummary[]>([]);
@@ -208,6 +218,7 @@ export function AgentEditorDialog() {
     if (!editor) return;
     setError(null);
     setTab('identity');
+    setAppliedTemplateId(null);
     if (editor.mode === 'edit' && agent) {
       const input = inputFromAgent(agent);
       setForm({
@@ -229,6 +240,9 @@ export function AgentEditorDialog() {
         permissionMode: input.permissionMode,
         dockerImage: input.dockerImage ?? '',
         computerEnvironment: input.computerEnvironment ?? 'auto',
+        // `Agent` does not expose the template origin; leave the field absent so
+        // an update never clears an audit reference set at creation.
+        template: undefined,
       });
     } else if (editor.mode === 'create' && editor.draft) {
       const draft = editor.draft;
@@ -251,6 +265,7 @@ export function AgentEditorDialog() {
         permissionMode: draft.permissionMode,
         dockerImage: draft.dockerImage ?? '',
         computerEnvironment: draft.computerEnvironment ?? 'auto',
+        template: draft.template ?? null,
       });
     } else {
       setForm({
@@ -341,6 +356,29 @@ export function AgentEditorDialog() {
     if (!open && !saving && !submitting) close();
   };
 
+  /* The gallery is a starting point: it fills identity, instructions and
+     capabilities and leaves model, permissions, workspace and memory alone. */
+  const applyTemplate = (template: AgentTemplate) => {
+    const localized = localizedAgentTemplate(template);
+    setAppliedTemplateId(template.id);
+    setForm((current) => ({
+      ...current,
+      name: localized.name,
+      role: localized.role,
+      description: localized.description,
+      department: localized.department,
+      avatar: template.avatar,
+      instructions: localized.instructions,
+      starters: localized.starters.join('\n'),
+      capabilities: templateCapabilities(template),
+      memoryEnabled: template.memoryEnabled ?? false,
+      template: localized.template ?? null,
+    }));
+    setError(null);
+    setTab('identity');
+    toast.success(t('editor.templates.applied'), { description: localized.name });
+  };
+
   const submit = async () => {
     if (submitting) return;
     if (!form.name.trim()) {
@@ -381,6 +419,7 @@ export function AgentEditorDialog() {
       permissionMode: form.permissionMode,
       dockerImage: form.dockerImage.trim() || null,
       computerEnvironment: form.computerEnvironment,
+      template: form.template,
     };
     setError(null);
     setSubmitting(true);
@@ -416,6 +455,9 @@ export function AgentEditorDialog() {
         <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
           <div className="shrink-0 px-6">
             <TabsList className="w-full justify-start overflow-x-auto scrollbar-none">
+              {editor?.mode === 'create' ? (
+                <TabsTrigger value="templates">{t('editor.tabs.templates')}</TabsTrigger>
+              ) : null}
               <TabsTrigger value="identity">{t('editor.tabs.identity')}</TabsTrigger>
               <TabsTrigger value="avatar">{t('editor.tabs.avatar')}</TabsTrigger>
               <TabsTrigger value="model">{t('editor.tabs.model')}</TabsTrigger>
@@ -430,6 +472,18 @@ export function AgentEditorDialog() {
             ref={bodyRef}
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-5 pt-4"
           >
+            {editor?.mode === 'create' ? (
+              <TabsContent value="templates" className="space-y-4">
+                <p className="text-[12px] leading-relaxed text-foreground-muted">
+                  {t('templatesDialog.description')}
+                </p>
+                <AgentTemplateGallery onPick={applyTemplate} selectedId={appliedTemplateId} />
+                <p className="text-[11px] leading-relaxed text-foreground-subtle">
+                  {t('editor.templates.note')}
+                </p>
+              </TabsContent>
+            ) : null}
+
             <TabsContent value="identity" className="space-y-4">
               <div className="flex items-center gap-3 rounded-xl bg-surface p-3">
                 <AgentAvatar avatar={form.avatar} size="md" />

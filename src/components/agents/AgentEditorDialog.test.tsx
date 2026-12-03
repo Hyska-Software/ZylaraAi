@@ -17,7 +17,8 @@ import { i18n } from '@/lib/i18n';
 import { AUTONOMOUS_MODE_WARNING_KEY } from '@/lib/permissionModes';
 
 const AUTONOMOUS_MODE_WARNING = i18n.t('code:permissions.autonomousWarning');
-import { useAppStore, useUiStore } from '@/lib/store';
+import { useAgentStore, useAppStore, useUiStore } from '@/lib/store';
+import type { Agent } from '@/lib/types';
 import { AgentEditorDialog } from './AgentEditorDialog';
 
 const BASIC_ACTIONS = [
@@ -49,6 +50,13 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   useUiStore.setState({ agentEditor: null });
+  useAgentStore.setState({
+    agentsById: {},
+    orderedIds: [],
+    status: 'idle',
+    error: null,
+    mutationById: {},
+  });
 });
 
 describe('AgentEditorDialog — criação', () => {
@@ -85,5 +93,73 @@ describe('AgentEditorDialog — criação', () => {
     fireEvent.change(screen.getByLabelText('Permissões'), { target: { value: 'edit' } });
 
     expect(screen.queryByText(AUTONOMOUS_MODE_WARNING)).toBeNull();
+  });
+});
+
+describe('AgentEditorDialog — templates', () => {
+  const existing: Agent = {
+    id: 'agent-1',
+    name: 'Irineu',
+    role: 'Engenheiro',
+    description: '',
+    avatar: { kind: 'emoji', value: '🛠️', shape: 'rounded' },
+    department: 'Engenharia',
+    pinned: false,
+    sortOrder: 1,
+    providerId: 'opencode-go',
+    modelId: 'deepseek-v4.1-flash',
+    reasoning: null,
+    instructions: '',
+    promptVersion: 1,
+    starters: [],
+    capabilities: {
+      webSearch: true,
+      fileAccess: true,
+      codeExecution: true,
+      skills: null,
+      tools: null,
+      mcpServers: null,
+    },
+    memoryEnabled: false,
+    workspaceId: null,
+    permissionMode: 'edit',
+    archivedAt: null,
+    createdAt: 1,
+    updatedAt: 1,
+    threadCount: 0,
+    lastActiveAt: null,
+  };
+
+  it('oferece os templates dentro do editor e preenche o formulário', () => {
+    render(<AgentEditorDialog />);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Templates' }));
+
+    expect(screen.getByText('Busca, compara e cita fontes com cuidado.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Pesquisador/ }));
+
+    // Applying jumps back to Identity with the template fields filled in.
+    expect((screen.getByLabelText('Nome') as HTMLInputElement).value).toBe('Pesquisador');
+    expect((screen.getByLabelText('Papel') as HTMLInputElement).value).toBe('Pesquisador');
+    expect((screen.getByLabelText('Departamento') as HTMLInputElement).value).toBe('Pesquisa');
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
+    expect(screen.getByRole('switch', { name: 'Busca web' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+  });
+
+  it('não mostra a aba Templates ao editar um agente existente', () => {
+    useAgentStore.setState({
+      agentsById: { 'agent-1': existing },
+      orderedIds: ['agent-1'],
+      status: 'ready',
+    });
+    useUiStore.setState({ agentEditor: { mode: 'edit', agentId: 'agent-1' } });
+
+    render(<AgentEditorDialog />);
+
+    expect(screen.getByRole('tab', { name: 'Identidade' })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Templates' })).toBeNull();
   });
 });

@@ -1416,6 +1416,7 @@
     "description": "Identidad, comportamiento, modelo y límites. Las instrucciones no otorgan permisos al agente.",
     "created": "Agente creado",
     "tabs": {
+      "templates": "Plantillas",
       "identity": "Identidad",
       "avatar": "Avatar",
       "model": "Modelo",
@@ -1423,6 +1424,10 @@
       "capabilities": "Capacidades",
       "boundaries": "Fronteras",
       "memory": "Memoria"
+    },
+    "templates": {
+      "applied": "Plantilla aplicada — revisa y guarda",
+      "note": "Aplicar una plantilla rellena identidad, instrucciones, starters y capacidades. El modelo, los permisos, el workspace y la memoria se mantienen como están."
     },
     "avatar": {
       "title": "Avatar",

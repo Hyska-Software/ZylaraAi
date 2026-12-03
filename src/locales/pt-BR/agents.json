@@ -1416,6 +1416,7 @@
     "description": "Identidade, comportamento, modelo e limites. As instruções não concedem permissões ao agente.",
     "created": "Agente criado",
     "tabs": {
+      "templates": "Templates",
       "identity": "Identidade",
       "avatar": "Avatar",
       "model": "Modelo",
@@ -1423,6 +1424,10 @@
       "capabilities": "Capacidades",
       "boundaries": "Fronteiras",
       "memory": "Memória"
+    },
+    "templates": {
+      "applied": "Template aplicado — revise e salve",
+      "note": "Aplicar um template preenche identidade, instruções, starters e capacidades. Modelo, permissões, workspace e memória continuam como estão."
     },
     "avatar": {
       "title": "Avatar",
