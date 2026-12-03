@@ -306,6 +306,10 @@ export const RAIL_ITEM_IDS: Record<RailLayout, readonly string[]> = {
   agent: [
     'action:brand',
     'action:sidebar-toggle',
+    'action:agent-search',
+    'action:agent-task-board',
+    'action:agent-new',
+    'action:agent-panel',
     'host:plugins-agent',
     'host:team-agent',
     'host:routines-agent',
@@ -482,6 +486,10 @@ interface UiState {
   agentPanelTabOrder: AgentPanelTab[];
   /** Which panel owns the agent right dock (agent sidebar or workspace tools). */
   agentRightPanel: AgentRightPanel;
+  /** Reveals the Agentes sidebar search row from the compact rail (volatile). */
+  agentSearchOpen: boolean;
+  /** Global task board dialog, opened from the rail or the sidebar (volatile). */
+  agentTaskBoardOpen: boolean;
   /** Workspace ativo do layout Code (`null` = nenhum/nenhuma pasta aberta). */
   activeWorkspaceId: string | null;
   /**
@@ -654,6 +662,12 @@ interface UiState {
   loadMoreCodeSessions: (workspaceId: string) => void;
   toggleSidebar: () => void;
   setSidebarOpen: (open: boolean) => void;
+  /** Reveals/hides the Agentes sidebar search row owned by the compact rail. */
+  setAgentSearchOpen: (open: boolean) => void;
+  /** Toggles the Agentes sidebar search row (rail shortcut). */
+  toggleAgentSearch: () => void;
+  /** Opens/closes the global task board dialog of the Agentes layout. */
+  setAgentTaskBoardOpen: (open: boolean) => void;
   /** Clamps to `SIDEBAR_WIDTH_MIN`…`SIDEBAR_WIDTH_MAX` and persists the width. */
   setSidebarWidth: (width: number) => void;
   /** Clamps to `SIDE_PANEL_WIDTH_MIN`…`SIDE_PANEL_WIDTH_MAX` and persists the width. */
@@ -789,6 +803,8 @@ export const useUiStore = create<UiState>()(
       agentPanelTab: 'screen',
       agentPanelTabOrder: [...AGENT_PANEL_TAB_ORDER_DEFAULT],
       agentRightPanel: 'agent',
+      agentSearchOpen: false,
+      agentTaskBoardOpen: false,
       activeWorkspaceId: null,
       openSessionsByWorkspace: {},
       codeWorkspaceCollapsedById: {},
@@ -1262,6 +1278,9 @@ export const useUiStore = create<UiState>()(
         }),
       toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
+      setAgentSearchOpen: (agentSearchOpen) => set({ agentSearchOpen }),
+      toggleAgentSearch: () => set((state) => ({ agentSearchOpen: !state.agentSearchOpen })),
+      setAgentTaskBoardOpen: (agentTaskBoardOpen) => set({ agentTaskBoardOpen }),
       setSidebarWidth: (sidebarWidth) => set({ sidebarWidth: clampSidebarWidth(sidebarWidth) }),
       setSidePanelWidth: (sidePanelWidth) => set({ sidePanelWidth: clampSidePanelWidth(sidePanelWidth) }),
       setSidePanelMode: (sidePanelMode) => set({ sidePanelMode }),

@@ -6,7 +6,11 @@ import {
   GitPullRequest,
   LayoutGrid,
   PanelLeft,
+  PanelRight,
+  Plus,
+  Search,
   Settings,
+  SquareKanban,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -55,8 +59,11 @@ export interface CompactRailProps {
 
 /**
  * Vertical shortcut strip shared by Code/Agents. It hosts only controls that
- * used to live in those layouts' sidebars; the icon order is persisted per
- * layout with the rest of the UI state. Chat keeps its original sidebar.
+ * used to live in those layouts' sidebars — in Agentes that is the search
+ * toggle, the task board, the new persona action and the right panel toggle,
+ * while the New conversation button stays in the sidebar. The icon order is
+ * persisted per layout with the rest of the UI state. Chat keeps its original
+ * sidebar.
  */
 export function CompactRail({ layout, onClose }: CompactRailProps) {
   const { t } = useTranslation('common');
@@ -75,9 +82,19 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
   const openCodePullRequests = useUiStore((state) => state.openCodePullRequests);
   const openCodeIssues = useUiStore((state) => state.openCodeIssues);
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
+  const setSidebarOpen = useUiStore((state) => state.setSidebarOpen);
   const setActiveAgentId = useUiStore((state) => state.setActiveAgentId);
   const setActiveChannelId = useUiStore((state) => state.setActiveChannelId);
   const openSettings = useUiStore((state) => state.openSettings);
+  const openAgentEditor = useUiStore((state) => state.openAgentEditor);
+  const agentPanelOpen = useUiStore((state) => state.agentPanelOpen);
+  const agentRightPanel = useUiStore((state) => state.agentRightPanel);
+  const agentSearchOpen = useUiStore((state) => state.agentSearchOpen);
+  const agentTaskBoardOpen = useUiStore((state) => state.agentTaskBoardOpen);
+  const setAgentPanelOpen = useUiStore((state) => state.setAgentPanelOpen);
+  const setAgentRightPanel = useUiStore((state) => state.setAgentRightPanel);
+  const setAgentSearchOpen = useUiStore((state) => state.setAgentSearchOpen);
+  const setAgentTaskBoardOpen = useUiStore((state) => state.setAgentTaskBoardOpen);
   const clearActiveConversation = useChatStore((state) => state.clearActiveConversation);
   const conversationWorkspaceId = useChatStore(
     (state) =>
@@ -153,6 +170,63 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
       onSelect: () => undefined,
     };
 
+    /* Agentes sidebar actions owned by the rail: search, task board, new persona
+       and the right panel toggle. The New conversation button stays in the
+       sidebar, so it never appears here. */
+    const agentPanelActive = agentPanelOpen && agentRightPanel === 'agent';
+    const agentActionItems: RailItem[] =
+      layout === 'agent'
+        ? [
+            {
+              id: 'action:agent-search',
+              icon: Search,
+              label: t('agents:sidebar.searchAria'),
+              active: agentSearchOpen,
+              onSelect: () => {
+                // A 44px column cannot host the field: the rail reveals the
+                // sidebar search row (expanding the sidebar) instead.
+                if (!agentSearchOpen) setSidebarOpen(true);
+                setAgentSearchOpen(!agentSearchOpen);
+                onClose?.();
+              },
+            },
+            {
+              id: 'action:agent-task-board',
+              // Distinct from the Routines host page, which also uses a checklist glyph.
+              icon: SquareKanban,
+              label: t('agents:sidebar.taskBoard'),
+              active: agentTaskBoardOpen,
+              onSelect: () => {
+                setAgentTaskBoardOpen(true);
+                onClose?.();
+              },
+            },
+            {
+              id: 'action:agent-new',
+              icon: Plus,
+              label: t('agents:sidebar.newAgent'),
+              active: false,
+              onSelect: () => {
+                openAgentEditor({ mode: 'create' });
+                onClose?.();
+              },
+            },
+            {
+              id: 'action:agent-panel',
+              icon: PanelRight,
+              label: t(
+                agentPanelActive ? 'agents:panelToggle.collapse' : 'agents:panelToggle.open',
+              ),
+              active: agentPanelActive,
+              onSelect: () => {
+                setAgentRightPanel('agent');
+                setAgentPanelOpen(!agentPanelActive);
+                onClose?.();
+              },
+            },
+          ]
+        : [];
+
     /* GitHub pages belong to the workspace the user is currently viewing: the
        active Code conversation first, then the workspace selected in the sidebar. */
     const workspaceId = conversationWorkspaceId ?? activeWorkspaceId;
@@ -187,6 +261,7 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
     return [
       brand,
       sidebarToggle,
+      ...agentActionItems,
       ...hostItems,
       ...githubItems,
       settings,
@@ -196,6 +271,10 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
     activeAgentId,
     activeChannelId,
     activeWorkspaceId,
+    agentPanelOpen,
+    agentRightPanel,
+    agentSearchOpen,
+    agentTaskBoardOpen,
     agentView,
     clearActiveConversation,
     codeView,
@@ -203,12 +282,18 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
     entries,
     layout,
     onClose,
+    openAgentEditor,
     openCodeIssues,
     openCodePullRequests,
     openSettings,
     pluginPages,
     setActiveAgentId,
     setActiveChannelId,
+    setAgentPanelOpen,
+    setAgentRightPanel,
+    setAgentSearchOpen,
+    setAgentTaskBoardOpen,
+    setSidebarOpen,
     showLayoutSwitch,
     t,
     toggleSidebar,

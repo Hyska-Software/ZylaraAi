@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { PanelRight } from 'lucide-react';
 
+import { useCompactRailEnabled } from '@/components/layout/hooks';
 import { IconButton, Tooltip } from '@/components/ui';
 import { useUiStore } from '@/lib/store';
 
@@ -40,11 +41,15 @@ export function AgentPanelButton({ className }: { className?: string }) {
  * Floating reopen control for agent surfaces that have no header of their own
  * (home and archived persona). It is only rendered while the panel is closed,
  * so closing the right sidebar never strands the user without a way back —
- * including when the left sidebar is hidden too.
+ * including when the left sidebar is hidden too. With the compact rail active
+ * the rail always carries this same toggle, so the floating button would be a
+ * second identical control and is skipped.
  */
 export function AgentPanelOpener() {
   const open = useUiStore((state) => state.agentPanelOpen);
+  const compactRailEnabled = useCompactRailEnabled();
   if (open) return null;
+  if (compactRailEnabled) return null;
 
   return (
     <div className="absolute right-3 top-3 z-20">

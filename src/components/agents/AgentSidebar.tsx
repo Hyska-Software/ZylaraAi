@@ -69,7 +69,9 @@ export interface AgentSidebarProps {
 /**
  * Left sidebar of the Agentes layout (DESIGN §5): masthead, primary action,
  * search, live activity band, grouped agent/thread/channel sections and the
- * footer with navigation, settings and the layout switch.
+ * footer with navigation, settings and the layout switch. With the compact rail
+ * active the masthead actions (right panel, task board, new agent) and the
+ * search row belong to the rail; only the New conversation button stays here.
  */
 export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
   const { t } = useTranslation('agents');
@@ -81,14 +83,16 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
   const [revisionAgent, setRevisionAgent] = useState<Agent | null>(null);
   const [tasksAgent, setTasksAgent] = useState<Agent | null>(null);
   const [activityOpen, setActivityOpen] = useState(false);
-  const [taskBoardOpen, setTaskBoardOpen] = useState(false);
   const activeTurnCount = useChatStore(
     (state) => Object.keys(state.streamsByConversation).length,
   );
   const agentPanelOpen = useUiStore((state) => state.agentPanelOpen);
   const agentRightPanel = useUiStore((state) => state.agentRightPanel);
+  const agentSearchOpen = useUiStore((state) => state.agentSearchOpen);
+  const agentTaskBoardOpen = useUiStore((state) => state.agentTaskBoardOpen);
   const setAgentPanelOpen = useUiStore((state) => state.setAgentPanelOpen);
   const setAgentRightPanel = useUiStore((state) => state.setAgentRightPanel);
+  const setAgentTaskBoardOpen = useUiStore((state) => state.setAgentTaskBoardOpen);
   const [channels, setChannels] = useState<AgentChannel[]>([]);
   const [inboxCounts, setInboxCounts] = useState<Record<string, number>>({});
   const [channelDialogOpen, setChannelDialogOpen] = useState(false);
@@ -128,6 +132,9 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
   const ui = usePluginUi();
   const prefs = usePluginUiPrefs();
   const compactRailEnabled = useCompactRailEnabled();
+  /* The rail owns the search toggle once it is active, so the row only exists
+     while the rail asks for it (the classic layout keeps it always open). */
+  const searchVisible = !compactRailEnabled || agentSearchOpen;
   const agentNav = useMemo(
     () =>
       navEntries('agent', ui.nav, {
@@ -155,6 +162,12 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
       });
     }
   }, [activeAgentId]);
+
+  /* Hiding the row (rail toggled off) also drops the filter, so the list never
+     stays filtered without a visible field. */
+  useEffect(() => {
+    if (!searchVisible && query) setQuery('');
+  }, [query, searchVisible]);
 
   const loadChannels = useCallback(() => {
     void Promise.all([api.listAgentChannels(), api.listAgentChannelInboxCounts()])
@@ -497,11 +510,12 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
       <AgentSidebarMasthead
         agentCount={agents.length}
         panelOpen={agentPanelOpen && agentRightPanel === 'agent'}
+        showActions={!compactRailEnabled}
         onTogglePanel={() => {
           setAgentRightPanel('agent');
           setAgentPanelOpen(!(agentPanelOpen && agentRightPanel === 'agent'));
         }}
-        onOpenTaskBoard={() => setTaskBoardOpen(true)}
+        onOpenTaskBoard={() => setAgentTaskBoardOpen(true)}
         onNewAgent={() => openEditor({ mode: 'create' })}
       />
 
@@ -528,16 +542,19 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
 
       <Slot name="agent.sidebar.header" owner={{ layout: 'agent' }} />
 
-      <div className="px-3">
-        <AgentSidebarSearch
-          value={query}
-          onChange={setQuery}
-          onClear={() => setQuery('')}
-          placeholder={t('sidebar.searchPlaceholder')}
-          label={t('sidebar.searchAria')}
-          clearLabel={t('sidebar.clearSearch')}
-        />
-      </div>
+      {searchVisible ? (
+        <div className="px-3">
+          <AgentSidebarSearch
+            value={query}
+            onChange={setQuery}
+            onClear={() => setQuery('')}
+            placeholder={t('sidebar.searchPlaceholder')}
+            label={t('sidebar.searchAria')}
+            clearLabel={t('sidebar.clearSearch')}
+            autoFocus={compactRailEnabled && agentSearchOpen}
+          />
+        </div>
+      ) : null}
 
       {activeTurnCount > 0 ? (
         <div className="px-3 pt-1.5">
@@ -850,7 +867,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
       />
 
       <AgentActivityDialog open={activityOpen} onOpenChange={setActivityOpen} />
-      <AgentTaskBoardDialog open={taskBoardOpen} onOpenChange={setTaskBoardOpen} />
+      <AgentTaskBoardDialog open={agentTaskBoardOpen} onOpenChange={setAgentTaskBoardOpen} />
 
       <AgentChannelDialog
         channel={editingChannel}

@@ -153,4 +153,21 @@ describe('AgentThreadHeader', () => {
     expect(container.querySelector('[data-activity="running"]')).toBeNull();
     expect(screen.queryByRole('status', { name: 'Executando' })).toBeNull();
   });
+
+  it('deixa o botão do painel do agente só para o rail compacto', () => {
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: true },
+    });
+    const view = render(
+      <AgentThreadHeader agent={agent} conversation={conversation} onBack={vi.fn()} />,
+    );
+    expect(screen.getByRole('button', { name: /painel do agente/ })).toBeTruthy();
+
+    view.unmount();
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: false },
+    });
+    render(<AgentThreadHeader agent={agent} conversation={conversation} onBack={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /painel do agente/ })).toBeNull();
+  });
 });

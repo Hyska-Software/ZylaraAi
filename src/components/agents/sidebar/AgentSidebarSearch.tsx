@@ -12,6 +12,8 @@ export interface AgentSidebarSearchProps {
   label: string;
   /** Accessible name of the clear button. */
   clearLabel: string;
+  /** Focuses the field on mount (used when the compact rail reveals the row). */
+  autoFocus?: boolean;
   className?: string;
 }
 
@@ -26,6 +28,7 @@ export function AgentSidebarSearch({
   placeholder,
   label,
   clearLabel,
+  autoFocus = false,
   className,
 }: AgentSidebarSearchProps) {
   return (
@@ -39,6 +42,7 @@ export function AgentSidebarSearch({
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         aria-label={label}
+        autoFocus={autoFocus}
         className="h-8 rounded-lg pl-8 pr-8 text-[12px]"
       />
       {value ? (

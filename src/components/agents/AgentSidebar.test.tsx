@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   listAgents: vi.fn(),
@@ -161,6 +161,8 @@ beforeEach(() => {
     agentView: 'team',
     agentRoutinesAgentId: null,
     agentEditor: null,
+    agentSearchOpen: false,
+    agentTaskBoardOpen: false,
   });
 });
 
@@ -492,7 +494,39 @@ describe('AgentSidebar — compact activity bar', () => {
     expect(screen.queryByRole('button', { name: 'Alternar barra lateral' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Configurações' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Modo do aplicativo' })).toBeNull();
-    expect(screen.getByRole('button', { name: /Quadro de tarefas/ })).toBeTruthy();
+    // The masthead cluster and the search row live in the rail now.
+    expect(screen.queryByRole('button', { name: /painel do agente/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Quadro de tarefas' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Novo agente' })).toBeNull();
+    expect(screen.queryByLabelText('Buscar agentes ou conversas')).toBeNull();
+  });
+
+  it('reveals the search row when the rail asks for it and drops the filter when closed', async () => {
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: false },
+    });
+    useUiStore.setState({ agentSearchOpen: true });
+    render(<AgentSidebar />);
+
+    const input = (await screen.findByLabelText('Buscar agentes ou conversas')) as HTMLInputElement;
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.change(input, { target: { value: 'zzz' } });
+    expect(await screen.findByText(/Nenhum agente ou conversa encontrado/)).toBeTruthy();
+
+    act(() => useUiStore.getState().setAgentSearchOpen(false));
+    await waitFor(() =>
+      expect(screen.queryByLabelText('Buscar agentes ou conversas')).toBeNull(),
+    );
+    // The list is never left filtered without a visible field.
+    expect(await screen.findByText('Planejamento')).toBeTruthy();
+  });
+
+  it('opens the global task board dialog from the store flag', async () => {
+    useUiStore.setState({ agentTaskBoardOpen: true });
+    render(<AgentSidebar />);
+
+    expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 
   it('drops the host pages from the footer while the rail owns the navigation', () => {

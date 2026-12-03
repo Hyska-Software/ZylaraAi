@@ -13,7 +13,7 @@ vi.mock('@/components/chat/ChatView', () => ({
   ChatView: () => <div data-testid="chat-view" />,
 }));
 
-import { useAgentStore, useChatStore, useUiStore } from '@/lib/store';
+import { useAgentStore, useAppStore, useChatStore, useUiStore } from '@/lib/store';
 import type { Agent, UsageStats } from '@/lib/types';
 import { AgentWorkspace } from './AgentWorkspace';
 
@@ -73,6 +73,9 @@ const emptyStats: UsageStats = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useAppStore.setState({
+    settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: false },
+  });
   mocks.getAgentUsage.mockResolvedValue(null);
   mocks.getUsageStats.mockResolvedValue(emptyStats);
   mocks.listAllAgentRoutines.mockResolvedValue([]);
@@ -104,7 +107,18 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('AgentWorkspace — right panel', () => {
+  it('leaves the reopen control to the compact rail on the agent home', async () => {
+    render(<AgentWorkspace />);
+
+    // The rail owns the panel toggle, so no floating duplicate is painted.
+    expect(await screen.findByTestId('chat-view')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Abrir painel do agente' })).toBeNull();
+  });
+
   it('offers a reopen control on the agent home when the panel is closed', async () => {
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: true },
+    });
     render(<AgentWorkspace />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Abrir painel do agente' }));
@@ -114,6 +128,9 @@ describe('AgentWorkspace — right panel', () => {
   });
 
   it('keeps the reopen control on an archived agent home', async () => {
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: true },
+    });
     useAgentStore.setState({
       agentsById: { [agent.id]: { ...agent, archivedAt: 2 } },
       orderedIds: [agent.id],

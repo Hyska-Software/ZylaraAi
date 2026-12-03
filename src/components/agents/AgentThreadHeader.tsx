@@ -9,6 +9,7 @@ import { AgentConversationWorkspace } from './AgentConversationWorkspace';
 import { TASK_TERMINAL_STATUSES, taskStatusMeta } from './agentTaskStatus';
 import { modelLabel } from './agentUtils';
 import { CodeContextMeterChip } from '@/components/code/CodeAgentWidgets';
+import { useCompactRailEnabled } from '@/components/layout/hooks';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { Button, IconButton } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -79,6 +80,9 @@ export function AgentThreadHeader({
   const setCodePanelOpen = useUiStore((state) => state.setCodePanelOpen);
   const agentPanelActive = panelOpen && rightPanel === 'agent';
   const workspacePanelActive = codePanelOpen && rightPanel === 'workspace';
+  /* The compact rail owns the agent panel toggle, so the header only keeps it
+     in the classic layout (one control per action). */
+  const compactRailEnabled = useCompactRailEnabled();
   return (
     <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border/70 px-3">
       <IconButton label={t('threadHeader.back')} size="sm" variant="ghost" onClick={onBack}>
@@ -127,19 +131,21 @@ export function AgentThreadHeader({
       {conversation.workspaceId ? (
         <CodeContextMeterChip conversationId={conversation.id} showCache={false} />
       ) : null}
-      <IconButton
-        label={agentPanelActive ? t('panelToggle.collapse') : t('panelToggle.open')}
-        size="sm"
-        variant="ghost"
-        active={agentPanelActive}
-        onClick={() => {
-          setRightPanel('agent');
-          setPanelOpen(!agentPanelActive);
-          if (!agentPanelActive) setCodePanelOpen(false);
-        }}
-      >
-        <PanelRight className="size-4" />
-      </IconButton>
+      {compactRailEnabled ? null : (
+        <IconButton
+          label={agentPanelActive ? t('panelToggle.collapse') : t('panelToggle.open')}
+          size="sm"
+          variant="ghost"
+          active={agentPanelActive}
+          onClick={() => {
+            setRightPanel('agent');
+            setPanelOpen(!agentPanelActive);
+            if (!agentPanelActive) setCodePanelOpen(false);
+          }}
+        >
+          <PanelRight className="size-4" />
+        </IconButton>
+      )}
       {conversation.workspaceId ? (
         <IconButton
           label={

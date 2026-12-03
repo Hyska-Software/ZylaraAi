@@ -577,6 +577,18 @@ Contrato completo: `docs/DOCKER.md`.
 - Com `CompactRail` ativo (`legacyLayoutEnabled: false`) os controles de chrome e
   do rodapé saem da sidebar: o rail assume as páginas do host, o seletor de
   layout e Configurações, e o rodapé fica apenas com as páginas de plugins.
+- O rail também assume as ações do masthead e a busca: `action:agent-search`
+  (revela a busca da sidebar — `agentSearchOpen` no `uiStore` — e expande a
+  sidebar quando recolhida), `action:agent-task-board` (`agentTaskBoardOpen`,
+  diálogo global do quadro de tarefas, com ícone kanban para não repetir o
+  checklist de Rotinas), `action:agent-new` (abre o editor de persona) e
+  `action:agent-panel` (painel direito, com estado ativo). Nesse modo o masthead
+  mantém só título e contador, a busca some até o rail pedir por ela (esconder a
+  linha também limpa o filtro), o header da thread, o header do canal e o atalho
+  flutuante `AgentPanelOpener` deixam de renderizar o próprio botão do painel do
+  agente (o rail é o único controle) e o
+  botão **Nova conversa** continua na sidebar, inalterado. As quatro ações são
+  reordenáveis e persistidas em `railOrder.agent` como os demais ícones do rail.
 
 ## 10. Cache e segurança
 

@@ -2,10 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-import { useUiStore } from '@/lib/store';
+import { useAppStore, useUiStore } from '@/lib/store';
 import { AgentPanelButton, AgentPanelOpener } from './AgentPanelToggle';
 
 beforeEach(() => {
+  useAppStore.setState({
+    settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: true },
+  });
   useUiStore.setState({
     layoutMode: 'agent',
     agentPanelOpen: false,
@@ -43,5 +46,14 @@ describe('AgentPanelToggle', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Recolher painel do agente' }));
 
     expect(useUiStore.getState().agentPanelOpen).toBe(false);
+  });
+
+  it('leaves the panel control to the compact rail instead of a floating duplicate', () => {
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: false },
+    });
+    render(<AgentPanelOpener />);
+
+    expect(screen.queryByRole('button', { name: 'Abrir painel do agente' })).toBeNull();
   });
 });

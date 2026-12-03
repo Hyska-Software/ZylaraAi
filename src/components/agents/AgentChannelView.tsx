@@ -38,7 +38,7 @@ import {
   pickAttachmentPaths,
 } from '@/components/composer/attachmentFiles';
 import { ComposerActivity } from '@/components/composer/ComposerActivity';
-import { useReduceMotion } from '@/components/layout/hooks';
+import { useCompactRailEnabled, useReduceMotion } from '@/components/layout/hooks';
 import { IconButton, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { agentAvatarForEmoji, DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
@@ -157,6 +157,9 @@ export function AgentChannelView({
   const attachmentsRef = useRef<AttachmentInfo[]>([]);
   const [showJump, setShowJump] = useState(false);
   const reduceMotion = useReduceMotion();
+  /* The compact rail owns the agent panel toggle, so the channel header only
+     renders it in the classic layout. */
+  const compactRailEnabled = useCompactRailEnabled();
   const activeChannelId = useUiStore((state) => state.activeChannelId);
   const setActiveChannelId = useUiStore((state) => state.setActiveChannelId);
 
@@ -523,7 +526,7 @@ export function AgentChannelView({
             </span>
           </p>
         </div>
-        <AgentPanelButton />
+        {compactRailEnabled ? null : <AgentPanelButton />}
         <IconButton
           label={t('channel.tasks')}
           size="sm"

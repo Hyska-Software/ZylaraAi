@@ -53,6 +53,10 @@ beforeEach(async () => {
     codePanelOpen: false,
     agentPanelOpen: false,
     agentRightPanel: 'agent',
+    agentSearchOpen: false,
+    agentTaskBoardOpen: false,
+    agentEditor: null,
+    sidebarOpen: true,
     enabledLayouts: { chat: true, code: true, agent: true },
     railOrder: {
       code: normalizeRailOrder('code', []),
@@ -266,5 +270,72 @@ describe('CompactRail', () => {
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Agents' }));
 
     expect(useUiStore.getState().layoutMode).toBe('agent');
+  });
+});
+
+describe('CompactRail — Agents sidebar actions', () => {
+  it('shows the search, task board, new agent and right panel controls', () => {
+    render(<CompactRail layout="agent" />);
+
+    expect(screen.getByRole('button', { name: 'Search agents or conversations' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Task board' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'New agent' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open agent panel' })).toBeTruthy();
+  });
+
+  it('keeps the new conversation action out of the rail', () => {
+    render(<CompactRail layout="agent" />);
+
+    expect(screen.queryByRole('button', { name: 'New conversation' })).toBeNull();
+  });
+
+  it('reveals the sidebar search row and expands a collapsed sidebar', () => {
+    useUiStore.setState({ sidebarOpen: false });
+    render(<CompactRail layout="agent" />);
+
+    const search = screen.getByRole('button', { name: 'Search agents or conversations' });
+    fireEvent.click(search);
+
+    expect(useUiStore.getState().agentSearchOpen).toBe(true);
+    expect(useUiStore.getState().sidebarOpen).toBe(true);
+    expect(search.getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(search);
+    expect(useUiStore.getState().agentSearchOpen).toBe(false);
+  });
+
+  it('opens the task board and the new agent editor', () => {
+    render(<CompactRail layout="agent" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Task board' }));
+    expect(useUiStore.getState().agentTaskBoardOpen).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'New agent' }));
+    expect(useUiStore.getState().agentEditor).toEqual({ mode: 'create' });
+  });
+
+  it('toggles the agent right panel', () => {
+    useUiStore.setState({ agentPanelOpen: false, agentRightPanel: 'agent' });
+    render(<CompactRail layout="agent" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open agent panel' }));
+    expect(useUiStore.getState().agentPanelOpen).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse agent panel' }));
+    expect(useUiStore.getState().agentPanelOpen).toBe(false);
+
+    // A different dock owner must still resolve to the agent panel.
+    useUiStore.setState({ agentRightPanel: 'workspace' });
+    fireEvent.click(screen.getByRole('button', { name: 'Open agent panel' }));
+    expect(useUiStore.getState().agentRightPanel).toBe('agent');
+  });
+
+  it('keeps the Agents actions out of the Code rail', () => {
+    render(<CompactRail layout="code" />);
+
+    expect(screen.queryByRole('button', { name: 'Search agents or conversations' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Task board' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New agent' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open agent panel' })).toBeNull();
   });
 });
