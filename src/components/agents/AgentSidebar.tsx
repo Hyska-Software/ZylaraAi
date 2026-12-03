@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
-import { Activity, Bot, ChevronRight, MessageSquarePlus, Pin, Plus, Trash2 } from 'lucide-react';
+import { Activity, Bot, ChevronRight, MessageSquarePlus, Pin, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
 import { AgentActivityDialog } from './AgentActivityDialog';
 import { AgentChannelDialog } from './AgentChannelDialog';
+import { AgentChannelTemplateDialog } from './AgentChannelTemplateDialog';
 import { AgentDialogBody } from './AgentDialogBody';
 import { AgentRevisionDialog } from './AgentRevisionDialog';
 import { AgentTaskBoardDialog } from './AgentTaskBoardDialog';
@@ -92,6 +93,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
   const [channels, setChannels] = useState<AgentChannel[]>([]);
   const [inboxCounts, setInboxCounts] = useState<Record<string, number>>({});
   const [channelDialogOpen, setChannelDialogOpen] = useState(false);
+  const [channelTemplateDialogOpen, setChannelTemplateDialogOpen] = useState(false);
   const [editingChannel, setEditingChannel] = useState<AgentChannel | null>(null);
   const [renameThreadTarget, setRenameThreadTarget] = useState<Conversation | null>(null);
   const [renameThreadValue, setRenameThreadValue] = useState('');
@@ -128,6 +130,19 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
   const ui = usePluginUi();
   const prefs = usePluginUiPrefs();
   const compactRailEnabled = useCompactRailEnabled();
+
+  const handleChannelCreated = (saved: AgentChannel) => {
+    setChannels((current) => {
+      const exists = current.some((channel) => channel.id === saved.id);
+      return exists
+        ? current.map((channel) => (channel.id === saved.id ? saved : channel))
+        : [...current, saved];
+    });
+    setActiveChannelId(saved.id);
+    clearActiveConversation();
+    window.dispatchEvent(new CustomEvent('zylara:channels-changed'));
+  };
+
   /* The rail owns the search toggle once it is active, so the row only exists
      while the rail asks for it (the classic layout keeps it always open). */
   const searchVisible = !compactRailEnabled || agentSearchOpen;
@@ -674,6 +689,11 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
                 setChannelDialogOpen(true);
               },
             }}
+            secondaryAction={{
+              label: t('sidebar.newChannelFromTemplate'),
+              icon: <Sparkles className="size-3.5" />,
+              onSelect: () => setChannelTemplateDialogOpen(true),
+            }}
           >
             {visibleChannels.length === 0 ? (
               <p className="px-2 py-1 text-[11px] text-foreground-subtle">
@@ -867,22 +887,18 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
           setChannelDialogOpen(open);
           if (!open) setEditingChannel(null);
         }}
-        onSaved={(saved) => {
-          setChannels((current) => {
-            const exists = current.some((channel) => channel.id === saved.id);
-            return exists
-              ? current.map((channel) => (channel.id === saved.id ? saved : channel))
-              : [...current, saved];
-          });
-          setActiveChannelId(saved.id);
-          clearActiveConversation();
-          window.dispatchEvent(new CustomEvent('zylara:channels-changed'));
-        }}
+        onSaved={handleChannelCreated}
         onDeleted={(deletedId) => {
           setChannels((current) => current.filter((channel) => channel.id !== deletedId));
           if (activeChannelId === deletedId) setActiveChannelId(null);
           window.dispatchEvent(new CustomEvent('zylara:channels-changed'));
         }}
+      />
+
+      <AgentChannelTemplateDialog
+        open={channelTemplateDialogOpen}
+        onOpenChange={setChannelTemplateDialogOpen}
+        onCreated={handleChannelCreated}
       />
 
       <Dialog

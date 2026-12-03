@@ -950,6 +950,41 @@
     "save": "Salvar canal",
     "create": "Criar canal"
   },
+  "channelTemplates": {
+    "launch": {
+      "name": "Lançamento de produto",
+      "description": "Pesquisa, redige, revisa e dá suporte a um lançamento com um líder de operações.",
+      "channelName": "Lançamento de produto"
+    },
+    "codeReview": {
+      "name": "Revisão de código",
+      "description": "Inspeciona alterações, roda verificações e classifica achados antes do merge.",
+      "channelName": "Revisão de código"
+    },
+    "supportDesk": {
+      "name": "Central de suporte",
+      "description": "Responde clientes com fontes documentadas e um caminho de escalonamento claro.",
+      "channelName": "Central de suporte"
+    },
+    "dataBrief": {
+      "name": "Briefing de dados",
+      "description": "Transforma números brutos em um resumo com fontes e acompanhamento de operações.",
+      "channelName": "Briefing de dados"
+    }
+  },
+  "channelTemplatesDialog": {
+    "title": "Templates de canal",
+    "description": "Escolha uma equipe: os agentes são criados a partir de perfis de papel e o canal abre pronto para uso.",
+    "use": "Usar template",
+    "pickAria": "Usar template de canal: {{name}}",
+    "leader": "Líder",
+    "members": "Participantes",
+    "creating": "Criando equipe…",
+    "created": "Canal criado a partir do template",
+    "createError": "Não foi possível criar o canal",
+    "noProvider": "Configure um provedor e um modelo antes de usar um template de canal.",
+    "unknownRole": "Papel desconhecido: {{role}}"
+  },
   "channel": {
     "you": "Você",
     "unknownAgent": "Agente desconhecido",
@@ -1939,6 +1974,7 @@
     "retry": "Tentar novamente",
     "channels": "Canais",
     "newChannel": "Novo canal",
+    "newChannelFromTemplate": "Novo canal por template",
     "noChannelsFound": "Nenhum canal encontrado.",
     "noChannels": "Nenhum canal ainda.",
     "noAgents": "Nenhum agente ainda.",

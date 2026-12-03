@@ -288,6 +288,15 @@ describe('AgentSidebar — channels', () => {
     expect(useUiStore.getState().activeAgentId).toBeNull();
   });
 
+  it('abre a galeria de templates de canal pela ação da seção Canais', async () => {
+    render(<AgentSidebar />);
+    await waitFor(() => expect(mocks.listAgentChannels).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Novo canal por template' }));
+
+    expect(screen.getByText('Templates de canal')).toBeTruthy();
+  });
+
   it('returns to the team page when Equipe is clicked', async () => {
     useUiStore.setState({ agentView: 'stats' });
     render(<AgentSidebar />);

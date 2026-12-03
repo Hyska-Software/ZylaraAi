@@ -384,7 +384,15 @@ de rota, não um retry infinito.
 
 ## 8. Canais (agentes no mesmo thread)
 
-- Criados na sidebar (Canais → +) com até 6 agentes. A linha do canal mostra
+- Criados na sidebar (Canais → +) com até 6 agentes, ou por **template** (Canais
+  → ícone de estrelas): `src/lib/channelTemplates.ts` define 4 equipes prontas
+  (lançamento, revisão de código, suporte e briefing de dados), cada uma com 3 a
+  5 papéis e um líder. Escolher um template cria novos agentes a partir dos
+  perfis de papel, cria o canal com esses membros e abre a conversa; agentes
+  existentes nunca são reaproveitados. `src/lib/channelTemplateApply.ts` usa o
+  provedor/modelo atuais e desfaz os agentes criados se a criação do canal
+  falhar. As personas do canal recebem as ferramentas de tarefas/delegação na
+  allowlist e o líder usa modo `edit` para poder delegar. A linha do canal mostra
   os avatares dos membros (dois visíveis + chip `+N`) no lugar do ícone `#`.
 - Líder opcional (`agent_channels.leader_agent_id`): com líder ativo, **somente
   ele** responde ao post do usuário, sempre primeiro. O líder pode criar tarefas
@@ -440,6 +448,10 @@ de rota, não um retry infinito.
   de permissão próprio (`read_only` para pesquisa, revisão, análise e suporte;
   `edit` para assistente, engenheiro, redação e operações). Memória durável é
   ativada nos papéis que dependem de contexto entre conversas.
+- `src/lib/channelTemplates.ts` reúne os 4 templates de canal: cada um referencia
+  papéis de `AGENT_TEMPLATES` e um líder. A galeria
+  (`AgentChannelTemplateDialog`) chama `createChannelFromTemplate` para criar a
+  equipe e o canal em uma ação (detalhes na §8).
 - A mesma galeria (`AgentTemplateGallery`) é a primeira aba — **Templates** — do
   editor em modo criação: escolher um card preenche identidade, instruções,
   starters, capabilities, modo de permissão e memória, e volta para a aba

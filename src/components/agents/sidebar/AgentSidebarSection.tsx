@@ -19,6 +19,8 @@ export interface AgentSidebarSectionHeaderProps {
   icon?: ReactNode;
   /** Optional trailing icon action (create channel, ...). */
   action?: AgentSidebarSectionAction;
+  /** Optional second icon action (create channel from template, ...). */
+  secondaryAction?: AgentSidebarSectionAction;
   /** Turns the label into a disclosure button. */
   collapsible?: boolean;
   collapsed?: boolean;
@@ -29,7 +31,7 @@ export interface AgentSidebarSectionHeaderProps {
 
 /**
  * Section header of the Agentes sidebar: one calm 28px row with a sentence-case
- * label, an optional count and a single icon action. Collapsible sections expose
+ * label, an optional count and up to two icon actions. Collapsible sections expose
  * `aria-expanded`/`aria-controls` and rotate the chevron.
  */
 export function AgentSidebarSectionHeader({
@@ -37,6 +39,7 @@ export function AgentSidebarSectionHeader({
   count,
   icon,
   action,
+  secondaryAction,
   collapsible = false,
   collapsed = false,
   onToggle,
@@ -93,6 +96,21 @@ export function AgentSidebarSectionHeader({
           )}
         >
           {action.icon}
+        </button>
+      ) : null}
+      {secondaryAction ? (
+        <button
+          type="button"
+          aria-label={secondaryAction.label}
+          title={secondaryAction.label}
+          onClick={secondaryAction.onSelect}
+          className={cn(
+            'mr-1 flex size-6 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
+            'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none',
+          )}
+        >
+          {secondaryAction.icon}
         </button>
       ) : null}
     </div>

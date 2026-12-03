@@ -950,6 +950,41 @@
     "save": "Save channel",
     "create": "Create channel"
   },
+  "channelTemplates": {
+    "launch": {
+      "name": "Product launch",
+      "description": "Research, draft, review and support a launch with a dedicated operations lead.",
+      "channelName": "Product launch"
+    },
+    "codeReview": {
+      "name": "Code review",
+      "description": "Inspect changes, run checks and rank findings before merging.",
+      "channelName": "Code review"
+    },
+    "supportDesk": {
+      "name": "Support desk",
+      "description": "Answer customers with documented sources and a clear escalation path.",
+      "channelName": "Support desk"
+    },
+    "dataBrief": {
+      "name": "Data briefing",
+      "description": "Turn raw numbers into a sourced brief with an operations follow-up.",
+      "channelName": "Data briefing"
+    }
+  },
+  "channelTemplatesDialog": {
+    "title": "Channel templates",
+    "description": "Pick a team: the agents are created from role profiles and the channel opens ready to use.",
+    "use": "Use template",
+    "pickAria": "Use channel template: {{name}}",
+    "leader": "Leader",
+    "members": "Members",
+    "creating": "Creating team…",
+    "created": "Channel created from template",
+    "createError": "Could not create the channel",
+    "noProvider": "Configure a provider and a model before using a channel template.",
+    "unknownRole": "Unknown role: {{role}}"
+  },
   "channel": {
     "you": "You",
     "unknownAgent": "Unknown agent",
@@ -1939,6 +1974,7 @@
     "retry": "Try again",
     "channels": "Channels",
     "newChannel": "New channel",
+    "newChannelFromTemplate": "New channel from template",
     "noChannelsFound": "No channel found.",
     "noChannels": "No channel yet.",
     "noAgents": "No agent yet.",
