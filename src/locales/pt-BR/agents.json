@@ -1601,7 +1601,7 @@
       },
       "composio": {
         "label": "Apps conectados (Composio)",
-        "description": "Desligado desativa todas as ferramentas de apps deste agente. Ligado exige a chave do projeto Composio e conexões ativas.",
+        "description": "Ligado por padrão: o agente herda todas as conexões Composio ativas. Desligue para negar ferramentas de apps a esta persona; a chave do projeto continua necessária.",
         "toolkits": {
           "title": "Toolkits permitidos",
           "description": "Quando desligado, todos os toolkits são permitidos. Ao limitar, apenas os marcados podem ser buscados ou conectados.",

@@ -1552,6 +1552,8 @@ export interface ResumeState {
 export type ConversationMode = 'chat' | 'code' | 'agent';
 
 export interface ComposioCapabilities {
+  /** Explicit opt-out; missing in legacy payloads means enabled. */
+  enabled: boolean;
   /** `null` inherits every toolkit; `[]` denies all. */
   toolkits: string[] | null;
   /** `null` inherits every Composio meta-tool; `[]` denies all. */
@@ -1588,7 +1590,7 @@ export interface AgentCapabilities {
   skills: string[] | null;
   tools: string[] | null;
   mcpServers: string[] | null;
-  /** `null` disables every Composio app tool for this persona. */
+  /** `null` inherits every active Composio connection for this persona. */
   composio?: ComposioCapabilities | null;
 }
 

@@ -5743,7 +5743,9 @@ pub(crate) fn code_agent_allowed_tools(
                 && (agent.capabilities.web_search || !web_tools.contains(&name.as_str()))
         })
         .collect();
-    allowed.retain(|name| agent.capabilities.allows_tool(name));
+    // App tools have their own allowlist: role templates predate them and
+    // must not hide an authorized connection from Code/Agents threads.
+    allowed.retain(|name| name.starts_with("composio__") || agent.capabilities.allows_tool(name));
     allowed.retain(|name| {
         !name.starts_with("composio__") || agent.capabilities.allows_composio_tool(name)
     });
@@ -15680,6 +15682,41 @@ mod agent_loop_tests {
             "subagente não executa ferramentas externas mutantes"
         );
         assert!(subagent.contains(&"read_file"));
+    }
+
+    #[test]
+    fn code_agent_allowlist_inherits_composio_unless_the_persona_opts_out() {
+        let temp = TempDb::new();
+        let input = crate::agents::normalize_input(crate::agents::AgentInput {
+            name: "Assistant".into(), role: "Assistant".into(), description: String::new(),
+            avatar: crate::agents::AgentAvatar::emoji(""), department: "".into(), provider_id: "opencode-go".into(),
+            model_id: "deepseek-v4.1-flash".into(), fallback_provider_id: None, fallback_model_id: None,
+            reasoning: None, instructions: String::new(), starters: Vec::new(),
+            capabilities: crate::agents::AgentCapabilities::default(),
+            memory_enabled: false, workspace_id: None, permission_mode: crate::domain::PermissionMode::Edit,
+            docker_image: None, computer_environment: "auto".into(), template: None,
+        }).expect("input");
+        let mut agent = temp.db.create_agent(&input).expect("agent");
+
+        let allowed = code_agent_allowed_tools(&agent, &[]);
+        for name in crate::tools::composio::NAMES {
+            assert!(allowed.iter().any(|item| item == name), "missing {name}");
+        }
+
+        // A role template's generic tool list must not hide app tools.
+        agent.capabilities.tools = Some(Vec::new());
+        let allowed = code_agent_allowed_tools(&agent, &[]);
+        for name in crate::tools::composio::NAMES {
+            assert!(allowed.iter().any(|item| item == name), "missing {name}");
+        }
+        assert!(!allowed.iter().any(|item| item == "read_file"));
+
+        agent.capabilities.composio = Some(crate::agents::ComposioCapabilities {
+            enabled: false,
+            ..Default::default()
+        });
+        let allowed = code_agent_allowed_tools(&agent, &[]);
+        assert!(!allowed.iter().any(|name| name.starts_with("composio__")));
     }
 
     #[test]

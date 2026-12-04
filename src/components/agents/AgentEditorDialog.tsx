@@ -45,6 +45,7 @@ import type {
   AgentAvatar as AgentAvatarSpec,
   AgentCapabilities,
   AgentInput,
+  ComposioCapabilities,
   ComposioToolkitSummary,
   ComputerEnvironment,
   McpServerSummary,
@@ -300,7 +301,17 @@ export function AgentEditorDialog() {
     };
   }, [editor, tab]);
 
-  const composio = form.capabilities.composio ?? null;
+  // Legacy personas stored `composio: null`, which now means "inherit every
+  // active connection". Normalize before editing so the switch reflects the
+  // effective state and an explicit opt-out is still possible.
+  const composio: ComposioCapabilities = {
+    enabled: true,
+    toolkits: null,
+    tools: null,
+    connections: {},
+    sandbox: false,
+    ...(form.capabilities.composio ?? {}),
+  };
   const provider = useMemo(
     () => providers.find((entry) => entry.id === form.providerId) ?? fallbackProvider,
     [providers, form.providerId, fallbackProvider],
@@ -764,24 +775,14 @@ export function AgentEditorDialog() {
 
               <div className="space-y-3 rounded-xl bg-surface p-4">
                 <Switch
-                  checked={composio !== null}
+                  checked={composio.enabled}
                   onCheckedChange={(checked) =>
-                    setCapability(
-                      'composio',
-                      checked
-                        ? {
-                            toolkits: null,
-                            tools: null,
-                            connections: {},
-                            sandbox: false,
-                          }
-                        : null,
-                    )
+                    setCapability('composio', { ...composio, enabled: checked })
                   }
                   label={t('editor.capabilities.composio.label')}
                   description={t('editor.capabilities.composio.description')}
                 />
-                {composio ? (
+                {composio.enabled ? (
                   <>
                     <CapabilityList
                       title={t('editor.capabilities.composio.toolkits.title')}

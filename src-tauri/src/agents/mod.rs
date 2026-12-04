@@ -1067,26 +1067,30 @@ impl AgentCapabilities {
             .map_or(true, |list| list.iter().any(|item| item == name))
     }
 
-    /// Composio is opt-in per persona: no capability means no Composio tools.
+    /// Composio is inherited by default: a missing capability uses every
+    /// active connection, and only an explicit opt-out denies the persona.
     pub fn composio_enabled(&self) -> bool {
-        self.composio.is_some()
+        self.composio
+            .as_ref()
+            .map_or(true, |capability| capability.enabled)
     }
 
     pub fn allows_composio_tool(&self, name: &str) -> bool {
         self.composio
             .as_ref()
-            .map_or(false, |capability| capability.allows_tool(name))
+            .map_or(true, |capability| capability.enabled && capability.allows_tool(name))
     }
 
     pub fn allows_composio_toolkit(&self, toolkit: &str) -> bool {
         self.composio
             .as_ref()
-            .map_or(false, |capability| capability.allows_toolkit(toolkit))
+            .map_or(true, |capability| capability.enabled && capability.allows_toolkit(toolkit))
     }
 
     pub fn composio_connection(&self, toolkit: &str) -> Option<&str> {
         self.composio
             .as_ref()
+            .filter(|capability| capability.enabled)
             .and_then(|capability| capability.connection(toolkit))
     }
 }
@@ -1117,11 +1121,14 @@ pub fn normalize_computer_environment(value: &str) -> String {
     .to_string()
 }
 
-/// Composio access for one persona. `None` in `AgentCapabilities` disables
-/// every Composio tool; inside this struct `None` lists mean "inherit all".
+/// Composio restrictions for one persona. `None` in `AgentCapabilities`
+/// inherits every active connection; `enabled: false` is the explicit opt-out.
+/// Inside this struct `None` lists mean "inherit all".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ComposioCapabilities {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
     #[serde(default)]
     pub toolkits: Option<Vec<String>>,
     #[serde(default)]
@@ -1131,6 +1138,18 @@ pub struct ComposioCapabilities {
     pub connections: BTreeMap<String, String>,
     #[serde(default)]
     pub sandbox: bool,
+}
+
+impl Default for ComposioCapabilities {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            toolkits: None,
+            tools: None,
+            connections: BTreeMap::new(),
+            sandbox: false,
+        }
+    }
 }
 
 impl ComposioCapabilities {
@@ -1197,7 +1216,7 @@ pub struct AgentCapabilities {
     pub tools: Option<Vec<String>>,
     #[serde(default)]
     pub mcp_servers: Option<Vec<String>>,
-    /// `None` disables every Composio tool for this persona.
+    /// `None` inherits every active Composio connection for this persona.
     #[serde(default)]
     pub composio: Option<ComposioCapabilities>,
 }
@@ -2406,13 +2425,15 @@ mod tests {
     }
 
     #[test]
-    fn composio_capability_is_opt_in_and_deny_only() {
+    fn composio_capability_inherits_by_default_and_can_be_denied() {
         let mut capabilities = AgentCapabilities::default();
-        assert!(!capabilities.composio_enabled());
-        assert!(!capabilities.allows_composio_tool("composio__search"));
-        assert!(!capabilities.allows_composio_toolkit("gmail"));
+        assert!(capabilities.composio_enabled());
+        assert!(capabilities.allows_composio_tool("composio__search"));
+        assert!(capabilities.allows_composio_toolkit("gmail"));
+        assert_eq!(capabilities.composio_connection("gmail"), None);
 
         capabilities.composio = Some(ComposioCapabilities {
+            enabled: true,
             toolkits: None,
             tools: Some(vec!["composio__search".to_string()]),
             connections: BTreeMap::new(),
@@ -2425,12 +2446,28 @@ mod tests {
 
         capabilities.composio.as_mut().unwrap().toolkits = Some(Vec::new());
         assert!(!capabilities.allows_composio_toolkit("gmail"));
+
+        let capability = capabilities.composio.as_mut().expect("composio");
+        capability.enabled = false;
+        assert!(!capabilities.composio_enabled());
+        assert!(!capabilities.allows_composio_tool("composio__search"));
+        assert!(!capabilities.allows_composio_toolkit("gmail"));
+    }
+
+    #[test]
+    fn composio_enabled_defaults_to_true_for_legacy_capability_json() {
+        let legacy: ComposioCapabilities =
+            serde_json::from_str(r#"{"toolkits":null,"tools":null,"connections":{},"sandbox":false}"#)
+                .expect("legacy capability");
+        assert!(legacy.enabled);
+        assert_eq!(legacy, ComposioCapabilities::default());
     }
 
     #[test]
     fn composio_capability_is_normalized_and_validated() {
         let mut value = input();
         value.capabilities.composio = Some(ComposioCapabilities {
+            enabled: true,
             toolkits: Some(vec![" gmail ".to_string(), "gmail".to_string()]),
             tools: Some(vec!["composio__search".to_string()]),
             connections: BTreeMap::from([("gmail".to_string(), " ca_1 ".to_string())]),
@@ -2448,6 +2485,7 @@ mod tests {
 
         let mut bad = input();
         bad.capabilities.composio = Some(ComposioCapabilities {
+            enabled: true,
             toolkits: Some(vec!["../gmail".to_string()]),
             tools: None,
             connections: BTreeMap::new(),

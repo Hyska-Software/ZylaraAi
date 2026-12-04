@@ -693,6 +693,11 @@ async fn run(
     let Some(manager) = crate::composio::global_manager() else {
         return ToolOutcome::error(crate::i18n::t("tools.composio.errors.unavailable"));
     };
+    if capability.is_some_and(|capability| !capability.enabled) {
+        return ToolOutcome::error(format!(
+            "COMPOSIO_TOOL_DENIED: Composio is disabled for this agent"
+        ));
+    }
     if capability.is_some_and(|capability| !capability.allows_tool(name)) {
         return ToolOutcome::error(format!(
             "COMPOSIO_TOOL_DENIED: {name} is not allowed for this agent"
@@ -1251,6 +1256,7 @@ mod tests {
     #[test]
     fn capability_rejects_disallowed_toolkit_and_escaped_tool_slug() {
         let capability = ComposioCapabilities {
+            enabled: true,
             toolkits: Some(Vec::new()),
             tools: None,
             connections: BTreeMap::new(),
@@ -1269,6 +1275,7 @@ mod tests {
     async fn denied_meta_tool_never_reaches_the_api() {
         let fixture = setup();
         let capability = ComposioCapabilities {
+            enabled: true,
             toolkits: None,
             tools: Some(Vec::new()),
             connections: BTreeMap::new(),
@@ -1286,6 +1293,36 @@ mod tests {
             env,
             SEARCH,
             &json!({ "queries": [{ "use_case": "list open github issues" }] }),
+            Some(&capability),
+        )
+        .await;
+        assert!(outcome.is_error);
+        assert!(outcome.content.contains("COMPOSIO_TOOL_DENIED"));
+        assert!(fixture.fake.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn persona_opt_out_blocks_composio_before_any_api_call() {
+        let fixture = setup();
+        let capability = ComposioCapabilities {
+            enabled: false,
+            toolkits: None,
+            tools: None,
+            connections: BTreeMap::new(),
+            sandbox: false,
+        };
+        let env = CallEnv {
+            conversation_id: "conv-opt-out".to_string(),
+            tool_call_id: "call-opt-out".to_string(),
+            turn_id: "turn-opt-out".to_string(),
+            cancel: CancellationToken::new(),
+            emit: None,
+            timeout: Duration::from_secs(5),
+        };
+        let outcome = run(
+            env,
+            CONNECTIONS,
+            &json!({}),
             Some(&capability),
         )
         .await;
@@ -1431,6 +1468,7 @@ mod tests {
     #[test]
     fn connected_accounts_and_search_respect_toolkit_allowlist() {
         let capability = ComposioCapabilities {
+            enabled: true,
             toolkits: Some(vec!["gmail".to_string()]),
             tools: None,
             connections: BTreeMap::new(),
@@ -1475,6 +1513,7 @@ mod tests {
     #[test]
     fn multiword_toolkit_slug_matching_uses_normalized_prefix() {
         let capability = ComposioCapabilities {
+            enabled: true,
             toolkits: Some(vec!["googlesheets".to_string()]),
             tools: None,
             connections: BTreeMap::new(),

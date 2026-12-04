@@ -188,11 +188,21 @@ pub struct ToolImage {
 }
 
 /// `None` inherits every tool; `Some(list)` is the agent allowlist.
+/// App tools are governed by their own capability, so callers that add them
+/// after the global `composio_disabled` gate keep them outside this list.
 pub fn tool_allowed(options: &TurnOptions, name: &str) -> bool {
     options
         .allowed_tools
         .as_ref()
         .map_or(true, |list| list.iter().any(|allowed| allowed == name))
+}
+
+/// App tools are governed by the Composio capability, not by the generic
+/// `tools` allowlist: role templates predate the app tools and would otherwise
+/// silently hide an authorized connection in Chat.
+pub fn app_tool_or_allowed(options: &TurnOptions, name: &str) -> bool {
+    (name.starts_with("composio__") && !options.composio_disabled)
+        || tool_allowed(options, name)
 }
 
 /// Tool definitions exposed to the model for the current turn.
@@ -245,7 +255,7 @@ pub fn definitions(options: &TurnOptions) -> Vec<ToolDefinition> {
     }
     // Agent capabilities restrict the catalog **after** the global gates: a
     // persona can remove tools, never add ones the app disabled globally.
-    tools.retain(|tool| tool_allowed(options, &tool.name));
+    tools.retain(|tool| app_tool_or_allowed(options, &tool.name));
     // Plugin tools are an overlay: they appear only for top-level turns and
     // when the agent allowlist (if any) permits them. The execution boundary in
     // the harness re-checks the same catalog.
@@ -305,7 +315,7 @@ fn apply_plugin_mode_tools(options: &TurnOptions, tools: &mut Vec<ToolDefinition
 
 /// Execute a tool call. Must never panic: failures are returned as `ToolOutcome::error`.
 pub async fn execute(rt: &ToolRuntime, call: &ToolCallRecord) -> ToolOutcome {
-    if !tool_allowed(&rt.options, &call.name) {
+    if !app_tool_or_allowed(&rt.options, &call.name) {
         return ToolOutcome::error(i18n::t_args(
             "tools.mod.notAuthorized",
             &[("tool", &call.name)],
@@ -522,6 +532,17 @@ pub(crate) fn selector(query: &str) -> Option<scraper::Selector> {
 mod tests {
     use super::*;
     use crate::domain::TurnOptions;
+
+    #[test]
+    fn app_tools_bypass_the_generic_allowlist_but_respect_the_global_gate() {
+        let mut options = TurnOptions::default();
+        options.allowed_tools = Some(Vec::new());
+        assert!(app_tool_or_allowed(&options, "composio__search"));
+        assert!(!app_tool_or_allowed(&options, "web_search"));
+
+        options.composio_disabled = true;
+        assert!(!app_tool_or_allowed(&options, "composio__search"));
+    }
 
     #[test]
     fn definitions_respect_turn_options() {

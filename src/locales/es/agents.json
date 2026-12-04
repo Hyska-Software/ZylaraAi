@@ -1601,7 +1601,7 @@
       },
       "composio": {
         "label": "Apps conectadas (Composio)",
-        "description": "Desactivado deshabilita todas las herramientas de apps de este agente. Activado exige la clave del proyecto Composio y conexiones activas.",
+        "description": "Activado por defecto: el agente hereda todas las conexiones Composio activas. Desactívalo para negar las herramientas de apps a esta persona; la clave del proyecto sigue siendo necesaria.",
         "toolkits": {
           "title": "Toolkits permitidos",
           "description": "Cuando está desactivado, se permiten todos los toolkits. Al limitar, solo los marcados se pueden buscar o conectar.",

@@ -785,17 +785,17 @@ describe('Composer — chip Apps por layout', () => {
     });
   });
 
-  it('mostra o chip Apps no Chat e esconde em Code', () => {
+  it('mostra o chip Apps no Chat e no Code', () => {
     const chat = render(<Composer />);
     expect(appsButton()).not.toBeNull();
     chat.unmount();
 
     useUiStore.setState({ layoutMode: 'code' });
     render(<Composer />);
-    expect(appsButton()).toBeNull();
+    expect(appsButton()).not.toBeNull();
   });
 
-  it('esconde o chip Apps no layout de Agentes', () => {
+  it('mostra o chip Apps no layout de Agentes', () => {
     useAgentStore.setState({
       agentsById: { 'agent-1': agentRecord() },
       orderedIds: ['agent-1'],
@@ -803,6 +803,6 @@ describe('Composer — chip Apps por layout', () => {
     useUiStore.setState({ layoutMode: 'agent', activeAgentId: 'agent-1' });
     render(<Composer />);
 
-    expect(appsButton()).toBeNull();
+    expect(appsButton()).not.toBeNull();
   });
 });

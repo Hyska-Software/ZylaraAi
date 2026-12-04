@@ -1601,7 +1601,7 @@
       },
       "composio": {
         "label": "Connected apps (Composio)",
-        "description": "Off disables every app tool for this agent. On requires a Composio project key and active app connections.",
+        "description": "On by default: the agent inherits every active Composio connection. Turn off to deny app tools for this persona; a project key is still required.",
         "toolkits": {
           "title": "Allowed toolkits",
           "description": "When off, every toolkit is allowed. When limited, only the checked ones can be searched or connected.",

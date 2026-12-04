@@ -20,5 +20,13 @@ export const DEFAULT_AGENT_CAPABILITIES: AgentCapabilities = {
   skills: null,
   tools: null,
   mcpServers: null,
-  composio: null,
+  // Mirrors `None` in Rust: inherit every active Composio connection.
+  // `enabled: false` is the explicit opt-out.
+  composio: {
+    enabled: true,
+    toolkits: null,
+    tools: null,
+    connections: {},
+    sandbox: false,
+  },
 };

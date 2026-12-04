@@ -1406,7 +1406,7 @@
         "step2": "The agent discovers tools with composio__search, checks connected apps with composio__connections and executes with composio__multi_execute.",
         "step3": "Actions that change external data ask for approval: accept once, refuse, or choose always for this session, agent, workspace or globally.",
         "step4": "Autonomous conversations skip per-call prompts. Deny rules and unattended turns without an approval channel still block mutations.",
-        "step5": "For agent personas, enable Apps in the agent editor and restrict the toolkits the persona may use."
+        "step5": "Agent personas inherit connected apps automatically. Restrict the toolkits or tools in the agent editor only if you want to limit access."
       },
       "manage": {
         "title": "Manage connections and troubleshoot",

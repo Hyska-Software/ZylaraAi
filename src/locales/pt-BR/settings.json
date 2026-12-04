@@ -1407,7 +1407,7 @@
         "step2": "O agente descobre ferramentas com composio__search, verifica apps conectados com composio__connections e executa com composio__multi_execute.",
         "step3": "Ações que alteram dados externos pedem aprovação: aceitar uma vez, recusar ou escolher sempre para esta sessão, agente, workspace ou globalmente.",
         "step4": "Conversas Autônomas pulam a confirmação por chamada. Regras de negação e turnos não supervisionados sem canal de aprovação continuam bloqueando mutações.",
-        "step5": "Em personas de agente, ative Apps no editor de agente e restrinja os toolkits que a persona pode usar."
+        "step5": "Personas de agente herdam apps conectados automaticamente. Restrinja toolkits ou ferramentas no editor de agente apenas se quiser limitar o acesso."
       },
       "manage": {
         "title": "Gerencie conexões e corrija problemas",

@@ -39,9 +39,10 @@ pub fn global_manager() -> Option<Arc<ComposioManager>> {
         .and_then(|slot| slot.read().upgrade())
 }
 
-/// Preflight used by unattended runners. A missing/disabled capability is a
-/// no-op: Composio is opt-in per persona. A configured capability requires a
-/// key and active connections for its explicit toolkit list.
+/// Preflight used by unattended runners. Composio is inherited by default:
+/// an explicit opt-out is a no-op, and without a project key the feature is
+/// globally unavailable (so the agent is not blocked). With a key, the
+/// persona's explicit toolkit list and account pins are validated.
 pub async fn preflight_agent(
     db: &Db,
     manager: &ComposioManager,
@@ -53,11 +54,24 @@ pub async fn preflight_agent(
     let Some(agent) = db.get_agent(agent_id)? else {
         return Ok(());
     };
-    let Some(capability) = agent.capabilities.composio.as_ref() else {
+    let capability = agent.capabilities.composio.as_ref();
+    if capability.is_some_and(|capability| !capability.enabled) {
         return Ok(());
-    };
-    let required = capability.toolkits.clone().unwrap_or_default();
-    manager.preflight(&required, &capability.connections).await
+    }
+    let configured = manager
+        .status()
+        .map(|status| status.state == "configured")
+        .unwrap_or(false);
+    if !configured {
+        return Ok(());
+    }
+    let required = capability
+        .and_then(|capability| capability.toolkits.clone())
+        .unwrap_or_default();
+    let pinned = capability
+        .map(|capability| capability.connections.clone())
+        .unwrap_or_default();
+    manager.preflight(&required, &pinned).await
 }
 
 /// Extra guard on top of the user's Composio quota: 50 calls per 5-minute
@@ -471,5 +485,80 @@ mod tests {
             .preflight(&["gmail".to_string()], &pinned)
             .await
             .expect("the pinned account need not be the first active one");
+    }
+
+    fn agent_with_capability(
+        db: &Db,
+        composio: Option<crate::agents::ComposioCapabilities>,
+    ) -> String {
+        let input = crate::agents::normalize_input(crate::agents::AgentInput {
+            name: "Assistant".into(),
+            role: "Assistant".into(),
+            description: String::new(),
+            avatar: crate::agents::AgentAvatar::emoji(""),
+            department: "".into(),
+            provider_id: "opencode-go".into(),
+            model_id: "deepseek-v4.1-flash".into(),
+            fallback_provider_id: None,
+            fallback_model_id: None,
+            reasoning: None,
+            instructions: String::new(),
+            starters: Vec::new(),
+            capabilities: crate::agents::AgentCapabilities {
+                composio,
+                ..Default::default()
+            },
+            memory_enabled: false,
+            workspace_id: None,
+            permission_mode: crate::domain::PermissionMode::Edit,
+            docker_image: None,
+            computer_environment: "auto".into(),
+            template: None,
+        })
+        .expect("valid agent");
+        db.create_agent(&input).expect("agent").id
+    }
+
+    #[tokio::test]
+    async fn preflight_agent_inherits_composio_without_an_explicit_toolkit_list() {
+        let (_dir, fake, manager) = setup();
+        let id = agent_with_capability(&manager.db, None);
+        preflight_agent(&manager.db, &manager, Some(&id))
+            .await
+            .expect("default persona needs no explicit toolkit list");
+        assert!(fake.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn preflight_agent_skips_an_explicit_persona_opt_out() {
+        let (_dir, fake, manager) = setup();
+        let capability = crate::agents::ComposioCapabilities {
+            enabled: false,
+            toolkits: Some(vec!["gmail".to_string()]),
+            ..Default::default()
+        };
+        let id = agent_with_capability(&manager.db, Some(capability));
+        preflight_agent(&manager.db, &manager, Some(&id))
+            .await
+            .expect("opt-out is a no-op");
+        assert!(fake.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn preflight_agent_does_not_block_when_no_key_is_configured() {
+        crate::keychain::set_disabled_for_tests(true);
+        let dir = tempfile::tempdir().expect("temp dir");
+        let db = Arc::new(Db::open_in_memory().expect("db"));
+        let fake = Arc::new(FakeTransport::new());
+        let manager = ComposioManager::with_transport(db.clone(), dir.path(), fake.clone());
+        let capability = crate::agents::ComposioCapabilities {
+            toolkits: Some(vec!["gmail".to_string()]),
+            ..Default::default()
+        };
+        let id = agent_with_capability(&db, Some(capability));
+        preflight_agent(&db, &manager, Some(&id))
+            .await
+            .expect("missing key disables the feature, it does not block the agent");
+        assert!(fake.calls().is_empty());
     }
 }

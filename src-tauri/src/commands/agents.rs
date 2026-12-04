@@ -84,7 +84,10 @@ fn validate_fallback(state: &AppState, input: &AgentInput) -> Result<(), String>
 /// list must stay a subset (`null` means "all", which is wider).
 fn template_capability_widened(allowed: &Value, current: &Value) -> bool {
     match allowed {
-        Value::Bool(false) => current.as_bool() == Some(true),
+        // `null` keeps the product default, which is enabled for most
+        // capabilities (including inherited Composio access), so it widens an
+        // explicit `false` from a template.
+        Value::Bool(false) => current.is_null() || current.as_bool() == Some(true),
         Value::Array(list) => match current {
             Value::Null => true,
             Value::Array(chosen) => !chosen.iter().all(|item| list.contains(item)),
@@ -1038,9 +1041,9 @@ mod template_tests {
     fn a_disabled_capability_cannot_be_re_enabled() {
         assert!(template_capability_widened(&json!(false), &json!(true)));
         assert!(!template_capability_widened(&json!(false), &json!(false)));
-        // Absent (`null`) keeps the backend default, which is not a widening of
-        // an explicit `false` only when the default is also off.
-        assert!(!template_capability_widened(&json!(false), &json!(null)));
+        // Absent (`null`) keeps an enabled product default, so it widens an
+        // explicit `false` from a template.
+        assert!(template_capability_widened(&json!(false), &json!(null)));
     }
 
     #[test]

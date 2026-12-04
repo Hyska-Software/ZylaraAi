@@ -237,7 +237,7 @@
   },
   "composioChip": {
     "label": "Apps",
-    "tooltip": "Manage connected apps",
+    "tooltip": "Manage connected apps; agents use active connections automatically",
     "aria": "Manage connected apps; {{count}} active"
   }
 }

@@ -97,17 +97,21 @@ describe('AgentEditorDialog — criação', () => {
     expect(screen.queryByText(AUTONOMOUS_MODE_WARNING)).toBeNull();
   });
 
-  it('permite ativar e restringir apps do Composio por persona', () => {
+  it('herda apps conectados por padrão e permite opt-out por persona', () => {
     render(<AgentEditorDialog />);
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
 
     const toggle = screen.getByRole('switch', { name: 'Apps conectados (Composio)' });
-    expect(toggle.getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(toggle);
-
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('Toolkits permitidos')).toBeTruthy();
     expect(screen.getByText('Ferramentas de apps permitidas')).toBeTruthy();
     expect(mocks.composioToolkits).toHaveBeenCalled();
+
+    fireEvent.click(toggle);
+    expect(screen.queryByText('Toolkits permitidos')).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(screen.getByText('Toolkits permitidos')).toBeTruthy();
   });
 });
 

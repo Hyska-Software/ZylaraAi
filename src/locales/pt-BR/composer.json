@@ -237,7 +237,7 @@
   },
   "composioChip": {
     "label": "Apps",
-    "tooltip": "Gerenciar apps conectados",
+    "tooltip": "Gerenciar apps conectados; agentes usam conexões ativas automaticamente",
     "aria": "Gerenciar apps conectados; {{count}} ativos"
   }
 }
