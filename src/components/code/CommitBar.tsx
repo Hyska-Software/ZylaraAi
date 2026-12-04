@@ -293,6 +293,23 @@ export function CommitBar({
       </div>
 
       <div className="flex items-center gap-2 px-3 py-2">
+        <Tooltip
+          content={suggestDisabledReason ?? t('code:commit.suggestTooltip')}
+          side="top"
+        >
+          <IconButton
+            label={t('code:commit.suggestAria')}
+            size="sm"
+            variant="subtle"
+            loading={suggesting}
+            disabled={Boolean(suggestDisabledReason)}
+            title={suggestDisabledReason ?? t('code:commit.suggestTooltip')}
+            onClick={() => void handleSuggest()}
+          >
+            <Sparkles aria-hidden className="size-3.5" strokeWidth={1.75} />
+          </IconButton>
+        </Tooltip>
+
         <div className="ml-auto flex items-center gap-2">
           {/* Disabled buttons swallow pointer events: the wrapper carries the hint. */}
           <span className="inline-flex" title={disabledReason ?? undefined}>
@@ -357,23 +374,6 @@ export function CommitBar({
               </DropdownMenuContent>
             </DropdownMenu>
           </span>
-
-          <Tooltip
-            content={suggestDisabledReason ?? t('code:commit.suggestTooltip')}
-            side="top"
-          >
-            <IconButton
-              label={t('code:commit.suggestAria')}
-              size="sm"
-              variant="subtle"
-              loading={suggesting}
-              disabled={Boolean(suggestDisabledReason)}
-              title={suggestDisabledReason ?? t('code:commit.suggestTooltip')}
-              onClick={() => void handleSuggest()}
-            >
-              <Sparkles aria-hidden className="size-3.5" strokeWidth={1.75} />
-            </IconButton>
-          </Tooltip>
         </div>
       </div>
 

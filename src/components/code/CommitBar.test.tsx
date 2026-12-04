@@ -71,12 +71,12 @@ describe('CommitBar', () => {
     expect(screen.getByRole('button', { name: 'Sugerir mensagem' })).toBeTruthy();
   });
 
-  it('places the suggestion button at the far right of the commit controls', () => {
+  it('places the suggestion button at the far left of the commit controls', () => {
     render(<CommitBar workspaceId="ws-1" hasChanges />);
     const suggest = screen.getByRole('button', { name: 'Sugerir mensagem' });
     const commit = commitButton();
-    expect(commit.compareDocumentPosition(suggest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(suggest.parentElement?.lastElementChild).toBe(suggest);
+    expect(suggest.compareDocumentPosition(commit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(suggest.parentElement?.firstElementChild).toBe(suggest);
     expect(commit.parentElement).not.toBe(suggest.parentElement);
   });
 
