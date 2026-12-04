@@ -58,7 +58,11 @@ pub fn search_schema() -> Value {
                 }), &["use_case"]),
                 "description": "One atomic English use case per app action."
             },
-            "model": { "type": "string", "description": "Optional model name used for planning." }
+            "model": { "type": "string", "description": "Optional model name used for planning." },
+            "session_id": {
+                "type": "string",
+                "description": "Workflow session id from a previous search; omit to start a new workflow."
+            }
         }),
         &["queries"],
     )
@@ -72,6 +76,10 @@ pub fn schemas_schema() -> Value {
                 "minItems": 1,
                 "maxItems": 50,
                 "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" }
+            },
+            "session_id": {
+                "type": "string",
+                "description": "Workflow session id returned by the search that found these slugs."
             }
         }),
         &["tool_slugs"],
