@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   refreshComposio: vi.fn(),
   connectComposio: vi.fn(),
   disconnectComposio: vi.fn(),
+  watchComposioConnection: vi.fn(),
   openExternal: vi.fn(),
 }));
 
@@ -44,6 +45,20 @@ const connected = [
     alias: null,
     wordId: 'gmail_work',
   },
+  {
+    toolkit: 'outlook',
+    status: 'ACTIVE',
+    connectedAccountId: 'ca_3',
+    alias: null,
+    wordId: 'outlook_work',
+  },
+  {
+    toolkit: 'outlook',
+    status: 'INITIATED',
+    connectedAccountId: 'ca_4',
+    alias: null,
+    wordId: 'outlook_personal',
+  },
 ];
 const available: ComposioToolkitSummary[] = Array.from({ length: 52 }, (_, index) => ({
   slug: `app-${index}`,
@@ -73,6 +88,15 @@ const allToolkits: ComposioToolkitSummary[] = [
     categories: [],
     toolsCount: 30,
   },
+  {
+    slug: 'outlook',
+    name: 'Outlook',
+    description: "Outlook is Microsoft's email and calendar",
+    app: 'Outlook',
+    logoUrl: null,
+    categories: [],
+    toolsCount: 20,
+  },
   ...available,
 ];
 
@@ -93,6 +117,7 @@ describe('AppsView', () => {
       await mocks.composioDisconnect(id);
     });
     mocks.openExternal.mockResolvedValue(undefined);
+    mocks.watchComposioConnection.mockImplementation(() => vi.fn());
     useAppStore.setState({
       composioStatus: status,
       composioConnections: connected,
@@ -102,6 +127,7 @@ describe('AppsView', () => {
       refreshComposio: mocks.refreshComposio,
       connectComposio: mocks.connectComposio,
       disconnectComposio: mocks.disconnectComposio,
+      watchComposioConnection: mocks.watchComposioConnection,
     });
     useUiStore.setState({ layoutMode: 'chat', activeView: 'apps' });
   });
@@ -153,5 +179,39 @@ describe('AppsView', () => {
     const tile = screen.getByText('App 0').closest('li');
     expect(tile?.querySelector('img')).toBeNull();
     expect(tile?.textContent).toContain('AP');
+  });
+
+  it('shows one tile per connected toolkit and prefers the active account', () => {
+    render(<AppsView />);
+    const outlookTiles = screen.getAllByText('Outlook').map((node) => node.closest('li'));
+    expect(outlookTiles).toHaveLength(1);
+    expect(outlookTiles[0]?.textContent).toContain('Conectado');
+    expect(screen.getAllByText('52 apps').length).toBeGreaterThan(0);
+  });
+
+  it('shows a connected app automatically after the watched link completes', async () => {
+    mocks.watchComposioConnection.mockImplementation((slug: string) => {
+      useAppStore.setState((state) => ({
+        composioConnections: [
+          ...state.composioConnections,
+          {
+            toolkit: slug,
+            status: 'ACTIVE',
+            connectedAccountId: 'ca_new',
+            alias: null,
+            wordId: null,
+          },
+        ],
+      }));
+      return vi.fn();
+    });
+    render(<AppsView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Conectar App 0' }));
+
+    await waitFor(() => {
+      const tile = screen.getAllByText('App 0')[0].closest('li');
+      expect(tile?.textContent).toContain('Conectado');
+    });
+    expect(mocks.watchComposioConnection).toHaveBeenCalledWith('app-0');
   });
 });

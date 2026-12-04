@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { ArrowLeft, Search, Settings2, Zap } from 'lucide-react';
 import { openExternal } from '@/lib/genui/open-external';
 import { useAppStore, useUiStore } from '@/lib/store';
-import type { ComposioToolkitSummary } from '@/lib/types';
+import type { ComposioConnectionSummary, ComposioToolkitSummary } from '@/lib/types';
 import { LayoutTopRow } from '@/components/layout/LayoutTopRow';
 import { Badge, Button, IconButton, Input, Spinner } from '@/components/ui';
 import { cn } from '@/lib/utils';
@@ -21,6 +21,26 @@ function filterByQuery(toolkits: ComposioToolkitSummary[], query: string): Compo
   );
 }
 
+/** Composio can return several accounts for one toolkit; show one card per slug. */
+export function preferredConnections(
+  connections: ComposioConnectionSummary[],
+): Map<string, ComposioConnectionSummary> {
+  const rank = (status: string): number => {
+    const normalized = status.toUpperCase();
+    if (normalized === 'ACTIVE') return 3;
+    if (normalized === 'INITIATED' || normalized === 'INITIALIZING') return 2;
+    return 1;
+  };
+  const bySlug = new Map<string, ComposioConnectionSummary>();
+  for (const connection of connections) {
+    const current = bySlug.get(connection.toolkit);
+    if (!current || rank(connection.status) > rank(current.status)) {
+      bySlug.set(connection.toolkit, connection);
+    }
+  }
+  return bySlug;
+}
+
 export function AppsView() {
   const { t } = useTranslation('settings');
   const status = useAppStore((state) => state.composioStatus);
@@ -31,6 +51,7 @@ export function AppsView() {
   const refreshComposio = useAppStore((state) => state.refreshComposio);
   const connectComposio = useAppStore((state) => state.connectComposio);
   const disconnectComposio = useAppStore((state) => state.disconnectComposio);
+  const watchComposioConnection = useAppStore((state) => state.watchComposioConnection);
 
   const layoutMode = useUiStore((state) => state.layoutMode);
   const setActiveView = useUiStore((state) => state.setActiveView);
@@ -42,18 +63,18 @@ export function AppsView() {
   const [showAll, setShowAll] = useState(false);
   const [pendingToolkit, setPendingToolkit] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const stopWatching = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     void refreshComposio();
   }, [refreshComposio]);
 
-  const connectedBySlug = useMemo(
-    () => new Map(connections.map((connection) => [connection.toolkit, connection])),
-    [connections],
-  );
+  useEffect(() => () => stopWatching.current?.(), []);
+
+  const connectedBySlug = useMemo(() => preferredConnections(connections), [connections]);
   const connectedTiles = useMemo(
     () =>
-      connections.map((connection) => {
+      Array.from(connectedBySlug.values()).map((connection) => {
         const info = toolkits.find((toolkit) => toolkit.slug === connection.toolkit);
         return (
           info ?? {
@@ -67,7 +88,7 @@ export function AppsView() {
           }
         );
       }),
-    [connections, toolkits],
+    [connectedBySlug, toolkits],
   );
   const available = useMemo(
     () => toolkits.filter((toolkit) => !connectedBySlug.has(toolkit.slug)),
@@ -81,7 +102,11 @@ export function AppsView() {
     setPendingToolkit(slug);
     try {
       const url = await connectComposio(slug);
-      if (url) await openExternal(url);
+      if (url) {
+        await openExternal(url);
+        stopWatching.current?.();
+        stopWatching.current = watchComposioConnection(slug);
+      }
     } finally {
       setPendingToolkit(null);
     }
@@ -207,7 +232,7 @@ export function AppsView() {
                   const connection = connectedBySlug.get(toolkit.slug)!;
                   return (
                     <AppTile
-                      key={connection.connectedAccountId}
+                      key={toolkit.slug}
                       toolkit={toolkit}
                       connection={connection}
                       pending={pendingToolkit === toolkit.slug}

@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   composioToolkits: vi.fn(),
   composioLink: vi.fn(),
   composioDisconnect: vi.fn(),
+  watchComposioConnection: vi.fn(),
   openExternal: vi.fn(),
 }));
 
@@ -54,12 +55,14 @@ describe('AppsTab', () => {
     mocks.composioLink.mockResolvedValue('https://connect.composio.dev/link/ln_1');
     mocks.composioDisconnect.mockResolvedValue(undefined);
     mocks.openExternal.mockResolvedValue(undefined);
+    mocks.watchComposioConnection.mockImplementation(() => vi.fn());
     useAppStore.setState({
       composioStatus: configured,
       composioConnections: [connection],
       composioToolkits: [{ slug: 'gmail', name: 'Gmail' }],
       composioLoading: false,
       composioError: null,
+      watchComposioConnection: mocks.watchComposioConnection,
     });
   });
 
@@ -98,6 +101,7 @@ describe('AppsTab', () => {
       expect(mocks.composioLink).toHaveBeenCalledWith('composio:settings', 'gmail'),
     );
     expect(mocks.openExternal).toHaveBeenCalledWith('https://connect.composio.dev/link/ln_1');
+    expect(mocks.watchComposioConnection).toHaveBeenCalledWith('gmail');
   });
 
   it('removes a connection only after confirmation', async () => {

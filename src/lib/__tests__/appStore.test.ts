@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   CatalogView,
+  ComposioConnectionSummary,
   ComposioStatus,
   LoginChallenge,
   ModelInfo,
@@ -507,6 +508,14 @@ describe('appStore — Composio slice', () => {
     source: 'settings',
   };
 
+  let cancelWatch: (() => void) | null = null;
+
+  afterEach(() => {
+    cancelWatch?.();
+    cancelWatch = null;
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.api.composioStatus.mockResolvedValue(status);
@@ -544,5 +553,77 @@ describe('appStore — Composio slice', () => {
     await useAppStore.getState().disconnectComposio('ca_1');
     expect(useAppStore.getState().composioError).toContain('backend offline');
     expect(useAppStore.getState().composioStatus).toEqual(status);
+  });
+
+  it('caches a newly connected account without a manual refresh', async () => {
+    vi.useFakeTimers();
+    const active: ComposioConnectionSummary = {
+      toolkit: 'gmail',
+      status: 'ACTIVE',
+      connectedAccountId: 'ca_new',
+      alias: null,
+      wordId: null,
+    };
+    mocks.api.composioConnections.mockResolvedValueOnce({ items: [active], nextCursor: null });
+
+    cancelWatch = useAppStore.getState().watchComposioConnection('gmail');
+    expect(mocks.api.composioConnections).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    expect(useAppStore.getState().composioConnections).toEqual([active]);
+    expect(useAppStore.getState().composioLoading).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('stops watching on cancel and does not rewrite unchanged connections', async () => {
+    vi.useFakeTimers();
+    const existing: ComposioConnectionSummary = {
+      toolkit: 'gmail',
+      status: 'INITIATED',
+      connectedAccountId: 'ca_1',
+      alias: null,
+      wordId: null,
+    };
+    useAppStore.setState({ composioConnections: [existing] });
+    mocks.api.composioConnections.mockResolvedValue({ items: [existing], nextCursor: null });
+
+    cancelWatch = useAppStore.getState().watchComposioConnection('gmail');
+    const cached = useAppStore.getState().composioConnections;
+    const calls = mocks.api.composioConnections.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(useAppStore.getState().composioConnections).toBe(cached);
+    expect(mocks.api.composioConnections.mock.calls.length).toBeGreaterThan(calls);
+    const afterPolling = mocks.api.composioConnections.mock.calls.length;
+    cancelWatch();
+    cancelWatch = null;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(mocks.api.composioConnections).toHaveBeenCalledTimes(afterPolling);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('keeps watching when the toolkit is already connected until a new account is active', async () => {
+    vi.useFakeTimers();
+    const oldActive: ComposioConnectionSummary = {
+      toolkit: 'gmail',
+      status: 'ACTIVE',
+      connectedAccountId: 'ca_old',
+      alias: null,
+      wordId: null,
+    };
+    const newActive: ComposioConnectionSummary = {
+      ...oldActive,
+      connectedAccountId: 'ca_new',
+    };
+    useAppStore.setState({ composioConnections: [oldActive] });
+    mocks.api.composioConnections
+      .mockResolvedValueOnce({ items: [oldActive], nextCursor: null })
+      .mockResolvedValueOnce({ items: [oldActive, newActive], nextCursor: null });
+
+    cancelWatch = useAppStore.getState().watchComposioConnection('gmail');
+    await vi.advanceTimersByTimeAsync(4_000);
+
+    expect(useAppStore.getState().composioConnections).toEqual([oldActive, newActive]);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

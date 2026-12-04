@@ -36,6 +36,19 @@ import type {
 /** Synthetic conversation id used by Settings-initiated Connect Links. */
 const COMPOSIO_SETTINGS_CONVERSATION = 'composio:settings';
 
+const COMPOSIO_WATCH_INTERVAL_MS = 2_000;
+const COMPOSIO_WATCH_TIMEOUT_MS = 180_000;
+/** One bounded watcher per toolkit; values cancel its pending poll. */
+const composioWatchers = new Map<string, () => void>();
+const composioWatchTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function connectionSignature(connections: ComposioConnectionSummary[]): string {
+  return connections
+    .map((item) => `${item.connectedAccountId}:${item.status}`)
+    .sort()
+    .join('|');
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -230,6 +243,8 @@ interface AppState {
   reloadSettings: () => Promise<void>;
   setProviderKey: (providerId: string, key: string | null) => Promise<void>;
   refreshComposio: () => Promise<void>;
+  /** Polls until a new active connection for `toolkit` appears; returns a cancel function. */
+  watchComposioConnection: (toolkit: string) => () => void;
   setComposioKey: (key: string | null) => Promise<void>;
   connectComposio: (toolkit: string) => Promise<string | null>;
   disconnectComposio: (connectedAccountId: string) => Promise<void>;
@@ -489,10 +504,69 @@ export const useAppStore = create<AppState>()(
         }
       },
 
+      watchComposioConnection: (toolkit) => {
+        composioWatchers.get(toolkit)?.();
+        const activeBefore = new Set(
+          get()
+            .composioConnections.filter(
+              (item) => item.toolkit === toolkit && item.status.toUpperCase() === 'ACTIVE',
+            )
+            .map((item) => item.connectedAccountId),
+        );
+        const deadline = Date.now() + COMPOSIO_WATCH_TIMEOUT_MS;
+        let stopped = false;
+
+        const stop = () => {
+          if (stopped) return;
+          stopped = true;
+          const timer = composioWatchTimers.get(toolkit);
+          if (timer) clearTimeout(timer);
+          composioWatchTimers.delete(toolkit);
+          if (composioWatchers.get(toolkit) === stop) composioWatchers.delete(toolkit);
+        };
+
+        const poll = async () => {
+          if (stopped) return;
+          try {
+            const { items } = await api.composioConnections();
+            if (stopped) return;
+            if (connectionSignature(items) !== connectionSignature(get().composioConnections)) {
+              set({ composioConnections: items });
+            }
+            const newlyActive = items.some(
+              (item) =>
+                item.toolkit === toolkit &&
+                item.status.toUpperCase() === 'ACTIVE' &&
+                !activeBefore.has(item.connectedAccountId),
+            );
+            if (newlyActive || Date.now() >= deadline) {
+              stop();
+              return;
+            }
+          } catch {
+            stop();
+            return;
+          }
+          if (stopped) return;
+          composioWatchTimers.set(
+            toolkit,
+            setTimeout(() => void poll(), COMPOSIO_WATCH_INTERVAL_MS),
+          );
+        };
+
+        composioWatchers.set(toolkit, stop);
+        void poll();
+        return stop;
+      },
+
       disconnectComposio: async (connectedAccountId) => {
         set({ composioError: null });
         try {
           await api.composioDisconnect(connectedAccountId);
+          const removed = get().composioConnections.find(
+            (item) => item.connectedAccountId === connectedAccountId,
+          );
+          if (removed) composioWatchers.get(removed.toolkit)?.();
           await get().refreshComposio();
         } catch (error) {
           set({ composioError: errorMessage(error) });

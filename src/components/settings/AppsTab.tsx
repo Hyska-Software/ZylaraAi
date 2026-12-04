@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { AlertTriangle, BookOpen, ExternalLink, KeyRound, PlugZap, RotateCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -43,6 +43,7 @@ export function AppsTab() {
   const setComposioKey = useAppStore((state) => state.setComposioKey);
   const connectComposio = useAppStore((state) => state.connectComposio);
   const disconnectComposio = useAppStore((state) => state.disconnectComposio);
+  const watchComposioConnection = useAppStore((state) => state.watchComposioConnection);
 
   const [keyDraft, setKeyDraft] = useState('');
   const [savingKey, setSavingKey] = useState(false);
@@ -50,10 +51,13 @@ export function AppsTab() {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [guideOpen, setGuideOpen] = useState(false);
+  const stopWatching = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     void refreshComposio();
   }, [refreshComposio]);
+
+  useEffect(() => () => stopWatching.current?.(), []);
 
   const connectedToolkits = useMemo(
     () => new Set(connections.map((item) => item.toolkit)),
@@ -89,7 +93,11 @@ export function AppsTab() {
     setPendingToolkit(toolkit);
     try {
       const url = await connectComposio(toolkit);
-      if (url) await openExternal(url);
+      if (url) {
+        await openExternal(url);
+        stopWatching.current?.();
+        stopWatching.current = watchComposioConnection(toolkit);
+      }
     } finally {
       setPendingToolkit(null);
     }
