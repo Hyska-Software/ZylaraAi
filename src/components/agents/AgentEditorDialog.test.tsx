@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   getSkills: vi.fn(),
   listWorkspaces: vi.fn(),
   mcpStatus: vi.fn(),
+  composioToolkits: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({ api: mocks }));
@@ -41,6 +42,7 @@ beforeEach(() => {
   mocks.getSkills.mockResolvedValue([]);
   mocks.listWorkspaces.mockResolvedValue([]);
   mocks.mcpStatus.mockResolvedValue({ servers: [] });
+  mocks.composioToolkits.mockResolvedValue([{ slug: 'gmail', name: 'Gmail' }]);
   useUiStore.setState({ agentEditor: { mode: 'create' } });
   useAppStore.setState({
     settings: { ...useAppStore.getState().settings, dockerImage: 'python:3.12' },
@@ -93,6 +95,19 @@ describe('AgentEditorDialog — criação', () => {
     fireEvent.change(screen.getByLabelText('Permissões'), { target: { value: 'edit' } });
 
     expect(screen.queryByText(AUTONOMOUS_MODE_WARNING)).toBeNull();
+  });
+
+  it('permite ativar e restringir apps do Composio por persona', () => {
+    render(<AgentEditorDialog />);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
+
+    const toggle = screen.getByRole('switch', { name: 'Apps conectados (Composio)' });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(toggle);
+
+    expect(screen.getByText('Toolkits permitidos')).toBeTruthy();
+    expect(screen.getByText('Ferramentas de apps permitidas')).toBeTruthy();
+    expect(mocks.composioToolkits).toHaveBeenCalled();
   });
 });
 

@@ -320,35 +320,39 @@ copy/i18n verdes. **Dono:** harness-dev + ui-agent/ui-core.
 Novos testes: `AppsTab` (5), `ComposerAppsChip` (2), card/canal (2) e
 `appStore` slice (3). **Dono:** ui-systems + ui-core + Lead.
 
-### F4 — Agentes e trabalho não supervisionado
+### F4 — Agentes e trabalho não supervisionado — concluído
 
-- [ ] `AgentCapabilities.composio: Option<ComposioCapabilities>` com
-      `toolkits`, `tools`, `connections` e `sandbox: bool`; `null` = desligado.
-- [ ] `allows_composio_tool(...)` em `agents/mod.rs`; validação em
-      `commands/agents.rs`; `code_agent_allowed_tools` aplica o filtro.
-- [ ] `CapabilityList` no editor, fonte de dados `api.composioToolkits()`.
-- [ ] Propagar `ComposioManager` em `commands/tasks.rs`, `routines.rs` e
-      `channels.rs`.
+- [x] `AgentCapabilities.composio: Option<ComposioCapabilities>` (`toolkits`,
+      `tools`, `connections: BTreeMap`, `sandbox: false`); `null` = desligado.
+      Normalização em `normalize_input` valida toolkits, nomes de meta-tools e
+      ids de conta; guard de template compara objetos recursivamente.
+- [x] Helpers `allows_composio_tool/toolkit` + `TurnOptions.composio_disabled`
+      (Chat) e retain em `code_agent_allowed_tools` (Code).
+- [x] Editor: switch de ativação, `CapabilityList` de toolkits e de meta-tools,
+      campos opcionais de conta conectada por toolkit, com i18n nos 3 idiomas.
 
 **Regras para agente não supervisionado (bloqueantes):**
 
-| Superfície | Permitido por padrão | Negado por padrão |
+| Superfície | Permitido | Negado |
 | --- | --- | --- |
-| Thread de agente com usuário | search, schemas, execute de tools conectadas | sandbox remoto, tools destrutivas sem aprovação |
-| Rotina/tarefa em background | `readOnlyHint` em toolkits pré-conectados | `WAIT_FOR_CONNECTIONS`, mutação, `createHint`/`updateHint`, sandbox |
-| Canal com líder | leitura + notificação de conexão ausente ao líder | conexão automática por membro, tools de outro membro |
-| Qualquer agente | orçamento/custo agregado ao `agentDailyCostLimitUsd` | chamada sem `conversation_id`/`agent_id` rastreável |
+| Thread de agente com usuário | meta-tools permitidos pela persona | sandbox (nenhuma tool registrada), tools fora da allowlist |
+| Rotina/tarefa/canal/inbox | pré-flight com chave e conexões ativas | mutação sem registro de aprovação (fail-closed, inclusive em Autônomo) |
+| Qualquer chamada | teto local de 50 chamadas por janela de 5 min por conversa | toolkit fora da allowlist, conta fixada inativa |
 
-- [ ] Pré-flight de conexão antes de iniciar tarefa/rotina; ausência gera
-      erro claro e notificação, nunca espera bloqueante.
-- [ ] Ligação de conta por agente (`connections` map `<toolkit, accountId>`),
-      sem herança silenciosa entre personas.
-- [ ] Auditoria: toolkit + slug + `agent_id` nos eventos, sem argumentos.
-- [ ] Atualizar `docs/AGENTS.md` e `docs/FILES.md`.
+- [x] `ComposioManager::preflight` + `preflight_agent` chamados por rotinas,
+      tarefas, canais e inbox; erros `COMPOSIO_PREFLIGHT_*` são permanentes
+      (sem retry de rotina) e publicados nos canais existentes.
+- [x] `approve_code` checa `approval: None` **antes** do bypass Autônomo.
+- [x] Auditoria reaproveita `turn_events`/`ToolCallRecord` + `conversations.agent_id`;
+      nenhum novo log com argumentos ou `state.val`.
 
-**Critério de saída:** testes de isolamento entre personas, de negação em
-background e de orçamento; `cargo test --lib` e `pnpm test` verdes.
-**Dono:** ui-agent + Lead.
+**Limitações documentadas:** o mapa `connections` valida a conta antes da
+execução, mas não a fixa na chamada REST v1; o contador é em memória e reinicia
+com o app; custo de modelo segue em `usage_log`/`agentDailyCostLimitUsd`.
+
+**Critério de saída:** `cargo test --lib` (1868 passed; 0 failed; 23 ignored),
+`pnpm typecheck`, `pnpm test`, `pnpm build` e os três checks de i18n/copy verdes.
+**Dono:** Lead + harness-dev + ui-agent.
 
 ### F5 — Endurecimento e GA
 

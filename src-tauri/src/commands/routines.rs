@@ -39,6 +39,8 @@ fn routine_error_is_retryable(error: &str) -> bool {
         "AGENT_MODEL_INVALID",
         "AGENT_WORKSPACE_INVALID",
         "AGENT_NOT_FOUND",
+        "COMPOSIO_PREFLIGHT",
+        "COMPOSIO_CALL_LIMIT",
         "cancelad",
     ];
     !PERMANENT.iter().any(|needle| error.contains(needle))
@@ -536,6 +538,32 @@ async fn execute_routine_inner(
             now_ms(),
         );
     }
+    if let Err(error) = crate::composio::preflight_agent(
+        &db,
+        &state.composio,
+        Some(&agent.id),
+    )
+    .await
+    {
+        let message = format!("{error:#}");
+        let _ = db.mark_agent_routine_run(
+            &routine.id,
+            Some(&conversation.id),
+            "error",
+            Some(&message),
+            next,
+            now_ms(),
+        );
+        emit_run(
+            app,
+            routine,
+            Some(&conversation.id),
+            "error",
+            Some(message.clone()),
+            event,
+        );
+        return Err(message);
+    }
     let _ = db.mark_agent_routine_run(
         &routine.id,
         Some(&conversation.id),
@@ -689,6 +717,9 @@ mod tests {
         assert!(routine_error_is_retryable("provider timeout"));
         assert!(!routine_error_is_retryable("BUDGET_EXCEEDED: daily limit"));
         assert!(!routine_error_is_retryable("AGENT_ROUTINE_INVALID: escolha um dia"));
+        assert!(!routine_error_is_retryable(
+            "COMPOSIO_PREFLIGHT_CONNECTION_MISSING: gmail"
+        ));
         assert!(!routine_error_is_retryable("a rotina foi cancelada"));
     }
 

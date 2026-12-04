@@ -91,6 +91,7 @@
   "agents.errors.listItemEmpty": "AGENT_VALIDATION: {label} contains an empty item.",
   "agents.errors.listItemTooLong": "AGENT_VALIDATION: an item of {label} exceeds 128 characters.",
   "agents.errors.listMaxItems": "AGENT_VALIDATION: {label} accepts at most 64 items.",
+  "agents.errors.composioInvalid": "AGENT_VALIDATION: invalid Composio value: {value}",
   "agents.errors.memoryEmpty": "AGENT_MEMORY_INVALID: the memory cannot be empty.",
   "agents.errors.memoryTooLong": "AGENT_MEMORY_INVALID: the memory exceeds {limit} characters.",
   "agents.errors.modelRequired": "AGENT_MODEL_INVALID: select a provider and a model.",
@@ -179,6 +180,7 @@
   "cache.errors.invalidConversation": "invalid conversation for cache statistics",
   "channels.errors.appendReplyFailed": "Failed to publish the reply from {agent}: {error}",
   "channels.errors.agentArchived": "Agent `{agent}` is archived.",
+  "channels.errors.composioPreflight": "{agent} cannot reply: {error}",
   "channels.errors.agentBusy": "{agent} is running another turn.",
   "channels.errors.agentMissing": "Agent `{agent_id}` does not exist.",
   "channels.errors.agentNoText": "{agent} returned no text.",
@@ -774,5 +776,9 @@
   "composio.errors.keyWhitespace": "COMPOSIO_KEY_INVALID: the key cannot contain whitespace",
   "composio.errors.invalidToolkit": "COMPOSIO_TOOLKIT_INVALID: invalid toolkit slug",
   "composio.errors.invalidUserId": "COMPOSIO_IDENTITY_INVALID: the local user id is invalid",
-  "composio.errors.invalidConnectionId": "COMPOSIO_CONNECTION_INVALID: invalid connected account id"
+  "composio.errors.invalidConnectionId": "COMPOSIO_CONNECTION_INVALID: invalid connected account id",
+  "composio.errors.callLimit": "COMPOSIO_CALL_LIMIT: too many app tool calls in this window",
+  "composio.preflight.keyRequired": "COMPOSIO_PREFLIGHT_KEY_REQUIRED: add a Composio project key before running this agent",
+  "composio.preflight.connectionMissing": "COMPOSIO_PREFLIGHT_CONNECTION_MISSING: {toolkit} is not connected",
+  "composio.preflight.connectionPinned": "COMPOSIO_PREFLIGHT_CONNECTION_PINNED: the pinned account for {toolkit} is not active"
 }

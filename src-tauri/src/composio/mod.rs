@@ -7,10 +7,11 @@ pub mod model;
 pub mod sessions;
 pub mod transport;
 
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock, Weak};
 
-use anyhow::Result;
+use anyhow::{bail, Result};
 use parking_lot::RwLock;
 use serde_json::Value;
 
@@ -38,11 +39,38 @@ pub fn global_manager() -> Option<Arc<ComposioManager>> {
         .and_then(|slot| slot.read().upgrade())
 }
 
+/// Preflight used by unattended runners. A missing/disabled capability is a
+/// no-op: Composio is opt-in per persona. A configured capability requires a
+/// key and active connections for its explicit toolkit list.
+pub async fn preflight_agent(
+    db: &Db,
+    manager: &ComposioManager,
+    agent_id: Option<&str>,
+) -> Result<()> {
+    let Some(agent_id) = agent_id else {
+        return Ok(());
+    };
+    let Some(agent) = db.get_agent(agent_id)? else {
+        return Ok(());
+    };
+    let Some(capability) = agent.capabilities.composio.as_ref() else {
+        return Ok(());
+    };
+    let required = capability.toolkits.clone().unwrap_or_default();
+    manager.preflight(&required, &capability.connections).await
+}
+
+/// Extra guard on top of the user's Composio quota: 50 calls per 5-minute
+/// window per conversation. In-memory only; it restarts with the app.
+pub const COMPOSIO_CALL_WINDOW_MS: i64 = 300_000;
+pub const MAX_CALLS_PER_WINDOW: u32 = 50;
+
 pub struct ComposioManager {
     db: Arc<Db>,
     data_dir: PathBuf,
     transport: SharedTransport,
     sessions: ComposioSessionStore,
+    call_counts: parking_lot::Mutex<HashMap<String, (i64, u32)>>,
 }
 
 impl ComposioManager {
@@ -56,6 +84,7 @@ impl ComposioManager {
             db,
             data_dir: data_dir.to_path_buf(),
             transport,
+            call_counts: parking_lot::Mutex::new(HashMap::new()),
         }
     }
 
@@ -75,6 +104,62 @@ impl ComposioManager {
         let key = self.key();
         let masked = key.as_deref().map(crate::config::mask_key);
         Ok(client::local_status(user_id, key, masked, None))
+    }
+
+    /// Bounded local guard against runaway background turns. Keyed by
+    /// conversation and a 5-minute bucket; not a billing counter.
+    pub fn try_consume_call(&self, conversation_id: &str) -> Result<()> {
+        let mut counts = self.call_counts.lock();
+        let bucket = crate::domain::now_ms() / COMPOSIO_CALL_WINDOW_MS;
+        let entry = counts
+            .entry(conversation_id.to_string())
+            .or_insert((bucket, 0));
+        if entry.0 != bucket {
+            entry.0 = bucket;
+            entry.1 = 0;
+        }
+        if entry.1 >= MAX_CALLS_PER_WINDOW {
+            bail!("{}", crate::i18n::t("composio.errors.callLimit"));
+        }
+        entry.1 += 1;
+        Ok(())
+    }
+
+    /// Called by unattended runners before a turn starts. Requires a key and
+    /// an ACTIVE connection for every explicitly allowed toolkit; a pinned
+    /// connected-account id must match the active connection.
+    pub async fn preflight(
+        &self,
+        required_toolkits: &[String],
+        pinned: &BTreeMap<String, String>,
+    ) -> Result<()> {
+        if self.status()?.state != "configured" {
+            bail!("{}", crate::i18n::t("composio.preflight.keyRequired"));
+        }
+        if required_toolkits.is_empty() {
+            return Ok(());
+        }
+        let connections = self.connections().await?;
+        for toolkit in required_toolkits {
+            let active = connections.items.iter().find(|item| {
+                item.toolkit == *toolkit && item.status.eq_ignore_ascii_case("ACTIVE")
+            });
+            let Some(active) = active else {
+                bail!("{}", crate::i18n::t_args(
+                    "composio.preflight.connectionMissing",
+                    &[("toolkit", toolkit)],
+                ));
+            };
+            if let Some(account_id) = pinned.get(toolkit) {
+                if active.connected_account_id != *account_id {
+                    bail!("{}", crate::i18n::t_args(
+                        "composio.preflight.connectionPinned",
+                        &[("toolkit", toolkit)],
+                    ));
+                }
+            }
+        }
+        Ok(())
     }
 
     pub fn reset_sessions(&self) -> Result<()> {
@@ -287,5 +372,43 @@ mod tests {
 
         assert!(manager.disconnect("../ca").await.is_err());
         assert_eq!(fake.calls().len(), 1);
+    }
+
+    #[test]
+    fn call_limit_is_bounded_per_conversation_window() {
+        let (_dir, _fake, manager) = setup();
+        for _ in 0..MAX_CALLS_PER_WINDOW {
+            manager.try_consume_call("conv-1").expect("allowed");
+        }
+        assert!(manager.try_consume_call("conv-1").is_err());
+        assert!(manager.try_consume_call("conv-2").is_ok());
+    }
+
+    #[tokio::test]
+    async fn preflight_checks_connections_and_pinned_accounts() {
+        let (_dir, fake, manager) = setup();
+        let active = json!({
+            "items": [{
+                "id": "ca_1",
+                "status": "ACTIVE",
+                "toolkit": { "slug": "gmail" },
+                "alias": null,
+                "word_id": null
+            }],
+            "next_cursor": null
+        });
+
+        fake.push(active.clone());
+        manager
+            .preflight(&["gmail".to_string()], &BTreeMap::new())
+            .await
+            .expect("active connection");
+
+        fake.push(active.clone());
+        let pinned = BTreeMap::from([("gmail".to_string(), "ca_other".to_string())]);
+        assert!(manager.preflight(&["gmail".to_string()], &pinned).await.is_err());
+
+        fake.push(active);
+        assert!(manager.preflight(&["github".to_string()], &BTreeMap::new()).await.is_err());
     }
 }

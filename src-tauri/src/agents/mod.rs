@@ -6,6 +6,8 @@
 //! The backend is the authority for the prompt and for the model: the renderer
 //! never sends the composed prompt.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::domain::{AttachmentInfo, PermissionMode, ReasoningSelection};
@@ -1064,6 +1066,29 @@ impl AgentCapabilities {
             .as_ref()
             .map_or(true, |list| list.iter().any(|item| item == name))
     }
+
+    /// Composio is opt-in per persona: no capability means no Composio tools.
+    pub fn composio_enabled(&self) -> bool {
+        self.composio.is_some()
+    }
+
+    pub fn allows_composio_tool(&self, name: &str) -> bool {
+        self.composio
+            .as_ref()
+            .map_or(false, |capability| capability.allows_tool(name))
+    }
+
+    pub fn allows_composio_toolkit(&self, toolkit: &str) -> bool {
+        self.composio
+            .as_ref()
+            .map_or(false, |capability| capability.allows_toolkit(toolkit))
+    }
+
+    pub fn composio_connection(&self, toolkit: &str) -> Option<&str> {
+        self.composio
+            .as_ref()
+            .and_then(|capability| capability.connection(toolkit))
+    }
 }
 
 fn default_true() -> bool {
@@ -1090,6 +1115,40 @@ pub fn normalize_computer_environment(value: &str) -> String {
         _ => "auto",
     }
     .to_string()
+}
+
+/// Composio access for one persona. `None` in `AgentCapabilities` disables
+/// every Composio tool; inside this struct `None` lists mean "inherit all".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ComposioCapabilities {
+    #[serde(default)]
+    pub toolkits: Option<Vec<String>>,
+    #[serde(default)]
+    pub tools: Option<Vec<String>>,
+    /// Optional `toolkit -> connected account id` pin, checked at preflight.
+    #[serde(default)]
+    pub connections: BTreeMap<String, String>,
+    #[serde(default)]
+    pub sandbox: bool,
+}
+
+impl ComposioCapabilities {
+    pub fn allows_tool(&self, name: &str) -> bool {
+        self.tools
+            .as_ref()
+            .map_or(true, |list| list.iter().any(|item| item == name))
+    }
+
+    pub fn allows_toolkit(&self, toolkit: &str) -> bool {
+        self.toolkits
+            .as_ref()
+            .map_or(true, |list| list.iter().any(|item| item == toolkit))
+    }
+
+    pub fn connection(&self, toolkit: &str) -> Option<&str> {
+        self.connections.get(toolkit).map(String::as_str)
+    }
 }
 
 /// Restrictions applied on top of the global tool/skill/MCP configuration.
@@ -1138,6 +1197,9 @@ pub struct AgentCapabilities {
     pub tools: Option<Vec<String>>,
     #[serde(default)]
     pub mcp_servers: Option<Vec<String>>,
+    /// `None` disables every Composio tool for this persona.
+    #[serde(default)]
+    pub composio: Option<ComposioCapabilities>,
 }
 
 impl Default for AgentCapabilities {
@@ -1160,6 +1222,7 @@ impl Default for AgentCapabilities {
             skills: None,
             tools: None,
             mcp_servers: None,
+            composio: None,
         }
     }
 }
@@ -1322,6 +1385,10 @@ fn clean_list(
     Ok(Some(result))
 }
 
+fn composio_value_error(value: &str) -> String {
+    crate::i18n::t_args("agents.errors.composioInvalid", &[("value", value)])
+}
+
 /// Normalizes and validates the editor payload. Model/provider existence is
 /// validated by the command layer against the live catalog.
 pub fn normalize_input(mut input: AgentInput) -> Result<AgentInput, String> {
@@ -1423,6 +1490,44 @@ pub fn normalize_input(mut input: AgentInput) -> Result<AgentInput, String> {
     input.capabilities.tools = clean_list(input.capabilities.tools.take(), "tools")?;
     input.capabilities.mcp_servers =
         clean_list(input.capabilities.mcp_servers.take(), "servidores MCP")?;
+
+    if let Some(composio) = input.capabilities.composio.as_mut() {
+        let toolkits = clean_list(composio.toolkits.take(), "toolkits Composio")?;
+        if let Some(list) = &toolkits {
+            for toolkit in list {
+                crate::composio::connections::validate_toolkit(toolkit)
+                    .map_err(|_| composio_value_error(toolkit))?;
+            }
+        }
+        composio.toolkits = toolkits;
+
+        let tools = clean_list(composio.tools.take(), "tools Composio")?;
+        if let Some(list) = &tools {
+            for tool in list {
+                if !crate::tools::composio::NAMES.contains(&tool.as_str()) {
+                    return Err(composio_value_error(tool));
+                }
+            }
+        }
+        composio.tools = tools;
+
+        let mut connections = BTreeMap::new();
+        for (toolkit, account) in std::mem::take(&mut composio.connections) {
+            let toolkit = toolkit.trim();
+            let account = account.trim();
+            if toolkit.is_empty() || account.is_empty() {
+                return Err(composio_value_error(toolkit));
+            }
+            crate::composio::connections::validate_toolkit(toolkit)
+                .map_err(|_| composio_value_error(toolkit))?;
+            crate::composio::connections::validate_connected_account_id(account)
+                .map_err(|_| composio_value_error(account))?;
+            connections.insert(toolkit.to_string(), account.to_string());
+        }
+        composio.connections = connections;
+        // No sandbox tool is registered in v1: keep the gate explicitly off.
+        composio.sandbox = false;
+    }
 
     Ok(input)
 }
@@ -2023,6 +2128,7 @@ mod tests {
         assert_eq!(capabilities.skills, None);
         assert_eq!(capabilities.tools, None);
         assert_eq!(capabilities.mcp_servers, None);
+        assert_eq!(capabilities.composio, None);
     }
 
     #[test]
@@ -2297,5 +2403,56 @@ mod tests {
         assert!(capabilities.allows_skill("pdf"));
         assert!(!capabilities.allows_skill("office-docx"));
         assert!(!capabilities.allows_mcp_server("github"));
+    }
+
+    #[test]
+    fn composio_capability_is_opt_in_and_deny_only() {
+        let mut capabilities = AgentCapabilities::default();
+        assert!(!capabilities.composio_enabled());
+        assert!(!capabilities.allows_composio_tool("composio__search"));
+        assert!(!capabilities.allows_composio_toolkit("gmail"));
+
+        capabilities.composio = Some(ComposioCapabilities {
+            toolkits: None,
+            tools: Some(vec!["composio__search".to_string()]),
+            connections: BTreeMap::new(),
+            sandbox: false,
+        });
+        assert!(capabilities.composio_enabled());
+        assert!(capabilities.allows_composio_tool("composio__search"));
+        assert!(!capabilities.allows_composio_tool("composio__multi_execute"));
+        assert!(capabilities.allows_composio_toolkit("gmail"));
+
+        capabilities.composio.as_mut().unwrap().toolkits = Some(Vec::new());
+        assert!(!capabilities.allows_composio_toolkit("gmail"));
+    }
+
+    #[test]
+    fn composio_capability_is_normalized_and_validated() {
+        let mut value = input();
+        value.capabilities.composio = Some(ComposioCapabilities {
+            toolkits: Some(vec![" gmail ".to_string(), "gmail".to_string()]),
+            tools: Some(vec!["composio__search".to_string()]),
+            connections: BTreeMap::from([("gmail".to_string(), " ca_1 ".to_string())]),
+            sandbox: true,
+        });
+        let normalized = normalize_input(value).expect("valid capability");
+        let capability = normalized.capabilities.composio.expect("composio");
+        assert_eq!(capability.toolkits, Some(vec!["gmail".to_string()]));
+        assert_eq!(capability.tools, Some(vec!["composio__search".to_string()]));
+        assert_eq!(
+            capability.connections.get("gmail").map(String::as_str),
+            Some("ca_1")
+        );
+        assert!(!capability.sandbox);
+
+        let mut bad = input();
+        bad.capabilities.composio = Some(ComposioCapabilities {
+            toolkits: Some(vec!["../gmail".to_string()]),
+            tools: None,
+            connections: BTreeMap::new(),
+            sandbox: false,
+        });
+        assert!(normalize_input(bad).is_err());
     }
 }

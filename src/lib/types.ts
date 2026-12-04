@@ -1551,6 +1551,17 @@ export interface ResumeState {
 /** Origem de uma sessão: o layout onde ela foi criada. */
 export type ConversationMode = 'chat' | 'code' | 'agent';
 
+export interface ComposioCapabilities {
+  /** `null` inherits every toolkit; `[]` denies all. */
+  toolkits: string[] | null;
+  /** `null` inherits every Composio meta-tool; `[]` denies all. */
+  tools: string[] | null;
+  /** Optional toolkit -> connected account id pin. */
+  connections: Record<string, string>;
+  /** Reserved: no sandbox tool is registered in v1. */
+  sandbox: boolean;
+}
+
 export interface AgentCapabilities {
   webSearch: boolean;
   fileAccess: boolean;
@@ -1577,6 +1588,8 @@ export interface AgentCapabilities {
   skills: string[] | null;
   tools: string[] | null;
   mcpServers: string[] | null;
+  /** `null` disables every Composio app tool for this persona. */
+  composio?: ComposioCapabilities | null;
 }
 
 export type ComputerEnvironment =

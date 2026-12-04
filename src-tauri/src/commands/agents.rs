@@ -90,6 +90,13 @@ fn template_capability_widened(allowed: &Value, current: &Value) -> bool {
             Value::Array(chosen) => !chosen.iter().all(|item| list.contains(item)),
             _ => true,
         },
+        Value::Object(map) => match current {
+            Value::Null => true,
+            Value::Object(chosen) => map.iter().any(|(key, value)| {
+                template_capability_widened(value, &chosen.get(key).cloned().unwrap_or(Value::Null))
+            }),
+            _ => true,
+        },
         _ => false,
     }
 }

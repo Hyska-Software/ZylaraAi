@@ -247,7 +247,42 @@ fn invalid(message: impl Into<String>) -> ToolOutcome {
     ToolOutcome::error(format!("COMPOSIO_INVALID_ARGS: {}", message.into()))
 }
 
-fn normalize_args(name: &str, args: &Value) -> Result<Value, ToolOutcome> {
+/// Resolves the bound persona's Composio capability. No agent id means a
+/// global Chat/Code turn, which keeps the product-wide default access.
+fn agent_capability(
+    agent_id: Option<&str>,
+    db: &crate::db::Db,
+) -> Option<crate::agents::ComposioCapabilities> {
+    let agent_id = agent_id?;
+    db.get_agent(agent_id)
+        .ok()
+        .flatten()?
+        .capabilities
+        .composio
+        .clone()
+}
+
+fn code_agent_id(ctx: &ToolCtx) -> Option<String> {
+    ctx.db
+        .get_conversation(&ctx.conversation_id)
+        .ok()
+        .flatten()?
+        .agent_id
+}
+
+fn slug_toolkit(slug: &str) -> String {
+    slug.split('_').next().unwrap_or_default().to_ascii_lowercase()
+}
+
+fn toolkit_denied(toolkit: &str, capability: Option<&crate::agents::ComposioCapabilities>) -> bool {
+    capability.is_some_and(|capability| !capability.allows_toolkit(toolkit))
+}
+
+fn normalize_args(
+    name: &str,
+    args: &Value,
+    capability: Option<&crate::agents::ComposioCapabilities>,
+) -> Result<Value, ToolOutcome> {
     let arguments = args
         .as_object()
         .ok_or_else(|| invalid("arguments must be an object"))?;
@@ -281,10 +316,12 @@ fn normalize_args(name: &str, args: &Value) -> Result<Value, ToolOutcome> {
                 return Err(invalid("tool_slugs must contain 1 to 50 items"));
             }
             for slug in slugs {
-                crate::composio::connections::validate_tool_slug(
-                    slug.as_str().unwrap_or_default(),
-                )
-                .map_err(|error| invalid(error.to_string()))?;
+                let slug = slug.as_str().unwrap_or_default();
+                crate::composio::connections::validate_tool_slug(slug)
+                    .map_err(|error| invalid(error.to_string()))?;
+                if toolkit_denied(&slug_toolkit(slug), capability) {
+                    return Err(invalid(format!("toolkit of {slug} is not allowed")));
+                }
             }
             Ok(json!({ "tool_slugs": slugs }))
         }
@@ -300,6 +337,9 @@ fn normalize_args(name: &str, args: &Value) -> Result<Value, ToolOutcome> {
                 let slug = tool.get("tool_slug").and_then(Value::as_str).unwrap_or("");
                 crate::composio::connections::validate_tool_slug(slug)
                     .map_err(|error| invalid(error.to_string()))?;
+                if toolkit_denied(&slug_toolkit(slug), capability) {
+                    return Err(invalid(format!("toolkit of {slug} is not allowed")));
+                }
                 if tool.get("arguments").and_then(Value::as_object).is_none() {
                     return Err(invalid("each tool needs an arguments object"));
                 }
@@ -327,10 +367,12 @@ fn normalize_args(name: &str, args: &Value) -> Result<Value, ToolOutcome> {
                 return Err(invalid("toolkits must contain 1 to 20 items"));
             }
             for toolkit in toolkits {
-                crate::composio::connections::validate_toolkit(
-                    toolkit.as_str().unwrap_or_default(),
-                )
-                .map_err(|error| invalid(error.to_string()))?;
+                let toolkit = toolkit.as_str().unwrap_or_default();
+                crate::composio::connections::validate_toolkit(toolkit)
+                    .map_err(|error| invalid(error.to_string()))?;
+                if toolkit_denied(toolkit, capability) {
+                    return Err(invalid(format!("toolkit {toolkit} is not allowed")));
+                }
             }
             if name == CONNECTIONS {
                 let mut out = json!({ "toolkits": toolkits });
@@ -524,11 +566,24 @@ fn approval_detail(name: &str, args: &Value) -> ApprovalDetail {
     }
 }
 
-async fn run(env: CallEnv, name: &str, args: &Value) -> ToolOutcome {
+async fn run(
+    env: CallEnv,
+    name: &str,
+    args: &Value,
+    capability: Option<&crate::agents::ComposioCapabilities>,
+) -> ToolOutcome {
     let Some(manager) = crate::composio::global_manager() else {
         return ToolOutcome::error(crate::i18n::t("tools.composio.errors.unavailable"));
     };
-    let arguments = match normalize_args(name, args) {
+    if capability.is_some_and(|capability| !capability.allows_tool(name)) {
+        return ToolOutcome::error(format!(
+            "COMPOSIO_TOOL_DENIED: {name} is not allowed for this agent"
+        ));
+    }
+    if let Err(error) = manager.try_consume_call(&env.conversation_id) {
+        return ToolOutcome::error(format!("COMPOSIO_FAILED: {error}"));
+    }
+    let arguments = match normalize_args(name, args, capability) {
         Ok(arguments) => arguments,
         Err(outcome) => return outcome,
     };
@@ -620,13 +675,16 @@ async fn approve_code(ctx: &ToolCtx, name: &str, args: &Value) -> Result<(), Too
         }
         None => {}
     }
-    if conversation_permission_mode(ctx) == crate::domain::PermissionMode::Autonomous {
-        return Ok(());
-    }
+    // Unattended turns have no approval registry. Fail closed before the
+    // Autonomous shortcut so background routines/tasks/channels never mutate
+    // external apps without a human.
     if ctx.approval.is_none() {
         return Err(ToolOutcome::error(crate::i18n::t(
             "tools.composio.errors.approvalUnavailable",
         )));
+    }
+    if conversation_permission_mode(ctx) == crate::domain::PermissionMode::Autonomous {
+        return Ok(());
     }
     let request = ApprovalRequest {
         id: format!("apr-{}", uuid::Uuid::new_v4().simple()),
@@ -660,6 +718,7 @@ pub async fn run_chat(rt: &ToolRuntime, call_id: &str, name: &str, args: &Value)
             return outcome;
         }
     }
+    let capability = agent_capability(rt.options.agent_id.as_deref(), &rt.db);
     let env = CallEnv {
         conversation_id: rt.conversation_id.clone(),
         tool_call_id: call_id.to_string(),
@@ -667,7 +726,7 @@ pub async fn run_chat(rt: &ToolRuntime, call_id: &str, name: &str, args: &Value)
         emit: rt.emit.clone(),
         timeout: timeout_for(name),
     };
-    run(env, name, args).await
+    run(env, name, args, capability.as_ref()).await
 }
 
 pub async fn run_code(ctx: &ToolCtx, name: &str, args: &Value) -> ToolOutcome {
@@ -679,6 +738,8 @@ pub async fn run_code(ctx: &ToolCtx, name: &str, args: &Value) -> ToolOutcome {
             return outcome;
         }
     }
+    let agent_id = code_agent_id(ctx);
+    let capability = agent_capability(agent_id.as_deref(), &ctx.db);
     let env = CallEnv {
         conversation_id: ctx.conversation_id.clone(),
         tool_call_id: ctx.tool_call_id.clone(),
@@ -686,7 +747,7 @@ pub async fn run_code(ctx: &ToolCtx, name: &str, args: &Value) -> ToolOutcome {
         emit: ctx.emit.clone(),
         timeout: timeout_for(name),
     };
-    run(env, name, args).await
+    run(env, name, args, capability.as_ref()).await
 }
 
 #[cfg(test)]
@@ -695,7 +756,9 @@ mod tests {
     use crate::composio::transport::fake::FakeTransport;
     use crate::db::Db;
     use crate::domain::{Settings, TurnKind, TurnOptions};
+    use crate::agents::ComposioCapabilities;
     use crate::tools::registry::WorkspaceHandle;
+    use std::collections::BTreeMap;
     use std::path::PathBuf;
     use std::sync::OnceLock;
 
@@ -934,7 +997,7 @@ mod tests {
             "input_responses": [{ "id": "q1", "value": "yes" }],
             "request_state": { "state": "opaque" }
         });
-        let normalized = normalize_args(MULTI_EXECUTE, &args).expect("valid args");
+        let normalized = normalize_args(MULTI_EXECUTE, &args, None).expect("valid args");
         assert_eq!(normalized["input_responses"], args["input_responses"]);
         assert_eq!(normalized["request_state"], args["request_state"]);
     }
@@ -959,5 +1022,76 @@ mod tests {
         .await;
         assert!(outcome.is_error);
         assert!(outcome.content.contains("log-1"));
+    }
+
+    #[test]
+    fn capability_rejects_disallowed_toolkit_and_escaped_tool_slug() {
+        let capability = ComposioCapabilities {
+            toolkits: Some(Vec::new()),
+            tools: None,
+            connections: BTreeMap::new(),
+            sandbox: false,
+        };
+        let outcome = normalize_args(
+            CONNECTIONS,
+            &json!({ "toolkits": ["gmail"] }),
+            Some(&capability),
+        )
+        .expect_err("toolkit denied");
+        assert!(outcome.content.contains("COMPOSIO_INVALID_ARGS"));
+    }
+
+    #[tokio::test]
+    async fn denied_meta_tool_never_reaches_the_api() {
+        let fixture = setup();
+        let capability = ComposioCapabilities {
+            toolkits: None,
+            tools: Some(Vec::new()),
+            connections: BTreeMap::new(),
+            sandbox: false,
+        };
+        let env = CallEnv {
+            conversation_id: "conv-cap".to_string(),
+            tool_call_id: "call-cap".to_string(),
+            cancel: CancellationToken::new(),
+            emit: None,
+            timeout: Duration::from_secs(5),
+        };
+        let outcome = run(
+            env,
+            SEARCH,
+            &json!({ "queries": [{ "use_case": "list open github issues" }] }),
+            Some(&capability),
+        )
+        .await;
+        assert!(outcome.is_error);
+        assert!(outcome.content.contains("COMPOSIO_TOOL_DENIED"));
+        assert!(fixture.fake.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn unattended_autonomous_turn_still_fails_closed_for_mutating_tools() {
+        let fixture = setup();
+        let conversation = fixture
+            .db
+            .create_conversation_with_mode_and_permission(
+                "tarefa",
+                "opencode-go",
+                "glm-5.3-flash",
+                "agent",
+                crate::domain::PermissionMode::Autonomous,
+            )
+            .expect("conversation");
+        let mut ctx = code_ctx(fixture.db.clone());
+        ctx.conversation_id = conversation.id;
+        let outcome = run_code(
+            &ctx,
+            MULTI_EXECUTE,
+            &json!({ "tools": [{ "tool_slug": "GMAIL_SEND_EMAIL", "arguments": {} }] }),
+        )
+        .await;
+        assert!(outcome.is_error);
+        assert!(outcome.content.contains("COMPOSIO_APPROVAL_UNAVAILABLE"));
+        assert!(fixture.fake.calls().is_empty());
     }
 }

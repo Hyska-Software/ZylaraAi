@@ -441,6 +441,36 @@ pub async fn post_agent_channel_message(
             ));
             continue;
         }
+        if let Err(error) = crate::composio::preflight_agent(
+            &db,
+            &state.composio,
+            Some(&agent.id),
+        )
+        .await
+        {
+            let message = crate::i18n::t_args(
+                "channels.errors.composioPreflight",
+                &[("agent", &agent.name), ("error", &format!("{error:#}"))],
+            );
+            if let Ok(posted) = db.append_agent_channel_message(
+                &channel.id,
+                "system",
+                None,
+                &message,
+                &[],
+                now_ms(),
+            ) {
+                let _ = app.emit(
+                    "zylara:agent-channel-updated",
+                    AgentChannelUpdatedEvent {
+                        channel_id: channel.id.clone(),
+                        message_id: Some(posted.id),
+                    },
+                );
+            }
+            errors.push(message);
+            continue;
+        }
         let conversation = match db.get_or_create_channel_conversation(
             &channel.id,
             &agent.id,

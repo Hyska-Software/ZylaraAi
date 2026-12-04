@@ -240,7 +240,9 @@ pub fn definitions(options: &TurnOptions) -> Vec<ToolDefinition> {
     }
     // Composio meta-tools: always listed after the built-ins so the Chat spec
     // order and the wire catalog stay identical (`CHAT_SPECS` parity test).
-    tools.extend(composio::definitions(crate::domain::TurnProfile::Chat));
+    if !options.composio_disabled {
+        tools.extend(composio::definitions(crate::domain::TurnProfile::Chat));
+    }
     // Agent capabilities restrict the catalog **after** the global gates: a
     // persona can remove tools, never add ones the app disabled globally.
     tools.retain(|tool| tool_allowed(options, &tool.name));

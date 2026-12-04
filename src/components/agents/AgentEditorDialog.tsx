@@ -109,6 +109,14 @@ function toggleList(values: string[] | null, name: string): string[] {
     : [...current, name];
 }
 
+const COMPOSIO_TOOL_NAMES = [
+  'composio__search',
+  'composio__schemas',
+  'composio__multi_execute',
+  'composio__connections',
+  'composio__wait',
+] as const;
+
 export function AgentEditorDialog() {
   const { t } = useTranslation('agents');
   const { t: tc } = useTranslation('code');
@@ -141,6 +149,10 @@ export function AgentEditorDialog() {
   const [skillsLoading, setSkillsLoading] = useState(false);
   const [mcpServers, setMcpServers] = useState<McpServerSummary[]>([]);
   const [mcpLoading, setMcpLoading] = useState(false);
+  const [composioToolkits, setComposioToolkits] = useState<
+    Array<{ slug: string; name?: string | null }>
+  >([]);
+  const [composioLoading, setComposioLoading] = useState(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspacesLoading, setWorkspacesLoading] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -268,6 +280,28 @@ export function AgentEditorDialog() {
     };
   }, [editor, tab, mcpServers.length]);
 
+  // Composio toolkit discovery is read-only and only needed on this tab.
+  useEffect(() => {
+    if (!editor || tab !== 'capabilities') return;
+    let disposed = false;
+    setComposioLoading(true);
+    void api
+      .composioToolkits()
+      .then((list) => {
+        if (!disposed) setComposioToolkits(list);
+      })
+      .catch(() => {
+        if (!disposed) setComposioToolkits([]);
+      })
+      .finally(() => {
+        if (!disposed) setComposioLoading(false);
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [editor, tab]);
+
+  const composio = form.capabilities.composio ?? null;
   const provider = useMemo(
     () => providers.find((entry) => entry.id === form.providerId) ?? fallbackProvider,
     [providers, form.providerId, fallbackProvider],
@@ -727,6 +761,110 @@ export function AgentEditorDialog() {
                   label={t('editor.capabilities.dockerExecution.label')}
                   description={t('editor.capabilities.dockerExecution.description')}
                 />
+              </div>
+
+              <div className="space-y-3 rounded-xl bg-surface p-4">
+                <Switch
+                  checked={composio !== null}
+                  onCheckedChange={(checked) =>
+                    setCapability(
+                      'composio',
+                      checked
+                        ? {
+                            toolkits: null,
+                            tools: null,
+                            connections: {},
+                            sandbox: false,
+                          }
+                        : null,
+                    )
+                  }
+                  label={t('editor.capabilities.composio.label')}
+                  description={t('editor.capabilities.composio.description')}
+                />
+                {composio ? (
+                  <>
+                    <CapabilityList
+                      title={t('editor.capabilities.composio.toolkits.title')}
+                      description={t('editor.capabilities.composio.toolkits.description')}
+                      inherit={composio.toolkits === null}
+                      onInherit={(inherit) =>
+                        setCapability('composio', {
+                          ...composio,
+                          toolkits: inherit
+                            ? null
+                            : composioToolkits.map((toolkit) => toolkit.slug),
+                        })
+                      }
+                      items={composioToolkits.map((toolkit) => ({
+                        value: toolkit.slug,
+                        label: toolkit.name || toolkit.slug,
+                      }))}
+                      selected={composio.toolkits ?? []}
+                      onToggle={(slug) =>
+                        setCapability('composio', {
+                          ...composio,
+                          toolkits: toggleList(composio.toolkits, slug),
+                        })
+                      }
+                      loading={composioLoading}
+                      empty={t('editor.capabilities.composio.toolkits.empty')}
+                    />
+                    <CapabilityList
+                      title={t('editor.capabilities.composio.tools.title')}
+                      description={t('editor.capabilities.composio.tools.description')}
+                      inherit={composio.tools === null}
+                      onInherit={(inherit) =>
+                        setCapability('composio', {
+                          ...composio,
+                          tools: inherit ? null : [...COMPOSIO_TOOL_NAMES],
+                        })
+                      }
+                      items={COMPOSIO_TOOL_NAMES.map((name) => ({
+                        value: name,
+                        label: t(`editor.capabilities.composio.names.${name}` as never),
+                      }))}
+                      selected={composio.tools ?? []}
+                      onToggle={(name) =>
+                        setCapability('composio', {
+                          ...composio,
+                          tools: toggleList(composio.tools, name),
+                        })
+                      }
+                      loading={false}
+                      empty={t('editor.capabilities.composio.tools.empty')}
+                    />
+                    {(composio.toolkits ?? composioToolkits.map((toolkit) => toolkit.slug)).map(
+                      (toolkit) => (
+                        <div key={toolkit} className="space-y-1.5">
+                          <Label htmlFor={`composio-account-${toolkit}`}>
+                            {t('editor.capabilities.composio.connectionLabel', { toolkit })}
+                          </Label>
+                          <Input
+                            id={`composio-account-${toolkit}`}
+                            value={composio.connections[toolkit] ?? ''}
+                            placeholder={t('editor.capabilities.composio.connectionPlaceholder')}
+                            aria-label={t('editor.capabilities.composio.connectionLabel', {
+                              toolkit,
+                            })}
+                            onChange={(event) =>
+                              setCapability('composio', {
+                                ...composio,
+                                connections: {
+                                  ...composio.connections,
+                                  [toolkit]: event.target.value,
+                                },
+                              })
+                            }
+                          />
+                          <p className="text-[11px] text-foreground-subtle">
+                            {t('editor.capabilities.composio.connectionHint')}
+                          </p>
+                        </div>
+                      ),
+                    )}
+                  </>
+                ) : null}
               </div>
 
               <div className="space-y-3 rounded-xl bg-surface p-4">

@@ -1990,6 +1990,7 @@ pub async fn run_turn(
         payload.options.allowed_mcp_servers = agent.capabilities.mcp_servers.clone();
         payload.options.agent_memory = agent.memory_enabled;
         payload.options.agent_id = Some(agent.id.clone());
+        payload.options.composio_disabled = !agent.capabilities.composio_enabled();
         payload.options.agent_delegation =
             agent.capabilities.delegation || payload.options.channel_leader;
         let desktop_capable = agent.capabilities.computer_use
@@ -5743,6 +5744,9 @@ pub(crate) fn code_agent_allowed_tools(
         })
         .collect();
     allowed.retain(|name| agent.capabilities.allows_tool(name));
+    allowed.retain(|name| {
+        !name.starts_with("composio__") || agent.capabilities.allows_composio_tool(name)
+    });
     if !agent.capabilities.delegation {
         allowed.retain(|name| name != "task");
     }

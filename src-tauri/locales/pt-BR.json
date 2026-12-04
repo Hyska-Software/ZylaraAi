@@ -91,6 +91,7 @@
   "agents.errors.listItemEmpty": "AGENT_VALIDATION: {label} contém um item vazio.",
   "agents.errors.listItemTooLong": "AGENT_VALIDATION: um item de {label} passa de 128 caracteres.",
   "agents.errors.listMaxItems": "AGENT_VALIDATION: {label} aceita no máximo 64 itens.",
+  "agents.errors.composioInvalid": "AGENT_VALIDATION: valor inválido do Composio: {value}",
   "agents.errors.memoryEmpty": "AGENT_MEMORY_INVALID: a memória não pode ser vazia.",
   "agents.errors.memoryTooLong": "AGENT_MEMORY_INVALID: a memória passa de {limit} caracteres.",
   "agents.errors.modelRequired": "AGENT_MODEL_INVALID: selecione um provedor e um modelo.",
@@ -179,6 +180,7 @@
   "cache.errors.invalidConversation": "conversa inválida para estatísticas de cache",
   "channels.errors.appendReplyFailed": "Falha ao publicar a resposta de {agent}: {error}",
   "channels.errors.agentArchived": "Agente `{agent}` está arquivado.",
+  "channels.errors.composioPreflight": "{agent} não pode responder: {error}",
   "channels.errors.agentBusy": "{agent} está com outro turno em andamento.",
   "channels.errors.agentMissing": "Agente `{agent_id}` não existe.",
   "channels.errors.agentNoText": "{agent} não devolveu texto.",
@@ -774,5 +776,9 @@
   "composio.errors.keyWhitespace": "COMPOSIO_KEY_INVALID: a chave não pode conter espaços",
   "composio.errors.invalidToolkit": "COMPOSIO_TOOLKIT_INVALID: slug de toolkit inválido",
   "composio.errors.invalidUserId": "COMPOSIO_IDENTITY_INVALID: o id local do usuário é inválido",
-  "composio.errors.invalidConnectionId": "COMPOSIO_CONNECTION_INVALID: id de conta conectada inválido"
+  "composio.errors.invalidConnectionId": "COMPOSIO_CONNECTION_INVALID: id de conta conectada inválido",
+  "composio.errors.callLimit": "COMPOSIO_CALL_LIMIT: muitas chamadas de apps nesta janela",
+  "composio.preflight.keyRequired": "COMPOSIO_PREFLIGHT_KEY_REQUIRED: adicione a chave do projeto Composio antes de executar este agente",
+  "composio.preflight.connectionMissing": "COMPOSIO_PREFLIGHT_CONNECTION_MISSING: {toolkit} não está conectado",
+  "composio.preflight.connectionPinned": "COMPOSIO_PREFLIGHT_CONNECTION_PINNED: a conta fixada de {toolkit} não está ativa"
 }

@@ -67,6 +67,11 @@ async fn deliver_inbox_item(app: AppHandle, item: AgentInboxItem) {
         Ok(None) => return fail(crate::i18n::t("inbox.errors.recipientMissing")),
         Err(error) => return fail(format!("{error:#}")),
     };
+    if let Err(error) =
+        crate::composio::preflight_agent(&db, &state.composio, Some(&agent.id)).await
+    {
+        return fail(format!("{error:#}"));
+    }
     let channel = match db.get_agent_channel(&item.channel_id) {
         Ok(Some(channel)) if channel.kind == "dm" => channel,
         Ok(Some(_)) => return fail(crate::i18n::t("inbox.errors.channelNotDirect")),

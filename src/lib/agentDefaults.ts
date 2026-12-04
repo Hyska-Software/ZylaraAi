@@ -20,4 +20,5 @@ export const DEFAULT_AGENT_CAPABILITIES: AgentCapabilities = {
   skills: null,
   tools: null,
   mcpServers: null,
+  composio: null,
 };

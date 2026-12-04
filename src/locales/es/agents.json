@@ -1600,6 +1600,30 @@
         "description": "Cuando está desactivado, el agente hereda todos los servidores MCP habilitados. Al limitar, solo los marcados están disponibles (en el perfil de código).",
         "empty": "Ningún servidor MCP configurado.",
         "disabled": "desactivado"
+      },
+      "composio": {
+        "label": "Apps conectadas (Composio)",
+        "description": "Desactivado deshabilita todas las herramientas de apps de este agente. Activado exige la clave del proyecto Composio y conexiones activas.",
+        "toolkits": {
+          "title": "Toolkits permitidos",
+          "description": "Cuando está desactivado, se permiten todos los toolkits. Al limitar, solo los marcados se pueden buscar o conectar.",
+          "empty": "No se encontró ningún toolkit."
+        },
+        "tools": {
+          "title": "Herramientas de apps permitidas",
+          "description": "Cuando está desactivado, se permiten todas las meta-herramientas de Composio. Las herramientas que modifican datos siguen requiriendo aprobación cuando hay una persona.",
+          "empty": "No hay herramientas de apps disponibles."
+        },
+        "connectionLabel": "Cuenta conectada de {{toolkit}}",
+        "connectionPlaceholder": "Id de la cuenta conectada (opcional)",
+        "connectionHint": "Fijación opcional. Debe coincidir con una conexión activa en tu proyecto Composio.",
+        "names": {
+          "composio__search": "Buscar herramientas de apps",
+          "composio__schemas": "Obtener esquemas de herramientas",
+          "composio__multi_execute": "Ejecutar herramientas de apps",
+          "composio__connections": "Gestionar conexiones",
+          "composio__wait": "Esperar conexión"
+        }
       }
     },
     "memory": {

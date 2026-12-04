@@ -895,6 +895,10 @@ pub struct TurnOptions {
     pub agent_browser: bool,
     #[serde(skip)]
     pub agent_docker: bool,
+    /// Persona disabled Composio (`AgentCapabilities.composio == None`).
+    /// Internal: resolved from the persona, never accepted from the renderer.
+    #[serde(skip)]
+    pub composio_disabled: bool,
 }
 
 impl Default for TurnOptions {
@@ -929,6 +933,7 @@ impl Default for TurnOptions {
             agent_computer: false,
             agent_browser: false,
             agent_docker: false,
+            composio_disabled: false,
         }
     }
 }

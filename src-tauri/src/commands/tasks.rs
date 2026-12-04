@@ -586,6 +586,15 @@ async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
         cost = task.max_cost,
         channel_line = channel_line,
     );
+    if let Err(error) = crate::composio::preflight_agent(
+        &state.db,
+        &state.composio,
+        Some(&agent.id),
+    )
+    .await
+    {
+        return finish_failure(app, &task, &format!("{error:#}"));
+    }
     let deps = HarnessDeps {
         app: Some(app.clone()),
         db: state.db.clone(),

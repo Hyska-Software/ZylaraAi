@@ -1600,6 +1600,30 @@
         "description": "When off, the agent inherits every enabled MCP server. When limited, only the checked ones are available (in the code profile).",
         "empty": "No MCP server configured.",
         "disabled": "disabled"
+      },
+      "composio": {
+        "label": "Connected apps (Composio)",
+        "description": "Off disables every app tool for this agent. On requires a Composio project key and active app connections.",
+        "toolkits": {
+          "title": "Allowed toolkits",
+          "description": "When off, every toolkit is allowed. When limited, only the checked ones can be searched or connected.",
+          "empty": "No toolkit found."
+        },
+        "tools": {
+          "title": "Allowed app tools",
+          "description": "When off, every Composio meta-tool is allowed. Mutating tools still require approval when a human is available.",
+          "empty": "No app tool available."
+        },
+        "connectionLabel": "Connected account for {{toolkit}}",
+        "connectionPlaceholder": "Connected account id (optional)",
+        "connectionHint": "Optional pin. It must match an active connection in your Composio project.",
+        "names": {
+          "composio__search": "Search app tools",
+          "composio__schemas": "Get tool schemas",
+          "composio__multi_execute": "Execute app tools",
+          "composio__connections": "Manage connections",
+          "composio__wait": "Wait for connection"
+        }
       }
     },
     "memory": {
