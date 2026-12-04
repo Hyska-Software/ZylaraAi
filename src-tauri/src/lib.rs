@@ -30,6 +30,7 @@ mod i18n;
 #[cfg(windows)]
 mod installer;
 mod jobs;
+mod keychain;
 mod mcp;
 mod oauth;
 mod plugins;

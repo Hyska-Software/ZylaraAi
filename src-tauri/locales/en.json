@@ -778,7 +778,9 @@
   "composio.errors.invalidUserId": "COMPOSIO_IDENTITY_INVALID: the local user id is invalid",
   "composio.errors.invalidConnectionId": "COMPOSIO_CONNECTION_INVALID: invalid connected account id",
   "composio.errors.callLimit": "COMPOSIO_CALL_LIMIT: too many app tool calls in this window",
+  "composio.errors.turnCallLimit": "COMPOSIO_TURN_CALL_LIMIT: this turn reached its app tool call limit",
   "composio.preflight.keyRequired": "COMPOSIO_PREFLIGHT_KEY_REQUIRED: add a Composio project key before running this agent",
   "composio.preflight.connectionMissing": "COMPOSIO_PREFLIGHT_CONNECTION_MISSING: {toolkit} is not connected",
-  "composio.preflight.connectionPinned": "COMPOSIO_PREFLIGHT_CONNECTION_PINNED: the pinned account for {toolkit} is not active"
+  "composio.preflight.connectionPinned": "COMPOSIO_PREFLIGHT_CONNECTION_PINNED: the pinned account for {toolkit} is not active",
+  "composio.keychain.unavailable": "OS keychain unavailable ({reason}); the key is stored in the local secrets file"
 }

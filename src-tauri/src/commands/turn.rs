@@ -1,5 +1,6 @@
 //! One conversational turn: streaming harness execution + cancellation.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
@@ -21,10 +22,67 @@ struct PersistingEmitter {
     turn_id: String,
     conversation_id: String,
     seq: AtomicU64,
+    /// Tool id -> name for Composio calls, used to redact streamed payloads.
+    composio_calls: parking_lot::Mutex<HashMap<String, String>>,
+}
+
+/// Composio arguments/results stay intact for model replay in `messages.tool_calls`;
+/// only the persisted/live turn-event mirror is redacted.
+fn redact_composio_event(
+    event: TurnEvent,
+    names: &parking_lot::Mutex<HashMap<String, String>>,
+) -> TurnEvent {
+    match event {
+        TurnEvent::ToolCallStarted { tool_call } => {
+            if tool_call.name.starts_with("composio__") {
+                names
+                    .lock()
+                    .insert(tool_call.id.clone(), tool_call.name.clone());
+            }
+            TurnEvent::ToolCallStarted { tool_call }
+        }
+        TurnEvent::ToolCallArgs { id, delta } => {
+            let composio = names.lock().contains_key(&id);
+            TurnEvent::ToolCallArgs {
+                id,
+                delta: if composio { "[redacted]".to_string() } else { delta },
+            }
+        }
+        TurnEvent::ToolCallFinished {
+            id,
+            status,
+            result,
+            summary,
+            citations,
+            presentation,
+            finished_at,
+        } => {
+            let composio = names.lock().contains_key(&id);
+            TurnEvent::ToolCallFinished {
+                id,
+                status,
+                result: if composio {
+                    crate::tools::composio::redact_json_text(&result)
+                } else {
+                    result
+                },
+                summary,
+                citations,
+                presentation: if composio {
+                    presentation.map(|value| crate::tools::composio::redact_sensitive(&value))
+                } else {
+                    presentation
+                },
+                finished_at,
+            }
+        }
+        other => other,
+    }
 }
 
 impl EventEmitter for PersistingEmitter {
     fn emit(&self, event: TurnEvent) {
+        let event = redact_composio_event(event, &self.composio_calls);
         let seq = self.seq.fetch_add(1, Ordering::SeqCst) + 1;
         if let Ok(json) = serde_json::to_string(&event) {
             let _ = self.db.append_turn_event(
@@ -97,6 +155,7 @@ pub async fn run_turn(
         turn_id: turn_id.clone(),
         conversation_id: payload.conversation_id.clone(),
         seq: AtomicU64::new(0),
+        composio_calls: parking_lot::Mutex::new(HashMap::new()),
     });
     EventEmitter::emit(emitter.as_ref(), TurnEvent::Accepted);
     // ACP gates (permissions, questions, file changes) are emitted from the
@@ -221,4 +280,61 @@ pub async fn list_turn_events(
         .and_then(|workspace_id| state.db.get_workspace(&workspace_id).ok().flatten())
         .map(|workspace| std::path::PathBuf::from(&workspace.path));
     Ok(sanitize_event_batch(records, workspace_root.as_deref()).await)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::ToolCallRecord;
+
+    #[test]
+    fn composio_event_payloads_are_redacted_but_other_tools_are_untouched() {
+        let names = parking_lot::Mutex::new(HashMap::new());
+        redact_composio_event(
+            TurnEvent::ToolCallStarted {
+                tool_call: ToolCallRecord::running("call-1", "composio__search"),
+            },
+            &names,
+        );
+        let args = redact_composio_event(
+            TurnEvent::ToolCallArgs {
+                id: "call-1".to_string(),
+                delta: "{\"oauth_token\":\"SECRET\"}".to_string(),
+            },
+            &names,
+        );
+        match args {
+            TurnEvent::ToolCallArgs { delta, .. } => assert_eq!(delta, "[redacted]"),
+            other => panic!("unexpected event: {other:?}"),
+        }
+        let finished = redact_composio_event(
+            TurnEvent::ToolCallFinished {
+                id: "call-1".to_string(),
+                status: "done".to_string(),
+                result: "{\"access_token\":\"SECRET\"}".to_string(),
+                summary: None,
+                citations: Vec::new(),
+                presentation: None,
+                finished_at: 1,
+            },
+            &names,
+        );
+        match finished {
+            TurnEvent::ToolCallFinished { result, .. } => {
+                assert!(!result.contains("SECRET"))
+            }
+            other => panic!("unexpected event: {other:?}"),
+        }
+        let other_args = redact_composio_event(
+            TurnEvent::ToolCallArgs {
+                id: "call-2".to_string(),
+                delta: "hello".to_string(),
+            },
+            &names,
+        );
+        match other_args {
+            TurnEvent::ToolCallArgs { delta, .. } => assert_eq!(delta, "hello"),
+            other => panic!("unexpected event: {other:?}"),
+        }
+    }
 }

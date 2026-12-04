@@ -1306,6 +1306,11 @@
       "save": "Salvar chave",
       "remove": "Remover chave"
     },
+    "keychain": {
+      "keychain": "Keychain do SO",
+      "file": "Arquivo local de segredos",
+      "none": "Nenhuma chave salva"
+    },
     "status": {
       "not_configured": "Não configurado",
       "configured": "Configurado",

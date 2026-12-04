@@ -1862,8 +1862,13 @@ pub struct ComposioStatus {
     /// not_configured | configured | error
     pub state: String,
     pub user_id: String,
-    /// settings | none
+    /// settings | none (legacy field kept for compatibility)
     pub source: String,
+    /// keychain | file | none
+    #[serde(default)]
+    pub key_source: String,
+    #[serde(default)]
+    pub keychain_warning: Option<String>,
     #[serde(default)]
     pub masked_key: Option<String>,
     #[serde(default)]

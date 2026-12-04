@@ -45,12 +45,23 @@ impl ComposioClient {
                 Ok(value) => return Ok(value),
                 Err(error) => {
                     let message = error.to_string();
-                    let transient = message.contains("COMPOSIO_HTTP_429")
-                        || message.contains("COMPOSIO_HTTP_5");
+                    let code = message
+                        .split_whitespace()
+                        .next()
+                        .unwrap_or_default()
+                        .trim_end_matches(':');
+                    let transient = super::model::is_retryable_code(code);
                     if !retry || !transient || attempt == 2 {
                         return Err(error);
                     }
-                    tokio::time::sleep(Duration::from_millis(200 * (attempt as u64 + 1))).await;
+                    let retry_after = message
+                        .split("COMPOSIO_RETRY_AFTER_MS:")
+                        .nth(1)
+                        .and_then(|value| value.split_whitespace().next())
+                        .and_then(|value| value.parse::<u64>().ok())
+                        .unwrap_or(200 * (attempt as u64 + 1))
+                        .min(5_000);
+                    tokio::time::sleep(Duration::from_millis(retry_after)).await;
                 }
             }
         }
@@ -213,6 +224,8 @@ impl ComposioClient {
 pub(crate) fn local_status(
     user_id: String,
     key: Option<String>,
+    key_source: String,
+    keychain_warning: Option<String>,
     masked: Option<String>,
     error: Option<String>,
 ) -> ComposioStatus {
@@ -227,7 +240,34 @@ pub(crate) fn local_status(
         .to_string(),
         user_id,
         source: if key.is_some() { "settings" } else { "none" }.to_string(),
+        key_source,
+        keychain_warning,
         masked_key: masked,
         error,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::composio::transport::fake::FakeTransport;
+
+    #[tokio::test]
+    async fn rate_limited_get_retries_but_execute_does_not() {
+        let fake = Arc::new(FakeTransport::new());
+        fake.push_error("COMPOSIO_RATE_LIMITED: slow down");
+        fake.push(json!({ "items": [] }));
+        let client = ComposioClient::new(fake.clone(), "key".to_string());
+        client.list_toolkits().await.expect("retried GET");
+        assert_eq!(fake.calls().len(), 2);
+
+        let write_fake = Arc::new(FakeTransport::new());
+        write_fake.push_error("COMPOSIO_RATE_LIMITED: slow down");
+        let write_client = ComposioClient::new(write_fake.clone(), "key".to_string());
+        assert!(write_client
+            .execute("sess-1", "GMAIL_SEND_EMAIL", json!({}))
+            .await
+            .is_err());
+        assert_eq!(write_fake.calls().len(), 1);
     }
 }

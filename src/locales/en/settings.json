@@ -1305,6 +1305,11 @@
       "save": "Save key",
       "remove": "Remove key"
     },
+    "keychain": {
+      "keychain": "OS keychain",
+      "file": "Local secrets file",
+      "none": "No key stored"
+    },
     "status": {
       "not_configured": "Not configured",
       "configured": "Configured",

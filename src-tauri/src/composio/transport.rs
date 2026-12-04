@@ -61,15 +61,30 @@ impl ComposioTransport for HttpTransport {
         if let Some(body) = body {
             request = request.json(&body);
         }
-        let response = tokio::time::timeout(Duration::from_secs(60), request.send())
-            .await
-            .map_err(|_| anyhow!("COMPOSIO_TIMEOUT"))??;
+        let response = match tokio::time::timeout(Duration::from_secs(60), request.send()).await {
+            Ok(Ok(response)) => response,
+            Ok(Err(error)) => return Err(anyhow!("COMPOSIO_NETWORK: {error}")),
+            Err(_) => return Err(anyhow!("COMPOSIO_TIMEOUT")),
+        };
+        let retry_after_ms = response
+            .headers()
+            .get(reqwest::header::RETRY_AFTER)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse::<u64>().ok())
+            .map(|seconds| seconds.saturating_mul(1000))
+            .unwrap_or_default();
         let status = response.status().as_u16();
-        let text = tokio::time::timeout(Duration::from_secs(60), response.text())
-            .await
-            .map_err(|_| anyhow!("COMPOSIO_TIMEOUT"))??;
+        let text = match tokio::time::timeout(Duration::from_secs(60), response.text()).await {
+            Ok(Ok(text)) => text,
+            Ok(Err(error)) => return Err(anyhow!("COMPOSIO_NETWORK: {error}")),
+            Err(_) => return Err(anyhow!("COMPOSIO_TIMEOUT")),
+        };
         if !(200..300).contains(&status) {
-            return Err(anyhow!(super::model::error_message(&text, status)));
+            let mut message = super::model::error_message(&text, status);
+            if retry_after_ms > 0 {
+                message.push_str(&format!(" COMPOSIO_RETRY_AFTER_MS:{retry_after_ms}"));
+            }
+            return Err(anyhow!(message));
         }
         if text.trim().is_empty() {
             return Ok(Value::Null);

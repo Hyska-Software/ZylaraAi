@@ -152,10 +152,19 @@ export function AppsTab() {
                 {t(`apps.status.${status.state}`)}
               </Badge>
             ) : null}
+            {status?.keySource ? (
+              <Badge tone="neutral">{t(`apps.keychain.${status.keySource}`)}</Badge>
+            ) : null}
             {status?.maskedKey ? (
               <code className="font-mono text-[11px] text-foreground-muted">{status.maskedKey}</code>
             ) : null}
           </div>
+          {status?.keychainWarning ? (
+            <p role="status" className="mt-2 flex items-start gap-2 text-[11px] leading-relaxed text-warning">
+              <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              <span>{status.keychainWarning}</span>
+            </p>
+          ) : null}
         </SettingsBlock>
       </SettingsSection>
 

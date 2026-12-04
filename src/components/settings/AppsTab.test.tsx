@@ -112,4 +112,15 @@ describe('AppsTab', () => {
     render(<AppsTab />);
     expect((await screen.findByRole('alert')).textContent).toContain('backend offline');
   });
+
+  it('shows where the key is stored and a keychain fallback warning', async () => {
+    mocks.composioStatus.mockResolvedValue({
+      ...configured,
+      keySource: 'file',
+      keychainWarning: 'Aviso de teste',
+    });
+    render(<AppsTab />);
+    expect(await screen.findByText('Arquivo local de segredos')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('Aviso de teste');
+  });
 });

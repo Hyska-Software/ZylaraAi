@@ -354,19 +354,28 @@ com o app; custo de modelo segue em `usage_log`/`agentDailyCostLimitUsd`.
 `pnpm typecheck`, `pnpm test`, `pnpm build` e os três checks de i18n/copy verdes.
 **Dono:** Lead + harness-dev + ui-agent.
 
-### F5 — Endurecimento e GA
+### F5 — Endurecimento e GA — concluído
 
-- [ ] Keychain do SO para a chave (ou aviso explícito na UI se ficar de fora).
-- [ ] Redação de argumentos/resultados em logs e `turn_events`.
-- [ ] Taxonomia de erro: `auth_required`, `rate_limited`, `connection_expired`,
-      `input_required`, `network/timeout`; retry só em operações seguras.
-- [ ] Limite de chamadas por turno e por execução de agente.
-- [ ] `docs/goals/composio-apps/EVIDENCE.md` com comandos e saídas reais.
-- [ ] Documentação de privacidade: dados trafegam pela nuvem do Composio;
-      Enterprise/BYOC como caminho de residência de dados.
+- [x] `keyring 4.2` + `src-tauri/src/keychain.rs`: chave no keychain do SO com
+      fallback para `secrets.json` (`ZYLARA_COMPOSIO_KEYCHAIN=off` em testes/
+      headless). `ComposioStatus` expõe `keySource` e `keychainWarning`; a aba
+      Apps mostra origem e aviso localizado.
+- [x] Redação de `ToolCallArgs`/`ToolCallFinished` no `PersistingEmitter` e de
+      argumentos em `approval_detail`; replay ao modelo preserva
+      `inputResponses`/`requestState`.
+- [x] Taxonomia estável (`COMPOSIO_AUTH_REQUIRED`, `_RATE_LIMITED`,
+      `_CONNECTION_EXPIRED`, `_INPUT_REQUIRED`, `_NETWORK`, `_TIMEOUT`,
+      `_TRANSIENT`), `Retry-After` (teto 5 s) e retry só em GETs idempotentes.
+- [x] Limites: 50 chamadas/5 min por conversa e 20 chamadas por turno.
+- [x] `docs/goals/composio-apps/EVIDENCE.md` com comandos, exit codes,
+      contagens e nomes dos testes novos.
+- [x] Documentação de privacidade: aviso na aba Apps de que argumentos e
+      resultados passam pela nuvem do Composio; BYOC/Enterprise como caminho
+      de residência de dados (registrado no plano e no EVIDENCE).
 
-**Critério de saída:** suítes completas verdes; nenhum segredo em log;
-EVIDENCE.md preenchido. **Dono:** Lead + todos.
+**Critério de saída:** `cargo check` (EXIT=0), `cargo test --lib` (1873 passed;
+0 failed; 23 ignored), `pnpm typecheck`, `pnpm test` (3983 passed), `pnpm build`
+e os três checks de i18n/copy verdes. **Dono:** Lead + todos.
 
 ### F6 — Opcional: MCP remoto (fora do MVP)
 

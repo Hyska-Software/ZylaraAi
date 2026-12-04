@@ -64,6 +64,7 @@ pub async fn preflight_agent(
 /// window per conversation. In-memory only; it restarts with the app.
 pub const COMPOSIO_CALL_WINDOW_MS: i64 = 300_000;
 pub const MAX_CALLS_PER_WINDOW: u32 = 50;
+pub const MAX_CALLS_PER_TURN: u32 = 20;
 
 pub struct ComposioManager {
     db: Arc<Db>,
@@ -71,6 +72,7 @@ pub struct ComposioManager {
     transport: SharedTransport,
     sessions: ComposioSessionStore,
     call_counts: parking_lot::Mutex<HashMap<String, (i64, u32)>>,
+    turn_counts: parking_lot::Mutex<HashMap<(String, String), u32>>,
 }
 
 impl ComposioManager {
@@ -85,6 +87,7 @@ impl ComposioManager {
             data_dir: data_dir.to_path_buf(),
             transport,
             call_counts: parking_lot::Mutex::new(HashMap::new()),
+            turn_counts: parking_lot::Mutex::new(HashMap::new()),
         }
     }
 
@@ -103,7 +106,16 @@ impl ComposioManager {
         let user_id = crate::config::composio_user_id_at(&self.data_dir)?;
         let key = self.key();
         let masked = key.as_deref().map(crate::config::mask_key);
-        Ok(client::local_status(user_id, key, masked, None))
+        let key_source = crate::config::composio_key_source(&self.data_dir).to_string();
+        let warning = crate::config::composio_keychain_warning();
+        Ok(client::local_status(
+            user_id,
+            key,
+            key_source,
+            warning,
+            masked,
+            None,
+        ))
     }
 
     /// Bounded local guard against runaway background turns. Keyed by
@@ -122,6 +134,20 @@ impl ComposioManager {
             bail!("{}", crate::i18n::t("composio.errors.callLimit"));
         }
         entry.1 += 1;
+        Ok(())
+    }
+
+    /// Per-turn cap, keyed by conversation + turn id. No explicit reset is
+    /// needed: every turn has a fresh id, so the bucket is naturally isolated.
+    pub fn try_consume_turn_call(&self, conversation_id: &str, turn_id: &str) -> Result<()> {
+        let mut counts = self.turn_counts.lock();
+        let entry = counts
+            .entry((conversation_id.to_string(), turn_id.to_string()))
+            .or_insert(0);
+        if *entry >= MAX_CALLS_PER_TURN {
+            bail!("{}", crate::i18n::t("composio.errors.turnCallLimit"));
+        }
+        *entry += 1;
         Ok(())
     }
 
@@ -240,6 +266,7 @@ mod tests {
     const KEY_2: &str = "ckey_other_project_987654321";
 
     fn setup() -> (tempfile::TempDir, Arc<FakeTransport>, ComposioManager) {
+        crate::keychain::set_disabled_for_tests(true);
         let dir = tempfile::tempdir().expect("temp dir");
         crate::config::set_composio_key_at(dir.path(), Some(KEY)).expect("key");
         let db = Arc::new(Db::open_in_memory().expect("db"));
@@ -250,6 +277,7 @@ mod tests {
 
     #[test]
     fn status_without_key_never_calls_the_api() {
+        crate::keychain::set_disabled_for_tests(true);
         let dir = tempfile::tempdir().expect("temp dir");
         let db = Arc::new(Db::open_in_memory().expect("db"));
         let fake = Arc::new(FakeTransport::new());
@@ -382,6 +410,18 @@ mod tests {
         }
         assert!(manager.try_consume_call("conv-1").is_err());
         assert!(manager.try_consume_call("conv-2").is_ok());
+    }
+
+    #[test]
+    fn per_turn_call_limit_resets_with_a_new_turn_id() {
+        let (_dir, _fake, manager) = setup();
+        for _ in 0..MAX_CALLS_PER_TURN {
+            manager
+                .try_consume_turn_call("conv-1", "turn-1")
+                .expect("allowed");
+        }
+        assert!(manager.try_consume_turn_call("conv-1", "turn-1").is_err());
+        assert!(manager.try_consume_turn_call("conv-1", "turn-2").is_ok());
     }
 
     #[tokio::test]

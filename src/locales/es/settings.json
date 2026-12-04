@@ -1305,6 +1305,11 @@
       "save": "Guardar clave",
       "remove": "Quitar clave"
     },
+    "keychain": {
+      "keychain": "Keychain del SO",
+      "file": "Archivo local de secretos",
+      "none": "No hay clave guardada"
+    },
     "status": {
       "not_configured": "Sin configurar",
       "configured": "Configurado",

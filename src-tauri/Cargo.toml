@@ -104,6 +104,7 @@ ignore = "0.4"
 globset = "0.4"
 # Recursive filesystem watcher for the Code panel (RDCW/FSEvents/inotify).
 notify = "8"
+keyring = "4.2"
 
 [profile.dev]
 incremental = true

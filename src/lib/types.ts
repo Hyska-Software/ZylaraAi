@@ -2034,6 +2034,8 @@ export interface ComposioStatus {
   state: 'not_configured' | 'configured' | 'error';
   userId: string;
   source: 'settings' | 'none';
+  keySource?: 'keychain' | 'file' | 'none';
+  keychainWarning?: string | null;
   maskedKey?: string | null;
   error?: string | null;
 }

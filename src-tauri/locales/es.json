@@ -778,7 +778,9 @@
   "composio.errors.invalidUserId": "COMPOSIO_IDENTITY_INVALID: el id local del usuario no es válido",
   "composio.errors.invalidConnectionId": "COMPOSIO_CONNECTION_INVALID: id de cuenta conectada no válido",
   "composio.errors.callLimit": "COMPOSIO_CALL_LIMIT: demasiadas llamadas a apps en esta ventana",
+  "composio.errors.turnCallLimit": "COMPOSIO_TURN_CALL_LIMIT: este turno alcanzó el límite de llamadas a apps",
   "composio.preflight.keyRequired": "COMPOSIO_PREFLIGHT_KEY_REQUIRED: añade la clave del proyecto Composio antes de ejecutar este agente",
   "composio.preflight.connectionMissing": "COMPOSIO_PREFLIGHT_CONNECTION_MISSING: {toolkit} no está conectado",
-  "composio.preflight.connectionPinned": "COMPOSIO_PREFLIGHT_CONNECTION_PINNED: la cuenta fijada de {toolkit} no está activa"
+  "composio.preflight.connectionPinned": "COMPOSIO_PREFLIGHT_CONNECTION_PINNED: la cuenta fijada de {toolkit} no está activa",
+  "composio.keychain.unavailable": "Keychain del SO no disponible ({reason}); la clave se guarda en el archivo local de secretos"
 }

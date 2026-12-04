@@ -407,6 +407,7 @@ fn needs_approval(name: &str, args: &Value) -> bool {
 struct CallEnv {
     conversation_id: String,
     tool_call_id: String,
+    turn_id: String,
     cancel: CancellationToken,
     emit: Option<Arc<dyn EventEmitter>>,
     timeout: Duration,
@@ -426,7 +427,7 @@ impl CallEnv {
 
 /// Drops credential-shaped fields before a tool result reaches the model or a
 /// card. Composio redacts tokens server-side; this is defense in depth.
-fn redact_sensitive(value: &Value) -> Value {
+pub(crate) fn redact_sensitive(value: &Value) -> Value {
     match value {
         Value::Object(map) => {
             let mut out = serde_json::Map::new();
@@ -455,6 +456,16 @@ fn redact_sensitive(value: &Value) -> Value {
     }
 }
 
+/// Safely normalizes a serialized Composio payload for event persistence.
+/// Non-JSON text is replaced entirely rather than guessed at.
+pub(crate) fn redact_json_text(text: &str) -> String {
+    match serde_json::from_str::<Value>(text) {
+        Ok(value) => serde_json::to_string(&redact_sensitive(&value))
+            .unwrap_or_else(|_| "[redacted]".to_string()),
+        Err(_) => "[redacted]".to_string(),
+    }
+}
+
 fn outcome_from_result(name: &str, result: crate::domain::ComposioExecuteResult) -> ToolOutcome {
     if result.result_type != "completed" {
         let detail = result.error.unwrap_or_default();
@@ -472,7 +483,10 @@ fn outcome_from_result(name: &str, result: crate::domain::ComposioExecuteResult)
     let mut content = serde_json::to_string(&safe_data).unwrap_or_else(|_| "{}".to_string());
     if !result.input_requests.is_empty() {
         content = json!({
-            "message": crate::i18n::t("tools.composio.summary.inputRequired"),
+            "message": format!(
+                "COMPOSIO_INPUT_REQUIRED: {}",
+                crate::i18n::t("tools.composio.summary.inputRequired")
+            ),
             "inputRequests": result.input_requests,
             "requestState": result.request_state,
         })
@@ -556,7 +570,8 @@ fn approval_options() -> Vec<ApprovalOption> {
 }
 
 fn approval_detail(name: &str, args: &Value) -> ApprovalDetail {
-    let arguments = serde_json::to_string(args).unwrap_or_else(|_| "{}".to_string());
+    let arguments = serde_json::to_string(&redact_sensitive(args))
+        .unwrap_or_else(|_| "{}".to_string());
     let arguments = arguments.chars().take(1200).collect::<String>();
     ApprovalDetail::Other {
         text: crate::i18n::t_args(
@@ -581,6 +596,9 @@ async fn run(
         ));
     }
     if let Err(error) = manager.try_consume_call(&env.conversation_id) {
+        return ToolOutcome::error(format!("COMPOSIO_FAILED: {error}"));
+    }
+    if let Err(error) = manager.try_consume_turn_call(&env.conversation_id, &env.turn_id) {
         return ToolOutcome::error(format!("COMPOSIO_FAILED: {error}"));
     }
     let arguments = match normalize_args(name, args, capability) {
@@ -722,6 +740,7 @@ pub async fn run_chat(rt: &ToolRuntime, call_id: &str, name: &str, args: &Value)
     let env = CallEnv {
         conversation_id: rt.conversation_id.clone(),
         tool_call_id: call_id.to_string(),
+        turn_id: rt.message_id.clone(),
         cancel: rt.cancel.clone(),
         emit: rt.emit.clone(),
         timeout: timeout_for(name),
@@ -743,6 +762,7 @@ pub async fn run_code(ctx: &ToolCtx, name: &str, args: &Value) -> ToolOutcome {
     let env = CallEnv {
         conversation_id: ctx.conversation_id.clone(),
         tool_call_id: ctx.tool_call_id.clone(),
+        turn_id: ctx.turn_id.clone(),
         cancel: ctx.cancel.clone(),
         emit: ctx.emit.clone(),
         timeout: timeout_for(name),
@@ -773,6 +793,7 @@ mod tests {
     }
 
     fn setup() -> Fixture {
+        crate::keychain::set_disabled_for_tests(true);
         let guard = TEST_LOCK
             .get_or_init(|| parking_lot::Mutex::new(()))
             .lock();
@@ -1053,6 +1074,7 @@ mod tests {
         let env = CallEnv {
             conversation_id: "conv-cap".to_string(),
             tool_call_id: "call-cap".to_string(),
+            turn_id: "turn-cap".to_string(),
             cancel: CancellationToken::new(),
             emit: None,
             timeout: Duration::from_secs(5),

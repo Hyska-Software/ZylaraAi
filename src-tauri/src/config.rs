@@ -1308,7 +1308,37 @@ pub fn composio_user_id(app: &AppHandle) -> anyhow::Result<String> {
     composio_user_id_at(&data_dir(app)?)
 }
 
+pub fn composio_keychain_warning() -> Option<String> {
+    crate::keychain::availability()
+        .err()
+        .map(|reason| {
+            crate::i18n::t_args("composio.keychain.unavailable", &[("reason", &reason)])
+        })
+}
+
+pub fn composio_key_source(data_dir: &Path) -> &'static str {
+    if matches!(crate::keychain::get(), Ok(Some(key)) if !key.trim().is_empty()) {
+        return "keychain";
+    }
+    if load_secrets_reporting(&secrets_path_at(data_dir))
+        .composio
+        .as_deref()
+        .map(str::trim)
+        .filter(|key| !key.is_empty())
+        .is_some()
+    {
+        return "file";
+    }
+    "none"
+}
+
 pub fn composio_key_at(data_dir: &Path) -> Option<String> {
+    if let Ok(Some(key)) = crate::keychain::get() {
+        let key = key.trim().to_string();
+        if !key.is_empty() {
+            return Some(key);
+        }
+    }
     load_secrets_reporting(&secrets_path_at(data_dir))
         .composio
         .map(|key| key.trim().to_string())
@@ -1319,18 +1349,25 @@ pub fn set_composio_key_at(data_dir: &Path, key: Option<&str>) -> anyhow::Result
     let path = secrets_path_at(data_dir);
     let _guard = credentials_lock().lock();
     let mut secrets = read_secrets_for_write_at(&path)?;
-    match key.map(str::trim).filter(|key| !key.is_empty()) {
-        Some(key) => {
-            if key.chars().count() < 20 {
-                bail!("{}", crate::i18n::t("composio.errors.keyTooShort"));
-            }
-            if key.chars().any(char::is_whitespace) {
-                bail!("{}", crate::i18n::t("composio.errors.keyWhitespace"));
-            }
-            secrets.composio = Some(key.to_string());
+    let value = key.map(str::trim).filter(|key| !key.is_empty());
+    if let Some(key) = value {
+        if key.chars().count() < 20 {
+            bail!("{}", crate::i18n::t("composio.errors.keyTooShort"));
         }
-        None => secrets.composio = None,
+        if key.chars().any(char::is_whitespace) {
+            bail!("{}", crate::i18n::t("composio.errors.keyWhitespace"));
+        }
     }
+    let stored_in_keychain = match value {
+        Some(key) => crate::keychain::set(key).is_ok(),
+        None => crate::keychain::delete().is_ok(),
+    };
+    // Keychain wins when available; the file keeps the legacy value otherwise.
+    secrets.composio = if stored_in_keychain {
+        None
+    } else {
+        value.map(str::to_string)
+    };
     secrets.version = SECRETS_VERSION;
     save_secrets_at(&path, &secrets)
 }
@@ -3128,6 +3165,7 @@ mod tests {
 
     #[test]
     fn composio_key_round_trips_and_is_redacted_in_debug() {
+        crate::keychain::set_disabled_for_tests(true);
         let temp = TempDir::new();
         let key = "ckey_1234567890abcdefghij";
         set_composio_key_at(&temp.path, Some(key)).expect("save key");
@@ -3144,6 +3182,7 @@ mod tests {
 
     #[test]
     fn composio_key_validation_rejects_short_and_spaced_values() {
+        crate::keychain::set_disabled_for_tests(true);
         let temp = TempDir::new();
         assert!(set_composio_key_at(&temp.path, Some("too-short")).is_err());
         assert!(set_composio_key_at(&temp.path, Some("ckey with space 123456")).is_err());
@@ -3161,6 +3200,7 @@ mod tests {
 
     #[test]
     fn composio_corrupt_secrets_are_preserved() {
+        crate::keychain::set_disabled_for_tests(true);
         let _guard = error_slot_guard();
         let temp = TempDir::new();
         std::fs::write(temp.secrets(), "{not json").expect("write corrupt file");
@@ -3170,5 +3210,16 @@ mod tests {
             "{not json"
         );
         assert!(temp.path.join("secrets.bak").exists());
+    }
+
+    #[test]
+    fn composio_keychain_fallback_reports_source_and_warning() {
+        crate::keychain::set_disabled_for_tests(true);
+        let temp = TempDir::new();
+        let key = "ckey_1234567890abcdefghij";
+        set_composio_key_at(&temp.path, Some(key)).expect("save key");
+        assert_eq!(composio_key_at(&temp.path).as_deref(), Some(key));
+        assert_eq!(composio_key_source(&temp.path), "file");
+        assert!(composio_keychain_warning().is_some());
     }
 }
