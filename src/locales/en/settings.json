@@ -1375,6 +1375,48 @@
       "connectAria": "Connect {{name}}",
       "connect": "Connect",
       "showLess": "Show fewer"
+    },
+    "guide": {
+      "button": "Open setup guide",
+      "title": "Composio apps guide",
+      "description": "Set up your key, connect an app, and use it from Chat, Code or Agents.",
+      "tabs": {
+        "setup": "1. Set up the key",
+        "connect": "2. Connect an app",
+        "use": "3. Use apps",
+        "manage": "4. Manage and fix"
+      },
+      "setup": {
+        "title": "Set up your Composio key",
+        "step1": "Create a Composio project and copy its API key from the dashboard.",
+        "step2": "Paste the key into the Project API key field above and choose Save key.",
+        "step3": "The key is stored in the OS keychain when available, otherwise in a local secrets file. It is never embedded in the app.",
+        "step4": "The badge above changes to Configured. Removing the key resets the cached app sessions.",
+        "openDashboard": "Open API key settings"
+      },
+      "connect": {
+        "title": "Connect an app",
+        "step1": "Search the Available toolkits list above or open the Apps catalog from the sidebar.",
+        "step2": "Choose Connect. The authorization link opens in your browser; approve it there.",
+        "step3": "The app shows Connected when the account is active. You can also ask the agent to connect an app in Chat, Code or Agents."
+      },
+      "use": {
+        "title": "Use connected apps with the agent",
+        "step1": "Ask naturally, for example: summarize my unread emails, or list open GitHub issues.",
+        "step2": "The agent discovers tools with composio__search, checks connected apps with composio__connections and executes with composio__multi_execute.",
+        "step3": "Actions that change external data ask for approval: accept once, refuse, or choose always for this session, agent, workspace or globally.",
+        "step4": "Autonomous conversations skip per-call prompts. Deny rules and unattended turns without an approval channel still block mutations.",
+        "step5": "For agent personas, enable Apps in the agent editor and restrict the toolkits the persona may use."
+      },
+      "manage": {
+        "title": "Manage connections and troubleshoot",
+        "step1": "Use Reconnect when a connection is expired or failed; use Remove to delete the Composio connected account.",
+        "step2": "Removing a connected account does not revoke the grant at the provider. Revoke it in the provider settings when needed.",
+        "step3": "Tool arguments and results pass through the Composio cloud and usage is billed to your project. Local limits: 50 calls per 5 minutes and 20 calls per turn.",
+        "step4": "For COMPOSIO_AUTH_REQUIRED check the key; for COMPOSIO_CONNECTION_EXPIRED reconnect; for COMPOSIO_RATE_LIMITED wait and retry; for COMPOSIO_INPUT_REQUIRED answer the request and resend it.",
+        "openDocs": "Open the Composio quickstart",
+        "openConnectDocs": "Open the Composio Connect documentation"
+      }
     }
   }
 }

@@ -1376,6 +1376,48 @@
       "connectAria": "Conectar {{name}}",
       "connect": "Conectar",
       "showLess": "Mostrar menos"
+    },
+    "guide": {
+      "button": "Abrir guia de configuração",
+      "title": "Guia de apps do Composio",
+      "description": "Configure sua chave, conecte um app e use-o no Chat, Code ou Agentes.",
+      "tabs": {
+        "setup": "1. Configurar a chave",
+        "connect": "2. Conectar um app",
+        "use": "3. Usar apps",
+        "manage": "4. Gerenciar e corrigir"
+      },
+      "setup": {
+        "title": "Configure sua chave do Composio",
+        "step1": "Crie um projeto no Composio e copie a chave de API no painel do projeto.",
+        "step2": "Cole a chave no campo Chave de API do projeto acima e escolha Salvar chave.",
+        "step3": "A chave fica na keychain do SO quando disponível; caso contrário, em um arquivo local de segredos. Ela nunca é embutida no app.",
+        "step4": "O selo acima muda para Configurado. Remover a chave reinicia as sessões de apps em cache.",
+        "openDashboard": "Abrir configurações de chave de API"
+      },
+      "connect": {
+        "title": "Conecte um app",
+        "step1": "Busque na lista Toolkits disponíveis acima ou abra o catálogo de Apps na barra lateral.",
+        "step2": "Escolha Conectar. O link de autorização abre no navegador; aprove-o lá.",
+        "step3": "O app aparece como Conectado quando a conta está ativa. Você também pode pedir ao agente para conectar um app no Chat, Code ou Agentes."
+      },
+      "use": {
+        "title": "Use apps conectados com o agente",
+        "step1": "Peça de forma natural, por exemplo: resuma meus e-mails não lidos, ou liste issues abertos no GitHub.",
+        "step2": "O agente descobre ferramentas com composio__search, verifica apps conectados com composio__connections e executa com composio__multi_execute.",
+        "step3": "Ações que alteram dados externos pedem aprovação: aceitar uma vez, recusar ou escolher sempre para esta sessão, agente, workspace ou globalmente.",
+        "step4": "Conversas Autônomas pulam a confirmação por chamada. Regras de negação e turnos não supervisionados sem canal de aprovação continuam bloqueando mutações.",
+        "step5": "Em personas de agente, ative Apps no editor de agente e restrinja os toolkits que a persona pode usar."
+      },
+      "manage": {
+        "title": "Gerencie conexões e corrija problemas",
+        "step1": "Use Reconectar quando uma conexão expirar ou falhar; use Remover para excluir a conta conectada no Composio.",
+        "step2": "Remover uma conta conectada não revoga a autorização no provedor. Revogue-a nas configurações do provedor quando necessário.",
+        "step3": "Argumentos e resultados das ferramentas passam pela nuvem do Composio e o consumo é cobrado no seu projeto. Limites locais: 50 chamadas por 5 minutos e 20 chamadas por turno.",
+        "step4": "Em COMPOSIO_AUTH_REQUIRED verifique a chave; em COMPOSIO_CONNECTION_EXPIRED reconecte; em COMPOSIO_RATE_LIMITED aguarde e tente de novo; em COMPOSIO_INPUT_REQUIRED responda e reenvie a solicitação.",
+        "openDocs": "Abrir o guia rápido do Composio",
+        "openConnectDocs": "Abrir a documentação do Composio Connect"
+      }
     }
   }
 }

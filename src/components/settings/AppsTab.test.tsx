@@ -123,4 +123,21 @@ describe('AppsTab', () => {
     expect(await screen.findByText('Arquivo local de segredos')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toContain('Aviso de teste');
   });
+
+  it('opens the setup guide even when no key is configured', async () => {
+    mocks.composioStatus.mockResolvedValue(notConfigured);
+    useAppStore.setState({
+      composioStatus: notConfigured,
+      composioConnections: [],
+      composioToolkits: [],
+    });
+    render(<AppsTab />);
+
+    const guideButton = screen.getByRole('button', { name: 'Abrir guia de configuração' });
+    expect(guideButton.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.click(guideButton);
+
+    expect(await screen.findByText('Guia de apps do Composio')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: '1. Configurar a chave' })).toBeTruthy();
+  });
 });

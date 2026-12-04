@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { AlertTriangle, ExternalLink, KeyRound, PlugZap, RotateCw, Trash2 } from 'lucide-react';
+import { AlertTriangle, BookOpen, ExternalLink, KeyRound, PlugZap, RotateCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { openExternal } from '@/lib/genui/open-external';
 import { useAppStore } from '@/lib/store';
 import { Badge, Button, IconButton, Input, Label, Spinner } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { SettingsBlock, SettingsSection } from './shared';
+import { AppsGuideDialog } from './AppsGuideDialog';
 
 /** Toolkit slugs are lowercase; keep the filter simple and deterministic. */
 function filterToolkits(slugs: string[], query: string): string[] {
@@ -48,6 +49,7 @@ export function AppsTab() {
   const [pendingToolkit, setPendingToolkit] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [guideOpen, setGuideOpen] = useState(false);
 
   useEffect(() => {
     void refreshComposio();
@@ -106,6 +108,19 @@ export function AppsTab() {
         description={t('apps.key.description')}
       >
         <SettingsBlock>
+          <div className="mb-2 flex justify-end">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-haspopup="dialog"
+              aria-expanded={guideOpen}
+              onClick={() => setGuideOpen(true)}
+            >
+              <BookOpen aria-hidden="true" className="size-4" />
+              {t('apps.guide.button')}
+            </Button>
+          </div>
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-[260px] flex-1">
               <Label htmlFor="composio-project-key">{t('apps.key.label')}</Label>
@@ -294,6 +309,7 @@ export function AppsTab() {
           ) : null}
         </SettingsBlock>
       </SettingsSection>
+      <AppsGuideDialog open={guideOpen} onOpenChange={setGuideOpen} />
     </div>
   );
 }
