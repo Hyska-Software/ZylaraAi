@@ -107,6 +107,14 @@ pub fn multi_execute_schema() -> Value {
             },
             "request_state": {
                 "description": "Opaque state from a prior inputRequests result; pass it back unchanged."
+            },
+            "session_id": {
+                "type": "string",
+                "description": "Workflow session id returned by the search that found these tools."
+            },
+            "sync_response_to_workbench": {
+                "type": "boolean",
+                "description": "Save a large response to the workbench and return an inline preview."
             }
         }),
         &["tools"],
@@ -123,7 +131,11 @@ pub fn connections_schema() -> Value {
                 "items": { "type": "string", "pattern": "^[a-z0-9_-]+$" },
                 "description": "Omit to list every connected app for the current user."
             },
-            "reinitiate_all": { "type": "boolean", "description": "Force a fresh connection." }
+            "reinitiate_all": { "type": "boolean", "description": "Force a fresh connection." },
+            "session_id": {
+                "type": "string",
+                "description": "Workflow session id returned by a previous search."
+            }
         }),
         &[],
     )
@@ -172,14 +184,14 @@ const fn make_spec(
 }
 
 const SEARCH_DESC: &str = "Find Composio app tools for a task.";
-const SEARCH_GUIDANCE: &str = "Call `composio__search` first for any external-app task. Keep each query atomic and name the app; reuse the returned session id in later Composio calls.";
+const SEARCH_GUIDANCE: &str = "Call `composio__search` first for any external-app task. Keep each query atomic and name the app. Omitting `session_id` starts a new workflow; pass the workflow id returned in `data.session.id` to later Composio calls.";
 const SCHEMAS_DESC: &str = "Fetch input schemas for discovered Composio tools.";
-const SCHEMAS_GUIDANCE: &str = "Call `composio__schemas` only with slugs returned by `composio__search`; never invent a slug.";
+const SCHEMAS_GUIDANCE: &str = "Call `composio__schemas` only with slugs returned by `composio__search`; pass its `session_id` and never invent a slug.";
 const MULTI_DESC: &str = "Execute discovered tools in one Composio app workflow.";
-const MULTI_GUIDANCE: &str = "Call `composio__multi_execute` only after `composio__search`/`composio__schemas`, with an active connection and schema-compliant arguments. It changes external systems and requires approval. If the result contains `inputRequests`, repeat the same call with `inputResponses` and the unchanged `requestState`.";
+const MULTI_GUIDANCE: &str = "Call `composio__multi_execute` only after `composio__search`/`composio__schemas`, with the search `session_id`, an active connection and schema-compliant arguments. It changes external systems and requires approval. If the result contains `inputRequests`, repeat the same call with `inputResponses` and the unchanged `requestState`.";
 const CONNECTIONS_DESC: &str =
     "List connected Composio apps, or check/start a connection to one toolkit.";
-const CONNECTIONS_GUIDANCE: &str = "Call `composio__connections` without arguments first to see which apps are connected. Pass `toolkits` to check or start a connection; show the returned link to the user and wait before executing that toolkit's tools.";
+const CONNECTIONS_GUIDANCE: &str = "Call `composio__connections` without arguments first to see which apps are connected. Pass `toolkits` (and a previous search `session_id` when available) to check or start a connection; show the returned link to the user and wait before executing that toolkit's tools.";
 const WAIT_DESC: &str = "Wait for the user to finish a Composio connection.";
 const WAIT_GUIDANCE: &str = "Call `composio__wait` after sharing a connect link instead of polling. It is bounded by timeout_seconds and respects turn cancellation.";
 
@@ -320,6 +332,21 @@ fn toolkit_allows_slug(slug: &str, capability: Option<&crate::agents::ComposioCa
         })
 }
 
+/// Workflow id echoed from `COMPOSIO_SEARCH_TOOLS` into later meta-tools.
+/// Composio accepts it as a plain string on schemas/execute/connections and as
+/// `session.id` on a new search; an absent id starts a fresh workflow.
+fn optional_session_id(
+    arguments: &serde_json::Map<String, Value>,
+) -> Result<Option<String>, ToolOutcome> {
+    match arguments.get("session_id") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(id)) if !id.is_empty() && id.chars().count() <= 128 => {
+            Ok(Some(id.clone()))
+        }
+        _ => Err(invalid("session_id must be a non-empty string")),
+    }
+}
+
 fn normalize_args(
     name: &str,
     args: &Value,
@@ -343,7 +370,11 @@ fn normalize_args(
                     return Err(invalid("each query needs a use_case of at least 3 chars"));
                 }
             }
-            let mut out = json!({ "queries": queries });
+            let session = match optional_session_id(arguments)? {
+                Some(id) => json!({ "id": id }),
+                None => json!({ "generate_id": true }),
+            };
+            let mut out = json!({ "queries": queries, "session": session });
             if let Some(model) = arguments.get("model") {
                 out["model"] = model.clone();
             }
@@ -365,7 +396,11 @@ fn normalize_args(
                     return Err(invalid(format!("toolkit of {slug} is not allowed")));
                 }
             }
-            Ok(json!({ "tool_slugs": slugs }))
+            let mut out = json!({ "tool_slugs": slugs });
+            if let Some(id) = optional_session_id(arguments)? {
+                out["session_id"] = json!(id);
+            }
+            Ok(out)
         }
         MULTI_EXECUTE => {
             let tools = arguments
@@ -398,6 +433,12 @@ fn normalize_args(
                     out[key] = value.clone();
                 }
             }
+            if let Some(id) = optional_session_id(arguments)? {
+                out["session_id"] = json!(id);
+            }
+            if let Some(sync) = arguments.get("sync_response_to_workbench").and_then(Value::as_bool) {
+                out["sync_response_to_workbench"] = json!(sync);
+            }
             Ok(out)
         }
         CONNECTIONS | WAIT => {
@@ -428,6 +469,9 @@ fn normalize_args(
                 let mut out = json!({ "toolkits": toolkits });
                 if let Some(reinitiate) = arguments.get("reinitiate_all") {
                     out["reinitiate_all"] = reinitiate.clone();
+                }
+                if let Some(id) = optional_session_id(arguments)? {
+                    out["session_id"] = json!(id);
                 }
                 Ok(out)
             } else {
@@ -583,13 +627,53 @@ fn filter_search_data(data: &Value, capability: Option<&crate::agents::ComposioC
     out
 }
 
+/// Composio meta-tools frequently fail with a null envelope `error` and put
+/// the useful text inside `data`: search reports "X out of Y searches failed",
+/// schemas reports `not_found_message`, and per-tool failures live under
+/// `results`. Pick the first non-empty text so failures are diagnosable.
+fn failure_detail(result: &crate::domain::ComposioExecuteResult) -> String {
+    fn clean(value: &str) -> Option<String> {
+        let text = value.trim();
+        if text.is_empty() {
+            None
+        } else {
+            Some(text.chars().take(500).collect())
+        }
+    }
+
+    if let Some(detail) = result.error.as_deref().and_then(clean) {
+        return detail;
+    }
+    let data = &result.data;
+    for key in ["error", "notFoundMessage", "not_found_message", "message"] {
+        if let Some(detail) = data.get(key).and_then(Value::as_str).and_then(clean) {
+            return detail;
+        }
+    }
+    let errors: Vec<&Value> = match data.get("results") {
+        Some(Value::Array(items)) => items.iter().collect(),
+        Some(Value::Object(entries)) => entries.values().collect(),
+        _ => Vec::new(),
+    };
+    for item in errors {
+        if let Some(detail) = item.get("error").and_then(Value::as_str).and_then(clean) {
+            return detail;
+        }
+    }
+    if result.result_type.trim().is_empty() {
+        "unknown result type".to_string()
+    } else {
+        result.result_type.clone()
+    }
+}
+
 fn outcome_from_result(
     name: &str,
     result: crate::domain::ComposioExecuteResult,
     capability: Option<&crate::agents::ComposioCapabilities>,
 ) -> ToolOutcome {
     if result.result_type != "completed" {
-        let detail = result.error.unwrap_or_default();
+        let detail = failure_detail(&result);
         let suffix = result
             .log_id
             .filter(|value| !value.is_empty())
@@ -1129,6 +1213,75 @@ mod tests {
         assert_eq!(calls[0].path, "/tool_router/session");
         assert_eq!(calls[1].path, "/tool_router/session/sess-1/execute_meta");
         assert_eq!(calls[1].body.as_ref().unwrap()["slug"], META_SEARCH);
+        assert_eq!(
+            calls[1].body.as_ref().unwrap()["arguments"]["session"],
+            json!({ "generate_id": true })
+        );
+    }
+
+    #[tokio::test]
+    async fn search_forwards_explicit_session_id() {
+        let fixture = setup();
+        fixture.fake.push(session_response());
+        fixture.fake.push(json!({
+            "resultType": "completed",
+            "data": { "results": [], "session": { "id": "wf-1" } },
+            "error": null
+        }));
+        let rt = runtime(fixture.db.clone());
+        let outcome = run_chat(
+            &rt,
+            "call-1",
+            SEARCH,
+            &json!({
+                "queries": [{ "use_case": "list open github issues" }],
+                "session_id": "wf-1"
+            }),
+        )
+        .await;
+        assert!(!outcome.is_error, "{:?}", outcome.content);
+        let calls = fixture.fake.calls();
+        assert_eq!(
+            calls[1].body.as_ref().unwrap()["arguments"]["session"],
+            json!({ "id": "wf-1" })
+        );
+    }
+
+    #[tokio::test]
+    async fn schemas_forwards_workflow_session_id() {
+        let fixture = setup();
+        let rt = runtime(fixture.db.clone());
+        let bad = run_chat(
+            &rt,
+            "call-1",
+            SCHEMAS,
+            &json!({ "tool_slugs": ["GMAIL_FETCH_EMAILS"], "session_id": 7 }),
+        )
+        .await;
+        assert!(bad.is_error);
+        assert!(bad.content.contains("COMPOSIO_INVALID_ARGS"));
+        assert!(fixture.fake.calls().is_empty());
+
+        fixture.fake.push(session_response());
+        fixture.fake.push(json!({
+            "resultType": "completed",
+            "data": { "tool_schemas": { "GMAIL_FETCH_EMAILS": { "type": "object" } } },
+            "error": null
+        }));
+        let ok = run_chat(
+            &rt,
+            "call-2",
+            SCHEMAS,
+            &json!({ "tool_slugs": ["GMAIL_FETCH_EMAILS"], "session_id": "wf-1" }),
+        )
+        .await;
+        assert!(!ok.is_error, "{:?}", ok.content);
+        let calls = fixture.fake.calls();
+        assert_eq!(calls[1].body.as_ref().unwrap()["slug"], META_SCHEMAS);
+        assert_eq!(
+            calls[1].body.as_ref().unwrap()["arguments"]["session_id"],
+            json!("wf-1")
+        );
     }
 
     #[tokio::test]
@@ -1239,6 +1392,22 @@ mod tests {
         assert_eq!(normalized["request_state"], args["request_state"]);
     }
 
+    #[test]
+    fn normalize_args_forwards_workflow_fields() {
+        let multi_args = json!({
+            "tools": [{ "tool_slug": "GMAIL_FETCH_EMAILS", "arguments": {} }],
+            "session_id": "wf-1",
+            "sync_response_to_workbench": true
+        });
+        let multi = normalize_args(MULTI_EXECUTE, &multi_args, None).expect("multi args");
+        assert_eq!(multi["session_id"], json!("wf-1"));
+        assert_eq!(multi["sync_response_to_workbench"], json!(true));
+
+        let connection_args = json!({ "toolkits": ["gmail"], "session_id": "wf-1" });
+        let connections = normalize_args(CONNECTIONS, &connection_args, None).expect("connection args");
+        assert_eq!(connections["session_id"], json!("wf-1"));
+    }
+
     #[tokio::test]
     async fn failed_result_type_is_an_error_even_without_error_text() {
         let fixture = setup();
@@ -1259,6 +1428,31 @@ mod tests {
         .await;
         assert!(outcome.is_error);
         assert!(outcome.content.contains("log-1"));
+    }
+
+    #[tokio::test]
+    async fn failed_meta_tool_surfaces_data_error_detail() {
+        let fixture = setup();
+        fixture.fake.push(session_response());
+        fixture.fake.push(json!({
+            "resultType": "failed",
+            "data": { "error": "1 out of 2 searches failed" },
+            "error": null
+        }));
+        let rt = runtime(fixture.db.clone());
+        let outcome = run_chat(
+            &rt,
+            "call-1",
+            SEARCH,
+            &json!({ "queries": [{ "use_case": "list open github issues" }] }),
+        )
+        .await;
+        assert!(outcome.is_error);
+        assert!(
+            outcome.content.contains("1 out of 2 searches failed"),
+            "{:?}",
+            outcome.content
+        );
     }
 
     #[test]
