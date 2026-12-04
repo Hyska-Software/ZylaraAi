@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import interactiveExample from '@data/genui-example-interactive.json';
 import { GENUI_ICONS, GENUI_TYPES, parseGenUI, type GenUISpec } from '@/lib/genui';
 import { openExternal } from '@/lib/genui/open-external';
+import { useUiStore } from '@/lib/store';
 import { GenUIBlock } from '../GenUIBlock';
 import { GenUIRenderer } from '../GenUIRenderer';
 import { GENUI_ICON_MAP, genUIIcon } from '../icons';
@@ -37,7 +38,10 @@ beforeEach(() => {
   vi.mocked(openExternal).mockClear();
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  useUiStore.setState({ layoutMode: 'chat' });
+});
 
 /** Monta um bloco ```ui a partir de componentes já em JSON. */
 function renderBlock(components: unknown[]) {
@@ -1602,6 +1606,41 @@ const TYPE_FIXTURES: Record<string, TypeFixture> = {
       expect(screen.getAllByText('Nota da linha').length).toBeGreaterThan(0);
     },
   },
+  taskCard: {
+    component: { type: 'taskCard', props: { title: 'Tarefa de teste', status: 'review' } },
+    assert: () => expect(screen.getByText('Tarefa de teste')).toBeTruthy(),
+  },
+  taskBoard: {
+    component: { type: 'taskBoard', props: { items: [{ title: 'Tarefa no quadro', status: 'queued' }] } },
+    assert: () => expect(screen.getByText('Tarefa no quadro')).toBeTruthy(),
+  },
+  handoffCard: {
+    component: { type: 'handoffCard', props: { from: 'Origem', to: 'Destino', status: 'pending' } },
+    assert: () => {
+      expect(screen.getByText('Origem')).toBeTruthy();
+      expect(screen.getByText('Destino')).toBeTruthy();
+    },
+  },
+  agentMessage: {
+    component: { type: 'agentMessage', props: { from: 'Emissor', content: 'Mensagem do canal' } },
+    assert: () => expect(screen.getByText('Mensagem do canal')).toBeTruthy(),
+  },
+  routineCard: {
+    component: { type: 'routineCard', props: { title: 'Rotina de teste', schedule: 'daily' } },
+    assert: () => expect(screen.getByText('Rotina de teste')).toBeTruthy(),
+  },
+  routineRuns: {
+    component: { type: 'routineRuns', props: { runs: [{ at: '09:00', status: 'ok' }, { at: '10:00', status: 'error' }] } },
+    assert: () => expect(screen.getByText('09:00')).toBeTruthy(),
+  },
+  appCall: {
+    component: { type: 'appCall', props: { app: 'Planilhas', status: 'done' } },
+    assert: () => expect(screen.getByText('Planilhas')).toBeTruthy(),
+  },
+  teamPulse: {
+    component: { type: 'teamPulse', props: { agents: [{ name: 'Agente A' }, { name: 'Agente B' }] } },
+    assert: () => expect(screen.getByText('Agente A')).toBeTruthy(),
+  },
 };
 
 describe('novos cartões de mídia e trabalho', () => {
@@ -1702,8 +1741,11 @@ describe('dispatch de tipos do contrato', () => {
       expect(fixture, `sem fixture de render para "${type}"`).toBeTruthy();
       if (!fixture) return;
 
+      // Universal components work in every surface; agent-only ones need the
+      // Agents surface both in the parser and in the mounted layout.
+      useUiStore.setState({ layoutMode: 'agent' });
       const source = JSON.stringify({ version: 2, components: [fixture.component] });
-      const parsed = parseGenUI(source);
+      const parsed = parseGenUI(source, { surface: 'agent' });
       expect(parsed.spec, parsed.error ?? '').not.toBeNull();
 
       render(<GenUIBlock source={source} />);

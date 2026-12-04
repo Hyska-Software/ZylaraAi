@@ -1,0 +1,43 @@
+{
+  "components": [
+    {
+      "type": "card",
+      "props": { "title": "Fila do time", "subtitle": "Tarefas e rotinas dos agentes" },
+      "children": [
+        {
+          "type": "taskBoard",
+          "props": {
+            "title": "Quadro de tarefas",
+            "items": [
+              { "title": "Revisar relatório", "status": "review", "owner": "Revisor", "note": "Aguardando revisão final" },
+              { "title": "Resumo diário", "status": "running", "owner": "Líder" }
+            ]
+          }
+        },
+        {
+          "type": "routineCard",
+          "props": {
+            "title": "Resumo diário",
+            "agent": "Líder",
+            "schedule": "daily",
+            "when": "09:00",
+            "lastStatus": "ok",
+            "nextRun": "Amanhã, 09:00"
+          }
+        },
+        {
+          "type": "actions",
+          "props": {
+            "items": [
+              {
+                "label": "Abrir quadro de tarefas",
+                "prompt": "Mostre o quadro de tarefas do time com status e responsáveis.",
+                "tone": "primary"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

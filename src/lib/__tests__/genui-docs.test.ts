@@ -15,12 +15,19 @@ import {
 
 const doc = readFileSync('docs/GENUI.md', 'utf8');
 
-function uiBlocks(markdown: string): string[] {
-  const blocks: string[] = [];
+interface DocUiBlock {
+  code: string;
+  surface?: 'chat' | 'code' | 'agent';
+}
+
+function uiBlocks(markdown: string): DocUiBlock[] {
+  const blocks: DocUiBlock[] = [];
   const pattern = /```ui\r?\n([\s\S]*?)```/g;
   let match: RegExpExecArray | null = pattern.exec(markdown);
   while (match) {
-    blocks.push(match[1]);
+    const before = markdown.slice(Math.max(0, match.index - 200), match.index);
+    const marker = /<!--\s*surface:\s*(chat|code|agent)\s*-->\s*$/.exec(before);
+    blocks.push({ code: match[1], surface: marker?.[1] as DocUiBlock['surface'] });
     match = pattern.exec(markdown);
   }
   return blocks;
@@ -33,9 +40,9 @@ describe('docs/GENUI.md', () => {
     expect(blocks.length).toBeGreaterThanOrEqual(3);
   });
 
-  for (const [index, block] of blocks.entries()) {
+  for (const [index, { code, surface }] of blocks.entries()) {
     it(`exemplo ${index + 1} é válido e sem avisos`, () => {
-      const result = parseGenUI(block);
+      const result = parseGenUI(code, { surface });
       expect(result.diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
       expect(result.warnings.map((warning) => warning.code)).toEqual([]);
       expect(result.spec).not.toBeNull();
@@ -81,13 +88,14 @@ describe('docs/GENUI.md', () => {
 });
 
 describe('exemplos canônicos do system prompt', () => {
-  for (const file of [
-    'data/genui-example.json',
-    'data/genui-example-minimal.json',
-    'data/genui-example-interactive.json',
-  ]) {
+  for (const [file, surface] of [
+    ['data/genui-example.json', 'chat'],
+    ['data/genui-example-minimal.json', 'chat'],
+    ['data/genui-example-interactive.json', 'chat'],
+    ['data/genui-example-agents.json', 'agent'],
+  ] as const) {
     it(`${file} é válido e sem avisos`, () => {
-      const result = parseGenUI(readFileSync(file, 'utf8'));
+      const result = parseGenUI(readFileSync(file, 'utf8'), { surface });
       expect(result.error).toBeNull();
       expect(result.warnings).toEqual([]);
     });

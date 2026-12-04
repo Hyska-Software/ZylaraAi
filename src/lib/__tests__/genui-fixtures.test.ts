@@ -13,6 +13,7 @@ import { GENUI_CONTRACT, GENUI_TYPES, parseGenUI, runGenUIAction } from '@/lib/g
 interface FixtureCase {
   name: string;
   source: string;
+  surface?: 'chat' | 'code' | 'agent';
   errors?: string[];
   warnings?: string[];
   normalized?: { components: unknown[] };
@@ -49,6 +50,7 @@ describe('corpus de paridade GenUI v2', () => {
       'ui.invalid-component',
       'ui.missing-type',
       'ui.unknown-type',
+      'ui.surface-unavailable',
       'ui.invalid-props',
       'ui.invalid-children',
       'ui.children-not-allowed',
@@ -105,7 +107,7 @@ describe('corpus de paridade GenUI v2', () => {
 
   for (const fixture of fixtures.cases) {
     it(fixture.name, () => {
-      const result = parseGenUI(fixture.source);
+      const result = parseGenUI(fixture.source, { surface: fixture.surface });
       expect(codes(result, 'error')).toEqual([...(fixture.errors ?? [])].sort());
       expect(codes(result, 'warning')).toEqual([...(fixture.warnings ?? [])].sort());
 

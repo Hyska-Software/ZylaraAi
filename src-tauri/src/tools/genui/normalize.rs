@@ -24,18 +24,20 @@ use serde_json::{Map, Value};
 
 use super::codes;
 use super::contract::{ArraySpec, ComponentSpec, Contract, ItemSpec, PropSpec};
-use super::DiagnosticSink;
+use super::{DiagnosticSink, GenUiSurface};
 
 /// Normaliza a lista de componentes da raiz. Devolve a lista canônica e o total
 /// de nós visitados.
 pub(crate) fn normalize_components(
     contract: &Contract,
     components: &[Value],
+    surface: GenUiSurface,
     extra: &BTreeMap<String, ComponentSpec>,
     sink: &mut DiagnosticSink,
 ) -> (Vec<Value>, usize) {
     let mut normalizer = Normalizer {
         contract,
+        surface,
         extra,
         sink,
         nodes: 0,
@@ -51,6 +53,7 @@ pub(crate) fn normalize_components(
 
 struct Normalizer<'a> {
     contract: &'a Contract,
+    surface: GenUiSurface,
     extra: &'a BTreeMap<String, ComponentSpec>,
     sink: &'a mut DiagnosticSink,
     nodes: usize,
@@ -130,6 +133,15 @@ impl Normalizer<'_> {
                 return None;
             }
         };
+
+        if !spec.available_in(self.surface) {
+            self.error(
+                codes::SURFACE_UNAVAILABLE,
+                format!("{path}.type"),
+                format!("Componente \"{type_value}\" disponível apenas no layout Agentes."),
+            );
+            return None;
+        }
 
         let prepared = self.apply_legacy(&spec, object, path);
 

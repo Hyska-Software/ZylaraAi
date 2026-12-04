@@ -63,6 +63,7 @@ pub fn from_manifest(plugin_id: &str, manifest: &PluginManifest) -> Vec<PluginGe
                 summary: component.summary.clone(),
                 doc,
                 accepts_children: false,
+                surfaces: None,
                 props,
             },
             title: component.title.clone(),

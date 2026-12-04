@@ -17,6 +17,7 @@
   "renderer": {
     "depthExceeded": "Se superó el nivel de anidamiento en esta UI.",
     "unsupportedComponent": "El componente \"{{type}}\" no es compatible.",
+    "surfaceUnavailable": "El componente \"{{type}}\" solo funciona en el diseño de Agentes.",
     "emptyTabs": "Pestañas sin paneles.",
     "defaultTab": "Pestaña {{index}}"
   },
@@ -288,5 +289,86 @@
     "copy": "Copiar código",
     "copied": "Código copiado",
     "copyError": "No se pudo copiar el código."
+  },
+  "agentSurfaces": {
+    "taskStatus": {
+      "queued": "En cola",
+      "accepted": "Aceptada",
+      "running": "En ejecución",
+      "waiting_input": "Esperando entrada",
+      "waiting_approval": "Esperando aprobación",
+      "review": "En revisión",
+      "handoff_pending": "Traspaso pendiente",
+      "done": "Completada",
+      "cancelled": "Cancelada",
+      "failed": "Falló",
+      "declined": "Rechazada"
+    },
+    "handoffStatus": {
+      "pending": "Pendiente",
+      "accepted": "Aceptada",
+      "done": "Completada",
+      "declined": "Rechazada"
+    },
+    "routineStatus": {
+      "never": "Nunca ejecutada",
+      "queued": "En cola",
+      "ok": "OK",
+      "error": "Error",
+      "running": "En ejecución"
+    },
+    "runStatus": {
+      "ok": "OK",
+      "error": "Error",
+      "queued": "En cola",
+      "blocked": "Bloqueada",
+      "running": "En ejecución",
+      "retry": "Reintentando"
+    },
+    "appStatus": {
+      "pending": "Pendiente",
+      "running": "En ejecución",
+      "done": "Completada",
+      "error": "Error",
+      "needs_connection": "Conectar app",
+      "needs_approval": "Aprobación necesaria"
+    },
+    "teamStatus": {
+      "idle": "Inactivo",
+      "running": "En ejecución",
+      "waiting": "Esperando",
+      "error": "Error",
+      "offline": "Sin conexión"
+    },
+    "schedule": {
+      "interval": "Intervalo",
+      "daily": "Diaria",
+      "event": "Por evento"
+    },
+    "trigger": {
+      "schedule": "Programado",
+      "event": "Evento",
+      "manual": "Manual"
+    },
+    "role": {
+      "agent": "Agente",
+      "user": "Usuario",
+      "system": "Sistema"
+    },
+    "labels": {
+      "board": "Panel de tareas",
+      "acceptance": "Criterios",
+      "priority": "Prioridad",
+      "nextSteps": "Próximos pasos",
+      "mentions": "Menciones",
+      "enabled": "Activa",
+      "disabled": "Pausada",
+      "lastRun": "Última ejecución",
+      "nextRun": "Próxima ejecución",
+      "runs": "Ejecuciones recientes",
+      "open": "Abrir",
+      "team": "Equipo",
+      "queue": "Cola"
+    }
   }
 }

@@ -6,7 +6,7 @@
  * roda o lint de design. Também vivem aqui os helpers de gráfico (` ```chart `)
  * e os acessores de props reexportados de `props.ts`.
  */
-import { GENUI_CONTRACT, GENUI_LIMITS, GENUI_TYPES } from './contract';
+import { GENUI_CONTRACT, GENUI_LIMITS, GENUI_TYPES, type GenUISurface } from './contract';
 import { lintGenUI } from './lint';
 import { normalizeGenUI } from './normalize';
 import type { GenUIDiagnostic, GenUIParseResult, GenUIValue } from './types';
@@ -146,6 +146,11 @@ export function chartFromProps(
 /* Pipeline público                                                    */
 /* ------------------------------------------------------------------ */
 
+export interface GenUIParseOptions {
+  /** Layout que irá renderizar o bloco; componentes exclusivos de Agentes só são aceitos em `agent`. */
+  surface?: GenUISurface;
+}
+
 /**
  * Parseia, normaliza, valida e lint a UI generativa de um bloco ` ```ui `.
  * Nunca lança. `spec` é `null` quando existe qualquer erro (o bloco degrada
@@ -155,9 +160,9 @@ export function chartFromProps(
  * exceção inesperada não pode derrubar o chat inteiro (só há ErrorBoundary na
  * raiz do app). Erros de contrato são diagnósticos, não exceções.
  */
-export function parseGenUI(source: string): GenUIParseResult {
+export function parseGenUI(source: string, options: GenUIParseOptions = {}): GenUIParseResult {
   try {
-    const { spec, diagnostics } = normalizeGenUI(source);
+    const { spec, diagnostics } = normalizeGenUI(source, options);
     const warnings = diagnostics.filter((diagnostic) => diagnostic.severity === 'warning');
     const errors = diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
     if (!spec || errors.length > 0) {

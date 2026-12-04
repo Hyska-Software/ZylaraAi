@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "description": "Corpus de paridade do contrato GenUI v2 (data/genui-contract.json). Cada caso é executado pelo núcleo TypeScript (src/lib/genui) e pelo backend Rust (src-tauri/src/tools/genui) com o MESMO resultado: `errors`/`warnings` são códigos de diagnóstico esperados (comparar como multiconjunto ordenado), `normalized` é a árvore canônica esperada (deep equal com spec.components; só existe quando errors vazio).",
+  "description": "Corpus de paridade do contrato GenUI v2 (data/genui-contract.json). Cada caso é executado pelo núcleo TypeScript (src/lib/genui) e pelo backend Rust (src-tauri/src/tools/genui) com o MESMO resultado: `errors`/`warnings` são códigos de diagnóstico esperados (comparar como multiconjunto ordenado), `normalized` é a árvore canônica esperada (deep equal com spec.components; só existe quando errors vazio). Cada caso pode declarar `surface` (`chat` por omissão) para validar componentes exclusivos do layout Agentes.",
   "cases": [
     {
       "name": "card com stack e badge",
@@ -5016,6 +5016,181 @@
           }
         ]
       }
+    },
+    {
+      "name": "taskCard no layout Agentes",
+      "source": "{\"components\":[{\"type\":\"taskCard\",\"props\":{\"title\":\"Revisar relatório\",\"status\":\"review\",\"owner\":\"Revisor\"}}]}",
+      "surface": "agent",
+      "normalized": {
+        "components": [
+          {
+            "type": "taskCard",
+            "props": {
+              "title": "Revisar relatório",
+              "status": "review",
+              "owner": "Revisor"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "taskBoard no layout Agentes",
+      "source": "{\"components\":[{\"type\":\"taskBoard\",\"props\":{\"items\":[{\"title\":\"Revisar relatório\",\"status\":\"review\"},{\"title\":\"Publicar notas\",\"status\":\"queued\",\"owner\":\"Escritor\"}]}}]}",
+      "surface": "agent",
+      "normalized": {
+        "components": [
+          {
+            "type": "taskBoard",
+            "props": {
+              "items": [
+                {
+                  "title": "Revisar relatório",
+                  "status": "review"
+                },
+                {
+                  "title": "Publicar notas",
+                  "status": "queued",
+                  "owner": "Escritor"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "handoffCard no layout Agentes",
+      "source": "{\"components\":[{\"type\":\"handoffCard\",\"props\":{\"from\":\"Líder\",\"to\":\"Revisor\",\"status\":\"pending\"}}]}",
+      "surface": "agent",
+      "normalized": {
+        "components": [
+          {
+            "type": "handoffCard",
+            "props": {
+              "from": "Líder",
+              "to": "Revisor",
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "agentMessage no layout Agentes",
+      "source": "{\"components\":[{\"type\":\"agentMessage\",\"props\":{\"from\":\"Revisor\",\"content\":\"Encontrei dois erros\",\"channel\":\"release-crew\"}}]}",
+      "surface": "agent",
+      "normalized": {
+        "components": [
+          {
+            "type": "agentMessage",
+            "props": {
+              "from": "Revisor",
+              "content": "Encontrei dois erros",
+              "channel": "release-crew"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "routineCard no layout Agentes",
+      "source": "{\"components\":[{\"type\":\"routineCard\",\"props\":{\"title\":\"Resumo diário\",\"schedule\":\"daily\",\"lastStatus\":\"ok\"}}]}",
+      "surface": "agent",
+      "normalized": {
+        "components": [
+          {
+            "type": "routineCard",
+            "props": {
+              "title": "Resumo diário",
+              "schedule": "daily",
+              "lastStatus": "ok"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "routineRuns no layout Agentes",
+      "source": "{\"components\":[{\"type\":\"routineRuns\",\"props\":{\"runs\":[{\"at\":\"09:00\",\"status\":\"ok\"},{\"at\":\"ontem\",\"status\":\"error\"}]}}]}",
+      "surface": "agent",
+      "normalized": {
+        "components": [
+          {
+            "type": "routineRuns",
+            "props": {
+              "runs": [
+                {
+                  "at": "09:00",
+                  "status": "ok"
+                },
+                {
+                  "at": "ontem",
+                  "status": "error"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "appCall no layout Agentes",
+      "source": "{\"components\":[{\"type\":\"appCall\",\"props\":{\"app\":\"Gmail\",\"tool\":\"SEARCH\",\"status\":\"done\",\"summary\":\"3 mensagens\"}}]}",
+      "surface": "agent",
+      "normalized": {
+        "components": [
+          {
+            "type": "appCall",
+            "props": {
+              "app": "Gmail",
+              "tool": "SEARCH",
+              "status": "done",
+              "summary": "3 mensagens"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "teamPulse no layout Agentes",
+      "source": "{\"components\":[{\"type\":\"teamPulse\",\"props\":{\"agents\":[{\"name\":\"Líder\",\"status\":\"running\"},{\"name\":\"Revisor\",\"status\":\"idle\",\"queue\":2}]}}]}",
+      "surface": "agent",
+      "normalized": {
+        "components": [
+          {
+            "type": "teamPulse",
+            "props": {
+              "agents": [
+                {
+                  "name": "Líder",
+                  "status": "running"
+                },
+                {
+                  "name": "Revisor",
+                  "status": "idle",
+                  "queue": 2
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "taskBoard rejeitado no Chat",
+      "source": "{\"components\":[{\"type\":\"taskBoard\",\"props\":{\"items\":[{\"title\":\"Revisar relatório\",\"status\":\"review\"}]}}]}",
+      "errors": [
+        "ui.surface-unavailable"
+      ]
+    },
+    {
+      "name": "appCall rejeitado no Code",
+      "source": "{\"components\":[{\"type\":\"appCall\",\"props\":{\"app\":\"Gmail\",\"status\":\"done\"}}]}",
+      "surface": "code",
+      "errors": [
+        "ui.surface-unavailable"
+      ]
     }
   ]
 }

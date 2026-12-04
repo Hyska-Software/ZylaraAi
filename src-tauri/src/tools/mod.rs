@@ -381,7 +381,14 @@ pub async fn execute(rt: &ToolRuntime, call: &ToolCallRecord) -> ToolOutcome {
         "list_artifacts" => artifact_library::run_list(rt, &arguments).await,
         "read_artifact" => artifact_library::run_read(rt, &arguments).await,
         // Validação local do bloco `ui`; não depende de flags do turno.
-        "validate_ui" => genui::run(&arguments),
+        "validate_ui" => genui::run(
+            &arguments,
+            if rt.options.agent_id.is_some() {
+                genui::GenUiSurface::Agent
+            } else {
+                genui::GenUiSurface::Chat
+            },
+        ),
         // Preparar um plugin (desativado) para o usuário ativar depois.
         "install_plugin" => plugins::run_chat(rt, &arguments).await,
         // Plugin Studio is only callable in Plugin Creator mode.

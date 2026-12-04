@@ -16,6 +16,7 @@ use chrono::TimeZone;
 use crate::catalog::ModelInfo;
 use crate::domain::{Settings, TurnOptions};
 use crate::tools::genui::contract::{self, Contract};
+use crate::tools::genui::GenUiSurface;
 use crate::tools::skills::Skill;
 
 /// Version of the Chat prompt layout.
@@ -23,7 +24,7 @@ use crate::tools::skills::Skill;
 /// Part of the persisted `prompt_snapshots` identity (`snapshot_key`, F2a):
 /// bump it whenever the prompt text/sections change so a session never reuses a
 /// snapshot built by an older prompt.
-pub const PROMPT_VERSION: u32 = 11;
+pub const PROMPT_VERSION: u32 = 12;
 
 /// Session date (`YYYY-MM-DD`) frozen from the conversation creation time.
 ///
@@ -130,7 +131,7 @@ fn build_system_prompt_inner(
     );
     prompt.push_str(&markdown_formatting_section(settings.genui_enabled));
     if settings.genui_enabled {
-        prompt.push_str(&generative_ui_section(contract::contract()));
+        prompt.push_str(&generative_ui_section(contract::contract(), GenUiSurface::Chat));
     }
     prompt.push_str(
         "# Files and artifacts\n\
@@ -529,25 +530,40 @@ The interface renders **full GFM** and the extensions below. Use the simplest re
 /// O Chat usa [`generative_ui_section`]; o perfil Code usa
 /// [`generative_ui_section_with_budget`] para não citar o orçamento de 6
 /// chamadas de dados nem a seção de Markdown (que só existem no Chat).
-pub(crate) fn generative_ui_section(contract: &Contract) -> String {
+pub(crate) fn generative_ui_section(contract: &Contract, surface: GenUiSurface) -> String {
     generative_ui_section_with(
         contract,
         "6-call data-tool budget",
         Some("Markdown formatting"),
+        surface,
     )
 }
 
-pub(crate) fn generative_ui_section_with_budget(contract: &Contract, budget: &str) -> String {
-    generative_ui_section_with(contract, budget, None)
+pub(crate) fn generative_ui_section_with_budget(
+    contract: &Contract,
+    budget: &str,
+    surface: GenUiSurface,
+) -> String {
+    generative_ui_section_with(contract, budget, None, surface)
 }
 
 fn generative_ui_section_with(
     contract: &Contract,
     budget: &str,
     markdown_section: Option<&str>,
+    surface: GenUiSurface,
 ) -> String {
     let limits = &contract.limits;
-    let categories = contract.categories();
+    let categories: Vec<&str> = contract
+        .categories()
+        .into_iter()
+        .filter(|category| {
+            contract
+                .components_by_category(category)
+                .iter()
+                .any(|component| component.available_in(surface))
+        })
+        .collect();
     let mut section = String::with_capacity(8_000);
 
     section.push_str("# Generative UI (`ui` blocks)\n");
@@ -589,6 +605,7 @@ fn generative_ui_section_with(
                 let types: Vec<String> = contract
                     .components_by_category(category)
                     .iter()
+                    .filter(|component| component.available_in(surface))
                     .map(|component| format!("`{}`", component.typ))
                     .collect();
                 format!("`{category}` ({})", types.join(", "))
@@ -651,6 +668,25 @@ fn generative_ui_section_with(
     section.push_str("```ui\n");
     section.push_str(contract::EXAMPLE_INTERACTIVE_JSON.trim());
     section.push_str("\n```\n\n");
+    if surface == GenUiSurface::Agent {
+        section.push_str("Example 3 — Agents-only surfaces (tasks, routines and next steps):\n\n");
+        section.push_str("```ui\n");
+        section.push_str(contract::EXAMPLE_AGENTS_JSON.trim());
+        section.push_str("\n```\n\n");
+        section.push_str(
+            "Agents-only components (`taskCard`, `taskBoard`, `handoffCard`, `agentMessage`, \
+             `routineCard`, `routineRuns`, `appCall`, `teamPulse`) render only in Agents threads \
+             and channels. Never emit them in Chat or Code: `validate_ui` rejects them outside \
+             the Agents layout. Use `appCall` as a read-only summary of a Composio action — never \
+             execute an action from a UI block.\n\n",
+        );
+    } else {
+        section.push_str(
+            "Agents-only components (`taskCard`, `taskBoard`, `handoffCard`, `agentMessage`, \
+             `routineCard`, `routineRuns`, `appCall`, `teamPulse`) are NOT available in this \
+             layout. Do not emit them here — `validate_ui` rejects them.\n\n",
+        );
+    }
 
     section.push_str("## Design rules (from the contract)\n");
     for rule in &contract.rules {
@@ -664,6 +700,9 @@ fn generative_ui_section_with(
     for category in &categories {
         section.push_str(&format!("### {category}\n"));
         for component in contract.components_by_category(category) {
+            if !component.available_in(surface) {
+                continue;
+            }
             section.push_str(&format!(
                 "- `{}` ({}) — {} {}\n",
                 component.typ,
@@ -1150,19 +1189,26 @@ mod tests {
     #[test]
     fn prompt_documents_every_contract_component() {
         let prompt = default_prompt();
+        let agent_section = generative_ui_section(contract::contract(), GenUiSurface::Agent);
         for component in &contract::contract().components {
+            // Componentes exclusivos dos Agentes não entram no catálogo do Chat.
+            let target = if component.available_in(GenUiSurface::Chat) {
+                &prompt
+            } else {
+                &agent_section
+            };
             assert!(
-                prompt.contains(&format!("`{}`", component.typ)),
+                target.contains(&format!("`{}`", component.typ)),
                 "o prompt deve documentar o componente `{}`",
                 component.typ
             );
             assert!(
-                prompt.contains(component.summary.trim()),
+                target.contains(component.summary.trim()),
                 "o prompt deve incluir o summary de `{}`",
                 component.typ
             );
             assert!(
-                prompt.contains(component.doc.trim()),
+                target.contains(component.doc.trim()),
                 "o prompt deve incluir o doc de `{}`",
                 component.typ
             );
@@ -1227,9 +1273,16 @@ mod tests {
         assert!(prompt.contains("## When not to use"));
         // A referência à seção de Markdown só existe no prompt do Chat.
         assert!(prompt.contains("(see **Markdown formatting**)"));
-        // A lista de categorias/tipos é derivada do contrato.
+        // A lista de categorias/tipos é derivada do contrato e filtrada pela
+        // superfície (o Chat não recebe a categoria `agent`).
+        let agent_section = generative_ui_section(contract::contract(), GenUiSurface::Agent);
         for category in contract::contract().categories() {
-            assert!(prompt.contains(&format!("`{category}`")));
+            let target = if category == "agent" {
+                &agent_section
+            } else {
+                &prompt
+            };
+            assert!(target.contains(&format!("`{category}`")));
         }
     }
 

@@ -23,12 +23,13 @@ use crate::domain::{
     TurnKind,
 };
 use crate::tools::genui::contract;
+use crate::tools::genui::GenUiSurface;
 
 use super::goal::{GOAL_BLOCKED_STREAK, GOAL_MAX_OBJECTIVE_CHARS};
 
 /// Version of the Code prompt layout (part of the `prompt_snapshots` identity).
 /// Bump whenever the stable prompt text changes.
-pub const PROMPT_VERSION: u32 = 19;
+pub const PROMPT_VERSION: u32 = 20;
 
 /// Orientação de uma ferramenta habilitada no turno (gerada pelo registry).
 #[derive(Debug, Clone, Copy)]
@@ -723,7 +724,7 @@ fn response_section(subagent: bool, locale: &str, genui_enabled: bool) -> String
 /// The shared section carries the catalog/rules/limits/examples; these notes
 /// only say when the Code agent should use it and what it must not duplicate
 /// (the turn summary card, the Changes panel, the plan and blocking decisions).
-fn generative_ui_section(locale: &str) -> String {
+fn generative_ui_section(locale: &str, surface: GenUiSurface) -> String {
     let language = crate::i18n::language_meta(locale).prompt_name;
     let mut out = format!(
         "# Generative UI in this session\n\n\
@@ -761,6 +762,7 @@ fn generative_ui_section(locale: &str) -> String {
     out.push_str(&crate::harness::prompt::generative_ui_section_with_budget(
         contract::contract(),
         "data-tool budget",
+        surface,
     ));
     out
 }
@@ -791,6 +793,30 @@ pub fn build_system_prompt_with_genui(
     session_date: &str,
     locale: &str,
     genui_enabled: bool,
+) -> String {
+    build_system_prompt_with_surface(
+        model,
+        ctx,
+        tools,
+        platform,
+        session_date,
+        locale,
+        genui_enabled,
+        GenUiSurface::Code,
+    )
+}
+
+/// Same prompt with an explicit GenUI surface. Agent threads/channels use the
+/// Code profile but must receive the Agents-only catalog and guidance.
+pub fn build_system_prompt_with_surface(
+    model: &ModelInfo,
+    ctx: &CodeContext,
+    tools: &[ToolPrompt],
+    platform: &str,
+    session_date: &str,
+    locale: &str,
+    genui_enabled: bool,
+    surface: GenUiSurface,
 ) -> String {
     let mut out = String::new();
     if ctx.subagent && ctx.subagent_writable {
@@ -851,7 +877,7 @@ pub fn build_system_prompt_with_genui(
     }
     out.push_str(&response_section(ctx.subagent, locale, genui_enabled));
     if !ctx.subagent && genui_enabled {
-        out.push_str(&generative_ui_section(locale));
+        out.push_str(&generative_ui_section(locale, surface));
     }
     out
 }
@@ -1165,6 +1191,34 @@ mod tests {
                 rule.id
             );
         }
+    }
+
+    #[test]
+    fn agent_surface_prompt_advertises_the_agents_only_catalog() {
+        let agent_prompt = build_system_prompt_with_surface(
+            &model(),
+            &ctx(),
+            &[],
+            "Windows",
+            "2026-10-27",
+            "pt-BR",
+            true,
+            GenUiSurface::Agent,
+        );
+        for needle in [
+            "Example 3 — Agents-only surfaces",
+            "### agent",
+            "- `taskBoard` (leaf)",
+            "- `appCall` (leaf)",
+            "render only in Agents threads and channels",
+        ] {
+            assert!(agent_prompt.contains(needle), "trecho de GenUI ausente: {needle}");
+        }
+
+        let code_prompt = build_system_prompt(&model(), &ctx(), &[], "Windows", "2026-10-27", "pt-BR");
+        assert!(!code_prompt.contains("Example 3 — Agents-only surfaces"));
+        assert!(!code_prompt.contains("### agent\n"));
+        assert!(!code_prompt.contains("- `taskBoard` (leaf)"));
     }
 
     #[test]

@@ -16,11 +16,13 @@ import {
   GENUI_DIAGNOSTICS_PER_CODE,
   GENUI_ICONS,
   GENUI_TAB_LABEL_MAX_CHARS,
+  componentAvailableIn,
   componentSpec,
   type GenUIArraySpec,
   type GenUIComponentSpec,
   type GenUIItemSpec,
   type GenUIPropSpec,
+  type GenUISurface,
 } from './contract';
 import { capDiagnostics, createDiagnosticSink, type DiagnosticSink } from './diagnostics';
 import type { GenUIComponent, GenUIDiagnostic, GenUISpec, GenUIValue } from './types';
@@ -34,9 +36,15 @@ export interface GenUINormalizeResult {
   diagnostics: GenUIDiagnostic[];
 }
 
+export interface GenUINormalizeOptions {
+  /** Layout que irá validar/renderizar o bloco (padrão: `chat`). */
+  surface?: GenUISurface;
+}
+
 interface NormalizeContext {
   sink: DiagnosticSink;
   nodes: number;
+  surface: GenUISurface;
 }
 
 /* ------------------------------------------------------------------ */
@@ -147,8 +155,12 @@ function parseSource(source: unknown, ctx: NormalizeContext): unknown[] {
  * Normaliza e valida um bloco `ui` cru (texto JSON). O retorno é determinístico
  * e nunca lança — o mesmo contrato vale para o renderer e para o backend.
  */
-export function normalizeGenUI(source: unknown): GenUINormalizeResult {
-  const ctx: NormalizeContext = { sink: createDiagnosticSink(), nodes: 0 };
+export function normalizeGenUI(source: unknown, options: GenUINormalizeOptions = {}): GenUINormalizeResult {
+  const ctx: NormalizeContext = {
+    sink: createDiagnosticSink(),
+    nodes: 0,
+    surface: options.surface ?? 'chat',
+  };
   const rawComponents = parseSource(source, ctx);
   const components: GenUIComponent[] = [];
   rawComponents.forEach((raw, index) => {
@@ -198,6 +210,15 @@ function normalizeComponent(
   const spec = componentSpec(type);
   if (!spec) {
     error(ctx, 'ui.unknown-type', `${path}.type`, `Componente desconhecido: "${type}".`);
+    return null;
+  }
+  if (!componentAvailableIn(spec, ctx.surface)) {
+    error(
+      ctx,
+      'ui.surface-unavailable',
+      `${path}.type`,
+      `Componente "${type}" disponível apenas no layout Agentes.`,
+    );
     return null;
   }
 

@@ -28,6 +28,14 @@ recebe a seção gerada do contrato no system prompt e a ferramenta `validate_ui
 para não duplicar o fecho de arquivos/diff e para tratar decisões bloqueantes
 com `ask_user`.
 
+O catálogo é o mesmo nos três layouts, mas **oito componentes são exclusivos
+do layout Agentes** (§5.6): `taskCard`, `taskBoard`, `handoffCard`,
+`agentMessage`, `routineCard`, `routineRuns`, `appCall` e `teamPulse`. O contrato
+declara `"surfaces": ["agent"]` neles; o `validate_ui` do Chat/Code e o renderer
+fora dos Agentes devolvem `ui.surface-unavailable` e degradam o bloco para
+código. Na prática, threads e canais dos Agentes usam o perfil Code, mas recebem
+um prompt com esses componentes e uma superfície `agent` na validação.
+
 ````markdown
 ```ui
 {
@@ -106,6 +114,9 @@ não duplique o mesmo conteúdo nos dois formatos.
 | Prévia de link, galeria de imagens ou comparação de opções | `linkPreview`, `gallery` ou `comparison` (2–4 opções) |
 | Diff, comando executado, arquivos alterados ou resultado de testes | `codeDiff`, `terminal`, `fileChanges` ou `testRun` (layout Code e Agentes) |
 | Identidade e atividade de agente, com ações sugeridas | `agentCard` (container) + `actions`; `activityFeed` para o histórico |
+| Tarefa única, quadro de tarefas ou transferência entre agentes | `taskCard`, `taskBoard`, `handoffCard` (**somente Agentes**) |
+| Mensagem de canal/DM, equipe e filas | `agentMessage`, `teamPulse` (**somente Agentes**) |
+| Definição de rotina, histórico de execuções e resultado de app conectado | `routineCard`, `routineRuns`, `appCall` (**somente Agentes**) |
 | Ensino com pergunta e resposta, cartões ou passos | `quiz`, `flashcards` ou `walkthrough` (container) |
 | Explicação estruturada (objetivo, seções, termos, exemplo) | `lesson`, `glossary`, `examplePair` ou `prosCons` |
 | Mapa conceitual, fórmula, diagrama ou código comentado | `conceptMap`, `equation`, `diagram` (Mermaid com `kind`) ou `annotatedCode` |
@@ -261,6 +272,76 @@ Semântica:
   `settings`, `shield-check`, `sparkles`, `target`, `wrench`. Ícone fora da
   lista é omitido com aviso `ui.icon-unknown`.
 
+### 5.6 Agentes (somente no layout de Agentes)
+
+Estes tipos têm `"surfaces": ["agent"]` no contrato. Servem para o agente
+explicitar tarefas, delegações, rotinas, canais, equipe e ações de apps
+conectados via Composio. **Não** são aceitos no Chat nem no Code: o bloco
+degrada com `ui.surface-unavailable`. Nenhum deles executa ação, aprovação ou
+ferramenta — são resumos declarativos, com `actions` opcionais que apenas
+preenchem o composer.
+
+| Tipo | Props | Notas |
+| --- | --- | --- |
+| `taskCard` | `title?`, `taskId?`, `status` (obrigatório; estados de `AgentTaskStatus`), `owner?`, `priority?`, `brief?`, `acceptance?`, `due?` | Container: aceita `actions`/`choices` como filhos. |
+| `taskBoard` | `title?`, `items` (1–12 `{title, status, id?, owner?, note?}`) | Agrupa por status; use quando houver mais de uma tarefa. |
+| `handoffCard` | `from`, `to`, `task?`, `summary?`, `nextSteps?`, `status?` (`pending|accepted|done|declined`), `at?` | Resultado de `handoff_task`/delegação. |
+| `agentMessage` | `from`, `content`, `channel?`, `role?` (`agent|user|system`), `at?`, `mentions?` | Recorte de uma mensagem de canal ou DM. |
+| `routineCard` | `title`, `agent?`, `schedule` (`interval|daily|event`), `when?`, `trigger?` (`schedule|event|manual`), `enabled?`, `lastStatus` (`never|queued|ok|error|running`), `nextRun?`, `lastRun?`, `href?` | Saúde de uma rotina. |
+| `routineRuns` | `routine?`, `runs` (2–10 `{at, status, duration?, summary?}`; status `ok|error|queued|blocked|running|retry`) | Histórico recente de execuções. |
+| `appCall` | `app`, `tool?`, `status` (`pending|running|done|error|needs_connection|needs_approval`), `title?`, `summary?`, `details?` (≤ 8 `{label, value}`), `result?`, `href?` | Resumo de uma ação Composio; nunca inclua segredos. |
+| `teamPulse` | `focus?`, `agents` (2–8 `{name, role?, status?, queue?}`; status `idle|running|waiting|error|offline`) | Visão compacta da equipe e das filas. |
+
+Exemplo canônico (válido somente com superfície `agent`; o mesmo JSON está em
+`data/genui-example-agents.json`):
+
+<!-- surface: agent -->
+```ui
+{
+  "components": [
+    {
+      "type": "card",
+      "props": { "title": "Fila do time", "subtitle": "Tarefas e rotinas dos agentes" },
+      "children": [
+        {
+          "type": "taskBoard",
+          "props": {
+            "title": "Quadro de tarefas",
+            "items": [
+              { "title": "Revisar relatório", "status": "review", "owner": "Revisor", "note": "Aguardando revisão final" },
+              { "title": "Resumo diário", "status": "running", "owner": "Líder" }
+            ]
+          }
+        },
+        {
+          "type": "routineCard",
+          "props": {
+            "title": "Resumo diário",
+            "agent": "Líder",
+            "schedule": "daily",
+            "when": "09:00",
+            "lastStatus": "ok",
+            "nextRun": "Amanhã, 09:00"
+          }
+        },
+        {
+          "type": "actions",
+          "props": {
+            "items": [
+              {
+                "label": "Abrir quadro de tarefas",
+                "prompt": "Mostre o quadro de tarefas do time com status e responsáveis.",
+                "tone": "primary"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
 ## 6. Regras de UI/UX (lint de design)
 
 Todas geram **aviso** (`warning`) com `code`, `path` e `hint` — não bloqueiam a
@@ -385,6 +466,7 @@ renderização, mas o agente deve corrigi-las antes de emitir (a ferramenta
 | `text.text` | 1.200 chars | evite parágrafos longos dentro da UI |
 | `tabs` (rótulo do painel) | 80 chars | 40 (`props.label` curto) |
 | Props desconhecidas | descartadas | aviso `ui.unknown-prop` |
+| Componentes exclusivos dos Agentes | erro `ui.surface-unavailable` fora do layout Agentes | catálogo filtrado no prompt da superfície |
 | JSON inválido | erro `ui.invalid-json` | — |
 
 Texto acima do limite rígido é **truncado** com aviso (`ui.text-truncated`);
@@ -405,6 +487,7 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 | `ui.invalid-component` | Item da lista não é objeto. |
 | `ui.missing-type` | Componente sem `type` string. |
 | `ui.unknown-type` | Tipo fora da whitelist (ex.: `iframe`). |
+| `ui.surface-unavailable` | Componente exclusivo dos Agentes emitido no Chat/Code (ou componente universal fora da superfície declarada). |
 | `ui.invalid-props` | `props` não é objeto. |
 | `ui.invalid-children` | `children` não é lista. |
 | `ui.children-not-allowed` | `children` em componente folha. |
@@ -1013,6 +1096,11 @@ e `ui.label-period`.
    `harness::prompt::PROMPT_VERSION` (Chat) e
    `harness::code::prompt::PROMPT_VERSION` (Code/Agentes); o snapshot congelado
    por sessão é reconstruído na próxima mensagem.
-6. Mudança incompatível (remover componente/prop, mudar semântica de ação):
+6. Componente novo com `surfaces` requer: caso de paridade com `"surface"`
+   explícito, case no switch de `GenUIRenderer`, componente TS em
+   `src/components/genui/components/` e tradução em `genui.json` (en/pt-BR/es).
+   Os prompts filtram o catálogo por superfície; o `validate_ui` recebe a
+   superfície resolvida pelo backend (não é argumento do modelo).
+7. Mudança incompatível (remover componente/prop, mudar semântica de ação):
    incrementar `version` no contrato, aceitar leitura da versão anterior por um
    ciclo (`ui.version-mismatch`) e registrar em `docs/ARCHITECTURE.md`.

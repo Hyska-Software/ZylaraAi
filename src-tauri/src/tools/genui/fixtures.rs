@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::analyze;
+use super::{analyze_for, GenUiSurface};
 
 fn fixture_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -36,6 +36,9 @@ struct FixtureFile {
 struct FixtureCase {
     name: String,
     source: String,
+    /// Surface (layout) usada na validação; ausente = `chat`.
+    #[serde(default)]
+    surface: Option<String>,
     /// Códigos de erro esperados; ausente = nenhum.
     #[serde(default)]
     errors: Option<Vec<String>>,
@@ -70,7 +73,8 @@ fn rust_and_typescript_core_agree_on_the_shared_fixtures() {
 
     let mut failures: Vec<String> = Vec::new();
     for case in &fixtures.cases {
-        let analysis = analyze(&case.source);
+        let surface = GenUiSurface::parse(case.surface.as_deref().unwrap_or("chat"));
+        let analysis = analyze_for(&case.source, surface);
 
         let mut got_errors: Vec<String> = analysis
             .errors()

@@ -47,6 +47,7 @@ pub mod codes {
     pub const INVALID_COMPONENT: &str = "ui.invalid-component";
     pub const MISSING_TYPE: &str = "ui.missing-type";
     pub const UNKNOWN_TYPE: &str = "ui.unknown-type";
+    pub const SURFACE_UNAVAILABLE: &str = "ui.surface-unavailable";
     pub const INVALID_PROPS: &str = "ui.invalid-props";
     pub const INVALID_CHILDREN: &str = "ui.invalid-children";
     pub const CHILDREN_NOT_ALLOWED: &str = "ui.children-not-allowed";
@@ -77,6 +78,34 @@ pub mod codes {
 pub enum Severity {
     Error,
     Warning,
+}
+
+/// Layout where the block is being validated/rendered. Agent-only components
+/// are rejected in Chat and Code by `validate_ui` and by the renderer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum GenUiSurface {
+    #[default]
+    Chat,
+    Code,
+    Agent,
+}
+
+impl GenUiSurface {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Chat => "chat",
+            Self::Code => "code",
+            Self::Agent => "agent",
+        }
+    }
+
+    pub fn parse(value: &str) -> Self {
+        match value {
+            "agent" => Self::Agent,
+            "code" => Self::Code,
+            _ => Self::Chat,
+        }
+    }
 }
 
 /// Um diagnóstico do validador/linter, serializado no contrato compartilhado.
@@ -197,8 +226,21 @@ pub fn analyze(source: &str) -> Analysis {
     analyze_with(source, &BTreeMap::new())
 }
 
+/// Analyze a block for a specific layout surface (Chat, Code or Agents).
+pub fn analyze_for(source: &str, surface: GenUiSurface) -> Analysis {
+    analyze_with_for(source, surface, &BTreeMap::new())
+}
+
 pub fn analyze_with(
     source: &str,
+    extra: &BTreeMap<String, super::genui::contract::ComponentSpec>,
+) -> Analysis {
+    analyze_with_for(source, GenUiSurface::Chat, extra)
+}
+
+fn analyze_with_for(
+    source: &str,
+    surface: GenUiSurface,
     extra: &BTreeMap<String, super::genui::contract::ComponentSpec>,
 ) -> Analysis {
     let contract = contract();
@@ -317,7 +359,7 @@ pub fn analyze_with(
     }
 
     let (normalized_components, component_count) =
-        normalize::normalize_components(contract, &components, extra, &mut sink);
+        normalize::normalize_components(contract, &components, surface, extra, &mut sink);
 
     if sink.has_errors() {
         return Analysis {
@@ -435,7 +477,7 @@ pub fn definition() -> ToolDefinition {
 
 /// Executa `validate_ui`. O retorno é JSON textual e `is_error` fica `false`
 /// mesmo quando a UI tem erros (o card mostra o resultado, não uma falha).
-pub fn run(args: &Value) -> ToolOutcome {
+pub fn run(args: &Value, surface: GenUiSurface) -> ToolOutcome {
     let source = match args.get("block") {
         Some(Value::String(block)) => block.clone(),
         // Robustez: aceitar o objeto/array já parseado em vez do texto.
@@ -447,7 +489,7 @@ pub fn run(args: &Value) -> ToolOutcome {
 
     let extra_components = extension::active_components();
     let extra = extension::component_map(&extra_components);
-    let analysis = analyze_with(&source, &extra);
+    let analysis = analyze_with_for(&source, surface, &extra);
     let summary = summary(&analysis);
     let response = ToolResponse {
         ok: analysis.is_ok(),
@@ -482,6 +524,11 @@ struct ToolResponse<'a> {
 /// Extrai e analisa todos os blocos cercados com a linguagem `ui` de um texto
 /// Markdown. Blocos não fechados viram um diagnóstico `ui.invalid-json`.
 pub fn scan_markdown_blocks(text: &str) -> Vec<Analysis> {
+    scan_markdown_blocks_with(text, GenUiSurface::Chat)
+}
+
+/// Same scanner with an explicit layout surface.
+pub fn scan_markdown_blocks_with(text: &str, surface: GenUiSurface) -> Vec<Analysis> {
     let mut analyses = Vec::new();
     let mut in_block = false;
     let mut buffer = String::new();
@@ -490,7 +537,7 @@ pub fn scan_markdown_blocks(text: &str) -> Vec<Analysis> {
         let trimmed = line.trim_start();
         if in_block {
             if trimmed.starts_with("```") {
-                analyses.push(analyze(&buffer));
+                analyses.push(analyze_for(&buffer, surface));
                 buffer.clear();
                 in_block = false;
             } else {
@@ -744,7 +791,7 @@ mod tests {
 
     #[test]
     fn tool_returns_json_even_for_invalid_ui() {
-        let outcome = run(&json!({"block": "{\"components\":[]}"}));
+        let outcome = run(&json!({"block": "{\"components\":[]}"}), GenUiSurface::Chat);
         assert!(!outcome.is_error);
         let response: Value = serde_json::from_str(&outcome.content).expect("resposta JSON");
         assert_eq!(response["ok"], json!(false));
@@ -756,9 +803,12 @@ mod tests {
 
     #[test]
     fn tool_returns_normalized_spec_for_valid_ui() {
-        let outcome = run(&json!({
-            "block": "{\"components\":[{\"type\":\"badge\",\"props\":{\"label\":\"novo\"}}]}"
-        }));
+        let outcome = run(
+            &json!({
+                "block": "{\"components\":[{\"type\":\"badge\",\"props\":{\"label\":\"novo\"}}]}"
+            }),
+            GenUiSurface::Chat,
+        );
         assert!(!outcome.is_error);
         let response: Value = serde_json::from_str(&outcome.content).expect("resposta JSON");
         assert_eq!(response["ok"], json!(true));
@@ -771,7 +821,10 @@ mod tests {
 
     #[test]
     fn tool_accepts_an_already_parsed_object() {
-        let outcome = run(&json!({"block": {"components": [{"type": "divider"}]}}));
+        let outcome = run(
+            &json!({"block": {"components": [{"type": "divider"}]}}),
+            GenUiSurface::Chat,
+        );
         assert!(!outcome.is_error);
         let response: Value = serde_json::from_str(&outcome.content).expect("resposta JSON");
         assert_eq!(response["ok"], json!(true));
@@ -779,8 +832,38 @@ mod tests {
 
     #[test]
     fn tool_rejects_a_missing_block_argument() {
-        let outcome = run(&json!({}));
+        let outcome = run(&json!({}), GenUiSurface::Chat);
         assert!(outcome.is_error);
+    }
+
+    #[test]
+    fn agent_only_components_render_only_in_the_agent_surface() {
+        let source = r#"{"components":[{"type":"taskBoard","props":{"items":[{"title":"Revisar","status":"review"}]}},{"type":"appCall","props":{"app":"Gmail","status":"done"}}]}"#;
+        let agent = analyze_for(source, GenUiSurface::Agent);
+        assert!(agent.is_ok(), "erros: {:?}", error_codes(&agent));
+        assert!(agent.normalized.is_some());
+        for surface in [GenUiSurface::Chat, GenUiSurface::Code] {
+            let analysis = analyze_for(source, surface);
+            assert!(!analysis.is_ok());
+            assert_eq!(
+                error_codes(&analysis),
+                vec![codes::SURFACE_UNAVAILABLE, codes::SURFACE_UNAVAILABLE]
+            );
+            assert!(analysis.normalized.is_none());
+        }
+    }
+
+    #[test]
+    fn validate_ui_respects_the_resolved_surface() {
+        let args = json!({"block": r#"{"components":[{"type":"teamPulse","props":{"agents":[{"name":"Líder"},{"name":"Revisor"}]}}]}"#});
+        let agent = run(&args, GenUiSurface::Agent);
+        let response: Value = serde_json::from_str(&agent.content).expect("resposta JSON");
+        assert_eq!(response["ok"], json!(true));
+
+        let chat = run(&args, GenUiSurface::Chat);
+        let response: Value = serde_json::from_str(&chat.content).expect("resposta JSON");
+        assert_eq!(response["ok"], json!(false));
+        assert_eq!(response["errors"][0]["code"], json!(codes::SURFACE_UNAVAILABLE));
     }
 
     #[test]

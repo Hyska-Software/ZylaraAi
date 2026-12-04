@@ -156,7 +156,22 @@ fn err(code: &str, message: impl Into<String>) -> ToolOutcome {
 /// normalized }`); it never touches the workspace and is not an error when the
 /// UI has diagnostics. Large normalized trees go to spill like any tool result.
 fn validate_ui(ctx: &ToolCtx, args: &Value) -> ToolOutcome {
-    let outcome = crate::tools::genui::run(args);
+    // Agent threads and channels also use the Code tool profile. The layout
+    // signal lives on the conversation, not in TurnOptions, so resolve it here.
+    let surface = ctx
+        .db
+        .get_conversation(&ctx.conversation_id)
+        .ok()
+        .flatten()
+        .is_some_and(|conversation| {
+            conversation.mode == crate::domain::CONVERSATION_MODE_AGENT
+                || conversation.agent_id.is_some()
+                || conversation.channel_id.is_some()
+                || conversation.task_id.is_some()
+        })
+        .then_some(crate::tools::genui::GenUiSurface::Agent)
+        .unwrap_or(crate::tools::genui::GenUiSurface::Code);
+    let outcome = crate::tools::genui::run(args, surface);
     if outcome.is_error {
         return outcome;
     }

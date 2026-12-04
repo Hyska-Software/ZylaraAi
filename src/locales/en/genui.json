@@ -17,6 +17,7 @@
   "renderer": {
     "depthExceeded": "Nesting depth exceeded in this UI.",
     "unsupportedComponent": "Component \"{{type}}\" is not supported.",
+    "surfaceUnavailable": "Component \"{{type}}\" only works in the Agents layout.",
     "emptyTabs": "Tabs without panels.",
     "defaultTab": "Tab {{index}}"
   },
@@ -288,5 +289,86 @@
     "copy": "Copy code",
     "copied": "Code copied",
     "copyError": "Could not copy the code."
+  },
+  "agentSurfaces": {
+    "taskStatus": {
+      "queued": "Queued",
+      "accepted": "Accepted",
+      "running": "Running",
+      "waiting_input": "Waiting for input",
+      "waiting_approval": "Waiting for approval",
+      "review": "In review",
+      "handoff_pending": "Handoff pending",
+      "done": "Done",
+      "cancelled": "Cancelled",
+      "failed": "Failed",
+      "declined": "Declined"
+    },
+    "handoffStatus": {
+      "pending": "Pending",
+      "accepted": "Accepted",
+      "done": "Done",
+      "declined": "Declined"
+    },
+    "routineStatus": {
+      "never": "Never run",
+      "queued": "Queued",
+      "ok": "OK",
+      "error": "Error",
+      "running": "Running"
+    },
+    "runStatus": {
+      "ok": "OK",
+      "error": "Error",
+      "queued": "Queued",
+      "blocked": "Blocked",
+      "running": "Running",
+      "retry": "Retrying"
+    },
+    "appStatus": {
+      "pending": "Pending",
+      "running": "Running",
+      "done": "Done",
+      "error": "Error",
+      "needs_connection": "Connect app",
+      "needs_approval": "Approval needed"
+    },
+    "teamStatus": {
+      "idle": "Idle",
+      "running": "Running",
+      "waiting": "Waiting",
+      "error": "Error",
+      "offline": "Offline"
+    },
+    "schedule": {
+      "interval": "Interval",
+      "daily": "Daily",
+      "event": "Event"
+    },
+    "trigger": {
+      "schedule": "Scheduled",
+      "event": "Event",
+      "manual": "Manual"
+    },
+    "role": {
+      "agent": "Agent",
+      "user": "User",
+      "system": "System"
+    },
+    "labels": {
+      "board": "Task board",
+      "acceptance": "Acceptance",
+      "priority": "Priority",
+      "nextSteps": "Next steps",
+      "mentions": "Mentions",
+      "enabled": "Enabled",
+      "disabled": "Paused",
+      "lastRun": "Last run",
+      "nextRun": "Next run",
+      "runs": "Recent runs",
+      "open": "Open",
+      "team": "Team",
+      "queue": "Queue"
+    }
   }
 }

@@ -17,6 +17,8 @@ use once_cell::sync::Lazy;
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::GenUiSurface;
+
 /// Contrato completo (fonte única).
 pub const CONTRACT_JSON: &str = include_str!("../../../../data/genui-contract.json");
 /// Exemplo canônico de feed/relatório documentado no system prompt.
@@ -24,6 +26,8 @@ pub const EXAMPLE_JSON: &str = include_str!("../../../../data/genui-example.json
 /// Exemplo canônico interativo (seções, escolhas e checklist) do system prompt.
 pub const EXAMPLE_INTERACTIVE_JSON: &str =
     include_str!("../../../../data/genui-example-interactive.json");
+/// Exemplo canônico de componentes exclusivos do layout Agentes.
+pub const EXAMPLE_AGENTS_JSON: &str = include_str!("../../../../data/genui-example-agents.json");
 /// Exemplo mínimo (usado nos testes de documentação).
 #[cfg(test)]
 pub const MINIMAL_EXAMPLE_JSON: &str =
@@ -53,6 +57,32 @@ fn validate_embedded_contract(contract: &Contract) {
         !contract.description.trim().is_empty(),
         "data/genui-contract.json: `description` vazia"
     );
+    assert!(
+        !contract.surfaces.values.is_empty(),
+        "data/genui-contract.json: `surfaces.values` vazio"
+    );
+    for value in contract.surfaces.values.iter().chain(contract.surfaces.default.iter()) {
+        assert!(
+            contract.surfaces.values.iter().any(|valid| valid == value),
+            "data/genui-contract.json: surface `{value}` não declarada em `surfaces.values`"
+        );
+    }
+    for component in &contract.components {
+        if let Some(surfaces) = &component.surfaces {
+            assert!(
+                !surfaces.is_empty(),
+                "data/genui-contract.json: `{}` com `surfaces` vazio (omitido = universal)",
+                component.typ
+            );
+            for value in surfaces {
+                assert!(
+                    contract.surfaces.values.iter().any(|valid| valid == value),
+                    "data/genui-contract.json: `{}` com surface inválida `{value}`",
+                    component.typ
+                );
+            }
+        }
+    }
     for rule in &contract.rules {
         assert!(
             matches!(rule.scope.as_str(), "block" | "message"),
@@ -106,6 +136,7 @@ pub struct Contract {
     pub format: FormatSpec,
     pub blocks: BlocksSpec,
     pub limits: Limits,
+    pub surfaces: SurfacesSpec,
     pub icons: Vec<String>,
     pub interactions: Interactions,
     pub components: Vec<ComponentSpec>,
@@ -191,6 +222,15 @@ pub struct Limits {
     pub diagnostics_per_code: usize,
 }
 
+/// Surfaces (layouts) where a component may be emitted/rendered. Components
+/// without `surfaces` are universal; agent-only components declare `["agent"]`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SurfacesSpec {
+    pub values: Vec<String>,
+    pub default: Vec<String>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Interactions {
@@ -220,6 +260,9 @@ pub struct ComponentSpec {
     /// Documentação curta das props (mesmo texto usado no prompt).
     pub doc: String,
     pub accepts_children: bool,
+    /// Optional layout restriction (absent = available everywhere).
+    #[serde(default)]
+    pub surfaces: Option<Vec<String>>,
     #[serde(default)]
     pub props: BTreeMap<String, PropSpec>,
 }
@@ -227,6 +270,12 @@ pub struct ComponentSpec {
 impl ComponentSpec {
     pub fn is_container(&self) -> bool {
         self.accepts_children
+    }
+
+    pub fn available_in(&self, surface: GenUiSurface) -> bool {
+        self.surfaces.as_ref().map_or(true, |values| {
+            values.iter().any(|value| value == surface.as_str())
+        })
     }
 }
 
@@ -423,7 +472,12 @@ mod tests {
 
     #[test]
     fn embeds_valid_examples() {
-        for raw in [EXAMPLE_JSON, EXAMPLE_INTERACTIVE_JSON, MINIMAL_EXAMPLE_JSON] {
+        for raw in [
+            EXAMPLE_JSON,
+            EXAMPLE_INTERACTIVE_JSON,
+            EXAMPLE_AGENTS_JSON,
+            MINIMAL_EXAMPLE_JSON,
+        ] {
             let value: Value = serde_json::from_str(raw).expect("exemplo embutido é JSON válido");
             assert!(value.get("components").and_then(Value::as_array).is_some());
         }
@@ -431,14 +485,19 @@ mod tests {
 
     #[test]
     fn embedded_examples_are_valid_and_lint_clean() {
-        use crate::tools::genui::analyze;
+        use crate::tools::genui::{analyze_for, GenUiSurface};
 
-        for (name, raw) in [
-            ("genui-example.json", EXAMPLE_JSON),
-            ("genui-example-interactive.json", EXAMPLE_INTERACTIVE_JSON),
-            ("genui-example-minimal.json", MINIMAL_EXAMPLE_JSON),
+        for (name, raw, surface) in [
+            ("genui-example.json", EXAMPLE_JSON, GenUiSurface::Chat),
+            (
+                "genui-example-interactive.json",
+                EXAMPLE_INTERACTIVE_JSON,
+                GenUiSurface::Chat,
+            ),
+            ("genui-example-agents.json", EXAMPLE_AGENTS_JSON, GenUiSurface::Agent),
+            ("genui-example-minimal.json", MINIMAL_EXAMPLE_JSON, GenUiSurface::Chat),
         ] {
-            let analysis = analyze(raw);
+            let analysis = analyze_for(raw, surface);
             assert!(
                 analysis.is_ok(),
                 "{name} precisa ser válido; erros: {:?}",
@@ -531,5 +590,32 @@ mod tests {
                 .and_then(Value::as_u64),
             Some(2)
         );
+    }
+
+    #[test]
+    fn agent_only_components_are_restricted_to_the_agent_surface() {
+        let contract = contract();
+        assert_eq!(contract.surfaces.values, vec!["chat", "code", "agent"]);
+        assert!(contract.component("card").unwrap().available_in(GenUiSurface::Chat));
+        assert!(contract.component("card").unwrap().available_in(GenUiSurface::Agent));
+        for typ in [
+            "taskCard",
+            "taskBoard",
+            "handoffCard",
+            "agentMessage",
+            "routineCard",
+            "routineRuns",
+            "appCall",
+            "teamPulse",
+        ] {
+            let component = contract
+                .component(typ)
+                .unwrap_or_else(|| panic!("componente `{typ}` ausente"));
+            assert_eq!(component.category, "agent");
+            assert_eq!(component.surfaces.as_ref().unwrap(), &vec!["agent".to_string()]);
+            assert!(!component.available_in(GenUiSurface::Chat));
+            assert!(!component.available_in(GenUiSurface::Code));
+            assert!(component.available_in(GenUiSurface::Agent));
+        }
     }
 }

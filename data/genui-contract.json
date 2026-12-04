@@ -30,6 +30,10 @@
     "stringChars": 4000,
     "diagnosticsPerCode": 3
   },
+  "surfaces": {
+    "values": ["chat", "code", "agent"],
+    "default": ["chat", "code", "agent"]
+  },
   "plugin": {
     "typePrefix": "plugin:",
     "maxComponentsPerPlugin": 8,
@@ -3044,6 +3048,280 @@
         "svg": {
           "type": "text",
           "maxChars": 4000
+        }
+      }
+    },
+    {
+      "type": "taskCard",
+      "kind": "container",
+      "category": "agent",
+      "summary": "Compact status card for one agent task, with an optional action slot.",
+      "doc": "`title?` (≤ 80), `taskId?`, `status` (enum `queued|accepted|running|waiting_input|waiting_approval|review|handoff_pending|done|cancelled|failed|declined`), `owner?`, `priority?` (number), `brief?`, `acceptance?`, `due?`; accepts `children` (normally `actions`). Agents layout only.",
+      "acceptsChildren": true,
+      "surfaces": ["agent"],
+      "props": {
+        "title": { "type": "text", "maxChars": 120 },
+        "taskId": { "type": "text", "maxChars": 80 },
+        "status": {
+          "type": "enum",
+          "required": true,
+          "values": [
+            "queued",
+            "accepted",
+            "running",
+            "waiting_input",
+            "waiting_approval",
+            "review",
+            "handoff_pending",
+            "done",
+            "cancelled",
+            "failed",
+            "declined"
+          ],
+          "default": "queued"
+        },
+        "owner": { "type": "text", "maxChars": 80 },
+        "priority": { "type": "number" },
+        "brief": { "type": "text", "maxChars": 240 },
+        "acceptance": { "type": "text", "maxChars": 240 },
+        "due": { "type": "text", "maxChars": 60 }
+      }
+    },
+    {
+      "type": "taskBoard",
+      "kind": "leaf",
+      "category": "agent",
+      "summary": "Board of agent tasks grouped by status.",
+      "doc": "`title?` (≤ 80), `items` (1–12 `{title, status, id?, owner?, note?}`; status uses the agent task statuses). Agents layout only.",
+      "acceptsChildren": false,
+      "surfaces": ["agent"],
+      "props": {
+        "title": { "type": "text", "maxChars": 120 },
+        "items": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "item": {
+              "type": "object",
+              "props": {
+                "title": { "type": "text", "required": true, "maxChars": 120 },
+                "status": {
+                  "type": "enum",
+                  "required": true,
+                  "values": [
+                    "queued",
+                    "accepted",
+                    "running",
+                    "waiting_input",
+                    "waiting_approval",
+                    "review",
+                    "handoff_pending",
+                    "done",
+                    "cancelled",
+                    "failed",
+                    "declined"
+                  ]
+                },
+                "id": { "type": "text", "maxChars": 80 },
+                "owner": { "type": "text", "maxChars": 80 },
+                "note": { "type": "text", "maxChars": 160 }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "handoffCard",
+      "kind": "leaf",
+      "category": "agent",
+      "summary": "Agent-to-agent handoff with the next steps.",
+      "doc": "`from` (required), `to` (required), `task?`, `summary?`, `nextSteps?`, `status?` (`pending|accepted|done|declined`), `at?`. Agents layout only.",
+      "acceptsChildren": false,
+      "surfaces": ["agent"],
+      "props": {
+        "from": { "type": "text", "required": true, "maxChars": 80 },
+        "to": { "type": "text", "required": true, "maxChars": 80 },
+        "task": { "type": "text", "maxChars": 120 },
+        "summary": { "type": "text", "maxChars": 240 },
+        "nextSteps": { "type": "text", "maxChars": 400 },
+        "status": {
+          "type": "enum",
+          "values": ["pending", "accepted", "done", "declined"],
+          "default": "pending"
+        },
+        "at": { "type": "text", "maxChars": 40 }
+      }
+    },
+    {
+      "type": "agentMessage",
+      "kind": "leaf",
+      "category": "agent",
+      "summary": "One message from an agent channel or DM, with its sender and mentions.",
+      "doc": "`from` (required), `content` (required), `channel?`, `role?` (`agent|user|system`), `at?`, `mentions?` (up to 12 labels). Agents layout only.",
+      "acceptsChildren": false,
+      "surfaces": ["agent"],
+      "props": {
+        "from": { "type": "text", "required": true, "maxChars": 80 },
+        "content": { "type": "text", "required": true, "maxChars": 2000 },
+        "channel": { "type": "text", "maxChars": 80 },
+        "role": {
+          "type": "enum",
+          "values": ["agent", "user", "system"],
+          "default": "agent"
+        },
+        "at": { "type": "text", "maxChars": 40 },
+        "mentions": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 12,
+            "item": { "type": "text", "maxChars": 80 }
+          }
+        }
+      }
+    },
+    {
+      "type": "routineCard",
+      "kind": "leaf",
+      "category": "agent",
+      "summary": "Routine definition, cadence and last execution health.",
+      "doc": "`title` (required), `agent?`, `schedule` (`interval|daily|event`), `when?`, `trigger?` (`schedule|event|manual`), `enabled?`, `lastStatus` (`never|queued|ok|error|running`), `nextRun?`, `lastRun?`, `href?`. Agents layout only.",
+      "acceptsChildren": false,
+      "surfaces": ["agent"],
+      "props": {
+        "title": { "type": "text", "required": true, "maxChars": 120 },
+        "agent": { "type": "text", "maxChars": 80 },
+        "schedule": {
+          "type": "enum",
+          "required": true,
+          "values": ["interval", "daily", "event"],
+          "default": "daily"
+        },
+        "when": { "type": "text", "maxChars": 100 },
+        "trigger": {
+          "type": "enum",
+          "values": ["schedule", "event", "manual"],
+          "default": "schedule"
+        },
+        "enabled": { "type": "boolean", "default": true },
+        "lastStatus": {
+          "type": "enum",
+          "values": ["never", "queued", "ok", "error", "running"],
+          "default": "never"
+        },
+        "nextRun": { "type": "text", "maxChars": 60 },
+        "lastRun": { "type": "text", "maxChars": 60 },
+        "href": { "type": "url" }
+      }
+    },
+    {
+      "type": "routineRuns",
+      "kind": "leaf",
+      "category": "agent",
+      "summary": "Recent runs of an agent routine with status and duration.",
+      "doc": "`routine?`, `runs` (2–10 `{at, status, duration?, summary?}`; status `ok|error|queued|blocked|running|retry`). Agents layout only.",
+      "acceptsChildren": false,
+      "surfaces": ["agent"],
+      "props": {
+        "routine": { "type": "text", "maxChars": 120 },
+        "runs": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 10,
+            "item": {
+              "type": "object",
+              "props": {
+                "at": { "type": "text", "required": true, "maxChars": 40 },
+                "status": {
+                  "type": "enum",
+                  "required": true,
+                  "values": ["ok", "error", "queued", "blocked", "running", "retry"]
+                },
+                "duration": { "type": "text", "maxChars": 40 },
+                "summary": { "type": "text", "maxChars": 160 }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "appCall",
+      "kind": "leaf",
+      "category": "agent",
+      "summary": "Result of one Composio app action, shown as a read-only summary.",
+      "doc": "`app` (required toolkit), `tool?`, `status` (`pending|running|done|error|needs_connection|needs_approval`), `title?`, `summary?`, `details?` (up to 8 `{label, value}`), `result?`, `href?`. Agents layout only; never executes an action.",
+      "acceptsChildren": false,
+      "surfaces": ["agent"],
+      "props": {
+        "app": { "type": "text", "required": true, "maxChars": 80 },
+        "tool": { "type": "text", "maxChars": 80 },
+        "status": {
+          "type": "enum",
+          "required": true,
+          "values": ["pending", "running", "done", "error", "needs_connection", "needs_approval"],
+          "default": "pending"
+        },
+        "title": { "type": "text", "maxChars": 120 },
+        "summary": { "type": "text", "maxChars": 240 },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 8,
+            "item": {
+              "type": "object",
+              "props": {
+                "label": { "type": "text", "required": true, "maxChars": 60 },
+                "value": { "type": "text", "required": true, "maxChars": 160 }
+              }
+            }
+          }
+        },
+        "result": { "type": "text", "maxChars": 600 },
+        "href": { "type": "url" }
+      }
+    },
+    {
+      "type": "teamPulse",
+      "kind": "leaf",
+      "category": "agent",
+      "summary": "Compact roster of agents with status and queue depth.",
+      "doc": "`focus?`, `agents` (2–8 `{name, role?, status?, queue?}`; status `idle|running|waiting|error|offline`). Agents layout only.",
+      "acceptsChildren": false,
+      "surfaces": ["agent"],
+      "props": {
+        "focus": { "type": "text", "maxChars": 120 },
+        "agents": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "item": {
+              "type": "object",
+              "props": {
+                "name": { "type": "text", "required": true, "maxChars": 80 },
+                "role": { "type": "text", "maxChars": 80 },
+                "status": {
+                  "type": "enum",
+                  "values": ["idle", "running", "waiting", "error", "offline"],
+                  "default": "idle"
+                },
+                "queue": { "type": "number" }
+              }
+            }
+          }
         }
       }
     }

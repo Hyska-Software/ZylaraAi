@@ -1,7 +1,15 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
-import { GENUI_LIMITS, propString, type GenUIComponent, type GenUISpec } from '@/lib/genui';
+import {
+  GENUI_LIMITS,
+  componentAvailableIn,
+  componentSpec,
+  propString,
+  type GenUIComponent,
+  type GenUISpec,
+  type GenUISurface,
+} from '@/lib/genui';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
 import { GenUICard, GenUIGrid, GenUIStack } from './components/GenUILayout';
 import { GenUIChart, GenUITable } from './components/GenUIData';
@@ -65,10 +73,21 @@ import {
   GenUIProsCons,
 } from './components/GenUIDidactic';
 import { GenUIDiagram, GenUIEquation } from './components/GenUIMathDiagram';
+import {
+  GenUIAgentMessage,
+  GenUIAppCall,
+  GenUIHandoffCard,
+  GenUIRoutineCard,
+  GenUIRoutineRuns,
+  GenUITaskBoard,
+  GenUITaskCard,
+  GenUITeamPulse,
+} from './components/GenUIAgentSurfaces';
 
 interface RenderNodeProps {
   node: GenUIComponent;
   depth: number;
+  surface: GenUISurface;
 }
 
 /** Fallback discreto: nunca descartar um componente em silêncio. */
@@ -80,17 +99,19 @@ function GenUIFallback({ message }: { message: string }) {
   );
 }
 
-function renderChildren(node: GenUIComponent, depth: number) {
-  return node.children?.map((child, index) => <GenUINode key={index} node={child} depth={depth + 1} />);
+function renderChildren(node: GenUIComponent, depth: number, surface: GenUISurface) {
+  return node.children?.map((child, index) => (
+    <GenUINode key={index} node={child} depth={depth + 1} surface={surface} />
+  ));
 }
 
-function GenUINode({ node, depth }: RenderNodeProps) {
+function GenUINode({ node, depth, surface }: RenderNodeProps) {
   const { t } = useTranslation('genui');
   if (depth > GENUI_LIMITS.depth) {
     return <GenUIFallback message={t('renderer.depthExceeded')} />;
   }
 
-  const children = renderChildren(node, depth);
+  const children = renderChildren(node, depth, surface);
   const props = node.props;
 
   if (typeof node.type === 'string' && node.type.startsWith('plugin:')) {
@@ -101,6 +122,13 @@ function GenUINode({ node, depth }: RenderNodeProps) {
     return <PluginGenuiView entry={entry} props={{ ...(props ?? {}) }} />;
   }
 
+  // Defesa em profundidade para specs construídos fora do `parseGenUI`: um
+  // componente exclusivo dos Agentes nunca aparece nos layouts Chat/Code.
+  const definition = componentSpec(node.type);
+  if (definition && !componentAvailableIn(definition, surface)) {
+    return <GenUIFallback message={t('renderer.surfaceUnavailable', { type: String(node.type) })} />;
+  }
+
   switch (node.type) {
     case 'card':
       return <GenUICard props={props}>{children}</GenUICard>;
@@ -109,7 +137,7 @@ function GenUINode({ node, depth }: RenderNodeProps) {
     case 'grid':
       return <GenUIGrid props={props}>{children}</GenUIGrid>;
     case 'tabs':
-      return <GenUITabs node={node} depth={depth} />;
+      return <GenUITabs node={node} depth={depth} surface={surface} />;
     case 'reveal':
       return <GenUIReveal props={props}>{children}</GenUIReveal>;
     case 'section':
@@ -200,6 +228,22 @@ function GenUINode({ node, depth }: RenderNodeProps) {
       return <GenUITestRun props={props} />;
     case 'agentCard':
       return <GenUIAgentCard props={props}>{children}</GenUIAgentCard>;
+    case 'taskCard':
+      return <GenUITaskCard props={props}>{children}</GenUITaskCard>;
+    case 'taskBoard':
+      return <GenUITaskBoard props={props} />;
+    case 'handoffCard':
+      return <GenUIHandoffCard props={props} />;
+    case 'agentMessage':
+      return <GenUIAgentMessage props={props} />;
+    case 'routineCard':
+      return <GenUIRoutineCard props={props} />;
+    case 'routineRuns':
+      return <GenUIRoutineRuns props={props} />;
+    case 'appCall':
+      return <GenUIAppCall props={props} />;
+    case 'teamPulse':
+      return <GenUITeamPulse props={props} />;
     case 'activityFeed':
       return <GenUIActivityFeed props={props} />;
     case 'quiz':
@@ -209,7 +253,7 @@ function GenUINode({ node, depth }: RenderNodeProps) {
     case 'carousel':
       return <GenUICarousel props={props} />;
     case 'walkthrough':
-      return <GenUIWalkthroughNode node={node} depth={depth} />;
+      return <GenUIWalkthroughNode node={node} depth={depth} surface={surface} />;
     case 'lesson':
       return <GenUILesson props={props} />;
     case 'glossary':
@@ -234,7 +278,7 @@ function GenUINode({ node, depth }: RenderNodeProps) {
 }
 
 /** `tabs` maps each child component into a panel; the tab label comes from `props.label`. */
-function GenUITabs({ node, depth }: { node: GenUIComponent; depth: number }) {
+function GenUITabs({ node, depth, surface }: RenderNodeProps) {
   const { t } = useTranslation('genui');
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const panels = node.children ?? [];
@@ -252,7 +296,7 @@ function GenUITabs({ node, depth }: { node: GenUIComponent; depth: number }) {
       </TabsList>
       {panels.map((panel, index) => (
         <TabsContent key={index} value={`${baseId}-${index}`} className="flex flex-col gap-3">
-          <GenUINode node={panel} depth={depth + 1} />
+          <GenUINode node={panel} depth={depth + 1} surface={surface} />
         </TabsContent>
       ))}
     </Tabs>
@@ -260,7 +304,7 @@ function GenUITabs({ node, depth }: { node: GenUIComponent; depth: number }) {
 }
 
 /** `walkthrough` reuses child panels as locally navigated teaching steps. */
-function GenUIWalkthroughNode({ node, depth }: RenderNodeProps) {
+function GenUIWalkthroughNode({ node, depth, surface }: RenderNodeProps) {
   const { t } = useTranslation('genui');
   const panels = node.children ?? [];
   if (!panels.length) return <GenUIFallback message={t('renderer.emptyTabs')} />;
@@ -268,7 +312,7 @@ function GenUIWalkthroughNode({ node, depth }: RenderNodeProps) {
     propString(panel.props, 'label', `${t('walkthrough.aria')} ${index + 1}`),
   );
   const rendered = panels.map((panel, index) => (
-    <GenUINode key={index} node={panel} depth={depth + 1} />
+    <GenUINode key={index} node={panel} depth={depth + 1} surface={surface} />
   ));
   return <GenUIWalkthrough props={node.props} labels={labels} panels={rendered} />;
 }
@@ -276,14 +320,16 @@ function GenUIWalkthroughNode({ node, depth }: RenderNodeProps) {
 export interface GenUIRendererProps {
   spec: GenUISpec;
   className?: string;
+  /** Active layout; defaults to `chat` for callers outside the transcript. */
+  surface?: GenUISurface;
 }
 
 /** Renders a sanitized generative UI spec using only whitelisted primitives. */
-export function GenUIRenderer({ spec, className }: GenUIRendererProps) {
+export function GenUIRenderer({ spec, className, surface = 'chat' }: GenUIRendererProps) {
   return (
     <div className={cn('flex min-w-0 flex-col gap-3 text-[13.5px] leading-relaxed text-foreground', className)}>
       {spec.components.map((component, index) => (
-        <GenUINode key={index} node={component} depth={0} />
+        <GenUINode key={index} node={component} depth={0} surface={surface} />
       ))}
     </div>
   );

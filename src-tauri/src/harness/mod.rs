@@ -1492,7 +1492,7 @@ fn code_prompt_snapshot(
 
     // Constrói uma única vez (data da sessão congelada; sem relógio) e persiste.
     let session_date = prompt::session_date(conversation.created_at);
-    let mut system_prompt = code::prompt::build_system_prompt_with_genui(
+    let mut system_prompt = code::prompt::build_system_prompt_with_surface(
         model,
         &prompt_ctx,
         tool_prompts,
@@ -1500,6 +1500,11 @@ fn code_prompt_snapshot(
         &session_date,
         &settings.locale,
         settings.genui_enabled,
+        if agent.is_some() {
+            tools::genui::GenUiSurface::Agent
+        } else {
+            tools::genui::GenUiSurface::Code
+        },
     );
     // Agent persona on top of the coding profile: identity, instructions and
     // the optional memory guidance. It never grants permissions.
@@ -2844,7 +2849,7 @@ pub async fn run_turn(
     let system_prompt = match (profile, code_context.as_ref()) {
         (TurnProfile::Code, Some(code_ctx)) => match code_snapshot.as_ref() {
             Some(snapshot) => snapshot.system_prompt.clone(),
-            None => code::prompt::build_system_prompt_with_genui(
+            None => code::prompt::build_system_prompt_with_surface(
                 &model,
                 &code_ctx.prompt_context(),
                 &code_tool_prompts_list,
@@ -2852,6 +2857,11 @@ pub async fn run_turn(
                 &session_date,
                 &settings.locale,
                 settings.genui_enabled,
+                if agent.is_some() {
+                    tools::genui::GenUiSurface::Agent
+                } else {
+                    tools::genui::GenUiSurface::Code
+                },
             ),
         },
         _ => match chat_snapshot.as_ref() {
@@ -4243,7 +4253,14 @@ pub async fn run_turn(
     // regressões de prompt/contrato visíveis durante o desenvolvimento.
     if cfg!(debug_assertions) {
         let contract = tools::genui::contract();
-        let blocks = tools::genui::scan_markdown_blocks(&full_text);
+        let surface = if options.agent_id.is_some()
+            || conversation.mode == crate::domain::CONVERSATION_MODE_AGENT
+        {
+            tools::genui::GenUiSurface::Agent
+        } else {
+            tools::genui::GenUiSurface::Chat
+        };
+        let blocks = tools::genui::scan_markdown_blocks_with(&full_text, surface);
         for (index, analysis) in blocks.iter().enumerate() {
             for diagnostic in &analysis.diagnostics {
                 let severity = match diagnostic.severity {

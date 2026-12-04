@@ -77,6 +77,14 @@ GenUI component, or when a plugin renders a `presentation` of kind `genui`.
 | `equation` | leaf | content | KaTeX math expression with an accessible source label. | `latex`: text ≤400; `caption`: text ≤200; `display`: boolean; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
 | `diagram` | leaf | content | Sanitized Mermaid diagram (flowchart, sequence, ER, Gantt, mindmap and other kinds). | `source`: text ≤4000; `kind`: enum (flowchart/sequence/class/state/er/gantt/mindmap/timeline/journey/quadrant/sankey/xy/block/packet/architecture/git/pie); `title`: text ≤80; `caption`: text ≤200; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
 | `annotatedCode` | leaf | data | Code snippet with line annotations and a copy button. | `code`: text ≤4000; `language`: text ≤40; `annotations`: array; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
+| `taskCard` | container | agent | Compact status card for one agent task, with an optional action slot. | `title`: text ≤120; `taskId`: text ≤80; `status`: enum (queued/accepted/running/waiting_input/waiting_approval/review/handoff_pending/done/cancelled/failed/declined); `owner`: text ≤80; `priority`: number; `brief`: text ≤240; `acceptance`: text ≤240; `due`: text ≤60 |
+| `taskBoard` | leaf | agent | Board of agent tasks grouped by status. | `title`: text ≤120; `items`: array |
+| `handoffCard` | leaf | agent | Agent-to-agent handoff with the next steps. | `from`: text ≤80; `to`: text ≤80; `task`: text ≤120; `summary`: text ≤240; `nextSteps`: text ≤400; `status`: enum (pending/accepted/done/declined); `at`: text ≤40 |
+| `agentMessage` | leaf | agent | One message from an agent channel or DM, with its sender and mentions. | `from`: text ≤80; `content`: text ≤2000; `channel`: text ≤80; `role`: enum (agent/user/system); `at`: text ≤40; `mentions`: array |
+| `routineCard` | leaf | agent | Routine definition, cadence and last execution health. | `title`: text ≤120; `agent`: text ≤80; `schedule`: enum (interval/daily/event); `when`: text ≤100; `trigger`: enum (schedule/event/manual); `enabled`: boolean; `lastStatus`: enum (never/queued/ok/error/running); `nextRun`: text ≤60; `lastRun`: text ≤60; `href`: url |
+| `routineRuns` | leaf | agent | Recent runs of an agent routine with status and duration. | `routine`: text ≤120; `runs`: array |
+| `appCall` | leaf | agent | Result of one Composio app action, shown as a read-only summary. | `app`: text ≤80; `tool`: text ≤80; `status`: enum (pending/running/done/error/needs_connection/needs_approval); `title`: text ≤120; `summary`: text ≤240; `details`: array; `result`: text ≤600; `href`: url |
+| `teamPulse` | leaf | agent | Compact roster of agents with status and queue depth. | `focus`: text ≤120; `agents`: array |
 
 ### GenUI rules
 

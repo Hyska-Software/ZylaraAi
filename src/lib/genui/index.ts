@@ -15,7 +15,10 @@ export {
   GENUI_ICONS,
   GENUI_LIMITS,
   GENUI_RULE_MAP,
+  GENUI_SURFACES,
   GENUI_TYPES,
+  componentAvailableIn,
+  componentSpec,
 } from './contract';
 export type {
   GenUIActionKindSpec,
@@ -29,12 +32,14 @@ export type {
   GenUIItemSpec,
   GenUIPropSpec,
   GenUIPropType,
+  GenUISurface,
+  GenUISurfacesSpec,
 } from './contract';
 export { capDiagnostics, createDiagnosticSink } from './diagnostics';
 export type { DiagnosticSink } from './diagnostics';
 export { lintGenUI } from './lint';
 export { normalizeGenUI } from './normalize';
-export type { GenUINormalizeResult } from './normalize';
+export type { GenUINormalizeOptions, GenUINormalizeResult } from './normalize';
 export {
   CHART_TYPES,
   asStringArray,
@@ -47,7 +52,7 @@ export {
   propObjectArray,
   propString,
 } from './schema';
-export type { ChartDatum, ChartKind, ChartSpec } from './schema';
+export type { ChartDatum, ChartKind, ChartSpec, GenUIParseOptions } from './schema';
 export type {
   GenUIComponent,
   GenUIDiagnostic,

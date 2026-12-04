@@ -149,7 +149,7 @@ describe('parseGenUI', () => {
     ]) {
       expect(GENUI_TYPES).toContain(type);
     }
-    expect(GENUI_TYPES).toHaveLength(62);
+    expect(GENUI_TYPES).toHaveLength(GENUI_CONTRACT.components.length);
   });
 
   it('keeps the limits aligned with the shared contract', () => {

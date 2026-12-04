@@ -42,7 +42,15 @@ export interface GenUIPropSpec {
 }
 
 export type GenUIComponentKind = 'leaf' | 'container';
-export type GenUIComponentCategory = 'layout' | 'data' | 'content' | 'interaction' | 'plugin';
+export type GenUIComponentCategory = 'layout' | 'data' | 'content' | 'interaction' | 'agent' | 'plugin';
+
+/** Layout where a block is validated/rendered. */
+export type GenUISurface = 'chat' | 'code' | 'agent';
+
+export interface GenUISurfacesSpec {
+  values: GenUISurface[];
+  default: GenUISurface[];
+}
 
 export interface GenUIComponentSpec {
   type: string;
@@ -52,7 +60,14 @@ export interface GenUIComponentSpec {
   /** Linha usada no catálogo do system prompt (contrato exato das props). */
   doc: string;
   acceptsChildren: boolean;
+  /** Optional layout restriction; absent means available in every surface. */
+  surfaces?: GenUISurface[];
   props: Record<string, GenUIPropSpec>;
+}
+
+/** Universal components have no `surfaces`; agent-only ones declare `['agent']`. */
+export function componentAvailableIn(spec: GenUIComponentSpec, surface: GenUISurface): boolean {
+  return !spec.surfaces || spec.surfaces.includes(surface);
 }
 
 export type GenUIDesignRuleCategory = 'structure' | 'data' | 'copy' | 'interaction' | 'a11y';
@@ -94,6 +109,7 @@ export interface GenUIContract {
     stringChars: number;
     diagnosticsPerCode: number;
   };
+  surfaces: GenUISurfacesSpec;
   icons: string[];
   interactions: { description: string; actionKinds: GenUIActionKindSpec[]; rules: string[] };
   components: GenUIComponentSpec[];
@@ -131,6 +147,7 @@ export function componentSpec(type: unknown): GenUIComponentSpec | undefined {
 }
 
 export const GENUI_TYPES: readonly string[] = GENUI_CONTRACT.components.map((component) => component.type);
+export const GENUI_SURFACES: readonly GenUISurface[] = GENUI_CONTRACT.surfaces.values;
 export const GENUI_ICONS: readonly string[] = GENUI_CONTRACT.icons;
 export const GENUI_ACTION_KINDS: readonly ('prompt' | 'copy')[] = GENUI_CONTRACT.interactions.actionKinds.map(
   (kind) => kind.kind,

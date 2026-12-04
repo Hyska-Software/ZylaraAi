@@ -2,7 +2,8 @@ import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { parseGenUI, type GenUIDiagnostic } from '@/lib/genui';
+import { parseGenUI, type GenUIDiagnostic, type GenUISurface } from '@/lib/genui';
+import { useUiStore } from '@/lib/store';
 import { CodeBlock } from './CodeBlock';
 import { GenUIRenderer } from './GenUIRenderer';
 
@@ -66,7 +67,9 @@ function DiagnosticList({ diagnostics, error }: { diagnostics: GenUIDiagnostic[]
  */
 export function GenUIBlock({ source, className }: GenUIBlockProps) {
   const { t } = useTranslation('genui');
-  const result = useMemo(() => parseGenUI(source), [source]);
+  const layoutMode = useUiStore((state) => state.layoutMode);
+  const surface: GenUISurface = layoutMode === 'agent' ? 'agent' : layoutMode === 'code' ? 'code' : 'chat';
+  const result = useMemo(() => parseGenUI(source, { surface }), [source, surface]);
   const { spec, diagnostics, error, warnings } = result;
 
   useEffect(() => {
@@ -98,7 +101,7 @@ export function GenUIBlock({ source, className }: GenUIBlockProps) {
 
   return (
     <div className={cn('zylara-genui my-3', className)}>
-      <GenUIRenderer spec={spec} />
+      <GenUIRenderer spec={spec} surface={surface} />
     </div>
   );
 }
