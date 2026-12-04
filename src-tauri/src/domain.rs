@@ -1913,22 +1913,24 @@ pub struct ComposioToolkitSummary {
     pub tools_count: Option<u32>,
 }
 
-/// Session tool result envelope. `resultType` is authoritative for success;
+/// Session tool result envelope. REST v3.1 returns snake_case keys while the
+/// SDK-shaped fixtures use camelCase; both are accepted on input, and IPC
+/// serialization stays camelCase. `result_type` is authoritative for success;
 /// `error` may be empty on a failed execution.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ComposioExecuteResult {
-    #[serde(default)]
+    #[serde(default, alias = "result_type")]
     pub result_type: String,
     #[serde(default)]
     pub data: serde_json::Value,
     #[serde(default)]
     pub error: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "log_id")]
     pub log_id: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "input_requests")]
     pub input_requests: Vec<serde_json::Value>,
-    #[serde(default)]
+    #[serde(default, alias = "request_state")]
     pub request_state: Option<serde_json::Value>,
 }
 

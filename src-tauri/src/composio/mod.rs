@@ -375,12 +375,12 @@ mod tests {
         let (_dir, fake, manager) = setup();
         fake.push(json!({ "session_id": "sess-1" }));
         fake.push(json!({
-            "resultType": "failed",
+            "result_type": "failed",
             "data": {},
             "error": null,
-            "logId": "log-1",
-            "inputRequests": [{ "question": "approve?" }],
-            "requestState": { "state": "opaque" }
+            "log_id": "log-1",
+            "input_requests": [{ "id": "q1", "question": "approve?" }],
+            "request_state": "opaque"
         }));
         let result = manager
             .execute("conv-1", "GMAIL_FETCH_EMAILS", json!({}))
@@ -390,12 +390,30 @@ mod tests {
         assert!(result.error.is_none());
         assert_eq!(result.log_id.as_deref(), Some("log-1"));
         assert_eq!(result.input_requests.len(), 1);
-        assert!(result.request_state.is_some());
+        assert_eq!(result.request_state, Some(serde_json::json!("opaque")));
         let calls = fake.calls();
         assert_eq!(
             calls[1].body.as_ref().unwrap()["tool_slug"],
             "GMAIL_FETCH_EMAILS"
         );
+    }
+
+    #[tokio::test]
+    async fn execute_accepts_camel_case_result_envelopes() {
+        let (_dir, fake, manager) = setup();
+        fake.push(json!({ "session_id": "sess-1" }));
+        fake.push(json!({
+            "resultType": "completed",
+            "data": { "ok": true },
+            "error": null,
+            "logId": "log-2"
+        }));
+        let result = manager
+            .execute("conv-1", "GMAIL_FETCH_EMAILS", json!({}))
+            .await
+            .expect("result");
+        assert_eq!(result.result_type, "completed");
+        assert_eq!(result.log_id.as_deref(), Some("log-2"));
     }
 
     #[tokio::test]

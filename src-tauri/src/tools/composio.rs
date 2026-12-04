@@ -674,6 +674,10 @@ fn outcome_from_result(
 ) -> ToolOutcome {
     if result.result_type != "completed" {
         let detail = failure_detail(&result);
+        eprintln!(
+            "[composio] failed tool={name} result_type={:?} log_id={:?} detail={detail}",
+            result.result_type, result.log_id
+        );
         let suffix = result
             .log_id
             .filter(|value| !value.is_empty())
@@ -728,6 +732,12 @@ fn outcome_from_result(
     } else {
         None
     };
+    eprintln!(
+        "[composio] ok tool={name} result_type={} log_id={:?} content_chars={}",
+        result.result_type,
+        result.log_id,
+        content.chars().count()
+    );
     ToolOutcome {
         content,
         summary: Some(summary),
@@ -805,6 +815,12 @@ async fn run(
         Ok(arguments) => arguments,
         Err(outcome) => return outcome,
     };
+    let logged_args = serde_json::to_string(&redact_sensitive(&arguments))
+        .unwrap_or_else(|_| "{}".to_string());
+    eprintln!(
+        "[composio] tool={name} conversation={} args={logged_args}",
+        env.conversation_id
+    );
     env.progress(crate::i18n::t_args(
         "tools.composio.progress.start",
         &[("tool", name)],
@@ -1245,6 +1261,30 @@ mod tests {
             calls[1].body.as_ref().unwrap()["arguments"]["session"],
             json!({ "id": "wf-1" })
         );
+    }
+
+    #[tokio::test]
+    async fn snake_case_result_envelope_is_a_success() {
+        let fixture = setup();
+        fixture.fake.push(session_response());
+        fixture.fake.push(json!({
+            "result_type": "completed",
+            "data": {
+                "results": [{ "index": 1, "primary_tool_slugs": ["GMAIL_FETCH_EMAILS"] }]
+            },
+            "error": null,
+            "log_id": "log-wire-1"
+        }));
+        let rt = runtime(fixture.db.clone());
+        let outcome = run_chat(
+            &rt,
+            "call-1",
+            SEARCH,
+            &json!({ "queries": [{ "use_case": "list recent emails" }] }),
+        )
+        .await;
+        assert!(!outcome.is_error, "{:?}", outcome.content);
+        assert!(outcome.content.contains("GMAIL_FETCH_EMAILS"));
     }
 
     #[tokio::test]

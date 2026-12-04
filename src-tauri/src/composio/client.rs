@@ -16,6 +16,54 @@ use crate::domain::{
 
 pub const API_BASE: &str = "https://backend.composio.dev/api/v3.1";
 
+/// REST v3.1 expects continuation fields at the top level of execute bodies;
+/// the native tools carry them inside their own `arguments` object.
+fn execution_body(slug_key: &str, slug: &str, mut arguments: Value) -> Value {
+    let mut body = json!({ slug_key: slug });
+    if let Value::Object(map) = &mut arguments {
+        if let Some(responses) = map.remove("input_responses") {
+            body["input_responses"] = normalize_input_responses(responses);
+        }
+        if let Some(state) = map.remove("request_state") {
+            body["request_state"] = state;
+        }
+    }
+    body["arguments"] = arguments;
+    body
+}
+
+fn normalize_input_responses(value: Value) -> Value {
+    let Value::Array(items) = &value else {
+        return value;
+    };
+    let mut keyed = serde_json::Map::new();
+    for item in items {
+        if let Some(id) = item.get("id").and_then(Value::as_str) {
+            keyed.insert(id.to_string(), item.clone());
+        }
+    }
+    if keyed.is_empty() {
+        value
+    } else {
+        Value::Object(keyed)
+    }
+}
+
+fn log_execution_result(slug: &str, result: &ComposioExecuteResult) {
+    let data_keys: Vec<&str> = result
+        .data
+        .as_object()
+        .map(|map| map.keys().map(String::as_str).collect())
+        .unwrap_or_default();
+    eprintln!(
+        "[composio] parsed slug={slug} result_type={:?} error={:?} log_id={:?} input_requests={} data_keys={data_keys:?}",
+        result.result_type,
+        result.error,
+        result.log_id,
+        result.input_requests.len()
+    );
+}
+
 pub struct ComposioClient {
     transport: Arc<dyn ComposioTransport>,
     api_key: String,
@@ -111,11 +159,14 @@ impl ComposioClient {
                 "POST",
                 &format!("/tool_router/session/{session_id}/execute"),
                 Vec::new(),
-                Some(json!({ "tool_slug": tool_slug, "arguments": arguments })),
+                Some(execution_body("tool_slug", tool_slug, arguments)),
                 false,
             )
             .await?;
-        serde_json::from_value(value).map_err(|error| anyhow!("COMPOSIO_INVALID_RESULT: {error}"))
+        let result: ComposioExecuteResult =
+            serde_json::from_value(value).map_err(|error| anyhow!("COMPOSIO_INVALID_RESULT: {error}"))?;
+        log_execution_result(tool_slug, &result);
+        Ok(result)
     }
 
     pub async fn execute_meta(
@@ -129,11 +180,14 @@ impl ComposioClient {
                 "POST",
                 &format!("/tool_router/session/{session_id}/execute_meta"),
                 Vec::new(),
-                Some(json!({ "slug": slug, "arguments": arguments })),
+                Some(execution_body("slug", slug, arguments)),
                 false,
             )
             .await?;
-        serde_json::from_value(value).map_err(|error| anyhow!("COMPOSIO_INVALID_RESULT: {error}"))
+        let result: ComposioExecuteResult =
+            serde_json::from_value(value).map_err(|error| anyhow!("COMPOSIO_INVALID_RESULT: {error}"))?;
+        log_execution_result(slug, &result);
+        Ok(result)
     }
 
     pub async fn link(&self, session_id: &str, toolkit: &str) -> Result<String> {
@@ -316,5 +370,36 @@ mod tests {
         assert_eq!(gmail.logo_url.as_deref(), Some("https://example.test/gmail.svg"));
         assert_eq!(gmail.categories, vec!["Communication".to_string(), "Email".to_string()]);
         assert_eq!(gmail.tools_count, Some(42));
+    }
+
+    #[tokio::test]
+    async fn execute_meta_hoists_continuation_fields_to_top_level() {
+        let fake = Arc::new(FakeTransport::new());
+        fake.push(json!({
+            "result_type": "completed",
+            "data": {},
+            "error": null,
+            "log_id": "log-2"
+        }));
+        let client = ComposioClient::new(fake.clone(), "key".to_string());
+        let result = client
+            .execute_meta(
+                "sess-1",
+                "COMPOSIO_MULTI_EXECUTE_TOOL",
+                json!({
+                    "tools": [],
+                    "input_responses": [{ "id": "q1", "action": "accept", "content": {} }],
+                    "request_state": "state-1"
+                }),
+            )
+            .await
+            .expect("result");
+        assert_eq!(result.result_type, "completed");
+        let calls = fake.calls();
+        let body = calls[0].body.as_ref().expect("body");
+        assert_eq!(body["input_responses"]["q1"]["action"], "accept");
+        assert_eq!(body["request_state"], "state-1");
+        assert!(body["arguments"].get("input_responses").is_none());
+        assert!(body["arguments"].get("request_state").is_none());
     }
 }
