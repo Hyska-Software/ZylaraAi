@@ -23,6 +23,14 @@ const skillsVisible = () => useAppStore.getState().settings.skillsPanelEnabled;
 
 export const HOST_NAV: HostNavEntry[] = [
   {
+    key: 'host:overview-agent',
+    layouts: ['agent'],
+    order: 10,
+    page: 'overview',
+    icon: 'LayoutGrid',
+    titleKey: 'agents:overview.title',
+  },
+  {
     key: 'host:library',
     layouts: ['chat'],
     order: 20,
@@ -211,7 +219,8 @@ function openHostNavTarget(page: string, layout: LayoutMode): void {
     return;
   }
   if (layout === 'agent') {
-    if (page === 'apps') ui.setAgentView('apps');
+    if (page === 'overview') ui.setAgentView('overview');
+    else if (page === 'apps') ui.setAgentView('apps');
     else if (page === 'plugins') ui.setAgentView('plugins');
     else if (page === 'work') ui.setAgentView('work');
     else if (page === 'routines') ui.setAgentView('routines');

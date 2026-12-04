@@ -6,6 +6,9 @@ const mocks = vi.hoisted(() => ({
   getAgentUsage: vi.fn(),
   getUsageStats: vi.fn(),
   listAllAgentRoutines: vi.fn(),
+  listAgentUsage: vi.fn(),
+  listAgentTasks: vi.fn(),
+  listActiveTurns: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({ api: mocks }));
@@ -79,6 +82,9 @@ beforeEach(() => {
   mocks.getAgentUsage.mockResolvedValue(null);
   mocks.getUsageStats.mockResolvedValue(emptyStats);
   mocks.listAllAgentRoutines.mockResolvedValue([]);
+  mocks.listAgentUsage.mockResolvedValue([]);
+  mocks.listAgentTasks.mockResolvedValue([]);
+  mocks.listActiveTurns.mockResolvedValue([]);
   useAgentStore.setState({
     agentsById: { [agent.id]: agent },
     orderedIds: [agent.id],
@@ -135,6 +141,16 @@ describe('AgentWorkspace — right panel', () => {
 
     expect(await screen.findByRole('button', { name: /Restaurar agente/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Abrir painel do agente' })).toBeTruthy();
+  });
+});
+
+describe('AgentWorkspace — overview page', () => {
+  it('renders the overview surface when no agent is selected', async () => {
+    useUiStore.setState({ activeAgentId: null, activeChannelId: null, agentView: 'overview' });
+    render(<AgentWorkspace />);
+
+    expect(await screen.findByRole('heading', { name: 'Visão Geral' })).toBeTruthy();
+    expect(screen.getByRole('timer')).toBeTruthy();
   });
 });
 

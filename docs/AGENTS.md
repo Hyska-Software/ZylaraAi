@@ -25,6 +25,12 @@ background, mensagens enfileiradas e conclusões recentes. Ela e o diálogo
 **Atividade** compartilham `src/lib/agentActivity.ts`; a navegação de host
 `work` está em `src/lib/plugins/ui/nav.ts`.
 
+A visão **Visão Geral** (`AgentView='overview'`) é o painel somente leitura do dia:
+data/hora local, tokens e custo do dia, rotinas e tarefas com prazo agendadas para
+hoje, agentes executados recentemente e trabalho que precisa de atenção. Ela reusa
+as APIs existentes de uso, rotinas e tarefas — não adiciona comandos nem estado
+persistido, e o view inicial continua sendo `team`.
+
 Arquivos principais:
 
 - `src-tauri/src/acp/**` — runtime de agentes ACP externos (Registry + subprocesso JSON-RPC);

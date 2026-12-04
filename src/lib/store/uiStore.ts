@@ -41,9 +41,9 @@ export interface PluginPageTarget {
 
 /**
  * Center surface inside the Agentes layout when no agent/channel is selected.
- * Volatile: `stats` and `routines` never survive an app restart.
+ * Volatile: `overview`, `stats` and `routines` never survive an app restart.
  */
-export type AgentView = 'team' | 'work' | 'stats' | 'routines' | 'plugins' | 'apps';
+export type AgentView = 'overview' | 'team' | 'work' | 'stats' | 'routines' | 'plugins' | 'apps';
 
 /** Dialog de criação/edição de agente (volátil). */
 export type AgentEditorState =

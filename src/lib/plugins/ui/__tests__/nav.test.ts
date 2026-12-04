@@ -54,6 +54,7 @@ describe('plugin navigation', () => {
       'host:skills-chat',
     ]);
     expect(navEntries('agent', [pluginEntry]).map((entry) => entry.key)).toEqual([
+      'host:overview-agent',
       'host:plugins-agent',
       'host:apps-agent',
       'host:team-agent',
@@ -110,6 +111,13 @@ describe('plugin navigation', () => {
     expect(work).toBeTruthy();
     openNavTarget(work as NavEntry);
     expect(useUiStore.getState().agentView).toBe('work');
+  });
+
+  it('opens the central Overview surface from the agent host entry', () => {
+    const overview = navEntries('agent', []).find((entry) => entry.key === 'host:overview-agent');
+    expect(overview).toBeTruthy();
+    openNavTarget(overview as NavEntry);
+    expect(useUiStore.getState().agentView).toBe('overview');
   });
 
   it('opens the apps catalog in chat, code and agent layouts', () => {

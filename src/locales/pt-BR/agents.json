@@ -1197,6 +1197,55 @@
     "empty": "Nada por aqui agora.",
     "error": "Não foi possível carregar a atividade: {{error}}"
   },
+  "overview": {
+    "title": "Visão Geral",
+    "subtitle": "Seus agentes de relance — hoje, em um só lugar.",
+    "clockAria": "Data e hora locais atuais",
+    "refreshAria": "Atualizar visão geral",
+    "loading": "Carregando visão geral…",
+    "loadingAria": "Carregando visão geral",
+    "error": "Não foi possível carregar a visão geral: {{error}}",
+    "retry": "Tentar novamente",
+    "cards": {
+      "tokens": "Tokens hoje",
+      "tokensDetail": "{{turns}} turnos · todas as conversas",
+      "spend": "Gasto hoje",
+      "spendDetail": "Todas as conversas",
+      "agents": "Agentes ativos",
+      "agentsDetail": "{{count}} na sua equipe",
+      "attention": "Precisa de você",
+      "attentionDetail": "{{count}} aguardando uma decisão"
+    },
+    "agenda": {
+      "title": "Agendado para hoje",
+      "subtitle": "Rotinas e prazos de tarefas de hoje",
+      "empty": "Nada agendado para hoje.",
+      "routine": "Rotina",
+      "task": "Tarefa",
+      "paused": "Pausada",
+      "openRoutine": "Abrir rotina {{title}}",
+      "openTask": "Abrir tarefa {{title}}"
+    },
+    "recent": {
+      "title": "Agentes executados recentemente",
+      "subtitle": "Última atividade em todas as conversas",
+      "empty": "Nenhum agente foi executado ainda.",
+      "usage": "{{tokens}} tokens · {{turns}} turnos",
+      "open": "Abrir agente {{name}}"
+    },
+    "activity": {
+      "title": "Atividade em tempo real",
+      "running": "{{count}} em execução",
+      "attention": "{{count}} precisam de você",
+      "open": "Abrir Trabalho",
+      "empty": "Nada em execução ou aguardando agora."
+    },
+    "links": {
+      "work": "Trabalho",
+      "routines": "Rotinas",
+      "stats": "Estatísticas"
+    }
+  },
   "team": {
     "noDescription": "Sem descrição.",
     "openAgentAria": "Abrir agente {{name}}",

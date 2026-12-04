@@ -6,6 +6,7 @@ import { AgentChannelDialog } from './AgentChannelDialog';
 import { AgentChannelView } from './AgentChannelView';
 import { AgentEditorDialog } from './AgentEditorDialog';
 import { AgentHome, AgentWelcome } from './AgentHome';
+import { AgentOverviewView } from './AgentOverviewView';
 import { AgentRoutinesView } from './AgentRoutinesView';
 import { AgentSuggestionStrip } from './AgentSuggestionStrip';
 import { AgentStatsView } from './AgentStatsView';
@@ -194,13 +195,15 @@ export function AgentWorkspace() {
     ? undefined
     : agent
       ? agent.name
-      : agentView === 'stats'
-        ? t('team.stats')
-        : agentView === 'work'
-          ? t('workView.title')
-          : agentView === 'routines'
-            ? t('panel.tabs.routines')
-            : t('team.title');
+      : agentView === 'overview'
+        ? t('overview.title')
+        : agentView === 'stats'
+          ? t('team.stats')
+          : agentView === 'work'
+            ? t('workView.title')
+            : agentView === 'routines'
+              ? t('panel.tabs.routines')
+              : t('team.title');
 
   // A layout switch can leave the Chat/Code active id around for one paint. It
   // must never leak into the Agentes composer as an invisible send target.
@@ -248,7 +251,9 @@ export function AgentWorkspace() {
   if (!agent) {
     return (
       <AgentSurface title={chromeTitle}>
-        {agentView === 'stats' ? (
+        {agentView === 'overview' ? (
+          <AgentOverviewView />
+        ) : agentView === 'stats' ? (
           <AgentStatsView />
         ) : agentView === 'work' ? (
           <AgentWorkView />

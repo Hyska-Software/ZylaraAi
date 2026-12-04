@@ -1197,6 +1197,55 @@
     "empty": "Nothing here right now.",
     "error": "Could not load activity: {{error}}"
   },
+  "overview": {
+    "title": "Overview",
+    "subtitle": "Your agents at a glance — today, in one place.",
+    "clockAria": "Current local date and time",
+    "refreshAria": "Refresh overview",
+    "loading": "Loading overview…",
+    "loadingAria": "Loading overview",
+    "error": "Could not load the overview: {{error}}",
+    "retry": "Try again",
+    "cards": {
+      "tokens": "Tokens today",
+      "tokensDetail": "{{turns}} turns · all conversations",
+      "spend": "Spend today",
+      "spendDetail": "All conversations",
+      "agents": "Active agents",
+      "agentsDetail": "{{count}} in your team",
+      "attention": "Needs you",
+      "attentionDetail": "{{count}} waiting for a decision"
+    },
+    "agenda": {
+      "title": "Scheduled today",
+      "subtitle": "Routines and task deadlines for today",
+      "empty": "Nothing scheduled for today.",
+      "routine": "Routine",
+      "task": "Task",
+      "paused": "Paused",
+      "openRoutine": "Open routine {{title}}",
+      "openTask": "Open task {{title}}"
+    },
+    "recent": {
+      "title": "Recently active agents",
+      "subtitle": "Last activity across all conversations",
+      "empty": "No agent has run yet.",
+      "usage": "{{tokens}} tokens · {{turns}} turns",
+      "open": "Open agent {{name}}"
+    },
+    "activity": {
+      "title": "Live activity",
+      "running": "{{count}} running",
+      "attention": "{{count}} need you",
+      "open": "Open Work",
+      "empty": "Nothing running or waiting right now."
+    },
+    "links": {
+      "work": "Work",
+      "routines": "Routines",
+      "stats": "Stats"
+    }
+  },
   "team": {
     "noDescription": "No description.",
     "openAgentAria": "Open agent {{name}}",

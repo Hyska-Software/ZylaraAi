@@ -166,6 +166,16 @@ describe('CompactRail', () => {
     expect(screen.getByRole('button', { name: 'Routines' })).toBeTruthy();
   });
 
+  it('opens the overview from the Agents rail', () => {
+    useUiStore.setState({ activeAgentId: null, agentView: 'team' });
+    render(<CompactRail layout="agent" />);
+
+    const overview = screen.getByRole('button', { name: 'Overview' });
+    expect(overview).toBeTruthy();
+    fireEvent.click(overview);
+    expect(useUiStore.getState().agentView).toBe('overview');
+  });
+
   it('toggles the left sidebar from the rail', () => {
     useUiStore.setState({ sidebarOpen: true });
     render(<CompactRail layout="code" />);
