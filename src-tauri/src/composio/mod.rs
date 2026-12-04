@@ -167,17 +167,21 @@ impl ComposioManager {
         }
         let connections = self.connections().await?;
         for toolkit in required_toolkits {
-            let active = connections.items.iter().find(|item| {
+            let is_active = |item: &crate::domain::ComposioConnectionSummary| {
                 item.toolkit == *toolkit && item.status.eq_ignore_ascii_case("ACTIVE")
-            });
-            let Some(active) = active else {
+            };
+            if !connections.items.iter().any(|item| is_active(item)) {
                 bail!("{}", crate::i18n::t_args(
                     "composio.preflight.connectionMissing",
                     &[("toolkit", toolkit)],
                 ));
-            };
+            }
             if let Some(account_id) = pinned.get(toolkit) {
-                if active.connected_account_id != *account_id {
+                if !connections
+                    .items
+                    .iter()
+                    .any(|item| is_active(item) && item.connected_account_id == *account_id)
+                {
                     bail!("{}", crate::i18n::t_args(
                         "composio.preflight.connectionPinned",
                         &[("toolkit", toolkit)],
@@ -450,5 +454,22 @@ mod tests {
 
         fake.push(active);
         assert!(manager.preflight(&["github".to_string()], &BTreeMap::new()).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn preflight_accepts_a_pinned_second_active_account() {
+        let (_dir, fake, manager) = setup();
+        fake.push(json!({
+            "items": [
+                { "id": "ca_1", "status": "ACTIVE", "toolkit": { "slug": "gmail" } },
+                { "id": "ca_2", "status": "ACTIVE", "toolkit": { "slug": "gmail" } }
+            ],
+            "next_cursor": null
+        }));
+        let pinned = BTreeMap::from([("gmail".to_string(), "ca_2".to_string())]);
+        manager
+            .preflight(&["gmail".to_string()], &pinned)
+            .await
+            .expect("the pinned account need not be the first active one");
     }
 }

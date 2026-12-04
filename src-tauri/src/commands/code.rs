@@ -762,6 +762,12 @@ fn rule_from_request(
         }
         ApprovalScope::Global => None,
     };
+    // Composio approvals carry a generic `Other` detail. Deriving the rule from
+    // that text would never match `composio__*`, so "always accept" would be
+    // silently ineffective for apps. Bind it to the tool wire name instead.
+    if request.tool.starts_with("composio__") {
+        return Ok(("exact".to_string(), request.tool.clone(), scope_id));
+    }
     let (matcher, pattern) = match &request.detail {
         crate::domain::ApprovalDetail::Command { command, .. } => {
             ("prefix".to_string(), command.trim().to_string())
@@ -1900,6 +1906,20 @@ mod tests {
         let (_, _, global_scope) =
             rule_from_request(&db, &request, ApprovalScope::Global).expect("global");
         assert!(global_scope.is_none());
+    }
+
+    #[test]
+    fn rule_from_request_binds_composio_always_rules_to_the_tool_name() {
+        let (db, conversation_id) = db_with_conversation();
+        let mut request = approval_request(&conversation_id, "composio__multi_execute");
+        request.detail = ApprovalDetail::Other {
+            text: "Execute Composio tool?".to_string(),
+        };
+        let (matcher, pattern, scope_id) =
+            rule_from_request(&db, &request, ApprovalScope::Session).expect("regra");
+        assert_eq!(matcher, "exact");
+        assert_eq!(pattern, "composio__multi_execute");
+        assert_eq!(scope_id.as_deref(), Some(conversation_id.as_str()));
     }
 
     #[test]

@@ -622,6 +622,7 @@
   "tools.composio.progress.done": "Composio `{tool}` finished",
   "tools.composio.progress.start": "Calling Composio `{tool}`…",
   "tools.composio.summary.connections": "Composio · {toolkit} connection",
+  "tools.composio.summary.connectionsList": "Composio · connected apps listed",
   "tools.composio.summary.failed": "the Composio call failed: {detail}",
   "tools.composio.summary.inputRequired": "Composio needs your input before continuing.",
   "tools.composio.summary.multiExecute": "Composio · app tools executed",

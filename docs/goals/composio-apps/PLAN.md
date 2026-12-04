@@ -349,6 +349,15 @@ Novos testes: `AppsTab` (5), `ComposerAppsChip` (2), card/canal (2) e
 **Limitações documentadas:** o mapa `connections` valida a conta antes da
 execução, mas não a fixa na chamada REST v1; o contador é em memória e reinicia
 com o app; custo de modelo segue em `usage_log`/`agentDailyCostLimitUsd`.
+O pré-voo passou a aceitar qualquer conta ativa fixada (não apenas a primeira),
+mas a sessão do Composio continua escolhendo a conta no momento da execução.
+
+**Ajuste pós-GA (autonomia e descoberta):** o card de aprovação do Chat passou a
+usar as mesmas opções e regras persistentes do Code (`policy::approval`),
+respeitando `PermissionMode::Autonomous` e falhando fechado sem canal em turnos
+não supervisionados; `composio__connections` sem `toolkits` lista contas ativas,
+e os resultados de `composio__search` são filtrados pela allowlist da persona.
+Catálogo e prompt só anunciam apps quando há chave configurada.
 
 **Critério de saída:** `cargo test --lib` (1868 passed; 0 failed; 23 ignored),
 `pnpm typecheck`, `pnpm test`, `pnpm build` e os três checks de i18n/copy verdes.

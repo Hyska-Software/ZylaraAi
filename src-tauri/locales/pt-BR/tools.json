@@ -622,6 +622,7 @@
   "tools.composio.progress.done": "Composio `{tool}` concluído",
   "tools.composio.progress.start": "Chamando o Composio `{tool}`…",
   "tools.composio.summary.connections": "Composio · conexão de {toolkit}",
+  "tools.composio.summary.connectionsList": "Composio · apps conectados listados",
   "tools.composio.summary.failed": "a chamada ao Composio falhou: {detail}",
   "tools.composio.summary.inputRequired": "O Composio precisa da sua entrada antes de continuar.",
   "tools.composio.summary.multiExecute": "Composio · ferramentas de apps executadas",

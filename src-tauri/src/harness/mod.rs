@@ -5852,6 +5852,10 @@ fn code_enabled_specs(
             // Plugin modes can hide tools and block mutating ones.
             .filter(|spec| !ctx.mode_tools_remove.iter().any(|name| name == spec.name))
             .filter(|spec| !ctx.mode_writes_blocked || !spec.mutating)
+            // Apps are advertised only when the project key is configured.
+            .filter(|spec| {
+                !spec.name.starts_with("composio__") || crate::tools::composio::composio_ready()
+            })
             .collect();
     // A plugin mode can re-expose a catalog tool that a flag disabled.
     if !ctx.mode_tools_add.is_empty() {
@@ -5866,6 +5870,9 @@ fn code_enabled_specs(
                 continue;
             }
             if ctx.mode_writes_blocked && spec.mutating {
+                continue;
+            }
+            if spec.name.starts_with("composio__") && !crate::tools::composio::composio_ready() {
                 continue;
             }
             specs.push(spec);
@@ -15648,7 +15655,12 @@ mod agent_loop_tests {
             .collect();
         assert!(top_level.contains(&"goal"));
         assert!(top_level.contains(&"validate_ui"));
-        assert_eq!(top_level.len(), 31, "catálogo Code: 31 tools");
+        let expected = if crate::tools::composio::composio_ready() {
+            31
+        } else {
+            26
+        };
+        assert_eq!(top_level.len(), expected, "catálogo Code");
         let subagent: Vec<&str> = code_enabled_specs(&context, &settings, 1, false)
             .iter()
             .map(|spec| spec.name)

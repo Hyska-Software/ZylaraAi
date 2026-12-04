@@ -23,7 +23,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use crate::domain::{
-    now_ms, ApprovalDetail, ApprovalOption, ApprovalRequest, ApprovalScope, CreateGoalInput,
+    now_ms, ApprovalDetail, ApprovalOption, ApprovalRequest, CreateGoalInput,
     FileChange, FileChangeKind, GoalOrigin, GoalView, PermissionMode, RiskClass, TodoItem, TurnKind,
     UpdateGoalInput,
 };
@@ -435,42 +435,6 @@ fn audit_append(ctx: &ToolCtx, kind: &str, payload: &Value) {
     let _ = session::append(&ctx.db, &ctx.conversation_id, Some(&ctx.turn_id), kind, payload);
 }
 
-fn approval_options() -> Vec<ApprovalOption> {
-    vec![
-        ApprovalOption {
-            id: "allow".into(),
-            label: crate::i18n::t("approvals.allowOnce"),
-            scope: None,
-        },
-        ApprovalOption {
-            id: "deny".into(),
-            label: crate::i18n::t("approvals.deny"),
-            scope: None,
-        },
-        ApprovalOption {
-            id: "allow_agent".into(),
-            label: crate::i18n::t("approvals.alwaysAgent"),
-            scope: Some(ApprovalScope::Agent),
-        },
-        ApprovalOption {
-            id: "allow_session".into(),
-            label: crate::i18n::t("approvals.alwaysSession"),
-            scope: Some(ApprovalScope::Session),
-        },
-        ApprovalOption {
-            id: "allow_workspace".into(),
-            label: crate::i18n::t("approvals.alwaysWorkspace"),
-            scope: Some(ApprovalScope::Workspace),
-        },
-        ApprovalOption {
-            id: "allow_global".into(),
-            label: crate::i18n::t("approvals.alwaysGlobal"),
-            scope: Some(ApprovalScope::Global),
-        },
-    ]
-}
-
-
 /// Runs a dynamic MCP server tool (`mcp__server__tool`).
 ///
 /// User "always allow/deny" rules win. In interactive modes, without a rule,
@@ -621,41 +585,13 @@ pub(crate) fn mcp_rule_decision(
     let agent_id = conversation
         .as_ref()
         .and_then(|conversation| conversation.agent_id.as_deref());
-    let mut approved = false;
-    for rule in ctx.policy_rules() {
-        if rule.tool != wire
-            && rule.tool != "mcp"
-            && rule.tool != "mcp__*"
-            && rule.tool != "composio"
-            && rule.tool != "composio__*"
-        {
-            continue;
-        }
-        if !crate::policy::rule_scope_applies(
-            rule,
-            ctx.conversation_id.as_str(),
-            workspace_id,
-            agent_id,
-        ) {
-            continue;
-        }
-        let matches = match rule.matcher.as_str() {
-            "prefix" => wire.starts_with(&rule.pattern),
-            "glob" => crate::policy::glob_match(&rule.pattern, wire),
-            _ => rule.pattern == wire,
-        };
-        if matches {
-            // Same precedence as `policy::decide`: a deny rule wins over any
-            // allow rule regardless of insertion order or scope.
-            if rule.decision == crate::domain::ApprovalDecision::Denied {
-                return Some(rule.decision);
-            }
-            if rule.decision == crate::domain::ApprovalDecision::Approved {
-                approved = true;
-            }
-        }
-    }
-    approved.then_some(crate::domain::ApprovalDecision::Approved)
+    crate::policy::approval::rule_decision_for_tool(
+        ctx.policy_rules(),
+        ctx.conversation_id.as_str(),
+        workspace_id,
+        agent_id,
+        wire,
+    )
 }
 
 fn truncate_json(value: &Value, max: usize) -> String {
@@ -792,7 +728,7 @@ pub(crate) async fn policy_check(
                         },
                     ]
                 } else {
-                    approval_options()
+                    crate::policy::approval::standard_options()
                 },
                 created_at: now_ms(),
             };

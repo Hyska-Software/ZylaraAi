@@ -240,7 +240,7 @@ pub fn definitions(options: &TurnOptions) -> Vec<ToolDefinition> {
     }
     // Composio meta-tools: always listed after the built-ins so the Chat spec
     // order and the wire catalog stay identical (`CHAT_SPECS` parity test).
-    if !options.composio_disabled {
+    if !options.composio_disabled && composio::composio_ready() {
         tools.extend(composio::definitions(crate::domain::TurnProfile::Chat));
     }
     // Agent capabilities restrict the catalog **after** the global gates: a
@@ -525,31 +525,42 @@ mod tests {
 
     #[test]
     fn definitions_respect_turn_options() {
+        let composio_names: Vec<String> = if crate::tools::composio::composio_ready() {
+            [
+                "composio__search",
+                "composio__schemas",
+                "composio__multi_execute",
+                "composio__connections",
+                "composio__wait",
+            ]
+            .iter()
+            .map(|name| (*name).to_string())
+            .collect()
+        } else {
+            Vec::new()
+        };
         let mut options = TurnOptions::default();
         options.web_search = true;
         options.create_files = true;
         options.run_code = true;
         let names: Vec<String> = definitions(&options).into_iter().map(|tool| tool.name).collect();
-        assert_eq!(
-            names,
-            vec![
-                "web_search",
-                "fetch_url",
-                "create_file",
-                "run_code",
-                "list_skills",
-                "read_skill",
-                "list_artifacts",
-                "read_artifact",
-                "validate_ui",
-                "install_plugin",
-                "composio__search",
-                "composio__schemas",
-                "composio__multi_execute",
-                "composio__connections",
-                "composio__wait"
-            ]
-        );
+        let mut expected: Vec<String> = [
+            "web_search",
+            "fetch_url",
+            "create_file",
+            "run_code",
+            "list_skills",
+            "read_skill",
+            "list_artifacts",
+            "read_artifact",
+            "validate_ui",
+            "install_plugin",
+        ]
+        .iter()
+        .map(|name| (*name).to_string())
+        .collect();
+        expected.extend(composio_names.iter().cloned());
+        assert_eq!(names, expected);
 
         options.web_search = false;
         options.create_files = false;
@@ -559,23 +570,20 @@ mod tests {
         // `validate_ui` e `install_plugin` são sempre expostas; apenas as duas
         // primeiras e a validação de UI não entram no orçamento de ferramentas
         // de dados.
-        assert_eq!(
-            names,
-            vec![
-                "fetch_url",
-                "list_skills",
-                "read_skill",
-                "list_artifacts",
-                "read_artifact",
-                "validate_ui",
-                "install_plugin",
-                "composio__search",
-                "composio__schemas",
-                "composio__multi_execute",
-                "composio__connections",
-                "composio__wait"
-            ]
-        );
+        let mut expected: Vec<String> = [
+            "fetch_url",
+            "list_skills",
+            "read_skill",
+            "list_artifacts",
+            "read_artifact",
+            "validate_ui",
+            "install_plugin",
+        ]
+        .iter()
+        .map(|name| (*name).to_string())
+        .collect();
+        expected.extend(composio_names);
+        assert_eq!(names, expected);
     }
 
     #[test]

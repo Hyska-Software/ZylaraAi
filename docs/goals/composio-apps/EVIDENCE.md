@@ -86,3 +86,21 @@ verificação; nenhuma mudança de catálogo faz parte desta entrega.
   `src/lib/plugins/ui/__tests__/nav.test.ts` (3 layouts), `CompactRail.test.tsx`,
   `Sidebar.test.tsx`, `WorkspaceCenter.test.tsx` e `AppsView.test.tsx` (5 casos).
 
+## Ajuste pós-GA — acesso autônomo e apps conectados
+
+- Aprovação compartilhada: `policy::approval::standard_options()` e
+  `rule_decision_for_tool()` substituem as funções locais de `tools/code/exec.rs`;
+  o Chat agora honra regras persistentes (negar vence), o modo Autônomo com canal
+  interativo e falha fechada em turnos sem canal. Regras "sempre permitir" de
+  `composio__*` passam a gravar o nome da ferramenta em vez do texto do card.
+- Descoberta: `composio__connections` sem `toolkits` lista `connectedAccounts`
+  via `GET /connected_accounts` (sem criar link), filtrados pela allowlist;
+  `composio__search` descarta toolkits/slugs não permitidos antes do replay.
+- Correção de slug: `GOOGLE_SHEETS_*` casa com `googlesheets` por prefixo
+  normalizado; pré-voo aceita uma segunda conta ativa fixada.
+- Catálogo/prompt: `tools::composio::composio_ready()` esconde as ferramentas e
+  a seção "Apps conectados" quando não há chave; `PROMPT_VERSION` do Chat = 11.
+- Testes novos em `tools/composio.rs` (regras de Chat, listagem de contas,
+  filtro de busca, slug multi-palavra), `commands/code.rs` (regra derivada) e
+  `composio/mod.rs` (conta fixada não-first).
+

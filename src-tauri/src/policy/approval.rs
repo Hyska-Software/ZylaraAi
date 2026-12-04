@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use parking_lot::Mutex;
 use tokio::sync::oneshot;
 
-use crate::domain::{ApprovalDecision, ApprovalRequest, ApprovalScope};
+use crate::domain::{ApprovalDecision, ApprovalOption, ApprovalRequest, ApprovalRule, ApprovalScope};
 
 /// Resultado de uma aprovação.
 #[derive(Debug, Clone)]
@@ -197,6 +197,85 @@ impl ApprovalRegistry {
     pub fn has_pending(&self, approval_id: &str) -> bool {
         self.pending.lock().contains_key(approval_id)
     }
+}
+
+/// Standard card options: accept once, refuse, or accept always at one of the
+/// four persisted scopes. Shared by the Code and Composio approval paths so a
+/// standing decision is interpreted identically in both profiles.
+pub fn standard_options() -> Vec<ApprovalOption> {
+    vec![
+        ApprovalOption {
+            id: "allow".into(),
+            label: crate::i18n::t("approvals.allowOnce"),
+            scope: None,
+        },
+        ApprovalOption {
+            id: "deny".into(),
+            label: crate::i18n::t("approvals.deny"),
+            scope: None,
+        },
+        ApprovalOption {
+            id: "allow_agent".into(),
+            label: crate::i18n::t("approvals.alwaysAgent"),
+            scope: Some(ApprovalScope::Agent),
+        },
+        ApprovalOption {
+            id: "allow_session".into(),
+            label: crate::i18n::t("approvals.alwaysSession"),
+            scope: Some(ApprovalScope::Session),
+        },
+        ApprovalOption {
+            id: "allow_workspace".into(),
+            label: crate::i18n::t("approvals.alwaysWorkspace"),
+            scope: Some(ApprovalScope::Workspace),
+        },
+        ApprovalOption {
+            id: "allow_global".into(),
+            label: crate::i18n::t("approvals.alwaysGlobal"),
+            scope: Some(ApprovalScope::Global),
+        },
+    ]
+}
+
+/// Resolves a persisted standing rule for a tool. Deny wins over allow, as in
+/// `policy::decide`; `None` means "no applicable rule" and the caller must
+/// fall back to the permission mode / interactive approval.
+pub fn rule_decision_for_tool(
+    rules: &[ApprovalRule],
+    conversation_id: &str,
+    workspace_id: Option<&str>,
+    agent_id: Option<&str>,
+    tool: &str,
+) -> Option<ApprovalDecision> {
+    let mut approved = false;
+    for rule in rules {
+        if rule.tool != tool
+            && rule.tool != "mcp"
+            && rule.tool != "mcp__*"
+            && rule.tool != "composio"
+            && rule.tool != "composio__*"
+        {
+            continue;
+        }
+        if !super::rule_scope_applies(rule, conversation_id, workspace_id, agent_id) {
+            continue;
+        }
+        let matches = match rule.matcher.as_str() {
+            "prefix" => tool.starts_with(&rule.pattern),
+            "glob" => super::glob_match(&rule.pattern, tool),
+            _ => rule.pattern == tool,
+        };
+        if !matches {
+            continue;
+        }
+        if rule.decision == ApprovalDecision::Denied {
+            return Some(ApprovalDecision::Denied);
+        }
+        if rule.decision == ApprovalDecision::Approved {
+            approved = true;
+        }
+    }
+    approved.then_some(ApprovalDecision::Approved)
 }
 
 /// Pede aprovação de forma interativa: registra o pedido, emite
