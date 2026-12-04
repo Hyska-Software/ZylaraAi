@@ -234,10 +234,5 @@
     "newRound": "Nueva ronda ahora",
     "newRoundUnavailable": "No disponible mientras haya plan, aprobación/pregunta pendiente o presupuesto agotado.",
     "costNote": "Cada ronda es un turno completo y consume tokens del proveedor."
-  },
-  "composioChip": {
-    "label": "Apps",
-    "tooltip": "Gestionar apps conectadas; los agentes usan las conexiones activas automáticamente",
-    "aria": "Gestionar apps conectadas; {{count}} activas"
   }
 }

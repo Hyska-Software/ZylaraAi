@@ -234,10 +234,5 @@
     "newRound": "Nova rodada agora",
     "newRoundUnavailable": "Indisponível enquanto houver plano, aprovação/pergunta pendente ou orçamento esgotado.",
     "costNote": "Cada rodada é um turno completo e consome tokens do provedor."
-  },
-  "composioChip": {
-    "label": "Apps",
-    "tooltip": "Gerenciar apps conectados; agentes usam conexões ativas automaticamente",
-    "aria": "Gerenciar apps conectados; {{count}} ativos"
   }
 }

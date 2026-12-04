@@ -768,7 +768,7 @@ describe('Composer — navegação pelas mensagens enviadas', () => {
   });
 });
 
-describe('Composer — chip Apps por layout', () => {
+describe('Composer — sem atalho de Apps', () => {
   const appsButton = () => screen.queryByRole('button', { name: /Gerenciar apps conectados/i });
 
   beforeEach(() => {
@@ -785,24 +785,22 @@ describe('Composer — chip Apps por layout', () => {
     });
   });
 
-  it('mostra o chip Apps no Chat e no Code', () => {
+  it('não mostra o chip Apps em nenhum layout', () => {
     const chat = render(<Composer />);
-    expect(appsButton()).not.toBeNull();
+    expect(appsButton()).toBeNull();
     chat.unmount();
 
     useUiStore.setState({ layoutMode: 'code' });
-    render(<Composer />);
-    expect(appsButton()).not.toBeNull();
-  });
+    const code = render(<Composer />);
+    expect(appsButton()).toBeNull();
+    code.unmount();
 
-  it('mostra o chip Apps no layout de Agentes', () => {
     useAgentStore.setState({
       agentsById: { 'agent-1': agentRecord() },
       orderedIds: ['agent-1'],
     });
     useUiStore.setState({ layoutMode: 'agent', activeAgentId: 'agent-1' });
     render(<Composer />);
-
-    expect(appsButton()).not.toBeNull();
+    expect(appsButton()).toBeNull();
   });
 });
