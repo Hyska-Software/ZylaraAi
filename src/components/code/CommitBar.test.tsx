@@ -71,6 +71,15 @@ describe('CommitBar', () => {
     expect(screen.getByRole('button', { name: 'Sugerir mensagem' })).toBeTruthy();
   });
 
+  it('places the suggestion button at the far right of the commit controls', () => {
+    render(<CommitBar workspaceId="ws-1" hasChanges />);
+    const suggest = screen.getByRole('button', { name: 'Sugerir mensagem' });
+    const commit = commitButton();
+    expect(commit.compareDocumentPosition(suggest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(suggest.parentElement?.lastElementChild).toBe(suggest);
+    expect(commit.parentElement).not.toBe(suggest.parentElement);
+  });
+
   it('uses the sidebar surface so the footer blends with the right panel', () => {
     const { container } = render(<CommitBar workspaceId="ws-1" hasChanges />);
     const root = container.firstElementChild as HTMLElement;
