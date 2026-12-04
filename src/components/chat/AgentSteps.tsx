@@ -49,6 +49,7 @@ import {
   countTraceTools,
   describeTraceActivity,
   hasTraceReasoning,
+  resolveComposioToolkit,
   summarizeCompactTurn,
   type AgentResponseBlock,
   type AgentTraceEntry,
@@ -806,14 +807,38 @@ function ExecutionGroup({
   );
 }
 
+/** App logo for a Composio step; falls back to the tool's Lucide icon. */
+function AppStepGlyph({ group, Fallback }: { group: ToolGroup; Fallback: LucideIcon }) {
+  const toolkits = useAppStore((state) => state.composioToolkits);
+  const toolkit = resolveComposioToolkit(group.toolkitHints, toolkits);
+  const [failed, setFailed] = useState(false);
+  const src = toolkit?.logoUrl;
+  useEffect(() => setFailed(false), [src]);
+  if (src && /^https:\/\//i.test(src) && !failed) {
+    return (
+      <img
+        src={src}
+        alt={toolkit?.name || toolkit?.slug || 'app'}
+        title={toolkit?.name || toolkit?.slug || undefined}
+        onError={() => setFailed(true)}
+        className="mt-0.5 size-3.5 shrink-0 rounded-sm object-contain"
+      />
+    );
+  }
+  return <Fallback className="size-3.5 text-foreground-subtle" />;
+}
+
 function ToolMarker({ group }: { group: ToolGroup }): ReactNode {
   if (group.status === 'running') {
     return <Spinner size="xs" className="text-foreground-subtle" />;
   }
+  const Icon = TOOL_ICONS[group.name] ?? Wrench;
+  if (group.toolkitHints?.length) {
+    return <AppStepGlyph group={group} Fallback={Icon} />;
+  }
   if (group.status === 'error') {
     return <TriangleAlert className="size-3.5 text-danger" />;
   }
-  const Icon = TOOL_ICONS[group.name] ?? Wrench;
   return <Icon className="size-3.5 text-foreground-subtle" />;
 }
 

@@ -34,6 +34,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  useAppStore.setState({ composioToolkits: [] });
   setThinkingCollapsedByDefault(false);
   setDetailedAgentSteps(false);
   useUiStore.setState({ layoutMode: 'chat' });
@@ -1604,5 +1605,39 @@ describe('AgentSteps — primeira ação compacta no Code e Agentes', () => {
       screen.getByRole('button', { name: /Trabalhando/, expanded: false }),
     ).toBeTruthy();
     expect(screen.queryByRole('listitem')).toBeNull();
+  });
+
+  it('mostra o ícone do app conectado nos steps do Composio', async () => {
+    const user = userEvent.setup();
+    useAppStore.setState({
+      composioToolkits: [
+        { slug: 'gmail', name: 'Gmail', logoUrl: 'https://example.test/gmail.svg' },
+      ],
+    });
+
+    render(
+      <AgentSteps
+        streaming={false}
+        phase={null}
+        message={message({
+          reasoning: 'Vou buscar o e-mail.',
+          trace: [{ reasoning: 'Vou buscar o e-mail.', toolCalls: 1 }],
+          toolCalls: [
+            tool({
+              name: 'composio__search',
+              result: JSON.stringify({
+                toolkit_connection_statuses: [{ toolkit: 'gmail' }],
+              }),
+            }),
+          ],
+        })}
+      />,
+    );
+
+    const header = screen.getByRole('button', { expanded: false });
+    await user.click(header);
+
+    const logo = screen.getByRole('img', { name: 'Gmail' });
+    expect(logo.getAttribute('src')).toBe('https://example.test/gmail.svg');
   });
 });

@@ -16,7 +16,7 @@
  * stripping list markers here would corrupt lists, fences, tables and math.
  */
 import { t } from './i18n';
-import type { ChatMessage, ToolCallRecord, TraceStep } from './types';
+import type { ChatMessage, ComposioToolkitSummary, ToolCallRecord, TraceStep } from './types';
 import { hostnameOf, safeJsonParse, truncate } from './utils';
 
 export interface PageLink {
@@ -43,6 +43,8 @@ export interface ToolGroup {
   files: string[];
   /** Readable error messages of the calls that failed. */
   errors: string[];
+  /** Toolkit/tool slugs found in Composio results, used to show the app icon. */
+  toolkitHints?: string[];
 }
 
 export type AgentTraceEntry =
@@ -543,6 +545,7 @@ function buildToolGroup(tools: ToolCallRecord[]): ToolGroup {
         pages: [],
         files: [],
         errors,
+        toolkitHints: name.startsWith('composio__') ? composioToolkitHints(tools) : undefined,
       };
   }
 }
@@ -891,6 +894,86 @@ function codeArgs(tool: ToolCallRecord): Record<string, unknown> {
 function codeArg(tool: ToolCallRecord, key: string): string | null {
   const value = codeArgs(tool)[key];
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+}
+
+/**
+ * Composio arguments are redacted before they reach the renderer, but the
+ * result/presentation still carries toolkit or tool slugs. Collect only the
+ * known fields so large search payloads are not traversed recursively.
+ */
+export function composioToolkitHints(tools: ToolCallRecord[]): string[] {
+  const hints = new Set<string>();
+  const add = (value: unknown) => {
+    if (typeof value === 'string' && value.trim().length > 0) hints.add(value.trim());
+  };
+
+  for (const tool of tools) {
+    if (!tool.name.startsWith('composio__')) continue;
+    const presentation = safeJsonParse<{ kind?: unknown; toolkit?: unknown }>(
+      tool.presentation ? JSON.stringify(tool.presentation) : '{}',
+      {},
+    );
+    if (presentation.kind === 'connect_link') add(presentation.toolkit);
+
+    const result = safeJsonParse<Record<string, unknown>>(tool.result ?? '', {});
+    if (Object.keys(result).length === 0) continue;
+    add(result.toolkit);
+
+    if (Array.isArray(result.connectedAccounts)) {
+      for (const account of result.connectedAccounts) {
+        if (account && typeof account === 'object') {
+          add((account as Record<string, unknown>).toolkit);
+        }
+      }
+    }
+    const results = result.results;
+    if (Array.isArray(results)) {
+      for (const row of results) {
+        if (!row || typeof row !== 'object') continue;
+        const item = row as Record<string, unknown>;
+        add(item.toolkit);
+        add(item.tool_slug);
+        if (Array.isArray(item.toolkits)) item.toolkits.forEach(add);
+      }
+    } else if (results && typeof results === 'object') {
+      for (const row of Object.values(results as Record<string, unknown>)) {
+        if (row && typeof row === 'object') add((row as Record<string, unknown>).toolkit);
+      }
+    }
+    if (Array.isArray(result.toolkit_connection_statuses)) {
+      for (const row of result.toolkit_connection_statuses) {
+        if (row && typeof row === 'object') add((row as Record<string, unknown>).toolkit);
+      }
+    }
+    const schemas = result.tool_schemas;
+    if (schemas && typeof schemas === 'object') Object.keys(schemas).forEach(add);
+  }
+  return [...hints].slice(0, 8);
+}
+
+/** Matches an exact toolkit slug first, then a normalized tool-slug prefix. */
+export function resolveComposioToolkit(
+  hints: string[] | undefined,
+  toolkits: ComposioToolkitSummary[],
+): ComposioToolkitSummary | null {
+  if (!hints?.length || toolkits.length === 0) return null;
+  const normalized = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+  for (const hint of hints) {
+    const exact = toolkits.find(
+      (toolkit) => toolkit.slug.toLowerCase() === hint.toLowerCase(),
+    );
+    if (exact) return exact;
+  }
+  for (const hint of hints) {
+    const value = normalized(hint);
+    if (!value) continue;
+    const match = toolkits.find((toolkit) => {
+      const slug = normalized(toolkit.slug);
+      return slug.length > 0 && (value === slug || value.startsWith(slug));
+    });
+    if (match) return match;
+  }
+  return null;
 }
 
 function codePaths(tools: ToolCallRecord[]): string[] {

@@ -3,11 +3,13 @@ import {
   buildAgentResponseBlocks,
   buildAgentTrace,
   buildCompactTurnRows,
+  composioToolkitHints,
   countTraceTools,
   describeCodeTool,
   describeTraceActivity,
   hasTraceReasoning,
   hasTraceText,
+  resolveComposioToolkit,
   summarizeCompactTurn,
   toolActivityLabel,
   toolFamilyLabel,
@@ -1229,5 +1231,51 @@ describe('compact Chat turn view model', () => {
       'reasoning-0',
       'legacy',
     ]);
+  });
+});
+
+describe('Composio app hints in the agent timeline', () => {
+  const catalog = [
+    { slug: 'gmail', name: 'Gmail', logoUrl: 'https://example.test/gmail.svg' },
+    { slug: 'googlesheets', name: 'Google Sheets', logoUrl: null },
+  ];
+
+  it('collects toolkit and tool slugs from redacted Composio results', () => {
+    const tools = [
+      tool({
+        name: 'composio__search',
+        result: JSON.stringify({
+          toolkit_connection_statuses: [{ toolkit: 'gmail' }],
+          results: [{ index: 1, toolkits: ['gmail'] }],
+        }),
+      }),
+      tool({
+        name: 'composio__connections',
+        result: JSON.stringify({ connectedAccounts: [{ toolkit: 'gmail' }] }),
+      }),
+      tool({
+        name: 'composio__multi_execute',
+        result: JSON.stringify({ results: [{ tool_slug: 'GOOGLE_SHEETS_UPDATE' }] }),
+      }),
+      tool({
+        name: 'composio__schemas',
+        result: JSON.stringify({ tool_schemas: { GMAIL_FETCH_EMAILS: {} } }),
+      }),
+    ];
+
+    const hints = composioToolkitHints(tools);
+    expect(hints).toContain('gmail');
+    expect(hints).toContain('GOOGLE_SHEETS_UPDATE');
+    expect(hints).toContain('GMAIL_FETCH_EMAILS');
+
+    const groups = toolGroups(buildAgentTrace({ reasoning: '', toolCalls: tools, trace: undefined }));
+    expect(groups[0].toolkitHints).toContain('gmail');
+  });
+
+  it('resolves exact toolkit slugs and normalized tool-slug prefixes', () => {
+    expect(resolveComposioToolkit(['gmail'], catalog)?.name).toBe('Gmail');
+    expect(resolveComposioToolkit(['GOOGLE_SHEETS_UPDATE'], catalog)?.slug).toBe('googlesheets');
+    expect(resolveComposioToolkit(['UNKNOWN_TOOL'], catalog)).toBeNull();
+    expect(resolveComposioToolkit(undefined, catalog)).toBeNull();
   });
 });
