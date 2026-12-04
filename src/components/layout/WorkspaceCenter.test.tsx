@@ -126,6 +126,10 @@ vi.mock('@/components/plugins/PluginsView', () => ({
   PluginsView: () => <div data-testid="plugins-view" />,
 }));
 
+vi.mock('@/components/apps/AppsView', () => ({
+  AppsView: () => <div data-testid="apps-view" />,
+}));
+
 import { useChatStore, useUiStore } from '@/lib/store';
 import { WorkspaceCenter } from './WorkspaceCenter';
 
@@ -168,8 +172,20 @@ describe('WorkspaceCenter — modo Chat', () => {
     expect(screen.queryByTestId('code-session-header')).toBeNull();
     expect(screen.queryByTestId('skills-view')).toBeNull();
     expect(screen.queryByTestId('library-view')).toBeNull();
+    expect(screen.queryByTestId('apps-view')).toBeNull();
     // Chat uses the native chat welcome, not the Code one.
     expect(screen.queryByTestId('custom-welcome')).toBeNull();
+  });
+
+  it('shows the Apps catalog in Chat and Code layouts', () => {
+    useUiStore.setState({ activeView: 'apps' });
+    render(<WorkspaceCenter />);
+    expect(screen.getByTestId('apps-view')).toBeTruthy();
+    cleanup();
+
+    useUiStore.setState({ layoutMode: 'code', codeView: 'apps', activeView: 'chat' });
+    render(<WorkspaceCenter />);
+    expect(screen.getByTestId('apps-view')).toBeTruthy();
   });
 
   it('replaces the conversation with Skills but keeps the chat mounted', () => {

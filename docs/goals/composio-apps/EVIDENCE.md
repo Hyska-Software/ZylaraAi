@@ -1,6 +1,7 @@
 # Composio apps — evidências
 
-Data: 2026-12-03 (F5 — keychain, redação de eventos, taxonomia de erro e GA).
+Data: 2026-12-03 (F5 — keychain, redação de eventos, taxonomia de erro e GA;
+página de catálogo de apps adicionada em seguida).
 
 ## Verificação final
 
@@ -9,7 +10,7 @@ cd src-tauri && cargo check
 EXIT=0
 
 cd src-tauri && cargo test --lib
-test result: ok. 1873 passed; 0 failed; 23 ignored; 0 measured; 0 filtered out; finished in 61.86s
+test result: ok. 1874 passed; 0 failed; 23 ignored; 0 measured; 0 filtered out; finished in 48.82s
 EXIT=0
 
 pnpm typecheck
@@ -17,13 +18,13 @@ pnpm typecheck
 EXIT=0
 
 pnpm test
-Test Files  286 passed (286)
-Tests       3983 passed (3983)
-Duration    482.78s
+Test Files  287 passed (287)
+Tests       3992 passed (3992)
+Duration    320.52s
 EXIT=0
 
 pnpm build
-✓ built in 19.77s
+✓ built in 9.64s
 EXIT=0
 
 node scripts/check-i18n.mjs      -> i18n catalogs are in parity.
@@ -69,3 +70,19 @@ verificação; nenhuma mudança de catálogo faz parte desta entrega.
   5 s) somente em GETs idempotentes.
 - Limites ativos: 50 chamadas por janela de 5 min por conversa e 20 chamadas
   por turno, ambos em memória e reiniciados com o app.
+
+## Página de catálogo de apps (pós-GA)
+
+- `AppsView` passou a ser uma host page nativa nos três layouts: botão na
+  sidebar do Chat (`host:apps-chat`) e no CompactRail de Code/Agents
+  (`host:apps-code`, `host:apps-agent`), com ordem persistida em `RAIL_ITEM_IDS`.
+- A página separa **Conectado** e **Mais apps**, com busca por nome/slug/
+  descrição, contagem dinâmica (`52 apps` no cenário de teste) e botão de
+  conexão por app; reconexão e remoção ficam no menu `...` com confirmação.
+- Metadados vêm de `meta.description`, `meta.logo`, `meta.categories` e
+  `meta.tools_count` de `GET /api/v3.1/toolkits` (`limit=1000`). Logo https é
+  exibido em `<img>` validado; falha cai para iniciais.
+- Testes novos: `composio::client::tests::list_toolkits_extracts_catalog_metadata`,
+  `src/lib/plugins/ui/__tests__/nav.test.ts` (3 layouts), `CompactRail.test.tsx`,
+  `Sidebar.test.tsx`, `WorkspaceCenter.test.tsx` e `AppsView.test.tsx` (5 casos).
+

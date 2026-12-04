@@ -91,6 +91,8 @@
       "close": "Close sidebar",
       "library": "Library",
       "openLibrary": "Open library",
+      "apps": "Apps",
+      "openApps": "Open apps",
       "skills": "Skills",
       "manageSkills": "Manage skills",
       "plugins": "Plugins",

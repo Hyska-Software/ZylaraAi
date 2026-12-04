@@ -1901,6 +1901,16 @@ pub struct ComposioToolkitSummary {
     pub slug: String,
     #[serde(default)]
     pub name: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub app: Option<String>,
+    #[serde(default)]
+    pub logo_url: Option<String>,
+    #[serde(default)]
+    pub categories: Vec<String>,
+    #[serde(default)]
+    pub tools_count: Option<u32>,
 }
 
 /// Session tool result envelope. `resultType` is authoritative for success;

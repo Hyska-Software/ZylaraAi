@@ -2056,6 +2056,11 @@ export interface ComposioConnectionList {
 export interface ComposioToolkitSummary {
   slug: string;
   name?: string | null;
+  description?: string | null;
+  app?: string | null;
+  logoUrl?: string | null;
+  categories?: string[];
+  toolsCount?: number | null;
 }
 
 export interface AgentThreadCursor {

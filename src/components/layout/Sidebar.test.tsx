@@ -131,6 +131,10 @@ function pluginsButton(): HTMLElement | null {
   return screen.queryByRole('button', { name: 'Abrir plugins' });
 }
 
+function appsButton(): HTMLElement | null {
+  return screen.queryByRole('button', { name: 'Abrir apps' });
+}
+
 beforeEach(() => {
   window.matchMedia = matchMediaReturning(false);
   mocks.createConversation.mockResolvedValue(conversation());
@@ -737,5 +741,16 @@ describe('Sidebar — footer layout selector', () => {
     const selector = screen.getByRole('button', { name: 'Modo do aplicativo' });
     expect(settings.compareDocumentPosition(selector) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.body.textContent).not.toContain('v9.9.9');
+  });
+});
+
+describe('Sidebar — item Apps', () => {
+  it('abre a página de catálogo de apps', () => {
+    render(<Sidebar />);
+    const button = appsButton();
+    expect(button).toBeTruthy();
+    fireEvent.click(button as HTMLElement);
+    expect(useUiStore.getState().activeView).toBe('apps');
+    expect(button?.getAttribute('aria-current')).toBe('page');
   });
 });

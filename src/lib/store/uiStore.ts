@@ -17,7 +17,7 @@ import type { AgentInput, Artifact, ThemeMode } from '../types';
  * sidebar stays visible), so their management never opens as a modal —
  * docs/FILES.md §7.4 and docs/goals/library-page/PLAN.md.
  */
-export type MainView = 'chat' | 'skills' | 'library' | 'plugins';
+export type MainView = 'chat' | 'skills' | 'library' | 'plugins' | 'apps';
 
 /**
  * Application layout mode. `chat` is the classic conversation app; `code` is
@@ -43,7 +43,7 @@ export interface PluginPageTarget {
  * Center surface inside the Agentes layout when no agent/channel is selected.
  * Volatile: `stats` and `routines` never survive an app restart.
  */
-export type AgentView = 'team' | 'work' | 'stats' | 'routines' | 'plugins';
+export type AgentView = 'team' | 'work' | 'stats' | 'routines' | 'plugins' | 'apps';
 
 /** Dialog de criação/edição de agente (volátil). */
 export type AgentEditorState =
@@ -67,6 +67,7 @@ export type CodeView =
   | 'session'
   | 'skills'
   | 'plugins'
+  | 'apps'
   | 'diff'
   | 'commits'
   | 'file'
@@ -84,6 +85,7 @@ const CODE_VIEWS: readonly CodeView[] = [
   'session',
   'skills',
   'plugins',
+  'apps',
   'diff',
   'commits',
   'file',
@@ -297,6 +299,7 @@ export const RAIL_ITEM_IDS: Record<RailLayout, readonly string[]> = {
     'action:brand',
     'action:sidebar-toggle',
     'host:plugins-code',
+    'host:apps-code',
     'host:skills-code',
     'action:pull-requests',
     'action:issues',
@@ -310,6 +313,7 @@ export const RAIL_ITEM_IDS: Record<RailLayout, readonly string[]> = {
     'action:agent-task-board',
     'action:agent-new',
     'host:plugins-agent',
+    'host:apps-agent',
     'host:team-agent',
     'host:routines-agent',
     'action:settings',

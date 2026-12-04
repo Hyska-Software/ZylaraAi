@@ -49,11 +49,13 @@ describe('plugin navigation', () => {
     expect(navEntries('chat', [pluginEntry]).map((entry) => entry.key)).toEqual([
       'com.acme:nav:notes',
       'host:library',
+      'host:apps-chat',
       'host:plugins-chat',
       'host:skills-chat',
     ]);
     expect(navEntries('agent', [pluginEntry]).map((entry) => entry.key)).toEqual([
       'host:plugins-agent',
+      'host:apps-agent',
       'host:team-agent',
       'host:work-agent',
       'host:routines-agent',
@@ -72,6 +74,7 @@ describe('plugin navigation', () => {
       'host:skills-chat',
       'host:plugins-chat',
       'com.acme:nav:notes',
+      'host:apps-chat',
     ]);
   });
 
@@ -107,6 +110,22 @@ describe('plugin navigation', () => {
     expect(work).toBeTruthy();
     openNavTarget(work as NavEntry);
     expect(useUiStore.getState().agentView).toBe('work');
+  });
+
+  it('opens the apps catalog in chat, code and agent layouts', () => {
+    for (const [layout, key] of [
+      ['chat', 'host:apps-chat'],
+      ['code', 'host:apps-code'],
+      ['agent', 'host:apps-agent'],
+    ] as const) {
+      const entry = navEntries(layout, []).find((candidate) => candidate.key === key);
+      expect(entry, key).toBeTruthy();
+      openNavTarget(entry as NavEntry);
+      const state = useUiStore.getState();
+      if (layout === 'chat') expect(state.activeView).toBe('apps');
+      else if (layout === 'code') expect(state.codeView).toBe('apps');
+      else expect(state.agentView).toBe('apps');
+    }
   });
 
   it('declares the three sidebars', () => {

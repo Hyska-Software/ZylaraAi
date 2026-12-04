@@ -86,6 +86,19 @@ describe('CompactRail', () => {
     expect(screen.getByRole('button', { name: 'Plugins' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Skills' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Apps' })).toBeTruthy();
+  });
+
+  it('opens the apps catalog from the Code and Agents rail', () => {
+    const code = render(<CompactRail layout="code" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Apps' }));
+    expect(useUiStore.getState().codeView).toBe('apps');
+    code.unmount();
+
+    useUiStore.setState({ layoutMode: 'agent', agentView: 'team' });
+    render(<CompactRail layout="agent" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open apps' }));
+    expect(useUiStore.getState().agentView).toBe('apps');
   });
 
   it('opens Pull requests and Issues for the current Code workspace', () => {

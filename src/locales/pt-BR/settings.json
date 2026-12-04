@@ -1353,6 +1353,29 @@
       "description": "Inicie uma conexão para um app antes de o agente usar suas ferramentas.",
       "search": "Buscar toolkits",
       "empty": "Nenhum toolkit corresponde a esta busca."
+    },
+    "catalogView": {
+      "title": "Apps",
+      "count": "{{count}} apps",
+      "backToChat": "Voltar ao chat",
+      "backToSession": "Voltar à sessão",
+      "backToTeam": "Voltar à equipe",
+      "openSettings": "Configurar chave do Composio",
+      "search": "Buscar apps",
+      "needKey": "Adicione a chave do seu projeto Composio para conectar apps no Chat, Code e Agentes.",
+      "connected": "Conectado",
+      "emptyConnected": "Nenhum app conectado ainda.",
+      "moreApps": "Mais apps",
+      "emptyAvailable": "Nenhum app corresponde a esta busca.",
+      "connectedHint": "Conta conectada",
+      "confirmRemove": "Confirmar remoção",
+      "cancel": "Cancelar",
+      "reconnect": "Reconectar",
+      "remove": "Remover",
+      "actionsAria": "Ações de {{name}}",
+      "connectAria": "Conectar {{name}}",
+      "connect": "Conectar",
+      "showLess": "Mostrar menos"
     }
   }
 }

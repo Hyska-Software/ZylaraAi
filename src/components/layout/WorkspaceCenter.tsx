@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { forwardRef } from 'react';
 import { AnimatePresence, motion, useIsPresent } from 'motion/react';
 import { useReduceMotion } from './hooks';
+import { AppsView } from '@/components/apps/AppsView';
 import { AgentAvatarDialog } from '@/components/agents/AgentAvatarDialog';
 import { AgentWorkspace } from '@/components/agents/AgentWorkspace';
 import { ChatView } from '@/components/chat/ChatView';
@@ -154,6 +155,19 @@ export function WorkspaceCenter() {
         </div>
       );
     }
+    if (
+      agentView === 'apps' &&
+      activeAgentId === null &&
+      activeChannelId === null &&
+      activeId === null
+    ) {
+      // AppsView paints its own chrome row, like PluginsView.
+      return (
+        <div className="min-h-0 flex-1">
+          <AppsView />
+        </div>
+      );
+    }
     return (
       <>
         <ComponentSlot
@@ -170,6 +184,7 @@ export function WorkspaceCenter() {
   const showPlugins = centralHost && (isCode ? codeView === 'plugins' : activeView === 'plugins');
   const showSkills = centralHost && (isCode ? codeView === 'skills' : activeView === 'skills');
   const showLibrary = centralHost && !isCode && activeView === 'library';
+  const showApps = centralHost && (isCode ? codeView === 'apps' : activeView === 'apps');
   const showDiff = centralHost && isCode && codeView === 'diff' && codeDiffTab !== null;
   const showFile =
     centralHost &&
@@ -190,6 +205,7 @@ export function WorkspaceCenter() {
     !showPlugins &&
     !showSkills &&
     !showLibrary &&
+    !showApps &&
     !showDiff &&
     !showCommits &&
     !showFile &&
@@ -436,6 +452,12 @@ export function WorkspaceCenter() {
               name="plugins.view"
               fallback={PluginsView as unknown as PluginComponent}
             />
+          </AnimatedPanel>
+        ) : null}
+
+        {showApps ? (
+          <AnimatedPanel key="apps" reduceMotion={reduceMotion}>
+            <AppsView />
           </AnimatedPanel>
         ) : null}
 

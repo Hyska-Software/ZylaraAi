@@ -2016,6 +2016,8 @@
     "pinned": "Pinned",
     "noMatch": "No agent or conversation found for “{{query}}”.",
     "plugins": "Plugins",
+    "apps": "Apps",
+    "openApps": "Open apps",
     "team": "Team",
     "settings": "Settings",
     "deleteAgentTitle": "Delete agent?",

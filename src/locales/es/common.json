@@ -91,6 +91,8 @@
       "close": "Cerrar barra lateral",
       "library": "Biblioteca",
       "openLibrary": "Abrir biblioteca",
+      "apps": "Apps",
+      "openApps": "Abrir apps",
       "skills": "Skills",
       "manageSkills": "Gestionar skills",
       "plugins": "Plugins",

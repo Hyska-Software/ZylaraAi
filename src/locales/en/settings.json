@@ -1352,6 +1352,29 @@
       "description": "Start a connection for an app before the agent uses its tools.",
       "search": "Search toolkits",
       "empty": "No toolkit matches this search."
+    },
+    "catalogView": {
+      "title": "Apps",
+      "count": "{{count}} apps",
+      "backToChat": "Back to chat",
+      "backToSession": "Back to session",
+      "backToTeam": "Back to team",
+      "openSettings": "Configure Composio key",
+      "search": "Search apps",
+      "needKey": "Add your Composio project key to connect apps in Chat, Code and Agents.",
+      "connected": "Connected",
+      "emptyConnected": "No connected apps yet.",
+      "moreApps": "More apps",
+      "emptyAvailable": "No app matches this search.",
+      "connectedHint": "Connected account",
+      "confirmRemove": "Confirm removal",
+      "cancel": "Cancel",
+      "reconnect": "Reconnect",
+      "remove": "Remove",
+      "actionsAria": "Actions for {{name}}",
+      "connectAria": "Connect {{name}}",
+      "connect": "Connect",
+      "showLess": "Show fewer"
     }
   }
 }

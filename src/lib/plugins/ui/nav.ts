@@ -32,6 +32,15 @@ export const HOST_NAV: HostNavEntry[] = [
     ariaLabelKey: 'shell.sidebar.openLibrary',
   },
   {
+    key: 'host:apps-chat',
+    layouts: ['chat'],
+    order: 25,
+    page: 'apps',
+    icon: 'Zap',
+    titleKey: 'shell.sidebar.apps',
+    ariaLabelKey: 'shell.sidebar.openApps',
+  },
+  {
     key: 'host:plugins-chat',
     layouts: ['chat'],
     order: 30,
@@ -60,6 +69,15 @@ export const HOST_NAV: HostNavEntry[] = [
     ariaLabelKey: 'code:sidebar.plugins',
   },
   {
+    key: 'host:apps-code',
+    layouts: ['code'],
+    order: 35,
+    page: 'apps',
+    icon: 'Zap',
+    titleKey: 'shell.sidebar.apps',
+    ariaLabelKey: 'code:sidebar.apps',
+  },
+  {
     key: 'host:skills-code',
     layouts: ['code'],
     order: 40,
@@ -76,6 +94,15 @@ export const HOST_NAV: HostNavEntry[] = [
     page: 'plugins',
     icon: 'Plug',
     titleKey: 'agents:sidebar.plugins',
+  },
+  {
+    key: 'host:apps-agent',
+    layouts: ['agent'],
+    order: 45,
+    page: 'apps',
+    icon: 'Zap',
+    titleKey: 'agents:sidebar.apps',
+    ariaLabelKey: 'agents:sidebar.openApps',
   },
   {
     key: 'host:team-agent',
@@ -179,18 +206,20 @@ function openHostNavTarget(page: string, layout: LayoutMode): void {
   if (layout === 'code') {
     if (page === 'plugins') ui.setCodeView('plugins');
     else if (page === 'skills') ui.setCodeView('skills');
+    else if (page === 'apps') ui.setCodeView('apps');
     else ui.setCodeView('session');
     return;
   }
   if (layout === 'agent') {
-    if (page === 'plugins') ui.setAgentView('plugins');
+    if (page === 'apps') ui.setAgentView('apps');
+    else if (page === 'plugins') ui.setAgentView('plugins');
     else if (page === 'work') ui.setAgentView('work');
     else if (page === 'routines') ui.setAgentView('routines');
     else if (page === 'stats') ui.setAgentView('stats');
     else ui.setAgentView('team');
     return;
   }
-  if (page === 'library' || page === 'skills' || page === 'plugins') {
+  if (page === 'library' || page === 'skills' || page === 'plugins' || page === 'apps') {
     ui.setActiveView(page);
   } else {
     ui.setActiveView('chat');

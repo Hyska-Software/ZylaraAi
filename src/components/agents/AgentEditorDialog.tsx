@@ -45,6 +45,7 @@ import type {
   AgentAvatar as AgentAvatarSpec,
   AgentCapabilities,
   AgentInput,
+  ComposioToolkitSummary,
   ComputerEnvironment,
   McpServerSummary,
   PermissionMode,
@@ -149,9 +150,7 @@ export function AgentEditorDialog() {
   const [skillsLoading, setSkillsLoading] = useState(false);
   const [mcpServers, setMcpServers] = useState<McpServerSummary[]>([]);
   const [mcpLoading, setMcpLoading] = useState(false);
-  const [composioToolkits, setComposioToolkits] = useState<
-    Array<{ slug: string; name?: string | null }>
-  >([]);
+  const [composioToolkits, setComposioToolkits] = useState<ComposioToolkitSummary[]>([]);
   const [composioLoading, setComposioLoading] = useState(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspacesLoading, setWorkspacesLoading] = useState(false);

@@ -1,0 +1,157 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  composioStatus: vi.fn(),
+  composioConnections: vi.fn(),
+  composioToolkits: vi.fn(),
+  composioLink: vi.fn(),
+  composioDisconnect: vi.fn(),
+  refreshComposio: vi.fn(),
+  connectComposio: vi.fn(),
+  disconnectComposio: vi.fn(),
+  openExternal: vi.fn(),
+}));
+
+vi.mock('@/lib/api', () => ({ api: mocks }));
+vi.mock('@/lib/genui/open-external', () => ({ openExternal: mocks.openExternal }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+import { useAppStore, useUiStore } from '@/lib/store';
+import type { ComposioToolkitSummary } from '@/lib/types';
+import { AppsView } from './AppsView';
+
+const status = {
+  state: 'configured' as const,
+  userId: 'user-1',
+  source: 'settings' as const,
+  keySource: 'keychain' as const,
+  maskedKey: 'ckey_••••1234',
+};
+const connected = [
+  {
+    toolkit: 'github',
+    status: 'ACTIVE',
+    connectedAccountId: 'ca_1',
+    alias: null,
+    wordId: 'github_work',
+  },
+  {
+    toolkit: 'gmail',
+    status: 'INITIATED',
+    connectedAccountId: 'ca_2',
+    alias: null,
+    wordId: 'gmail_work',
+  },
+];
+const available: ComposioToolkitSummary[] = Array.from({ length: 52 }, (_, index) => ({
+  slug: `app-${index}`,
+  name: `App ${index}`,
+  description: `Descrição do app ${index}`,
+  app: `App ${index}`,
+  logoUrl: index === 0 ? 'http://insecure.test/logo.svg' : null,
+  categories: [],
+  toolsCount: 10,
+}));
+const allToolkits: ComposioToolkitSummary[] = [
+  {
+    slug: 'github',
+    name: 'GitHub',
+    description: 'Issues, pull requests, code',
+    app: 'GitHub',
+    logoUrl: null,
+    categories: [],
+    toolsCount: 42,
+  },
+  {
+    slug: 'gmail',
+    name: 'Gmail',
+    description: 'Send and read mail',
+    app: 'Gmail',
+    logoUrl: null,
+    categories: [],
+    toolsCount: 30,
+  },
+  ...available,
+];
+
+describe('AppsView', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.composioStatus.mockResolvedValue(status);
+    mocks.composioConnections.mockResolvedValue({ items: connected, nextCursor: null });
+    mocks.composioToolkits.mockResolvedValue(allToolkits);
+    mocks.composioLink.mockResolvedValue('https://connect.composio.dev/link/ln_1');
+    mocks.composioDisconnect.mockResolvedValue(undefined);
+    mocks.refreshComposio.mockResolvedValue(undefined);
+    mocks.connectComposio.mockImplementation(async (slug: string) => {
+      const url = await mocks.composioLink('composio:settings', slug);
+      return url;
+    });
+    mocks.disconnectComposio.mockImplementation(async (id: string) => {
+      await mocks.composioDisconnect(id);
+    });
+    mocks.openExternal.mockResolvedValue(undefined);
+    useAppStore.setState({
+      composioStatus: status,
+      composioConnections: connected,
+      composioToolkits: allToolkits,
+      composioLoading: false,
+      composioError: null,
+      refreshComposio: mocks.refreshComposio,
+      connectComposio: mocks.connectComposio,
+      disconnectComposio: mocks.disconnectComposio,
+    });
+    useUiStore.setState({ layoutMode: 'chat', activeView: 'apps' });
+  });
+
+  afterEach(() => cleanup());
+
+  it('shows connected apps and the dynamic available count', () => {
+    render(<AppsView />);
+    expect(screen.getAllByText('Conectado').length).toBeGreaterThan(0);
+    expect(screen.getByText('Mais apps')).toBeTruthy();
+    expect(screen.getAllByText('52 apps').length).toBeGreaterThan(0);
+    expect(screen.getByText('GitHub')).toBeTruthy();
+    expect(screen.getByText('Gmail')).toBeTruthy();
+  });
+
+  it('filters the catalog by name and description', () => {
+    render(<AppsView />);
+    fireEvent.change(screen.getByLabelText('Buscar apps'), {
+      target: { value: 'app 7' },
+    });
+    expect(screen.getByText('App 7')).toBeTruthy();
+    expect(screen.queryByText('App 1')).toBeNull();
+  });
+
+  it('opens a connect link for an available app', async () => {
+    render(<AppsView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Conectar App 0' }));
+    await vi.waitFor(() =>
+      expect(mocks.composioLink).toHaveBeenCalledWith('composio:settings', 'app-0'),
+    );
+    await vi.waitFor(() =>
+      expect(mocks.openExternal).toHaveBeenCalledWith('https://connect.composio.dev/link/ln_1'),
+    );
+  });
+
+  it('removes a connected account after confirmation', async () => {
+    render(<AppsView />);
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Ações de GitHub' }), {
+      button: 0,
+      pointerType: 'mouse',
+    });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remover' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar remoção' }));
+    await vi.waitFor(() => expect(mocks.composioDisconnect).toHaveBeenCalledWith('ca_1'));
+  });
+
+  it('falls back to initials when the logo URL is not https', () => {
+    render(<AppsView />);
+    const tile = screen.getByText('App 0').closest('li');
+    expect(tile?.querySelector('img')).toBeNull();
+    expect(tile?.textContent).toContain('AP');
+  });
+});

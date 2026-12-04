@@ -203,16 +203,38 @@ impl ComposioClient {
 
     pub async fn list_toolkits(&self) -> Result<Vec<ComposioToolkitSummary>> {
         let value = self
-            .request("GET", "/toolkits", vec![("limit".into(), "200".into())], None, true)
+            .request("GET", "/toolkits", vec![("limit".into(), "1000".into())], None, true)
             .await?;
         let items = value.get("items").and_then(Value::as_array).cloned().unwrap_or_default();
         Ok(items
             .iter()
             .filter_map(|item| {
                 let slug = optional_str(item, "slug")?;
+                let meta = item.get("meta").unwrap_or(&Value::Null);
                 Some(ComposioToolkitSummary {
                     slug,
                     name: optional_str(item, "name"),
+                    description: optional_str(meta, "description"),
+                    app: optional_str(item, "app"),
+                    logo_url: optional_str(meta, "logo"),
+                    categories: meta
+                        .get("categories")
+                        .and_then(Value::as_array)
+                        .map(|values| {
+                            values
+                                .iter()
+                                .filter_map(|entry| {
+                                    optional_str(entry, "slug")
+                                        .or_else(|| optional_str(entry, "name"))
+                                        .or_else(|| entry.as_str().map(str::to_string))
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    tools_count: meta
+                        .get("tools_count")
+                        .and_then(Value::as_u64)
+                        .and_then(|count| u32::try_from(count).ok()),
                 })
             })
             .collect())
@@ -269,5 +291,30 @@ mod tests {
             .await
             .is_err());
         assert_eq!(write_fake.calls().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn list_toolkits_extracts_catalog_metadata() {
+        let fake = Arc::new(FakeTransport::new());
+        fake.push(json!({
+            "items": [{
+                "slug": "gmail",
+                "name": "Gmail",
+                "app": "Gmail",
+                "meta": {
+                    "description": "Send and read mail",
+                    "logo": "https://example.test/gmail.svg",
+                    "categories": [{ "slug": "Communication" }, "Email"],
+                    "tools_count": 42
+                }
+            }]
+        }));
+        let client = ComposioClient::new(fake, "key".to_string());
+        let toolkits = client.list_toolkits().await.expect("toolkits");
+        let gmail = &toolkits[0];
+        assert_eq!(gmail.description.as_deref(), Some("Send and read mail"));
+        assert_eq!(gmail.logo_url.as_deref(), Some("https://example.test/gmail.svg"));
+        assert_eq!(gmail.categories, vec!["Communication".to_string(), "Email".to_string()]);
+        assert_eq!(gmail.tools_count, Some(42));
     }
 }
