@@ -1035,8 +1035,6 @@
     "messagePlaceholder": "Message to {{prefix}}{{name}}…",
     "messageAria": "Message to the {{name}} channel",
     "attach": "Attach files",
-    "appsAria": "Manage connected apps",
-    "appsTooltip": "Manage connected apps in Settings",
     "posting": "Posting to the channel",
     "post": "Post to the channel",
     "jumpToEnd": "Jump to the end of the channel",

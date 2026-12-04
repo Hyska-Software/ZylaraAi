@@ -1035,8 +1035,6 @@
     "messagePlaceholder": "Mensaje para {{prefix}}{{name}}…",
     "messageAria": "Mensaje para el canal {{name}}",
     "attach": "Adjuntar archivos",
-    "appsAria": "Gestionar apps conectadas",
-    "appsTooltip": "Gestionar apps conectadas en Ajustes",
     "posting": "Publicando en el canal",
     "post": "Publicar en el canal",
     "jumpToEnd": "Ir al final del canal",

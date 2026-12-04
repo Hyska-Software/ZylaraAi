@@ -20,7 +20,6 @@ import {
   ListChecks,
   Loader2,
   Paperclip,
-  PlugZap,
   Settings2,
   Users,
 } from 'lucide-react';
@@ -161,7 +160,6 @@ export function AgentChannelView({
   const reduceMotion = useReduceMotion();
   const activeChannelId = useUiStore((state) => state.activeChannelId);
   const setActiveChannelId = useUiStore((state) => state.setActiveChannelId);
-  const openSettings = useUiStore((state) => state.openSettings);
 
   useEffect(() => {
     attachmentsRef.current = attachments;
@@ -950,15 +948,6 @@ export function AgentChannelView({
                     name="agent.channel.composer.actions"
                     owner={{ channelId: channel.id, active: true }}
                   />
-                  <IconButton
-                    label={t('channel.appsAria')}
-                    title={t('channel.appsTooltip')}
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => openSettings('apps')}
-                  >
-                    <PlugZap className="size-4" />
-                  </IconButton>
                   <div className="ml-auto flex items-center gap-1.5">
                     {sending ? (
                       <button

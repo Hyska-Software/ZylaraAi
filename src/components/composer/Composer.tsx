@@ -1108,7 +1108,7 @@ export function Composer() {
             </>
           )}
 
-          <ComposerAppsChip />
+          {layoutMode === 'chat' ? <ComposerAppsChip /> : null}
 
           <PluginSlot
             slot="chat.composer.toolbar"

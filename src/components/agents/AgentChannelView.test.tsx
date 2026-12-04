@@ -444,12 +444,10 @@ describe('AgentChannelView — avatares de quem está trabalhando', () => {
   });
 });
 
-describe('AgentChannelView connected apps', () => {
-  it('opens the Apps settings tab from the channel composer', async () => {
-    useUiStore.setState({ settingsOpen: false, settingsTab: 'general' });
+describe('AgentChannelView channel composer', () => {
+  it('does not render an apps shortcut', async () => {
     render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
-    fireEvent.click(await screen.findByLabelText('Gerenciar apps conectados'));
-    expect(useUiStore.getState().settingsOpen).toBe(true);
-    expect(useUiStore.getState().settingsTab).toBe('apps');
+    expect(await screen.findByRole('textbox')).toBeTruthy();
+    expect(screen.queryByLabelText('Gerenciar apps conectados')).toBeNull();
   });
 });

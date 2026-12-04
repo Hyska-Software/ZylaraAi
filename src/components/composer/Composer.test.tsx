@@ -767,3 +767,42 @@ describe('Composer — navegação pelas mensagens enviadas', () => {
     expect(historyStatus()).toBeNull();
   });
 });
+
+describe('Composer — chip Apps por layout', () => {
+  const appsButton = () => screen.queryByRole('button', { name: /Gerenciar apps conectados/i });
+
+  beforeEach(() => {
+    useAppStore.setState({
+      composioConnections: [
+        {
+          toolkit: 'gmail',
+          status: 'ACTIVE',
+          connectedAccountId: 'ca_1',
+          alias: null,
+          wordId: null,
+        },
+      ],
+    });
+  });
+
+  it('mostra o chip Apps no Chat e esconde em Code', () => {
+    const chat = render(<Composer />);
+    expect(appsButton()).not.toBeNull();
+    chat.unmount();
+
+    useUiStore.setState({ layoutMode: 'code' });
+    render(<Composer />);
+    expect(appsButton()).toBeNull();
+  });
+
+  it('esconde o chip Apps no layout de Agentes', () => {
+    useAgentStore.setState({
+      agentsById: { 'agent-1': agentRecord() },
+      orderedIds: ['agent-1'],
+    });
+    useUiStore.setState({ layoutMode: 'agent', activeAgentId: 'agent-1' });
+    render(<Composer />);
+
+    expect(appsButton()).toBeNull();
+  });
+});
