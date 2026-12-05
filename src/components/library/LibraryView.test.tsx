@@ -219,6 +219,12 @@ describe('LibraryView — estrutura e carregamento', () => {
     expect(within(filters).getByRole('radio', { name: 'Tudo (8 arquivos)' })).toBeTruthy();
     expect(within(filters).getByRole('radio', { name: 'Favoritos (1 arquivo)' })).toBeTruthy();
     expect(within(filters).getByRole('radio', { name: 'Documentos (4 arquivos)' })).toBeTruthy();
+    expect(document.querySelectorAll('[data-tauri-drag-region].h-10')).toHaveLength(1);
+    const body = document.querySelector('.max-w-4xl');
+    expect(body).toBeTruthy();
+    const tile = screen.getByRole('button', { name: /^Abrir notas\.md/ }).closest('li');
+    expect(tile?.className).toContain('rounded-lg');
+    expect(tile?.className).toContain('bg-surface');
   });
 
   it('move o foco para a view ao montar', async () => {

@@ -11,7 +11,7 @@ export function PluginExperimentalNotice() {
     <div
       role="note"
       aria-label={t('experimental.label')}
-      className="mx-5 mt-3 flex items-start gap-2 rounded-xl bg-accent-soft/40 px-3 py-2 text-[12px] text-accent"
+      className="flex items-start gap-2 rounded-lg bg-accent-soft/40 px-4 py-3 text-[11px] text-accent"
     >
       <FlaskConical aria-hidden className="mt-0.5 size-4 shrink-0" />
       <div className="min-w-0 flex-1">

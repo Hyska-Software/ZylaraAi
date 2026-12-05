@@ -214,4 +214,16 @@ describe('AppsView', () => {
     });
     expect(mocks.watchComposioConnection).toHaveBeenCalledWith('app-0');
   });
+
+  it('uses the shared catalog shell with a single chrome row', () => {
+    const { container } = render(<AppsView />);
+
+    expect(container.querySelectorAll('[data-tauri-drag-region].h-10')).toHaveLength(1);
+    const region = screen.getByRole('region', { name: 'Apps' });
+    expect(document.activeElement).toBe(region);
+    expect(container.querySelector('.max-w-4xl')).toBeTruthy();
+    const tile = screen.getByText('App 0').closest('li');
+    expect(tile?.className).toContain('bg-surface');
+    expect(tile?.className).toContain('hover:bg-surface-hover/60');
+  });
 });

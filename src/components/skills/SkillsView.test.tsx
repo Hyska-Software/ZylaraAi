@@ -530,13 +530,17 @@ describe('SkillsView — layout alinhado ao de Plugins', () => {
     expect(chromeRows[0].textContent).toContain('Skills');
     expect(chromeRows[0].textContent).toContain('Abrir pasta de skills');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(document.querySelector('.max-w-4xl')).toBeTruthy();
+    const tile = screen.getByRole('button', { name: /^relatorios/ }).closest('li');
+    expect(tile?.className).toContain('bg-surface');
+    expect(tile?.className).toContain('hover:bg-surface-hover/60');
   });
 
   it('filtra as skills pela busca em todas as origens', async () => {
     renderView();
     await screen.findByRole('region', { name: 'Zylara' });
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Buscar skills' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar skills' }), {
       target: { value: 'git-helper' },
     });
 
@@ -560,7 +564,7 @@ describe('SkillsView — layout alinhado ao de Plugins', () => {
       'OpenCode',
     ]);
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Buscar skills' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar skills' }), {
       target: { value: 'inexistente' },
     });
     expect(await screen.findByText('Nenhuma skill corresponde')).toBeTruthy();

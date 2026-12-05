@@ -130,7 +130,7 @@ export function LibraryCard({ artifact, ...actions }: LibraryCardProps) {
   const origin = libraryArtifactOrigin(artifact);
 
   return (
-    <li className="group relative flex min-w-0 flex-col overflow-hidden rounded-xl bg-surface-hover transition-colors duration-150 ">
+    <li className="group relative flex min-w-0 flex-col overflow-hidden rounded-lg bg-surface transition-colors duration-150 hover:bg-surface-hover/60 focus-within:bg-surface-hover/40">
       <button
         type="button"
         onClick={actions.onOpen}
@@ -139,13 +139,13 @@ export function LibraryCard({ artifact, ...actions }: LibraryCardProps) {
           kind: meta.label,
           origin,
         })}
-        className="flex min-w-0 flex-1 flex-col rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+        className="flex min-w-0 flex-1 flex-col rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
       >
         <span className="flex items-start gap-2 pb-2 pl-3 pr-16 pt-3">
           <span
             aria-hidden
             className={cn(
-              'flex size-7 shrink-0 items-center justify-center rounded-lg',
+              'flex size-8 shrink-0 items-center justify-center rounded-md',
               meta.tone,
             )}
           >
@@ -193,7 +193,7 @@ export function LibraryRow({ artifact, ...actions }: LibraryCardProps) {
   const origin = libraryArtifactOrigin(artifact);
 
   return (
-    <li className="group relative flex min-w-0 items-center gap-2 rounded-xl bg-surface-hover px-2 py-2 transition-colors duration-150 ">
+    <li className="group relative flex min-w-0 items-center gap-2 rounded-lg bg-surface px-2 py-2 transition-colors duration-150 hover:bg-surface-hover/60 focus-within:bg-surface-hover/40">
       <button
         type="button"
         onClick={actions.onOpen}
@@ -206,7 +206,7 @@ export function LibraryRow({ artifact, ...actions }: LibraryCardProps) {
       >
         <span
           aria-hidden
-          className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg', meta.tone)}
+          className={cn('flex size-8 shrink-0 items-center justify-center rounded-md', meta.tone)}
         >
           <Icon className="size-4" strokeWidth={1.9} />
         </span>
@@ -243,7 +243,7 @@ export function LibraryCardSkeleton() {
   return (
     <li
       aria-hidden
-      className="flex h-52 flex-col overflow-hidden rounded-xl bg-surface-hover"
+      className="flex h-52 flex-col overflow-hidden rounded-lg bg-surface"
     >
       <span className="mx-3 mt-3 h-4 w-2/3 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" />
       <span className="mx-3 mt-3 h-24 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" />

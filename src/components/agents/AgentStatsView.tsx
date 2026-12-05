@@ -42,7 +42,7 @@ function dayLabel(day: string): string {
 
 function StatCard({ label, value, detail }: { label: string; value: string; detail: string }) {
   return (
-    <article className="rounded-2xl bg-surface-hover p-4">
+    <article className="rounded-lg bg-surface p-3">
       <p className="text-[11px] font-medium uppercase tracking-wider text-foreground-subtle">
         {label}
       </p>
@@ -95,7 +95,7 @@ export function AgentStatsView() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="shrink-0 border-b border-border bg-surface">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-6 py-4">
+        <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-6 py-5">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="ghost"
@@ -141,11 +141,11 @@ export function AgentStatsView() {
       </header>
 
       <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-5xl px-6 py-6">
+        <div className="mx-auto w-full max-w-4xl px-6 py-5">
           {error ? (
             <div
               role="alert"
-              className="rounded-2xl bg-surface-hover px-4 py-8 text-center"
+              className="rounded-lg bg-surface px-4 py-8 text-center"
             >
               <p className="text-[13px] font-medium text-foreground">
                 {t('stats.loadError')}
@@ -225,7 +225,7 @@ export function AgentStatsView() {
                 >
                   {t('stats.daily')}
                 </h2>
-                <div className="mt-3 rounded-2xl bg-surface-hover p-4">
+                <div className="mt-3 rounded-lg bg-surface p-3">
                   {stats.byDay.length > 0 ? (
                     <ChartSvg
                       spec={{

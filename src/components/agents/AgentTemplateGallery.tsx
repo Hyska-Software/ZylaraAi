@@ -31,7 +31,7 @@ export function AgentTemplateGallery({
     ...AGENT_TEMPLATES,
   ];
   return (
-    <div className="grid gap-2.5 sm:grid-cols-2">
+    <div className="grid gap-2 md:grid-cols-2">
       {templates.map((template) => {
         const localized = localizedAgentTemplate(template);
         const selected = selectedId === template.id;
@@ -42,14 +42,14 @@ export function AgentTemplateGallery({
             aria-pressed={selected}
             onClick={() => void onPick(template)}
             className={cn(
-              'group flex min-h-32 flex-col rounded-xl bg-surface p-3.5 text-left transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+              'group flex min-h-32 flex-col rounded-lg bg-surface p-3 text-left transition-colors hover:bg-surface-hover/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
               selected && 'bg-accent-soft/40 ring-2 ring-accent/40',
             )}
           >
             <span className="flex items-center gap-2">
               <span
-                aria-hidden
-                className="flex size-8 items-center justify-center rounded-lg bg-surface-hover text-[17px]"
+                aria-hidden="true"
+                className="flex size-8 items-center justify-center rounded-md bg-surface-hover text-[17px]"
               >
                 <AgentAvatar avatar={template.avatar} size="sm" />
               </span>

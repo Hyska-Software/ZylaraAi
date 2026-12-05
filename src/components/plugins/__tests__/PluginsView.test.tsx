@@ -49,6 +49,17 @@ describe('PluginsView — linha de chrome', () => {
     expect(chromeRows[0].textContent).toContain('Plugins');
     expect(chromeRows[0].textContent).toContain('0 instalados');
     expect(screen.getByRole('heading', { level: 1, name: 'Plugins' })).toBeTruthy();
-    expect(screen.getByRole('textbox', { name: 'Buscar plugins' })).toBeTruthy();
+    expect(screen.getByRole('searchbox', { name: 'Buscar plugins' })).toBeTruthy();
+    expect(document.querySelector('.max-w-4xl')).toBeTruthy();
+  });
+
+  it('uses the provided back action and label in the chrome row', () => {
+    const onBack = vi.fn();
+    render(<PluginsView onBack={onBack} backLabel="Voltar à sessão" />);
+
+    const back = screen.getByRole('button', { name: /voltar à sessão/i });
+    expect(back).toBeTruthy();
+    back.click();
+    expect(onBack).toHaveBeenCalledOnce();
   });
 });

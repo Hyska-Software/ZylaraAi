@@ -86,6 +86,19 @@ Regras: nunca usar hex solto em componentes — sempre `bg-background`, `text-fo
   - **Avatar do agente**: clicar no avatar da home (ou usar **Personalizar avatar** no menu da sidebar) abre o diálogo **Avatar**, com prévia, envio de imagem (PNG/JPEG/GIF/WebP até 10 MB), formato, 10 expressões, 12 cores, 10 corpos e **Cor dos olhos** (Branco/Preto). Olhos e boca usam uma única cor sólida, sem pupila. O editor do agente repete o mesmo seletor na aba **Avatar**; ali as mudanças entram no Salvar, enquanto o diálogo rápido persiste na hora.
   - **Execução do agente**: enquanto `streamsByConversation`/`isStreaming` indica um turno ativo, o avatar da persona faz uma distorção suave (squash/stretch com bob) e pisca no sidebar, no header da thread e na mensagem em streaming; um indicador de três pontos aparece na linha do agente/thread e no chip **Executando** do header. `reduceMotion` desliga o movimento e mantém o anel e os pontos estáticos.
 
+### 5.1 Catalog and management pages
+
+The Apps page is the design reference for every catalog/management surface shown in the center column: Apps, Plugins, Skills, Library and the agent roster, in all three layouts. `src/components/layout/CatalogPage.tsx` is the single implementation of this pattern:
+
+- One 40px `LayoutTopRow` per page: layout-aware back action, accent icon, `text-[13px] font-semibold` title and a compact count pill; page actions sit before the global chrome cluster. No page adds a second header row.
+- Scrollable body with `px-6 py-5` and a centered `max-w-4xl` column (`gap-4` or `gap-6`).
+- One full-width search input (`pl-9`, 16px icon) plus optional spinner, status badge and page tools (refresh, sort, grid/list toggle, upload, install). No separate toolbar header.
+- Titled sections with an 11px count and a 1px `bg-border` divider; tabs stay inside the content column.
+- `grid gap-2 md:grid-cols-2` lists of compact tiles: `rounded-lg bg-surface px-3 py-2.5`, 32px `rounded-md` glyph, 13px medium title, 11px muted description, Badge status and trailing actions, with `hover:bg-surface-hover/60` and a visible focus ring.
+- Shared notice and empty-state panels (`bg-surface`, `danger-soft`, `warning-soft`) replace ad-hoc banners; recovery CTAs keep their existing i18n labels.
+
+Chat, Code and Agents mount the same shared views (Library exists only in Chat). Agent-specific catalog/management pages keep `AgentTopBar` as their only chrome row and follow the same padding, width, radius and typography tokens for cards and lists. Working surfaces (conversation, diffs, files, terminal, GitHub lists) keep their own compact tool layout.
+
 ## 6. Estados da conversa
 
 ### 6.1 Boas-vindas (vazia)

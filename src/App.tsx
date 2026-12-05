@@ -126,14 +126,17 @@ function runHotkey(command: HotkeyCommand, event: KeyboardEvent): void {
       ui.closeSourcesPanel();
       break;
     case 'return-to-chat':
-      // In the Code layout, Escape/“return” only leaves the Skills page; the
+      // In the Code layout, Escape/“return” leaves any catalog page; the
       // Chat layout is a separate surface the user switches explicitly.
-      if (ui.layoutMode === 'code' && (ui.codeView === 'skills' || ui.codeView === 'plugins')) {
+      if (
+        ui.layoutMode === 'code' &&
+        (ui.codeView === 'skills' || ui.codeView === 'plugins' || ui.codeView === 'apps')
+      ) {
         ui.setCodeView('session');
         break;
       }
       if (ui.layoutMode === 'agent') {
-        if (ui.agentView === 'plugins') {
+        if (ui.agentView === 'plugins' || ui.agentView === 'apps') {
           ui.setAgentView('team');
         } else if (chat.activeId) {
           chat.clearActiveConversation();
@@ -575,12 +578,17 @@ export default function App() {
         settingsOpen: ui.settingsOpen,
         artifactPanelOpen: ui.artifactPanelOpen,
         sourcesPanelOpen: ui.sourcesPanelOpen,
-        // The Chat views only own Escape while the Chat layout is active; in
-        // the Code layout a stale `activeView` must not hijack Esc (the Code
-        // Skills page has its own `codeSkillsView` flag).
-        skillsView: ui.layoutMode === 'chat' && ui.activeView === 'skills',
+        // Catalog pages only own Escape in their own layout: a stale Chat
+        // `activeView` must not hijack Esc while Code or Agents is active.
+        skillsView:
+          ui.layoutMode === 'chat' &&
+          (ui.activeView === 'skills' || ui.activeView === 'plugins' || ui.activeView === 'apps'),
         libraryView: ui.layoutMode === 'chat' && ui.activeView === 'library',
-        codeSkillsView: ui.layoutMode === 'code' && ui.codeView === 'skills',
+        codeSkillsView:
+          ui.layoutMode === 'code' &&
+          (ui.codeView === 'skills' || ui.codeView === 'plugins' || ui.codeView === 'apps'),
+        agentCatalogView:
+          ui.layoutMode === 'agent' && (ui.agentView === 'plugins' || ui.agentView === 'apps'),
         streaming: useChatStore.getState().streaming !== null,
       });
       if (command) runHotkey(command, event);

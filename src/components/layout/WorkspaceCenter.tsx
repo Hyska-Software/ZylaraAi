@@ -234,9 +234,7 @@ export function WorkspaceCenter() {
 
   const body = (
     <>
-      {/* Skills and Plugins own their chrome row. Biblioteca still uses the
-          shared row until it gets the same treatment. */}
-      {!isCode && showLibrary ? <LayoutTopRow /> : null}
+      {/* Catalog pages (Apps, Plugins, Skills, Library) own their chrome row. */}
       {/* Stable wrapper: the conversation below keeps its DOM position across
           layout switches (see `aria-controls` of the Code session tabs). The
           header stays mounted while the Code Skills page is open so the open
@@ -451,6 +449,12 @@ export function WorkspaceCenter() {
             <ComponentSlot
               name="plugins.view"
               fallback={PluginsView as unknown as PluginComponent}
+              props={{
+                onBack: () => (isCode ? setCodeView('session') : setActiveView('chat')),
+                backLabel: isCode
+                  ? t('shell.workspace.backToSession')
+                  : t('shell.workspace.backToChat'),
+              }}
             />
           </AnimatedPanel>
         ) : null}

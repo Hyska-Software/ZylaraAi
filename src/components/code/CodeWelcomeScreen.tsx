@@ -78,7 +78,7 @@ function WorkspaceRecents({ workspaces, disabled, onSelect }: WorkspaceRecentsPr
                 disabled={disabled}
                 onClick={() => onSelect(workspace)}
                 className={
-                  'flex w-full min-w-0 items-center gap-2.5 rounded-xl bg-surface px-3 py-2 text-left ' +
+                  'flex w-full min-w-0 items-center gap-2.5 rounded-lg bg-surface px-3 py-2 text-left ' +
                   'transition-colors duration-150 hover:bg-surface-hover ' +
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ' +
                   'disabled:cursor-not-allowed disabled:opacity-60'
@@ -224,7 +224,7 @@ export function CodeWelcomeScreen() {
                     ease: EASE_OUT_SOFT,
                   }}
                   className={
-                    'group flex h-full flex-col items-start gap-2 rounded-2xl bg-surface px-3.5 py-3.5 text-left ' +
+                    'group flex h-full flex-col items-start gap-2 rounded-lg bg-surface p-3 text-left ' +
                     'transition-colors duration-150 hover:bg-surface-hover ' +
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40'
                   }

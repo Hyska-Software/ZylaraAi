@@ -1,27 +1,14 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  BookOpen,
-  Eye,
-  FolderOpen,
-  Lock,
-  RefreshCw,
-  Search,
-  Trash2,
-} from 'lucide-react';
+import { AlertTriangle, BookOpen, Eye, FolderOpen, Lock, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import type { SkillSummary } from '@/lib/types';
-import { cn } from '@/lib/utils';
 import { useAppStore, useUiStore } from '@/lib/store';
 import {
   Badge,
   Button,
   IconButton,
-  Input,
-  ScrollArea,
   Spinner,
   Switch,
   Tabs,
@@ -29,7 +16,16 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui';
-import { LayoutTopRow } from '@/components/layout/LayoutTopRow';
+import {
+  CatalogBody,
+  CatalogEmptyState,
+  CatalogGrid,
+  CatalogNotice,
+  CatalogPage,
+  CatalogSearchRow,
+  CatalogSection,
+  CatalogTile,
+} from '@/components/layout/CatalogPage';
 import {
   countSkillsByOrigin,
   groupSkillsBySource,
@@ -80,63 +76,43 @@ function SkillCard({
   const SourceIcon = meta.icon;
 
   return (
-    <li
+    <CatalogTile
       aria-busy={busy || undefined}
-      className={cn(
-        'group flex items-start gap-3 rounded-xl bg-surface-raised/40 p-3 transition-colors',
-        'hover:bg-surface-hover/60',
-      )}
-    >
-      <button
-        type="button"
-        onClick={() => onPreview(skill)}
-        className="flex min-w-0 flex-1 items-start gap-3 text-left"
-      >
+      glyph={
         <span
-          className={cn(
-            'flex size-[38px] shrink-0 items-center justify-center rounded-lg',
-            meta.external ? 'bg-surface-active text-foreground-muted' : 'bg-accent-soft text-accent',
-          )}
+          className={
+            meta.external
+              ? 'flex size-8 shrink-0 items-center justify-center rounded-md bg-surface-active text-foreground-muted'
+              : 'flex size-8 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent'
+          }
         >
-          <SourceIcon aria-hidden className="size-4" />
+          <SourceIcon aria-hidden="true" className="size-4" />
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-1.5">
-            <span
-              className={cn(
-                'font-mono text-[12px] font-medium',
-                skill.enabled ? 'text-foreground' : 'text-foreground-muted',
-              )}
-            >
-              {display.name}
-            </span>
-            <Badge tone={meta.tone}>{meta.label}</Badge>
-            {!skill.enabled ? (
-              <Badge tone="muted">{t('library:skills.view.disabledBadge')}</Badge>
-            ) : null}
-          </span>
-          <span
-            className={cn(
-              'mt-0.5 block line-clamp-2 text-[11.5px] leading-relaxed',
-              skill.enabled ? 'text-foreground-muted' : 'text-foreground-subtle',
-            )}
-          >
-            {display.description}
-          </span>
-          <span className="mt-1 flex flex-wrap items-center gap-x-2 text-[10.5px] text-foreground-subtle">
-            <span>{meta.groupLabel}</span>
-            {display.name !== skill.name ? (
-              <>
-                <span aria-hidden>·</span>
-                <span className="font-mono">{skill.name}</span>
-              </>
-            ) : null}
-          </span>
-        </span>
-      </button>
-
-      <div className="flex shrink-0 items-center gap-1.5">
-        {askingDelete ? (
+      }
+      title={display.name}
+      description={display.description}
+      badge={
+        <>
+          <Badge tone={meta.tone}>{meta.label}</Badge>
+          {!skill.enabled ? (
+            <Badge tone="muted">{t('library:skills.view.disabledBadge')}</Badge>
+          ) : null}
+        </>
+      }
+      meta={
+        <>
+          <span>{meta.groupLabel}</span>
+          {display.name !== skill.name ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono">{skill.name}</span>
+            </>
+          ) : null}
+        </>
+      }
+      onOpen={() => onPreview(skill)}
+      trailing={
+        askingDelete ? (
           <div
             role="group"
             aria-label={t('library:skills.view.deleteConfirmAria', { name: skill.name })}
@@ -164,7 +140,6 @@ function SkillCard({
               disabled={busy}
               onCheckedChange={(checked) => onToggle(skill, checked)}
               aria-label={t('library:skills.view.enableAria', { name: skill.name })}
-              className="mt-0.5"
             />
             <IconButton
               label={t('library:skills.view.previewAria', { name: skill.name })}
@@ -186,9 +161,9 @@ function SkillCard({
               </IconButton>
             ) : null}
           </>
-        )}
-      </div>
-    </li>
+        )
+      }
+    />
   );
 }
 
@@ -222,21 +197,23 @@ function SkillGroup({
   const GroupIcon = meta.icon;
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <GroupIcon aria-hidden className="size-4 text-foreground-subtle" />
-        <h2 id={headingId} className="text-[13px] font-semibold tracking-tight text-foreground">
-          {meta.groupLabel}
-        </h2>
-        <Badge tone="muted">{skills.length}</Badge>
-        {meta.external ? (
-          <Badge tone="outline">
-            <Lock aria-hidden className="size-2.5" />
-            {t('library:skills.view.readOnly')}
-          </Badge>
-        ) : null}
-      </div>
-      <ul className="grid gap-2 xl:grid-cols-2">
+    <CatalogSection
+      id={headingId}
+      title={meta.groupLabel}
+      count={<Badge tone="muted">{skills.length}</Badge>}
+      headingExtra={
+        <>
+          <GroupIcon aria-hidden="true" className="size-4 text-foreground-subtle" />
+          {meta.external ? (
+            <Badge tone="outline">
+              <Lock aria-hidden="true" className="size-2.5" />
+              {t('library:skills.view.readOnly')}
+            </Badge>
+          ) : null}
+        </>
+      }
+    >
+      <CatalogGrid>
         {skills.map((skill) => (
           <SkillCard
             key={`${skill.source}-${skill.name}`}
@@ -251,8 +228,8 @@ function SkillGroup({
             onConfirmDelete={onConfirmDelete}
           />
         ))}
-      </ul>
-    </section>
+      </CatalogGrid>
+    </CatalogSection>
   );
 }
 
@@ -289,13 +266,6 @@ export function SkillsView({ onBack, backLabel }: SkillsViewProps = {}) {
   const [openingFolder, setOpeningFolder] = useState(false);
   const rawId = useId();
   const idPrefix = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
-  const viewRef = useRef<HTMLElement | null>(null);
-
-  // The view replaces the chat: move focus into it so keyboard users do not
-  // stay on a control that was just unmounted.
-  useEffect(() => {
-    viewRef.current?.focus();
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -391,93 +361,84 @@ export function SkillsView({ onBack, backLabel }: SkillsViewProps = {}) {
   const renderContent = () => {
     if (state.status === 'loading') {
       return (
-        <div className="flex flex-col items-center gap-2 rounded-xl bg-surface-raised/20 px-6 py-12 text-center">
-          <Spinner
-            size="md"
-            className="text-accent"
-            label={t('library:skills.view.loadingLabel')}
-          />
-          <span className="text-xs text-foreground-muted">{t('library:skills.view.loading')}</span>
-        </div>
+        <CatalogEmptyState
+          icon={
+            <Spinner size="md" className="text-accent" label={t('library:skills.view.loadingLabel')} />
+          }
+          title={t('library:skills.view.loading')}
+        />
       );
     }
 
     if (state.status === 'error') {
       return (
-        <div className="flex flex-col items-center gap-2 rounded-xl bg-surface-raised/20 px-6 py-12 text-center">
-          <AlertTriangle aria-hidden className="size-6 text-danger" />
-          <p className="text-[13px] font-medium text-foreground">
-            {t('library:skills.view.loadErrorTitle')}
-          </p>
-          <p className="max-w-md text-[12px] text-foreground-muted">{state.message}</p>
-          <Button size="sm" variant="secondary" onClick={() => setAttempt((value) => value + 1)}>
-            {t('library:skills.view.retry')}
-          </Button>
-        </div>
+        <CatalogEmptyState
+          icon={<AlertTriangle aria-hidden="true" className="size-6 text-danger" />}
+          title={t('library:skills.view.loadErrorTitle')}
+          body={state.message}
+          action={
+            <Button size="sm" variant="secondary" onClick={() => setAttempt((value) => value + 1)}>
+              {t('library:skills.view.retry')}
+            </Button>
+          }
+        />
       );
     }
 
     if (!skills.length) {
       return (
-        <div className="flex flex-col items-center gap-2 rounded-xl bg-surface-raised/20 px-6 py-12 text-center">
-          <BookOpen aria-hidden className="size-6 text-foreground-subtle" />
-          <p className="text-[13px] font-medium text-foreground">
-            {t('library:skills.view.emptyTitle')}
-          </p>
-          <p className="max-w-md text-[12px] text-foreground-muted">
+        <CatalogEmptyState
+          icon={<BookOpen aria-hidden="true" className="size-6 text-foreground-subtle" />}
+          title={t('library:skills.view.emptyTitle')}
+          body={
             <Trans
               ns="library"
               i18nKey="skills.view.emptyDescription"
               values={{ file: 'SKILL.md' }}
               components={{ code: <code className="font-mono" /> }}
             />
-          </p>
-          <Button
-            size="sm"
-            variant="secondary"
-            loading={openingFolder}
-            onClick={() => void openSkillsFolder()}
-          >
-            <FolderOpen aria-hidden className="size-3.5" />
-            {t('library:skills.view.openFolder')}
-          </Button>
-        </div>
+          }
+          action={
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={openingFolder}
+              onClick={() => void openSkillsFolder()}
+            >
+              <FolderOpen aria-hidden="true" className="size-3.5" />
+              {t('library:skills.view.openFolder')}
+            </Button>
+          }
+        />
       );
     }
 
     if (!filteredSkills.length) {
       return (
-        <div className="flex flex-col items-center gap-2 rounded-xl bg-surface-raised/20 px-6 py-12 text-center">
-          <Search aria-hidden className="size-6 text-foreground-subtle" />
-          <p className="text-[13px] font-medium text-foreground">
-            {t('library:skills.view.filteredEmptyTitle')}
-          </p>
-          <p className="max-w-md text-[12px] text-foreground-muted">
-            {t('library:skills.view.filteredEmptyBody')}
-          </p>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              setQuery('');
-              setTab('all');
-            }}
-          >
-            {t('library:skills.view.clearSearch')}
-          </Button>
-        </div>
+        <CatalogEmptyState
+          icon={<Search aria-hidden="true" className="size-6 text-foreground-subtle" />}
+          title={t('library:skills.view.filteredEmptyTitle')}
+          body={t('library:skills.view.filteredEmptyBody')}
+          action={
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setQuery('');
+                setTab('all');
+              }}
+            >
+              {t('library:skills.view.clearSearch')}
+            </Button>
+          }
+        />
       );
     }
 
     return (
       <div className="flex flex-col gap-5">
         {hasDisabled ? (
-          <p
-            role="note"
-            className="mx-0 rounded-xl bg-warning-soft/30 px-3 py-2 text-[11px] leading-relaxed text-warning"
-          >
-            {t('library:skills.view.disabledNote')}
-          </p>
+          <CatalogNotice tone="warning">{t('library:skills.view.disabledNote')}</CatalogNotice>
         ) : null}
 
         {groups.map((group, index) => (
@@ -490,51 +451,30 @@ export function SkillsView({ onBack, backLabel }: SkillsViewProps = {}) {
           />
         ))}
 
-        <p className="flex items-start gap-2 rounded-xl bg-surface px-3 py-2.5 text-[11px] leading-relaxed text-foreground-muted">
-          <BookOpen aria-hidden className="mt-0.5 size-3.5 shrink-0 text-foreground-subtle" />
-          <span>
+        <CatalogNotice>
+          <BookOpen aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-foreground-subtle" />
+          <span className="flex-1">
             <Trans
               ns="library"
               i18nKey="skills.view.createNote"
-              values={{ path: 'skills/<nome>/SKILL.md' }}
+              values={{ path: 'skills/<name>/SKILL.md' }}
               components={{ code: <code className="font-mono text-foreground" /> }}
             />
           </span>
-        </p>
+        </CatalogNotice>
       </div>
     );
   };
 
   return (
-    <section
-      ref={viewRef}
-      tabIndex={-1}
-      aria-label={t('library:skills.view.aria')}
-      className="flex h-full min-h-0 flex-col overflow-hidden bg-background outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
-    >
-      <LayoutTopRow
-        className="border-b border-border px-3"
-        leading={
-          <div className="flex min-w-0 items-center gap-2">
-            <Button
-              size="sm"
-              variant="ghost"
-              leftIcon={<ArrowLeft className="size-4" />}
-              onClick={() => handleBack()}
-            >
-              {backLabel ?? t('library:skills.view.back')}
-            </Button>
-            <span aria-hidden className="h-4 w-px shrink-0 bg-border" />
-            <BookOpen aria-hidden className="size-4 shrink-0 text-accent" strokeWidth={2} />
-            <h1 className="min-w-0 truncate text-[13px] font-semibold text-foreground">
-              {t('library:skills.view.title')}
-            </h1>
-            <span className="shrink-0 rounded-full bg-surface-active px-2 py-0.5 text-[10.5px] text-foreground-muted">
-              {skills.length}
-            </span>
-          </div>
-        }
-      >
+    <CatalogPage
+      label={t('library:skills.view.aria')}
+      icon={<BookOpen aria-hidden="true" className="size-4 shrink-0 text-accent" strokeWidth={2} />}
+      title={t('library:skills.view.title')}
+      count={skills.length}
+      backLabel={backLabel ?? t('library:skills.view.back')}
+      onBack={handleBack}
+      actions={
         <Button
           size="sm"
           variant="secondary"
@@ -544,91 +484,79 @@ export function SkillsView({ onBack, backLabel }: SkillsViewProps = {}) {
         >
           {t('library:skills.view.openFolder')}
         </Button>
-      </LayoutTopRow>
-
-      <header className="flex shrink-0 flex-col gap-2 border-b border-border px-5 pb-3 pt-3">
-        <p className="text-[12px] leading-relaxed text-foreground-muted">
-          {t('library:skills.view.description')}
-        </p>
-        <div className="flex items-center gap-2">
-          <div className="relative min-w-0 flex-1">
-            <Search
-              aria-hidden
-              className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-foreground-subtle"
-            />
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t('library:skills.view.searchPlaceholder')}
-              aria-label={t('library:skills.view.searchPlaceholder')}
-              className="h-8 pl-8 text-[12px]"
-            />
-          </div>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={t('library:skills.view.refreshAria')}
-            title={t('library:skills.view.refresh')}
-            onClick={() => setAttempt((value) => value + 1)}
-          >
-            <RefreshCw aria-hidden className="size-3.5" />
-          </Button>
-        </div>
-      </header>
-
-      {state.status === 'ready' && hasExternal ? (
-        <div
-          role="note"
-          aria-label={t('library:skills.view.tabs.external')}
-          className="mx-5 mt-3 flex items-start gap-2 rounded-xl bg-accent-soft/40 px-3 py-2 text-[12px] text-accent"
-        >
-          <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <p className="min-w-0 flex-1 text-[11px] leading-relaxed text-accent/90">
-            {t('library:skills.view.externalNote')}
+      }
+    >
+      <CatalogBody contentClassName="gap-4">
+        <div className="flex flex-col gap-3">
+          <p className="text-[12px] leading-relaxed text-foreground-muted">
+            {t('library:skills.view.description')}
           </p>
+          <CatalogSearchRow
+            value={query}
+            onChange={setQuery}
+            label={t('library:skills.view.searchPlaceholder')}
+            trailing={
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={t('library:skills.view.refreshAria')}
+                title={t('library:skills.view.refresh')}
+                onClick={() => setAttempt((value) => value + 1)}
+              >
+                <RefreshCw aria-hidden="true" className="size-3.5" />
+              </Button>
+            }
+          />
         </div>
-      ) : null}
 
-      <Tabs
-        value={tab}
-        onValueChange={(value) => setTab(value as SkillTab)}
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <TabsList className="mx-5 mt-3 w-fit shrink-0">
-          <TabsTrigger value="all">
-            {t('library:skills.view.tabs.all')}
-            <span className="ml-1.5 text-[10px] text-foreground-subtle">{skills.length}</span>
-          </TabsTrigger>
-          <TabsTrigger value="zylara">
-            {t('library:skills.view.tabs.zylara')}
-            <span className="ml-1.5 text-[10px] text-foreground-subtle">{counts.zylara}</span>
-          </TabsTrigger>
-          <TabsTrigger value="external">
-            {t('library:skills.view.tabs.external')}
-            <span className="ml-1.5 text-[10px] text-foreground-subtle">{counts.external}</span>
-          </TabsTrigger>
-          <TabsTrigger value="bundled">
-            {t('library:skills.view.tabs.bundled')}
-            <span className="ml-1.5 text-[10px] text-foreground-subtle">{counts.bundled}</span>
-          </TabsTrigger>
-        </TabsList>
+        {state.status === 'ready' && hasExternal ? (
+          <div
+            role="note"
+            aria-label={t('library:skills.view.tabs.external')}
+            className="flex items-start gap-2 rounded-lg bg-accent-soft/40 px-4 py-3 text-[11px] text-accent"
+          >
+            <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <p className="min-w-0 flex-1 leading-relaxed">{t('library:skills.view.externalNote')}</p>
+          </div>
+        ) : null}
 
-        <div className="min-h-0 flex-1">
-          <ScrollArea className="h-full" type="auto">
-            <div className="px-5 py-4">
-              <TabsContent value="all">{renderContent()}</TabsContent>
-              <TabsContent value="zylara">{renderContent()}</TabsContent>
-              <TabsContent value="external">{renderContent()}</TabsContent>
-              <TabsContent value="bundled">{renderContent()}</TabsContent>
-            </div>
-          </ScrollArea>
-        </div>
-      </Tabs>
+        <Tabs
+          value={tab}
+          onValueChange={(value) => setTab(value as SkillTab)}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <TabsList className="w-fit shrink-0">
+            <TabsTrigger value="all">
+              {t('library:skills.view.tabs.all')}
+              <span className="ml-1.5 text-[10px] text-foreground-subtle">{skills.length}</span>
+            </TabsTrigger>
+            <TabsTrigger value="zylara">
+              {t('library:skills.view.tabs.zylara')}
+              <span className="ml-1.5 text-[10px] text-foreground-subtle">{counts.zylara}</span>
+            </TabsTrigger>
+            <TabsTrigger value="external">
+              {t('library:skills.view.tabs.external')}
+              <span className="ml-1.5 text-[10px] text-foreground-subtle">{counts.external}</span>
+            </TabsTrigger>
+            <TabsTrigger value="bundled">
+              {t('library:skills.view.tabs.bundled')}
+              <span className="ml-1.5 text-[10px] text-foreground-subtle">{counts.bundled}</span>
+            </TabsTrigger>
+          </TabsList>
+
+          <div className="min-h-0 flex-1">
+            <TabsContent value="all">{renderContent()}</TabsContent>
+            <TabsContent value="zylara">{renderContent()}</TabsContent>
+            <TabsContent value="external">{renderContent()}</TabsContent>
+            <TabsContent value="bundled">{renderContent()}</TabsContent>
+          </div>
+        </Tabs>
+      </CatalogBody>
 
       {previewSkill ? (
         <SkillPreviewDialog skill={previewSkill} onClose={() => setPreviewSkill(null)} />
       ) : null}
-    </section>
+    </CatalogPage>
   );
 }
 

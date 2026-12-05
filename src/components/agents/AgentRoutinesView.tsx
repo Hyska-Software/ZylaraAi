@@ -167,7 +167,7 @@ function RoutineRow({
   const meta = routine.lastStatus ? ROUTINE_STATUS_META[routine.lastStatus] : null;
   const agentName = agent?.name ?? t('routinesView.removedAgent');
   return (
-    <article className="flex items-center gap-3 rounded-xl bg-surface-hover px-3 py-2.5">
+    <article className="flex items-center gap-3 rounded-lg bg-surface px-3 py-2.5">
       <AgentAvatar size="sm" avatar={agent?.avatar ?? DEFAULT_AGENT_AVATAR} />
       <button
         type="button"
@@ -644,10 +644,10 @@ export function AgentRoutinesView() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="shrink-0 border-b border-border bg-surface">
-        <div className="flex w-full flex-col gap-3 px-5 py-4">
+        <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-6 py-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <h1 className="text-xl font-semibold tracking-tight">{t('routinesView.title')}</h1>
+              <h1 className="text-[13px] font-semibold">{t('routinesView.title')}</h1>
               <p className="mt-0.5 text-[12px] text-foreground-muted">{summary}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -786,7 +786,7 @@ export function AgentRoutinesView() {
       </header>
 
       <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="w-full px-5 py-4">
+        <div className="mx-auto w-full max-w-4xl px-6 py-5">
           <AgentPlaybooksView
             agentId={effectiveFilter === 'all' ? (creatableAgents[0]?.id ?? null) : effectiveFilter}
           />

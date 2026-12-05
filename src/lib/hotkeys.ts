@@ -29,8 +29,10 @@ export interface HotkeySnapshot {
   skillsView: boolean;
   /** A página Biblioteca também substitui o chat (Esc volta ao chat). */
   libraryView?: boolean;
-  /** Skills aberto no centro do layout Code (Esc volta à sessão). */
+  /** Skills/Plugins/Apps open in the Code center (Escape returns to session). */
   codeSkillsView?: boolean;
+  /** Apps/Plugins open in the Agents layout (Escape returns to team). */
+  agentCatalogView?: boolean;
   streaming: boolean;
 }
 
@@ -110,7 +112,12 @@ export function resolveHotkey(event: HotkeyEvent, snapshot: HotkeySnapshot): Hot
     ) {
       return 'close-overlays';
     }
-    if (snapshot.skillsView || snapshot.libraryView || snapshot.codeSkillsView) {
+    if (
+      snapshot.skillsView ||
+      snapshot.libraryView ||
+      snapshot.codeSkillsView ||
+      snapshot.agentCatalogView
+    ) {
       return 'return-to-chat';
     }
     if (snapshot.streaming) return 'stop-streaming';

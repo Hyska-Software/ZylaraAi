@@ -54,7 +54,7 @@ function AgentCard({
   const { t } = useTranslation('agents');
   const providers = useAppStore((state) => state.providers);
   return (
-    <article className="group flex min-h-44 flex-col rounded-2xl bg-surface-hover p-4 transition-colors hover:bg-surface-active">
+    <article className="group flex min-h-44 flex-col rounded-lg bg-surface p-3.5 transition-colors hover:bg-surface-hover/60 focus-within:bg-surface-hover/40">
       <button
         type="button"
         onClick={onOpen}
@@ -63,7 +63,7 @@ function AgentCard({
       >
         <AgentAvatar avatar={agent.avatar} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-semibold tracking-tight text-foreground">
+          <span className="block truncate text-[13px] font-semibold text-foreground">
             {agent.name}
           </span>
           <span className="block truncate text-[12px] text-foreground-muted">{agent.role}</span>
@@ -284,7 +284,7 @@ export function TeamView() {
                     key={template.id}
                     type="button"
                     onClick={() => void createFromTemplate(template)}
-                    className="rounded-xl bg-surface-hover p-4 text-left transition-colors hover:bg-surface-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    className="rounded-lg bg-surface p-3 text-left transition-colors hover:bg-surface-hover/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   >
                     <AgentAvatar avatar={template.avatar} size="md" />
                     <span className="mt-2 block text-[13px] font-medium">{localized.name}</span>
@@ -319,10 +319,10 @@ export function TeamView() {
           </div>
         </div>
       ) : (
-        <div className="mx-auto w-full max-w-5xl px-6 py-8">
+        <div className="mx-auto w-full max-w-4xl px-6 py-5">
           <div className="flex items-end justify-between gap-4">
             <div>
-              <h1 className="text-xl font-semibold tracking-tight">{t('team.title')}</h1>
+              <h1 className="text-[13px] font-semibold">{t('team.title')}</h1>
               <p className="mt-1 text-[13px] text-foreground-muted">
                 {t('team.subtitle')}
               </p>
@@ -349,7 +349,7 @@ export function TeamView() {
               </Button>
             </div>
           </div>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-6 grid gap-2 md:grid-cols-2">
             {agents.map((agent) => (
               <AgentCard
                 key={agent.id}
@@ -369,10 +369,10 @@ export function TeamView() {
       )}
 
       {archived.length > 0 ? (
-        <section className="mx-auto w-full max-w-5xl px-6 pb-10">
+        <section className="mx-auto w-full max-w-4xl px-6 pb-6">
           <div className="flex items-end justify-between gap-4">
             <div>
-              <h2 className="text-base font-semibold tracking-tight">{t('team.archivedTitle')}</h2>
+              <h2 className="text-[13px] font-semibold">{t('team.archivedTitle')}</h2>
               <p className="mt-1 text-[12px] text-foreground-muted">
                 {t('team.archivedDescription')}
               </p>
@@ -385,7 +385,7 @@ export function TeamView() {
             {archived.map((agent) => (
               <div
                 key={agent.id}
-                className="flex items-center gap-3 rounded-xl bg-surface p-3"
+                className="flex items-center gap-3 rounded-lg bg-surface p-3 transition-colors hover:bg-surface-hover/60"
               >
                 <AgentAvatar avatar={agent.avatar} size="sm" />
                 <div className="min-w-0 flex-1">
