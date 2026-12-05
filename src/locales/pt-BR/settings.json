@@ -808,7 +808,7 @@
   },
   "instructions": {
     "title": "Instruções do sistema",
-    "description": "Um prompt personalizado anexado a todas as conversas, além das instruções padrão da Zylara.",
+    "description": "Um prompt personalizado anexado a todas as conversas de Chat, Code e Agentes, além das instruções padrão da Zylara. As regras do repositório em um workspace confiável são carregadas à parte e ficam abaixo do pedido do usuário.",
     "aria": "Instruções do sistema",
     "placeholder": "Ex.: “Responda em português brasileiro, com objetividade. Use tabelas quando fizer sentido e cite fontes ao usar a busca.”\n\nDeixe em branco para usar apenas as instruções padrão da Zylara (idioma, ferramentas, formato de UI generativa e segurança).",
     "counter": "{{value}} / {{max}} caracteres",

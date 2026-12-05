@@ -98,7 +98,13 @@ export function useAutoFollowScroll({
       }
       const top = Math.max(0, bottom);
       lastPinnedTopRef.current = top;
-      element.scrollTo({ top, behavior });
+      // jsdom and a few older engines expose no `Element.scrollTo`; the plain
+      // `scrollTop` write keeps the pin (and the tests) working there.
+      if (typeof element.scrollTo === 'function') {
+        element.scrollTo({ top, behavior });
+      } else {
+        element.scrollTop = top;
+      }
     },
     [containerRef],
   );

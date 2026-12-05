@@ -666,8 +666,10 @@ pub struct ContextStats { pub used: u32, pub window: u32, pub output_cap: u32, p
   exemplos) e entra no snapshot congelado; o Code adiciona só as notas de uso. Mudou o texto?
   Bump de `harness::code::prompt::PROMPT_VERSION`.
 - Árvore resumida: até 120 entradas / 2 níveis; se maior, agrupar (`src/ (412 arquivos, 18 dirs)`).
-- `AGENTS.md`: procurar do workspace root até o diretório de trabalho (se aninhado), concatenar com
-  marcador de origem, cap 8 KB total; suportar também `.lumina/instructions.md` (opcional).
+- Arquivos de instrução: `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `.cursorrules`, `GEMINI.md`,
+  `.github/copilot-instructions.md` e `.zylara/instructions.md`, lidos na raiz de um workspace
+  confiável, concatenados com marcador de origem, deduplicados e com cap de 32 KiB.
+  Instruções aninhadas e `.lumina/instructions.md` não são suportadas.
 - **Project profile**: detectar Node (`package.json` scripts), Rust (`Cargo.toml`), Python
   (`pyproject.toml`), Go (`go.mod`), .NET (`*.csproj`); extrair comandos de test/lint/build e
   mostrar no prompt e na UI (menu "Verificações"): `npm test`, `cargo test`, `pytest`, etc.

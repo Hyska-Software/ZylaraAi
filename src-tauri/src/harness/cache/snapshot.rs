@@ -134,6 +134,7 @@ pub fn config_hash(
     settings: &Settings,
     skills: &[Skill],
     tools: &[ToolDefinition],
+    project_instructions: Option<&str>,
 ) -> String {
     let mut disabled = settings.disabled_skills.clone();
     disabled.sort();
@@ -173,6 +174,7 @@ pub fn config_hash(
         },
         "skills": skills,
         "toolsHash": tools_hash(tools),
+        "projectInstructions": project_instructions.unwrap_or(""),
     });
     // `Value` maps are BTreeMap (no `preserve_order`), so this is stable.
     stable_hash(&canonical.to_string())
@@ -182,8 +184,9 @@ pub fn config_hash(
 ///
 /// Includes the model/environment, workspace name/path, repository instruction
 /// content (`AGENTS.md`/`CLAUDE.md`/`.zylara/instructions.md`),
-/// detected project (kind/name/checks), platform, shell/delegation gates and the
-/// canonical tool catalog. The volatile session state (git, tree, todos, plan,
+/// detected project (kind/name/checks), platform, shell/delegation gates, the
+/// global Settings instructions and the canonical tool catalog. The volatile
+/// session state (git, tree, todos, plan,
 /// permission mode) is intentionally **absent**: it goes to `surface_items`,
 /// never to the frozen system prompt (F3a).
 #[allow(clippy::too_many_arguments)]
@@ -200,6 +203,7 @@ pub fn code_config_hash(
     locale: &str,
     plugin_fingerprint: &str,
     genui_enabled: bool,
+    system_prompt: &str,
     tools: &[ToolDefinition],
 ) -> String {
     let project = project.map(|project| {
@@ -232,6 +236,7 @@ pub fn code_config_hash(
         "locale": locale,
         "pluginFingerprint": plugin_fingerprint,
         "genuiEnabled": genui_enabled,
+        "systemPrompt": system_prompt,
         "toolsHash": tools_hash(tools),
     });
     stable_hash(&canonical.to_string())
@@ -367,8 +372,8 @@ mod tests {
     #[test]
     fn config_hash_is_stable_for_the_same_inputs() {
         let (model, options, settings, skills, tools) = config_inputs();
-        let first = config_hash(&model, &options, &settings, &skills, &tools);
-        let second = config_hash(&model, &options, &settings, &skills, &tools);
+        let first = config_hash(&model, &options, &settings, &skills, &tools, None);
+        let second = config_hash(&model, &options, &settings, &skills, &tools, None);
         assert_eq!(first, second);
         assert_eq!(first.len(), 64, "sha256 hex");
         // A ordem recebida das skills/tools não muda o hash.
@@ -381,7 +386,8 @@ mod tests {
                 &options,
                 &settings,
                 &reversed_skills,
-                &reversed_tools
+                &reversed_tools,
+                None
             )
         );
     }
@@ -389,26 +395,26 @@ mod tests {
     #[test]
     fn config_hash_includes_the_plugin_fingerprint() {
         let (model, options, settings, skills, tools) = config_inputs();
-        let base = config_hash(&model, &options, &settings, &skills, &tools);
+        let base = config_hash(&model, &options, &settings, &skills, &tools, None);
         let mut changed = options.clone();
         changed.plugin_fingerprint = "plugins:com.acme.notes:1.2.0".to_string();
         assert_ne!(
             base,
-            config_hash(&model, &changed, &settings, &skills, &tools)
+            config_hash(&model, &changed, &settings, &skills, &tools, None)
         );
     }
 
     #[test]
     fn config_hash_changes_with_prompt_inputs() {
         let (model, options, settings, skills, tools) = config_inputs();
-        let base = config_hash(&model, &options, &settings, &skills, &tools);
+        let base = config_hash(&model, &options, &settings, &skills, &tools, None);
 
         // system prompt do usuário
         let mut changed = settings.clone();
         changed.system_prompt = "Sempre responda de forma poética.".to_string();
         assert_ne!(
             base,
-            config_hash(&model, &options, &changed, &skills, &tools)
+            config_hash(&model, &options, &changed, &skills, &tools, None)
         );
 
         // gate do turno
@@ -416,7 +422,7 @@ mod tests {
         changed.run_code = false;
         assert_ne!(
             base,
-            config_hash(&model, &changed, &settings, &skills, &tools)
+            config_hash(&model, &changed, &settings, &skills, &tools, None)
         );
 
         // timeout de execução
@@ -424,7 +430,7 @@ mod tests {
         changed.code_timeout_secs = 300;
         assert_ne!(
             base,
-            config_hash(&model, &options, &changed, &skills, &tools)
+            config_hash(&model, &options, &changed, &skills, &tools, None)
         );
 
         // catálogo de skills (nome/descrição)
@@ -432,14 +438,14 @@ mod tests {
         changed[0].description = "outra".to_string();
         assert_ne!(
             base,
-            config_hash(&model, &options, &settings, &changed, &tools)
+            config_hash(&model, &options, &settings, &changed, &tools, None)
         );
 
         // catálogo de tools
         let changed = vec![tool("fetch_url")];
         assert_ne!(
             base,
-            config_hash(&model, &options, &settings, &skills, &changed)
+            config_hash(&model, &options, &settings, &skills, &changed, None)
         );
 
         // modelo (nome aparece no prompt)
@@ -447,7 +453,60 @@ mod tests {
         changed.name = "Outro nome".to_string();
         assert_ne!(
             base,
-            config_hash(&changed, &options, &settings, &skills, &tools)
+            config_hash(&changed, &options, &settings, &skills, &tools, None)
+        );
+    }
+
+    #[test]
+    fn instruction_inputs_invalidate_chat_and_code_snapshots() {
+        let (model, options, settings, skills, tools) = config_inputs();
+        let chat = config_hash(&model, &options, &settings, &skills, &tools, None);
+        assert_ne!(
+            chat,
+            config_hash(
+                &model,
+                &options,
+                &settings,
+                &skills,
+                &tools,
+                Some("<!-- AGENTS.md -->\nRules"),
+            )
+        );
+
+        let code = code_config_hash(
+            &model,
+            Some("demo"),
+            Some("C:/dev/zylara"),
+            Some("# Project rules"),
+            None,
+            "Windows",
+            true,
+            0,
+            None,
+            "pt-BR",
+            "",
+            false,
+            "",
+            &tools,
+        );
+        assert_ne!(
+            code,
+            code_config_hash(
+                &model,
+                Some("demo"),
+                Some("C:/dev/zylara"),
+                Some("# Project rules"),
+                None,
+                "Windows",
+                true,
+                0,
+                None,
+                "pt-BR",
+                "",
+                false,
+                "Global user rules",
+                &tools,
+            )
         );
     }
 
@@ -503,6 +562,7 @@ mod tests {
             "pt-BR",
             "",
             true,
+            "",
             &tools,
         );
         // Estável com os mesmos inputs.
@@ -521,6 +581,7 @@ mod tests {
                 "pt-BR",
                 "",
                 true,
+                "",
                 &tools,
             )
         );
@@ -543,6 +604,7 @@ mod tests {
                 "pt-BR",
                 "",
                 true,
+                "",
                 &tools
             )
         );
@@ -567,6 +629,7 @@ mod tests {
                 "pt-BR",
                 "",
                 true,
+                "",
                 &tools
             )
         );
@@ -585,6 +648,7 @@ mod tests {
                 "pt-BR",
                 "",
                 true,
+                "",
                 &tools
             )
         );
@@ -603,6 +667,7 @@ mod tests {
                 "pt-BR",
                 "",
                 true,
+                "",
                 &[tool("read_file")]
             )
         );
@@ -622,6 +687,7 @@ mod tests {
                 "en",
                 "",
                 true,
+                "",
                 &tools
             )
         );
@@ -641,6 +707,7 @@ mod tests {
                 "pt-BR",
                 "",
                 false,
+                "",
                 &tools
             )
         );

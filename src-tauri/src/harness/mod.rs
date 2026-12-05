@@ -1326,11 +1326,18 @@ fn chat_prompt_snapshot(
     settings: &Settings,
     skills: &[crate::tools::skills::Skill],
     agent: Option<&crate::agents::Agent>,
+    project_instructions: Option<&str>,
 ) -> FrozenPromptSnapshot {
     // 1) Catálogo canônico (ordem fixa) antes da identidade/hashes.
     let tool_definitions = cache::snapshot::canonical_tools(&tools::definitions(options));
-    let config_hash =
-        cache::snapshot::config_hash(model, options, settings, skills, &tool_definitions);
+    let config_hash = cache::snapshot::config_hash(
+        model,
+        options,
+        settings,
+        skills,
+        &tool_definitions,
+        project_instructions,
+    );
     let base_key = cache::snapshot::snapshot_key(
         &provider.id,
         &model.id,
@@ -1373,20 +1380,16 @@ fn chat_prompt_snapshot(
 
     // 3) Constrói uma única vez (data de sessão congelada) e persiste.
     let session_date = prompt::session_date(conversation.created_at);
-    let system_prompt = match agent {
-        Some(agent) => {
-            let section = crate::agents::prompt_section(agent);
-            prompt::build_system_prompt_with_agent(
-                model,
-                options,
-                settings,
-                skills,
-                &session_date,
-                &section,
-            )
-        }
-        None => prompt::build_system_prompt(model, options, settings, skills, &session_date),
-    };
+    let agent_section = agent.map(crate::agents::prompt_section);
+    let system_prompt = prompt::build_system_prompt_with_sections(
+        model,
+        options,
+        settings,
+        skills,
+        &session_date,
+        project_instructions,
+        agent_section.as_deref(),
+    );
     let mut system_prompt = system_prompt;
     if !options.plugin_prompt.trim().is_empty() {
         system_prompt.push_str(&options.plugin_prompt);
@@ -1454,6 +1457,7 @@ fn code_prompt_snapshot(
         &settings.locale,
         &options.plugin_fingerprint,
         settings.genui_enabled,
+        &settings.system_prompt,
         tool_definitions,
     );
     let base_key = cache::snapshot::snapshot_key(
@@ -1526,6 +1530,9 @@ fn code_prompt_snapshot(
         system_prompt.push_str(&options.plugin_prompt);
         system_prompt.push('\n');
     }
+    // Global Settings rules apply to every profile. They come after the agent
+    // persona and project files, and before any internal subagent brief.
+    system_prompt.push_str(&prompt::settings_instructions_section(&settings));
     // Subagente: instruções extras do pai também fazem parte do texto congelado.
     if let Some(extra) = options
         .system_prompt_override
@@ -2546,9 +2553,12 @@ pub async fn run_turn(
             None => agent_workspace::prepare(&data_dir, &conversation.id)?,
         };
         if let Some(context) = code_context.as_mut() {
-            context.root = Some(root);
+            context.root = Some(root.clone());
             context.trusted = true;
             context.internal = true;
+            // An agent-owned workspace can carry its own AGENTS.md/CLAUDE.md;
+            // it is user configuration in a trusted folder, so load it too.
+            context.agents_md = code::context::read_instructions(&root);
         }
     }
     if let Some(context) = code_context.as_mut() {
@@ -2651,6 +2661,14 @@ pub async fn run_turn(
     // carrega só o que é estável (sem relógio/git/árvore/plano/modo) — o
     // volátil vira `surface_item` abaixo, nunca head cacheável.
     let session_date = prompt::session_date(conversation.created_at);
+    // Repository rules are frozen together with the Chat prompt when the
+    // conversation has a trusted workspace. The Code profile reads them via
+    // `code_context` instead; both paths use the same discovery helper.
+    let chat_project_instructions = if profile == TurnProfile::Chat {
+        code::context::read_instructions_for_conversation(&deps.db, &conversation)
+    } else {
+        None
+    };
     let chat_snapshot = if profile == TurnProfile::Chat {
         Some(chat_prompt_snapshot(
             &deps.db,
@@ -2661,6 +2679,7 @@ pub async fn run_turn(
             &settings,
             &skills,
             agent.as_ref(),
+            chat_project_instructions.as_deref(),
         ))
     } else {
         None
@@ -2849,7 +2868,7 @@ pub async fn run_turn(
     let system_prompt = match (profile, code_context.as_ref()) {
         (TurnProfile::Code, Some(code_ctx)) => match code_snapshot.as_ref() {
             Some(snapshot) => snapshot.system_prompt.clone(),
-            None => code::prompt::build_system_prompt_with_surface(
+            None => code::prompt::build_system_prompt_with_settings(
                 &model,
                 &code_ctx.prompt_context(),
                 &code_tool_prompts_list,
@@ -2862,13 +2881,21 @@ pub async fn run_turn(
                 } else {
                     tools::genui::GenUiSurface::Code
                 },
+                &settings,
+                &options,
             ),
         },
         _ => match chat_snapshot.as_ref() {
             Some(snapshot) => snapshot.system_prompt.clone(),
-            None => {
-                prompt::build_system_prompt(&model, &options, &settings, &skills, &session_date)
-            }
+            None => prompt::build_system_prompt_with_sections(
+                &model,
+                &options,
+                &settings,
+                &skills,
+                &session_date,
+                chat_project_instructions.as_deref(),
+                None,
+            ),
         },
     };
     let tool_definitions = match (profile, code_context.as_ref()) {
@@ -7572,7 +7599,7 @@ mod agent_loop_tests {
         skills: &[crate::tools::skills::Skill],
     ) -> String {
         let tools = cache::snapshot::canonical_tools(&tools::definitions(options));
-        let config = cache::snapshot::config_hash(model, options, settings, skills, &tools);
+        let config = cache::snapshot::config_hash(model, options, settings, skills, &tools, None);
         cache::snapshot::snapshot_key(
             &provider.id,
             &model.id,
@@ -13185,6 +13212,7 @@ mod agent_loop_tests {
             &settings.locale,
             &options.plugin_fingerprint,
             settings.genui_enabled,
+            &settings.system_prompt,
             tools,
         );
         cache::snapshot::snapshot_key(
@@ -13235,6 +13263,135 @@ mod agent_loop_tests {
             .expect("reler conversa")
             .expect("conversa existente");
         (workspace_dir, conversation)
+    }
+
+    /// The Settings rules must reach the wire system prompt in all three
+    /// layouts: Chat, Code and agent threads (which force the Code profile).
+    #[tokio::test]
+    async fn global_user_rules_reach_chat_code_and_agent_turns() {
+        const GLOBAL: &str = "GLOBAL_RULE_PARITY_SENTINEL";
+        const PERSONA: &str = "PERSONA_RULE_PARITY_SENTINEL";
+        let temp = TempDb::new();
+        let mut settings = Settings::default();
+        settings.system_prompt = GLOBAL.to_string();
+
+        async fn wire_prompt(
+            temp: &TempDb,
+            payload: TurnPayload,
+            settings: &Settings,
+        ) -> String {
+            let requests: Arc<Mutex<Vec<CompletionRequest>>> = Arc::new(Mutex::new(Vec::new()));
+            let (emitter, _events) = channel();
+            run_turn(
+                deps(
+                    temp.db.clone(),
+                    capturing_streamer(requests.clone(), "Ok."),
+                ),
+                payload,
+                settings.clone(),
+                emitter,
+                CancellationToken::new(),
+            )
+            .await
+            .expect("turn");
+            let captured = requests.lock().expect("requests");
+            captured[0].system_prompt.clone()
+        }
+
+        let chat = temp
+            .db
+            .create_conversation("Chat", "opencode-go", "deepseek-v4.1-flash")
+            .expect("chat conversation");
+        let chat_prompt = wire_prompt(&temp, payload(&chat, 1), &settings).await;
+
+        let (_workspace_dir, code_conversation) = code_workspace(&temp);
+        let code_prompt = wire_prompt(&temp, code_payload(&code_conversation), &settings).await;
+
+        let input = crate::agents::normalize_input(crate::agents::AgentInput {
+            name: "Parity".to_string(),
+            role: "Engineer".to_string(),
+            description: String::new(),
+            avatar: crate::agents::AgentAvatar::emoji("🧭"),
+            department: "Geral".to_string(),
+            provider_id: "opencode-go".to_string(),
+            model_id: "deepseek-v4.1-flash".to_string(),
+            fallback_provider_id: None,
+            fallback_model_id: None,
+            reasoning: None,
+            instructions: PERSONA.to_string(),
+            starters: Vec::new(),
+            capabilities: crate::agents::AgentCapabilities::default(),
+            memory_enabled: false,
+            workspace_id: None,
+            permission_mode: crate::domain::PermissionMode::Edit,
+            docker_image: None,
+            computer_environment: "auto".to_string(),
+            template: None,
+        })
+        .expect("agent input");
+        let agent = temp.db.create_agent(&input).expect("agent");
+        let agent_conversation = temp
+            .db
+            .create_agent_conversation(&agent.id, "Thread")
+            .expect("agent conversation");
+        let agent_prompt = wire_prompt(&temp, payload(&agent_conversation, 1), &settings).await;
+
+        for (layout, prompt) in [
+            ("chat", &chat_prompt),
+            ("code", &code_prompt),
+            ("agent", &agent_prompt),
+        ] {
+            assert!(prompt.contains(GLOBAL), "{layout} ignored Settings rules");
+        }
+        assert!(agent_prompt.contains(PERSONA), "agent persona missing");
+
+        // A Chat conversation with a trusted workspace must carry the same
+        // repository rules as the Code profile.
+        let chat_workspace = temp
+            .db
+            .create_conversation("Chat com projeto", "opencode-go", "deepseek-v4.1-flash")
+            .expect("chat workspace conversation");
+        temp.db
+            .set_conversation_workspace(
+                &chat_workspace.id,
+                code_conversation.workspace_id.as_deref(),
+            )
+            .expect("bind workspace");
+        let chat_workspace_prompt =
+            wire_prompt(&temp, payload(&chat_workspace, 1), &settings).await;
+        for needle in [GLOBAL, "Rode os testes antes de commitar."] {
+            assert!(chat_workspace_prompt.contains(needle), "missing {needle}");
+        }
+    }
+
+    /// The Code snapshot appends the internal brief itself; the shared global
+    /// block must not duplicate it.
+    #[tokio::test]
+    async fn code_prompt_does_not_duplicate_the_internal_brief() {
+        const GLOBAL: &str = "GLOBAL_ONCE_SENTINEL";
+        const BRIEF: &str = "BRIEF_ONCE_SENTINEL";
+        let temp = TempDb::new();
+        let mut settings = Settings::default();
+        settings.system_prompt = GLOBAL.to_string();
+        let (_workspace_dir, conversation) = code_workspace(&temp);
+        let mut turn = code_payload(&conversation);
+        turn.options.system_prompt_override = Some(BRIEF.to_string());
+
+        let requests: Arc<Mutex<Vec<CompletionRequest>>> = Arc::new(Mutex::new(Vec::new()));
+        let (emitter, _events) = channel();
+        run_turn(
+            deps(temp.db.clone(), capturing_streamer(requests.clone(), "Ok.")),
+            turn,
+            settings,
+            emitter,
+            CancellationToken::new(),
+        )
+        .await
+        .expect("code turn");
+        let captured = requests.lock().expect("requests");
+        let wire = &captured[0].system_prompt;
+        assert_eq!(wire.matches(GLOBAL).count(), 1, "global rules duplicated");
+        assert_eq!(wire.matches(BRIEF).count(), 1, "internal brief duplicated");
     }
 
     fn runtime_surface_messages(history: &[HistoryMessage]) -> Vec<&HistoryMessage> {

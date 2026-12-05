@@ -79,9 +79,14 @@ from the composer; this tab only sets the starting point.
 
 ## Instructions
 
-A free-text system instruction applied to your conversations, with a character counter and
-autosave. It is sent as part of the system prompt, so changing it invalidates the prompt cache
-for existing conversations.
+A free-text system instruction applied to your conversations in all three layouts (Chat, Code
+and Agents), with a character counter and autosave. It is appended after the base prompt and
+repository/persona instructions, so it outranks them but never replaces safety or permission
+rules. Changing it invalidates the prompt cache of existing conversations in every profile.
+
+Repository instruction files (`AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `.cursorrules`,
+`GEMINI.md`, `.github/copilot-instructions.md`, `.zylara/instructions.md`) are read from the root
+of a trusted workspace and injected separately for Chat, Code and agent threads.
 
 ## Tools
 

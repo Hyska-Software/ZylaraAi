@@ -808,7 +808,7 @@
   },
   "instructions": {
     "title": "System instructions",
-    "description": "A custom prompt attached to every conversation, on top of Zylara's default instructions.",
+    "description": "A custom prompt attached to every conversation in Chat, Code and Agents, on top of Zylara's default instructions. Repository rules from a trusted workspace are loaded separately and rank below your request.",
     "aria": "System instructions",
     "placeholder": "E.g.: “Respond in English, concisely. Use tables when it makes sense and cite sources when using search.”\n\nLeave blank to use only Zylara's default instructions (language, tools, generative UI format and safety).",
     "counter": "{{value}} / {{max}} characters",

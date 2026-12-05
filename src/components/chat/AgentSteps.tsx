@@ -60,6 +60,7 @@ import {
 import { useAppStore, useUiStore } from '@/lib/store';
 import type { ChatMessage } from '@/lib/types';
 import { cn, formatDuration, formatThinkingDuration, truncate } from '@/lib/utils';
+import { AutoFollowScrollArea } from './AutoFollowScrollArea';
 import { openExternalUrl } from './external';
 import { Markdown } from './Markdown';
 import { ToolCallRow } from './ToolCallRow';
@@ -584,9 +585,9 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
       </Collapsible.Trigger>
 
       <Collapsible.Content>
-        <div
+        <AutoFollowScrollArea
           role={compact ? 'region' : undefined}
-          aria-label={compact ? title : undefined}
+          ariaLabel={compact ? title : undefined}
           className={cn(
             'mt-2.5 pl-0.5',
             compact || !streaming
@@ -599,7 +600,7 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
           ) : (
             <TraceEntryRows entries={entries} streaming={streaming} phase={phase} />
           )}
-        </div>
+        </AutoFollowScrollArea>
       </Collapsible.Content>
       </Collapsible.Root>
     </div>
@@ -790,7 +791,7 @@ function ExecutionGroup({
         </Collapsible.Trigger>
 
         <Collapsible.Content>
-          <div
+          <AutoFollowScrollArea
             id={detailsId}
             className="mt-2.5 max-h-80 overflow-y-auto overscroll-contain pl-0.5 pr-1"
           >
@@ -800,7 +801,7 @@ function ExecutionGroup({
               phase={phase}
               showReasoningDuration
             />
-          </div>
+          </AutoFollowScrollArea>
         </Collapsible.Content>
       </Collapsible.Root>
     </div>

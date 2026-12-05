@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ChatMessage, ToolCallRecord } from '@/lib/types';
 
@@ -1639,5 +1639,127 @@ describe('AgentSteps — primeira ação compacta no Code e Agentes', () => {
 
     const logo = screen.getByRole('img', { name: 'Gmail' });
     expect(logo.getAttribute('src')).toBe('https://example.test/gmail.svg');
+  });
+});
+
+describe('AgentSteps — o painel de execução acompanha o fim', () => {
+  interface ScrollerMetrics {
+    scrollHeight: number;
+    clientHeight: number;
+    scrollTop: number;
+  }
+
+  /**
+   * jsdom has no layout: the prototype stub makes the scroller the component
+   * creates on mount measure exactly what the test controls.
+   */
+  function stubLayout(): ScrollerMetrics {
+    const metrics: ScrollerMetrics = {
+      scrollHeight: 1_200,
+      clientHeight: 320,
+      scrollTop: 0,
+    };
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+      configurable: true,
+      get: () => metrics.scrollHeight,
+    });
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+      configurable: true,
+      get: () => metrics.clientHeight,
+    });
+    Object.defineProperty(HTMLElement.prototype, 'scrollTop', {
+      configurable: true,
+      get: () => metrics.scrollTop,
+      set: (value: number) => {
+        metrics.scrollTop = value;
+      },
+    });
+    return metrics;
+  }
+
+  function restoreLayout(): void {
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight');
+    Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight');
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollTop');
+  }
+
+  const STEPS: ToolCallRecord[] = [
+    tool({
+      id: 'step-shell',
+      name: 'run_command',
+      status: 'running',
+      arguments: '{"command":"pnpm test"}',
+    }),
+    tool({ id: 'step-read', name: 'read_file', arguments: '{"path":"src/app.ts"}' }),
+    tool({ id: 'step-search', name: 'search_text', arguments: '{"pattern":"trace"}' }),
+    tool({ id: 'step-list', name: 'list_dir', arguments: '{"path":"src"}' }),
+  ];
+
+  /** One execution block that grows as the model requests more tools. */
+  function liveMessage(stepCount: number): ChatMessage {
+    const stepTools = STEPS.slice(0, stepCount);
+    return message({
+      status: 'streaming',
+      usage: null,
+      reasoning: null,
+      toolCalls: stepTools,
+      trace: stepTools.map(() => ({
+        reasoning: null,
+        durationMs: 1_000,
+        toolCalls: 1,
+      })),
+    });
+  }
+
+  function renderLive(stepCount: number) {
+    return (
+      <AgentSteps
+        streaming
+        phase="tool"
+        startedAt={Date.now() - 12_000}
+        message={liveMessage(stepCount)}
+      />
+    );
+  }
+
+  afterEach(() => {
+    restoreLayout();
+  });
+
+  it('abre no passo mais recente, segue o streaming e para quando o usuário rola para cima', async () => {
+    useUiStore.setState({ layoutMode: 'code' });
+    const metrics = stubLayout();
+    const user = userEvent.setup();
+    const { rerender } = render(renderLive(1));
+
+    const header = screen.getByRole('button', {
+      name: /Trabalhando por/,
+      expanded: false,
+    });
+    await user.click(header);
+
+    const details = document.getElementById(
+      header.getAttribute('aria-controls') ?? '',
+    ) as HTMLElement;
+    expect(details).toBeTruthy();
+    // Opens on the current execution, not on the first step of the stretch.
+    expect(details.scrollTop).toBe(880);
+
+    metrics.scrollHeight = 1_600;
+    rerender(renderLive(2));
+    expect(details.scrollTop).toBe(1_280);
+
+    // The user takes the scroll back: later rows must not yank the view.
+    fireEvent.wheel(details, { deltaY: -140 });
+    metrics.scrollHeight = 2_000;
+    rerender(renderLive(3));
+    expect(details.scrollTop).toBe(1_280);
+
+    // Back at the end, the panel resumes following the agent.
+    metrics.scrollTop = metrics.scrollHeight - metrics.clientHeight;
+    fireEvent.scroll(details);
+    metrics.scrollHeight = 2_400;
+    rerender(renderLive(4));
+    expect(details.scrollTop).toBe(2_080);
   });
 });

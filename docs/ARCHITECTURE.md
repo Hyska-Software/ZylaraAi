@@ -475,7 +475,8 @@ Mesmo loop do Chat, com `TurnPayload.profile = "code"` (só em sessão do Code).
 
 1. **Contexto do turno** (`harness/code/context.rs`): workspace da sessão, git (branch/ahead/
    behind/dirty), perfil do projeto (comandos de test/lint/build detectados), instruções do
-   projeto (`AGENTS.md`/`CLAUDE.md` + `.zylara/instructions.md`, raiz, cap 32 KiB, só em
+   projeto (`AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `.cursorrules`, `GEMINI.md`,
+   `.github/copilot-instructions.md`, `.zylara/instructions.md`; raiz, cap 32 KiB, dedup, só em
    workspace confiável), árvore resumida (2 níveis) e estado da
    sessão (plano/tarefas/contexto) projetado de `code_events`. O loop injeta `[loop-guard]`
    após 3 lotes idênticos consecutivos de tool calls (exceto `ask_user`, `job_output` e
@@ -484,7 +485,12 @@ Mesmo loop do Chat, com `TurnPayload.profile = "code"` (só em sessão do Code).
 2. **Prompt próprio** (`harness/code/prompt.rs`): identidade de agente de código, ambiente,
    política de permissões, orientações das tools (geradas do registry — fonte única),
    regras de edição/verificação, projeto, formato de resposta e **UI generativa** (notas do
-   Code + a seção gerada de `data/genui-contract.json`).
+   Code + a seção gerada de `data/genui-contract.json`). O prompt comum
+   (`harness/prompt.rs`) define a ordem de precedência: base → regras do projeto → persona do
+   agente → instruções globais de Configurações → brief interno de subagente. As instruções
+   globais e as regras de projeto valem nos três layouts (o Chat só lê as regras do projeto
+   quando a conversa tem workspace confiável; threads e canais de agentes usam o perfil Code),
+   e ambas entram na identidade do snapshot de prompt para invalidá-lo quando mudam.
 3. **Tools do perfil** (`tools/registry.rs` + `tools/code/*`): 25 tools — 20 de código + web/skills
    + `validate_ui`:
    `read_file`, `list_dir`, `search_files`, `search_text`, `read_tool_output`,

@@ -17,12 +17,19 @@ use super::{goal, prompt, session};
 /// Limite do bloco de instruções do projeto injetado no prompt (mesmo
 /// racional do Codex).
 const MAX_AGENTS_CHARS: usize = 32_768;
-/// Arquivos de instrução do projeto, na ordem de leitura: o padrão
-/// multiagente (`AGENTS.md`), o do Claude Code (`CLAUDE.md`) e o específico do
-/// app (`.zylara/instructions.md`).
+/// Arquivos de instrução do projeto, na ordem de leitura (genérico → específico
+/// do app). Todos são lidos da raiz de um workspace confiável; conteúdos
+/// repetidos são descartados pela deduplicação em `read_instructions`.
 const INSTRUCTION_FILES: &[(&str, &str)] = &[
     ("AGENTS.md", "AGENTS.md"),
     ("CLAUDE.md", "CLAUDE.md"),
+    ("CLAUDE.local.md", "CLAUDE.local.md"),
+    (".cursorrules", ".cursorrules"),
+    ("GEMINI.md", "GEMINI.md"),
+    (
+        ".github/copilot-instructions.md",
+        ".github/copilot-instructions.md",
+    ),
     (".zylara/instructions.md", ".zylara/instructions.md"),
 ];
 /// Limite da árvore resumida.
@@ -251,6 +258,27 @@ pub fn read_instructions(root: &Path) -> Option<String> {
     Some(joined)
 }
 
+/// Project instruction files for a conversation bound to a trusted workspace.
+///
+/// The Chat profile does not build a full [`CodeTurnContext`], but it must
+/// honor the same repository rules when a workspace is attached. Untrusted
+/// workspaces stay blocked, exactly as in `build_for_turn`.
+pub fn read_instructions_for_conversation(
+    db: &Db,
+    conversation: &Conversation,
+) -> Option<String> {
+    let workspace_id = conversation.workspace_id.as_deref()?;
+    let workspace = db.get_workspace(workspace_id).ok().flatten()?;
+    if !workspace.trusted {
+        return None;
+    }
+    let root = PathBuf::from(&workspace.path);
+    if !root.is_dir() {
+        return None;
+    }
+    read_instructions(&root)
+}
+
 /// Resumo da árvore (2 níveis, diretórios com contagens) para o prompt.
 pub fn tree_summary(root: &Path) -> Option<String> {
     fn walk(dir: &Path, depth: u32, max_depth: u32, out: &mut String, budget: &mut usize) {
@@ -448,6 +476,57 @@ mod tests {
         assert!(block.contains("Use pnpm."));
         assert!(block.contains("Use pnpm too."));
         assert!(block.contains("Prefer the app tools."));
+    }
+
+    #[test]
+    fn reads_all_supported_instruction_variants_from_the_root() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let files = [
+            ("AGENTS.md", "agents rule"),
+            ("CLAUDE.md", "claude rule"),
+            ("CLAUDE.local.md", "claude local rule"),
+            (".cursorrules", "cursor rule"),
+            ("GEMINI.md", "gemini rule"),
+            (".github/copilot-instructions.md", "copilot rule"),
+            (".zylara/instructions.md", "app rule"),
+        ];
+        for (relative, content) in files {
+            let path = dir.path().join(relative);
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).expect("parent");
+            }
+            std::fs::write(path, content).expect("instruction file");
+        }
+        let block = read_instructions(dir.path()).expect("instructions");
+        let mut previous = None;
+        for (relative, content) in files {
+            let marker = format!("<!-- {relative} -->");
+            let marker_at = block.find(&marker).expect("marker");
+            let content_at = block.find(content).expect("content");
+            assert!(content_at > marker_at, "marker before content: {relative}");
+            if let Some(last) = previous {
+                assert!(last < marker_at, "stable order before {relative}: {block}");
+            }
+            previous = Some(marker_at);
+        }
+    }
+
+    #[tokio::test]
+    async fn chat_profile_reads_project_rules_only_from_a_trusted_workspace() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        std::fs::write(dir.path().join("AGENTS.md"), "# Chat rules\n").expect("agents");
+        let db = Db::open_in_memory().expect("db");
+        let workspace = db
+            .create_workspace("demo", &dir.path().to_string_lossy())
+            .expect("workspace");
+        let conv = conversation(Some(workspace.id.clone()));
+        assert!(read_instructions_for_conversation(&db, &conv).is_none());
+
+        db.set_workspace_trusted(&workspace.id, true)
+            .expect("trust");
+        let rules = read_instructions_for_conversation(&db, &conv).expect("trusted rules");
+        assert!(rules.contains("Chat rules"));
+        assert!(read_instructions_for_conversation(&db, &conversation(None)).is_none());
     }
 
     #[test]
