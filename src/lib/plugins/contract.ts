@@ -197,6 +197,7 @@ export const PLUGIN_ICON_NAMES = [
   'Zap',
   'ListChecks',
   'Library',
+  'Activity',
 ] as const;
 
 export type PluginIconName = (typeof PLUGIN_ICON_NAMES)[number];

@@ -3,6 +3,7 @@
  * select a name from `data/plugin-contract.json`; anything else falls back.
  */
 import {
+  Activity,
   Bot,
   Database,
   GitBranch,
@@ -36,6 +37,7 @@ export const PLUGIN_ICONS: Record<PluginIconName, LucideIcon> = {
   Zap,
   ListChecks,
   Library,
+  Activity,
 };
 
 export function pluginIcon(value: string | null | undefined): LucideIcon {

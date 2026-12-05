@@ -142,6 +142,14 @@ describe('plugin navigation', () => {
     expect(HOST_NAV.some((entry) => entry.layouts.includes('chat'))).toBe(true);
   });
 
+  it('gives every agent nav page its own icon', () => {
+    const icons = navEntries('agent', []).map((entry) => entry.icon);
+    expect(new Set(icons).size).toBe(icons.length);
+    const overview = navEntries('agent', []).find((entry) => entry.key === 'host:overview-agent');
+    const work = navEntries('agent', []).find((entry) => entry.key === 'host:work-agent');
+    expect(overview?.icon).not.toBe(work?.icon);
+  });
+
   it('hides plugin entries while the global plugin UI switch is off', () => {
     usePluginUiPrefs.setState({ enabled: false });
     try {

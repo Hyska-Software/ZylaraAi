@@ -203,7 +203,7 @@ function contractBlock(kind) {
       '',
       '### Icons accepted by declarative contributions',
       '',
-      '`Plug`, `Puzzle`, `Sparkles`, `GitBranch`, `Globe`, `Database`, `Terminal`, `PanelRight`, `LayoutGrid`, `Wand2`, `Bot`, `Zap`, `ListChecks`, `Library`. Unknown icons fall back to `Puzzle`.',
+      '`Plug`, `Puzzle`, `Sparkles`, `GitBranch`, `Globe`, `Database`, `Terminal`, `PanelRight`, `LayoutGrid`, `Wand2`, `Bot`, `Zap`, `ListChecks`, `Library`, `Activity`. Unknown icons fall back to `Puzzle`.',
     );
   }
   return sections.join('\n');

@@ -125,7 +125,8 @@ export const HOST_NAV: HostNavEntry[] = [
     layouts: ['agent'],
     order: 65,
     page: 'work',
-    icon: 'LayoutGrid',
+    // Overview owns the dashboard grid glyph; Work is the live activity feed.
+    icon: 'Activity',
     titleKey: 'agents:workView.title',
   },
   {
