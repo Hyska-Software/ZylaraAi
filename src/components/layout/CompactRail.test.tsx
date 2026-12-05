@@ -345,4 +345,54 @@ describe('CompactRail — Agents sidebar actions', () => {
     expect(screen.queryByRole('button', { name: 'Task board' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'New agent' })).toBeNull();
   });
+
+  it('persists drags of host pages that were missing from the factory order', () => {
+    const fixed = new Set([
+      'action:brand',
+      'action:sidebar-toggle',
+      'action:settings',
+      'action:layout-switch',
+    ]);
+    render(<CompactRail layout="agent" />);
+
+    const stubLayout = () => {
+      const root = document.querySelector<HTMLElement>('[data-rail-container="agent"]');
+      expect(root).not.toBeNull();
+      const container = root as HTMLElement;
+      const order = useUiStore
+        .getState()
+        .railOrder.agent.filter((id) => !fixed.has(id));
+      container.getBoundingClientRect = () => rect(0, order.length * 36, 0, 44);
+      order.forEach((id, index) => {
+        const item = container.querySelector<HTMLElement>(`[data-rail-item="${id}"]`);
+        expect(item).not.toBeNull();
+        (item as HTMLElement).getBoundingClientRect = () => rect(index * 36);
+      });
+      return order;
+    };
+    const dragTo = (id: string, targetIndex: number) => {
+      const order = stubLayout();
+      const item = document.querySelector<HTMLElement>(`[data-rail-item="${id}"]`);
+      const sourceY = order.indexOf(id) * 36 + 18;
+      const targetY = targetIndex * 36 + 18;
+      fireEvent.pointerDown(item as HTMLElement, { button: 0, clientX: 20, clientY: sourceY });
+      fireEvent.pointerMove(window, { clientX: 20, clientY: targetY });
+      fireEvent.pointerUp(window, { clientX: 20, clientY: targetY });
+    };
+
+    const initialOrder = stubLayout();
+    dragTo('host:overview-agent', initialOrder.length - 1);
+    const afterFirst = useUiStore.getState().railOrder.agent;
+    expect(afterFirst.indexOf('host:overview-agent')).toBeGreaterThan(
+      initialOrder.indexOf('host:overview-agent'),
+    );
+
+    const secondOrder = stubLayout();
+    dragTo('host:work-agent', 0);
+    const afterSecond = useUiStore.getState().railOrder.agent;
+    expect(afterSecond.indexOf('host:work-agent')).toBeLessThan(
+      secondOrder.indexOf('host:work-agent'),
+    );
+    expect(new Set(afterSecond).size).toBe(afterSecond.length);
+  });
 });

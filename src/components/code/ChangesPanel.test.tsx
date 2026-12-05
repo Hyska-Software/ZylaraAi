@@ -225,6 +225,24 @@ describe('ChangesPanel', () => {
     expect(rowButton('src/a.ts').textContent).not.toContain('agente');
   });
 
+  it('keeps group separators but removes the border below the last group', () => {
+    render(
+      <ChangesPanel
+        workspaceId="ws-1"
+        gitStatus={status({
+          staged: [],
+          unstaged: [{ path: 'src/b.ts', status: 'M' }],
+          untracked: [],
+        })}
+        sessionChanges={[]}
+      />,
+    );
+    const section = screen.getByRole('heading', { name: /Não preparados/ }).parentElement;
+    expect(section?.tagName).toBe('SECTION');
+    expect(section?.className).toContain('border-b');
+    expect(section?.className).toContain('last:border-b-0');
+  });
+
   it('lists an MM file in both groups and counts it once', () => {
     render(
       <ChangesPanel

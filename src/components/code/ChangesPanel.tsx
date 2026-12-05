@@ -1024,7 +1024,11 @@ export function ChangesPanel({
                     ? t('code:changesFilter.label.branch', { name: activeFilter.base })
                     : t(GROUP_KEYS[groupId]);
               return (
-                <section key={groupId} aria-label={label} className="border-b border-border">
+                <section
+                  key={groupId}
+                  aria-label={label}
+                  className="border-b border-border last:border-b-0"
+                >
                   <h3 className="sticky top-0 z-10 flex h-7 items-center gap-1.5 bg-surface px-3 text-[10.5px] font-medium uppercase tracking-wider text-foreground-subtle">
                     {label}
                     <span className="tabular-nums">({groupRows.length})</span>

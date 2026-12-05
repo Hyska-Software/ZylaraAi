@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
+import { HOST_NAV } from '@/lib/plugins/ui/nav';
 import { RAIL_ITEM_IDS, normalizeRailOrder, useUiStore } from '../uiStore';
 
 beforeEach(() => {
@@ -17,6 +18,26 @@ describe('uiStore — compact activity bar order', () => {
     expect(useUiStore.getState().railOrder.code).toEqual(RAIL_ITEM_IDS.code);
     expect(useUiStore.getState().railOrder.agent).toEqual(RAIL_ITEM_IDS.agent);
     expect(useUiStore.getState().railOrder.code).not.toEqual(RAIL_ITEM_IDS.agent);
+  });
+
+  it('covers every host page rendered by each rail', () => {
+    for (const layout of ['code', 'agent'] as const) {
+      const hostKeys = HOST_NAV.filter((entry) => entry.layouts.includes(layout)).map(
+        (entry) => entry.key,
+      );
+      expect(hostKeys.length).toBeGreaterThan(0);
+      for (const key of hostKeys) expect(RAIL_ITEM_IDS[layout]).toContain(key);
+    }
+  });
+
+  it('keeps recently added agent host pages at their dragged position', () => {
+    const moved = ['host:overview-agent', 'host:work-agent'];
+    const order = [
+      ...moved,
+      ...RAIL_ITEM_IDS.agent.filter((id) => !moved.includes(id)),
+    ];
+
+    expect(normalizeRailOrder('agent', order).slice(0, 2)).toEqual(moved);
   });
 
   it('drops unknown and duplicate ids and appends missing factory items', () => {
