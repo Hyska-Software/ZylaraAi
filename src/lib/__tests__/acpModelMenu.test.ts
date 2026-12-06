@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  modelDetails,
   modelKey,
   parseModelKey,
   selectorProviders,
@@ -118,5 +119,15 @@ describe('selectorProviders — ACP', () => {
     const httpKeys: ProviderKeyStatus[] = [{ providerId: 'acme', hasKey: true, source: 'settings' }];
     const httpAuth: ProviderAuthStatus[] = [];
     expect(IDs(selectorProviders([http], httpKeys, httpAuth))).toEqual(['acme']);
+  });
+
+  it('shows the model context window reported by the ACP agent', () => {
+    const contextLine = (window: number) =>
+      modelDetails({ ...MODEL, contextWindow: window })!.lines.find(
+        (entry) => entry.label === 'Contexto',
+      )?.value;
+    expect(contextLine(128_000)).toBe('128K');
+    expect(contextLine(200_000)).toBe('200K');
+    expect(contextLine(1_000_000)).toBe('1M');
   });
 });

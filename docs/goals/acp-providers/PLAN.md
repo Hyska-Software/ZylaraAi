@@ -564,7 +564,7 @@ nunca é usado automaticamente (a doc exige responsabilidade total pelo comporta
 | `agent_thought_chunk` | `ReasoningDelta` (fechamento em `Done`, como nos adaptadores atuais) | `reasoning_delta` / `reasoning_done` |
 | `tool_call` | `ToolCallStart { index, id, name }` (+ `name` do `kind`) | `tool_call_started` |
 | `tool_call_update` (args/.status/content/diff) | `ToolCallArgsDelta`, `ToolCallDone`, novo `ProviderEvent::ToolCallFinished { presentation }` | `tool_call_args`, `tool_call_finished` com presentation de diff |
-| `usage_update` | `Usage(UsageInfo)` + `UsageRaw` | `usage` + medidor de contexto/custo |
+| `usage_update` | `Usage(UsageInfo)` + `UsageRaw` + `ContextWindow { used, size }` | `usage` + medidor de contexto/custo; `size` é a janela efetiva da sessão (RFD Session Context Size) e `used` calibra o medidor; `acp_context_window` recarrega o catálogo |
 | `plan` / `plan_update` / `plan_removed` | novo `ProviderEvent::Plan(Value)` | `plan_updated` (já existe no `TurnEvent`) |
 | `compaction_update`/`_summary_chunk` | novo `ProviderEvent::Compaction(Value)` | `compacted` / `context_stats` |
 | `notice` | novo `ProviderEvent::Notice { severity, title, description }` | toast/banner (sem conteúdo de histórico) |

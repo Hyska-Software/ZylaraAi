@@ -910,6 +910,7 @@ CREATE TABLE IF NOT EXISTS acp_agents (
   supports_terminal INTEGER NOT NULL DEFAULT 1,
   supports_elicitation INTEGER NOT NULL DEFAULT 1,
   thinking_config_json TEXT NOT NULL DEFAULT '{}',
+  context_window INTEGER,
   auth_state TEXT NOT NULL DEFAULT 'unknown',
   auth_hint TEXT,
   last_error TEXT,
@@ -3253,6 +3254,14 @@ impl Db {
             "thinking_config_json",
             "ALTER TABLE acp_agents ADD COLUMN thinking_config_json TEXT NOT NULL DEFAULT '{}'",
         )?;
+        // Last context window reported by an ACP agent. Nullable: agents that
+        // never report a window keep the conservative catalog fallback.
+        ensure_column(
+            conn,
+            "acp_agents",
+            "context_window",
+            "ALTER TABLE acp_agents ADD COLUMN context_window INTEGER",
+        )?;
         // Working directory picked for a manual agent (NULL = conversation workspace).
         ensure_column(
             conn,
@@ -3278,7 +3287,7 @@ impl Db {
             "SELECT id, registry_id, name, version, description, homepage, repository, license,
                     icon_path, kind, command, args_json, env_json, env_secret_names_json,
                     install_dir, sha256, trusted, enabled, supports_fs, supports_terminal,
-                    supports_elicitation, auth_state, auth_hint, last_error, created_at, updated_at, source, thinking_config_json, cwd
+                    supports_elicitation, auth_state, auth_hint, last_error, created_at, updated_at, source, thinking_config_json, cwd, context_window
              FROM acp_agents ORDER BY name",
         )?;
         let rows = stmt.query_map([], |row| {
@@ -3312,6 +3321,7 @@ impl Db {
                 source: row.get(26)?,
                 thinking_config_json: row.get(27)?,
                 cwd: row.get(28)?,
+                context_window: row.get(29)?,
             })
         })?;
         rows.collect::<std::result::Result<Vec<_>, rusqlite::Error>>()
@@ -3332,8 +3342,8 @@ impl Db {
                 id, registry_id, name, version, description, homepage, repository, license,
                 icon_path, kind, command, args_json, env_json, env_secret_names_json,
                 install_dir, sha256, trusted, enabled, supports_fs, supports_terminal,
-                supports_elicitation, auth_state, auth_hint, last_error, created_at, updated_at, source, thinking_config_json, cwd
-             ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,?27,?28,?29)
+                supports_elicitation, auth_state, auth_hint, last_error, created_at, updated_at, source, thinking_config_json, cwd, context_window
+             ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,?27,?28,?29,?30)
              ON CONFLICT(id) DO UPDATE SET
                 name=excluded.name, version=excluded.version, description=excluded.description,
                 homepage=excluded.homepage, repository=excluded.repository, license=excluded.license,
@@ -3345,7 +3355,7 @@ impl Db {
                 supports_elicitation=excluded.supports_elicitation, auth_state=excluded.auth_state,
                 auth_hint=excluded.auth_hint, last_error=excluded.last_error, updated_at=excluded.updated_at,
                 source=excluded.source, thinking_config_json=excluded.thinking_config_json,
-                cwd=excluded.cwd",
+                cwd=excluded.cwd, context_window=excluded.context_window",
             rusqlite::params![
                 row.id, row.registry_id, row.name, row.version, row.description, row.homepage,
                 row.repository, row.license, row.icon_path, row.kind, row.command, row.args_json,
@@ -3353,8 +3363,35 @@ impl Db {
                 row.trusted as i64, row.enabled as i64, row.supports_fs as i64,
                 row.supports_terminal as i64, row.supports_elicitation as i64, row.auth_state,
                 row.auth_hint, row.last_error, row.created_at, row.updated_at, row.source,
-                row.thinking_config_json, row.cwd,
+                row.thinking_config_json, row.cwd, row.context_window,
             ],
+        )?;
+        Ok(())
+    }
+
+    /// Record the effective context window reported by an ACP agent. Writes
+    /// only on change so high-frequency `usage_update` notifications do not
+    /// churn SQLite; `None` clears a stale value when an agent no longer
+    /// reports a window.
+    pub fn acp_agent_set_context_window(
+        &self,
+        id: &str,
+        context_window: Option<u32>,
+    ) -> Result<()> {
+        let conn = self.connection();
+        let current: Option<Option<u32>> = conn
+            .query_row(
+                "SELECT context_window FROM acp_agents WHERE id=?1",
+                rusqlite::params![id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if current == Some(context_window) {
+            return Ok(());
+        }
+        conn.execute(
+            "UPDATE acp_agents SET context_window=?2, updated_at=?3 WHERE id=?1",
+            rusqlite::params![id, context_window, crate::domain::now_ms()],
         )?;
         Ok(())
     }

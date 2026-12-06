@@ -147,6 +147,7 @@ pub fn detected_row(
             .then(|| icon_path.to_string_lossy().into_owned()),
         source: "detected".to_string(),
         thinking_config_json: "{}".to_string(),
+        context_window: None,
         kind: "detected".to_string(),
         command: path.to_string_lossy().into_owned(),
         args_json: serde_json::to_string(&detection_args(manifest))

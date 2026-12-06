@@ -308,6 +308,10 @@ pub struct AcpAgentRow {
     pub source: String,
     /// Serialized thought_level config option advertised by the agent.
     pub thinking_config_json: String,
+    /// Last context window size reported by the agent (`usage_update.size` or
+    /// a `model_config` context size option). `None` when unknown.
+    #[serde(default)]
+    pub context_window: Option<u32>,
     pub command: String,
     pub args_json: String,
     pub env_json: String,
@@ -551,6 +555,7 @@ mod tests {
             kind: "manual".into(),
             source: "manual".into(),
             thinking_config_json: "{}".into(),
+            context_window: None,
             command: "x".into(),
             args_json: "not-json".into(),
             env_json: "not-json".into(),
@@ -588,6 +593,7 @@ mod tests {
             kind: "npx".into(),
             source: "registry".into(),
             thinking_config_json: "{}".into(),
+            context_window: None,
             command: "npx".into(),
             args_json: "[]".into(),
             env_json: "{}".into(),

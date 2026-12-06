@@ -3770,4 +3770,26 @@ describe('chatStore — atividade de agentes ACP fora do histórico', () => {
     expect(toast.info).toHaveBeenCalledTimes(3);
     expect(useChatStore.getState().messagesByConversation['conv-1']).toEqual([]);
   });
+
+  it('recarrega o catálogo quando o agente informa a janela de contexto', async () => {
+    const reloadCatalog = vi.fn().mockResolvedValue(undefined);
+    const testAgent = vi.fn().mockResolvedValue(undefined);
+    useAppStore.setState({ reloadCatalog, testAgent });
+    useChatStore.setState({
+      conversations: [conversation({ id: 'conv-1', providerId: 'acp__demo', modelId: 'm' })],
+      messagesByConversation: { 'conv-1': [] },
+    });
+
+    await useChatStore.getState().applyExternalTurnEvent({
+      turnId: 'acp-context-window-test',
+      seq: 1,
+      conversationId: 'conv-1',
+      event: { type: 'acp_context_window', size: 200_000 },
+    });
+
+    expect(reloadCatalog).toHaveBeenCalledTimes(1);
+    // Probing here would spawn a second agent process in the middle of a turn.
+    expect(testAgent).not.toHaveBeenCalled();
+    expect(useChatStore.getState().messagesByConversation['conv-1']).toEqual([]);
+  });
 });

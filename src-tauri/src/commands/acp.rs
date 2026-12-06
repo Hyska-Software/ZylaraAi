@@ -359,6 +359,7 @@ pub async fn acp_add_custom_agent(
         kind: "manual".to_string(),
         source: "manual".to_string(),
         thinking_config_json: "{}".to_string(),
+        context_window: None,
         command: command.to_string_lossy().to_string(),
         args_json: serde_json::to_string(&input.args).unwrap_or_else(|_| "[]".to_string()),
         env_json: "{}".to_string(),

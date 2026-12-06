@@ -484,9 +484,18 @@ async fn on_notification(
         .get("update")
         .cloned()
         .unwrap_or_else(|| message.params.clone());
-    if update.get("sessionUpdate").and_then(Value::as_str) == Some("config_option_update") {
+    let kind = update.get("sessionUpdate").and_then(Value::as_str);
+    if kind == Some("config_option_update") {
         if let Some(options) = update.get("configOptions").and_then(Value::as_array) {
             persist_thinking_config(app, provider_id, options);
+            if let Some(window) = context_window_from_config_options(options) {
+                persist_context_window(app, provider_id, window);
+            }
+        }
+    }
+    if kind == Some("usage_update") {
+        if let Some(window) = mapping::context_window_from_usage(&update) {
+            persist_context_window(app, provider_id, window);
         }
     }
     let mut guard = shared.state.lock();
@@ -742,6 +751,97 @@ pub(crate) fn discover_thinking_config(config_options: &[Value]) -> Option<Value
     None
 }
 
+fn context_tokens_from_value(value: &Value) -> Option<u32> {
+    let tokens = match value {
+        Value::Number(number) => number.as_u64(),
+        Value::String(text) => {
+            let compact = text.trim().to_ascii_lowercase().replace([' ', '_', ','], "");
+            let (digits, multiplier) = if let Some(digits) = compact.strip_suffix('k') {
+                (digits, 1_000_u64)
+            } else if let Some(digits) = compact.strip_suffix('m') {
+                (digits, 1_000_000_u64)
+            } else {
+                (compact.as_str(), 1_u64)
+            };
+            digits
+                .parse::<u64>()
+                .ok()
+                .and_then(|number| number.checked_mul(multiplier))
+        }
+        _ => None,
+    }?;
+    u32::try_from(tokens)
+        .ok()
+        .filter(|tokens| (1_000..=10_000_000).contains(tokens))
+}
+
+fn select_option_values(option: &Value) -> Vec<&Value> {
+    let Some(values) = option.get("options").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    values
+        .iter()
+        .flat_map(|choice| {
+            if choice.get("value").is_some() {
+                vec![choice]
+            } else {
+                choice
+                    .get("options")
+                    .and_then(Value::as_array)
+                    .map(|values| values.iter().collect())
+                    .unwrap_or_default()
+            }
+        })
+        .filter_map(|choice| choice.get("value"))
+        .collect()
+}
+
+/// Read the agent-declared context size from ACP `model_config` options.
+/// Both v1 (`id`) and v2 (`configId`) shapes are accepted, as are flat and
+/// grouped selects (`200k`, `1m`, or a raw token count).
+pub(crate) fn context_window_from_config_options(options: &[Value]) -> Option<u32> {
+    for option in options {
+        let category = option.get("category").and_then(Value::as_str).unwrap_or_default();
+        let id = option
+            .get("id")
+            .or_else(|| option.get("configId"))
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let name = option.get("name").and_then(Value::as_str).unwrap_or_default();
+        let lower_id = id.to_ascii_lowercase();
+        let lower_name = name.to_ascii_lowercase();
+        let context_named = lower_id.contains("context") || lower_name.contains("context");
+        if category != "model_config" && !context_named {
+            continue;
+        }
+        let declares_tokens = select_option_values(option)
+            .iter()
+            .any(|value| context_tokens_from_value(value).is_some());
+        if category == "model_config" && !context_named && !declares_tokens {
+            continue;
+        }
+        if let Some(tokens) = option
+            .get("currentValue")
+            .and_then(context_tokens_from_value)
+        {
+            return Some(tokens);
+        }
+    }
+    None
+}
+
+/// Persist a context window reported by an ACP agent so the merged catalog
+/// and the next turn's context meter use the agent's effective limit.
+pub(crate) fn persist_context_window(app: &tauri::AppHandle, provider_id: &str, window: u32) {
+    let state = app.state::<crate::state::AppState>();
+    if let Err(error) = state
+        .db
+        .acp_agent_set_context_window(provider_id, Some(window))
+    {
+        eprintln!("zylara: failed to persist ACP context window: {error:#}");
+    }
+}
+
 pub(crate) fn config_options_from(value: &Value) -> Vec<Value> {
     value
         .get("configOptions")
@@ -862,6 +962,9 @@ pub(crate) async fn acquire(
 
     let model_option = model_config(&options);
     let models = discover_models(&options);
+    if let Some(window) = context_window_from_config_options(&options) {
+        persist_context_window(app, provider_id, window);
+    }
     // A `session/load`/`session/resume` response may omit `configOptions`.
     // Replacing the stored list with the synthetic "default" model in that case
     // would erase every model the probe discovered.
@@ -1518,6 +1621,34 @@ mod tests {
         assert_eq!(config.id, "model");
         assert_eq!(config.allowed, vec!["sonnet", "haiku"]);
         assert!(model_config(&[json!({ "id": "thinking", "type": "boolean" })]).is_none());
+    }
+
+    #[test]
+    fn context_window_comes_from_model_config_in_both_protocol_versions() {
+        let v1 = [json!({
+            "id": "context_size", "category": "model_config", "type": "select",
+            "currentValue": "200k",
+            "options": [
+                { "value": "200k", "name": "200K" },
+                { "value": "1m", "name": "1M" }
+            ]
+        })];
+        assert_eq!(context_window_from_config_options(&v1), Some(200_000));
+
+        let v2 = [json!({
+            "configId": "ctx", "category": "model_config", "type": "select",
+            "currentValue": 1_048_576,
+            "options": [{ "groupId": "sizes", "name": "Sizes", "options": [
+                { "value": "1m", "name": "1M" }
+            ] }]
+        })];
+        assert_eq!(context_window_from_config_options(&v2), Some(1_048_576));
+
+        let unrelated = [json!({
+            "id": "speed", "category": "speed", "type": "select", "currentValue": "fast",
+            "options": [{ "value": "fast", "name": "Fast" }]
+        })];
+        assert_eq!(context_window_from_config_options(&unrelated), None);
     }
 
     #[test]

@@ -257,6 +257,9 @@ pub enum TurnEvent {
         config_id: String,
         value: serde_json::Value,
     },
+    /// The ACP agent reported its effective context window. The renderer
+    /// reloads the catalog so model details show the agent-reported limit.
+    AcpContextWindow { size: u32 },
     /// ACP agent plan payload (entries/status), projected as structured data.
     AcpPlan { plan: serde_json::Value },
     /// ACP compaction state/summary (not a harness context compaction).

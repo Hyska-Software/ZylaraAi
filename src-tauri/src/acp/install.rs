@@ -418,6 +418,7 @@ fn binary_row(
         icon_path: None,
         source: "registry".into(),
         thinking_config_json: "{}".into(),
+        context_window: None,
         kind: "binary".into(),
         command: command.to_string_lossy().into_owned(),
         args_json: serde_json::to_string(&dist.args)?,
@@ -581,6 +582,7 @@ pub fn install_package(
     Ok(AcpAgentRow {
         source: "registry".into(),
         thinking_config_json: "{}".into(),
+        context_window: None,
         id: format!("acp__{id}"),
         registry_id: Some(id.to_string()),
         name: id.to_string(),

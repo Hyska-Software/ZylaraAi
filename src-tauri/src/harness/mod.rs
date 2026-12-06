@@ -605,6 +605,9 @@ struct StepAttempt {
     digest: Option<PrefixDigest>,
     /// Safe raw usage slice of the provider (cache telemetry/popover, F6/B2).
     raw_usage: Option<Value>,
+    /// ACP `usage_update`: `(used, size)` of the session's effective context
+    /// window. Only the ACP adapter emits `ContextWindow`.
+    context_window: Option<(u32, u32)>,
     /// Wall time of the provider request that produced this attempt.
     duration_ms: Option<u64>,
 }
@@ -634,6 +637,7 @@ async fn run_stream_attempt(
 ) -> AttemptOutcome {
     let started = std::time::Instant::now();
     let mut attempt = StepAttempt::default();
+    let mut last_context_size: Option<u32> = None;
     let (sink, mut events) = tokio::sync::mpsc::unbounded_channel();
     let stream_task = {
         let streamer = deps.streamer.clone();
@@ -708,6 +712,13 @@ async fn run_stream_attempt(
                         }
                     }
                     ProviderEvent::Usage(usage) => attempt.usage = Some(usage),
+                    ProviderEvent::ContextWindow { used, size } => {
+                        attempt.context_window = Some((used, size));
+                        if last_context_size != Some(size) {
+                            last_context_size = Some(size);
+                            emit(on_event, TurnEvent::AcpContextWindow { size });
+                        }
+                    }
                     ProviderEvent::UsageRaw(raw) => attempt.raw_usage = Some(raw),
                     ProviderEvent::CacheDigest(digest) => attempt.digest = Some(digest),
                     ProviderEvent::ProviderState(state) => attempt.state = Some(state),
@@ -1872,17 +1883,29 @@ fn context_stats_estimate(
     tool_definitions: &[crate::providers::ToolDefinition],
     model: &ModelInfo,
     compacted: u32,
+    acp_context: Option<(u32, u32)>,
 ) -> crate::domain::ContextStats {
-    code::session::estimate_context(
+    // ACP agents report the session's effective context limit and usage via
+    // `usage_update`. Their value wins over the catalog estimate; all other
+    // providers keep using `model.context_window`.
+    let (window, reported_used) = match acp_context {
+        Some((used, size)) => (size, Some(used)),
+        None => (model.context_window, None),
+    };
+    let stats = code::session::estimate_context(
         system_prompt.chars().count(),
         history_request_chars(history),
         tool_definition_chars(tool_definitions),
-        model.context_window,
+        window,
         model.max_output.clamp(1_024, 32_768),
         u32::try_from(history.len()).unwrap_or(u32::MAX),
         history_tool_call_count(history),
         compacted,
-    )
+    );
+    match reported_used {
+        Some(used) => code::session::calibrate_context(&stats, used),
+        None => stats,
+    }
 }
 
 /// Emite e persiste a estimativa do medidor de contexto.
@@ -3144,6 +3167,7 @@ pub async fn run_turn(
             &tool_definitions,
             &model,
             compacted_messages,
+            None,
         );
         emit_context_stats(&deps.db, &on_event, &conversation.id, &tool_turn_id, stats);
     }
@@ -3157,6 +3181,8 @@ pub async fn run_turn(
     );
     // Last provider-calibrated context usage; floors the estimated pressure.
     let mut pressure_floor: Option<u32> = None;
+    // Last ACP-reported `(used, size)` in this turn; overrides the catalog window.
+    let mut acp_context_window: Option<(u32, u32)> = None;
     // One forced compaction retry per turn when the provider rejects the request.
     let mut overflow_recoveries = 0u32;
     // Suppress duplicate CompactionFailed events across the steps of one turn.
@@ -3474,6 +3500,7 @@ pub async fn run_turn(
             &tool_definitions,
             &model,
             compacted_messages,
+            acp_context_window,
         ));
         if let Some(stats) = step_context_stats.clone() {
             emit_context_stats(
@@ -3633,6 +3660,7 @@ pub async fn run_turn(
             step_digest,
             step_duration,
             step_raw_usage,
+            step_context_window,
             streaming_calls,
             failure,
         ) = match outcome {
@@ -3656,6 +3684,7 @@ pub async fn run_turn(
                 attempt.digest,
                 attempt.duration_ms,
                 attempt.raw_usage,
+                attempt.context_window,
                 attempt.tool_calls,
                 None,
             ),
@@ -3667,6 +3696,7 @@ pub async fn run_turn(
                 attempt.digest,
                 attempt.duration_ms,
                 attempt.raw_usage,
+                attempt.context_window,
                 attempt.tool_calls,
                 Some(
                     TurnFailure::from_anyhow(&error, &credential)
@@ -3674,6 +3704,9 @@ pub async fn run_turn(
                 ),
             ),
         };
+        if let Some(context) = step_context_window {
+            acp_context_window = Some(context);
+        }
 
         if !step_reasoning.is_empty() {
             emit(&on_event, TurnEvent::ReasoningDone);
@@ -3744,6 +3777,21 @@ pub async fn run_turn(
                     calibrated,
                 );
             }
+        }
+        // ACP reports session-level context state instead of per-request input
+        // counters. Re-estimate with the agent's effective window and calibrate
+        // with its own `used` value so the meter follows the agent, not a guess.
+        if let Some((used, size)) = acp_context_window {
+            let stats = context_stats_estimate(
+                &history,
+                &step_system_prompt,
+                &tool_definitions,
+                &model,
+                compacted_messages,
+                Some((used, size)),
+            );
+            pressure_floor = Some(stats.used);
+            emit_context_stats(&deps.db, &on_event, &conversation.id, &tool_turn_id, stats);
         }
         // Custo em tempo real: o `usage` acumulado do turno (passos + subagentes
         // já concluídos) chega ao medidor a cada request, junto com o cache e o
@@ -4465,6 +4513,7 @@ pub async fn run_turn(
         &tool_definitions,
         &model,
         compacted_messages,
+        acp_context_window,
     );
     emit_context_stats(&deps.db, &on_event, &conversation.id, &tool_turn_id, final_context_stats);
 
@@ -6441,6 +6490,18 @@ mod tests {
             estimated: false,
             cache: None,
         }
+    }
+
+    #[test]
+    fn acp_context_window_overrides_catalog_estimate() {
+        let model = model();
+        let estimated = context_stats_estimate(&[], "", &[], &model, 0, None);
+        assert_eq!(estimated.window, 128_000);
+
+        let reported = context_stats_estimate(&[], "", &[], &model, 0, Some((53_000, 200_000)));
+        assert_eq!(reported.window, 200_000);
+        assert_eq!(reported.used, 53_000);
+        assert!((reported.percent - 26.5).abs() < 0.001);
     }
 
     fn provider() -> ProviderInfo {

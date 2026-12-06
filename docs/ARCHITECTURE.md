@@ -272,6 +272,14 @@ UI permanecem idênticos. Modelos vêm de `configOptions` (`category: "model"`) 
 `catalogView.catalog.providers[].models`, alimentando o **mesmo** seletor (`ModelPill`/
 `ModelPickerDialog`). Auth e ferramentas pertencem ao agente; Zylara apenas observa o estado e
 responde `session/request_permission` com o fluxo de aprovação existente. IDs: `acp__<registry-id>`.
+A janela de contexto **não** vem das opções `category: "model"` (o protocolo só expõe
+`value`/`name`/`description`): a fonte autoritativa é `usage_update.size`, que a RFD
+[Session Context Size](https://agentclientprotocol.com/rfds/session-usage) define como o limite
+efetivo atual da sessão. Na ausência dela, usa-se a opção `model_config`/`context_size`
+([RFD](https://agentclientprotocol.com/rfds/model-config-category), formatos `200k`/`1m`, `id` na
+v1 e `configId` na v2), depois o catálogo embutido pelo id do modelo e, só como último recurso,
+128K estimado. `usage_update.used` calibra o medidor de contexto; o valor reportado é persistido
+por agente e um `AcpContextWindow` recarrega o catálogo da UI.
 Um turno ACP é **um** `session/prompt` (o agente conduz as próprias ferramentas; o harness não
 reenvia a mensagem nem reexecuta tool calls), `initialize` v1 anuncia `clientCapabilities` de
 fs/terminal/elicitation conforme o trust do agente e o fim do turno v2 vem de `state_update`

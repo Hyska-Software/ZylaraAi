@@ -236,6 +236,9 @@ async fn try_probe(
                 .cloned()
                 .unwrap_or_default();
             let models = session::discover_models(&options);
+            if let Some(window) = session::context_window_from_config_options(&options) {
+                session::persist_context_window(app, &row.id, window);
+            }
             let probe_session_id = session_id_from(&value);
             let state = app.state::<crate::state::AppState>();
             if session::discover_thinking_config(&options).is_some() {

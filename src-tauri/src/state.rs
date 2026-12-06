@@ -419,11 +419,14 @@ impl AppState {
         crate::providers::custom::list(&self.db)
     }
 
-    fn catalog_reasoning_for_acp_model(
+    /// Metadata the bundled catalog knows about a model advertised by an ACP
+    /// agent. The agent's own report wins over these hints; `None` here means
+    /// the catalog has no usable context window for this model.
+    fn catalog_hints_for_acp_model(
         model_id: &str,
-    ) -> (bool, Vec<crate::catalog::ReasoningOption>) {
+    ) -> (bool, Vec<crate::catalog::ReasoningOption>, Option<u32>) {
         let Ok(catalog) = crate::catalog::CatalogFile::load() else {
-            return (false, Vec::new());
+            return (false, Vec::new(), None);
         };
         let bare = model_id.rsplit('/').next().unwrap_or(model_id);
         for provider in catalog.providers {
@@ -432,10 +435,55 @@ impl AppState {
                 .iter()
                 .find(|model| model.id == model_id || model.id == bare)
             {
-                return (model.reasoning, model.reasoning_options.clone());
+                return (
+                    model.reasoning,
+                    model.reasoning_options.clone(),
+                    (model.context_window > 0).then_some(model.context_window),
+                );
             }
         }
-        (false, Vec::new())
+        (false, Vec::new(), None)
+    }
+
+    /// Build one catalog model from an ACP-discovered row. HTTP providers keep
+    /// their own paths; this only removes the duplicated ACP 128k hardcodes.
+    fn acp_model_info(
+        family: &str,
+        model: crate::acp::AcpModelRow,
+        reasoning: bool,
+        reasoning_options: Vec<crate::catalog::ReasoningOption>,
+        context_window: u32,
+    ) -> crate::catalog::ModelInfo {
+        crate::catalog::ModelInfo {
+            id: model.model_id,
+            name: model.name,
+            family: family.to_string(),
+            protocols: vec!["acp".to_string()],
+            reasoning,
+            reasoning_options,
+            attachment: false,
+            modalities: crate::catalog::Modalities {
+                input: vec!["text".to_string()],
+                output: vec!["text".to_string()],
+            },
+            context_window,
+            max_output: 16_000,
+            cost: None,
+            release_date: None,
+            knowledge: None,
+            open_weights: false,
+            description: model.description,
+            tags: Vec::new(),
+            status: "stable".to_string(),
+            estimated: true,
+            cache: None,
+        }
+    }
+
+    /// Effective ACP context window: agent report first, bundled catalog
+    /// second, conservative estimate last.
+    fn acp_context_window(row_window: Option<u32>, catalog_window: Option<u32>) -> u32 {
+        row_window.or(catalog_window).unwrap_or(128_000)
     }
     /// ACP agents are catalog providers with a subprocess transport.
     pub fn acp_providers(&self) -> Vec<crate::catalog::ProviderInfo> {
@@ -452,35 +500,22 @@ impl AppState {
                     .unwrap_or_default()
                     .into_iter()
                     .map(|model| {
+                        let (catalog_reasoning, catalog_options, catalog_window) =
+                            Self::catalog_hints_for_acp_model(&model.model_id);
                         let (reasoning, reasoning_options) = if discovered.is_empty() {
-                            Self::catalog_reasoning_for_acp_model(&model.model_id)
+                            (catalog_reasoning, catalog_options)
                         } else {
                             (true, discovered.clone())
                         };
-                        crate::catalog::ModelInfo {
-                            id: model.model_id,
-                            name: model.name,
-                            family: row.id.clone(),
-                            protocols: vec!["acp".to_string()],
+                        let context_window =
+                            Self::acp_context_window(row.context_window, catalog_window);
+                        Self::acp_model_info(
+                            &row.id,
+                            model,
                             reasoning,
                             reasoning_options,
-                            attachment: false,
-                            modalities: crate::catalog::Modalities {
-                                input: vec!["text".to_string()],
-                                output: vec!["text".to_string()],
-                            },
-                            context_window: 128_000,
-                            max_output: 16_000,
-                            cost: None,
-                            release_date: None,
-                            knowledge: None,
-                            open_weights: false,
-                            description: model.description,
-                            tags: Vec::new(),
-                            status: "stable".to_string(),
-                            estimated: true,
-                            cache: None,
-                        }
+                            context_window,
+                        )
                     })
                     .collect();
                 crate::acp::to_provider(&row, models)
@@ -510,35 +545,22 @@ pub(crate) fn acp_provider_from_db(
     provider.models = models
         .into_iter()
         .map(|model| {
+            let (catalog_reasoning, catalog_options, catalog_window) =
+                AppState::catalog_hints_for_acp_model(&model.model_id);
             let (reasoning, reasoning_options) = if discovered.is_empty() {
-                AppState::catalog_reasoning_for_acp_model(&model.model_id)
+                (catalog_reasoning, catalog_options)
             } else {
                 (true, discovered.clone())
             };
-            crate::catalog::ModelInfo {
-                id: model.model_id,
-                name: model.name,
-                family: provider_id.to_string(),
-                protocols: vec!["acp".to_string()],
+            let context_window =
+                AppState::acp_context_window(row.context_window, catalog_window);
+            AppState::acp_model_info(
+                provider_id,
+                model,
                 reasoning,
                 reasoning_options,
-                attachment: false,
-                modalities: crate::catalog::Modalities {
-                    input: vec!["text".to_string()],
-                    output: vec!["text".to_string()],
-                },
-                context_window: 128_000,
-                max_output: 16_000,
-                cost: None,
-                release_date: None,
-                knowledge: None,
-                open_weights: false,
-                description: model.description,
-                tags: Vec::new(),
-                status: "stable".to_string(),
-                estimated: true,
-                cache: None,
-            }
+                context_window,
+            )
         })
         .collect();
     Some(provider)
@@ -798,6 +820,7 @@ mod tests {
             icon_path: None,
             source: "detected".into(),
             thinking_config_json: "{}".into(),
+            context_window: None,
             kind: "detected".into(),
             command: "opencode.cmd".into(),
             args_json: r#"["acp"]"#.into(),
@@ -842,6 +865,55 @@ mod tests {
             !model.reasoning_options.is_empty(),
             "bundled catalog must supply reasoning options before ACP discovery"
         );
+        assert_eq!(
+            model.context_window,
+            1_048_576,
+            "known ACP models must use the bundled catalog window, not 128k"
+        );
+
+        let mut reported = row.clone();
+        reported.context_window = Some(200_000);
+        db.acp_agent_save(&reported).expect("save reported window");
+        let model = super::AppState::acp_model_from_db(
+            &db,
+            "acp__opencode",
+            "opencode-go/hy4-flash-free",
+        )
+        .expect("model still resolves");
+        assert_eq!(
+            model.context_window, 200_000,
+            "agent-reported effective window must win over the catalog"
+        );
+
+        db.acp_agent_save(&row).expect("clear reported window");
+        db.acp_models_replace(
+            &row.id,
+            &[AcpModelRow {
+                model_id: "unknown-model".into(),
+                name: "Unknown".into(),
+                description: None,
+                is_default: true,
+                options_json: "{}".into(),
+            }],
+        )
+        .expect("save unknown model");
+        let model = super::AppState::acp_model_from_db(&db, "acp__opencode", "unknown-model")
+            .expect("unknown model still resolves");
+        assert_eq!(
+            model.context_window, 128_000,
+            "unknown models keep the conservative estimate"
+        );
+        db.acp_models_replace(
+            &row.id,
+            &[AcpModelRow {
+                model_id: "opencode-go/hy4-flash-free".into(),
+                name: "Hy4".into(),
+                description: None,
+                is_default: true,
+                options_json: "{}".into(),
+            }],
+        )
+        .expect("restore catalog model");
 
         let mut thinking = row.clone();
         thinking.thinking_config_json = r#"{"id":"effort","type":"select","values":["none","high","default"],"currentValue":"default"}"#.into();

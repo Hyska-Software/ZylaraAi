@@ -2354,6 +2354,7 @@ export type TurnEvent =
       payloadJson?: string;
     }
   | { type: 'config_option_updated'; configId: string; value: unknown }
+  | { type: 'acp_context_window'; size: number }
   | { type: 'acp_plan'; plan: unknown }
   | { type: 'acp_compaction'; data: unknown }
   /* -------- harness de código (docs/goals/code-harness/HARNESS.md §12) -------- */

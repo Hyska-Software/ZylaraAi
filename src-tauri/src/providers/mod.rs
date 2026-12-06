@@ -393,6 +393,10 @@ pub enum ProviderEvent {
         arguments: String,
     },
     Usage(UsageInfo),
+    /// ACP `usage_update`: the session's effective context window and current
+    /// usage, both reported by the agent. Only the ACP adapter emits this; HTTP
+    /// providers keep deriving the window from the catalog model.
+    ContextWindow { used: u32, size: u32 },
     /// Safe, capped excerpt of the provider `usage` JSON — numeric counters,
     /// `*_tokens_details`, cache blocks and the OpenCode gateway accounting
     /// (`cache::usage_excerpt`). Emitted once per request right after `Usage`
@@ -1614,6 +1618,7 @@ mod smoke {
                     result.trace.push("done".to_string());
                 }
                 ProviderEvent::ToolCallFinished { .. }
+                | ProviderEvent::ContextWindow { .. }
                 | ProviderEvent::Plan(_)
                 | ProviderEvent::Compaction(_)
                 | ProviderEvent::Notice { .. }

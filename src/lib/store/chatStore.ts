@@ -1609,6 +1609,11 @@ export const useChatStore = create<ChatState>()((set, get) => {
         case 'acp_compaction':
           toast.info(t('chat:toasts.acpCompaction'));
           break;
+        case 'acp_context_window':
+          // The ACP adapter already persisted the reported window; reload the
+          // shared selector without probing the agent mid-turn.
+          void useAppStore.getState().reloadCatalog();
+          break;
         case 'config_option_updated':
           // An agent can add/remove model options mid-turn. Re-probe the ACP
           // provider of this conversation, then refresh the shared selector.
@@ -3432,6 +3437,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         event.type === 'notice' ||
         event.type === 'acp_plan' ||
         event.type === 'acp_compaction' ||
+        event.type === 'acp_context_window' ||
         event.type === 'config_option_updated'
       ) {
         // No assistant row is involved: keep out-of-band activity out of the
@@ -3445,9 +3451,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
         } else if (event.type === 'acp_compaction') {
           toast.info(t('chat:toasts.acpCompaction'));
         } else {
-          // The ACP adapter already persisted the new config option (models and
-          // thinking level) in the agent row; reloading the catalog is enough.
-          // Probing here would spawn a second agent process mid-turn.
+          // The ACP adapter already persisted the new config option or context
+          // window in the agent row; reloading the catalog is enough. Probing
+          // here would spawn a second agent process mid-turn.
           void useAppStore.getState().reloadCatalog();
         }
         return;

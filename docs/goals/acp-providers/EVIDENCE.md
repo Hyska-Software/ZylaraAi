@@ -190,7 +190,11 @@ Revisão de código (backend + renderer + contrato do SDK 5.6.1) com 27 achados;
 - `fs/read_text_file` lê linhas em streaming com teto de bytes (antes carregava o arquivo inteiro).
 - v2: `tool_call_update` cria o card na primeira atualização, conteúdo da tool não vira argumento e
   snapshots de `agent_message`/`agent_thought` emitem só o sufixo novo (antes duplicavam texto).
-- `usage_update` não é mais reportado como `input_tokens`; `used`/`size` ficam no `UsageRaw`.
+- `usage_update` não é reportado como `input_tokens`; `used`/`size` seguem no `UsageRaw`, e agora
+  também alimentam `ContextWindow { used, size }`: `size` é a janela efetiva do catálogo/medidor e
+  `used` calibra o percentual. O ACP não informa janela por modelo nas opções `category: "model"`
+  (RFD Session Context Size e RFD model_config-category); antes disto todos os modelos ACP mostravam
+  128K fixos (`state.rs`).
 
 **Segredos e UI**
 

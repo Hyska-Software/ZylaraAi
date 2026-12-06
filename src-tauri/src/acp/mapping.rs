@@ -20,6 +20,10 @@ const MAX_TEXT_CHARS: usize = 65_536;
 const MAX_ARRAY_ITEMS: usize = 64;
 /// Maximum nesting depth of a projected JSON payload.
 const MAX_JSON_DEPTH: usize = 8;
+/// Plausible bounds for an agent-reported context window. Values outside this
+/// range are ignored so a malformed agent cannot poison the context meter.
+const MIN_CONTEXT_WINDOW: u32 = 1_000;
+const MAX_CONTEXT_WINDOW: u32 = 10_000_000;
 
 /// Per-session projection state: tool ids to stable stream indexes and the last
 /// arguments/output seen for each tool call.
@@ -135,6 +139,7 @@ pub(crate) fn apply_update_with_state(
         }
         "usage_update" => {
             let used = update.get("used").and_then(positive_u32);
+            let size = context_window_from_usage(update);
             let cost = update
                 .get("cost")
                 .and_then(|cost| cost.get("amount").or_else(|| cost.get("value")))
@@ -155,6 +160,15 @@ pub(crate) fn apply_update_with_state(
                 duration_ms: None,
             };
             emit(sink, ProviderEvent::Usage(usage))?;
+            if let Some(size) = size {
+                emit(
+                    sink,
+                    ProviderEvent::ContextWindow {
+                        used: used.unwrap_or(0).min(size),
+                        size,
+                    },
+                )?;
+            }
             let raw = safe_json(&serde_json::json!({
                 "used": update.get("used"),
                 "size": update.get("size"),
@@ -438,6 +452,16 @@ fn positive_u32(value: &Value) -> Option<u32> {
     value.as_u64().and_then(|number| u32::try_from(number).ok())
 }
 
+/// Effective context window announced by an ACP `usage_update`. The ACP
+/// session-usage RFD defines `size` as the current effective limit, so it is
+/// authoritative over any catalog estimate when present.
+pub(crate) fn context_window_from_usage(update: &Value) -> Option<u32> {
+    update
+        .get("size")
+        .and_then(positive_u32)
+        .filter(|size| (MIN_CONTEXT_WINDOW..=MAX_CONTEXT_WINDOW).contains(size))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -611,6 +635,28 @@ mod tests {
             event,
             ProviderEvent::Usage(value)
                 if value.total_tokens == Some(120) && value.input_tokens.is_none()
+        )));
+        assert!(usage.iter().any(|event| matches!(
+            event,
+            ProviderEvent::ContextWindow { used: 120, size: 1000 }
+        )));
+    }
+
+    #[test]
+    fn usage_update_ignores_unrealistic_sizes_and_clamps_usage() {
+        let invalid = events(serde_json::json!({
+            "sessionUpdate": "usage_update", "used": 10, "size": 99
+        }));
+        assert!(!invalid
+            .iter()
+            .any(|event| matches!(event, ProviderEvent::ContextWindow { .. })));
+
+        let clamped = events(serde_json::json!({
+            "sessionUpdate": "usage_update", "used": 500_000, "size": 1_000
+        }));
+        assert!(clamped.iter().any(|event| matches!(
+            event,
+            ProviderEvent::ContextWindow { used: 1_000, size: 1_000 }
         )));
     }
 
