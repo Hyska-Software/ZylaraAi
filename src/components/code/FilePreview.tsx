@@ -58,8 +58,41 @@ export interface FilePreviewProps {
   className?: string;
 }
 
-/** Modo do ramo Markdown: documento renderizado (padrão) ou fonte. */
-type MarkdownViewMode = 'document' | 'code';
+/** Markdown view mode: rendered document (default) or raw source. */
+export type MarkdownViewMode = 'document' | 'code';
+
+/**
+ * Rendered Markdown document shared by the read-only preview and the editable
+ * file tab. Uses the same GFM/KaTeX pipeline and sanitizer as chat messages.
+ */
+export function MarkdownDocument({ text, className }: { text: string; className?: string }) {
+  const { t } = useTranslation('code');
+
+  if (text.trim().length === 0) {
+    return (
+      <div
+        className={cn(
+          'flex min-h-0 flex-1 items-center justify-center px-6 py-8 text-center text-[12px] text-foreground-muted',
+          className,
+        )}
+      >
+        {t('code:preview.markdownEmpty')}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="region"
+      aria-label={t('code:preview.markdownRegion')}
+      className={cn('min-h-0 flex-1 overflow-auto bg-background', className)}
+    >
+      <div className="mx-auto w-full max-w-3xl px-6 py-5">
+        <Markdown content={text} />
+      </div>
+    </div>
+  );
+}
 
 const INLINE_TONE_BG = {
   added: 'bg-success-soft',
@@ -384,22 +417,7 @@ export function FilePreview({
       ) : null}
 
       {showMarkdownDocument ? (
-        content.text.trim().length === 0 ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center px-6 py-8 text-center text-[12px] text-foreground-muted">
-            {t('code:preview.markdownEmpty')}
-          </div>
-        ) : (
-          <div
-            role="region"
-            aria-label={t('code:preview.markdownRegion')}
-            className="min-h-0 flex-1 overflow-auto bg-background"
-          >
-            {/* Mesmo pipeline GFM/KaTeX + sanitização da conversa. */}
-            <div className="mx-auto w-full max-w-3xl px-6 py-5">
-              <Markdown content={content.text} />
-            </div>
-          </div>
-        )
+        <MarkdownDocument text={content.text} />
       ) : lines.length === 0 ? (
         <div className="flex flex-1 items-center justify-center px-6 py-8 text-center text-[12px] text-foreground-muted">
           {t('code:preview.emptyFile')}

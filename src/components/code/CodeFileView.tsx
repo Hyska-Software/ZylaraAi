@@ -18,7 +18,12 @@ import { cn, copyText } from '@/lib/utils';
 import { CodeEditor, type CodeEditorHandle, type EditorDiffMarks } from './CodeEditor';
 import { EditorHeader } from './EditorHeader';
 import { FileNameDialog } from './FileNameDialog';
-import { FilePreview, languageForPath } from './FilePreview';
+import {
+  FilePreview,
+  languageForPath,
+  MarkdownDocument,
+  type MarkdownViewMode,
+} from './FilePreview';
 import { useFileEditor } from './useFileEditor';
 
 export interface CodeFileViewProps {
@@ -48,9 +53,11 @@ function fileName(path: string): string {
  *
  * Editable text files open in the in-app editor (`CodeEditor`): typing, undo,
  * find/replace, autosave and save variants all operate on a per-tab buffer that
- * survives switching tabs. Everything the backend cannot round-trip (binary,
- * image, PDF, truncated preview, non-UTF-8, oversized) keeps the read-only
- * `FilePreview` with inline diff marks, so no file is silently lossy.
+ * survives switching tabs. Markdown files open on the rendered document and
+ * offer a Document/Code toggle over that same buffer. Everything the backend
+ * cannot round-trip (binary, image, PDF, truncated preview, non-UTF-8,
+ * oversized) keeps the read-only `FilePreview` with inline diff marks, so no
+ * file is silently lossy.
  *
  * The diff against HEAD is loaded for both surfaces: read-only previews paint
  * inline marks, while the editor paints thin gutter bars derived from the saved
@@ -96,6 +103,14 @@ export function CodeFileView({ target, className }: CodeFileViewProps) {
 
   const editable = readOnlyReason === null && buffer !== null;
   const language = useMemo(() => languageForPath(path), [path]);
+  const isMarkdown = language === 'markdown';
+  const [markdownView, setMarkdownView] = useState<MarkdownViewMode>('document');
+
+  /* Each file tab starts on the rendered document; the source stays one click
+     away. Switching tabs or files never inherits another file's mode. */
+  useEffect(() => {
+    setMarkdownView('document');
+  }, [target.workspaceId, target.path]);
 
   /* The read-only preview owns its inline marks and error/summary header. */
   const loadDiff = useCallback(async () => {
@@ -224,6 +239,8 @@ export function CodeFileView({ target, className }: CodeFileViewProps) {
           onViewDiff={viewDiff}
           onReveal={revealFile}
           onCopyPath={copyPath}
+          viewMode={isMarkdown ? markdownView : undefined}
+          onViewModeChange={isMarkdown ? setMarkdownView : undefined}
         />
 
         {buffer.conflict ? (
@@ -266,16 +283,21 @@ export function CodeFileView({ target, className }: CodeFileViewProps) {
           </div>
         ) : null}
 
-        <CodeEditor
-          ref={editorRef}
-          buffer={buffer}
-          preferences={preferences}
-          language={language}
-          wrap={codeFileWrap}
-          diffMarks={diffMarks ?? undefined}
-          onSave={() => void save()}
-          onSaveAs={() => setSaveAsOpen(true)}
-        />
+        {isMarkdown && markdownView === 'document' ? (
+          /* The buffer is the live document, so unsaved edits show immediately. */
+          <MarkdownDocument text={buffer.text} />
+        ) : (
+          <CodeEditor
+            ref={editorRef}
+            buffer={buffer}
+            preferences={preferences}
+            language={language}
+            wrap={codeFileWrap}
+            diffMarks={diffMarks ?? undefined}
+            onSave={() => void save()}
+            onSaveAs={() => setSaveAsOpen(true)}
+          />
+        )}
 
         <FileNameDialog
           open={saveAsOpen}

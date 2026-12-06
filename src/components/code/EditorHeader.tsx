@@ -21,6 +21,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   IconButton,
+  SegmentedControl,
   Tooltip,
 } from '@/components/ui';
 import { lineIndexFor, positionAt } from '@/lib/editor';
@@ -29,6 +30,7 @@ import { languageLabel } from '@/lib/highlight';
 import { isBufferDirty } from '@/lib/store/editorStore';
 import { cn } from '@/lib/utils';
 import { FileIcon } from './FileIcon';
+import type { MarkdownViewMode } from './FilePreview';
 
 export interface EditorHeaderProps {
   buffer: EditorBuffer;
@@ -49,6 +51,9 @@ export interface EditorHeaderProps {
   onViewDiff: () => void;
   onReveal: () => void;
   onCopyPath: () => void;
+  /** Markdown view mode; when set, a Document/Code control replaces the language badge. */
+  viewMode?: MarkdownViewMode;
+  onViewModeChange?: (mode: MarkdownViewMode) => void;
   className?: string;
 }
 
@@ -76,12 +81,16 @@ export function EditorHeader({
   onViewDiff,
   onReveal,
   onCopyPath,
+  viewMode,
+  onViewModeChange,
   className,
 }: EditorHeaderProps) {
   const { t } = useTranslation('code');
   const [copied, setCopied] = useState(false);
   const dirty = isBufferDirty(buffer);
   const saving = buffer.status === 'saving';
+  const hasViewToggle = viewMode !== undefined && onViewModeChange !== undefined;
+  const sourceVisible = !hasViewToggle || viewMode === 'code';
   const position = useMemo(
     // Cached line index: the editor builds it once per text and every consumer
     // shares it, so Ln/Col costs a binary search instead of a full scan.
@@ -118,15 +127,31 @@ export function EditorHeader({
           className="size-1.5 shrink-0 rounded-full bg-accent"
         />
       ) : null}
-      <Badge tone="neutral" size="sm" className="shrink-0 font-mono">
-        {languageLabel(language)}
-      </Badge>
-      <span className="shrink-0 text-[11px] tabular-nums text-foreground-subtle">
-        {t('code:editor.header.position', {
-          line: position.line + 1,
-          column: position.column + 1,
-        })}
-      </span>
+      {hasViewToggle && viewMode && onViewModeChange ? (
+        <SegmentedControl
+          size="sm"
+          ariaLabel={t('code:preview.markdown.modeAria')}
+          options={[
+            { value: 'document', label: t('code:preview.markdown.document') },
+            { value: 'code', label: t('code:preview.markdown.code') },
+          ]}
+          value={viewMode}
+          onChange={(value) => onViewModeChange(value === 'code' ? 'code' : 'document')}
+          className="shrink-0"
+        />
+      ) : (
+        <Badge tone="neutral" size="sm" className="shrink-0 font-mono">
+          {languageLabel(language)}
+        </Badge>
+      )}
+      {sourceVisible ? (
+        <span className="shrink-0 text-[11px] tabular-nums text-foreground-subtle">
+          {t('code:editor.header.position', {
+            line: position.line + 1,
+            column: position.column + 1,
+          })}
+        </span>
+      ) : null}
       <span
         aria-live="polite"
         className={cn(
@@ -162,33 +187,41 @@ export function EditorHeader({
             <RefreshCw aria-hidden className="size-3.5" strokeWidth={1.75} />
           </IconButton>
         </Tooltip>
-        <Tooltip content={t('code:editor.actions.find')} side="bottom">
-          <IconButton label={t('code:editor.actions.find')} size="sm" onClick={() => onFind('find')}>
-            <Search aria-hidden className="size-4" strokeWidth={1.75} />
-          </IconButton>
-        </Tooltip>
-        <Tooltip
-          content={wrap ? t('code:preview.wrapOn') : t('code:preview.wrap')}
-          side="bottom"
-        >
-          <IconButton
-            label={t('code:preview.wrap')}
-            size="sm"
-            active={wrap}
-            onClick={onToggleWrap}
-          >
-            <WrapText aria-hidden className="size-4" strokeWidth={1.75} />
-          </IconButton>
-        </Tooltip>
-        <Tooltip content={t('code:editor.actions.viewDiff')} side="bottom">
-          <IconButton
-            label={t('code:editor.actions.viewDiff')}
-            size="sm"
-            onClick={onViewDiff}
-          >
-            <FileDiff aria-hidden className="size-4" strokeWidth={1.75} />
-          </IconButton>
-        </Tooltip>
+        {sourceVisible ? (
+          <>
+            <Tooltip content={t('code:editor.actions.find')} side="bottom">
+              <IconButton
+                label={t('code:editor.actions.find')}
+                size="sm"
+                onClick={() => onFind('find')}
+              >
+                <Search aria-hidden className="size-4" strokeWidth={1.75} />
+              </IconButton>
+            </Tooltip>
+            <Tooltip
+              content={wrap ? t('code:preview.wrapOn') : t('code:preview.wrap')}
+              side="bottom"
+            >
+              <IconButton
+                label={t('code:preview.wrap')}
+                size="sm"
+                active={wrap}
+                onClick={onToggleWrap}
+              >
+                <WrapText aria-hidden className="size-4" strokeWidth={1.75} />
+              </IconButton>
+            </Tooltip>
+            <Tooltip content={t('code:editor.actions.viewDiff')} side="bottom">
+              <IconButton
+                label={t('code:editor.actions.viewDiff')}
+                size="sm"
+                onClick={onViewDiff}
+              >
+                <FileDiff aria-hidden className="size-4" strokeWidth={1.75} />
+              </IconButton>
+            </Tooltip>
+          </>
+        ) : null}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <IconButton label={t('code:editor.actions.more')} size="sm">

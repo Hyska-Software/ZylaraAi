@@ -377,3 +377,72 @@ describe('CodeFileView — read-only previews', () => {
     expect(mocks.loadPdf).not.toHaveBeenCalled();
   });
 });
+
+describe('CodeFileView — Markdown', () => {
+  const MD_GROUP = 'Modo de visualização do Markdown';
+  const markdownText = '# Título\n\nTexto **forte** e `código`.\n';
+  const markdownTarget = { workspaceId: 'ws-1', path: 'README.md' };
+
+  beforeEach(() => {
+    mocks.readWorkspaceFile.mockImplementation(async (_workspaceId: string, path: string) =>
+      fileContent({ path, text: markdownText, size: markdownText.length }),
+    );
+  });
+
+  it('opens a Markdown file in the rendered document view', async () => {
+    render(<CodeFileView target={markdownTarget} />);
+
+    expect(await screen.findByRole('radiogroup', { name: MD_GROUP })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Documento' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Título' })).toBeTruthy();
+    expect(screen.getByText('forte').tagName).toBe('STRONG');
+    expect(document.querySelector('.zylara-prose')).toBeTruthy();
+    expect(screen.queryByTestId('code-editor-textarea')).toBeNull();
+  });
+
+  it('switches to code, edits and shows the update in the document', async () => {
+    render(<CodeFileView target={markdownTarget} />);
+    await screen.findByRole('radiogroup', { name: MD_GROUP });
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Código' }));
+    expect(await screen.findByTestId('code-editor-textarea')).toBeTruthy();
+    expect(textarea().value).toBe(markdownText);
+
+    fireEvent.change(textarea(), { target: { value: '# Novo título\n' } });
+    expect(screen.getByText('Não salvo')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Documento' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Novo título' })).toBeTruthy();
+    expect(screen.queryByTestId('code-editor-textarea')).toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Código' }));
+    expect(textarea().value).toBe('# Novo título\n');
+  });
+
+  it('does not offer the view toggle for non-Markdown files', async () => {
+    render(<CodeFileView target={target} />);
+
+    await screen.findByTestId('code-editor-textarea');
+    expect(screen.queryByRole('radiogroup', { name: MD_GROUP })).toBeNull();
+    expect(screen.getByText('TypeScript')).toBeTruthy();
+  });
+
+  it('keeps the existing document view for read-only Markdown files', async () => {
+    mocks.readWorkspaceFile.mockResolvedValue(
+      fileContent({
+        path: 'README.md',
+        text: '# Título',
+        encoding: 'windows-1252',
+        hash: null,
+      }),
+    );
+
+    render(<CodeFileView target={markdownTarget} />);
+
+    expect(await screen.findByRole('radiogroup', { name: MD_GROUP })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Título' })).toBeTruthy();
+    expect(screen.queryByTestId('code-editor-textarea')).toBeNull();
+  });
+});
