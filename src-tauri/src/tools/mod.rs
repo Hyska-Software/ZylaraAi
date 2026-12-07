@@ -49,6 +49,20 @@ pub trait AgentHooks: Send + Sync {
     }
     /// Emitted after a tool-created persona so the renderer refreshes the team.
     fn agent_created(&self, _agent: &crate::agents::Agent) {}
+    /// Updates an existing persona through the production command validation.
+    /// Tests and read-only harnesses keep the default failure.
+    fn update_agent(
+        &self,
+        _agent_id: &str,
+        _input: &crate::agents::AgentInput,
+    ) -> Result<crate::agents::Agent, String> {
+        Err(format!(
+            "AGENT_UPDATE_UNAVAILABLE: {}",
+            i18n::t("tools.mod.updateUnavailable")
+        ))
+    }
+    /// Emitted after a tool-updated persona so the renderer refreshes the team.
+    fn agent_updated(&self, _agent: &crate::agents::Agent) {}
 }
 
 /// Upper bound for the text fed back to the model from a single tool call.
@@ -402,6 +416,18 @@ pub async fn execute(rt: &ToolRuntime, call: &ToolCallRecord) -> ToolOutcome {
             let Some(agent_id) = rt.options.agent_id.as_deref() else {
                 return ToolOutcome::error(i18n::t("tools.mod.agentToolsRequireAgent"));
             };
+            // Chat-profile agent turns have no ToolCtx, so the shared policy
+            // check cannot run here. At minimum, plan mode must block persona
+            // edits in both dispatch paths.
+            if name == "update_agent"
+                && crate::harness::code::session::plan_mode_active(&rt.db, &rt.conversation_id)
+                    .unwrap_or(true)
+            {
+                return ToolOutcome::error(format!(
+                    "AGENT_PLAN_MODE: {}",
+                    i18n::t("tools.agents.planModeDenied")
+                ));
+            }
             agents::run_with_hooks(&rt.db, agent_id, name, &arguments, &rt.settings, rt.agent_hooks.as_deref())
         }
         "task_wait" => {
@@ -722,6 +748,46 @@ mod tests {
         let read = execute(&runtime, &read_call).await;
         assert!(read.is_error, "sem id/nome deve ser erro orientativo");
         assert!(read.content.contains("`id`"));
+    }
+
+    #[tokio::test]
+    async fn chat_agent_update_is_blocked_in_plan_mode() {
+        let db = std::sync::Arc::new(Db::open_in_memory().expect("db"));
+        let conversation = db
+            .create_conversation("Agente", "opencode-go", "deepseek-v4.1-flash")
+            .expect("conversation");
+        crate::harness::code::session::set_plan_mode(&db, &conversation.id, true)
+            .expect("plan mode");
+        let runtime = ToolRuntime {
+            db,
+            http: reqwest::Client::new(),
+            conversation_id: conversation.id,
+            message_id: "msg-1".to_string(),
+            options: TurnOptions {
+                agent_id: Some("agent-1".to_string()),
+                ..Default::default()
+            },
+            settings: Settings::default(),
+            cancel: tokio_util::sync::CancellationToken::new(),
+            agent_hooks: None,
+            data_dir: std::env::temp_dir(),
+            skills_roots: Vec::new(),
+            approval: None,
+            emit: None,
+        };
+        let mut call = ToolCallRecord::running("call-1", "update_agent");
+        call.arguments = serde_json::json!({
+            "agentId": "agent-2",
+            "patch": { "name": "Novo nome" }
+        })
+        .to_string();
+        let outcome = execute(&runtime, &call).await;
+        assert!(outcome.is_error, "plan mode must block persona edits");
+        assert!(
+            outcome.content.contains("AGENT_PLAN_MODE"),
+            "{}",
+            outcome.content
+        );
     }
 
     #[test]

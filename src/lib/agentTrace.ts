@@ -1479,6 +1479,13 @@ export function describeCodeTool(tool: ToolCallRecord): CodeToolLabel {
             ? t('chat:trace.verb.composioWaitFailed')
             : t('chat:trace.verb.composioWaitDone'),
       );
+    case 'update_agent':
+      return make(
+        failed
+          ? t('chat:trace.verb.agentUpdateFailed')
+          : t('chat:trace.verb.agentUpdated'),
+        codeArg(tool, 'agentId'),
+      );
     default: {
       const name = tool.name.replace(/_/g, ' ');
       return make(

@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { TooltipProvider } from '@/components/ui';
 import { ModelPill } from '@/components/models/ModelPill';
 import { catalog, isCuratedProvider } from '@/lib/catalog';
+import { buildModelGroups, flattenGroups } from '@/lib/modelMenu';
 import type { ChatMessage, Conversation } from '@/lib/types';
 import {
   MODEL_LOCKED_DESCRIPTION,
@@ -591,8 +592,17 @@ describe('ModelPill (model step)', () => {
     const options = within(dialog).getAllByRole('option');
     await user.keyboard('{End}');
     expect(search.getAttribute('aria-activedescendant')).toBe(options[options.length - 1].id);
+    // The last row depends on catalog order and family grouping; derive it from
+    // the same selector data instead of pinning a model name that syncs change.
+    const expectedEntries = flattenGroups(
+      buildModelGroups(catalog.providers, {
+        providerId: GO,
+        includeUnavailable: false,
+        favorites: ['glm-5.3-flash', 'claude-haiku-5-5'],
+      }),
+    );
     expect(optionById(search.getAttribute('aria-activedescendant'))?.textContent).toContain(
-      'Omen Alpha',
+      expectedEntries[expectedEntries.length - 1].model.name,
     );
 
     await user.keyboard('{Home}');

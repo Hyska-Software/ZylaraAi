@@ -1474,6 +1474,7 @@
       "agent_inbox": "Inbox direto",
       "agent_message": "Mensagem direta",
       "create_agent": "Criar agente",
+      "update_agent": "Editar agente",
       "routine_list": "Listar rotinas",
       "routine_create": "Criar rotina",
       "routine_update": "Editar rotina",
@@ -1612,8 +1613,8 @@
         "description": "Permite salvar SKILL.md em <app-data>/skills, com histórico de versões."
       },
       "createAgents": {
-        "label": "Criar agentes",
-        "description": "Permite criar novos agentes persistentes com perfil, instruções, modelo e capabilities."
+        "label": "Gerenciar agentes",
+        "description": "Permite criar novos agentes e editar agentes existentes com a tool update_agent."
       },
       "computerUse": {
         "label": "Computer use",
@@ -1914,7 +1915,7 @@
       "automation": "Automações",
       "sharedMemory": "Memória equipe",
       "skillsWrite": "Skills (escrita)",
-      "createAgents": "Criar agentes",
+      "createAgents": "Gerenciar agentes",
       "computer": "Computador",
       "screenCapture": "Tela (leitura)",
       "browser": "Navegador",

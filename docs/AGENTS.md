@@ -175,6 +175,16 @@ a persona pela conversa, nunca pelo modelo:
 - `routine_list`/`routine_create`/`routine_update`/`routine_delete` — somente
   com `automation`; o agente só enxerga/altera as próprias rotinas e o backend
   limita 50 rotinas por agente.
+- `update_agent` — edita o perfil completo de outro agente (nome, avatar, papel,
+  descrição, modelo, fallback, raciocínio, instruções, starters, capabilities,
+  memória, permissão, workspace, Docker e ambiente) com as mesmas validações do
+  comando `update_agent` da UI. Exige `createAgents` e a tool na allowlist
+  `capabilities.tools`. O `patch` é parcial: chaves ausentes são preservadas;
+  `capabilities` e os traços do avatar mascot mesclam com o estado atual. O alvo
+  é resolvido por id via `agent_directory`; agentes arquivados são recusados. Em
+  modo Plano a chamada é negada; no perfil Code ela passa por `policy_check` com
+  risco de escrita. Um evento `zylara:agent-updated` atualiza o catálogo da UI.
+  A edição vale para os próximos turnos do alvo, não para a conversa corrente.
 
 As tools de tarefa (`task_wait`, `task_cancel`) são compartilhadas com o layout
 Code e descritas em `docs/TASKS.md`.
@@ -678,6 +688,9 @@ Contrato completo: `docs/DOCKER.md`.
   segurança vem antes.
 - A allowlist de tools/skills/MCP é aplicada no backend; o renderer não é
   autoridade.
+- `update_agent` reaplica as validações do editor, mas não as restrições de um
+  template de plugin: a origem do template não é persistida no `Agent`, então a
+  tool pode ampliar capabilities de um persona criado a partir de template.
 - Segredos nunca entram na memória ou no workspace do agente. O agente de Code
   continua sujeito ao confinamento de path, journal e aprovação.
 

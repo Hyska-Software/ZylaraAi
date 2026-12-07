@@ -55,6 +55,7 @@ export const AGENT_TOOL_OPTIONS: Array<{
   { name: 'agent_inbox', labelKey: 'editor.tools.agent_inbox', groupKey: 'editor.toolGroups.agentes' },
   { name: 'agent_message', labelKey: 'editor.tools.agent_message', groupKey: 'editor.toolGroups.agentes' },
   { name: 'create_agent', labelKey: 'editor.tools.create_agent', groupKey: 'editor.toolGroups.agentes' },
+  { name: 'update_agent', labelKey: 'editor.tools.update_agent', groupKey: 'editor.toolGroups.agentes' },
   { name: 'routine_list', labelKey: 'editor.tools.routine_list', groupKey: 'editor.toolGroups.automacao' },
   { name: 'routine_create', labelKey: 'editor.tools.routine_create', groupKey: 'editor.toolGroups.automacao' },
   { name: 'routine_update', labelKey: 'editor.tools.routine_update', groupKey: 'editor.toolGroups.automacao' },

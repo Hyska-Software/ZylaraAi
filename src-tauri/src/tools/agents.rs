@@ -19,6 +19,7 @@ const BASE_TOOLS: &[&str] = &[
     "agent_inbox",
     "agent_message",
     "create_agent",
+    "update_agent",
 ];
 const ROUTINE_TOOLS: &[&str] = &[
     "routine_list",
@@ -204,6 +205,90 @@ pub fn definitions(agent: &Agent) -> Vec<ToolDefinition> {
                 "additionalProperties": false
             }),
         });
+        tools.push(ToolDefinition {
+            name: "update_agent".to_string(),
+            description: "Update an existing persona's full profile: name, avatar, role, \
+                          description, department, model route, fallback, thinking, instructions, \
+                          starters, capabilities, memory, permission mode, workspace, Docker image \
+                          and computer environment. Resolve the target id with `agent_directory` \
+                          first. Send only the `patch` keys the user asked to change; omitted fields \
+                          are preserved. `capabilities` and mascot `avatar` traits merge into the \
+                          target's current values; pass `null` to clear an optional route, workspace \
+                          or Docker image. Changes apply to the target's future turns."
+                .to_string(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "agentId": { "type": "string" },
+                    "patch": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "maxLength": 80 },
+                            "role": { "type": "string", "maxLength": 120 },
+                            "description": { "type": "string", "maxLength": 1000 },
+                            "avatar": {
+                                "type": "object",
+                                "description": "Mascot traits to merge into the target's current avatar. Omitted traits keep their values.",
+                                "properties": {
+                                    "body": {
+                                        "type": "string",
+                                        "enum": ["mascot", "circle", "bubble", "rounded", "square",
+                                                 "drop", "blob", "hex", "diamond", "star"]
+                                    },
+                                    "expression": {
+                                        "type": "string",
+                                        "enum": ["neutral", "happy", "grin", "wink", "surprised",
+                                                 "angry", "sad", "sleepy", "smug", "dizzy"]
+                                    },
+                                    "color": {
+                                        "type": "string",
+                                        "enum": ["green", "blue", "red", "orange", "purple", "teal",
+                                                 "pink", "yellow", "emerald", "coral", "gray", "silver"]
+                                    },
+                                    "face": { "type": "string", "enum": ["white", "black"] }
+                                },
+                                "additionalProperties": false
+                            },
+                            "department": { "type": "string", "maxLength": 80 },
+                            "providerId": { "type": "string" },
+                            "modelId": { "type": "string" },
+                            "fallbackProviderId": { "type": ["string", "null"] },
+                            "fallbackModelId": { "type": ["string", "null"] },
+                            "reasoning": {
+                                "type": "object",
+                                "properties": {
+                                    "mode": { "type": "string", "enum": ["off", "effort", "budget"] },
+                                    "effort": { "type": "string", "maxLength": 32 },
+                                    "budget": { "type": "integer", "minimum": 1024, "maximum": 65536 }
+                                },
+                                "required": ["mode"],
+                                "additionalProperties": false
+                            },
+                            "instructions": { "type": "string", "maxLength": 32000 },
+                            "starters": { "type": "array", "items": { "type": "string" }, "maxItems": 3 },
+                            "capabilities": {
+                                "type": "object",
+                                "description": "camelCase capability keys to merge. Only send what the user asked to change."
+                            },
+                            "memoryEnabled": { "type": "boolean" },
+                            "workspaceId": { "type": ["string", "null"] },
+                            "permissionMode": {
+                                "type": "string",
+                                "enum": ["read_only", "edit", "autonomous", "review"]
+                            },
+                            "dockerImage": { "type": ["string", "null"] },
+                            "computerEnvironment": {
+                                "type": "string",
+                                "enum": ["auto", "private_desktop", "this_computer", "browser", "off"]
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "required": ["agentId", "patch"],
+                "additionalProperties": false
+            }),
+        });
     }
     if agent.capabilities.automation {
         tools.push(ToolDefinition {
@@ -331,6 +416,14 @@ pub fn guidance(agent: &Agent) -> Vec<(&'static str, &'static str)> {
              asked for a thinking level, send `{ \"mode\": \"effort\", \"effort\": ... }` or \
              `{ \"mode\": \"budget\", \"budget\": ... }`. If you switch provider/model, choose a \
              mode the target model supports.",
+        ));
+        items.push((
+            "update_agent",
+            "Use `agent_directory` to get the target id before editing a persona. Send only the \
+             `patch` keys the user asked to change: omitted fields are preserved, and `capabilities` \
+             plus mascot `avatar` traits merge into the target's current values. Pass `null` to clear \
+             an optional model route, workspace or Docker image. The edit changes the target's future \
+             turns, not the current conversation.",
         ));
     }
     if agent.capabilities.automation {
@@ -1015,6 +1108,269 @@ fn create_agent_tool(
     }
 }
 
+fn merge_capabilities(
+    current: &crate::agents::AgentCapabilities,
+    value: &Value,
+) -> Result<crate::agents::AgentCapabilities, String> {
+    let Some(overrides) = value.as_object() else {
+        return Err(format!(
+            "AGENT_PATCH_INVALID: {}",
+            i18n::t("tools.agents.capabilitiesNotObject")
+        ));
+    };
+    let mut merged = match serde_json::to_value(current) {
+        Ok(Value::Object(map)) => map,
+        _ => {
+            return Err(format!(
+                "AGENT_PATCH_INVALID: {}",
+                i18n::t("tools.agents.capabilitiesDefaultFailed")
+            ))
+        }
+    };
+    for (key, override_value) in overrides {
+        if !merged.contains_key(key) {
+            return Err(format!(
+                "AGENT_PATCH_INVALID: {}",
+                i18n::t_args(
+                    "tools.agents.capabilitiesUnknownKey",
+                    &[
+                        ("key", key.as_str()),
+                        (
+                            "keys",
+                            &merged.keys().cloned().collect::<Vec<_>>().join(", "),
+                        ),
+                    ],
+                )
+            ));
+        }
+        merged.insert(key.clone(), override_value.clone());
+    }
+    serde_json::from_value(Value::Object(merged)).map_err(|_| {
+        format!(
+            "AGENT_PATCH_INVALID: {}",
+            i18n::t("tools.agents.capabilitiesInvalidValues")
+        )
+    })
+}
+
+fn merge_avatar(
+    current: &crate::agents::AgentAvatar,
+    value: &Value,
+) -> Result<crate::agents::AgentAvatar, String> {
+    use crate::agents::AgentAvatarSource;
+    let base = if matches!(current.source, AgentAvatarSource::Mascot { .. }) {
+        current.clone()
+    } else {
+        crate::agents::AgentAvatar::random_mascot()
+    };
+    let Some(overrides) = value.as_object() else {
+        return Err(format!(
+            "AGENT_PATCH_INVALID: {}",
+            i18n::t("tools.agents.avatarNotObject")
+        ));
+    };
+    let mut merged = match serde_json::to_value(&base) {
+        Ok(Value::Object(map)) => map,
+        _ => {
+            return Err(format!(
+                "AGENT_PATCH_INVALID: {}",
+                i18n::t("tools.agents.avatarDefaultFailed")
+            ))
+        }
+    };
+    for (key, override_value) in overrides {
+        if !matches!(key.as_str(), "body" | "expression" | "color" | "face") {
+            return Err(format!(
+                "AGENT_PATCH_INVALID: {}",
+                i18n::t_args("tools.agents.avatarUnknownKey", &[("key", key.as_str())])
+            ));
+        }
+        merged.insert(key.clone(), override_value.clone());
+    }
+    serde_json::from_value(Value::Object(merged)).map_err(|_| {
+        format!(
+            "AGENT_PATCH_INVALID: {}",
+            i18n::t("tools.agents.avatarInvalidValues")
+        )
+    })
+}
+
+fn patch_value<T: serde::de::DeserializeOwned>(
+    patch: &Value,
+    key: &str,
+) -> Result<Option<T>, String> {
+    match patch.get(key) {
+        None => Ok(None),
+        Some(value) => serde_json::from_value(value.clone())
+            .map(Some)
+            .map_err(|_| {
+                format!(
+                    "AGENT_PATCH_INVALID: {}",
+                    i18n::t_args("tools.agents.patchInvalid", &[("key", key)])
+                )
+            }),
+    }
+}
+
+fn agent_input_from(agent: &Agent) -> crate::agents::AgentInput {
+    crate::agents::AgentInput {
+        name: agent.name.clone(),
+        role: agent.role.clone(),
+        description: agent.description.clone(),
+        avatar: agent.avatar.clone(),
+        department: agent.department.clone(),
+        provider_id: agent.provider_id.clone(),
+        model_id: agent.model_id.clone(),
+        fallback_provider_id: agent.fallback_provider_id.clone(),
+        fallback_model_id: agent.fallback_model_id.clone(),
+        reasoning: agent.reasoning.clone(),
+        instructions: agent.instructions.clone(),
+        starters: agent.starters.clone(),
+        capabilities: agent.capabilities.clone(),
+        memory_enabled: agent.memory_enabled,
+        workspace_id: agent.workspace_id.clone(),
+        permission_mode: agent.permission_mode,
+        docker_image: agent.docker_image.clone(),
+        computer_environment: agent.computer_environment.clone(),
+        template: None,
+    }
+}
+
+fn update_agent_tool(
+    db: &Db,
+    args: &Value,
+    hooks: Option<&dyn AgentHooks>,
+) -> ToolOutcome {
+    let Some(hooks) = hooks else {
+        return ToolOutcome::error(format!(
+            "AGENT_UPDATE_UNAVAILABLE: {}",
+            i18n::t("tools.agents.updateUnavailable")
+        ));
+    };
+    let Some(agent_id) = json_str(args, "agentId").filter(|value| !value.trim().is_empty()) else {
+        return ToolOutcome::error(i18n::t("tools.agents.agentIdRequired"));
+    };
+    let Some(patch) = args.get("patch").and_then(Value::as_object).cloned() else {
+        return ToolOutcome::error(i18n::t("tools.agents.patchRequired"));
+    };
+    if patch.is_empty() {
+        return ToolOutcome::error(i18n::t("tools.agents.patchRequired"));
+    }
+    const PATCH_KEYS: &[&str] = &[
+        "name",
+        "role",
+        "description",
+        "avatar",
+        "department",
+        "providerId",
+        "modelId",
+        "fallbackProviderId",
+        "fallbackModelId",
+        "reasoning",
+        "instructions",
+        "starters",
+        "capabilities",
+        "memoryEnabled",
+        "workspaceId",
+        "permissionMode",
+        "dockerImage",
+        "computerEnvironment",
+    ];
+    for key in patch.keys() {
+        if !PATCH_KEYS.contains(&key.as_str()) {
+            return ToolOutcome::error(format!(
+                "AGENT_PATCH_INVALID: {}",
+                i18n::t_args("tools.agents.patchUnknownKey", &[("key", key.as_str())])
+            ));
+        }
+    }
+    let target = match db.get_agent(&agent_id) {
+        Ok(Some(agent)) => agent,
+        Ok(None) => {
+            return ToolOutcome::error(format!(
+                "AGENT_NOT_FOUND: {}",
+                i18n::t("tools.agents.agentNotFound")
+            ))
+        }
+        Err(error) => return ToolOutcome::error(format!("{error:#}")),
+    };
+    if target.is_archived() {
+        return ToolOutcome::error(format!(
+            "AGENT_ARCHIVED: {}",
+            i18n::t("tools.agents.targetArchived")
+        ));
+    }
+    let changes = Value::Object(patch);
+    let mut input = agent_input_from(&target);
+    macro_rules! apply_patch {
+        ($key:literal, $ty:ty, $field:ident) => {
+            match patch_value::<$ty>(&changes, $key) {
+                Ok(Some(value)) => input.$field = value,
+                Ok(None) => {}
+                Err(error) => return ToolOutcome::error(error),
+            }
+        };
+    }
+    apply_patch!("name", String, name);
+    apply_patch!("role", String, role);
+    apply_patch!("description", String, description);
+    apply_patch!("department", String, department);
+    apply_patch!("providerId", String, provider_id);
+    apply_patch!("modelId", String, model_id);
+    apply_patch!("fallbackProviderId", Option<String>, fallback_provider_id);
+    apply_patch!("fallbackModelId", Option<String>, fallback_model_id);
+    apply_patch!("instructions", String, instructions);
+    apply_patch!("starters", Vec<String>, starters);
+    apply_patch!("memoryEnabled", bool, memory_enabled);
+    apply_patch!("workspaceId", Option<String>, workspace_id);
+    apply_patch!(
+        "permissionMode",
+        crate::domain::PermissionMode,
+        permission_mode
+    );
+    apply_patch!("dockerImage", Option<String>, docker_image);
+    apply_patch!("computerEnvironment", String, computer_environment);
+    if let Some(value) = changes.get("avatar").filter(|value| !value.is_null()) {
+        match merge_avatar(&input.avatar, value) {
+            Ok(avatar) => input.avatar = avatar,
+            Err(error) => return ToolOutcome::error(error),
+        }
+    }
+    if let Some(value) = changes.get("capabilities").filter(|value| !value.is_null()) {
+        match merge_capabilities(&input.capabilities, value) {
+            Ok(capabilities) => input.capabilities = capabilities,
+            Err(error) => return ToolOutcome::error(error),
+        }
+    }
+    if changes.get("reasoning").is_some() {
+        let model = crate::catalog::CatalogFile::load()
+            .ok()
+            .and_then(|catalog| catalog.model(&input.provider_id, &input.model_id).cloned());
+        match agent_reasoning_from_args(&changes, model.as_ref()) {
+            Ok(reasoning) => input.reasoning = reasoning,
+            Err(error) => return ToolOutcome::error(error),
+        }
+    }
+    match hooks.update_agent(&agent_id, &input) {
+        Ok(updated) => {
+            hooks.agent_updated(&updated);
+            ToolOutcome {
+                content: serde_json::to_string_pretty(&json!({
+                    "updated": true,
+                    "agent": agent_json(&updated, &[]),
+                }))
+                .unwrap_or_else(|_| "{\"updated\":true}".to_string()),
+                summary: Some(i18n::t_args(
+                    "tools.agents.updatedSummary",
+                    &[("name", updated.name.as_str())],
+                )),
+                ..Default::default()
+            }
+        }
+        Err(error) => ToolOutcome::error(error),
+    }
+}
+
 pub fn run(
     db: &Db,
     agent_id: &str,
@@ -1055,6 +1411,15 @@ pub fn run_with_hooks(
                 ));
             }
             create_agent_tool(db, &agent, args, hooks)
+        }
+        "update_agent" => {
+            if !agent.capabilities.create_agents {
+                return ToolOutcome::error(format!(
+                    "AGENT_CAPABILITY_DENIED: {}",
+                    i18n::t("tools.agents.capabilityDeniedCreateAgents")
+                ));
+            }
+            update_agent_tool(db, args, hooks)
         }
         "agent_message" => {
             if !agent.capabilities.delegation {
@@ -1260,6 +1625,165 @@ mod tests {
         assert!(names.contains(&"routine_delete".to_string()));
     }
 
+    #[test]
+    fn definitions_gate_update_agent_by_create_agents() {
+        let db = Db::open_in_memory().expect("db");
+        let creator = agent(&db, "Editor", true);
+        let names: Vec<String> = definitions(&creator)
+            .into_iter()
+            .map(|tool| tool.name)
+            .collect();
+        assert!(names.contains(&"update_agent".to_string()));
+
+        let mut input = agent_input_from(&creator);
+        input.capabilities.create_agents = false;
+        db.update_agent(&creator.id, &input).expect("restrict");
+        let restricted = db.get_agent(&creator.id).expect("get").expect("agent");
+        let names: Vec<String> = definitions(&restricted)
+            .into_iter()
+            .map(|tool| tool.name)
+            .collect();
+        assert!(!names.contains(&"update_agent".to_string()));
+    }
+
+    #[test]
+    fn update_agent_patches_profile_and_merges_nested_fields() {
+        let db = std::sync::Arc::new(Db::open_in_memory().expect("db"));
+        let caller = agent(&db, "Editor", true);
+        let target = agent(&db, "Alvo", true);
+        let hooks = CreatingHooks { db: db.clone() };
+        let outcome = run_with_hooks(
+            &db,
+            &caller.id,
+            "update_agent",
+            &json!({
+                "agentId": target.id.clone(),
+                "patch": {
+                    "name": "Novo nome",
+                    "description": "Nova descrição",
+                    "instructions": "Novo prompt",
+                    "avatar": { "color": "teal" },
+                    "capabilities": { "tools": ["read_file", "agent_directory"] }
+                }
+            }),
+            &Settings::default(),
+            Some(&hooks),
+        );
+        assert!(!outcome.is_error, "{}", outcome.content);
+        assert!(outcome.content.contains("\"updated\": true"));
+        let updated = db.get_agent(&target.id).expect("get").expect("agent");
+        assert_eq!(updated.name, "Novo nome");
+        assert_eq!(updated.description, "Nova descrição");
+        assert_eq!(updated.instructions, "Novo prompt");
+        assert!(updated.capabilities.web_search);
+        assert_eq!(
+            updated.capabilities.tools,
+            Some(vec!["read_file".to_string(), "agent_directory".to_string()])
+        );
+        let avatar = serde_json::to_value(&updated.avatar).expect("avatar json");
+        assert_eq!(avatar["color"], json!("teal"));
+    }
+
+    #[test]
+    fn update_agent_preserves_fields_omitted_from_the_patch() {
+        let db = std::sync::Arc::new(Db::open_in_memory().expect("db"));
+        let caller = agent(&db, "Editor", true);
+        let target = agent(&db, "Alvo", true);
+        let before = agent_input_from(&target);
+        let hooks = CreatingHooks { db: db.clone() };
+        let outcome = run_with_hooks(
+            &db,
+            &caller.id,
+            "update_agent",
+            &json!({ "agentId": target.id.clone(), "patch": { "name": "Só nome" } }),
+            &Settings::default(),
+            Some(&hooks),
+        );
+        assert!(!outcome.is_error, "{}", outcome.content);
+        let updated = db.get_agent(&target.id).expect("get").expect("agent");
+        assert_eq!(updated.name, "Só nome");
+        assert_eq!(updated.role, before.role);
+        assert_eq!(updated.avatar, before.avatar);
+        assert_eq!(updated.capabilities, before.capabilities);
+        assert_eq!(updated.provider_id, before.provider_id);
+        assert_eq!(updated.model_id, before.model_id);
+        assert_eq!(updated.instructions, before.instructions);
+    }
+
+    #[test]
+    fn update_agent_rejects_invalid_targets_patches_and_missing_hooks() {
+        let db = std::sync::Arc::new(Db::open_in_memory().expect("db"));
+        let caller = agent(&db, "Editor", true);
+        let target = agent(&db, "Alvo", true);
+        let hooks = CreatingHooks { db: db.clone() };
+        let call = |args: serde_json::Value, hooks: Option<&dyn AgentHooks>| {
+            run_with_hooks(
+                &db,
+                &caller.id,
+                "update_agent",
+                &args,
+                &Settings::default(),
+                hooks,
+            )
+        };
+        assert!(call(
+            json!({ "agentId": "missing", "patch": { "name": "x" } }),
+            Some(&hooks)
+        )
+        .is_error);
+        assert!(call(json!({ "agentId": target.id.clone(), "patch": {} }), Some(&hooks)).is_error);
+        assert!(call(
+            json!({ "agentId": target.id.clone(), "patch": { "bogus": 1 } }),
+            Some(&hooks)
+        )
+        .is_error);
+        assert!(call(
+            json!({ "agentId": target.id.clone(), "patch": { "name": 42 } }),
+            Some(&hooks)
+        )
+        .is_error);
+
+        db.archive_agent(&target.id).expect("archive");
+        let archived = call(
+            json!({ "agentId": target.id.clone(), "patch": { "name": "x" } }),
+            Some(&hooks),
+        );
+        assert!(archived.content.contains("AGENT_ARCHIVED"), "{}", archived.content);
+        let no_hooks = call(
+            json!({ "agentId": target.id.clone(), "patch": { "name": "x" } }),
+            None,
+        );
+        assert!(
+            no_hooks.content.contains("AGENT_UPDATE_UNAVAILABLE"),
+            "{}",
+            no_hooks.content
+        );
+    }
+
+    #[test]
+    fn update_agent_requires_the_create_agents_capability() {
+        let db = std::sync::Arc::new(Db::open_in_memory().expect("db"));
+        let caller = agent(&db, "Editor", true);
+        let mut input = agent_input_from(&caller);
+        input.capabilities.create_agents = false;
+        db.update_agent(&caller.id, &input).expect("restrict");
+        let restricted = db.get_agent(&caller.id).expect("get").expect("agent");
+        let hooks = CreatingHooks { db: db.clone() };
+        let outcome = run_with_hooks(
+            &db,
+            &restricted.id,
+            "update_agent",
+            &json!({ "agentId": caller.id.clone(), "patch": { "name": "x" } }),
+            &Settings::default(),
+            Some(&hooks),
+        );
+        assert!(
+            outcome.content.contains("AGENT_CAPABILITY_DENIED"),
+            "{}",
+            outcome.content
+        );
+    }
+
     struct CreatingHooks {
         db: std::sync::Arc<Db>,
     }
@@ -1273,6 +1797,16 @@ mod tests {
             input: &crate::agents::AgentInput,
         ) -> Result<crate::agents::Agent, String> {
             self.db.create_agent(input).map_err(|error| error.to_string())
+        }
+
+        fn update_agent(
+            &self,
+            agent_id: &str,
+            input: &crate::agents::AgentInput,
+        ) -> Result<crate::agents::Agent, String> {
+            self.db
+                .update_agent(agent_id, input)
+                .map_err(|error| error.to_string())
         }
     }
 

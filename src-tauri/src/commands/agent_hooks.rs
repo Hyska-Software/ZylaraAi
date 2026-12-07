@@ -68,4 +68,24 @@ impl AgentHooks for AppAgentHooks {
             serde_json::json!({ "agentId": agent.id, "name": agent.name }),
         );
     }
+
+    fn update_agent(
+        &self,
+        agent_id: &str,
+        input: &crate::agents::AgentInput,
+    ) -> Result<crate::agents::Agent, String> {
+        let state = self.app.state::<AppState>();
+        crate::commands::agents::update_agent_validated(
+            &state,
+            agent_id.to_string(),
+            input.clone(),
+        )
+    }
+
+    fn agent_updated(&self, agent: &crate::agents::Agent) {
+        let _ = self.app.emit(
+            "zylara:agent-updated",
+            serde_json::json!({ "agentId": agent.id, "name": agent.name }),
+        );
+    }
 }

@@ -30,7 +30,7 @@ const BASIC_ACTIONS = [
   'Automações',
   'Memória compartilhada',
   'Escrever skills',
-  'Criar agentes',
+  'Gerenciar agentes',
   'Computer use',
   'Captura de tela',
   'Browser controlado',

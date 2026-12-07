@@ -471,6 +471,8 @@
       "composioConnectFailed": "Failed to connect",
       "composioWaitDone": "Finished waiting for a connection",
       "composioWaitFailed": "Timed out waiting for a connection",
+      "agentUpdated": "Edited an agent",
+      "agentUpdateFailed": "Could not edit the agent",
       "defaultFailed": "Failed at {{name}}",
       "defaultDone": "Ran {{name}}"
     }

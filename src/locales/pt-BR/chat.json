@@ -471,6 +471,8 @@
       "composioConnectFailed": "Falha ao conectar com",
       "composioWaitDone": "Terminou de aguardar uma conexão",
       "composioWaitFailed": "Tempo esgotado aguardando uma conexão",
+      "agentUpdated": "Editou um agente",
+      "agentUpdateFailed": "Não conseguiu editar o agente",
       "defaultFailed": "Falha em {{name}}",
       "defaultDone": "Executou {{name}}"
     }

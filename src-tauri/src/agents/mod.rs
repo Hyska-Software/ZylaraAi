@@ -2356,6 +2356,30 @@ mod tests {
     }
 
     #[test]
+    fn update_agent_tool_is_gated_by_team_capability_and_allowlist() {
+        let mut value = agent("");
+        assert!(crate::harness::code_agent_allowed_tools(&value, &[])
+            .iter()
+            .any(|name| name == "update_agent"));
+
+        value.capabilities.create_agents = false;
+        assert!(!crate::harness::code_agent_allowed_tools(&value, &[])
+            .iter()
+            .any(|name| name == "update_agent"));
+
+        value.capabilities.create_agents = true;
+        value.capabilities.tools = Some(vec!["read_file".to_string()]);
+        assert!(!crate::harness::code_agent_allowed_tools(&value, &[])
+            .iter()
+            .any(|name| name == "update_agent"));
+
+        value.capabilities.tools = Some(vec!["update_agent".to_string()]);
+        assert!(crate::harness::code_agent_allowed_tools(&value, &[])
+            .iter()
+            .any(|name| name == "update_agent"));
+    }
+
+    #[test]
     fn channel_input_requires_leader_membership() {
         let member = "agent-a".to_string();
         let normalized = AgentChannelInput {

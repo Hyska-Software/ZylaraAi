@@ -5873,6 +5873,9 @@ pub(crate) fn code_agent_allowed_tools(
     if agent.capabilities.create_agents && agent.capabilities.allows_tool("create_agent") {
         allowed.push("create_agent".to_string());
     }
+    if agent.capabilities.create_agents && agent.capabilities.allows_tool("update_agent") {
+        allowed.push("update_agent".to_string());
+    }
     if agent.capabilities.automation {
         for name in [
             "routine_list",
@@ -6111,13 +6114,18 @@ async fn dispatch_agent_tool(
     runtime: &ToolRuntime,
     call: &ToolCallRecord,
 ) -> ToolOutcome {
-    if matches!(call.name.as_str(), "create_file" | "run_code" | "list_artifacts" | "read_artifact") {
+    if matches!(call.name.as_str(), "create_file" | "run_code" | "list_artifacts" | "read_artifact" | "update_agent") {
         if !ctx.is_tool_enabled(&call.name) {
             return ToolOutcome::error(format!("TOOL_NOT_ENABLED: a ferramenta `{}` não está habilitada neste turno", call.name));
         }
+        let update_agent_title = crate::i18n::t("tools.agents.updateApprovalTitle");
         let policy = match call.name.as_str() {
             "create_file" => Some((crate::domain::RiskClass::Write, "Criar arquivo")),
             "run_code" => Some((crate::domain::RiskClass::Shell, "Executar código")),
+            "update_agent" => Some((
+                crate::domain::RiskClass::Write,
+                update_agent_title.as_str(),
+            )),
             _ => None,
         };
         if let Some((risk, title)) = policy {

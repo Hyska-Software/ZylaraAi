@@ -150,6 +150,18 @@ describe('buildAgentTrace', () => {
     ).toBe('A validação da interface falhou');
   });
 
+  it('describes the agent edit tool with the target id', () => {
+    const updated = tool({
+      name: 'update_agent',
+      arguments: JSON.stringify({ agentId: 'agent-42', patch: { name: 'Ana' } }),
+    });
+    expect(describeCodeTool(updated).verb).toBe('Editou um agente');
+    expect(describeCodeTool(updated).detail).toBe('agent-42');
+    expect(
+      describeCodeTool(tool({ name: 'update_agent', status: 'error' })).verb,
+    ).toBe('Não conseguiu editar o agente');
+  });
+
   it('describes all composio tools with readable running, done and error labels', () => {
     const search = tool({
       name: 'composio__search',

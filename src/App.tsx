@@ -467,6 +467,18 @@ export default function App() {
       .catch(() => {
         /* event bridge unavailable outside Tauri */
       });
+    void listen<{ agentId: string; name: string }>('zylara:agent-updated', (event) => {
+      if (disposed) return;
+      window.dispatchEvent(new CustomEvent('zylara:agent-updated', { detail: event.payload }));
+      void useAgentStore.getState().refresh();
+    })
+      .then((fn) => {
+        if (disposed) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {
+        /* event bridge unavailable outside Tauri */
+      });
     void listen<{ channelId: string }>('zylara:agent-channel-updated', (event) => {
       if (disposed) return;
       window.dispatchEvent(

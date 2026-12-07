@@ -221,11 +221,20 @@ pub fn update_agent(
     agent_id: String,
     input: AgentInput,
 ) -> Result<Agent, String> {
+    update_agent_validated(&state, agent_id, input)
+}
+
+/// Shared by the Tauri command and the `update_agent` tool.
+pub(crate) fn update_agent_validated(
+    state: &AppState,
+    agent_id: String,
+    input: AgentInput,
+) -> Result<Agent, String> {
     let input = crate::agents::normalize_input(input).map_err(to_error)?;
-    validate_model(&state, &input)?;
-    validate_fallback(&state, &input)?;
-    validate_workspace(&state, &input)?;
-    validate_template(&state, &input)?;
+    validate_model(state, &input)?;
+    validate_fallback(state, &input)?;
+    validate_workspace(state, &input)?;
+    validate_template(state, &input)?;
     state.db.update_agent(&agent_id, &input).map_err(to_error)
 }
 

@@ -1,3 +1,7 @@
+# Normalize every text file to LF. On Windows, a CRLF working tree with
+# core.autocrlf=false otherwise turns a small edit into a whole-file diff.
+* text=auto eol=lf
+
 # Shell scripts run inside Linux containers for the local Docker build. A CRLF
 # checkout breaks them (`set: pipefail\r: invalid option name`), so keep LF in
 # the working tree too, not only in the repository blob.
