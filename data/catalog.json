@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-08T17:28:26.458Z",
+ "generatedAt": "2026-12-08T21:51:00.620Z",
  "sources": {
   "docs": [
    "https://opencode.ai/v2/docs/console/go/",
@@ -14116,7 +14116,7 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "OPENROUTER_API_KEY",
-   "defaultModelId": "qwen/qwen4-35b-a3b",
+   "defaultModelId": "google/gemini-nano-banana-3",
    "models": [
     {
      "id": "amazon/ergo-1.0:tee",
@@ -14126,7 +14126,18 @@
       "openai-chat"
      ],
      "reasoning": true,
-     "reasoningOptions": [],
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
      "attachment": false,
      "modalities": {
       "input": [
@@ -14141,13 +14152,15 @@
      "cost": {
       "input": 0.765,
       "output": 2.385,
-      "cache_read": 0.027005
+      "cache_read": 0.025628
      },
      "releaseDate": "2026-12-01",
-     "knowledge": null,
+     "knowledge": "2026-05",
      "openWeights": true,
      "description": "Reasoning model for deliberate analysis, multi-step problem solving, and tool use",
-     "tags": [],
+     "tags": [
+      "reasoning"
+     ],
      "status": "stable"
     },
     {
@@ -14262,9 +14275,9 @@
      "contextWindow": 1048576,
      "maxOutput": 65536,
      "cost": {
-      "input": 0.02475,
-      "output": 0.099,
-      "cache_read": 0.01176
+      "input": 0.06,
+      "output": 0.24,
+      "cache_read": 0.012
      },
      "releaseDate": "2026-11-20",
      "knowledge": null,
@@ -14311,9 +14324,9 @@
      "contextWindow": 262144,
      "maxOutput": 65536,
      "cost": {
-      "input": 0.025,
-      "output": 0.1,
-      "cache_read": 0.0025
+      "input": 0.0241,
+      "output": 0.0965,
+      "cache_read": 0.00241
      },
      "releaseDate": "2026-11-20",
      "knowledge": null,
@@ -14367,8 +14380,8 @@
      "status": "stable"
     },
     {
-     "id": "inclusionai/lingsante-3.1-air-vl",
-     "name": "LingSante 3.1 Air VL",
+     "id": "google/gemini-nano-banana-3",
+     "name": "Nano Banana 3",
      "family": "default",
      "protocols": [
       "openai-chat"
@@ -14376,31 +14389,37 @@
      "reasoning": true,
      "reasoningOptions": [
       {
-       "type": "toggle"
+       "type": "effort",
+       "values": [
+        "none",
+        "minimal",
+        "high"
+       ]
       }
      ],
      "attachment": true,
      "modalities": {
       "input": [
-       "text",
-       "image"
+       "image",
+       "text"
       ],
       "output": [
-       "text"
+       "text",
+       "image"
       ]
      },
      "contextWindow": 131072,
-     "maxOutput": 32768,
+     "maxOutput": 65536,
      "cost": {
-      "input": 0.12,
-      "output": 0.36,
-      "cache_read": 0.024
+      "input": 1.5,
+      "output": 7.5
      },
-     "releaseDate": "2026-11-19",
+     "releaseDate": "2026-12-08",
      "knowledge": null,
-     "openWeights": true,
-     "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
+     "openWeights": false,
+     "description": "Image model for prompt-driven generation, editing, and visual design workflows",
      "tags": [
+      "fast",
       "reasoning",
       "vision"
      ],
@@ -14498,51 +14517,6 @@
      "description": "Flagship model for demanding analysis, coding, and production agent workflows",
      "tags": [
       "reasoning"
-     ],
-     "status": "beta"
-    },
-    {
-     "id": "stealth/tinsel-alpha",
-     "name": "Tinsel Alpha",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "video",
-       "pdf",
-       "audio"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 943718,
-     "cost": {
-      "input": 0,
-      "output": 0
-     },
-     "releaseDate": "2026-12-04",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
-     "tags": [
-      "reasoning",
-      "vision"
      ],
      "status": "beta"
     },
@@ -14882,6 +14856,57 @@
      "status": "stable"
     },
     {
+     "id": "meta/muse-ember-1.1:free",
+     "name": "Muse Ember 1.1 (free)",
+     "family": "muse",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video",
+       "pdf",
+       "audio"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 524288,
+     "cost": {
+      "input": 0,
+      "output": 0
+     },
+     "releaseDate": "2026-12-08",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Open Llama multimodal model for image understanding and text reasoning",
+     "tags": [
+      "free",
+      "reasoning",
+      "vision"
+     ],
+     "status": "free"
+    },
+    {
      "id": "qwen/qwen4-35b-a3b:tee",
      "name": "Qwen4 35B A3B (TEE)",
      "family": "qwen",
@@ -15042,7 +15067,7 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "AI_GATEWAY_API_KEY",
-   "defaultModelId": "alibaba/qwen4-35b-a3b",
+   "defaultModelId": "meta/muse-ember-1.1",
    "models": [
     {
      "id": "reflection/beam-contributor",
@@ -15270,49 +15295,6 @@
       "vision"
      ],
      "status": "stable"
-    },
-    {
-     "id": "stealth/tinsel-alpha",
-     "name": "Tinsel Alpha",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "pdf"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 1048576,
-     "cost": {
-      "input": 0,
-      "output": 0
-     },
-     "releaseDate": "2026-12-04",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
-     "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "beta"
     },
     {
      "id": "scaledown/toolcall",
@@ -15891,6 +15873,54 @@
      "description": "MiniMax flagship natively multimodal model for long-horizon coding and agentic tasks",
      "tags": [
       "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "meta/muse-ember-1.1",
+     "name": "Muse Ember 1.1",
+     "family": "muse",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 524288,
+     "cost": {
+      "input": 0,
+      "output": 0
+     },
+     "releaseDate": "2026-12-08",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Muse Ember 1.1 is Meta's efficient reasoning model for high-volume agent work: tool calls, coding subtasks, routing, extraction, and document and image understanding. It improves agentic task completion over Muse Ember 1.0.",
+     "tags": [
       "reasoning",
       "vision"
      ],
