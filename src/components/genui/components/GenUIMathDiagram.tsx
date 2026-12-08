@@ -66,7 +66,7 @@ export function GenUIDiagram({ props }: GenUINodeProps) {
       {title ? (
         <figcaption className="px-1 text-[11.5px] font-semibold text-foreground">{title}</figcaption>
       ) : null}
-      <MermaidBlock code={source} className="my-0 border-0 bg-transparent px-0" />
+      <MermaidBlock code={source} title={label} className="my-0 border-0 bg-transparent px-0 py-0" />
       {propString(props, 'caption') ? (
         <figcaption className="px-1 text-[11px] leading-relaxed text-foreground-subtle">{propString(props, 'caption')}</figcaption>
       ) : null}

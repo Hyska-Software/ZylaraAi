@@ -133,7 +133,20 @@
   "mermaid": {
     "title": "Diagrama Mermaid",
     "renderError": "No se pudo renderizar el diagrama: {{error}}",
-    "rendering": "Renderizando diagrama…"
+    "rendering": "Renderizando diagrama…",
+    "expand": "Ampliar diagrama",
+    "zoomIn": "Aumentar zoom",
+    "zoomOut": "Reducir zoom",
+    "actualSize": "Tamaño real",
+    "fit": "Ajustar a la vista",
+    "viewportAria": "Lienzo del diagrama. Arrastra para mover, usa la rueda para ampliar.",
+    "toolbarAria": "Controles de visualización del diagrama",
+    "fullscreen": "Entrar en pantalla completa",
+    "exitFullscreen": "Salir de pantalla completa",
+    "keyboardHint": "Usa + y - para ampliar, 0 para ajustar y las flechas para mover.",
+    "exportSvg": "Exportar SVG",
+    "exportPng": "Exportar PNG",
+    "exportError": "No se pudo exportar el diagrama"
   },
   "media": {
     "play": "Reproducir vídeo",

@@ -238,7 +238,7 @@ descartadas com aviso — use exatamente estes nomes.
 | `lesson` | `title`, `objective` (obrigatórios), `prerequisites?`, `sections` (1–8 `{title, summary?, duration?}`), `outcomes?`, `href?`, visuais | Objetivo, seções numeradas e resultados de aprendizagem. |
 | `examplePair` | `before`, `after` (obrigatórios), `beforeTitle?`, `afterTitle?`, `note?`, `direction?` (`to\|vs`), visuais | Dois painéis para exemplo resolvido ou entrada/saída. |
 | `equation` | `latex` (obrigatório), `caption?`, `display?`, visuais | KaTeX sanitizado; falha cai para o código LaTeX legível. |
-| `diagram` | `source` (obrigatório), `kind?` (`flowchart\|sequence\|class\|state\|er\|gantt\|mindmap\|timeline\|journey\|quadrant\|sankey\|xy\|block\|packet\|architecture\|git\|pie`), `title?`, `caption?`, visuais | Mermaid com `securityLevel: strict` + SVG sanitizado; `kind` precisa casar com o cabeçalho do `source` (regra `ui.diagram-kind`); falha cai para código. |
+| `diagram` | `source` (obrigatório), `kind?` (`flowchart\|sequence\|class\|state\|er\|gantt\|mindmap\|timeline\|journey\|quadrant\|sankey\|xy\|block\|packet\|architecture\|git\|pie`), `title?`, `caption?`, visuais | Mermaid com `securityLevel: strict` + SVG sanitizado; `kind` precisa casar com o cabeçalho do `source` (regra `ui.diagram-kind`); falha cai para código. O viewer compartilhado tem zoom (roda e botões), pan por arraste, atalhos de teclado, modal expandido com fullscreen opcional e exportação do SVG sanitizado ou de PNG em 2x; `title` nomeia o canvas, o modal e o arquivo exportado. |
 
 ### 5.4 Interação
 

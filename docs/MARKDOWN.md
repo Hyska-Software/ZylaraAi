@@ -24,7 +24,7 @@ Pipeline hoje (`src/components/chat/Markdown.tsx`):
   `<a>` (abre no navegador via plugin opener), `<table>` (wrapper com scroll),
   `<img>` (`loading="lazy"`).
 - Estilos em `.zylara-prose` (`src/styles/globals.css`) + CSS do KaTeX.
-- `MermaidBlock` lazy com `securityLevel: 'strict'` + sanitização de SVG.
+- `MermaidBlock` lazy com `securityLevel: 'strict'` + sanitização de SVG; o viewer compartilhado oferece zoom (roda ancorada no cursor e botões), pan por arraste, atalhos de teclado e modal expandido com fullscreen opcional — os mesmos controles para o fence `mermaid` e para o bloco GenUI `diagram` em todos os layouts. Exporta o SVG sanitizado ou um PNG em 2x com o título do diagrama como nome de arquivo.
 - Testes: **nenhum** dedicado a Markdown/CodeBlock (418 testes existentes).
 
 ### Lacunas encontradas

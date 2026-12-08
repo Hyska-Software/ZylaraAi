@@ -4,10 +4,14 @@ import { cn } from '@/lib/utils';
 import { sanitizeSvg } from '@/lib/genui/sanitize';
 import { CodeBlock } from './CodeBlock';
 import { useIsDark } from './useIsDark';
+import { MermaidModal } from './mermaid/MermaidModal';
+import { MermaidViewer } from './mermaid/MermaidViewer';
 
 export interface MermaidBlockProps {
   code: string;
   className?: string;
+  /** Diagram name used for the canvas label and the expanded modal title. */
+  title?: string;
 }
 
 let renderCounter = 0;
@@ -16,13 +20,15 @@ let renderCounter = 0;
  * Lazy-loaded Mermaid diagrams. The SVG is generated locally with
  * `securityLevel: 'strict'` and then sanitized before injection.
  */
-export function MermaidBlock({ code, className }: MermaidBlockProps) {
+export function MermaidBlock({ code, className, title }: MermaidBlockProps) {
   const { t } = useTranslation('genui');
   const dark = useIsDark();
   const reactId = useId();
   const [svg, setSvg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+  const label = title || t('mermaid.title');
 
   useEffect(() => {
     let cancelled = false;
@@ -88,16 +94,21 @@ export function MermaidBlock({ code, className }: MermaidBlockProps) {
   }
 
   return (
-    <div
-      role="img"
-      aria-label={t('mermaid.title')}
-      className={cn(
-        'my-3 overflow-x-auto rounded-xl border border-border bg-surface px-4 py-3',
-        '[&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full [&_svg]:font-sans',
-        className,
-      )}
-      // Sanitized above: no scripts, event handlers or javascript: URLs.
-      dangerouslySetInnerHTML={{ __html: svg }}
-    />
+    <>
+      <MermaidViewer
+        svg={svg}
+        label={label}
+        className={className}
+        onExpand={() => setExpanded(true)}
+      />
+      {expanded ? (
+        <MermaidModal
+          open={expanded}
+          onOpenChange={setExpanded}
+          svg={svg}
+          title={label}
+        />
+      ) : null}
+    </>
   );
 }

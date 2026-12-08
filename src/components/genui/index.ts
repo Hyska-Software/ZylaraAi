@@ -30,3 +30,14 @@ export type { HtmlPreviewProps } from './HtmlPreview';
 
 export { MermaidBlock } from './MermaidBlock';
 export type { MermaidBlockProps } from './MermaidBlock';
+
+export { MermaidViewer } from './mermaid/MermaidViewer';
+export type { MermaidViewerProps } from './mermaid/MermaidViewer';
+
+export { MermaidModal } from './mermaid/MermaidModal';
+export type { MermaidModalProps } from './mermaid/MermaidModal';
+
+export { parseSvgSize, useMermaidViewport } from './mermaid/useMermaidViewport';
+export type { MermaidSize, MermaidViewportControls } from './mermaid/useMermaidViewport';
+
+export { diagramFileName, exportDiagramPng, exportDiagramSvg } from './mermaid/exportDiagram';

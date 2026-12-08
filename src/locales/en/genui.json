@@ -133,7 +133,20 @@
   "mermaid": {
     "title": "Mermaid diagram",
     "renderError": "Could not render the diagram: {{error}}",
-    "rendering": "Rendering diagram…"
+    "rendering": "Rendering diagram…",
+    "expand": "Expand diagram",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "actualSize": "Actual size",
+    "fit": "Fit to view",
+    "viewportAria": "Diagram canvas. Drag to pan, scroll to zoom.",
+    "toolbarAria": "Diagram view controls",
+    "fullscreen": "Enter full screen",
+    "exitFullscreen": "Exit full screen",
+    "keyboardHint": "Use + and - to zoom, 0 to fit and arrow keys to pan.",
+    "exportSvg": "Export SVG",
+    "exportPng": "Export PNG",
+    "exportError": "Could not export the diagram"
   },
   "media": {
     "play": "Play video",
