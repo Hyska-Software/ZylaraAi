@@ -614,7 +614,7 @@ export function PluginsView({
         onValueChange={(value) => setTab(value as typeof tab)}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <TabsList className="w-fit shrink-0">
+        <TabsList className="mb-4 w-fit shrink-0">
           <TabsTrigger value="installed">
             {t('tabs.installed')}
             <span className="ml-1.5 text-[10px] text-foreground-subtle">

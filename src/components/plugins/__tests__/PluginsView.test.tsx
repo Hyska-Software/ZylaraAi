@@ -62,4 +62,10 @@ describe('PluginsView — linha de chrome', () => {
     back.click();
     expect(onBack).toHaveBeenCalledOnce();
   });
+
+  it('keeps the tab strip separated from the plugin cards', () => {
+    render(<PluginsView />);
+
+    expect(screen.getByRole('tablist').className).toContain('mb-4');
+  });
 });
