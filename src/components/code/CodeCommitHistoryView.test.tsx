@@ -79,7 +79,7 @@ describe('CodeCommitHistoryView', () => {
     render(<CodeCommitHistoryView target={{ workspaceId: 'ws-1', revision: null }} onSelect={onSelect} />);
 
     expect(await screen.findByText('Corrige a listagem do workspace')).toBeTruthy();
-    expect(mocks.gitLogGraph).toHaveBeenCalledWith('ws-1', null, 100);
+    expect(mocks.gitLogGraph).toHaveBeenCalledWith('ws-1', '__all__', 100);
     expect(screen.getByText('abcdef1')).toBeTruthy();
     fireEvent.click(screen.getByText('Corrige a listagem do workspace'));
 
@@ -108,6 +108,47 @@ describe('CodeCommitHistoryView', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Grafo' }));
     expect(screen.getByRole('list', { name: 'Grafo de commits do workspace' })).toBeTruthy();
     expect(screen.getByText('Fix bug')).toBeTruthy();
+  });
+
+  it('carrega todas as branches por padrão e mostra no grafo commits de outras branches', async () => {
+    mocks.gitLogGraph.mockResolvedValue([
+      commit({ hash: FULL_HASH, subject: 'Main commit', refs: ['HEAD', 'main'] }),
+      commit({ hash: '1111111111111111', subject: 'Feature commit', refs: ['feature'] }),
+    ]);
+    render(<CodeCommitHistoryView target={{ workspaceId: 'ws-1', revision: null }} onSelect={() => undefined} />);
+
+    expect(await screen.findByText('Main commit')).toBeTruthy();
+    expect(mocks.gitLogGraph).toHaveBeenCalledWith('ws-1', '__all__', 100);
+    expect(within(screen.getByRole('button', { name: 'Revisão' })).getByText('Todas as branches')).toBeTruthy();
+    expect(screen.queryByText('__all__')).toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Grafo' }));
+    const graph = screen.getByRole('list', { name: 'Grafo de commits do workspace' });
+    expect(within(graph).getByText('Main commit')).toBeTruthy();
+    expect(within(graph).getByText('Feature commit')).toBeTruthy();
+    expect(within(graph).getByText('feature')).toBeTruthy();
+  });
+
+  it('respeita a escolha explícita de HEAD ou de uma branch ao filtrar o histórico', async () => {
+    mocks.gitBranches.mockResolvedValue({
+      current: 'main',
+      branches: ['main', 'feature'],
+      all: [
+        { name: 'main', local: true, current: true, ahead: 0, behind: 0 },
+        { name: 'feature', local: true, current: false, ahead: 0, behind: 0 },
+      ],
+    });
+    const user = userEvent.setup();
+    render(<CodeCommitHistoryView target={{ workspaceId: 'ws-1', revision: null }} onSelect={() => undefined} />);
+    expect(await screen.findByText('Corrige a listagem do workspace')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Revisão' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Branch atual (HEAD)' }));
+    await waitFor(() => expect(mocks.gitLogGraph).toHaveBeenLastCalledWith('ws-1', null, 100));
+
+    await user.click(screen.getByRole('button', { name: 'Revisão' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'feature' }));
+    await waitFor(() => expect(mocks.gitLogGraph).toHaveBeenLastCalledWith('ws-1', 'feature', 100));
   });
 
   it('filtra por autor e recarrega a lista', async () => {

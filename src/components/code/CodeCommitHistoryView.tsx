@@ -717,7 +717,7 @@ export function CodeCommitHistoryView({ target, onSelect, className }: CodeCommi
   const [branches, setBranches] = useState<WorkspaceGitBranches | null>(null);
   const [query, setQuery] = useState('');
   const [authors, setAuthors] = useState<string[]>([]);
-  const [revision, setRevision] = useState<string | null>(null);
+  const [revision, setRevision] = useState<string | null>(ALL_REFS);
   const [mergesOnly, setMergesOnly] = useState(false);
   const [view, setView] = useState<CommitHistoryViewMode>('list');
 
@@ -832,7 +832,11 @@ export function CodeCommitHistoryView({ target, onSelect, className }: CodeCommi
         </span>
         <span className="inline-flex items-center gap-1 text-[11px] text-foreground-subtle">
           <GitBranch aria-hidden className="size-3" />
-          {target.revision ? shortHash(target.revision) : translate('code:commits.all')}
+          {target.revision
+            ? shortHash(target.revision)
+            : revision === ALL_REFS
+              ? translate('code:commits.filterAllBranches')
+              : revision ?? translate('code:commits.filterAllRefs')}
         </span>
       </div>
       {target.revision ? (
