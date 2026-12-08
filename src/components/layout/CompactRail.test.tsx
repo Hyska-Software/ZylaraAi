@@ -5,7 +5,13 @@ import userEvent from '@testing-library/user-event';
 
 import { CompactRail } from '@/components/layout/CompactRail';
 import { setLanguage } from '@/lib/i18n';
-import { normalizeRailOrder, useChatStore, useUiStore } from '@/lib/store';
+import {
+  initialUpdateState,
+  normalizeRailOrder,
+  useChatStore,
+  useUiStore,
+  useUpdateStore,
+} from '@/lib/store';
 import type { Conversation } from '@/lib/types';
 
 function conversation(overrides: Partial<Conversation> = {}): Conversation {
@@ -42,6 +48,7 @@ beforeEach(async () => {
   await setLanguage('en', { persist: false });
   Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1400 });
   useChatStore.setState({ activeId: null, conversations: [] });
+  useUpdateStore.setState(initialUpdateState());
   useUiStore.setState({
     settingsOpen: false,
     codeView: 'session',
@@ -394,5 +401,50 @@ describe('CompactRail — Agents sidebar actions', () => {
       secondOrder.indexOf('host:work-agent'),
     );
     expect(new Set(afterSecond).size).toBe(afterSecond.length);
+  });
+});
+
+describe('CompactRail — update indicator', () => {
+  function availableUpdate() {
+    return {
+      currentVersion: '0.1.0',
+      latestVersion: '0.2.0',
+      available: true,
+      releaseName: 'Zylara v0.2.0',
+      htmlUrl: 'https://github.com/Hyska-Software/ZylaraAi/releases/tag/v0.2.0',
+      checkedAt: 1,
+      stale: false,
+    };
+  }
+
+  it('pins a circular update button above Settings in Code and Agents', () => {
+    useUpdateStore.setState({ info: availableUpdate(), phase: 'available' });
+
+    for (const layout of ['code', 'agent'] as const) {
+      const view = render(<CompactRail layout={layout} />);
+      const footer = document.querySelector<HTMLElement>(`[data-rail-footer="${layout}"]`);
+      expect(footer).not.toBeNull();
+
+      const update = screen.getByRole('button', { name: 'Update v0.2.0 available' });
+      const settings = screen.getByRole('button', { name: 'Settings' });
+      expect((footer as HTMLElement).firstElementChild).toBe(update);
+      expect((footer as HTMLElement).contains(settings)).toBe(true);
+      expect(update.hasAttribute('data-rail-fixed')).toBe(true);
+      expect(update.className).toContain('rounded-full');
+      expect(update.getAttribute('title')).toBeNull();
+      expect(
+        document.querySelector(`[data-rail-container="${layout}"] [data-rail-fixed="action:update"]`),
+      ).toBeNull();
+
+      view.unmount();
+    }
+  });
+
+  it('leaves the footer unchanged when there is no update', () => {
+    render(<CompactRail layout="code" />);
+
+    const footer = document.querySelector<HTMLElement>('[data-rail-footer="code"]');
+    expect(footer?.children).toHaveLength(2);
+    expect(document.querySelector('[data-rail-fixed="action:update"]')).toBeNull();
   });
 });

@@ -32,6 +32,7 @@ import { useChatStore, useUiStore, type RailLayout } from '@/lib/store';
 import { cn, sortStableByOrder } from '@/lib/utils';
 
 import { LayoutModeSwitch } from './LayoutModeSwitch';
+import { UpdateChip } from './UpdateChip';
 
 /** Total width of the rail, including its 1px border (border-box). */
 export const RAIL_WIDTH = 44;
@@ -385,6 +386,7 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
         data-rail-footer={layout}
         className="mt-auto flex w-full flex-col items-center gap-1 pt-2"
       >
+        <UpdateChip variant="icon" />
         {footerItems.map((item) =>
           item.id === 'action:layout-switch' ? (
             <Tooltip

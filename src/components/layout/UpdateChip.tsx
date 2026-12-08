@@ -16,7 +16,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui';
+import { IconButton, Popover, PopoverContent, PopoverTrigger, Tooltip } from '@/components/ui';
 import { canSelfInstall, useUpdateStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { UpdatePopoverBody } from './UpdatePanel';
@@ -30,7 +30,20 @@ const TONES: Record<Tone, string> = {
   danger: 'bg-danger-soft text-danger',
 };
 
-export function UpdateChip() {
+/** The rail icon keeps its state color on hover instead of the ghost default. */
+const ICON_TONES: Record<Tone, string> = {
+  accent: 'bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent',
+  neutral: 'bg-surface-hover text-foreground-muted hover:text-foreground',
+  success: 'bg-success-soft text-success hover:bg-success-soft hover:text-success',
+  danger: 'bg-danger-soft text-danger hover:bg-danger-soft hover:text-danger',
+};
+
+export interface UpdateChipProps {
+  /** `pill` for the sidebar chrome row, `icon` for the compact rail footer. */
+  variant?: 'pill' | 'icon';
+}
+
+export function UpdateChip({ variant = 'pill' }: UpdateChipProps) {
   const { t } = useTranslation('common');
   const info = useUpdateStore((state) => state.info);
   const phase = useUpdateStore((state) => state.phase);
@@ -109,8 +122,29 @@ export function UpdateChip() {
       break;
   }
 
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
+  const trigger =
+    variant === 'icon' ? (
+      <Tooltip content={title} side="right" disableHoverableContent>
+        <PopoverTrigger asChild>
+          <IconButton
+            label={title}
+            size="md"
+            variant="ghost"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-busy={spin}
+            data-rail-fixed="action:update"
+            className={cn('rounded-full', ICON_TONES[tone])}
+          >
+            <Icon
+              aria-hidden
+              className={cn('size-4', spin && 'animate-spin motion-reduce:animate-none')}
+              strokeWidth={1.75}
+            />
+          </IconButton>
+        </PopoverTrigger>
+      </Tooltip>
+    ) : (
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -143,8 +177,14 @@ export function UpdateChip() {
           ) : null}
         </button>
       </PopoverTrigger>
+    );
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      {trigger}
       <PopoverContent
-        align="start"
+        align={variant === 'icon' ? 'end' : 'start'}
+        side={variant === 'icon' ? 'right' : undefined}
         sideOffset={8}
         collisionPadding={12}
         aria-label={t('shell.update.popoverAria')}

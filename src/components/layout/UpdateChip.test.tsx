@@ -219,3 +219,40 @@ describe('UpdateChip', () => {
     expect(useUpdateStore.getState().info).not.toBeNull();
   });
 });
+
+describe('UpdateChip — icon variant', () => {
+  it('renders nothing without an update', () => {
+    const { container } = render(<UpdateChip variant="icon" />);
+    expect(container.firstChild).toBeNull();
+  });
+
+  it('renders a circular icon and opens the shared popover', async () => {
+    seed({ info: releaseInfo(), phase: 'available' });
+    render(<UpdateChip variant="icon" />);
+
+    const trigger = screen.getByRole('button', {
+      name: 'Atualização v0.2.0 disponível',
+    });
+    expect(trigger.className).toContain('rounded-full');
+    expect(trigger.className).toContain('size-9');
+    expect(trigger.getAttribute('data-rail-fixed')).toBe('action:update');
+    expect(trigger.getAttribute('title')).toBeNull();
+    expect(trigger.textContent).toBe('');
+
+    await userEvent.click(trigger);
+    expect(await screen.findByText('Nova versão disponível')).toBeTruthy();
+    expect(mocks.getUpdateNotes).toHaveBeenCalledWith('0.2.0');
+  });
+
+  it('keeps the download percentage in the label without a progress bar', () => {
+    seed({
+      info: releaseInfo(),
+      phase: 'downloading',
+      progress: { received: 40, total: 100, percent: 40, bytesPerSec: 20 },
+    });
+    render(<UpdateChip variant="icon" />);
+
+    const trigger = screen.getByRole('button', { name: 'Baixando atualização — 40%' });
+    expect(trigger.querySelector('[style*="width"]')).toBeNull();
+  });
+});
