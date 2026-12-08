@@ -280,6 +280,8 @@ Components marked `reserved` still support variants/presets but cannot be replac
 | `dataBytes` | 104857600 |
 | `logBytes` | 5242880 |
 | `networkBytes` | 10485760 |
+| `compressionRatio` | 100 |
+| `singleFileBytes` | 20971520 |
 | `rpcBytes` | 1048576 |
 | `toolResultChars` | 120000 |
 | `toolTimeoutSecs` | 60 |
@@ -322,7 +324,8 @@ Components marked `reserved` still support variants/presets but cannot be replac
     "name",
     "version",
     "apiVersion",
-    "publisher"
+    "publisher",
+    "runtime"
   ],
   "properties": {
     "schemaVersion": {
@@ -415,11 +418,14 @@ Components marked `reserved` still support variants/presets but cannot be replac
       "maxItems": 64,
       "items": {
         "type": "string",
-        "pattern": "^(unsafe\\.renderer|ui\\.slot:[a-z0-9.]+|ui\\.override:[a-z0-9.-]+|ui\\.view|ui\\.nav|ui\\.panel|ui\\.sidebar|ui\\.command|ui\\.settings|ui\\.theme|ui\\.variant|ui\\.preset|ui\\.genui|ui\\.artifact|ui\\.shell|ui\\.css\\.global|commands|hotkeys|chat\\.read|chat\\.write|opener|agents\\.read|agents\\.write|agent\\.tools|agent\\.prompt|agent\\.skills|agent\\.modes|agent\\.templates|providers|storage|settings|secrets\\.use|secrets\\.read|clipboard\\.read|notify|notifications|dialog|events|fs\\.read:.+|fs\\.write:.+|net:.+)$"
+        "pattern": "^(unsafe\\.renderer|ui\\.slot:[a-z0-9.]+|ui\\.override:[a-z0-9.-]+|ui\\.view|ui\\.nav|ui\\.panel|ui\\.sidebar|ui\\.command|ui\\.settings|ui\\.theme|ui\\.variant|ui\\.preset|ui\\.genui|ui\\.artifact|ui\\.shell|ui\\.css\\.global|commands|hotkeys|chat\\.read|chat\\.write|opener|agent\\.tools|agent\\.prompt|agent\\.skills|agent\\.modes|agent\\.templates|providers|storage|settings|secrets\\.use|secrets\\.read|clipboard\\.read|notifications|events:[a-z]+|fs\\.read:.+|fs\\.write:.+|net:.+)$"
       }
     },
     "runtime": {
       "type": "object",
+      "required": [
+        "ui"
+      ],
       "properties": {
         "ui": {
           "enum": [
@@ -591,57 +597,241 @@ Components marked `reserved` still support variants/presets but cannot be replac
   "additionalProperties": false,
   "$defs": {
     "action": {
-      "type": "object",
-      "required": [
-        "kind"
-      ],
-      "properties": {
-        "kind": {
-          "enum": [
-            "openView",
-            "openPage",
-            "openPanel",
-            "openPanelTab",
-            "setLayout",
-            "openSettings",
-            "setVariant",
-            "setPreset",
-            "toggleMode",
-            "insertDraft",
-            "openExternal",
-            "execute"
-          ]
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "target"
+          ],
+          "properties": {
+            "kind": {
+              "const": "openView"
+            },
+            "target": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          "additionalProperties": false
         },
-        "target": {
-          "type": "string",
-          "maxLength": 128
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "target"
+          ],
+          "properties": {
+            "kind": {
+              "const": "openPage"
+            },
+            "target": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "layout": {
+              "enum": [
+                "chat",
+                "code",
+                "agent"
+              ]
+            }
+          },
+          "additionalProperties": false
         },
-        "layout": {
-          "enum": [
-            "chat",
-            "code",
-            "agent"
-          ]
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "target"
+          ],
+          "properties": {
+            "kind": {
+              "const": "openPanel"
+            },
+            "target": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          "additionalProperties": false
         },
-        "component": {
-          "type": "string",
-          "maxLength": 64
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "target"
+          ],
+          "properties": {
+            "kind": {
+              "const": "openPanelTab"
+            },
+            "target": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "layout": {
+              "enum": [
+                "chat",
+                "code",
+                "agent"
+              ]
+            }
+          },
+          "additionalProperties": false
         },
-        "text": {
-          "type": "string",
-          "maxLength": 16000
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "target"
+          ],
+          "properties": {
+            "kind": {
+              "const": "setLayout"
+            },
+            "target": {
+              "enum": [
+                "chat",
+                "code",
+                "agent"
+              ]
+            }
+          },
+          "additionalProperties": false
         },
-        "url": {
-          "type": "string",
-          "format": "uri",
-          "pattern": "^https://"
+        {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "openSettings"
+            },
+            "target": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          "additionalProperties": false
         },
-        "method": {
-          "type": "string"
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "component",
+            "target"
+          ],
+          "properties": {
+            "kind": {
+              "const": "setVariant"
+            },
+            "component": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "target": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "additionalProperties": false
         },
-        "params": {}
-      },
-      "additionalProperties": false
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "target"
+          ],
+          "properties": {
+            "kind": {
+              "const": "setPreset"
+            },
+            "target": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "layout": {
+              "enum": [
+                "chat",
+                "code",
+                "agent"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "target"
+          ],
+          "properties": {
+            "kind": {
+              "const": "toggleMode"
+            },
+            "target": {
+              "type": "string",
+              "maxLength": 160
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "text"
+          ],
+          "properties": {
+            "kind": {
+              "const": "insertDraft"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 16000
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "url"
+          ],
+          "properties": {
+            "kind": {
+              "const": "openExternal"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "method"
+          ],
+          "properties": {
+            "kind": {
+              "const": "execute"
+            },
+            "method": {
+              "type": "string"
+            },
+            "params": {}
+          },
+          "additionalProperties": false
+        }
+      ]
     },
     "slot": {
       "type": "object",
@@ -1551,8 +1741,12 @@ Components marked `reserved` still support variants/presets but cannot be replac
           "type": "object"
         },
         "permissionMode": {
-          "type": "string",
-          "maxLength": 32
+          "enum": [
+            "read_only",
+            "edit",
+            "autonomous",
+            "review"
+          ]
         }
       },
       "additionalProperties": false

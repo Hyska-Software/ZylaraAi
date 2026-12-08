@@ -1322,15 +1322,14 @@ export const useUiStore = create<UiState>()(
         set((state) => {
           const targetLayout = layout ?? state.layoutMode;
           const pluginDockTab = { ...state.pluginDockTab, [targetLayout]: key };
-          const pluginDockClosed = {
-            ...state.pluginDockClosed,
-            [targetLayout]: false,
-          };
+          // Opening a tab must not resurrect a dismissed takeover: only an
+          // explicit dismiss toggles `pluginDockClosed` (backwards), otherwise
+          // the takeover would re-hide the tab the user just asked for.
           if (targetLayout === 'chat') {
-            return { pluginDockTab, pluginDockClosed, artifactPanelOpen: true, sourcesPanelOpen: false };
+            return { pluginDockTab, artifactPanelOpen: true, sourcesPanelOpen: false };
           }
-          if (targetLayout === 'code') return { pluginDockTab, pluginDockClosed, codePanelOpen: true };
-          return { pluginDockTab, pluginDockClosed, agentPanelOpen: true, agentRightPanel: 'agent' };
+          if (targetLayout === 'code') return { pluginDockTab, codePanelOpen: true };
+          return { pluginDockTab, agentPanelOpen: true, agentRightPanel: 'agent' };
         }),
       closePluginDockTab: (layout) =>
         set((state) => {
@@ -1478,6 +1477,8 @@ export const useUiStore = create<UiState>()(
         pluginPages: state.pluginPages,
         pluginDockTab: state.pluginDockTab,
         pluginDockTabOrder: state.pluginDockTabOrder,
+        // Persisted so a dismissed dock takeover stays dismissed across launches.
+        pluginDockClosed: state.pluginDockClosed,
         pluginSidebarTabOrder: state.pluginSidebarTabOrder,
         railOrder: state.railOrder,
       }),

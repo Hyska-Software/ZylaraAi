@@ -84,16 +84,23 @@ async function runTool(event: PluginToolCallEvent): Promise<PluginToolResult> {
         handler({ tool: event.tool, arguments: event.arguments }),
       );
       if (typeof value === 'string') {
-        return { callId: event.callId, content: value, isError: false };
+        return { pluginId: event.pluginId, callId: event.callId, content: value, isError: false };
       }
+      const partial = (value ?? {}) as Partial<PluginToolResult>;
+      // Never let the handler choose the call identity: the backend binds the
+      // result to the plugin that owns the pending call.
       return {
+        pluginId: event.pluginId,
         callId: event.callId,
-        content: '',
-        isError: false,
-        ...(value as Partial<PluginToolResult>),
+        content: typeof partial.content === 'string' ? partial.content : '',
+        isError: Boolean(partial.isError),
+        summary: typeof partial.summary === 'string' ? partial.summary : undefined,
+        presentation: partial.presentation,
+        images: Array.isArray(partial.images) ? partial.images.slice(0, 4) : undefined,
       };
     } catch (error) {
       return {
+        pluginId: event.pluginId,
         callId: event.callId,
         content: error instanceof Error ? error.message : String(error),
         isError: true,
@@ -108,6 +115,7 @@ async function runTool(event: PluginToolCallEvent): Promise<PluginToolResult> {
     return invokeBackendTool(event.pluginId, event);
   }
   return {
+    pluginId: event.pluginId,
     callId: event.callId,
     content: `PLUGIN_TOOL_UNAVAILABLE: plugin \`${event.pluginId}\` has no handler or backend for \`${event.tool}\``,
     isError: true,

@@ -55,6 +55,13 @@ pub fn handle(manager: &PluginManager, request: &Request<Vec<u8>>) -> Response<V
 }
 
 fn serve_file(path: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+    const MAX_ASSET_BYTES: u64 = 32 * 1024 * 1024;
+    let Ok(metadata) = std::fs::metadata(path) else {
+        return error_response(StatusCode::NOT_FOUND, "asset not readable");
+    };
+    if metadata.len() > MAX_ASSET_BYTES {
+        return error_response(StatusCode::PAYLOAD_TOO_LARGE, "asset is too large");
+    }
     let Ok(bytes) = std::fs::read(path) else {
         return error_response(StatusCode::NOT_FOUND, "asset not readable");
     };
@@ -62,12 +69,20 @@ fn serve_file(path: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
         .first_or_octet_stream()
         .essence_str()
         .to_string();
-    let is_html = mime == "text/html";
+    // HTML, SVG and XML documents can execute script when navigated directly,
+    // so every markup type gets the sandboxed CSP — not just `text/html`.
+    let is_markup = matches!(
+        mime.as_str(),
+        "text/html" | "application/xhtml+xml" | "image/svg+xml" | "text/xml" | "application/xml"
+    );
     let range = request
         .headers()
         .get(header::RANGE)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| parse_range(value, bytes.len()));
+    if request.headers().contains_key(header::RANGE) && range.is_none() {
+        return error_response(StatusCode::RANGE_NOT_SATISFIABLE, "range is not satisfiable");
+    }
     let (status, body, content_range) = match range {
         Some((start, end)) => (
             StatusCode::PARTIAL_CONTENT,
@@ -82,7 +97,7 @@ fn serve_file(path: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
         .header(header::CACHE_CONTROL, "no-store")
         .header("x-content-type-options", "nosniff")
         .header("cross-origin-resource-policy", "same-origin");
-    if is_html {
+    if is_markup {
         builder = builder.header(
             "content-security-policy",
             "default-src 'none'; script-src 'self' 'unsafe-inline'; \

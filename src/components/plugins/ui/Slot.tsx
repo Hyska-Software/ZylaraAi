@@ -1,6 +1,5 @@
 /** Host-rendered plugin regions: slots and replaceable components. */
 import { createElement, useMemo, type ReactNode } from 'react';
-
 import { pluginSlotSpec } from '@/lib/plugins/contract';
 import { PluginFrame } from '@/lib/plugins/frame';
 import { runSlotAction, slotLabel } from '@/lib/plugins/host';
@@ -15,7 +14,7 @@ import { pluginContextRecord } from '@/lib/plugins/ui/context';
 import { runPluginHostAction } from '@/lib/plugins/ui/hostActions';
 import { usePluginUi, pickWinner } from '@/lib/plugins/ui/registry';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
-import { contributionMatchesLayout, electChain, selectSlotContributions } from '@/lib/plugins/ui/slots';
+import { contributionMatchesLayout, electChainMatch, selectSlotContributions } from '@/lib/plugins/ui/slots';
 import type {
   ComponentReplacement,
   ComponentWrap,
@@ -48,11 +47,14 @@ export interface SlotProps {
 function SlotEntry({
   entry,
   owner,
+  matched,
   layout,
   compact,
 }: {
   entry: SlotContribution;
   owner: Record<string, unknown>;
+  /** Value accepted by the chain selector; falls back to the owner itself. */
+  matched?: unknown;
   layout: LayoutId;
   compact: boolean;
 }) {
@@ -64,7 +66,7 @@ function SlotEntry({
         plugin={entry.plugin}
         layout={layout}
         slot={entry.slot}
-        matched={entry.select ? entry.select(owner) : owner}
+        matched={matched ?? (entry.select ? entry.select(owner) : owner)}
         {...owner}
       />
     );
@@ -107,11 +109,13 @@ function SlotEntry({
 function SlotContributionView({
   entry,
   owner,
+  matched,
   layout,
   compact,
 }: {
   entry: SlotContribution;
   owner: Record<string, unknown>;
+  matched?: unknown;
   layout: LayoutId;
   compact: boolean;
 }) {
@@ -122,7 +126,13 @@ function SlotContributionView({
       data-zylara-contribution={entry.key}
     >
       <PluginBoundary plugin={entry.plugin}>
-        <SlotEntry entry={entry} owner={owner} layout={layout} compact={compact} />
+        <SlotEntry
+          entry={entry}
+          owner={owner}
+          matched={matched}
+          layout={layout}
+          compact={compact}
+        />
       </PluginBoundary>
     </div>
   );
@@ -192,12 +202,13 @@ export function Slot({
   }
 
   if (spec.kind === 'chain') {
-    const elected = electChain(contributions, owner);
+    const elected = electChainMatch(contributions, owner);
     if (!elected) return <>{fallback ?? children}</>;
     return (
       <SlotContributionView
-        entry={{ ...elected, select: undefined }}
+        entry={{ ...elected.entry, select: undefined }}
         owner={owner}
+        matched={elected.matched}
         layout={resolvedLayout}
         compact={compact}
       />

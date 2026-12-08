@@ -7,7 +7,8 @@
     "sidebarTabs": "Pestañas de la barra lateral",
     "viewUnavailable": "Esta página del plugin no está disponible.",
     "panelUnavailable": "Este panel del plugin no está disponible.",
-    "settingsUnavailable": "Esta pestaña de ajustes del plugin no está disponible."
+    "settingsUnavailable": "Esta pestaña de ajustes del plugin no está disponible.",
+    "pluginBadge": "plugin"
   },
   "view": {
     "title": "Plugins",

@@ -473,6 +473,8 @@ export interface PluginToolImage {
 }
 
 export interface PluginToolResult {
+  /** Plugin that produced the result; the backend rejects a foreign id. */
+  pluginId?: string;
   callId: string;
   content: string;
   isError: boolean;

@@ -151,12 +151,16 @@ function syncPluginTargets(): void {
   }
 }
 
+/** Keys a plugin locale file may never inject into the host i18n tree. */
+const FORBIDDEN_LOCALE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function mergeLocaleFallback(
   base: Record<string, unknown>,
   override: Record<string, unknown>,
 ): Record<string, unknown> {
   const merged: Record<string, unknown> = { ...base };
   for (const [key, value] of Object.entries(override)) {
+    if (FORBIDDEN_LOCALE_KEYS.has(key)) continue;
     const current = merged[key];
     merged[key] =
       value &&
@@ -175,6 +179,11 @@ function mergeLocaleFallback(
 }
 
 function flattenedPluginLocales(bundle: PluginLocaleBundle): void {
+  // Plugin bundles live under `plugins:<hash>` inside the shared `plugins`
+  // namespace. i18next only removes a whole namespace, and that namespace also
+  // holds the host's own strings, so a disabled plugin keeps its (unused) hash
+  // subtree instead of risking the host catalog. The hash makes the leftover
+  // keys unreachable for other plugins.
   for (const [pluginId, locales] of Object.entries(bundle.entries ?? {})) {
     const fallback = locales.en;
     const english = fallback && typeof fallback === 'object' && !Array.isArray(fallback)

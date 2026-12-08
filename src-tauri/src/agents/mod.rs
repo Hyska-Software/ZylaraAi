@@ -1290,7 +1290,8 @@ pub struct AgentInput {
     /// `this_computer`, `browser` or `off`.
     #[serde(default = "default_computer_environment")]
     pub computer_environment: String,
-    /// Origin of the plugin template this agent was created from (audit only).
+    /// Origin of the plugin template this agent was created from. Persisted with
+    /// the agent so the gallery can show where the persona came from.
     #[serde(default)]
     pub template: Option<AgentTemplateRef>,
 }
@@ -1334,6 +1335,10 @@ pub struct Agent {
     /// Where this persona uses the computer (see `AgentInput`).
     #[serde(default = "default_computer_environment")]
     pub computer_environment: String,
+    /// Gallery template this agent was created from (plugin id + template id).
+    /// Persisted so the UI can show the origin and revalidate it later.
+    #[serde(default)]
+    pub template: Option<AgentTemplateRef>,
     pub archived_at: Option<i64>,
     pub created_at: i64,
     pub updated_at: i64,
@@ -1811,6 +1816,7 @@ mod tests {
             permission_mode: PermissionMode::Edit,
             docker_image: None,
             computer_environment: "auto".to_string(),
+            template: None,
             archived_at: None,
             created_at: 0,
             updated_at: 0,

@@ -62,6 +62,8 @@ const loaded = new Map<
 >();
 const loading = new Map<string, Promise<void>>();
 const failures = new Map<string, number>();
+/** Granted-permission signature per loaded plugin (see `loadTrustedPlugin`). */
+const signatures = new Map<string, string>();
 const eventHandlers = new Map<string, Map<string, Set<(detail: unknown) => void>>>();
 
 function requirePermission(plugin: PluginRecord, permission: string): boolean {
@@ -779,6 +781,18 @@ async function loadTrustedPluginInner(plugin: PluginRecord, token: number): Prom
       if (typeof result === 'function') activateCleanup = result as () => void;
     }
     if (loadTokens.get(plugin.id) !== token) {
+      // A newer load won the race: `activate()` already ran, so its cleanup and
+      // `deactivate` must run before the registration is discarded.
+      try {
+        activateCleanup?.();
+      } catch {
+        // Best-effort cleanup.
+      }
+      try {
+        activation?.deactivate?.();
+      } catch {
+        // Best-effort cleanup.
+      }
       unregisterSafe(registration);
       return;
     }
@@ -800,6 +814,7 @@ async function loadTrustedPluginInner(plugin: PluginRecord, token: number): Prom
       description: error instanceof Error ? error.message : String(error),
     });
     if (count >= 3) {
+      failures.delete(plugin.id);
       await api.setPluginEnabled(plugin.id, false).catch(() => {});
       await usePluginStore.getState().reload();
     }
@@ -807,9 +822,13 @@ async function loadTrustedPluginInner(plugin: PluginRecord, token: number): Prom
 }
 
 export function loadTrustedPlugin(plugin: PluginRecord): Promise<void> {
+  const signature = grantedSignature(plugin);
   const existing = loaded.get(plugin.id);
+  const permissionsChanged =
+    existing !== undefined && signatures.get(plugin.id) !== signature;
   if (
     existing &&
+    !permissionsChanged &&
     existing.version === plugin.version &&
     existing.updatedAt === plugin.updatedAt
   ) {
@@ -818,6 +837,7 @@ export function loadTrustedPlugin(plugin: PluginRecord): Promise<void> {
   const pending = loading.get(plugin.id);
   if (pending) return pending;
   if (loaded.has(plugin.id)) unloadTrustedPlugin(plugin.id);
+  signatures.set(plugin.id, signature);
   const token = (loadTokens.get(plugin.id) ?? 0) + 1;
   loadTokens.set(plugin.id, token);
   const promise = loadTrustedPluginInner(plugin, token).finally(() => {
@@ -825,6 +845,19 @@ export function loadTrustedPlugin(plugin: PluginRecord): Promise<void> {
   });
   loading.set(plugin.id, promise);
   return promise;
+}
+
+/**
+ * Signature of the granted permissions. A trusted plugin is reloaded when it
+ * changes so `activate()` can re-register a smaller surface instead of keeping
+ * handlers that belonged to a permission the user just revoked.
+ */
+function grantedSignature(plugin: PluginRecord): string {
+  return plugin.permissions
+    .filter((permission) => permission.granted)
+    .map((permission) => permission.id)
+    .sort()
+    .join('|');
 }
 
 function unregisterSafe(registration: TrustedRegistration) {
@@ -860,6 +893,10 @@ export function unloadTrustedPlugin(pluginId: string) {
   unregisterTrustedPlugin(pluginId);
   loaded.delete(pluginId);
   eventHandlers.delete(pluginId);
+  // `failures` and `signatures` are reset here so a re-enable or a fixed update
+  // starts from a clean slate instead of inheriting the old counter.
+  failures.delete(pluginId);
+  signatures.delete(pluginId);
 }
 
 export function unloadAllTrusted() {

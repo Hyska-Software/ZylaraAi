@@ -102,10 +102,10 @@ export function usePluginStyles(): void {
         })
         .catch(() => {
           if (cancelled) return;
-          setFiles((current) => ({
-            ...current,
-            [entry.key]: { version, updatedAt, css: '' },
-          }));
+          // No state write on failure: `files` is an effect dependency, so
+          // caching the empty result would either hide the CSS for the session
+          // or (if the entry is dropped) retry in a loop. The next plugin
+          // snapshot or version bump retries naturally.
         });
     }
     return () => {

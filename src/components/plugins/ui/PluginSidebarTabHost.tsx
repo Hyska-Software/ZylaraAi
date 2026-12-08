@@ -81,6 +81,7 @@ export function PluginSidebarTabHost({ layout, className }: PluginSidebarTabHost
           </PluginBoundary>
         ) : tab.entry ? (
           <PluginFrame
+            key={`${tab.pluginId}:${tab.entry}:${layout}`}
             plugin={tab.plugin}
             entry={tab.entry}
             kind="panel"

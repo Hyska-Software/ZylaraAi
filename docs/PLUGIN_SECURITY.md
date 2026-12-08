@@ -20,11 +20,21 @@ verifica grants persistidos no Rust e audita cada capacidade.
 - ZIP sem symlink, `..`, caminho absoluto, ADS (`:`), nomes reservados do
   Windows, colisão case-insensitive ou entradas especiais.
 - Limites de pacote/arquivos/bytes descompactados/prompt/KV/rede/RPC/tool
-  definidos no contrato; ZIP bomb falha de forma explícita.
-- Extração em staging e rename atômico; rollback em falha.
-- Assinatura Ed25519 sobre o digest canônico dos arquivos (não os bytes do ZIP).
-- Publisher/registry keys pinadas; chave revogada bloqueia. Rotação de publisher
-  exige consentimento digitado e revoga a chave anterior após instalar.
+  definidos no contrato; razão de compressão (100:1) e tamanho por arquivo
+  (20 MiB) são checados **antes** de inflar, então um ZIP bomb falha sem pico de
+  memória.
+- Extração em staging e troca atômica com a versão viva (`.old` guardada até o
+  DB confirmar); rollback em falha.
+- Assinatura Ed25519 sobre o digest canônico dos arquivos (não os bytes do ZIP);
+  rollback re-verifica a assinatura da versão anterior e o boot compara o digest
+  dos pacotes ativos com o hash registrado.
+- Publisher/registry keys pinadas; a chave do **registry** é pinada pela URL
+  (troca de `keyId` recusada com `PLUGIN_REGISTRY_KEY_CHANGED`); chave revogada
+  bloqueia. Rotação de publisher exige consentimento digitado e revoga a chave
+  anterior após instalar.
+- Consentimento fail-closed: sem lista explícita de permissões o plugin instala
+  desabilitado com zero grants; `fs.*:*`, `ui.slot:*` e `ui.override:*` não são
+  grants válidos.
 
 ## Rede
 

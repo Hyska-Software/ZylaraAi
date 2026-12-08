@@ -23,6 +23,39 @@ Tipos e constantes derivados ficam em `src/lib/plugins/contract.ts`,
 Código não confiável **nunca** roda na webview principal. Trusted é opt-in
 explícito (`pluginAllowTrusted` + permissão `unsafe.renderer`).
 
+## 1.1 Invariantes de confiança
+
+Regras que o host garante hoje e que um plugin não consegue contornar:
+
+- **Consentimento fail-closed.** Toda instalação pelo usuário envia a lista de
+  permissões aprovada (`grantedPermissions`). Sem lista, um plugin novo é
+  instalado com zero grants (`permissions_incomplete`, desabilitado) e os
+  comandos de instalação do renderer respondem `PLUGIN_PERMISSIONS_REQUIRED`.
+- **Escopo explícito.** `fs.read:*`, `fs.write:*`, `ui.slot:*`, `ui.override:*`
+  e `events:*` não são grants válidos: só `net:*` declara wildcard no contrato.
+  Escopos são validados na instalação (`host` sintático, caminho absoluto sem
+  `..` e glob só no último segmento, id de slot/componente existente e não
+  reservado, escopo de evento declarado).
+- **Identidade da resposta de tool.** `plugin_call_result` exige `pluginId` e o
+  backend compara com o dono da chamada pendente (`PLUGIN_CALL_MISMATCH`);
+  resultados com mais de 4 imagens, mime fora da allowlist ou payload acima do
+  limite são recusados sem destruir a chamada pendente.
+- **Host pronto.** `dispatch_tool` recusa na hora
+  (`PLUGIN_RUNTIME_UNAVAILABLE`) enquanto o renderer não chamou
+  `plugin_runtime_ready`; nunca espera o timeout inteiro por um listener ausente.
+- **Permissão vale em tempo de render.** Contribuições trusted (override, shell,
+  CSS global, páginas, abas) são revalidadas em cada `build()`; revogar uma
+  permissão desmonta a superfície e recarrega o plugin trusted.
+- **CSS global custa `ui.css.global`.** `preset.css` não é atalho: sem a
+  permissão crítica o stylesheet é ignorado.
+- **Integridade do pacote.** Instalação grava arquivos e DB em uma transação
+  (com swap `.old`/`.new` no disco), rollback re-verifica a assinatura da versão
+  anterior e o boot compara o digest dos arquivos com o hash registrado
+  (`integrity_failed` quando diverge).
+- **Loja.** O pinning de chave do registry é por URL (troca de `keyId` exige
+  consentimento), `packageSha256` é obrigatório e o canal padrão é `stable`
+  (`beta` só em developer mode).
+
 ## 2. Estrutura de um pacote `.zplugin`
 
 ```
@@ -301,11 +334,16 @@ explícito no editor.
 
 Quando o agente nasce de um template de plugin, o renderer envia
 `template: { pluginId, templateId }` junto do `AgentInput`. O backend revalida
-(`validate_template`): o template precisa existir num plugin ativo, e o agente não
-pode reativar uma capability que o template desativou (`AGENT_TEMPLATE_INVALID`)
-nem usar `null` ("todos") onde o template reduziu a lista. A origem é gravada em
-`plugin_audit` (`capability = agent.template`, `decision = applied`); falha de
-auditoria só loga e nunca bloqueia a criação.
+(`validate_template`): o template precisa existir num plugin ativo, o agente não
+pode reativar uma capability que o template desativou (`AGENT_TEMPLATE_INVALID`),
+nem usar `null` ("todos") onde o template reduziu a lista, e `permissionMode` é
+deny-only (o template não pode iniciar o agente num modo mais autônomo que o
+escolhido no editor). A origem é gravada em `plugin_audit`
+(`capability = agent.template`, `decision = applied`) **e persistida na coluna
+`agents.template_json`**: o `Agent` devolvido à UI carrega `template`, então a
+galeria mostra de qual plugin a persona veio e a referência sobrevive a updates
+(o editor não reenvia o campo). Falha de auditoria só loga e nunca bloqueia a
+criação.
 
 ## 3.4 Provedores
 
@@ -339,11 +377,12 @@ settings usam o dialogo existente. Todos os rótulos passam por i18n
 - Iframe sem `allow-same-origin`, carregado de `zplugin` (`zplugin.localhost` no
   Windows), com CSP próprio.
 - SDK virtual em `zplugin…/@zylara/sdk.js`; disponível como `window.ZylaraPlugin`.
-- Handshake por nonce + `postMessage`; qualquer evento de outra origem é
-  ignorado.
-- RPC mediado pelo Rust (`plugin_rpc`), com permissões e auditoria.
+- Handshake obrigatório: o frame precisa enviar `ready` antes de `rpc`,
+  `tool-result` ou `host-action`; o pai valida `event.source` em cada mensagem e
+  `ready` é idempotente (replay reenvia o `init`, sem repetir o callback).
 - Backend oculto é montado sob demanda na primeira tool/command.
-- Resultados de tools limitados a 120k chars e imagens a 4 arquivos PNG/JPEG/WebP/GIF.
+- Resultados de tools limitados a 120k chars e a 4 imagens PNG/JPEG/WebP/GIF;
+  o resultado precisa carregar o `pluginId` que respondeu.
 
 ```js
 ZylaraPlugin.on('init', () => {
@@ -408,14 +447,19 @@ demonstra um provedor OpenAI-compatible declarativo.
 
 Catálogo e risco em `data/plugin-contract.json`. Escopos:
 
-- `ui.slot:<slot>`, `ui.override:<componente>`
+- `ui.slot:<slot>`, `ui.override:<componente>` — id precisa existir no contrato
+  e não ser reservado; **sempre exatos** (sem `:*`).
 - `ui.view`, `ui.nav`, `ui.sidebar`, `ui.panel`, `ui.settings`, `ui.command`,
   `ui.artifact`, `ui.variant`, `ui.preset`, `ui.genui`, `ui.shell`,
   `ui.css.global`, `ui.theme`
 - `agent.tools`, `agent.prompt`, `agent.skills`, `agent.modes`, `agent.templates`
 - `providers`, `chat.read`, `chat.write`, `commands`, `hotkeys`, `events:<scope>`
-- `net:<host>` (HTTPS, allowlist, redirects revalidados, loopback/privado bloqueado)
-- `fs.read:<glob>`, `fs.write:<glob>` (caminho absoluto canonicalizado)
+  (escopo precisa ser um escopo de evento declarado)
+- `net:<host>` (HTTPS, allowlist, redirects revalidados, loopback/privado
+  bloqueado — inclusive IPv4 mapeado em IPv6 e multicast). `net:*` é o **único**
+  wildcard aceito.
+- `fs.read:<glob>`, `fs.write:<glob>` (caminho absoluto, sem `..`, glob só no
+  último segmento; `fs.read:*` não é grant)
 
 O broker Rust expõe: `storage.*`, `settings.*`, `secrets.has/names`,
 `net.request` (com injeção de segredo), `chat.read`, `chat.list`, `log`,
@@ -435,32 +479,40 @@ Tabelas aditivas: `plugins`, `plugin_permissions`, `plugin_settings`,
 
 Instalação:
 1. staging em `<app-data>/plugins/.staging/<uuid>`;
-2. ZIP/manifesto/limites/assinatura verificados;
-3. extração atômica para `<app-data>/plugins/<id>/<versão>`;
-4. DB + permissões + pin da chave do publisher;
+2. ZIP/manifesto/limites/assinatura verificados (razão de compressão e tamanho
+   por arquivo são checados **antes** de inflar);
+3. extração para o staging e troca atômica com a versão viva (`<versão>.old`
+   guarda a anterior até o DB confirmar);
+4. DB + permissões + pin da chave do publisher em **uma transação**;
 5. reload da registry de contribuições.
 
-Updates preservam a versão anterior para rollback; rollback troca
-`version/root` e mantém a atual como anterior. Uninstall com `keepData` preserva
-KV/settings/secrets. Revogação desabilita sem apagar dados. Safe mode
+Updates preservam a versão anterior para rollback; rollback re-lê a versão
+anterior do disco, verifica a assinatura (`META-INF/signature.json`) e recusa a
+promoção quando os arquivos mudaram depois do install. Ao subir, o host compara
+o digest dos pacotes ativos com o hash registrado (uma vez por processo) e
+desabilita com `integrity_failed` quando diverge. Uninstall com `keepData`
+preserva KV/settings/secrets. Revogação desabilita sem apagar dados. Safe mode
 (`--safe-mode`/`--disable-plugins`, crash marker ou setting) não carrega
 terceiros e permite recuperar um por um.
 
 ## 9. Loja e assinaturas
 
 O registry é JSON assinado (Ed25519); a assinatura cobre o JSON canônico sem o
-campo `signature`. Chaves de registry e publisher são pinadas na primeira
-instalação; troca de chave exige confirmação digitada do id do plugin
-(`PLUGIN_KEY_CHANGED`) e a chave antiga é revogada após a instalação. Chave
-revogada bloqueia a atualização.
+campo `signature`. A chave do registry é pinada **pela URL do registry**: um
+índice assinado por outro `keyId` é recusado com `PLUGIN_REGISTRY_KEY_CHANGED`
+até o usuário consentir com a rotação. Chaves de publisher também são pinadas;
+troca exige confirmação digitada do id do plugin (`PLUGIN_KEY_CHANGED`) e a
+chave antiga é revogada após a instalação. Chave revogada bloqueia a atualização.
 
-O cliente baixa com HTTPS/limite, valida `packageSha256`, id/versão do manifesto
-e a assinatura do publisher contra a chave do índice **antes** de extrair.
-Canais `stable`/`beta`, `yanked`, `minAppVersion`, revogações e cache HTTP
-(ETag) estão no índice. O registry local (`file://` ou caminho) só funciona em
-developer mode. Vários registries (oficial + empresa) podem ser configurados
-separados por vírgula/linha; cada índice tem chave pinada independente e a UI
-mostra canal/origem do candidato.
+O cliente baixa com HTTPS/limite, exige `packageSha256` (índice sem hash é
+inválido), valida id/versão do manifesto e a assinatura do publisher contra a
+chave do índice **antes** de extrair. Canais: só `stable` é oferecido por
+padrão — candidatos `beta` exigem developer mode (`PLUGIN_CHANNEL_BLOCKED`
+fora dele). `yanked`, `minAppVersion`, revogações e cache HTTP (ETag) estão no
+índice. O registry local (`file://` ou caminho) só funciona em developer mode.
+Vários registries (oficial + empresa) podem ser configurados separados por
+vírgula/linha; cada índice tem chave pinada independente e a UI mostra
+canal/origem do candidato.
 
 Fixtures locais: `plugins/fixtures/registry.json` (assine/regenere com o CLI).
 

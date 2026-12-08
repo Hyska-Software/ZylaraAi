@@ -75,12 +75,16 @@ const WIDTH: Record<string, string> = {
 
 export function recipeClasses(recipe: StyleRecipe | null | undefined): string {
   if (!recipe) return '';
+  const allowed = (key: 'padding' | 'gap', value: string | undefined): boolean =>
+    Boolean(value) && (PLUGIN_STYLE_RECIPES[key] as readonly string[]).includes(value as string);
   const classes: string[] = [];
   if (recipe.surface && SURFACE[recipe.surface]) classes.push(SURFACE[recipe.surface]);
   if (recipe.foreground && FOREGROUND[recipe.foreground]) classes.push(FOREGROUND[recipe.foreground]);
   if (recipe.radius && RADIUS[recipe.radius]) classes.push(RADIUS[recipe.radius]);
-  if (recipe.padding) classes.push(`p-${recipe.padding}`);
-  if (recipe.gap) classes.push(`gap-${recipe.gap}`);
+  // Padding/gap are interpolated into Tailwind classes, so they must come from
+  // the contract allowlist — otherwise a plugin could inject arbitrary utilities.
+  if (allowed('padding', recipe.padding)) classes.push(`p-${recipe.padding}`);
+  if (allowed('gap', recipe.gap)) classes.push(`gap-${recipe.gap}`);
   if (recipe.shadow && SHADOW[recipe.shadow]) classes.push(SHADOW[recipe.shadow]);
   if (recipe.width && WIDTH[recipe.width]) classes.push(WIDTH[recipe.width]);
   if (recipe.align && ALIGN[recipe.align]) classes.push(ALIGN[recipe.align]);

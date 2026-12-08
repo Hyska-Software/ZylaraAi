@@ -465,7 +465,17 @@ pub fn set_plugin_mode(
     let known = crate::plugins::global_manager()
         .map(|manager| manager.mode(&mode).is_some())
         .unwrap_or(false);
-    if !known {
+    // A mode can stay toggled in the append-only log while its plugin is
+    // disabled. Refusing the toggle there would trap the user with a mode they
+    // cannot turn off; allow clearing/keeping a key the conversation already
+    // references, and reject only unknown keys.
+    let referenced = crate::harness::code::session::plugin_mode_state(&state.db, &conversation_id)
+        .map(|state| {
+            state.on.iter().any(|entry| entry == &mode)
+                || state.off.iter().any(|entry| entry == &mode)
+        })
+        .unwrap_or(false);
+    if !known && !referenced {
         return Err("PLUGIN_MODE_UNKNOWN: unknown plugin mode".to_string());
     }
     crate::harness::code::session::set_plugin_mode(

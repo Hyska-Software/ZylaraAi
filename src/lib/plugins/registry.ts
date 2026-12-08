@@ -148,7 +148,9 @@ function hasPermission(plugin: PluginRecord, required: string): boolean {
     if (permission.id === required) return true;
     const base = pluginPermissionBase(permission.id);
     if (base !== requiredBase) return false;
-    return permission.id.endsWith(':*') || permission.id === required;
+    // Mirrors the backend: only `net` declares a contract wildcard. A revoked
+    // `ui.slot:*` grant must never satisfy a per-slot surface.
+    return requiredBase === 'net' && permission.id.endsWith(':*');
   });
 }
 
@@ -238,12 +240,18 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
   for (const plugin of plugins) {
     const registration = trustedFor(plugin.id);
     if (registration) {
+      // Runtime registrations are checked again here: a permission revoked in
+      // Settings while the plugin stays enabled must unmount the surface, and
+      // `loadTrustedPlugin` may not re-run for an unchanged version.
       for (const componentId of registration.overrides.keys()) {
+        if (!hasPermission(plugin, `ui.override:${componentId}`)) continue;
         const owners = overrideOwners.get(componentId) ?? [];
         owners.push(plugin.id);
         overrideOwners.set(componentId, owners);
       }
-      if (registration.shell) shellOwners.push(plugin.id);
+      if (registration.shell && hasPermission(plugin, 'ui.shell')) {
+        shellOwners.push(plugin.id);
+      }
     }
     if (hasPermission(plugin, 'ui.view')) {
       plugin.manifest.contributes.ui.views.forEach((view) => {
@@ -389,7 +397,9 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
       });
     });
     if (registration) {
+      const allow = (permission: string) => hasPermission(plugin, permission);
       for (const slotId of registration.slots.keys()) {
+        if (!allow(`ui.slot:${slotId}`)) continue;
         if (plugin.manifest.contributes.ui.slots.some((slot) => slot.slot === slotId)) {
           continue;
         }
@@ -415,6 +425,7 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
         });
       }
       for (const [componentId, componentFn] of registration.overrides) {
+        if (!allow(`ui.override:${componentId}`)) continue;
         uiReplacements.push({
           key: `${plugin.id}:replace:${componentId}`,
           plugin,
@@ -429,6 +440,7 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
         });
       }
       for (const [componentId, wrappers] of registration.wrappers) {
+        if (!allow(`ui.override:${componentId}`)) continue;
         wrappers.forEach((wrapper, index) => {
           uiWraps.push({
             key: `${plugin.id}:wrap:${componentId}:${index}`,
@@ -444,7 +456,7 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
           });
         });
       }
-      if (registration.shell) {
+      if (registration.shell && allow('ui.shell')) {
         uiReplacements.push({
           key: `${plugin.id}:replace:layout.shell`,
           plugin,
@@ -458,20 +470,34 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
           componentFn: registration.shell,
         });
       }
-      uiSlots.push(...registration.uiSlots);
-      uiPages.push(...registration.uiPages);
-      uiPanelTabs.push(...registration.uiPanelTabs);
-      uiNav.push(...registration.uiNav);
-      uiSettingsTabs.push(...registration.uiSettingsTabs);
-      uiArtifactViewers.push(...registration.uiArtifactViewers);
-      uiVariants.push(...registration.uiVariants);
-      uiPresets.push(...registration.uiPresets);
-      uiCss.push(...registration.uiCss);
-      uiGenui.push(...registration.uiGenui);
-      uiReplacements.push(...registration.uiReplacements);
-      uiWraps.push(...registration.uiWraps);
-      for (const command of registration.uiCommands) {
-        commands.push({ plugin, command, key: `${plugin.id}:runtime:${command.id}` });
+      if (allow('ui.slot')) {
+        uiSlots.push(
+          ...registration.uiSlots.filter((entry) => allow(`ui.slot:${entry.slot}`)),
+        );
+      }
+      if (allow('ui.view')) uiPages.push(...registration.uiPages);
+      if (allow('ui.panel')) uiPanelTabs.push(...registration.uiPanelTabs);
+      if (allow('ui.nav')) uiNav.push(...registration.uiNav);
+      if (allow('ui.settings')) uiSettingsTabs.push(...registration.uiSettingsTabs);
+      if (allow('ui.artifact')) uiArtifactViewers.push(...registration.uiArtifactViewers);
+      if (allow('ui.variant')) uiVariants.push(...registration.uiVariants);
+      if (allow('ui.preset')) uiPresets.push(...registration.uiPresets);
+      // Global CSS is the critical `ui.css.global` grant; presets/themes are
+      // declarative and never inject a stylesheet here.
+      if (allow('ui.css.global')) uiCss.push(...registration.uiCss);
+      if (allow('ui.genui')) uiGenui.push(...registration.uiGenui);
+      for (const entry of registration.uiReplacements) {
+        if (!allow(`ui.override:${entry.component}`)) continue;
+        uiReplacements.push(entry);
+      }
+      for (const entry of registration.uiWraps) {
+        if (!allow(`ui.override:${entry.component}`)) continue;
+        uiWraps.push(entry);
+      }
+      if (allow('ui.command')) {
+        for (const command of registration.uiCommands) {
+          commands.push({ plugin, command, key: `${plugin.id}:runtime:${command.id}` });
+        }
       }
     }
     if (hasPermission(plugin, 'ui.command')) {

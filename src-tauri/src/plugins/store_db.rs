@@ -130,8 +130,14 @@ impl Db {
     }
 
     pub fn plugin_upsert(&self, plugin: &StoredPlugin) -> Result<()> {
-        let conn = self.connection();
-        conn.execute(
+        upsert_plugin_row(&self.connection(), plugin)
+    }
+}
+
+/// Shared by `plugin_upsert` and `plugin_install_atomic` so the install path
+/// writes the plugin row, its grants and the publisher pin in one transaction.
+fn upsert_plugin_row(conn: &rusqlite::Connection, plugin: &StoredPlugin) -> Result<()> {
+    conn.execute(
             "INSERT INTO plugins (id, version, api_version, root, enabled, trusted, source, \
              signature_status, publisher_id, publisher_name, key_id, key_fingerprint, \
              manifest_json, package_hash, installed_at, updated_at, last_used_at, auto_update, \
@@ -174,9 +180,10 @@ impl Db {
             ],
         )
         .context("falha ao gravar plugin")?;
-        Ok(())
-    }
+    Ok(())
+}
 
+impl Db {
     pub fn plugin_delete(&self, id: &str) -> Result<()> {
         let mut conn = self.connection();
         let tx = conn.transaction()?;
@@ -190,6 +197,41 @@ impl Db {
         ] {
             tx.execute(&format!("DELETE FROM {table} WHERE plugin_id = ?1"), params![id])?;
         }
+        tx.execute("DELETE FROM plugins WHERE id = ?1", params![id])?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Writes the installed plugin, its grants and (optionally) the pinned
+    /// publisher key in a single transaction. On failure the previous install is
+    /// untouched, instead of leaving a plugin row with no permissions or an
+    /// unpinned key.
+    pub fn plugin_install_atomic(
+        &self,
+        plugin: &StoredPlugin,
+        grants: &BTreeMap<String, bool>,
+        key: Option<(&str, &str, &str, &str)>,
+    ) -> Result<()> {
+        let conn = self.connection();
+        let tx = conn.unchecked_transaction()?;
+        upsert_plugin_row(&tx, plugin)?;
+        replace_permissions_row(&tx, &plugin.id, grants)?;
+        if let Some((publisher_id, key_id, public_key, fingerprint)) = key {
+            pin_publisher_row(&tx, publisher_id, key_id, public_key, fingerprint)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Removes the package rows of a plugin while keeping its KV, settings and
+    /// secrets (uninstall with `keepData`).
+    pub fn plugin_forget(&self, id: &str) -> Result<()> {
+        let mut conn = self.connection();
+        let tx = conn.transaction()?;
+        tx.execute(
+            "DELETE FROM plugin_permissions WHERE plugin_id = ?1",
+            params![id],
+        )?;
         tx.execute("DELETE FROM plugins WHERE id = ?1", params![id])?;
         tx.commit()?;
         Ok(())
@@ -236,18 +278,7 @@ impl Db {
     ) -> Result<()> {
         let mut conn = self.connection();
         let tx = conn.transaction()?;
-        tx.execute(
-            "DELETE FROM plugin_permissions WHERE plugin_id = ?1",
-            params![id],
-        )?;
-        let now = crate::domain::now_ms();
-        for (permission, granted) in grants {
-            tx.execute(
-                "INSERT INTO plugin_permissions (plugin_id, permission, granted, granted_at) \
-                 VALUES (?1, ?2, ?3, ?4)",
-                params![id, permission, *granted as i64, now],
-            )?;
-        }
+        replace_permissions_row(&tx, id, grants)?;
         tx.commit()?;
         Ok(())
     }
@@ -372,17 +403,24 @@ impl Db {
 
     pub fn plugin_log(&self, id: &str, level: &str, message: &str) -> Result<i64> {
         let conn = self.connection();
+        // Truncate before storing so a single message cannot blow the budget.
+        let max_message = 8 * 1024;
+        let message: String = message.chars().take(max_message).collect();
         conn.execute(
             "INSERT INTO plugin_logs (plugin_id, level, message, created_at) VALUES (?1, ?2, ?3, ?4)",
             params![id, level, message, crate::domain::now_ms()],
         )?;
         let row_id = conn.last_insert_rowid();
-        // Keep the per-plugin log bounded; the UI also pages it.
-        let limit = crate::plugins::contract::limits().log_bytes as i64 / 256;
+        // Keep the per-plugin log bounded by real bytes, not by row count: long
+        // messages used to push the table past `limits.logBytes`.
+        let budget = crate::plugins::contract::limits().log_bytes as i64;
         conn.execute(
             "DELETE FROM plugin_logs WHERE plugin_id = ?1 AND id NOT IN (\
-             SELECT id FROM plugin_logs WHERE plugin_id = ?1 ORDER BY id DESC LIMIT ?2)",
-            params![id, limit.max(64)],
+             SELECT id FROM (\
+               SELECT id, SUM(LENGTH(message) + 32) OVER (ORDER BY id DESC) AS total \
+               FROM plugin_logs WHERE plugin_id = ?1\
+             ) WHERE total <= ?2 ORDER BY id DESC)",
+            params![id, budget],
         )?;
         Ok(row_id)
     }
@@ -557,22 +595,13 @@ impl Db {
         public_key: &str,
         fingerprint: &str,
     ) -> Result<()> {
-        let now = crate::domain::now_ms();
-        let conn = self.connection();
-        conn.execute(
-            "INSERT INTO plugin_publisher_keys \
-             (publisher_id, key_id, public_key, fingerprint, revoked, rotated_at, trusted_at) \
-             VALUES (?1, ?2, ?3, ?4, 0, ?5, ?5) \
-             ON CONFLICT(publisher_id, key_id) DO NOTHING",
-            params![publisher_id, key_id, public_key, fingerprint, now],
-        )?;
-        conn.execute(
-            "INSERT INTO plugin_publishers (publisher_id, key_id, public_key, fingerprint, trusted_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5) \
-             ON CONFLICT(publisher_id, key_id) DO NOTHING",
-            params![publisher_id, key_id, public_key, fingerprint, now],
-        )?;
-        Ok(())
+        pin_publisher_row(
+            &self.connection(),
+            publisher_id,
+            key_id,
+            public_key,
+            fingerprint,
+        )
     }
 
     pub fn plugin_revoke_publisher_key(&self, publisher_id: &str, key_id: &str) -> Result<()> {
@@ -669,6 +698,50 @@ fn log_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<PluginLogRow> {
         message: row.get(3)?,
         created_at: row.get(4)?,
     })
+}
+
+fn replace_permissions_row(
+    conn: &rusqlite::Connection,
+    id: &str,
+    grants: &BTreeMap<String, bool>,
+) -> Result<()> {
+    conn.execute(
+        "DELETE FROM plugin_permissions WHERE plugin_id = ?1",
+        params![id],
+    )?;
+    let now = crate::domain::now_ms();
+    for (permission, granted) in grants {
+        conn.execute(
+            "INSERT INTO plugin_permissions (plugin_id, permission, granted, granted_at) \
+             VALUES (?1, ?2, ?3, ?4)",
+            params![id, permission, *granted as i64, now],
+        )?;
+    }
+    Ok(())
+}
+
+fn pin_publisher_row(
+    conn: &rusqlite::Connection,
+    publisher_id: &str,
+    key_id: &str,
+    public_key: &str,
+    fingerprint: &str,
+) -> Result<()> {
+    let now = crate::domain::now_ms();
+    conn.execute(
+        "INSERT INTO plugin_publisher_keys \
+         (publisher_id, key_id, public_key, fingerprint, revoked, rotated_at, trusted_at) \
+         VALUES (?1, ?2, ?3, ?4, 0, ?5, ?5) \
+         ON CONFLICT(publisher_id, key_id) DO NOTHING",
+        params![publisher_id, key_id, public_key, fingerprint, now],
+    )?;
+    conn.execute(
+        "INSERT INTO plugin_publishers (publisher_id, key_id, public_key, fingerprint, trusted_at) \
+         VALUES (?1, ?2, ?3, ?4, ?5) \
+         ON CONFLICT(publisher_id, key_id) DO NOTHING",
+        params![publisher_id, key_id, public_key, fingerprint, now],
+    )?;
+    Ok(())
 }
 
 fn audit_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<PluginAuditRow> {

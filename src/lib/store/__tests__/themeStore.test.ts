@@ -198,9 +198,9 @@ describe('themeStore', () => {
 
     expect(useThemeStore.getState().activeId).toBe('zylara');
     expect(useThemeStore.getState().themes.map((entry) => entry.id)).toEqual(['zylara']);
-    expect(mocks.saveSettings).toHaveBeenCalledWith(
-      expect.objectContaining({ themeId: 'zylara' }),
-    );
+    // The fallback is session-only: the persisted choice must survive so
+    // re-enabling the plugin restores the theme the user picked.
+    expect(mocks.saveSettings).not.toHaveBeenCalled();
   });
 
   it('keeps a host theme selected when plugin themes are registered', async () => {

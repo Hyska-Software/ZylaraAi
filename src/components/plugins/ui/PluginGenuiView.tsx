@@ -2,6 +2,7 @@
 import { copyText } from '@/lib/utils';
 import { PluginBoundary } from './PluginBoundary';
 import { PluginFrame } from '@/lib/plugins/frame';
+import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import type { PluginGenuiComponent } from '@/lib/genui/extension';
 
 export function PluginGenuiView({
@@ -11,6 +12,8 @@ export function PluginGenuiView({
   entry: PluginGenuiComponent;
   props: Record<string, unknown>;
 }) {
+  const prefs = usePluginUiPrefs();
+  if (!prefs.enabled || prefs.disabled.includes(entry.spec.type)) return null;
   const onAction = (kind: string, text: string) => {
     if (kind === 'copy') {
       void copyText(text);

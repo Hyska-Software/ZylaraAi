@@ -318,6 +318,10 @@ fn apply_plugin_mode_tools(options: &TurnOptions, tools: &mut Vec<ToolDefinition
                 .any(|name| name == &candidate.name)
                 && !tools.iter().any(|tool| tool.name == candidate.name)
                 && tool_allowed(options, &candidate.name)
+                // A mode can re-expose a catalog tool, but never against the
+                // global settings: re-adding `run_code` with code execution
+                // disabled only produces a tool that always fails.
+                && mode_tool_flag_enabled(options, &candidate.name)
                 && !(options.plugin_mode_writes_blocked
                     && crate::tools::registry::spec_is_mutating(&candidate.name))
             {
@@ -325,6 +329,43 @@ fn apply_plugin_mode_tools(options: &TurnOptions, tools: &mut Vec<ToolDefinition
             }
         }
     }
+}
+
+/// Global settings that gate a catalog tool. `tools.add` from a plugin mode must
+/// respect them, otherwise the tool reappears in the prompt and every call is
+/// rejected at execution time.
+fn mode_tool_flag_enabled(options: &TurnOptions, name: &str) -> bool {
+    match name {
+        "web_search" => options.web_search,
+        "run_code" => options.run_code,
+        "create_file" | "write_file" | "edit_file" => options.create_files,
+        _ => true,
+    }
+}
+
+/// Whether a *plugin* tool survives the active plugin modes.
+///
+/// The Chat catalog goes through `apply_plugin_mode_tools`; the Code catalog
+/// appends plugin tools after the static ones, so it calls this helper to get
+/// the same `tools.remove` / `writes: "blocked"` behaviour.
+pub fn plugin_tool_allowed_by_modes(
+    options: &TurnOptions,
+    name: &str,
+    risk: Option<&str>,
+) -> bool {
+    if options
+        .plugin_mode_tools_remove
+        .iter()
+        .any(|removed| removed == name)
+    {
+        return false;
+    }
+    if options.plugin_mode_writes_blocked
+        && risk.is_some_and(|risk| risk == "write" || risk == "shell")
+    {
+        return false;
+    }
+    true
 }
 
 /// Execute a tool call. Must never panic: failures are returned as `ToolOutcome::error`.

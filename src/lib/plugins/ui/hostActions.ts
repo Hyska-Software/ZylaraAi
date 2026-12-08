@@ -29,8 +29,16 @@ export function runPluginHostAction(
   params: Record<string, unknown>,
 ): unknown {
   const ui = useUiStore.getState();
+  // Sandboxed frames reach this bridge. Each action maps to the permission that
+  // owns the surface, so a plugin cannot drive the app beyond what it declared.
+  const require = (permission: string) => {
+    if (!pluginHasPermission(plugin, permission)) {
+      throw new Error(`PLUGIN_PERMISSION_DENIED: ${permission}`);
+    }
+  };
   switch (action) {
     case 'openPage': {
+      require('ui.view');
       const pageId = String(params.page ?? '');
       const layoutParam = params.layout as LayoutMode | null;
       const layout = layoutParam && LAYOUTS.includes(layoutParam) ? layoutParam : ui.layoutMode;
@@ -48,6 +56,7 @@ export function runPluginHostAction(
       throw new Error(`PLUGIN_PAGE_MISSING: ${pageId}`);
     }
     case 'openPanelTab': {
+      require('ui.panel');
       const tabId = String(params.tab ?? '');
       const layoutParam = params.layout as LayoutMode | null;
       const layout = layoutParam && LAYOUTS.includes(layoutParam) ? layoutParam : ui.layoutMode;
@@ -59,18 +68,17 @@ export function runPluginHostAction(
       return { ok: true };
     }
     case 'closePanelTab':
+      require('ui.panel');
       ui.closePluginDockTab();
       return { ok: true };
-    case 'setLayout': {
-      const layout = params.layout as LayoutMode;
-      if (!LAYOUTS.includes(layout)) throw new Error(`PLUGIN_LAYOUT_INVALID: ${layout}`);
-      ui.setLayoutMode(layout);
-      return { ok: true };
-    }
+    case 'setLayout':
+      // Layout switching is a host command, not a plugin surface: an iframe
+      // must not rearrange the app shell.
+      throw new Error('PLUGIN_HOST_ACTION_DENIED: setLayout is not available to plugin frames');
     case 'openSettings':
-      ui.openSettings(typeof params.tab === 'string' ? (params.tab as never) : undefined);
-      return { ok: true };
+      throw new Error('PLUGIN_HOST_ACTION_DENIED: openSettings is not available to plugin frames');
     case 'toast': {
+      require('notifications');
       const title = String(params.title ?? plugin.name);
       toast.info(title, {
         description: typeof params.body === 'string' && params.body ? params.body : undefined,
@@ -78,9 +86,7 @@ export function runPluginHostAction(
       return { ok: true };
     }
     case 'setBadge': {
-      if (!pluginHasPermission(plugin, 'ui.nav')) {
-        throw new Error('PLUGIN_PERMISSION_DENIED: ui.nav');
-      }
+      require('ui.nav');
       const navId = String(params.id ?? '');
       const nav = pluginUiState().nav.find(
         (entry) => entry.pluginId === plugin.id && entry.id === navId,

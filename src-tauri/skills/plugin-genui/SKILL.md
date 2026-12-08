@@ -90,7 +90,7 @@ GenUI component, or when a plugin renders a `presentation` of kind `genui`.
 
 | Severity | Rule | Prompt guidance |
 | --- | --- | --- |
-| warning | A raiz tem componentes demais. | Group the content into 1 root `card`/`stack` (max. 4 root components). |
+| warning | A raiz tem componentes demais. | With several components, group them into 1 root `card`/`stack` (max. 4 root components); a sole leaf such as `diagram` may be the only root. |
 | warning | Card de topo sem `title`: a hierarquia fica ambígua. | Every top-level `card` needs a `title`. |
 | warning | Card dentro de card duplica a hierarquia. | Never nest `card` inside `card`. |
 | warning | Caixa de destaque colorida (`callout`) não faz parte do padrão do chat. | NEVER use `callout` (colored note box): caveats go in Markdown; status in `badge`. |

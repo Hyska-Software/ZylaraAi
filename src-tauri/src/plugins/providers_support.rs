@@ -11,6 +11,12 @@ use crate::catalog::{
 use super::permissions;
 use super::PluginManager;
 
+/// Namespaces a plugin provider id so it can never shadow the bundled catalog.
+///
+/// Non-alphanumeric characters collapse to `_`, so two crafted plugin ids can
+/// still produce the same namespace; `providers()` therefore rejects the second
+/// contribution instead of letting it take over the endpoint and credential of
+/// the one already registered.
 pub fn provider_id(plugin_id: &str, provider_id: &str) -> String {
     let plugin_id: String = plugin_id
         .chars()
@@ -38,13 +44,21 @@ pub fn provider_id(plugin_id: &str, provider_id: &str) -> String {
 impl PluginManager {
     pub fn providers(&self) -> Vec<ProviderInfo> {
         let state = self.state.read();
-        let mut providers = Vec::new();
+        let mut providers: Vec<ProviderInfo> = Vec::new();
         for plugin in &state.active {
             if !permissions::granted_any(&plugin.grants, "providers") {
                 continue;
             }
             for provider in &plugin.manifest.contributes.providers {
-                providers.push(to_provider(plugin, provider));
+                let candidate = to_provider(plugin, provider);
+                if providers.iter().any(|known| known.id == candidate.id) {
+                    eprintln!(
+                        "zylara: plugin `{}` provider `{}` collides with another plugin provider; ignored",
+                        plugin.manifest.id, candidate.id
+                    );
+                    continue;
+                }
+                providers.push(candidate);
             }
         }
         providers.sort_by(|left, right| left.id.cmp(&right.id));
@@ -182,6 +196,13 @@ mod tests {
         assert_eq!(
             provider_id("com.acme.github", "gateway"),
             "plugin__com_acme_github__gateway"
+        );
+        // Sanitization collapses separators, so two crafted plugin ids can share
+        // a namespace; `PluginManager::providers` rejects the second
+        // contribution instead of letting it take over the first one.
+        assert_eq!(
+            provider_id("com.acme.github", "gateway"),
+            provider_id("com-acme-github", "gateway")
         );
     }
 }

@@ -24,7 +24,7 @@ function PluginBadge() {
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-accent">
       <Puzzle aria-hidden className="size-2.5" strokeWidth={2} />
-      plugin
+      {t('plugins:host.pluginBadge')}
     </span>
   );
 }

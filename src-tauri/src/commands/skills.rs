@@ -51,11 +51,18 @@ fn collect_with_roots(
         .collect())
 }
 
-/// Produção: lê também os repositórios padrão de outros agentes (Codex, Claude,
-/// OpenCode, Agent Skills) em modo somente leitura. As funções sem sufixo de
-/// `tools::skills` já usam `standard_external_roots()`.
+/// Production: also reads the standard repositories of other agents (Codex,
+/// Claude, OpenCode, Agent Skills) in read-only mode, plus the skill folders
+/// shipped by enabled plugins — the same roots the harness uses, so Settings →
+/// Skills lists every skill the agent can actually read.
 fn collect(data_dir: &Path, settings: &Settings) -> anyhow::Result<Vec<SkillSummary>> {
-    let skills = skills::catalog(data_dir)?;
+    let mut roots = skills::standard_external_roots();
+    if let Some(manager) = crate::plugins::global_manager() {
+        if manager.data_dir() == data_dir {
+            roots.extend(manager.skill_roots());
+        }
+    }
+    let skills = skills::catalog_with_roots(data_dir, &roots)?;
     Ok(skills
         .iter()
         .map(|skill| skill.summary(&settings.disabled_skills))

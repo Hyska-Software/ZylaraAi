@@ -28,8 +28,117 @@ pub fn validate_declared(permissions: &[String]) -> Result<()> {
             bail!("{ERR_PERMISSION_UNKNOWN}: `{permission}` is not a known permission");
         }
         let base = contract::permission_base(permission);
-        if contract::permission_scoped(base) && permission == base {
-            bail!("{ERR_PERMISSION_UNKNOWN}: scoped permission `{permission}` needs a scope");
+        if contract::permission_reserved(permission) {
+            bail!("PLUGIN_PERMISSION_RESERVED: `{base}` is not implemented by this host");
+        }
+        let scoped = contract::permission_scoped(base);
+        match permission.split_once(':') {
+            Some((_, scope)) if scoped => validate_scope(base, scope)?,
+            Some(_) => {
+                bail!("{ERR_PERMISSION_UNKNOWN}: `{permission}` does not accept a scope");
+            }
+            None if scoped => {
+                bail!("{ERR_PERMISSION_UNKNOWN}: scoped permission `{permission}` needs a scope");
+            }
+            None => {}
+        }
+    }
+    Ok(())
+}
+
+/// Validates the scope part of a scoped permission against the contract. A
+/// consent string must describe exactly what it grants: no `ui.slot:*`, no
+/// `fs.read:*` for the whole disk and no host that is really a URL.
+fn validate_scope(base: &str, scope: &str) -> Result<()> {
+    let scope = scope.trim();
+    if scope.is_empty() {
+        bail!("{ERR_PERMISSION_UNKNOWN}: `{base}:` needs a scope");
+    }
+    if scope == "*" {
+        if contract::permission_wildcard(base) {
+            return Ok(());
+        }
+        bail!("{ERR_PERMISSION_UNKNOWN}: `{base}:*` is not allowed; declare the scope explicitly");
+    }
+    if contract::permission_wildcard(base) && scope.contains('*') {
+        bail!("{ERR_PERMISSION_UNKNOWN}: `{base}:{scope}` wildcards are only allowed as `{base}:*`");
+    }
+    match contract::permission_scope_kind(base) {
+        "id" => {
+            let known = match base {
+                "ui.slot" => {
+                    contract::slot_ids().contains(&scope) && !contract::slot_reserved(scope)
+                }
+                "ui.override" => {
+                    contract::component_spec(scope).is_some() && !contract::component_reserved(scope)
+                }
+                _ => false,
+            };
+            if !known {
+                bail!("{ERR_PERMISSION_UNKNOWN}: `{scope}` is not a declared, non-reserved {base} id");
+            }
+        }
+        "host" => {
+            if scope.len() > 253
+                || scope.contains(['/', '\\', ':', ' ', '@', '#', '?'])
+                || scope.starts_with('.')
+                || scope.ends_with('.')
+                || !scope
+                    .chars()
+                    .all(|ch| ch.is_ascii_alphanumeric() || ch == '.' || ch == '-' || ch == '_')
+            {
+                bail!("{ERR_PERMISSION_UNKNOWN}: `{base}:{scope}` is not a valid host");
+            }
+        }
+        "path" => {
+            validate_path_scope(base, scope)?;
+        }
+        "event" => {
+            if !contract::contract()
+                .events
+                .iter()
+                .any(|event| event.scope == scope)
+            {
+                bail!("{ERR_PERMISSION_UNKNOWN}: `{scope}` is not a declared event scope");
+            }
+        }
+        _ => {
+            bail!("{ERR_PERMISSION_UNKNOWN}: `{base}` has no declared scope kind");
+        }
+    }
+    Ok(())
+}
+
+fn validate_path_scope(base: &str, scope: &str) -> Result<()> {
+    let normalized = scope.replace('\\', "/");
+    let absolute = normalized.starts_with('/')
+        || (normalized.len() > 2
+            && normalized.as_bytes()[1] == b':'
+            && normalized.as_bytes()[2] == b'/');
+    if !absolute {
+        bail!("{ERR_PERMISSION_UNKNOWN}: `{base}:{scope}` must be an absolute path");
+    }
+    if normalized
+        .split('/')
+        .any(|segment| segment == ".." || segment == ".")
+    {
+        bail!("{ERR_PERMISSION_UNKNOWN}: `{base}:{scope}` must not contain `..`");
+    }
+    let rest = if normalized.starts_with('/') {
+        normalized.trim_start_matches('/')
+    } else {
+        normalized.get(3..).unwrap_or("")
+    };
+    let segments = rest.split('/').filter(|part| !part.is_empty()).count();
+    if segments == 0 || (segments == 1 && rest.contains(['*', '?', '[', '{'])) {
+        bail!("{ERR_PERMISSION_UNKNOWN}: `{base}:{scope}` must point at a directory, not the root");
+    }
+    // Glob syntax is only allowed in the last segment, so a grant can never
+    // silently cover a different tree (`C:/work/**/../..` style traps).
+    let mut parts = rest.split('/').peekable();
+    while let Some(part) = parts.next() {
+        if part.contains(['*', '?', '[', '{']) && parts.peek().is_some() {
+            bail!("{ERR_PERMISSION_UNKNOWN}: `{base}:{scope}` may only use a glob in the last segment");
         }
     }
     Ok(())
@@ -86,23 +195,31 @@ pub fn net_scope(grants: &[String]) -> Vec<String> {
 
 /// Scoped filesystem grants use glob patterns (`fs.read:C:/work/**`). The path
 /// is compared after canonicalization by the caller so `..` and symlinks cannot
-/// escape the granted pattern.
+/// escape the granted pattern. There is no `fs.read:*` shortcut: a grant always
+/// names the tree it covers.
 pub fn fs_path_allowed(grants: &[String], base: &str, path: &std::path::Path) -> bool {
-    let normalized = path
-        .to_string_lossy()
-        .replace('\\', "/")
-        .to_ascii_lowercase();
+    let raw = path.to_string_lossy().replace('\\', "/");
+    let normalized = if cfg!(windows) {
+        raw.to_ascii_lowercase()
+    } else {
+        raw
+    };
     grants.iter().any(|grant| {
         let Some(scope) = grant.strip_prefix(&format!("{base}:")) else {
             return false;
         };
         let scope = scope.trim();
-        if scope == "*" {
-            return true;
+        if scope.is_empty() || scope == "*" || scope == "**" {
+            return false;
         }
-        let scope = scope.replace('\\', "/").to_ascii_lowercase();
+        let scope = if cfg!(windows) {
+            scope.replace('\\', "/").to_ascii_lowercase()
+        } else {
+            scope.replace('\\', "/")
+        };
         globset::GlobBuilder::new(&scope)
             .literal_separator(true)
+            .case_insensitive(cfg!(windows))
             .build()
             .map(|glob| glob.compile_matcher().is_match(&normalized))
             .unwrap_or(false)
@@ -146,6 +263,49 @@ mod tests {
         assert!(validate_declared(&["net".to_string()]).is_err());
         assert!(validate_declared(&["nope".to_string()]).is_err());
         assert!(validate_declared(&["net:api.github.com".to_string()]).is_ok());
+    }
+
+    #[test]
+    fn install_validation_rejects_wildcards_that_widen_consent() {
+        for permission in [
+            "fs.read:*",
+            "fs.write:**",
+            "ui.slot:*",
+            "ui.override:*",
+            "events:*",
+            "storage:x",
+        ] {
+            assert!(
+                validate_declared(&[permission.to_string()]).is_err(),
+                "{permission} must be rejected"
+            );
+        }
+        assert!(validate_declared(&["net:*".to_string()]).is_ok());
+        assert!(validate_declared(&["ui.slot:chat.composer.toolbar".to_string()]).is_ok());
+        assert!(validate_declared(&["fs.read:C:/work/**".to_string()]).is_ok());
+    }
+
+    #[test]
+    fn install_validation_rejects_bad_scopes() {
+        for permission in [
+            "ui.slot:naoexiste",
+            "fs.read:relative/path",
+            "fs.read:../evil/**",
+            "fs.read:C:/**",
+            "net:https://api.example.com/x",
+            "events:nope",
+        ] {
+            assert!(
+                validate_declared(&[permission.to_string()]).is_err(),
+                "{permission} must be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn whole_disk_grants_do_not_match() {
+        let grants = vec!["fs.read:*".to_string()];
+        assert!(!fs_path_allowed(&grants, "fs.read", std::path::Path::new("C:/Windows/system.ini")));
     }
 
     #[test]

@@ -26,7 +26,31 @@ const root = dirname(fileURLToPath(import.meta.url));
 const target = resolve(process.argv[2] ?? 'my-plugin');
 const pluginId = process.argv[3] ?? 'com.example.my-plugin';
 
-if (!/^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(pluginId)) {
+// Mirrors `validate_plugin_id` in src-tauri/src/plugins/manifest.rs so a
+// scaffolded plugin is never rejected by the app (and never uses a reserved
+// namespace such as `com.zylara`).
+const RESERVED_ID_PREFIXES = [
+  'zylara',
+  'core',
+  'app',
+  'system',
+  'builtin',
+  'official',
+  'tauri',
+  'com.zylara',
+  'app.zylara',
+];
+
+if (
+  pluginId.length > 128 ||
+  pluginId.split(/[.-]/).length < 2 ||
+  !/^[a-z0-9._-]+$/.test(pluginId) ||
+  /^[._-]|[._-]$/.test(pluginId) ||
+  pluginId.includes('..') ||
+  RESERVED_ID_PREFIXES.some(
+    (prefix) => pluginId === prefix || pluginId.startsWith(`${prefix}.`),
+  )
+) {
   console.error(`create-zylara-plugin: invalid plugin id "${pluginId}"`);
   process.exit(1);
 }
@@ -62,6 +86,7 @@ const { privateKey, publicKey } = generateKeyPairSync('ed25519');
 writeFileSync(
   join(target, 'META-INF', 'publisher.pem'),
   privateKey.export({ type: 'pkcs8', format: 'pem' }),
+  { mode: 0o600 },
 );
 writeFileSync(
   join(target, 'META-INF', 'publisher.pub'),
@@ -71,9 +96,10 @@ writeFileSync(
 // Fail early if the generated private key cannot be read back.
 createPublicKey(createPrivateKey(readFileSync(join(target, 'META-INF', 'publisher.pem'))));
 
+const cliPath = resolve(root, '..', '..', 'scripts', 'plugin', 'cli.mjs');
 console.log(`Created ${pluginId} in ${target}`);
 console.log('Next:');
-console.log(`  node ../../scripts/plugin/cli.mjs dev ${target}`);
+console.log(`  node ${cliPath} dev ${target}`);
 console.log(
-  `  node ../../scripts/plugin/cli.mjs build ${target} ${name}.zplugin --key ${target}/META-INF/publisher.pem --key-id dev-2026 --publisher example`,
+  `  node ${cliPath} build ${target} ${name}.zplugin --key ${target}/META-INF/publisher.pem --key-id dev-2026 --publisher example`,
 );

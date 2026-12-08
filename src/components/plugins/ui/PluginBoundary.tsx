@@ -13,13 +13,27 @@ interface PluginBoundaryProps {
 
 interface PluginBoundaryState {
   failed: boolean;
+  /** Version whose render failed; a newer version resets the boundary. */
+  version: string;
 }
 
 export class PluginBoundary extends Component<PluginBoundaryProps, PluginBoundaryState> {
-  state: PluginBoundaryState = { failed: false };
+  state: PluginBoundaryState = { failed: false, version: this.props.plugin.version };
 
-  static getDerivedStateFromError(): PluginBoundaryState {
+  static getDerivedStateFromError(): Partial<PluginBoundaryState> {
     return { failed: true };
+  }
+
+  componentDidUpdate(previous: PluginBoundaryProps) {
+    // An update that fixes the component must clear the sticky error state,
+    // otherwise the slot keeps showing "render failed" until the app restarts.
+    if (
+      this.state.failed &&
+      (previous.plugin.version !== this.props.plugin.version ||
+        previous.plugin.updatedAt !== this.props.plugin.updatedAt)
+    ) {
+      this.setState({ failed: false, version: this.props.plugin.version });
+    }
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {

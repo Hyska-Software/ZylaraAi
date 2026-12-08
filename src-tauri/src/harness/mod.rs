@@ -1611,6 +1611,23 @@ fn code_tool_definitions_with_mcp(
         }
         if let Some(manager) = crate::plugins::global_manager() {
             for definition in manager.tool_definitions(crate::domain::TurnProfile::Code) {
+                // Plugin modes apply to plugin tools in the Code profile too:
+                // `writes: "blocked"` and `tools.remove` must not be bypassed by
+                // the overlay that appends plugin tools after the static catalog.
+                if ctx
+                    .mode_tools_remove
+                    .iter()
+                    .any(|name| name == &definition.name)
+                {
+                    continue;
+                }
+                if ctx.mode_writes_blocked
+                    && manager
+                        .tool_risk(&definition.name)
+                        .is_some_and(|risk| risk == "write" || risk == "shell")
+                {
+                    continue;
+                }
                 if !definitions.iter().any(|known| known.name == definition.name) {
                     definitions.push(definition);
                 }
@@ -2516,7 +2533,10 @@ pub async fn run_turn(
                 context.fingerprint,
                 crate::harness::plugin_modes::fingerprint(&modes)
             );
-            let current = manager.config_fingerprint();
+            // Compare the full plugin fingerprint (contributions + active modes),
+            // not just the manager's, so toggling a plugin mode also reports
+            // `break_reason=plugin_config_changed` as documented.
+            let current = options.plugin_fingerprint.clone();
             if let Ok(Some(previous)) = deps.db.plugin_cache_fingerprint(&conversation.id) {
                 plugin_cache_changed = previous != current;
             }
@@ -2738,6 +2758,14 @@ pub async fn run_turn(
     if options.delegation_depth == 0 {
         if let Some(manager) = crate::plugins::global_manager() {
             for definition in manager.tool_definitions(TurnProfile::Code) {
+                let risk = manager.tool_risk(&definition.name);
+                if !tools::plugin_tool_allowed_by_modes(
+                    &options,
+                    &definition.name,
+                    risk.as_deref(),
+                ) {
+                    continue;
+                }
                 if tools::tool_allowed(&options, &definition.name)
                     && !code_tool_definitions_canonical
                         .iter()

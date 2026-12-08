@@ -23,6 +23,17 @@ fn active_turn_error(operation: &str) -> String {
     )
 }
 
+/// User-facing installs must carry the permission list the consent dialog
+/// showed. Without it a fresh install would silently grant nothing (fail-closed
+/// in `resolve_grants`) — failing here produces an actionable message instead of
+/// a plugin that installs disabled for no visible reason.
+fn require_consent(granted: Option<Vec<String>>) -> Result<Vec<String>, String> {
+    granted.ok_or_else(|| {
+        "PLUGIN_PERMISSIONS_REQUIRED: the installer must send the permissions the user approved"
+            .to_string()
+    })
+}
+
 #[tauri::command]
 pub fn list_plugins(state: State<'_, AppState>) -> PluginSnapshot {
     manager(&state).snapshot()
@@ -53,28 +64,14 @@ pub async fn inspect_plugin_url(
     state: State<'_, AppState>,
     url: String,
 ) -> Result<PluginPackageInspection, String> {
-    let parsed = url::Url::parse(&url).map_err(to_error)?;
-    if parsed.scheme() != "https" {
-        return Err("PLUGIN_PACKAGE_URL: package URL must use https".to_string());
-    }
-    let mut response = state
-        .http
-        .get(parsed)
-        .timeout(std::time::Duration::from_secs(120))
-        .send()
-        .await
-        .map_err(to_error)?;
-    if !response.status().is_success() {
-        return Err(format!("PLUGIN_PACKAGE_HTTP: status {}", response.status()));
-    }
     let limit = crate::plugins::contract::limits().trusted_package_bytes as usize;
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(to_error)? {
-        if bytes.len() + chunk.len() > limit {
-            return Err("PLUGIN_PACKAGE_TOO_LARGE: package exceeds the limit".to_string());
-        }
-        bytes.extend_from_slice(&chunk);
-    }
+    let bytes = crate::plugins::rpc::fetch_package_bytes(
+        &url,
+        limit,
+        std::time::Duration::from_secs(120),
+    )
+    .await
+    .map_err(to_error)?;
     manager(&state).inspect_bytes(&bytes).map_err(to_error)
 }
 
@@ -86,6 +83,7 @@ pub fn install_plugin(
     allow_unsigned: Option<bool>,
     allow_key_rotation: Option<bool>,
 ) -> Result<PluginRecord, String> {
+    let granted_permissions = require_consent(granted_permissions)?;
     let path = std::path::Path::new(&path);
     let existing = manager(&state)
         .inspect(path)
@@ -102,7 +100,7 @@ pub fn install_plugin(
             InstallOptions {
                 source: "file".to_string(),
                 allow_unsigned: allow_unsigned.unwrap_or(false),
-                granted_permissions,
+                granted_permissions: Some(granted_permissions),
             },
             allow_key_rotation.unwrap_or(false),
         )
@@ -115,6 +113,7 @@ pub fn install_plugin_folder(
     path: String,
     granted_permissions: Option<Vec<String>>,
 ) -> Result<PluginRecord, String> {
+    let granted_permissions = require_consent(granted_permissions)?;
     let existing = manager(&state)
         .inspect_dev_folder(std::path::Path::new(&path))
         .ok()
@@ -125,7 +124,10 @@ pub fn install_plugin_folder(
         return Err(active_turn_error("updating a plugin"));
     }
     manager(&state)
-        .install_dev_folder(std::path::Path::new(&path), granted_permissions)
+        .install_dev_folder(
+            std::path::Path::new(&path),
+            Some(granted_permissions),
+        )
         .map_err(to_error)
 }
 
@@ -137,28 +139,15 @@ pub async fn install_plugin_url(
     allow_unsigned: Option<bool>,
     allow_key_rotation: Option<bool>,
 ) -> Result<PluginRecord, String> {
-    let parsed = url::Url::parse(&url).map_err(to_error)?;
-    if parsed.scheme() != "https" {
-        return Err("PLUGIN_PACKAGE_URL: package URL must use https".to_string());
-    }
-    let mut response = state
-        .http
-        .get(parsed)
-        .timeout(std::time::Duration::from_secs(120))
-        .send()
-        .await
-        .map_err(to_error)?;
-    if !response.status().is_success() {
-        return Err(format!("PLUGIN_PACKAGE_HTTP: status {}", response.status()));
-    }
+    let granted_permissions = require_consent(granted_permissions)?;
     let limit = crate::plugins::contract::limits().trusted_package_bytes as usize;
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(to_error)? {
-        if bytes.len() + chunk.len() > limit {
-            return Err("PLUGIN_PACKAGE_TOO_LARGE: package exceeds the limit".to_string());
-        }
-        bytes.extend_from_slice(&chunk);
-    }
+    let bytes = crate::plugins::rpc::fetch_package_bytes(
+        &url,
+        limit,
+        std::time::Duration::from_secs(120),
+    )
+    .await
+    .map_err(to_error)?;
     if let Ok(inspection) = manager(&state).inspect_bytes(&bytes) {
         if manager(&state).record(&inspection.manifest.id).is_some()
             && !state.active_turns().is_empty()
@@ -172,7 +161,7 @@ pub async fn install_plugin_url(
             InstallOptions {
                 source: "url".to_string(),
                 allow_unsigned: allow_unsigned.unwrap_or(false),
-                granted_permissions,
+                granted_permissions: Some(granted_permissions),
             },
             allow_key_rotation.unwrap_or(false),
         )

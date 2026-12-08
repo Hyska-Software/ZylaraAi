@@ -30,6 +30,25 @@ const SCOPES = new Set(['root', 'layout', 'conversation', 'message', 'composer']
 const RISKS = new Set(['low', 'medium', 'high', 'critical']);
 const RECIPE_VALUES = contract.styleRecipes ?? {};
 
+/** Mirrors `PluginAction` in `src-tauri/src/plugins/manifest.rs`. */
+const ACTION_REQUIRED = {
+  openView: ['target'],
+  openPage: ['target'],
+  openPanel: ['target'],
+  openPanelTab: ['target'],
+  setLayout: ['target'],
+  openSettings: [],
+  setVariant: ['component', 'target'],
+  setPreset: ['target'],
+  toggleMode: ['target'],
+  insertDraft: ['text'],
+  openExternal: ['url'],
+  execute: ['method'],
+};
+const ACTION_KINDS = Object.keys(ACTION_REQUIRED);
+/** Mirrors the agent `PermissionMode` enum. */
+const AGENT_PERMISSION_MODES = ['read_only', 'edit', 'autonomous', 'review'];
+
 if (contract.apiVersion !== 2) fail('apiVersion must be 2');
 if (contract.manifestSchemaVersion !== 2) fail('manifestSchemaVersion must be 2');
 if (!Array.isArray(contract.layouts) || contract.layouts.length === 0) fail('layouts must be a non-empty array');
@@ -148,6 +167,7 @@ if (reservedSlots.some((id) => reservedComponents.includes(id))) {
 }
 
 const permissionIds = new Set();
+const PERMISSION_SCOPES = new Set(['none', 'id', 'host', 'path', 'event']);
 for (const permission of contract.permissions ?? []) {
   if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*$/.test(permission.id)) {
     fail(`invalid permission id: ${permission.id}`);
@@ -157,6 +177,17 @@ for (const permission of contract.permissions ?? []) {
   if (!RISKS.has(permission.risk)) fail(`permission ${permission.id} has invalid risk`);
   if (typeof permission.scoped !== 'boolean') fail(`permission ${permission.id} must declare scoped`);
   if (typeof permission.trustedOnly !== 'boolean') fail(`permission ${permission.id} must declare trustedOnly`);
+  const scopeKind = permission.scope ?? 'none';
+  if (!PERMISSION_SCOPES.has(scopeKind)) fail(`permission ${permission.id} has invalid scope: ${scopeKind}`);
+  if (permission.scoped !== (scopeKind !== 'none')) {
+    fail(`permission ${permission.id} scoped flag and scope kind disagree`);
+  }
+  if (permission.wildcard === true && !permission.scoped) {
+    fail(`permission ${permission.id} cannot allow a wildcard without a scope`);
+  }
+  if (permission.wildcard === true && scopeKind !== 'host') {
+    fail(`permission ${permission.id} may only allow wildcards for host scopes`);
+  }
 }
 for (const id of ['ui.override', 'ui.shell', 'unsafe.renderer', 'secrets.read']) {
   const permission = contract.permissions.find((entry) => entry.id === id);
@@ -182,12 +213,23 @@ for (const event of contract.events ?? []) {
   if (!Array.isArray(event.props)) fail(`event ${event.name} must have props[]`);
 }
 
+const rpcMethods = contract.rpc ?? [];
+if (!Array.isArray(rpcMethods) || rpcMethods.length === 0) fail('rpc must be a non-empty array');
+if (new Set(rpcMethods).size !== rpcMethods.length) fail('rpc has duplicates');
+for (const method of rpcMethods) {
+  if (typeof method !== 'string' || !/^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9]+)*$/.test(method)) {
+    fail(`invalid rpc method: ${method}`);
+  }
+}
+
 const limits = contract.limits ?? {};
 for (const key of [
   'packageBytes',
   'trustedPackageBytes',
   'files',
   'unpackedBytes',
+  'compressionRatio',
+  'singleFileBytes',
   'promptCharsPerPlugin',
   'promptCharsTotal',
   'kvBytes',
@@ -276,6 +318,14 @@ pub static PERMISSION_IDS: &[&str] = &[
 ${stringArray(contract.permissions.map((permission) => permission.id))}
 ];
 
+pub static PERMISSION_SCOPES: &[&str] = &[
+${stringArray(contract.permissions.map((permission) => permission.scope ?? 'none'))}
+];
+
+pub static WILDCARD_PERMISSIONS: &[&str] = &[
+${stringArray(contract.permissions.filter((permission) => permission.wildcard === true).map((permission) => permission.id))}
+];
+
 pub static RESERVED_PERMISSION_IDS: &[&str] = &[
 ${stringArray(reservedPermissions)}
 ];
@@ -286,6 +336,10 @@ ${stringArray(contract.permissions.filter((permission) => permission.trustedOnly
 
 pub static EVENT_NAMES: &[&str] = &[
 ${stringArray(contract.events.map((event) => event.name))}
+];
+
+pub static RPC_METHODS: &[&str] = &[
+${stringArray(rpcMethods)}
 ];
 
 pub static THEME_REQUIRED_TOKENS: &[&str] = &[
@@ -304,6 +358,8 @@ pub const LIMIT_PACKAGE_BYTES: u64 = ${limits.packageBytes};
 pub const LIMIT_TRUSTED_PACKAGE_BYTES: u64 = ${limits.trustedPackageBytes};
 pub const LIMIT_FILES: usize = ${limits.files};
 pub const LIMIT_UNPACKED_BYTES: u64 = ${limits.unpackedBytes};
+pub const LIMIT_COMPRESSION_RATIO: u64 = ${limits.compressionRatio};
+pub const LIMIT_SINGLE_FILE_BYTES: u64 = ${limits.singleFileBytes};
 pub const LIMIT_PROMPT_CHARS_PER_PLUGIN: usize = ${limits.promptCharsPerPlugin};
 pub const LIMIT_PROMPT_CHARS_TOTAL: usize = ${limits.promptCharsTotal};
 pub const LIMIT_KV_BYTES: u64 = ${limits.kvBytes};
@@ -376,6 +432,15 @@ ${stringArray(contract.permissions.map((permission) => permission.id))}
 ] as const;
 export type PluginPermissionId = (typeof PERMISSION_IDS)[number];
 
+export const PERMISSION_SCOPES = [
+${stringArray(contract.permissions.map((permission) => permission.scope ?? 'none'))}
+] as const;
+export type PluginPermissionScope = (typeof PERMISSION_SCOPES)[number];
+
+export const WILDCARD_PERMISSIONS = [
+${stringArray(contract.permissions.filter((permission) => permission.wildcard === true).map((permission) => permission.id))}
+] as const;
+
 export const RESERVED_PERMISSION_IDS = [
 ${stringArray(reservedPermissions)}
 ] as const;
@@ -385,6 +450,11 @@ ${stringArray(contract.events.map((event) => event.name))}
 ] as const;
 export type PluginEventName = (typeof EVENT_NAMES)[number];
 
+export const RPC_METHODS = [
+${stringArray(rpcMethods)}
+] as const;
+export type PluginRpcMethod = (typeof RPC_METHODS)[number];
+
 export const PLUGIN_LIMITS = ${JSON.stringify(limits, null, 2)} as const;
 
 export const PLUGIN_UI_LIMITS = ${JSON.stringify(uiLimits, null, 2)} as const;
@@ -392,6 +462,78 @@ export const PLUGIN_UI_LIMITS = ${JSON.stringify(uiLimits, null, 2)} as const;
 
 const rustPath = join(root, 'src-tauri', 'src', 'plugins', 'contract_generated.rs');
 const sdkPath = join(root, 'packages', 'plugin-sdk', 'src', 'contract.generated.ts');
+
+// The manifest schema mirrors the Rust validator for editors and CI. It is
+// hand-written, so this guard keeps it from drifting from the contract.
+function checkManifestSchema() {
+  const schemaPath = join(root, 'data', 'plugin-manifest.schema.json');
+  let schema;
+  try {
+    schema = JSON.parse(readFileSync(schemaPath, 'utf8'));
+  } catch (error) {
+    fail(`cannot read data/plugin-manifest.schema.json: ${error.message}`);
+  }
+  const required = schema.required ?? [];
+  if (!required.includes('runtime')) fail('schema: `runtime` must be required');
+  const runtime = schema.properties?.runtime ?? {};
+  if (!(runtime.required ?? []).includes('ui')) fail('schema: `runtime.ui` must be required');
+  const pattern = schema.properties?.permissions?.items?.pattern;
+  if (typeof pattern !== 'string') fail('schema: permissions.items.pattern is missing');
+  const inner = pattern.replace(/^\^/, '').replace(/\$$/, '').replace(/^\(/, '').replace(/\)$/, '');
+  const schemaPermissions = new Set(
+    inner.split('|').map((arm) => arm.split(/[:\[]/)[0].replace(/\\/g, '')),
+  );
+  const expectedPermissions = new Set(permissionIds);
+  for (const id of expectedPermissions) {
+    if (!schemaPermissions.has(id)) fail(`schema: permission \`${id}\` is missing from the pattern`);
+  }
+  for (const id of schemaPermissions) {
+    if (reservedPermissions.includes(id)) {
+      fail(`schema: reserved permission \`${id}\` must be rejected by the pattern`);
+    }
+    if (!expectedPermissions.has(id)) fail(`schema: permission \`${id}\` is not in the contract`);
+  }
+  const action = schema.$defs?.action;
+  if (!action || !Array.isArray(action.oneOf)) {
+    fail('schema: $defs.action must be a oneOf with one branch per action kind');
+  }
+  const actionKinds = (action.oneOf ?? []).map((branch) => branch.properties?.kind?.const).sort();
+  const expectedKinds = [...ACTION_KINDS].sort();
+  if (JSON.stringify(actionKinds) !== JSON.stringify(expectedKinds)) {
+    fail(`schema: action kinds diverge (${actionKinds.join(', ')})`);
+  }
+  for (const branch of action.oneOf ?? []) {
+    const kind = branch.properties?.kind?.const;
+    const needs = ACTION_REQUIRED[kind] ?? [];
+    for (const field of needs) {
+      if (!(branch.required ?? []).includes(field)) {
+        fail(`schema: action kind \`${kind}\` must require \`${field}\``);
+      }
+    }
+  }
+  const permissionMode = schema.$defs?.agentTemplate?.properties?.permissionMode?.enum;
+  if (JSON.stringify(permissionMode) !== JSON.stringify(AGENT_PERMISSION_MODES)) {
+    fail('schema: agentTemplate.permissionMode enum diverges from the validator');
+  }
+}
+
+checkManifestSchema();
+
+if (process.argv.includes('--check')) {
+  const stale = [rustPath, sdkPath].filter((path) => {
+    try {
+      return readFileSync(path, 'utf8') !== (path === rustPath ? rust : sdk);
+    } catch {
+      return true;
+    }
+  });
+  if (stale.length > 0) {
+    fail(`generated files are stale: ${stale.join(', ')} — run pnpm plugin:contract`);
+  }
+  console.log('plugin-contract: contract, schema and mirrors are in sync');
+  process.exit(0);
+}
+
 mkdirSync(dirname(rustPath), { recursive: true });
 mkdirSync(dirname(sdkPath), { recursive: true });
 writeFileSync(rustPath, rust, 'utf8');

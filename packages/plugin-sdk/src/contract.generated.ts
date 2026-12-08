@@ -302,6 +302,51 @@ export const PERMISSION_IDS = [
 ] as const;
 export type PluginPermissionId = (typeof PERMISSION_IDS)[number];
 
+export const PERMISSION_SCOPES = [
+    "id",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "id",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "path",
+    "path",
+    "host",
+    "none",
+    "none",
+    "none",
+    "event",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+] as const;
+export type PluginPermissionScope = (typeof PERMISSION_SCOPES)[number];
+
+export const WILDCARD_PERMISSIONS = [
+    "net",
+] as const;
+
 export const RESERVED_PERMISSION_IDS = [
     "process.spawn",
     "dialog",
@@ -321,6 +366,32 @@ export const EVENT_NAMES = [
 ] as const;
 export type PluginEventName = (typeof EVENT_NAMES)[number];
 
+export const RPC_METHODS = [
+    "ping",
+    "storage.get",
+    "storage.set",
+    "storage.remove",
+    "storage.list",
+    "settings.get",
+    "settings.set",
+    "settings.all",
+    "secrets.has",
+    "secrets.names",
+    "secrets.read",
+    "net.request",
+    "chat.read",
+    "chat.draft",
+    "chat.list",
+    "log",
+    "notify",
+    "opener.open",
+    "clipboard.read",
+    "fs.read",
+    "fs.write",
+    "fs.list",
+] as const;
+export type PluginRpcMethod = (typeof RPC_METHODS)[number];
+
 export const PLUGIN_LIMITS = {
   "packageBytes": 52428800,
   "trustedPackageBytes": 209715200,
@@ -332,6 +403,8 @@ export const PLUGIN_LIMITS = {
   "dataBytes": 104857600,
   "logBytes": 5242880,
   "networkBytes": 10485760,
+  "compressionRatio": 100,
+  "singleFileBytes": 20971520,
   "rpcBytes": 1048576,
   "toolResultChars": 120000,
   "toolTimeoutSecs": 60,

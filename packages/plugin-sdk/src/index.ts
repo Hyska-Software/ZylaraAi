@@ -6,6 +6,8 @@
  */
 export * from './contract.generated';
 
+import { PERMISSION_IDS, RESERVED_PERMISSION_IDS } from './contract.generated';
+
 export interface PluginInit {
   type: 'init';
   pluginId: string;

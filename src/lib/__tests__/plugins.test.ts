@@ -148,6 +148,22 @@ function record(overrides: Partial<PluginRecord> = {}): PluginRecord {
         trustedOnly: false,
       },
       {
+        id: 'ui.nav',
+        granted: true,
+        risk: 'low',
+        scoped: false,
+        description: 'nav',
+        trustedOnly: false,
+      },
+      {
+        id: 'ui.variant',
+        granted: true,
+        risk: 'low',
+        scoped: false,
+        description: 'variant',
+        trustedOnly: false,
+      },
+      {
         id: 'ui.slot:chat.composer.toolbar',
         granted: true,
         risk: 'low',
@@ -270,7 +286,20 @@ describe('plugin registry', () => {
   });
 
   it('projects trusted component overrides and wrappers into the UI state', () => {
-    const plugin = record({ trusted: true });
+    const plugin = record({
+      trusted: true,
+      permissions: [
+        ...record().permissions,
+        {
+          id: 'ui.override:chat.welcome',
+          granted: true,
+          risk: 'critical',
+          scoped: true,
+          description: 'override',
+          trustedOnly: true,
+        },
+      ],
+    });
     setPluginSnapshot(snapshot([plugin]));
     const Host: PluginComponent = () => createElement('div', null, 'host');
     const Override: PluginComponent = () => createElement('div', null, 'plugin');

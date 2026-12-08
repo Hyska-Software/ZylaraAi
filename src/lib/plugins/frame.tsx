@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 
 import { api } from '@/lib/api';
 import { useUiStore } from '@/lib/store/uiStore';
+import { PLUGIN_LIMITS } from './contract';
 import { pluginUiState } from './ui/registry';
 import { useThemeRevision } from '@/lib/theme/useThemeRevision';
 import { cn } from '@/lib/utils';
@@ -38,7 +39,32 @@ export type PluginFrameKind =
   | 'genui';
 
 const FRAME_LOAD_TIMEOUT_MS = 12_000;
+/** Consecutive failures before the host disables a plugin on its own. */
+const FAILURES_BEFORE_DISABLE = 3;
+/**
+ * Slot frames are mounted once per message, so a long conversation would create
+ * hundreds of iframes. The budget keeps at most this many live slot frames per
+ * plugin and renders a placeholder for the rest.
+ */
+const MAX_SLOT_FRAMES_PER_PLUGIN = 8;
 const failures = new Map<string, number>();
+const slotFrames = new Map<string, number>();
+
+/** Reserves a slot-frame slot for a plugin; returns `null` when over budget. */
+function reserveSlotFrame(pluginId: string): (() => void) | null {
+  const current = slotFrames.get(pluginId) ?? 0;
+  if (current >= MAX_SLOT_FRAMES_PER_PLUGIN) return null;
+  slotFrames.set(pluginId, current + 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const next = (slotFrames.get(pluginId) ?? 1) - 1;
+    if (next <= 0) slotFrames.delete(pluginId);
+    else slotFrames.set(pluginId, next);
+  };
+}
+
 const liveFrames = new Set<{
   pluginId: string;
   isReady: () => boolean;
@@ -68,7 +94,10 @@ export function reportPluginFailure(plugin: PluginRecord, message: string): void
     .catch(() => {});
   const count = (failures.get(plugin.id) ?? 0) + 1;
   failures.set(plugin.id, count);
-  if (count !== 3) return;
+  // `>= 3` (not `=== 3`) so a plugin re-enabled after its third failure is
+  // disabled again on the next one instead of looping forever.
+  if (count < FAILURES_BEFORE_DISABLE) return;
+  failures.delete(plugin.id);
   void api
     .setPluginEnabled(plugin.id, false)
     .then(() => usePluginStore.getState().reload())
@@ -198,10 +227,29 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
     contextRef.current = context;
     const readyRef = useRef(false);
     readyRef.current = ready;
-    const contextKey = JSON.stringify(context ?? {});
+    const contextKey = useMemo(() => {
+      try {
+        return JSON.stringify(context ?? {});
+      } catch {
+        // A circular context must not crash the frame (and the boundary around
+        // it): the value still reaches the plugin through `contextRef`.
+        return '';
+      }
+    }, [context]);
     const callbackRef = useRef({ onReady, onError });
     callbackRef.current = { onReady, onError };
     const backend = kind === 'backend';
+    const reservation = useRef<{ done: boolean; release: (() => void) | null }>({
+      done: false,
+      release: null,
+    });
+    // Reserved during render so the frame is never mounted over the budget.
+    if (kind === 'slot' && !reservation.current.done) {
+      reservation.current.done = true;
+      reservation.current.release = reserveSlotFrame(plugin.id);
+    }
+    const overBudget = kind === 'slot' && reservation.current.release === null;
+    useEffect(() => () => reservation.current.release?.(), []);
 
     const send = (message: Record<string, unknown>) => {
       frameRef.current?.contentWindow?.postMessage({ ...message, token }, '*');
@@ -230,12 +278,19 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
         const data = event.data as Record<string, unknown> | null;
         if (!data || data.token !== token || typeof data.type !== 'string') return;
         if (data.type === 'ready') {
+          const first = !readyRef.current;
+          readyRef.current = true;
           setReady(true);
           failures.delete(plugin.id);
           send(initMessage());
-          callbackRef.current.onReady?.();
+          // `ready` is replayable by the frame (it may re-init after its own
+          // reload) but the host callback must run once per mount.
+          if (first) callbackRef.current.onReady?.();
           return;
         }
+        // Everything below requires the handshake: a frame that has not sent
+        // `ready` cannot call RPC, answer tool calls or drive host actions.
+        if (!readyRef.current) return;
         if (data.type === 'resize') {
           if (backend) return;
           const next = Number(data.height);
@@ -289,18 +344,46 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
         }
         if (data.type === 'tool-result') {
           const callId = typeof data.callId === 'string' ? data.callId : '';
-          pendingTools.current.get(callId)?.({
-            callId,
-            content: '',
-            isError: false,
-            ...(typeof data.result === 'object' && data.result ? data.result : {}),
-          } as PluginToolResult);
+          const pending = pendingTools.current.get(callId);
+          if (!pending) return;
           pendingTools.current.delete(callId);
+          // Field by field: the frame may only supply the payload, never the
+          // identity of the call (the backend also checks `pluginId`).
+          const raw =
+            typeof data.result === 'object' && data.result
+              ? (data.result as Record<string, unknown>)
+              : {};
+          const content =
+            typeof raw.content === 'string'
+              ? raw.content.slice(0, PLUGIN_LIMITS.toolResultChars)
+              : '';
+          const images = Array.isArray(raw.images)
+            ? (raw.images.slice(0, 4) as PluginToolResult['images'])
+            : undefined;
+          pending({
+            pluginId: plugin.id,
+            callId,
+            content,
+            isError: raw.isError === true,
+            summary: typeof raw.summary === 'string' ? raw.summary : undefined,
+            presentation: raw.presentation,
+            images,
+          });
           return;
         }
         if (data.type === 'rpc') {
           const id = typeof data.id === 'string' ? data.id : '';
           const method = typeof data.method === 'string' ? data.method : '';
+          let paramsSize = 0;
+          try {
+            paramsSize = JSON.stringify(data.params ?? {}).length;
+          } catch {
+            paramsSize = Number.MAX_SAFE_INTEGER;
+          }
+          if (paramsSize > PLUGIN_LIMITS.rpcBytes) {
+            send({ type: 'rpc-result', id, error: 'PLUGIN_RPC_TOO_LARGE' });
+            return;
+          }
           void api
             .pluginRpc(plugin.id, method, data.params ?? {})
             .then((result) => send({ type: 'rpc-result', id, result }))
@@ -414,6 +497,17 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
           role="alert"
         >
           {failed}
+        </div>
+      );
+    }
+
+    if (overBudget) {
+      return (
+        <div
+          className={cn('text-[11px] text-foreground-subtle', className)}
+          data-plugin-frame-budget={plugin.id}
+        >
+          {plugin.name}
         </div>
       );
     }

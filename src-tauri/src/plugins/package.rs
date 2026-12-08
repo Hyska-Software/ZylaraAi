@@ -94,6 +94,18 @@ pub fn read_bytes(bytes: &[u8], allow_unsigned: bool) -> Result<PackageFiles> {
         if entry.size() > limits.unpacked_bytes {
             bail!("ZIP entry `{name}` is too large");
         }
+        // Ratio and per-file caps are checked before decompressing: a 1 KB entry
+        // declaring 200 MB would otherwise be expanded into the heap first.
+        if entry.size() > limits.single_file_bytes {
+            bail!(
+                "ZIP entry `{name}` exceeds the {} byte limit for a single file",
+                limits.single_file_bytes
+            );
+        }
+        let compressed = entry.compressed_size().max(1);
+        if entry.size() / compressed > limits.compression_ratio.max(1) {
+            bail!("ZIP entry `{name}` is compressed beyond the allowed ratio");
+        }
         let mut data = Vec::with_capacity(entry.size().min(8 * 1024 * 1024) as usize);
         entry
             .read_to_end(&mut data)

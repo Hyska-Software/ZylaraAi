@@ -195,8 +195,10 @@ export default function App() {
       ) ?? null
     );
   }, [disabledDockTabs, layoutMode, pluginDockTab, pluginDockUiEnabled, pluginUi.panelTabs]);
+  // A dismissed takeover stays dismissed, and an explicitly opened plugin tab
+  // wins over any pending takeover so the user always sees what they clicked.
   const takeoverDock =
-    pluginDockClosed[layoutMode] || !pluginDockUiEnabled
+    pluginDockClosed[layoutMode] || !pluginDockUiEnabled || activeDockTab
       ? undefined
       : pluginUi.panelTabs.find(
           (entry) =>

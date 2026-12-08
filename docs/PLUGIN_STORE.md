@@ -57,12 +57,16 @@ resolvido contra o registry; pacotes locais só funcionam em developer mode.
    Se o registry estiver offline, o índice assinado do cache continua sendo
    usado (nunca um cache sem verificação de assinatura/pin); cache JSON corrompido
    é descartado e o índice é baixado novamente.
-2. Chave do registry é pinada; troca/revogação bloqueia.
-3. `check_plugin_updates` compara semver e lista permissões novas.
+2. Chave do registry é pinada **pela URL**: troca de `keyId` ou de material é
+   recusada com `PLUGIN_REGISTRY_KEY_CHANGED`; revogação bloqueia.
+3. `check_plugin_updates` compara semver e lista permissões novas. Só o canal
+   `stable` é oferecido por padrão (candidatos `beta` exigem developer mode).
 4. `update_plugin`/`install_plugin_store` exige consentimento quando há
-   permissão nova; baixa, confere SHA-256, id/versão e assinatura do publisher
-   contra a chave do índice **antes** de extrair.
-5. Falha restaura a versão anterior; rollback explícito usa `rollback_plugin`.
+   permissão nova; baixa, exige `packageSha256` (índice sem hash é inválido),
+   confere o hash, id/versão e assinatura do publisher contra a chave do índice
+   **antes** de extrair.
+5. Falha restaura a versão anterior (swap atômico + transação no DB); rollback
+   explícito usa `rollback_plugin` e re-verifica a assinatura da versão anterior.
 6. Versão revogada é desabilitada com motivo, mantendo dados.
 
 ## Publicação (referência)

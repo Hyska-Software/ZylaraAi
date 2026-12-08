@@ -52,6 +52,7 @@ export function PluginDockTabHost({
     <div
       className={className ?? 'flex h-full min-h-0 flex-col bg-surface-raised'}
       data-plugin-dock-tab={tab.key}
+      role="region"
       aria-label={title}
     >
       <div className="min-h-0 flex-1">
@@ -66,6 +67,7 @@ export function PluginDockTabHost({
           </PluginBoundary>
         ) : tab.entry ? (
           <PluginFrame
+            key={`${tab.pluginId}:${tab.entry}:${layout}`}
             plugin={tab.plugin}
             entry={tab.entry}
             kind="dock"

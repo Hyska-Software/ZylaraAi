@@ -83,6 +83,8 @@ in Rust; unknown methods and ungranted calls fail closed.
 | `dataBytes` | 104857600 |
 | `logBytes` | 5242880 |
 | `networkBytes` | 10485760 |
+| `compressionRatio` | 100 |
+| `singleFileBytes` | 20971520 |
 | `rpcBytes` | 1048576 |
 | `toolResultChars` | 120000 |
 | `toolTimeoutSecs` | 60 |

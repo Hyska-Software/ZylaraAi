@@ -5,7 +5,7 @@
 //! is allowlisted, HTTPS-only, redirect-revalidated and blocks loopback/private
 //! targets (including DNS answers).
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
@@ -18,6 +18,73 @@ use super::PluginManager;
 
 const MAX_SETTINGS_JSON: usize = 256 * 1024;
 const MAX_NET_REDIRECTS: usize = 3;
+
+/// Downloads a plugin package without trusting the network stack.
+///
+/// The shared `AppState::http` client follows redirects to any host (including
+/// loopback and link-local metadata endpoints), so package download paths use
+/// this helper instead: HTTPS only, one validated DNS pin per hop, redirects
+/// followed manually (max 3) and every hop re-checked against `is_forbidden_ip`.
+pub async fn fetch_package_bytes(url: &str, limit: usize, timeout: Duration) -> Result<Vec<u8>> {
+    let mut current = url::Url::parse(url).context("PLUGIN_PACKAGE_URL: invalid URL")?;
+    for redirect in 0..=MAX_NET_REDIRECTS {
+        if current.scheme() != "https" {
+            bail!("PLUGIN_PACKAGE_URL: package URL must use https");
+        }
+        let host = current
+            .host_str()
+            .ok_or_else(|| anyhow::anyhow!("PLUGIN_PACKAGE_URL: URL has no host"))?
+            .to_string();
+        let port = current.port_or_known_default().unwrap_or(443);
+        let addresses = tokio::net::lookup_host((host.as_str(), port))
+            .await
+            .context("PLUGIN_PACKAGE_URL: cannot resolve host")?
+            .collect::<Vec<_>>();
+        if addresses.is_empty() {
+            bail!("PLUGIN_PACKAGE_URL: host did not resolve");
+        }
+        if addresses.iter().any(|address| is_forbidden_ip(address.ip())) {
+            bail!("PLUGIN_PACKAGE_URL: private/loopback target is not allowed");
+        }
+        let mut builder = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(timeout)
+            .user_agent(format!("Zylara/{}", env!("CARGO_PKG_VERSION")));
+        for address in &addresses {
+            builder = builder.resolve(&host, *address);
+        }
+        let client = builder.build().context("cannot build HTTP client")?;
+        let response = client
+            .get(current.clone())
+            .send()
+            .await
+            .context("PLUGIN_PACKAGE_HTTP: download failed")?;
+        let status = response.status();
+        if matches!(status.as_u16(), 301 | 302 | 303 | 307 | 308) && redirect < MAX_NET_REDIRECTS {
+            let location = response
+                .headers()
+                .get(reqwest::header::LOCATION)
+                .ok_or_else(|| anyhow::anyhow!("PLUGIN_PACKAGE_HTTP: redirect without Location"))?;
+            let location = location.to_str().context("invalid redirect")?;
+            current = current.join(location).context("invalid redirect URL")?;
+            continue;
+        }
+        if !status.is_success() {
+            bail!("PLUGIN_PACKAGE_HTTP: status {status}");
+        }
+        let mut bytes = Vec::new();
+        let mut response = response;
+        while let Some(chunk) = response.chunk().await.context("PLUGIN_PACKAGE_HTTP: stream failed")? {
+            if bytes.len() + chunk.len() > limit {
+                bail!("PLUGIN_PACKAGE_TOO_LARGE: package exceeds the limit");
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        return Ok(bytes);
+    }
+    bail!("PLUGIN_PACKAGE_HTTP: too many redirects")
+}
+
 
 fn params_size(params: &Value) -> Option<usize> {
     serde_json::to_vec(params).ok().map(|bytes| bytes.len())
@@ -628,7 +695,7 @@ impl PluginManager {
 
     fn fs_read(&self, _plugin_id: &str, grants: &[String], params: &Value) -> Result<Value> {
         let requested = Self::fs_path(params)?;
-        let path = std::fs::canonicalize(&requested)
+        let path = dunce::canonicalize(&requested)
             .with_context(|| format!("cannot resolve {}", requested.display()))?;
         if !permissions::fs_path_allowed(grants, "fs.read", &path) {
             bail!("{ERR_PERMISSION_DENIED}: no `fs.read` grant matches the path");
@@ -660,11 +727,15 @@ impl PluginManager {
     }
 
     fn fs_write(&self, _plugin_id: &str, grants: &[String], params: &Value) -> Result<Value> {
+        use std::io::Write as _;
+
         let requested = Self::fs_path(params)?;
         let parent = requested
             .parent()
             .ok_or_else(|| anyhow::anyhow!("PLUGIN_RPC_INVALID: path has no parent"))?;
-        let parent = std::fs::canonicalize(parent)
+        // `dunce` drops the Windows verbatim prefix (`\\?\`) that would never
+        // match a glob grant written as `C:/work/**`.
+        let parent = dunce::canonicalize(parent)
             .with_context(|| format!("cannot resolve {}", parent.display()))?;
         let name = requested
             .file_name()
@@ -673,12 +744,6 @@ impl PluginManager {
         if !permissions::fs_path_allowed(grants, "fs.write", &path) {
             bail!("{ERR_PERMISSION_DENIED}: no `fs.write` grant matches the path");
         }
-        if std::fs::symlink_metadata(&path)
-            .map(|metadata| metadata.file_type().is_symlink())
-            .unwrap_or(false)
-        {
-            bail!("PLUGIN_RPC_INVALID: refusing to write through a symlink");
-        }
         let content = params
             .get("content")
             .and_then(Value::as_str)
@@ -686,14 +751,39 @@ impl PluginManager {
         if content.len() > 2 * 1024 * 1024 {
             bail!("PLUGIN_QUOTA_FS: write exceeds 2 MiB");
         }
-        std::fs::write(&path, content)
+        // Open first, then write through the handle: a symlink swapped in after
+        // the grant check cannot redirect the write to another tree.
+        let mut file = match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(file) => file,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                if std::fs::symlink_metadata(&path)
+                    .map(|metadata| metadata.file_type().is_symlink())
+                    .unwrap_or(false)
+                {
+                    bail!("PLUGIN_RPC_INVALID: refusing to write through a symlink");
+                }
+                std::fs::OpenOptions::new()
+                    .write(true)
+                    .truncate(true)
+                    .open(&path)
+                    .with_context(|| format!("cannot open {}", path.display()))?
+            }
+            Err(error) => {
+                return Err(error).with_context(|| format!("cannot create {}", path.display()));
+            }
+        };
+        file.write_all(content.as_bytes())
             .with_context(|| format!("cannot write {}", path.display()))?;
         Ok(json!({ "path": path.to_string_lossy(), "bytes": content.len() }))
     }
 
     fn fs_list(&self, _plugin_id: &str, grants: &[String], params: &Value) -> Result<Value> {
         let requested = Self::fs_path(params)?;
-        let path = std::fs::canonicalize(&requested)
+        let path = dunce::canonicalize(&requested)
             .with_context(|| format!("cannot resolve {}", requested.display()))?;
         if !permissions::fs_path_allowed(grants, "fs.read", &path) {
             bail!("{ERR_PERMISSION_DENIED}: no `fs.read` grant matches the path");
@@ -721,6 +811,13 @@ impl PluginManager {
 }
 
 fn is_forbidden_ip(ip: IpAddr) -> bool {
+    // IPv4-mapped IPv6 (`::ffff:127.0.0.1`) reaches the same host as the v4
+    // address, so it must be classified by its v4 form.
+    if let IpAddr::V6(v6) = ip {
+        if let Some(v4) = v6.to_ipv4_mapped() {
+            return is_forbidden_ip(IpAddr::V4(v4));
+        }
+    }
     match ip {
         IpAddr::V4(ip) => {
             ip.is_private()
@@ -738,7 +835,7 @@ fn is_forbidden_ip(ip: IpAddr) -> bool {
                 || ip.is_unspecified()
                 || ip.is_unique_local()
                 || ip.is_unicast_link_local()
-                || ip == Ipv6Addr::LOCALHOST
+                || ip.is_multicast()
         }
     }
 }

@@ -84,6 +84,9 @@ fn validate_fallback(state: &AppState, input: &AgentInput) -> Result<(), String>
 /// list must stay a subset (`null` means "all", which is wider).
 fn template_capability_widened(allowed: &Value, current: &Value) -> bool {
     match allowed {
+        // `true` is a no-op for a deny-only template: capabilities start from the
+        // product defaults, so a template cannot grant anything by setting it.
+        Value::Bool(true) => false,
         // `null` keeps the product default, which is enabled for most
         // capabilities (including inherited Composio access), so it widens an
         // explicit `false` from a template.
@@ -100,7 +103,22 @@ fn template_capability_widened(allowed: &Value, current: &Value) -> bool {
             }),
             _ => true,
         },
-        _ => false,
+        // Anything a template cannot express as a `false`/list/object is either
+        // an explicit grant (`true`) or an unknown shape: both widen the
+        // capability set, so the agent is rejected.
+        _ => true,
+    }
+}
+
+/// Ordering used to compare permission modes: a template may ship a stricter
+/// mode, never a more autonomous one than the user picked in the editor.
+fn permission_mode_rank(mode: &str) -> u8 {
+    match mode {
+        "read_only" => 0,
+        "review" => 1,
+        "edit" => 2,
+        "autonomous" => 3,
+        _ => 2,
     }
 }
 
@@ -108,8 +126,15 @@ fn validate_template(state: &AppState, input: &AgentInput) -> Result<(), String>
     let Some(reference) = input.template.as_ref() else {
         return Ok(());
     };
-    let manager = crate::plugins::global_manager()
-        .ok_or_else(|| crate::i18n::t("agents.commands.templateUnknown").to_string())?;
+    let manager = crate::plugins::global_manager().ok_or_else(|| {
+        crate::i18n::t_args(
+            "agents.commands.templateUnknown",
+            &[
+                ("plugin_id", &reference.plugin_id),
+                ("template_id", &reference.template_id),
+            ],
+        )
+    })?;
     let template = manager
         .agent_templates()
         .into_iter()
@@ -135,6 +160,20 @@ fn validate_template(state: &AppState, input: &AgentInput) -> Result<(), String>
             return Err(crate::i18n::t_args(
                 "agents.commands.templateWidened",
                 &[("capability", key)],
+            ));
+        }
+    }
+    // `permissionMode` is deny-only as well: a template cannot start the agent
+    // in a more autonomous mode than the one chosen in the editor.
+    if let Some(declared) = template.permission_mode.as_deref() {
+        let requested = serde_json::to_value(&input.permission_mode)
+            .ok()
+            .and_then(|value| value.as_str().map(str::to_string))
+            .unwrap_or_default();
+        if permission_mode_rank(&requested) > permission_mode_rank(declared) {
+            return Err(crate::i18n::t_args(
+                "agents.commands.templateWidened",
+                &[("capability", "permissionMode")],
             ));
         }
     }

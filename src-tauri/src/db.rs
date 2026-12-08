@@ -21,6 +21,7 @@ use crate::agents::{
     AgentInboxItem, AgentInput, AgentMemory, AgentMemoryInput, AgentPlaybook, AgentPlaybookRun,
     AgentRoutine, AgentRoutineInput, AgentRoutineQueueItem, AgentRoutineRun, AgentSharedMemory,
     AgentSuggestion, AgentTask, AgentTaskEvent,
+    AgentTemplateRef,
     AgentTaskInput, AgentThreadCursor, AgentThreadPage, AgentUsage, DailyUsageStats,
     ModelUsageStats, UsageStats, UsageStatsTotals,
 };
@@ -142,6 +143,7 @@ CREATE TABLE IF NOT EXISTS agents (
   docker_image      TEXT,
   acp_agent_id      TEXT,
   computer_environment TEXT NOT NULL DEFAULT 'auto',
+  template_json     TEXT,
   archived_at       INTEGER,
   created_at        INTEGER NOT NULL,
   updated_at        INTEGER NOT NULL
@@ -1353,6 +1355,22 @@ fn decode_opt_value(raw: Option<String>) -> Option<Value> {
     raw.and_then(|raw| serde_json::from_str(&raw).ok())
 }
 
+/// Reads the plugin-template origin of every agent in one query.
+fn agent_templates(conn: &Connection) -> Result<std::collections::HashMap<String, AgentTemplateRef>> {
+    let mut stmt = conn.prepare("SELECT id, template_json FROM agents WHERE template_json IS NOT NULL")?;
+    let rows = stmt.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))
+    })?;
+    let mut templates = std::collections::HashMap::new();
+    for row in rows {
+        let (id, raw) = row?;
+        if let Some(reference) = raw.and_then(|value| serde_json::from_str(&value).ok()) {
+            templates.insert(id, reference);
+        }
+    }
+    Ok(templates)
+}
+
 /// Adds `column` to `table` when an older database is missing it.
 fn ensure_column(conn: &Connection, table: &str, column: &str, ddl: &str) -> Result<()> {
     let has_column = {
@@ -2254,6 +2272,9 @@ fn agent_from_row(row: &Row<'_>) -> rusqlite::Result<Agent> {
         computer_environment: crate::agents::normalize_computer_environment(
             &row.get::<_, String>(22)?,
         ),
+        // Filled by `agent_query` from a separate lookup so `AGENT_COLUMNS`
+        // stays stable for every statement that shares it.
+        template: None,
         archived_at: row.get(23)?,
         created_at: row.get(24)?,
         updated_at: row.get(25)?,
@@ -3218,6 +3239,13 @@ impl Db {
         )?;
         // Biblioteca: `favorite` + `conversation_id` nullable (uploads do usuário).
         migrate_artifacts_schema(conn)?;
+        // Agentes: origem em template de plugin (coluna JSON aditiva).
+        ensure_column(
+            conn,
+            "agents",
+            "template_json",
+            "ALTER TABLE agents ADD COLUMN template_json TEXT",
+        )?;
         // Canais: anexos por mensagem (coluna JSON aditiva).
         migrate_agent_channel_messages_schema(conn)?;
         // Cache de prompt: colunas aditivas em `usage_log` (as tabelas novas são
@@ -3645,16 +3673,26 @@ impl Db {
              CASE WHEN a.pinned = 1 THEN '' ELSE a.department END COLLATE NOCASE, \
              a.sort_order, a.name COLLATE NOCASE"
         );
-        let mut stmt = conn.prepare(&sql)?;
-        let rows = match id {
-            Some(id) => stmt
-                .query_map(params![include_archived as i64, id], agent_from_row)?
-                .collect::<rusqlite::Result<Vec<_>>>()?,
-            None => stmt
-                .query_map(params![include_archived as i64], agent_from_row)?
-                .collect::<rusqlite::Result<Vec<_>>>()?,
+        let mut agents = {
+            let mut stmt = conn.prepare(&sql)?;
+            let rows = match id {
+                Some(id) => stmt
+                    .query_map(params![include_archived as i64, id], agent_from_row)?
+                    .collect::<rusqlite::Result<Vec<_>>>()?,
+                None => stmt
+                    .query_map(params![include_archived as i64], agent_from_row)?
+                    .collect::<rusqlite::Result<Vec<_>>>()?,
+            };
+            rows
         };
-        Ok(rows)
+        // Plugin template origin lives in its own column so `AGENT_COLUMNS` can
+        // stay stable for the statements that share it. One extra query keeps
+        // `list_agents`/`get_agent` cheap.
+        let templates = agent_templates(&conn)?;
+        for agent in &mut agents {
+            agent.template = templates.get(&agent.id).cloned();
+        }
+        Ok(agents)
     }
 
     pub fn list_agents(&self, include_archived: bool) -> Result<Vec<Agent>> {
@@ -3716,6 +3754,11 @@ impl Db {
         let starters = serde_json::to_string(&input.starters)?;
         let capabilities = serde_json::to_string(&input.capabilities)?;
         let avatar = serde_json::to_string(&input.avatar)?;
+        let template = input
+            .template
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()?;
         {
             let conn = self.conn.lock();
             let tx = conn.unchecked_transaction()?;
@@ -3729,8 +3772,8 @@ impl Db {
                  sort_order, provider_id, model_id, fallback_provider_id, fallback_model_id, \
                  reasoning_json, instructions, prompt_version, starters_json, capabilities_json, \
                  memory_enabled, workspace_id, permission_mode, docker_image, \
-                 computer_environment, archived_at, created_at, updated_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 1, ?14, ?15, ?16, ?17, ?18, ?19, ?20, NULL, ?21, ?21)",
+                 computer_environment, template_json, archived_at, created_at, updated_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 1, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, NULL, ?22, ?22)",
                 params![
                     &id,
                     &input.name,
@@ -3752,6 +3795,7 @@ impl Db {
                     input.permission_mode.as_str(),
                     &input.docker_image,
                     &input.computer_environment,
+                    template,
                     now,
                 ],
             )
@@ -3795,6 +3839,16 @@ impl Db {
         let capabilities = serde_json::to_string(&input.capabilities)?;
         let avatar = serde_json::to_string(&input.avatar)?;
         let memory_disabled = current.memory_enabled && !input.memory_enabled;
+        // The editor never resends the template reference; an update keeps the
+        // origin recorded at creation time unless the caller sets a new one.
+        let template = match &input.template {
+            Some(reference) => Some(serde_json::to_string(reference)?),
+            None => current
+                .template
+                .as_ref()
+                .map(serde_json::to_string)
+                .transpose()?,
+        };
         let conn = self.conn.lock();
         conn.execute(
             "UPDATE agents SET name = ?2, role = ?3, description = ?4, avatar_json = ?5, \
@@ -3802,7 +3856,8 @@ impl Db {
              fallback_model_id = ?10, reasoning_json = ?11, instructions = ?12, \
              prompt_version = ?13, starters_json = ?14, capabilities_json = ?15, \
              memory_enabled = ?16, workspace_id = ?17, permission_mode = ?18, \
-             docker_image = ?19, computer_environment = ?20, updated_at = ?21 WHERE id = ?1",
+             docker_image = ?19, computer_environment = ?20, template_json = ?22, \
+             updated_at = ?21 WHERE id = ?1",
             params![
                 id,
                 &input.name,
@@ -3825,6 +3880,7 @@ impl Db {
                 &input.docker_image,
                 &input.computer_environment,
                 now_ms(),
+                template,
             ],
         )
         .context("falha ao atualizar agente")?;
@@ -9436,6 +9492,41 @@ mod tests {
             computer_environment: "auto".to_string(),
             template: None,
         }
+    }
+
+    #[test]
+    fn agents_keep_the_plugin_template_origin_across_updates() {
+        let db = test_db();
+        let mut input = agent_input("Reviewer");
+        input.template = Some(crate::agents::AgentTemplateRef {
+            plugin_id: "com.acme.review".to_string(),
+            template_id: "reviewer".to_string(),
+        });
+        let created = db.create_agent(&input).expect("create agent");
+        assert_eq!(
+            created.template.as_ref().map(|reference| reference.template_id.as_str()),
+            Some("reviewer")
+        );
+
+        // The editor does not resend the reference on update: the origin must
+        // survive so the gallery can still explain where the persona came from.
+        let mut edit = agent_input("Reviewer");
+        edit.role = "Code reviewer".to_string();
+        let updated = db.update_agent(&created.id, &edit).expect("update");
+        assert_eq!(
+            updated
+                .template
+                .as_ref()
+                .map(|reference| reference.plugin_id.as_str()),
+            Some("com.acme.review")
+        );
+        assert_eq!(
+            db.get_agent(&created.id)
+                .expect("get")
+                .and_then(|agent| agent.template)
+                .map(|reference| reference.template_id),
+            Some("reviewer".to_string())
+        );
     }
 
     #[test]

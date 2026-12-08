@@ -1,6 +1,7 @@
 /** Center page owned by a plugin for one layout. */
 import { useChatStore } from '@/lib/store/chatStore';
 import { useUiStore, type LayoutMode, type PluginPageTarget } from '@/lib/store/uiStore';
+import { t } from '@/lib/i18n';
 import { usePluginUi } from '@/lib/plugins/ui/registry';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import { pluginLabel } from '@/lib/plugins/registry';
@@ -34,8 +35,8 @@ export function PluginPageHost({
     return (
       <div className="flex h-full min-h-0 flex-col bg-background">
         <PluginPageHeader
-          title={target.pluginId}
-          subtitle={target.pageId}
+          title={t('plugins:host.viewUnavailable')}
+          subtitle={target.pluginId}
           pluginId={target.pluginId}
           onClose={close}
         />
@@ -69,6 +70,7 @@ export function PluginPageHost({
           </PluginBoundary>
         ) : page.entry ? (
           <PluginFrame
+            key={`${page.pluginId}:${page.entry}:${layout}`}
             plugin={page.plugin}
             entry={page.entry}
             kind="view"

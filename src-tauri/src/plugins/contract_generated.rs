@@ -384,6 +384,50 @@ pub static PERMISSION_IDS: &[&str] = &[
     "unsafe.renderer",
 ];
 
+pub static PERMISSION_SCOPES: &[&str] = &[
+    "id",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "id",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "path",
+    "path",
+    "host",
+    "none",
+    "none",
+    "none",
+    "event",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+];
+
+pub static WILDCARD_PERMISSIONS: &[&str] = &[
+    "net",
+];
+
 pub static RESERVED_PERMISSION_IDS: &[&str] = &[
     "process.spawn",
     "dialog",
@@ -407,6 +451,31 @@ pub static EVENT_NAMES: &[&str] = &[
     "turn/started",
     "turn/finished",
     "mode/changed",
+];
+
+pub static RPC_METHODS: &[&str] = &[
+    "ping",
+    "storage.get",
+    "storage.set",
+    "storage.remove",
+    "storage.list",
+    "settings.get",
+    "settings.set",
+    "settings.all",
+    "secrets.has",
+    "secrets.names",
+    "secrets.read",
+    "net.request",
+    "chat.read",
+    "chat.draft",
+    "chat.list",
+    "log",
+    "notify",
+    "opener.open",
+    "clipboard.read",
+    "fs.read",
+    "fs.write",
+    "fs.list",
 ];
 
 pub static THEME_REQUIRED_TOKENS: &[&str] = &[
@@ -473,6 +542,8 @@ pub const LIMIT_PACKAGE_BYTES: u64 = 52428800;
 pub const LIMIT_TRUSTED_PACKAGE_BYTES: u64 = 209715200;
 pub const LIMIT_FILES: usize = 2000;
 pub const LIMIT_UNPACKED_BYTES: u64 = 209715200;
+pub const LIMIT_COMPRESSION_RATIO: u64 = 100;
+pub const LIMIT_SINGLE_FILE_BYTES: u64 = 20971520;
 pub const LIMIT_PROMPT_CHARS_PER_PLUGIN: usize = 4000;
 pub const LIMIT_PROMPT_CHARS_TOTAL: usize = 12000;
 pub const LIMIT_KV_BYTES: u64 = 5242880;

@@ -157,9 +157,9 @@ export const useThemeStore = create<ThemeState>()((set, get) => ({
     const missing = requested !== BUILTIN_THEME_ID && !themes.some((theme) => theme.id === requested);
     const activeId = missing ? BUILTIN_THEME_ID : requested;
     set({ pluginThemes, themes, activeId });
-    if (missing && get().ready) {
-      void useAppStore.getState().saveSettings({ themeId: BUILTIN_THEME_ID });
-    }
+    // The fallback is session-only: disabling (or updating) a plugin must not
+    // overwrite the persisted choice, otherwise re-enabling it never restores
+    // the theme the user had selected. `setActive` remains the only writer.
     if (get().ready) get().apply();
   },
 

@@ -23,6 +23,7 @@ import {
   sign,
   verify as cryptoVerify,
 } from 'node:crypto';
+import { inflateRawSync } from 'node:zlib';
 import {
   copyFileSync,
   existsSync,
@@ -237,8 +238,20 @@ function readZip(path) {
     const localNameLength = buffer.readUInt16LE(localOffset + 26);
     const localExtraLength = buffer.readUInt16LE(localOffset + 28);
     const dataStart = localOffset + 30 + localNameLength + localExtraLength;
-    if (method !== 0) fail(`unsupported compression method ${method} for ${name}`);
-    files.push([name, buffer.subarray(dataStart, dataStart + compressed)]);
+    const raw = buffer.subarray(dataStart, dataStart + compressed);
+    if (method === 0) {
+      files.push([name, raw]);
+    } else if (method === 8) {
+      // Deflate is what every generic ZIP writer emits; refusing it made the
+      // CLI unable to verify a `.zplugin` produced outside `pack`.
+      try {
+        files.push([name, inflateRawSync(raw)]);
+      } catch (error) {
+        fail(`cannot inflate ${name}: ${error.message}`);
+      }
+    } else {
+      fail(`unsupported compression method ${method} for ${name}`);
+    }
   }
   return files;
 }
@@ -260,6 +273,12 @@ function readManifest(files) {
 function cmdInit(args) {
   const dir = resolve(args[0] ?? 'my-plugin');
   const id = args[1] ?? 'com.example.my-plugin';
+  // `init` writes a manifest and a fresh key pair. Overwriting an existing
+  // folder silently rotated the key of committed fixtures and invalidated every
+  // signed package built from it.
+  if (existsSync(dir) && readdirSync(dir).length > 0) {
+    fail(`refusing to overwrite non-empty directory: ${dir}`);
+  }
   const idParts = id.split('.');
   const publisherId = idParts.length >= 3 ? idParts[1] : idParts[0];
   mkdirSync(join(dir, 'ui'), { recursive: true });
@@ -268,7 +287,13 @@ function cmdInit(args) {
   mkdirSync(join(dir, 'locales'), { recursive: true });
   mkdirSync(join(dir, 'META-INF'), { recursive: true });
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
-  writeFileSync(join(dir, 'META-INF', 'publisher.pem'), privateKey.export({ type: 'pkcs8', format: 'pem' }));
+  // The private key must never be world-readable (the file is later gitignored
+  // by the template, but the mode is the first line of defence).
+  writeFileSync(
+    join(dir, 'META-INF', 'publisher.pem'),
+    privateKey.export({ type: 'pkcs8', format: 'pem' }),
+    { mode: 0o600 },
+  );
   writeFileSync(join(dir, 'META-INF', 'publisher.pub'), publicKey.export({ type: 'spki', format: 'pem' }));
   writeFileSync(
     join(dir, 'manifest.json'),
@@ -359,14 +384,22 @@ function cmdPack(args) {
 
 function cmdVerify(args) {
   const path = resolve(args[0] ?? '');
+  const verified = verifyPackageFile(path);
+  console.log(`verified ${verified.id}@${verified.version} (${verified.publisherId}/${verified.keyId})`);
+  console.log(`sha256 ${sha256(readFileSync(path))}`);
+}
+
+/**
+ * Verifies the package signature and returns its manifest identity. Shared by
+ * `verify`, `publish` and `registry`: indexing a package without checking the
+ * signature let a tampered build into the store index.
+ */
+function verifyPackageFile(path) {
+  if (!existsSync(path)) fail(`package not found: ${path}`);
   const files = normalizeFiles(readZip(path));
   const manifest = readManifest(files);
   const signatureFile = readZip(path).find(([entry]) => entry === SIGNATURE_PATH);
-  if (!signatureFile) {
-    console.log(`unsigned: ${manifest.id}@${manifest.version}`);
-    process.exitCode = 2;
-    return;
-  }
+  if (!signatureFile) fail(`${manifest.id}@${manifest.version} is unsigned`);
   const signature = JSON.parse(signatureFile[1].toString('utf8'));
   if (signature.algorithm !== 'ed25519') fail('unsupported signature algorithm');
   const digest = packageDigest(files);
@@ -382,16 +415,24 @@ function cmdVerify(args) {
     { key: spki, format: 'der', type: 'spki' },
     Buffer.from(signature.signature, 'base64'),
   );
-  if (!valid) fail('signature does not match');
-  console.log(`verified ${manifest.id}@${manifest.version} (${signature.publisherId}/${signature.keyId})`);
-  console.log(`sha256 ${sha256(readFileSync(path))}`);
+  if (!valid) fail(`signature does not match for ${manifest.id}@${manifest.version}`);
+  return {
+    id: manifest.id,
+    version: manifest.version,
+    publisherId: signature.publisherId,
+    keyId: signature.keyId,
+    signature,
+  };
 }
 
 function cmdDev(args) {
   const dir = resolve(args[0] ?? '.');
   const files = normalizeFiles(collectFiles(dir));
   const manifest = readManifest(files);
-  console.log(`unpacked ${manifest.id}@${manifest.version} is structurally valid`);
+  // This is a structural check (manifest parses, paths are safe, files exist);
+  // full schema validation happens in the app (`validate_plugin`) and in
+  // `pnpm plugin:contract --check`.
+  console.log(`unpacked ${manifest.id}@${manifest.version} has a readable manifest and safe paths`);
   console.log('In Zylara: Settings → Plugins → Developer mode, then Plugins → Load unpacked.');
 }
 
@@ -412,7 +453,11 @@ function cmdRegistry(args) {
     const manifest = readManifest(files);
     const signatureEntry = readZip(path).find(([name]) => name === SIGNATURE_PATH);
     if (!signatureEntry) fail(`${entry} is unsigned`);
+    // A registry entry must describe a package whose signature actually
+    // verifies; indexing on presence alone smuggled tampered builds into the store.
+    const verified = verifyPackageFile(path);
     const signature = JSON.parse(signatureEntry[1].toString('utf8'));
+    if (verified.id !== manifest.id) fail(`${entry} signature identity does not match`);
     plugins.push({
       id: manifest.id,
       name: manifest.name,
@@ -517,6 +562,7 @@ function cmdPublish(args) {
   if (!files.some(([entry]) => entry === SIGNATURE_PATH)) {
     fail('refusing to publish an unsigned package');
   }
+  verifyPackageFile(path);
   mkdirSync(registryDir, { recursive: true });
   const target = join(registryDir, basename(path));
   if (resolve(target) !== path) copyFileSync(path, target);
@@ -536,6 +582,16 @@ function cmdPublish(args) {
   console.log(`published ${basename(path)} to ${registryDir}`);
 }
 
+const VALUE_FLAGS = new Set([
+  'key',
+  'key-id',
+  'publisher',
+  'out',
+  'registry',
+  'channel',
+  'base-url',
+]);
+
 function parseFlags(args) {
   const flags = { _: [] };
   for (let index = 0; index < args.length; index += 1) {
@@ -547,6 +603,9 @@ function parseFlags(args) {
     const key = arg.slice(2);
     const value = args[index + 1];
     if (value === undefined || value.startsWith('--')) {
+      // A value flag without a value used to become `true`, and `resolve(true)`
+      // then threw an unhandled TypeError deep in the command.
+      if (VALUE_FLAGS.has(key)) fail(`--${key} requires a value`);
       flags[key] = true;
       continue;
     }

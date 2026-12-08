@@ -7,7 +7,8 @@
     "sidebarTabs": "Sidebar tabs",
     "viewUnavailable": "This plugin page is unavailable.",
     "panelUnavailable": "This plugin panel is unavailable.",
-    "settingsUnavailable": "This plugin settings tab is unavailable."
+    "settingsUnavailable": "This plugin settings tab is unavailable.",
+    "pluginBadge": "plugin"
   },
   "view": {
     "title": "Plugins",

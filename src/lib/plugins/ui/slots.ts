@@ -53,16 +53,25 @@ export function electChain(
   contributions: readonly SlotContribution[],
   owner: SlotOwner,
 ): SlotContribution | undefined {
+  return electChainMatch(contributions, owner)?.entry;
+}
+
+/** Election that keeps the value the selector accepted. */
+export function electChainMatch(
+  contributions: readonly SlotContribution[],
+  owner: SlotOwner,
+): { entry: SlotContribution; matched: unknown } | undefined {
   for (const entry of contributions) {
     if (entry.select) {
       try {
-        if (entry.select(owner) != null) return entry;
+        const matched = entry.select(owner);
+        if (matched != null) return { entry, matched };
       } catch {
         // A throwing selector declines; the next entry gets the turn.
       }
       continue;
     }
-    if (whenMatches(entry.when, owner)) return entry;
+    if (whenMatches(entry.when, owner)) return { entry, matched: owner };
   }
   return undefined;
 }

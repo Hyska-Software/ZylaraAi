@@ -17,7 +17,7 @@ pub mod manifest;
 mod package;
 mod permissions;
 mod providers_support;
-mod rpc;
+pub mod rpc;
 pub(crate) mod signature;
 mod store;
 mod store_db;
@@ -58,7 +58,6 @@ use permissions::{ERR_PERMISSION_DENIED, ERR_PERMISSION_UNKNOWN};
 
 const STAGING_DIR: &str = ".staging";
 const BOOT_MARKER: &str = "plugin-boot.json";
-const MAX_PROMPT_SECTION_CHARS: usize = 4_000;
 
 static GLOBAL_MANAGER: LazyLock<RwLock<Option<Weak<PluginManager>>>> =
     LazyLock::new(|| RwLock::new(None));
@@ -322,6 +321,10 @@ pub struct PluginToolImage {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PluginToolResult {
+    /// Plugin that produced the result. Required so a compromised renderer (or a
+    /// second plugin) cannot answer another plugin's pending call.
+    #[serde(default)]
+    pub plugin_id: Option<String>,
     pub call_id: String,
     #[serde(default)]
     pub content: String,
@@ -434,6 +437,12 @@ pub struct PluginManager {
     /// Serializes package/version mutations (install, update, rollback,
     /// uninstall) so two commands can never interleave staging/rename/DB writes.
     install_lock: Mutex<()>,
+    /// Package integrity is verified once per process, on the first reload.
+    integrity_checked: std::sync::atomic::AtomicBool,
+    /// Set when the renderer reports its plugin host mounted. Tool dispatch
+    /// refuses immediately until then instead of waiting the full timeout for a
+    /// listener that does not exist.
+    host_ready: std::sync::atomic::AtomicBool,
 }
 
 pub struct InstallOptions {
@@ -607,6 +616,8 @@ impl PluginManager {
             state: RwLock::new(RuntimeState::default()),
             pending: Mutex::new(HashMap::new()),
             install_lock: Mutex::new(()),
+            integrity_checked: std::sync::atomic::AtomicBool::new(false),
+            host_ready: std::sync::atomic::AtomicBool::new(false),
         });
         manager.reload();
         if register_global {
@@ -632,6 +643,13 @@ impl PluginManager {
             self.reload();
             self.emit_changed();
         }
+    }
+
+    /// True only on the first call after startup, so package hashing runs once.
+    fn verify_integrity_once(&self) -> bool {
+        !self
+            .integrity_checked
+            .swap(true, std::sync::atomic::Ordering::SeqCst)
     }
 
     pub fn reload(&self) {
@@ -662,6 +680,14 @@ impl PluginManager {
             let grants = self.db.plugin_granted_permissions(&stored.id).unwrap_or_default();
             let mut reason: Option<String> = stored.disabled_reason.clone();
             let mut effective = stored.enabled && options.active();
+            // Package integrity is verified once per process (boot/reload after
+            // start), not on every snapshot refresh: hashing every package on
+            // each `emit_changed` would be wasteful.
+            let integrity_broken = if effective && self.verify_integrity_once() {
+                !package_integrity_ok(&stored)
+            } else {
+                false
+            };
             if !options.plugins_enabled {
                 effective = false;
                 reason = Some("plugins_disabled".to_string());
@@ -677,6 +703,14 @@ impl PluginManager {
             } else if !root.is_dir() {
                 effective = false;
                 reason = Some("missing_files".to_string());
+            } else if integrity_broken {
+                effective = false;
+                reason = Some("integrity_failed".to_string());
+                let _ = self.db.plugin_log(
+                    &stored.id,
+                    "error",
+                    "package files changed after install; reinstall the plugin",
+                );
             } else if let Err(error) = permissions::validate_declared(&stored_permissions(&manifest)) {
                 effective = false;
                 reason = Some(format!("invalid_permissions: {error}"));
@@ -821,7 +855,10 @@ impl PluginManager {
                 ));
             }
         }
-        let genui_prompt = crate::tools::genui::extension::prompt_section(&genui_components, 4_000);
+        let genui_prompt = crate::tools::genui::extension::prompt_section(
+            &genui_components,
+            contract::ui_limits().genui_prompt_chars_per_plugin * active.len().max(1),
+        );
         prompt_text.push_str(&genui_prompt);
         let mut modes = Vec::new();
         let mut templates = Vec::new();
@@ -1179,7 +1216,11 @@ impl PluginManager {
             .as_ref()
             .map(|app| app.emit("zylara:plugin-tool-call", &payload).is_ok())
             .unwrap_or(false);
-        if !emitted {
+        // `emit` succeeds even with no listener, so the host-ready flag (set by
+        // `plugin_runtime_ready` when the renderer mounts the runtime) is the
+        // real signal. Without it the turn would wait the full timeout for an
+        // answer that can never arrive.
+        if !emitted || !self.host_ready.load(std::sync::atomic::Ordering::SeqCst) {
             self.pending.lock().remove(&call_id);
             return ToolOutcome::error(
                 "PLUGIN_RUNTIME_UNAVAILABLE: the plugin host is not attached to a window",
@@ -1270,11 +1311,39 @@ impl PluginManager {
     }
 
     pub fn complete_tool_call(&self, result: PluginToolResult) -> Result<()> {
-        let Some(pending) = self.pending.lock().remove(&result.call_id) else {
-            bail!("PLUGIN_CALL_UNKNOWN: no pending plugin call `{}`", result.call_id);
+        // Validate before consuming the pending entry: a result that is forged,
+        // oversized or malformed must not destroy the legitimate call.
+        let pending_plugin = {
+            let pending = self.pending.lock();
+            let Some(call) = pending.get(&result.call_id) else {
+                bail!("PLUGIN_CALL_UNKNOWN: no pending plugin call `{}`", result.call_id);
+            };
+            call.plugin_id.clone()
         };
+        let Some(plugin_id) = result.plugin_id.as_deref() else {
+            bail!("PLUGIN_CALL_MISMATCH: the result must identify the plugin that answered");
+        };
+        if plugin_id != pending_plugin {
+            bail!(
+                "PLUGIN_CALL_MISMATCH: `{plugin_id}` cannot answer a call owned by `{pending_plugin}`"
+            );
+        }
         if result.content.chars().count() > contract::limits().tool_result_chars * 2 {
             bail!("PLUGIN_RESULT_TOO_LARGE: plugin result exceeds the limit");
+        }
+        if result.images.len() > 4 {
+            bail!("PLUGIN_RESULT_INVALID: at most 4 images per result");
+        }
+        for image in &result.images {
+            if !matches!(
+                image.mime_type.to_ascii_lowercase().as_str(),
+                "image/png" | "image/jpeg" | "image/webp" | "image/gif"
+            ) {
+                bail!("PLUGIN_RESULT_INVALID: image type `{}` is not allowed", image.mime_type);
+            }
+            if image.data_base64.len() > contract::limits().network_bytes as usize {
+                bail!("PLUGIN_RESULT_TOO_LARGE: image exceeds the limit");
+            }
         }
         if let Some(presentation) = &result.presentation {
             if serde_json::to_vec(presentation).map(|bytes| bytes.len()).unwrap_or(0)
@@ -1298,7 +1367,16 @@ impl PluginManager {
                 }
             }
         }
-        let _ = result;
+        // Still pending after validation? Then remove it (single use) and answer.
+        let Some(pending) = self.pending.lock().remove(&result.call_id) else {
+            bail!("PLUGIN_CALL_UNKNOWN: no pending plugin call `{}`", result.call_id);
+        };
+        let _ = self.db.plugin_audit(
+            pending_plugin.as_str(),
+            &format!("tool:{}", pending.tool),
+            None,
+            if result.is_error { "answered:error" } else { "answered" },
+        );
         pending
             .sender
             .send(result)
@@ -1633,17 +1711,31 @@ impl PluginManager {
             .plugins_dir
             .join(&manifest.id)
             .join(&manifest.version);
+        let mut backup: Option<PathBuf> = None;
         let result = (|| -> Result<()> {
             extract_package(&package, &staging)?;
-            if target.is_dir() {
-                std::fs::remove_dir_all(&target)
-                    .with_context(|| format!("cannot replace {}", target.display()))?;
-            }
             if let Some(parent) = target.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            std::fs::rename(&staging, &target)
-                .with_context(|| format!("cannot install into {}", target.display()))?;
+            // Move the live version aside instead of deleting it: if the rename
+            // or the database write fails, the installed version is restored
+            // instead of leaving the plugin pointing at a missing directory.
+            if target.is_dir() {
+                let previous = target
+                    .parent()
+                    .map(|parent| parent.join(format!(".old-{}", uuid::Uuid::new_v4())))
+                    .ok_or_else(|| anyhow::anyhow!("PLUGIN_INSTALL: invalid install root"))?;
+                std::fs::rename(&target, &previous)
+                    .with_context(|| format!("cannot move {} aside", target.display()))?;
+                backup = Some(previous);
+            }
+            if let Err(error) = std::fs::rename(&staging, &target) {
+                if let Some(previous) = backup.take() {
+                    let _ = std::fs::rename(&previous, &target);
+                }
+                return Err(error)
+                    .with_context(|| format!("cannot install into {}", target.display()));
+            }
             Ok(())
         })();
         if let Err(error) = result {
@@ -1693,11 +1785,32 @@ impl PluginManager {
             disabled_reason,
             size_bytes: size as i64,
         };
-        if let Err(error) = self.db.plugin_upsert(&stored) {
+        let pin = package
+            .verified
+            .as_ref()
+            .map(|verified| {
+                (
+                    manifest.publisher.id.as_str(),
+                    verified.key_id.as_str(),
+                    verified.public_key.as_str(),
+                    verified.fingerprint.as_str(),
+                )
+            });
+        let atomic_key = if allow_key_rotation { None } else { pin };
+        if let Err(error) = self
+            .db
+            .plugin_install_atomic(&stored, &granted, atomic_key)
+        {
+            // Roll the filesystem back to the version that was installed.
             let _ = std::fs::remove_dir_all(&target);
+            if let Some(previous) = backup.take() {
+                let _ = std::fs::rename(&previous, &target);
+            }
             return Err(error.into());
         }
-        self.db.plugin_replace_permissions(&stored.id, &granted)?;
+        if let Some(previous) = backup.take() {
+            let _ = std::fs::remove_dir_all(previous);
+        }
         let _ = self.db.plugin_log(
             &stored.id,
             "info",
@@ -1884,9 +1997,14 @@ impl PluginManager {
         }
         let mut grants = BTreeMap::new();
         for permission in &declared {
+            // Consent is fail-closed: without an explicit list a fresh install
+            // grants nothing (the plugin lands disabled with
+            // `permissions_incomplete`). An update without a list keeps the
+            // grants the user already approved — the `PLUGIN_PERMISSIONS_CHANGED`
+            // check below refuses new permissions unless they are granted here.
             let granted = match &requested {
                 Some(list) => list.contains(permission),
-                None => existing.get(permission).copied().unwrap_or(true),
+                None => existing.get(permission).copied().unwrap_or(false),
             };
             grants.insert(permission.clone(), granted);
         }
@@ -1945,15 +2063,7 @@ impl PluginManager {
             }
         } else {
             // Keep plugin_state/settings/secrets; only the package rows go.
-            let conn = self.db.connection();
-            conn.execute(
-                "DELETE FROM plugin_permissions WHERE plugin_id = ?1",
-                rusqlite::params![plugin_id],
-            )?;
-            conn.execute(
-                "DELETE FROM plugins WHERE id = ?1",
-                rusqlite::params![plugin_id],
-            )?;
+            self.db.plugin_forget(plugin_id)?;
         }
         self.reload();
         self.emit_changed();
@@ -2080,8 +2190,29 @@ impl PluginManager {
         if !Path::new(&root).is_dir() {
             bail!("PLUGIN_ROLLBACK_MISSING: previous version files are gone");
         }
-        let manifest_json = std::fs::read_to_string(Path::new(&root).join(package::MANIFEST_PATH))?;
-        let manifest = PluginManifest::parse(manifest_json.as_bytes())?;
+        // Re-read the previous version from disk and verify it: the files live
+        // inside the plugin root, so anything with `fs.write` (or a local
+        // process) could have edited them after the install. A signed package is
+        // verified against its own `META-INF/signature.json`.
+        let previous = package::read_dev_folder(Path::new(&root))
+            .with_context(|| format!("PLUGIN_ROLLBACK_INTEGRITY: cannot re-read `{root}`"))?;
+        let mut signature_status = "unsigned".to_string();
+        let signature_path = Path::new(&root).join(signature::SIGNATURE_PATH);
+        if signature_path.is_file() {
+            let raw = std::fs::read(&signature_path)
+                .context("PLUGIN_ROLLBACK_INTEGRITY: cannot read the previous signature")?;
+            let signature: signature::PackageSignature = serde_json::from_slice(&raw)
+                .context("PLUGIN_ROLLBACK_INTEGRITY: previous signature is invalid")?;
+            signature::verify_package(&previous.files, &signature).context(
+                "PLUGIN_ROLLBACK_INTEGRITY: the previous version was modified after install",
+            )?;
+            signature_status = "verified".to_string();
+        }
+        if previous.manifest.id != plugin_id || previous.manifest.version != version {
+            bail!("PLUGIN_ROLLBACK_INTEGRITY: previous root does not match `{plugin_id}@{version}`");
+        }
+        let manifest = previous.manifest.clone();
+        let manifest_json = serde_json::to_string(&manifest)?;
         let current_grants = self.db.plugin_permissions(plugin_id)?;
         let grants: BTreeMap<String, bool> = manifest
             .permissions
@@ -2103,7 +2234,8 @@ impl PluginManager {
         next.updated_at = crate::domain::now_ms();
         next.previous_version = Some(current_version);
         next.previous_root = Some(current_root);
-        next.package_hash = String::new();
+        next.package_hash = previous.package_hash;
+        next.signature_status = signature_status;
         if !permissions_complete {
             next.enabled = false;
             next.disabled_reason = Some("permissions_incomplete".to_string());
@@ -2196,8 +2328,11 @@ impl PluginManager {
     }
 
     /// Called by the renderer after the plugin host mounted. Clears the crash
-    /// marker so the next boot does not enter safe mode.
+    /// marker so the next boot does not enter safe mode, and marks the host as
+    /// attached so tool dispatch stops failing fast.
     pub fn mark_boot_complete(&self) -> Result<()> {
+        self.host_ready
+            .store(true, std::sync::atomic::Ordering::SeqCst);
         let path = self.boot_marker_path();
         if path.exists() {
             std::fs::remove_file(path)?;
@@ -2272,13 +2407,25 @@ fn load_prompt(manifest: &PluginManifest, root: &Path) -> Result<String> {
         return Ok(String::new());
     }
     sections.sort_by(|left, right| left.0.cmp(&right.0));
+    // `promptCharsPerPlugin` is the budget for the whole plugin, not per
+    // section: a plugin must not be able to consume the global budget and
+    // starve every other plugin.
+    let budget = contract::limits().prompt_chars_per_plugin;
+    let marker = "\n[section truncated by the host]";
     let mut text = String::new();
+    let mut used = 0usize;
     for (_, title, raw) in sections {
-        let mut body: String = raw.trim().chars().collect();
-        if body.chars().count() > MAX_PROMPT_SECTION_CHARS {
-            body = body.chars().take(MAX_PROMPT_SECTION_CHARS).collect();
-            body.push_str("\n[section truncated by the host]");
+        if used >= budget {
+            break;
         }
+        let remaining = budget - used;
+        let mut body: String = raw.trim().chars().collect();
+        if body.chars().count() > remaining {
+            let keep = remaining.saturating_sub(marker.chars().count());
+            body = body.chars().take(keep).collect();
+            body.push_str(marker);
+        }
+        used += body.chars().count();
         if !title.trim().is_empty() {
             text.push_str(&format!("### {title}\n"));
         }
@@ -2642,6 +2789,22 @@ fn plugin_image(image: PluginToolImage) -> Option<ToolImage> {
         width: image.width,
         height: image.height,
     })
+}
+
+/// Compares the on-disk package digest with the hash recorded at install.
+/// Packages larger than the parse limit are skipped (too expensive to re-read on
+/// boot) and dev installs are exempt because developers edit them on purpose.
+fn package_integrity_ok(stored: &StoredPlugin) -> bool {
+    if stored.source.contains("dev") || stored.package_hash.is_empty() {
+        return true;
+    }
+    if stored.size_bytes as u64 > contract::limits().package_bytes {
+        return true;
+    }
+    match package::read_dev_folder(Path::new(&stored.root)) {
+        Ok(files) => files.package_hash == stored.package_hash,
+        Err(_) => false,
+    }
 }
 
 fn directory_size(path: &Path) -> u64 {

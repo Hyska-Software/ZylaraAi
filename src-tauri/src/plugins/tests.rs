@@ -128,6 +128,57 @@ fn manager(temp: &tempfile::TempDir, settings: &Settings) -> Arc<PluginManager> 
     PluginManager::load_for_test(temp.path(), db, settings, false).expect("manager")
 }
 
+/// Installs a package granting every permission it declares — the same list the
+/// consent dialog sends — and activates it. Consent is fail-closed in the
+/// manager, so tests that exercise an active plugin must opt in explicitly.
+fn install_active(
+    manager: &Arc<PluginManager>,
+    path: &std::path::Path,
+) -> super::PluginRecord {
+    let permissions = super::package::read_file(path, true)
+        .map(|package| package.manifest.permissions)
+        .unwrap_or_default();
+    let record = manager
+        .install(
+            path,
+            super::InstallOptions {
+                source: "test".to_string(),
+                allow_unsigned: false,
+                granted_permissions: Some(permissions),
+            },
+        )
+        .expect("install with consent");
+    if !record.active {
+        manager.set_enabled(&record.id, true).expect("activate");
+    }
+    manager.record(&record.id).expect("record")
+}
+
+#[test]
+fn plugin_logs_are_pruned_by_bytes() {
+    let temp = tempfile::tempdir().expect("temp");
+    let manager = manager(&temp, &Settings::default());
+    let budget = super::contract::limits().log_bytes as usize;
+    // Budget-sized messages must be trimmed by the retention query, and the
+    // insert itself must never fail (the query used to count rows, not bytes).
+    for index in 0..4 {
+        let message = format!("{index}:{}", "x".repeat(budget / 2));
+        manager
+            .db
+            .plugin_log("com.acme.logs", "info", &message)
+            .expect("log insert");
+    }
+    let rows = manager
+        .list_logs(Some("com.acme.logs"), 100, None)
+        .expect("rows");
+    let total: usize = rows.iter().map(|row| row.message.len()).sum();
+    assert!(!rows.is_empty(), "the newest row must survive pruning");
+    assert!(
+        total <= budget,
+        "retained log bytes ({total}) must stay under the budget ({budget})"
+    );
+}
+
 #[test]
 fn parses_plugin_deep_links_without_scheme_smuggling() {
     let target = super::capture_deep_links(vec![
@@ -155,29 +206,45 @@ fn committed_fixtures_validate() {
         .join("..")
         .join("plugins")
         .join("fixtures");
-    for (file, id, trusted) in [
-        ("sandbox-demo-1.2.0.zplugin", "com.acme.notes", false),
-        ("trusted-demo-1.0.0.zplugin", "com.acme.trusted-demo", true),
-    ] {
-        let package = package::read_file(&root.join(file), false)
+    // Every committed package is validated, not just the two used by the
+    // lifecycle tests: a fixture that stops validating means the CLI or the
+    // contract drifted.
+    let mut checked = 0;
+    let mut entries = std::fs::read_dir(&root)
+        .expect("fixtures directory")
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().and_then(|ext| ext.to_str()) == Some("zplugin"))
+        .collect::<Vec<_>>();
+    entries.sort();
+    for path in entries {
+        let file = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("fixture")
+            .to_string();
+        let package = package::read_file(&path, false)
             .unwrap_or_else(|error| panic!("{file}: {error:#}"));
-        assert_eq!(package.manifest.id, id);
-        assert_eq!(package.manifest.is_trusted(), trusted);
         assert!(package.verified.is_some(), "{file} must be signed");
         let tools = package::resolve_tools(&package).expect("tools");
-        assert!(!tools.is_empty(), "{file} has tools");
-        if id == "com.acme.trusted-demo" {
-            assert!(
-                !package.manifest.contributes.providers.is_empty(),
-                "trusted fixture must also register a declarative provider"
-            );
+        if package.manifest.contributes.tools.is_some() {
+            assert!(!tools.is_empty(), "{file} declares tools but resolves none");
+        }
+        let tools_ok = tools.iter().all(|tool| !tool.name.trim().is_empty());
+        assert!(tools_ok, "{file} declares an empty tool name");
+        if package.manifest.is_trusted() {
             assert_eq!(
                 package.manifest.runtime.entry.as_deref(),
                 Some("main.js"),
-                "trusted fixture must ship the webview main script"
+                "{file} is trusted and must ship the webview main script"
             );
         }
+        checked += 1;
     }
+    assert!(
+        checked >= 4,
+        "expected the committed fixtures, found {checked}"
+    );
 }
 
 #[test]
@@ -193,19 +260,8 @@ fn plugin_genui_prompt_is_kept_separate_from_the_general_prompt() {
         .join("plugins")
         .join("fixtures")
         .join("sandbox-demo-1.2.0.zplugin");
-    let record = manager
-        .install(
-            &fixture,
-            super::InstallOptions {
-                source: "test".to_string(),
-                allow_unsigned: false,
-                granted_permissions: None,
-            },
-        )
-        .expect("install signed fixture");
-    manager
-        .set_enabled(&record.id, true)
-        .expect("user activation");
+    let record = install_active(&manager, &fixture);
+    assert!(record.active, "fixture must be active for the prompt test");
     let prompt = manager.prompt_context();
     assert!(
         !prompt.genui_text.is_empty(),
@@ -279,16 +335,7 @@ fn installs_lifecycle_and_exposes_tools_prompt_and_skills() {
             ],
         ),
     );
-    let record = manager
-        .install(
-            &path,
-            super::InstallOptions {
-                source: "test".to_string(),
-                allow_unsigned: false,
-                granted_permissions: None,
-            },
-        )
-        .expect("install");
+    let record = install_active(&manager, &path);
     assert_eq!(record.version, "1.0.0");
     assert!(record.active);
     assert_ne!(before_install, manager.config_fingerprint());
@@ -346,16 +393,7 @@ fn update_requires_consent_for_new_permissions_and_rolls_back() {
         "v1.zplugin",
         &build_package("1.0.0", &["ui.view", "agent.tools", "agent.prompt", "agent.skills"]),
     );
-    manager
-        .install(
-            &v1,
-            super::InstallOptions {
-                source: "test".to_string(),
-                allow_unsigned: false,
-                granted_permissions: None,
-            },
-        )
-        .expect("install v1");
+    install_active(&manager, &v1);
     let v2 = write_package(
         temp.path(),
         "v2.zplugin",
@@ -426,16 +464,7 @@ fn updating_a_user_disabled_plugin_keeps_it_disabled() {
             &["ui.view", "agent.tools", "agent.prompt", "agent.skills"],
         ),
     );
-    manager
-        .install(
-            &v1,
-            super::InstallOptions {
-                source: "test".to_string(),
-                allow_unsigned: false,
-                granted_permissions: None,
-            },
-        )
-        .expect("install v1");
+    install_active(&manager, &v1);
     manager
         .set_enabled("com.acme.demo", false)
         .expect("disable plugin");
@@ -526,17 +555,14 @@ fn registry_revocation_reloads_the_live_runtime() {
         "demo.zplugin",
         &build_package("1.0.0", &[]),
     );
-    manager
-        .install(
-            &package,
-            super::InstallOptions {
-                source: "test".to_string(),
-                allow_unsigned: false,
-                granted_permissions: None,
-            },
-        )
-        .expect("install");
-    assert!(!manager.active_ids().is_empty());
+    install_active(&manager, &package);
+    assert!(
+        !manager.active_ids().is_empty(),
+        "reason: {:?}",
+        manager
+            .record("com.acme.demo")
+            .map(|record| record.disabled_reason)
+    );
 
     let index = super::RegistryIndex {
         schema_version: 1,
@@ -718,16 +744,7 @@ fn revoking_a_permission_disables_the_plugin_and_contribution_state() {
         "demo.zplugin",
         &build_package("1.0.0", &["ui.view", "agent.tools", "agent.prompt", "agent.skills"]),
     );
-    manager
-        .install(
-            &path,
-            super::InstallOptions {
-                source: "test".to_string(),
-                allow_unsigned: false,
-                granted_permissions: None,
-            },
-        )
-        .expect("install");
+    install_active(&manager, &path);
     assert_eq!(manager.active_ids(), vec!["com.acme.demo"]);
 
     let record = manager
@@ -770,16 +787,7 @@ fn registry_checks_updates_without_trusting_the_index_alone() {
     };
     let manager = manager(&temp, &settings);
     let path = write_package(temp.path(), "v1.zplugin", &build_package("1.0.0", &["agent.tools"]));
-    manager
-        .install(
-            &path,
-            super::InstallOptions {
-                source: "test".to_string(),
-                allow_unsigned: false,
-                granted_permissions: None,
-            },
-        )
-        .expect("install");
+    install_active(&manager, &path);
 
     let registry_key = ed25519_dalek::SigningKey::from_bytes(&[9u8; 32]);
     let mut registry = json!({
@@ -841,6 +849,15 @@ fn registry_checks_updates_without_trusting_the_index_alone() {
         ))
         .expect("install provider fixture from the local registry");
     assert_eq!(provider.id, "com.acme.gateway");
+    // Registry installs are consent-driven too: grant what the fixture declares
+    // and activate it before asserting the provider contribution is live.
+    let declared: Vec<String> = provider
+        .permissions
+        .iter()
+        .map(|permission| permission.id.clone())
+        .collect();
+    manager.set_permissions(&provider.id, declared).expect("grant");
+    manager.set_enabled(&provider.id, true).expect("activate");
     assert!(manager.provider("plugin__com_acme_gateway__gateway").is_some());
 
     // A modified index without a valid signature is rejected.
@@ -1000,6 +1017,7 @@ fn plugin_genui_presentations_are_validated_before_reaching_the_renderer() {
         },
     );
     let rejected = manager.complete_tool_call(super::PluginToolResult {
+        plugin_id: Some("com.acme.demo".to_string()),
         call_id: "call-genui".to_string(),
         content: "result".to_string(),
         presentation: Some(json!({

@@ -35,6 +35,10 @@ pub struct PluginContract {
     #[serde(default)]
     pub reserved_permissions: Vec<String>,
     pub events: Vec<EventSpec>,
+    /// RPC methods implemented by the broker. The SDK and the renderer type
+    /// against this list so a method can never exist on one side only.
+    #[serde(default)]
+    pub rpc: Vec<String>,
     pub permissions: Vec<PermissionSpec>,
 }
 
@@ -84,10 +88,30 @@ pub struct EventSpec {
 pub struct PermissionSpec {
     pub id: String,
     pub scoped: bool,
+    /// How the scope part of a scoped permission is validated: `id` (slot or
+    /// component id), `host` (network host), `path` (absolute glob) or `event`
+    /// (event scope). Unscoped permissions use `none`.
+    #[serde(default = "scope_none")]
+    pub scope: String,
+    /// Whether `<base>:*` is a legal grant. Only `net` allows it.
+    #[serde(default)]
+    pub wildcard: bool,
     pub risk: String,
     #[serde(default)]
     pub trusted_only: bool,
     pub description: String,
+}
+
+fn scope_none() -> String {
+    "none".to_string()
+}
+
+fn default_compression_ratio() -> u64 {
+    100
+}
+
+fn default_single_file_bytes() -> u64 {
+    20 * 1024 * 1024
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -97,6 +121,10 @@ pub struct PluginLimits {
     pub trusted_package_bytes: u64,
     pub files: usize,
     pub unpacked_bytes: u64,
+    #[serde(default = "default_compression_ratio")]
+    pub compression_ratio: u64,
+    #[serde(default = "default_single_file_bytes")]
+    pub single_file_bytes: u64,
     pub prompt_chars_per_plugin: usize,
     pub prompt_chars_total: usize,
     pub kv_bytes: u64,
@@ -408,18 +436,50 @@ pub fn permission_trusted_only(base: &str) -> bool {
 /// Whether the permission covers the requested capability.
 ///
 /// Scoped permissions match either the exact grant (`net:api.example.com`) or
-/// a wildcard grant (`net:*`). Unscoped permissions match only themselves.
+/// a wildcard grant (`net:*`) — but only when the contract marks the base as
+/// wildcard-capable. `ui.slot:*` and `fs.read:*` are therefore not grants at
+/// all, so a single consent line can never widen to a whole family.
 pub fn permission_matches(granted: &str, required: &str) -> bool {
-    if granted == required {
+    if permission_matches_exact(granted, required) {
         return true;
     }
     let Some((base, _)) = granted.split_once(':') else {
         return false;
     };
+    if !permission_wildcard(base) {
+        return false;
+    }
     required
         .strip_prefix(base)
         .and_then(|rest| rest.strip_prefix(':'))
         .is_some_and(|_| granted.ends_with(":*"))
+}
+
+/// Exact grant match: no wildcard, no prefix trickery. UI scopes (`ui.slot`,
+/// `ui.override`) require this form.
+pub fn permission_matches_exact(granted: &str, required: &str) -> bool {
+    granted == required
+}
+
+/// Validation kind of the scope part of a scoped permission.
+pub fn permission_scope_kind(base: &str) -> &'static str {
+    permission_spec(base)
+        .map(|spec| spec.scope.as_str())
+        .unwrap_or("none")
+}
+
+/// Whether `<base>:*` is a legal grant.
+pub fn permission_wildcard(base: &str) -> bool {
+    permission_spec(base).is_some_and(|spec| spec.wildcard)
+}
+
+/// RPC methods implemented by the broker.
+pub fn rpc_methods() -> &'static [String] {
+    &CONTRACT.rpc
+}
+
+pub fn rpc_method_known(method: &str) -> bool {
+    CONTRACT.rpc.iter().any(|entry| entry == method)
 }
 
 pub fn slot_spec(id: &str) -> Option<&'static SlotSpec> {
@@ -510,8 +570,89 @@ mod tests {
         );
         assert_eq!(limits().package_bytes, contract_generated::LIMIT_PACKAGE_BYTES);
         assert_eq!(
+            limits().compression_ratio,
+            contract_generated::LIMIT_COMPRESSION_RATIO
+        );
+        assert_eq!(
+            limits().single_file_bytes,
+            contract_generated::LIMIT_SINGLE_FILE_BYTES
+        );
+        assert_eq!(
             ui_limits().css_chars_per_plugin as u64,
             contract_generated::UI_LIMIT_CSS_CHARS
+        );
+        assert_eq!(
+            contract()
+                .slots
+                .iter()
+                .map(|slot| slot.kind.as_str())
+                .collect::<Vec<_>>(),
+            contract_generated::SLOT_KINDS
+        );
+        assert_eq!(
+            contract()
+                .slots
+                .iter()
+                .map(|slot| slot.scope.as_str())
+                .collect::<Vec<_>>(),
+            contract_generated::SLOT_SCOPES
+        );
+        assert_eq!(
+            contract()
+                .reserved_slots
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+            contract_generated::RESERVED_SLOT_IDS
+        );
+        assert_eq!(
+            contract()
+                .reserved_components
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+            contract_generated::RESERVED_COMPONENT_IDS
+        );
+        assert_eq!(
+            contract()
+                .reserved_permissions
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+            contract_generated::RESERVED_PERMISSION_IDS
+        );
+        assert_eq!(
+            contract()
+                .events
+                .iter()
+                .map(|event| event.name.as_str())
+                .collect::<Vec<_>>(),
+            contract_generated::EVENT_NAMES
+        );
+        assert_eq!(
+            contract()
+                .rpc
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+            contract_generated::RPC_METHODS
+        );
+        assert_eq!(
+            contract()
+                .permissions
+                .iter()
+                .map(|permission| permission.scope.as_str())
+                .collect::<Vec<_>>(),
+            contract_generated::PERMISSION_SCOPES
+        );
+        assert_eq!(
+            contract()
+                .permissions
+                .iter()
+                .filter(|permission| permission.wildcard)
+                .map(|permission| permission.id.as_str())
+                .collect::<Vec<_>>(),
+            contract_generated::WILDCARD_PERMISSIONS
         );
     }
 
@@ -523,6 +664,40 @@ mod tests {
         assert!(!permission_matches("storage", "net:api.github.com"));
         assert!(!permission_matches("net:", "net:api.github.com"));
         assert_eq!(permission_base("ui.slot:chat.composer.toolbar"), "ui.slot");
+    }
+
+    /// A single consent line must never widen to a whole family of UI scopes or
+    /// filesystem paths: only `net` declares a legal wildcard in the contract.
+    #[test]
+    fn wildcard_grants_are_limited_to_declared_bases() {
+        assert!(!permission_matches("ui.slot:*", "ui.slot:chat.composer.toolbar"));
+        assert!(!permission_matches("ui.override:*", "ui.override:chat.welcome"));
+        assert!(!permission_matches("fs.read:*", "fs.read:C:/work/a.txt"));
+        assert!(!permission_matches("fs.write:*", "fs.write:C:/work/a.txt"));
+        assert!(!permission_matches("events:*", "events:chat"));
+        assert_eq!(permission_wildcard("net"), true);
+        assert_eq!(permission_wildcard("ui.slot"), false);
+        assert_eq!(permission_scope_kind("ui.slot"), "id");
+        assert_eq!(permission_scope_kind("fs.read"), "path");
+        assert_eq!(permission_scope_kind("net"), "host");
+        assert_eq!(permission_scope_kind("events"), "event");
+        assert_eq!(permission_scope_kind("storage"), "none");
+    }
+
+    #[test]
+    fn rpc_methods_are_declared_in_the_contract() {
+        for method in [
+            "ping",
+            "storage.get",
+            "settings.all",
+            "secrets.read",
+            "net.request",
+            "chat.draft",
+            "fs.write",
+        ] {
+            assert!(rpc_method_known(method), "{method} must be in the contract");
+        }
+        assert!(!rpc_method_known("shell.exec"));
     }
 
     #[test]

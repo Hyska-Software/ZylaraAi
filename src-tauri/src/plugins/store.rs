@@ -225,13 +225,25 @@ impl PluginManager {
         let verified = super::signature::verify_registry(&canonical, &signature)
             .context("PLUGIN_REGISTRY_SIGNATURE_INVALID: registry signature does not match")?;
         let registry_publisher = format!("registry:{url}");
-        if let Some(existing) = self
-            .db()
-            .plugin_publisher_key(&registry_publisher, &verified.key_id)?
+        // Trust-on-first-use is per registry URL, not per `(url, keyId)`: a new
+        // index signed with a different key id must not silently pin a new key,
+        // otherwise whoever controls the host can rotate the trust root.
+        let pinned = self.db().plugin_publisher_keys(&registry_publisher)?;
+        if let Some(existing) = pinned
+            .iter()
+            .find(|key| key.key_id == verified.key_id)
         {
             if existing.revoked || existing.public_key != verified.public_key {
                 bail!("PLUGIN_REGISTRY_KEY_CHANGED: registry key is not the pinned key");
             }
+        } else if let Some(existing) = pinned.first() {
+            let rotated_same_key = existing.public_key == verified.public_key;
+            bail!(
+                "PLUGIN_REGISTRY_KEY_CHANGED: registry `{url}` is pinned to key `{}`; the index is signed by `{}` ({})",
+                existing.key_id,
+                verified.key_id,
+                if rotated_same_key { "same key material" } else { "different key material" }
+            );
         } else {
             self.db().plugin_pin_publisher(
                 &registry_publisher,
@@ -395,6 +407,13 @@ impl PluginManager {
         })
     }
 
+    /// Only the `stable` channel is offered by default. Beta/dev builds require
+    /// developer mode (there is no separate channel setting yet), so a stable
+    /// user never receives a candidate the publisher marked as beta.
+    fn channel_allowed(&self, channel: &str) -> bool {
+        channel == "stable" || self.options().dev_mode
+    }
+
     pub async fn check_updates(&self, url: &str, force: bool) -> Result<Vec<PluginUpdateInfo>> {
         let urls = registry_urls(url);
         if urls.is_empty() {
@@ -439,6 +458,9 @@ impl PluginManager {
             if candidate.yanked
                 || revoked.contains(&(stored.id.clone(), candidate.version.clone()))
             {
+                continue;
+            }
+            if !self.channel_allowed(&candidate.channel) {
                 continue;
             }
             if candidate
@@ -543,6 +565,13 @@ impl PluginManager {
         {
             bail!("PLUGIN_REVOKED: this version is not installable");
         }
+        if !self.channel_allowed(&candidate.channel) {
+            bail!(
+                "PLUGIN_CHANNEL_BLOCKED: `{}` is published on the `{}` channel",
+                candidate.id,
+                candidate.channel
+            );
+        }
         if candidate
             .min_app_version
             .as_deref()
@@ -556,11 +585,17 @@ impl PluginManager {
                 candidate.package_size,
             )
             .await?;
-        if let Some(expected) = &candidate.package_sha256 {
-            let actual = sha256_hex(&bytes);
-            if !expected.eq_ignore_ascii_case(&actual) {
-                bail!("PLUGIN_PACKAGE_HASH_MISMATCH: registry hash does not match the download");
-            }
+        // A registry install always pins the bytes: without a hash the download
+        // is only protected by TLS to a host the user may not control.
+        let Some(expected) = candidate.package_sha256.as_deref() else {
+            bail!(
+                "PLUGIN_REGISTRY_INVALID: entry for `{}` has no packageSha256",
+                candidate.id
+            );
+        };
+        let actual = sha256_hex(&bytes);
+        if !expected.eq_ignore_ascii_case(&actual) {
+            bail!("PLUGIN_PACKAGE_HASH_MISMATCH: registry hash does not match the download");
         }
         let package = super::package::read_bytes(&bytes, false)?;
         if package.manifest.id != candidate.id {
@@ -646,32 +681,11 @@ impl PluginManager {
             return std::fs::read(&path)
                 .with_context(|| format!("cannot read {}", path.display()));
         }
-        let parsed = url::Url::parse(url).with_context(|| format!("invalid package URL `{url}`"))?;
-        if parsed.scheme() != "https" {
-            bail!("PLUGIN_PACKAGE_URL: package URL must use https");
-        }
-        if size_hint.is_some_and(|size| size > super::contract::limits().trusted_package_bytes) {
+        let limit = super::contract::limits().trusted_package_bytes as usize;
+        if size_hint.is_some_and(|size| size > limit as u64) {
             bail!("PLUGIN_PACKAGE_TOO_LARGE: registry advertises an oversized package");
         }
-        let mut response = self
-            .http()
-            .get(parsed)
-            .timeout(std::time::Duration::from_secs(120))
-            .send()
-            .await
-            .context("package download failed")?;
-        if !response.status().is_success() {
-            bail!("PLUGIN_PACKAGE_HTTP: status {}", response.status());
-        }
-        let limit = super::contract::limits().trusted_package_bytes as usize;
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await? {
-            if bytes.len() + chunk.len() > limit {
-                bail!("PLUGIN_PACKAGE_TOO_LARGE: package exceeds the limit");
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        Ok(bytes)
+        super::rpc::fetch_package_bytes(url, limit, std::time::Duration::from_secs(120)).await
     }
 
     fn is_revoked(&self, index: &RegistryIndex, id: &str, version: &str) -> bool {

@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 
 import { useThemeStore } from '@/lib/store/themeStore';
 import { useUiStore } from '@/lib/store/uiStore';
+import { pluginHasPermission } from '@/lib/plugins/registry';
 import { normalizeThemeTokens } from '@/lib/theme/tokens';
 
 import { sanitizePluginCss } from './css';
@@ -54,6 +55,13 @@ export function applyPresetForLayout(
   else delete root.dataset.zylaraDensity;
   root.dataset.zylaraPreset = preset.key;
   if (preset.css) {
+    // A preset may style itself with tokens (declarative), but injecting a
+    // stylesheet is the critical `ui.css.global` surface — `ui.preset` alone
+    // must not become a cheaper way to rewrite the whole app's CSS.
+    if (!preset.plugin || !pluginHasPermission(preset.plugin, 'ui.css.global')) {
+      console.warn(`[plugins] preset CSS requires ui.css.global (${preset.key})`);
+      return;
+    }
     const sanitized = sanitizePluginCss(preset.css);
     if (sanitized.error) {
       console.warn(`[plugins] ${sanitized.error} (${preset.key})`);
