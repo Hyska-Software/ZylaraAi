@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { toast } from 'sonner';
+import { parseGenUI } from '@/lib/genui';
+import { GenUIBlock } from '../GenUIBlock';
 import { MermaidBlock } from '../MermaidBlock';
 
 const mocks = vi.hoisted(() => ({
@@ -208,5 +210,20 @@ describe('MermaidBlock', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Não foi possível exportar o diagrama'));
     expect(screen.getByRole('region')).toBeTruthy();
+  });
+
+  it('renders a diagram-only GenUI block as the sole root component', async () => {
+    const source = JSON.stringify({
+      components: [{ type: 'diagram', props: { source: CODE, kind: 'flowchart' } }],
+    });
+    const parsed = parseGenUI(source);
+
+    expect(parsed.diagnostics).toEqual([]);
+    expect(parsed.spec?.components).toHaveLength(1);
+
+    render(<GenUIBlock source={source} />);
+    await screen.findByRole('img');
+    expect(screen.getAllByRole('region')).toHaveLength(1);
+    expect(screen.queryByText(/não suportado/i)).toBeNull();
   });
 });

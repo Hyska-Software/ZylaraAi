@@ -54,6 +54,9 @@ um prompt com esses componentes e uma superfície `agent` na validação.
 
 O bloco é renderizado inline no fluxo da mensagem, com espaço próprio
 (`my-3`), sem “card dentro de card” visual e com a mesma tipografia do chat.
+Para uma resposta que é só um diagrama Mermaid, emita um bloco `ui` com um
+único componente `diagram` (`source` e `kind` opcional) como raiz — sem `card`
+extra; o viewer já traz moldura, controles e exportação próprios.
 
 ## 2. Princípios de design
 
@@ -238,7 +241,7 @@ descartadas com aviso — use exatamente estes nomes.
 | `lesson` | `title`, `objective` (obrigatórios), `prerequisites?`, `sections` (1–8 `{title, summary?, duration?}`), `outcomes?`, `href?`, visuais | Objetivo, seções numeradas e resultados de aprendizagem. |
 | `examplePair` | `before`, `after` (obrigatórios), `beforeTitle?`, `afterTitle?`, `note?`, `direction?` (`to\|vs`), visuais | Dois painéis para exemplo resolvido ou entrada/saída. |
 | `equation` | `latex` (obrigatório), `caption?`, `display?`, visuais | KaTeX sanitizado; falha cai para o código LaTeX legível. |
-| `diagram` | `source` (obrigatório), `kind?` (`flowchart\|sequence\|class\|state\|er\|gantt\|mindmap\|timeline\|journey\|quadrant\|sankey\|xy\|block\|packet\|architecture\|git\|pie`), `title?`, `caption?`, visuais | Mermaid com `securityLevel: strict` + SVG sanitizado; `kind` precisa casar com o cabeçalho do `source` (regra `ui.diagram-kind`); falha cai para código. O viewer compartilhado tem zoom (roda e botões), pan por arraste, atalhos de teclado, modal expandido com fullscreen opcional e exportação do SVG sanitizado ou de PNG em 2x; `title` nomeia o canvas, o modal e o arquivo exportado. |
+| `diagram` | `source` (obrigatório), `kind?` (`flowchart\|sequence\|class\|state\|er\|gantt\|mindmap\|timeline\|journey\|quadrant\|sankey\|xy\|block\|packet\|architecture\|git\|pie`), `title?`, `caption?`, visuais | Mermaid com `securityLevel: strict` + SVG sanitizado; `kind` precisa casar com o cabeçalho do `source` (regra `ui.diagram-kind`); falha cai para código. O viewer compartilhado tem zoom (roda e botões), pan por arraste, atalhos de teclado, modal expandido com fullscreen opcional e exportação do SVG sanitizado ou de PNG em 2x; `title` nomeia o canvas, o modal e o arquivo exportado. Pode ser emitido sozinho como único componente raiz do bloco. |
 
 ### 5.4 Interação
 
@@ -352,7 +355,7 @@ renderização, mas o agente deve corrigi-las antes de emitir (a ferramenta
 
 | ID | Regra |
 | --- | --- |
-| `ui.root-count` | No máximo 4 componentes na raiz; agrupe em 1 `card`/`stack`. |
+| `ui.root-count` | No máximo 4 componentes na raiz; com vários, agrupe em 1 `card`/`stack`. Um único `diagram` pode ser a raiz sozinha. |
 | `ui.card-title` | Todo `card` de topo precisa de `title`. |
 | `ui.card-nested` | Nunca aninhe `card` dentro de `card` (use `stack`/`divider`). |
 | `ui.cards-count` | No máximo 4 cards por bloco. |

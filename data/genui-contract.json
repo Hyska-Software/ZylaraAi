@@ -14,7 +14,8 @@
       "Plain text: Markdown is not rendered inside props; no HTML/JS/CSS.",
       "URLs in image.src/link.href must be http(s); image.src also accepts data:image/png|jpeg|webp|gif.",
       "Media thumbnails use `imageSrc`; external destinations use `url` and open in the default browser.",
-      "Didactic/interactive components accept optional `image` (imageSrc), `alt` and inline `svg`; `svg` wins over `image`. Their interactions are local and never send a turn by themselves."
+      "Didactic/interactive components accept optional `image` (imageSrc), `alt` and inline `svg`; `svg` wins over `image`. Their interactions are local and never send a turn by themselves.",
+      "A sole leaf component may be the only root: emit { \"components\": [ { \"type\": \"diagram\", \"props\": { \"source\": \"graph TD; A-->B;\", \"kind\": \"flowchart\" } } ] } for a diagram-only answer. Do not wrap it in an extra `card`."
     ]
   },
   "blocks": {
@@ -3336,8 +3337,8 @@
         "max": 4
       },
       "message": "A raiz tem componentes demais.",
-      "hint": "Agrupe tudo em um `card` ou `stack` raiz e distribua o conteúdo dentro dele.",
-      "prompt": "Group the content into 1 root `card`/`stack` (max. 4 root components)."
+      "hint": "Com vários componentes, agrupe em um `card`/`stack` raiz; um único componente folha, como `diagram`, pode ficar sozinho.",
+      "prompt": "With several components, group them into 1 root `card`/`stack` (max. 4 root components); a sole leaf such as `diagram` may be the only root."
     },
     {
       "id": "ui.card-title",
