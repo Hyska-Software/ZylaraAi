@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-06T19:49:17.229Z",
+ "generatedAt": "2026-12-08T17:28:26.458Z",
  "sources": {
   "docs": [
    "https://opencode.ai/v2/docs/console/go/",
@@ -3467,6 +3467,102 @@
       "vision"
      ],
      "status": "free"
+    },
+    {
+     "id": "deepseek-v4.1-flash-ultra-fast",
+     "name": "DeepSeek V4.1 Flash Ultra Fast",
+     "family": "deepseek",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "toggle"
+      },
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 384000,
+     "cost": {
+      "input": 1.2,
+      "output": 4.8,
+      "cache_read": 0.024
+     },
+     "releaseDate": "2026-12-07",
+     "knowledge": "2025-05",
+     "openWeights": true,
+     "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
+     "tags": [
+      "open-weights",
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "amazon-ergo-1.0",
+     "name": "Amazon Ergo 1.0",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": false,
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 131072,
+     "cost": {
+      "input": 1.1,
+      "output": 3.3,
+      "cache_read": 0.033,
+      "cache_write": 1.375
+     },
+     "releaseDate": "2026-12-01",
+     "knowledge": "2026-05",
+     "openWeights": true,
+     "description": "Open-weights agentic reasoning model for software engineering and long-running professional work",
+     "tags": [
+      "reasoning"
+     ],
+     "status": "stable"
     },
     {
      "id": "beam-free",
@@ -7111,6 +7207,57 @@
       "vision"
      ],
      "status": "stable"
+    },
+    {
+     "id": "muse-ember-1.1-free",
+     "name": "Muse Ember 1.1 Free",
+     "family": "muse",
+     "protocols": [
+      "openai-responses"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 270000,
+     "cost": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0
+     },
+     "releaseDate": "2026-12-08",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Muse Ember 1.1 is Meta's efficient reasoning model for agent work, free for a limited time",
+     "tags": [
+      "free",
+      "reasoning",
+      "vision"
+     ],
+     "status": "free"
     },
     {
      "id": "muse-spark-1.2",
@@ -13972,49 +14119,35 @@
    "defaultModelId": "qwen/qwen4-35b-a3b",
    "models": [
     {
-     "id": "radixark/daisyrose-27b",
-     "name": "DaisyRose 27B",
+     "id": "amazon/ergo-1.0:tee",
+     "name": "Amazon Ergo (TEE)",
      "family": "default",
      "protocols": [
       "openai-chat"
      ],
      "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "low",
-        "medium",
-        "xhigh"
-       ]
-      }
-     ],
-     "attachment": true,
+     "reasoningOptions": [],
+     "attachment": false,
      "modalities": {
       "input": [
-       "text",
-       "image"
+       "text"
       ],
       "output": [
        "text"
       ]
      },
-     "contextWindow": 262144,
-     "maxOutput": 235929,
+     "contextWindow": 1048576,
+     "maxOutput": 131072,
      "cost": {
-      "input": 0.15,
-      "output": 1.875,
-      "cache_read": 0.0375
+      "input": 0.765,
+      "output": 2.385,
+      "cache_read": 0.027005
      },
-     "releaseDate": "2026-11-21",
+     "releaseDate": "2026-12-01",
      "knowledge": null,
      "openWeights": true,
-     "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
-     "tags": [
-      "reasoning",
-      "vision"
-     ],
+     "description": "Reasoning model for deliberate analysis, multi-step problem solving, and tool use",
+     "tags": [],
      "status": "stable"
     },
     {
@@ -14129,9 +14262,58 @@
      "contextWindow": 1048576,
      "maxOutput": 65536,
      "cost": {
-      "input": 0.06,
-      "output": 0.24,
-      "cache_read": 0.012
+      "input": 0.02475,
+      "output": 0.099,
+      "cache_read": 0.01176
+     },
+     "releaseDate": "2026-11-20",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
+     "tags": [
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "thinkingmachines/inkling-2-mini:tee",
+     "name": "Inkling 2 Mini (TEE)",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 262144,
+     "maxOutput": 65536,
+     "cost": {
+      "input": 0.025,
+      "output": 0.1,
+      "cache_read": 0.0025
      },
      "releaseDate": "2026-11-20",
      "knowledge": null,
@@ -14210,9 +14392,9 @@
      "contextWindow": 131072,
      "maxOutput": 32768,
      "cost": {
-      "input": 0.06,
-      "output": 0.18,
-      "cache_read": 0.012
+      "input": 0.12,
+      "output": 0.36,
+      "cache_read": 0.024
      },
      "releaseDate": "2026-11-19",
      "knowledge": null,
@@ -14262,8 +14444,8 @@
       "output": 0.04,
       "cache_read": 0.001
      },
-     "releaseDate": "2026-11-24",
-     "knowledge": null,
+     "releaseDate": "2026-12-03",
+     "knowledge": "2026-08",
      "openWeights": false,
      "description": "Efficient model for low-latency assistance, extraction, and routine automation",
      "tags": [
@@ -14396,59 +14578,6 @@
       "free"
      ],
      "status": "free"
-    },
-    {
-     "id": "google/gemini-4-neon",
-     "name": "Gemini 4 Neon",
-     "family": "gemini",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high",
-        "xhigh"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "video",
-       "audio",
-       "pdf"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 65536,
-     "cost": {
-      "input": 3,
-      "output": 15,
-      "reasoning": 15,
-      "cache_read": 0.15,
-      "cache_write": 0.083333,
-      "input_audio": 3
-     },
-     "releaseDate": "2026-11-18",
-     "knowledge": "2026-03",
-     "openWeights": false,
-     "description": "Gemini multimodal model for text, image, audio, video, and document tasks",
-     "tags": [
-      "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
     },
     {
      "id": "~google/gemini-carbon-latest",
@@ -14656,73 +14785,6 @@
      "status": "stable"
     },
     {
-     "id": "openai/gpt-6.2-astra",
-     "name": "GPT-6.2 Astra",
-     "family": "gpt",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "pdf"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1050000,
-     "maxOutput": 128000,
-     "cost": {
-      "input": 8,
-      "output": 40,
-      "cache_read": 0.4,
-      "cache_write": 10,
-      "tiers": [
-       {
-        "input": 16,
-        "output": 60,
-        "cache_read": 0.8,
-        "cache_write": 20,
-        "tier": {
-         "type": "context",
-         "size": 272000
-        }
-       }
-      ],
-      "context_over_200k": {
-       "input": 16,
-       "output": 60,
-       "cache_read": 0.8,
-       "cache_write": 20
-      }
-     },
-     "releaseDate": "2026-11-17",
-     "knowledge": "2026-05-18",
-     "openWeights": false,
-     "description": "GPT model for general reasoning, writing, coding, and tool-assisted tasks",
-     "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "~moonshotai/kimi-pro-latest",
      "name": "Kimi Pro Latest",
      "family": "kimi",
@@ -14814,6 +14876,54 @@
      "description": "MiniMax multimodal coding model for long-context reasoning and agent tasks",
      "tags": [
       "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "qwen/qwen4-35b-a3b:tee",
+     "name": "Qwen4 35B A3B (TEE)",
+     "family": "qwen",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "high",
+        "xhigh"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 65536,
+     "cost": {
+      "input": 0.039,
+      "output": 0.29,
+      "cache_read": 0.002925
+     },
+     "releaseDate": "2026-12-04",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
+     "tags": [
+      "open-weights",
       "reasoning",
       "vision"
      ],
@@ -15148,9 +15258,8 @@
      "contextWindow": 4194304,
      "maxOutput": 4194304,
      "cost": {
-      "input": 0.1,
-      "output": 0.5,
-      "cache_read": 0.01
+      "input": 0,
+      "output": 0
      },
      "releaseDate": "2026-12-02",
      "knowledge": null,
@@ -19422,6 +19531,48 @@
      "status": "stable"
     },
     {
+     "id": "inclusionAI/Ling-3.2-flash",
+     "name": "Ling 3.2 Flash",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "toggle"
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 262144,
+     "maxOutput": 32768,
+     "cost": {
+      "input": 0.3,
+      "output": 0.9,
+      "cache_read": 0.06
+     },
+     "releaseDate": "2026-11-05",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Native multimodal MoE model with 560B total and 25B active parameters for complex visual understanding, multimodal agents, 3D interaction, and medical imaging",
+     "tags": [
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "inclusionAI/LingSante-3.1-air-VL",
      "name": "LingSante 3.1 Air VL",
      "family": "default",
@@ -19448,9 +19599,9 @@
      "contextWindow": 131072,
      "maxOutput": 32768,
      "cost": {
-      "input": 0.06,
-      "output": 0.18,
-      "cache_read": 0.012
+      "input": 0.12,
+      "output": 0.36,
+      "cache_read": 0.024
      },
      "releaseDate": "2026-11-19",
      "knowledge": null,
@@ -19459,50 +19610,6 @@
      "tags": [
       "reasoning",
       "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "zai-org/GLM-5.3",
-     "name": "GLM-5.3",
-     "family": "glm",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": false,
-     "modalities": {
-      "input": [
-       "text"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 131072,
-     "cost": {
-      "input": 0.5625,
-      "output": 2.5,
-      "cache_read": 0.125
-     },
-     "releaseDate": "2026-08-14",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Flagship GLM model for long-horizon coding, agents, and complex project delivery",
-     "tags": [
-      "open-weights",
-      "reasoning"
      ],
      "status": "stable"
     },
@@ -20909,8 +21016,8 @@
        "text"
       ]
      },
-     "contextWindow": 131072,
-     "maxOutput": 131072,
+     "contextWindow": 1048576,
+     "maxOutput": 1048576,
      "cost": {
       "input": 2.8,
       "output": 8.8,
@@ -21649,7 +21756,7 @@
       ]
      },
      "contextWindow": 262144,
-     "maxOutput": 131072,
+     "maxOutput": 32768,
      "cost": {
       "input": 0.684,
       "output": 3.762,
@@ -21684,7 +21791,7 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "NOVITA_API_KEY",
-   "defaultModelId": "openai/gpt-6.2-astra",
+   "defaultModelId": "qwen/qwen4-35b-a3b",
    "models": [
     {
      "id": "deepseek/deepseek-v4.1-flash",
@@ -21787,45 +21894,6 @@
      "status": "stable"
     },
     {
-     "id": "inclusionai/ling-3.0-flash-fin",
-     "name": "Ling 3.0 Flash Fin",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "toggle"
-      }
-     ],
-     "attachment": false,
-     "modalities": {
-      "input": [
-       "text"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 262144,
-     "maxOutput": 32768,
-     "cost": {
-      "input": 0.075,
-      "output": 0.22,
-      "cache_read": 0.015
-     },
-     "releaseDate": "2026-08-27",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Finance-enhanced model for financial research, multi-step investment workflows, and long-horizon planning and execution",
-     "tags": [
-      "fast",
-      "reasoning"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "inclusionai/ling-3.0-flash-sante",
      "name": "Ling 3.0 Flash Sante",
      "family": "default",
@@ -21908,7 +21976,7 @@
     },
     {
      "id": "inclusionai/ling-3.1-flash",
-     "name": "Ling 3.1 Flash",
+     "name": "Ling 3.1 Flash 1019",
      "family": "default",
      "protocols": [
       "openai-chat"
@@ -21935,10 +22003,10 @@
       "output": 0.9,
       "cache_read": 0.06
      },
-     "releaseDate": "2026-09-29",
+     "releaseDate": "2026-10-30",
      "knowledge": null,
      "openWeights": true,
-     "description": "Efficient model for low-latency assistance, extraction, and routine automation",
+     "description": "Upgraded Ling-3.1-flash with a 1M-token context and stronger agentic and scientific performance",
      "tags": [
       "fast",
       "reasoning"
@@ -22273,48 +22341,6 @@
      "status": "stable"
     },
     {
-     "id": "tencent/hy4-preview",
-     "name": "Hy4 preview",
-     "family": "hy",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "high"
-       ]
-      }
-     ],
-     "attachment": false,
-     "modalities": {
-      "input": [
-       "text"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1000000,
-     "maxOutput": 64000,
-     "cost": {
-      "input": 0.834,
-      "output": 2.501,
-      "cache_read": 0.042
-     },
-     "releaseDate": "2026-08-28",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "A next-generation productivity model with significantly enhanced Agent and complex task execution capabilities.",
-     "tags": [
-      "reasoning"
-     ],
-     "status": "beta"
-    },
-    {
      "id": "moonshotai/kimi-k3.1-pro",
      "name": "Kimi K3.1 Pro",
      "family": "kimi",
@@ -22553,6 +22579,58 @@
      "status": "stable"
     },
     {
+     "id": "qwen/qwen4-35b-a3b",
+     "name": "Qwen4 35B-A3B",
+     "family": "qwen",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "high",
+        "xhigh"
+       ]
+      },
+      {
+       "type": "budget_tokens"
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 0.057,
+      "output": 0.339,
+      "cache_read": 0.02,
+      "cache_write": 0.071
+     },
+     "releaseDate": "2026-12-04",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Qwen 4 small MoE (35B total, 3B active) with vision, tool calling and reasoning",
+     "tags": [
+      "open-weights",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "qwen/qwen4-max",
      "name": "Qwen4 Max",
      "family": "qwen",
@@ -22596,6 +22674,55 @@
      "description": "Flagship multimodal model for coding, office productivity, frontend design, and complex agentic tasks",
      "tags": [
       "open-weights",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "stepfun/step-5",
+     "name": "Step 5",
+     "family": "step",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 64000,
+     "cost": {
+      "input": 1,
+      "output": 2.7,
+      "cache_read": 0.1
+     },
+     "releaseDate": "2026-12-01",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "StepFun's flagship model for agentic work, coding and professional tasks, with native text, image and video input and a 1M-token context window",
+     "tags": [
       "reasoning",
       "vision"
      ],
@@ -22903,7 +23030,6 @@
       {
        "type": "effort",
        "values": [
-        "none",
         "minimal",
         "low",
         "medium",

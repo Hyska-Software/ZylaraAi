@@ -40,6 +40,14 @@
             const names = [];
             for (const [key, value] of Object.entries(tokens)) {
               if (!/^[a-z0-9-]+$/.test(key) || typeof value !== 'string' || value.length > 64) continue;
+              // `ui-font` is a keyword token: it drives a root attribute, not a
+              // custom property (the stylesheet owns the rule).
+              if (key === 'ui-font') {
+                if (value === 'mono' || value === 'sans') {
+                  document.documentElement.dataset.uiFont = value;
+                }
+                continue;
+              }
               const name = key.startsWith('radius-') ? `theme-${key}` : key;
               document.documentElement.style.setProperty(`--${name}`, value);
               names.push(name);

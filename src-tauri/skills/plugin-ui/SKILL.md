@@ -231,6 +231,7 @@ Components marked `reserved` still support variants/presets but cannot be replac
 | `--radius-xl` | optional length |
 | `--radius-2xl` | optional length |
 | `--radius-3xl` | optional length |
+| `ui-font` | optional keyword (sans\|mono) |
 
 ### Icons accepted by declarative contributions
 

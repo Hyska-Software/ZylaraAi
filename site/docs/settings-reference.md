@@ -26,7 +26,8 @@ tabs at the end.
 ## Themes
 
 Appearance mode, the installed theme list (built-in **Zylara** plus bundled **aurora**,
-**cursor**, **ember**, **grove**, **nebula**, **nocturne**), **Install theme…**, **Reload themes**,
+**cursor**, **ember**, **grove**, **nebula**, **nocturne**, **phosphor**), **Install theme…**,
+**Reload themes**,
 **Open themes folder**, and per-theme **Use** / **Active** / **Remove**. See
 [Customization](/docs/customization#themes).
 

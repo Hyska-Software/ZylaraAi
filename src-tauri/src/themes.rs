@@ -23,7 +23,15 @@ pub const BUILTIN_THEME_ID: &str = "zylara";
 
 /// Additional bundled themes embedded in the binary. Their ids are reserved and
 /// they are not written to `<app-data>/themes`.
-const BUNDLED_THEME_IDS: &[&str] = &["aurora", "cursor", "ember", "grove", "nebula", "nocturne"];
+const BUNDLED_THEME_IDS: &[&str] = &[
+    "aurora",
+    "cursor",
+    "ember",
+    "grove",
+    "nebula",
+    "nocturne",
+    "phosphor",
+];
 const BUNDLED_MANIFESTS: &[&str] = &[
     include_str!("../themes/aurora.json"),
     include_str!("../themes/cursor.json"),
@@ -31,6 +39,7 @@ const BUNDLED_MANIFESTS: &[&str] = &[
     include_str!("../themes/grove.json"),
     include_str!("../themes/nebula.json"),
     include_str!("../themes/nocturne.json"),
+    include_str!("../themes/phosphor.json"),
 ];
 
 const THEMES_DIR: &str = "themes";
@@ -63,6 +72,9 @@ struct ThemeTokenCatalog {
     required: Vec<String>,
     optional_color: Vec<String>,
     optional_length: Vec<String>,
+    /// Keyword tokens mapped to their closed value set (`ui-font` → sans|mono).
+    #[serde(default)]
+    optional_keyword: BTreeMap<String, Vec<String>>,
 }
 
 static THEME_TOKENS: LazyLock<ThemeTokenCatalog> = LazyLock::new(|| {
@@ -86,10 +98,24 @@ fn is_color_token(token: &str) -> bool {
         || optional_color_tokens().iter().any(|value| value == token)
 }
 
+fn is_keyword_token(token: &str) -> bool {
+    THEME_TOKENS.optional_keyword.contains_key(token)
+}
+
+/// Whether `value` is one of the closed accepted values of a keyword token.
+fn is_keyword_value(token: &str, value: &str) -> bool {
+    THEME_TOKENS
+        .optional_keyword
+        .get(token)
+        .is_some_and(|allowed| allowed.iter().any(|candidate| candidate == value))
+}
+
 /// Whether a bare token name (`accent`, `radius-md`) is accepted by the theme
 /// and plugin-preset allowlists.
 pub fn is_known_theme_token(token: &str) -> bool {
-    is_color_token(token) || optional_length_tokens().iter().any(|value| value == token)
+    is_color_token(token)
+        || optional_length_tokens().iter().any(|value| value == token)
+        || is_keyword_token(token)
 }
 
 pub fn is_theme_length_token(token: &str) -> bool {
@@ -124,6 +150,7 @@ pub fn validate_contributed_tokens(
             && match kind {
                 TokenKind::Color => is_color(value),
                 TokenKind::Length => is_length(value),
+                TokenKind::Keyword => is_keyword_value(token, value),
             };
         if !valid {
             return Err(format!(
@@ -141,6 +168,7 @@ const FONT_EXTENSIONS: &[&str] = &["woff2", "woff", "ttf", "otf"];
 enum TokenKind {
     Color,
     Length,
+    Keyword,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -235,6 +263,8 @@ fn token_kind(token: &str) -> Option<TokenKind> {
         Some(TokenKind::Color)
     } else if optional_length_tokens().iter().any(|value| value == token) {
         Some(TokenKind::Length)
+    } else if is_keyword_token(token) {
+        Some(TokenKind::Keyword)
     } else {
         None
     }
@@ -356,6 +386,7 @@ fn validate_tokens(variant: &str, tokens: &BTreeMap<String, String>) -> Result<(
             && match kind {
                 TokenKind::Color => is_color(value),
                 TokenKind::Length => is_length(value),
+                TokenKind::Keyword => is_keyword_value(token, value),
             };
         if !valid {
             return Err(error_args(
@@ -1151,8 +1182,19 @@ mod tests {
         let ids: Vec<&str> = listed.iter().map(|theme| theme.id.as_str()).collect();
         assert_eq!(
             ids,
-            ["zylara", "aurora", "cursor", "ember", "grove", "nebula", "nocturne"]
+            [
+                "zylara",
+                "aurora",
+                "cursor",
+                "ember",
+                "grove",
+                "nebula",
+                "nocturne",
+                "phosphor"
+            ]
         );
+        // The reserved-id list and the embedded manifests must stay in step.
+        assert_eq!(&ids[1..], BUNDLED_THEME_IDS);
         for theme in &listed[1..] {
             assert!(theme.built_in);
             for variant in [&theme.light, &theme.dark] {
@@ -1170,8 +1212,10 @@ mod tests {
     #[test]
     fn bundled_themes_share_the_radius_scale() {
         // The bundled themes must use the same scale as the built-in Zylara
-        // defaults in `src/styles/globals.css`.
-        let expected = [
+        // defaults in `src/styles/globals.css`. `phosphor` is the TUI bundle: it
+        // deliberately squares every corner, so it carries its own scale.
+        const SQUARE_THEME_ID: &str = "phosphor";
+        let expected: &[(&str, &str)] = &[
             ("radius-xs", "2px"),
             ("radius-sm", "2px"),
             ("radius-md", "4px"),
@@ -1180,16 +1224,30 @@ mod tests {
             ("radius-2xl", "10px"),
             ("radius-3xl", "12px"),
         ];
+        let square: &[(&str, &str)] = &[
+            ("radius-xs", "0px"),
+            ("radius-sm", "0px"),
+            ("radius-md", "0px"),
+            ("radius-lg", "0px"),
+            ("radius-xl", "0px"),
+            ("radius-2xl", "0px"),
+            ("radius-3xl", "0px"),
+        ];
         let dir = temp_dir();
         let listed = list_themes(dir.path());
         assert!(listed.iter().any(|theme| theme.id == BUILTIN_THEME_ID));
         for theme in listed.iter().filter(|theme| theme.id != BUILTIN_THEME_ID) {
+            let scale = if theme.id == SQUARE_THEME_ID {
+                square
+            } else {
+                expected
+            };
             for variant in [&theme.light, &theme.dark] {
-                for &(token, value) in &expected {
+                for &(token, value) in scale {
                     assert_eq!(
                         variant.tokens.get(token).map(String::as_str),
                         Some(value),
-                        "{} {} differs from the shared scale",
+                        "{} {} differs from its scale",
                         theme.id,
                         token
                     );
@@ -1202,9 +1260,23 @@ mod tests {
     }
 
     #[test]
+    fn keyword_tokens_accept_only_their_declared_values() {
+        let mut tokens = BTreeMap::new();
+        for token in required_tokens() {
+            tokens.insert(token.clone(), "#112233".to_string());
+        }
+        tokens.insert("ui-font".to_string(), "mono".to_string());
+        assert!(is_known_theme_token("ui-font"));
+        assert!(validate_tokens("light", &tokens).is_ok());
+
+        tokens.insert("ui-font".to_string(), "cursive".to_string());
+        assert!(validate_tokens("light", &tokens).is_err());
+    }
+
+    #[test]
     fn install_rejects_every_reserved_builtin_id() {
         let dir = temp_dir();
-        for id in [BUILTIN_THEME_ID, "aurora", "cursor", "ember", "grove", "nebula", "nocturne"] {
+        for id in std::iter::once(BUILTIN_THEME_ID).chain(BUNDLED_THEME_IDS.iter().copied()) {
             let zip_path = dir.path().join(format!("{id}.zip"));
             write_zip(&zip_path, &[("theme.json", manifest(id).as_bytes())]);
             assert!(install_theme(dir.path(), &zip_path).is_err(), "{id} accepted");
@@ -1275,8 +1347,8 @@ mod tests {
 
         let listed = list_themes(dir.path());
         assert_eq!(listed[0].id, BUILTIN_THEME_ID);
-        // Zylara + Aurora + Cursor + Ember + Grove + Nebula + Nocturne + the valid installed theme.
-        assert_eq!(listed.len(), 8);
+        // Zylara + the seven bundled themes + the valid installed theme.
+        assert_eq!(listed.len(), 9);
         let installed = listed
             .iter()
             .find(|theme| theme.id == "ocean")
@@ -1326,5 +1398,12 @@ mod tests {
         let mut invalid = BTreeMap::new();
         invalid.insert("accent".to_string(), "url(https://example.com)".to_string());
         assert!(validate_contributed_tokens("dark", &invalid, "paper").is_err());
+
+        // Keyword tokens keep their closed value set in plugin contributions too.
+        let mut keyword = BTreeMap::new();
+        keyword.insert("ui-font".to_string(), "mono".to_string());
+        assert!(validate_contributed_tokens("dark", &keyword, "paper").is_ok());
+        keyword.insert("ui-font".to_string(), "cursive".to_string());
+        assert!(validate_contributed_tokens("dark", &keyword, "paper").is_err());
     }
 }

@@ -32,7 +32,8 @@ toggles. When only one layout is enabled, the pill is hidden.
 ## Themes
 
 **Settings → Themes** lists the installed themes and the built-in **Zylara** palette. Bundled
-extras include **aurora**, **cursor**, **ember**, **grove**, **nebula** and **nocturne**.
+extras include **aurora**, **cursor**, **ember**, **grove**, **nebula**, **nocturne** and
+**phosphor** (terminal-style: green phosphor palette, monospace interface and square corners).
 
 | Action | Result |
 | --- | --- |
@@ -58,6 +59,9 @@ Only the files referenced by the manifest (`fonts`, `wallpaper`) are extracted, 
 names must use `/`, without `..` or absolute paths. Reinstalling the same id replaces the
 folder atomically. Themes define colors, radii, typography and an optional wallpaper through
 design tokens — the app never runs code from a theme.
+
+The `ui-font` token accepts `sans` or `mono`; `mono` renders the interface in the bundled
+JetBrains Mono (that is what the **phosphor** theme uses).
 
 ## Design (plugin interface)
 

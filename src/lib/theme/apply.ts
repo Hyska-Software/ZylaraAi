@@ -6,7 +6,7 @@
  * bundled fonts and exposes the wallpaper. It never injects CSS or HTML.
  */
 import type { ThemeInfo } from '@/lib/types';
-import { normalizeThemeTokens } from './tokens';
+import { THEME_KEYWORD_TOKENS, normalizeThemeTokens } from './tokens';
 
 export const BUILTIN_THEME_ID = 'zylara';
 /** Pre-paint cache consumed by the inline script in `index.html`. */
@@ -17,6 +17,9 @@ const WALLPAPER_VAR = '--app-wallpaper';
 const FONT_VARS = ['--font-sans', '--font-mono'] as const;
 const FONT_FALLBACK_SANS = "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
 const FONT_FALLBACK_MONO = "ui-monospace, 'Cascadia Code', 'Fira Code', monospace";
+/** Keyword token that switches the interface family (CSS: `[data-ui-font]`). */
+const UI_FONT_TOKEN = 'ui-font';
+const UI_FONT_ATTRIBUTE = 'uiFont';
 
 const assetCache = new Map<string, Promise<string>>();
 const appliedVariables = new Set<string>();
@@ -44,6 +47,20 @@ function fontFamilyFor(themeId: string, kind: 'sans' | 'mono'): string {
 /** Radius tokens are consumed by the Tailwind utilities through `--theme-radius-*`. */
 function cssVariableForToken(key: string): string {
   return key.startsWith('radius-') ? `--theme-${key}` : `--${key}`;
+}
+
+/**
+ * Maps validated keyword tokens to root attributes. Nothing is injected: the
+ * stylesheet owns the rules (`:root[data-ui-font='mono']`), the theme only
+ * picks a declared value.
+ */
+function applyKeywordTokens(root: HTMLElement, tokens: Record<string, string>): void {
+  const uiFont = tokens[UI_FONT_TOKEN];
+  if (uiFont === 'mono' || uiFont === 'sans') {
+    root.dataset[UI_FONT_ATTRIBUTE] = uiFont;
+  } else {
+    delete root.dataset[UI_FONT_ATTRIBUTE];
+  }
 }
 
 /** Tracks the `dark`/`light` class and the native `color-scheme`. */
@@ -114,7 +131,10 @@ export function applyThemeTokens(theme: ThemeInfo, dark: boolean): void {
   delete root.dataset.themeTokens;
 
   const variant = dark ? theme.dark : theme.light;
-  for (const [key, value] of Object.entries(normalizeThemeTokens(variant.tokens))) {
+  const tokens = normalizeThemeTokens(variant.tokens);
+  for (const [key, value] of Object.entries(tokens)) {
+    // Keyword tokens are not custom properties; they drive root attributes.
+    if (THEME_KEYWORD_TOKENS[key]) continue;
     const variable = cssVariableForToken(key);
     root.style.setProperty(variable, value);
     appliedVariables.add(variable.slice(2));
@@ -122,6 +142,7 @@ export function applyThemeTokens(theme: ThemeInfo, dark: boolean): void {
   if (appliedVariables.size > 0) {
     root.dataset.themeTokens = [...appliedVariables].join(',');
   }
+  applyKeywordTokens(root, tokens);
 
   root.style.removeProperty(WALLPAPER_VAR);
   for (const name of FONT_VARS) root.style.removeProperty(name);

@@ -57,6 +57,8 @@ export function ThemesTab() {
           return t('themes.bundled.nebula');
         case 'nocturne':
           return t('themes.bundled.nocturne');
+        case 'phosphor':
+          return t('themes.bundled.phosphor');
         default:
           break;
       }

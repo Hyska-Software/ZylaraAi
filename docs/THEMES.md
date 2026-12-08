@@ -2,7 +2,7 @@
 
 O Zylara instala temas a partir de um pacote `.zip` local. Um tema é **declarativo**: ele fornece paletas (claro/escuro), raios, fontes e papel de parede opcionais. Não há CSS nem JavaScript arbitrário no pacote.
 
-O tema embutido **Zylara** (`themeId: "zylara"`) é o padrão e não pode ser removido. O app também traz seis temas prontos, com variantes clara e escura: **Aurora** (`aurora`), **Cursor** (`cursor`, inspirado no Cursor IDE e no VS Code Dark/Light Modern), **Ember** (`ember`), **Grove** (`grove`), **Nebula** (`nebula`, inspirado no Aura Theme) e **Nocturne** (`nocturne`, inspirado no Dracula/Alucard). Eles são embarcados no binário (manifestos em `src-tauri/themes/*.json`, incluídos via `include_str!`), não ficam em `<app-data>/themes` e não podem ser reinstalados/removidos. O modo Claro/Escuro/Sistema é independente do tema: cada pacote fornece as duas paletas.
+O tema embutido **Zylara** (`themeId: "zylara"`) é o padrão e não pode ser removido. O app também traz sete temas prontos, com variantes clara e escura: **Aurora** (`aurora`), **Cursor** (`cursor`, inspirado no Cursor IDE e no VS Code Dark/Light Modern), **Ember** (`ember`), **Grove** (`grove`), **Nebula** (`nebula`, inspirado no Aura Theme), **Nocturne** (`nocturne`, inspirado no Dracula/Alucard) e **Phosphor** (`phosphor`, inspirado em TUI/terminal: fósforo verde, interface monoespaçada e cantos retos). Eles são embarcados no binário (manifestos em `src-tauri/themes/*.json`, incluídos via `include_str!`), não ficam em `<app-data>/themes` e não podem ser reinstalados/removidos. O modo Claro/Escuro/Sistema é independente do tema: cada pacote fornece as duas paletas.
 
 ## Onde os temas ficam
 
@@ -119,6 +119,7 @@ O símbolo do app (titlebar, boas-vindas, splash, avatar do assistente e Sobre) 
 Opcionais:
 
 - Cores: `accent-ring`, `context-system`, `context-tools`, `context-messages`, `assistant-bubble`, `terminal-ansi-{black,red,green,yellow,blue,magenta,cyan,white}` e `terminal-ansi-bright-{black,red,green,yellow,blue,magenta,cyan,white}`.
+- `ui-font` (palavra-chave `sans` ou `mono`): troca a família da interface. `mono` põe o **JetBrains Mono** já embutido no app em toda a UI (é o que o tema **Phosphor** usa para o visual de terminal); `sans` mantém a Inter. O valor vira o atributo `<html data-ui-font>` e alimenta `--theme-ui-font`; nenhum CSS é injetado e só os valores declarados são aceitos.
 - Raios (comprimentos `px`, `rem` ou `em`): `radius-xs`, `radius-sm`, `radius-md`, `radius-lg`, `radius-xl`, `radius-2xl`, `radius-3xl`. O app os consome via `--theme-radius-*`, o que permite trocar o arredondamento sem rebuildar o CSS.
 - O interruptor **Configurações → Temas → Bordas arredondadas** desliga todos os raios da interface, inclusive os definidos pelo tema; ao religá-lo, os raios do tema voltam sem reiniciar o app. A preferência fica em `settings.json` como `borderRadiusEnabled`.
 
@@ -154,7 +155,7 @@ O `theme.json` pode ficar na raiz do ZIP ou dentro de uma única pasta de primei
 Copie o manifesto completo do exemplo acima. O mínimo necessário é:
 
 - `schemaVersion: 1`
-- `id` estável (minúsculo, `[a-z0-9._-]`, diferente de `zylara`, `aurora`, `cursor`, `ember`, `grove`, `nebula` e `nocturne`)
+- `id` estável (minúsculo, `[a-z0-9._-]`, diferente de `zylara`, `aurora`, `cursor`, `ember`, `grove`, `nebula`, `nocturne` e `phosphor`)
 - `name`
 - `tokens.light` e `tokens.dark` com **todos os 23 tokens obrigatórios**
 
@@ -216,7 +217,7 @@ Não há CSS, JavaScript ou HTML no pacote. Tudo que o tema consegue alterar est
 - Só arquivos referenciados são extraídos; extensões e assinaturas (magic bytes) são validadas. Imagens também têm dimensões verificadas.
 - Links simbólicos, caminhos com `..`, caminhos absolutos, separadores `\` e nomes duplicados são rejeitados.
 - Nenhum CSS, JavaScript, HTML ou expressão é executado. O renderer aplica somente tokens validados e data URLs de assets validados.
-- Reinstalar o mesmo `id` substitui o tema (atualização). Remover o tema ativo volta para o Zylara. Os ids `zylara`, `aurora`, `cursor`, `ember`, `grove`, `nebula` e `nocturne` são reservados para os temas embutidos e não podem ser instalados nem removidos.
+- Reinstalar o mesmo `id` substitui o tema (atualização). Remover o tema ativo volta para o Zylara. Os ids `zylara`, `aurora`, `cursor`, `ember`, `grove`, `nebula`, `nocturne` e `phosphor` são reservados para os temas embutidos e não podem ser instalados nem removidos.
 
 ## Instalando e testando
 

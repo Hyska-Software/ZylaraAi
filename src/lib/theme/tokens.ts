@@ -9,10 +9,18 @@
  */
 import themeTokens from '@data/theme-tokens.json';
 
+/**
+ * Keyword tokens with a closed value set (`ui-font` → `sans` | `mono`). They are
+ * not CSS custom properties: the renderer maps them to a root attribute.
+ */
+export const THEME_KEYWORD_TOKENS: Readonly<Record<string, readonly string[]>> =
+  themeTokens.optionalKeyword ?? {};
+
 export const THEME_TOKEN_ALLOWLIST: ReadonlySet<string> = new Set([
   ...themeTokens.required,
   ...themeTokens.optionalColor,
   ...themeTokens.optionalLength,
+  ...Object.keys(THEME_KEYWORD_TOKENS),
 ]);
 
 const TOKEN_KEY = /^[a-z0-9-]+$/;
@@ -45,6 +53,8 @@ export function normalizeThemeTokens(
     ) {
       continue;
     }
+    const allowed = THEME_KEYWORD_TOKENS[key];
+    if (allowed && !allowed.includes(value)) continue;
     normalized[key] = value;
   }
   return normalized;

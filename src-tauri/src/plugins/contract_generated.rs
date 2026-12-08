@@ -538,6 +538,10 @@ pub static THEME_OPTIONAL_LENGTH_TOKENS: &[&str] = &[
     "radius-3xl",
 ];
 
+pub static THEME_OPTIONAL_KEYWORD_TOKENS: &[(&str, &[&str])] = &[
+    ("ui-font", &["sans", "mono"]),
+];
+
 pub const LIMIT_PACKAGE_BYTES: u64 = 52428800;
 pub const LIMIT_TRUSTED_PACKAGE_BYTES: u64 = 209715200;
 pub const LIMIT_FILES: usize = 2000;

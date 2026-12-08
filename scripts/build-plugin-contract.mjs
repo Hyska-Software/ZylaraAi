@@ -270,6 +270,23 @@ for (const list of ['required', 'optionalColor', 'optionalLength']) {
   if (new Set(values).size !== values.length) fail(`theme-tokens.${list} has duplicates`);
 }
 
+// Keyword tokens (`ui-font`) are an object: token → closed value set.
+const themeKeywords = themeTokens.optionalKeyword ?? {};
+if (typeof themeKeywords !== 'object' || Array.isArray(themeKeywords)) {
+  fail('theme-tokens.optionalKeyword must be an object of token → values');
+}
+for (const [token, values] of Object.entries(themeKeywords)) {
+  if (!Array.isArray(values) || values.length === 0) {
+    fail(`theme-tokens.optionalKeyword.${token} must be a non-empty array`);
+  }
+  if (new Set(values).size !== values.length) {
+    fail(`theme-tokens.optionalKeyword.${token} has duplicate values`);
+  }
+  if (values.some((value) => typeof value !== 'string' || !/^[a-z][a-z0-9-]{0,15}$/.test(value))) {
+    fail(`theme-tokens.optionalKeyword.${token} has an invalid value`);
+  }
+}
+
 const stringArray = (values, indent = '    ') => values.map((value) => `${indent}"${value}",`).join('\n');
 const numberConst = (name, value) => `pub const ${name}: u64 = ${value};`;
 
@@ -352,6 +369,12 @@ ${stringArray(themeTokens.optionalColor)}
 
 pub static THEME_OPTIONAL_LENGTH_TOKENS: &[&str] = &[
 ${stringArray(themeTokens.optionalLength)}
+];
+
+pub static THEME_OPTIONAL_KEYWORD_TOKENS: &[(&str, &[&str])] = &[
+${Object.entries(themeKeywords)
+  .map(([token, values]) => `    ("${token}", &[${values.map((value) => `"${value}"`).join(', ')}]),`)
+  .join('\n')}
 ];
 
 pub const LIMIT_PACKAGE_BYTES: u64 = ${limits.packageBytes};

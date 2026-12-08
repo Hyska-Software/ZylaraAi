@@ -55,5 +55,8 @@
     "radius-xl",
     "radius-2xl",
     "radius-3xl"
-  ]
+  ],
+  "optionalKeyword": {
+    "ui-font": ["sans", "mono"]
+  }
 }

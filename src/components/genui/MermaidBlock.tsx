@@ -46,7 +46,7 @@ export function MermaidBlock({ code, className, title }: MermaidBlockProps) {
           securityLevel: 'strict',
           suppressErrorRendering: true,
           theme: dark ? 'dark' : 'neutral',
-          fontFamily: "var(--font-sans, 'Inter Variable', ui-sans-serif, system-ui, sans-serif)",
+          fontFamily: "var(--theme-ui-font, 'Inter Variable', ui-sans-serif, system-ui, sans-serif)",
           flowchart: { htmlLabels: false, useMaxWidth: true },
           sequence: { useMaxWidth: true },
         });

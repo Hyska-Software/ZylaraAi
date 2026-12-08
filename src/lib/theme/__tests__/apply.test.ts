@@ -39,6 +39,7 @@ beforeEach(() => {
   document.documentElement.removeAttribute('style');
   document.documentElement.className = '';
   delete document.documentElement.dataset.themeTokens;
+  delete document.documentElement.dataset.uiFont;
   localStorage.clear();
 });
 
@@ -103,6 +104,33 @@ describe('applyThemeTokens', () => {
 
     const cached = JSON.parse(localStorage.getItem(THEME_CACHE_KEY) ?? 'null');
     expect(cached.dark.accent).toBe('#2dd4bf');
+  });
+
+  it('maps the ui-font keyword token to a root attribute instead of a custom property', () => {
+    applyThemeTokens(
+      theme({
+        dark: {
+          tokens: { background: '#0b0f0d', 'ui-font': 'mono' },
+          wallpaper: null,
+        },
+      }),
+      true,
+    );
+
+    const root = document.documentElement;
+    expect(root.dataset.uiFont).toBe('mono');
+    expect(root.style.getPropertyValue('--ui-font')).toBe('');
+    expect(root.dataset.themeTokens).toContain('background');
+    expect(root.dataset.themeTokens).not.toContain('ui-font');
+    // The cached map keeps the keyword so the pre-paint script can apply it.
+    const cached = JSON.parse(localStorage.getItem(THEME_CACHE_KEY) ?? 'null');
+    expect(cached.dark['ui-font']).toBe('mono');
+
+    applyThemeTokens(theme({ dark: { tokens: { 'ui-font': 'cursive' }, wallpaper: null } }), true);
+    expect(root.dataset.uiFont).toBeUndefined();
+
+    applyThemeTokens(builtin, true);
+    expect(root.dataset.uiFont).toBeUndefined();
   });
 });
 

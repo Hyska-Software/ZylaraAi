@@ -255,7 +255,8 @@
       "ember": "Warm amber and terracotta with a paper-like feel.",
       "grove": "Sage greens and deep forest tones.",
       "nebula": "Purple and mint over deep cosmic surfaces.",
-      "nocturne": "Violet, pink and mint on a nocturnal palette."
+      "nocturne": "Violet, pink and mint on a nocturnal palette.",
+      "phosphor": "Green phosphor, monospace interface and square corners from a terminal."
     },
     "actions": {
       "install": "Install theme…",

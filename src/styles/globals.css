@@ -52,6 +52,11 @@
   --theme-radius-xl: 8px;
   --theme-radius-2xl: 10px;
   --theme-radius-3xl: 12px;
+  /* Interface family. A theme can pick the monospace stack with the `ui-font`
+     keyword token (`mono`), mapped by the renderer to `<html data-ui-font>`.
+     The Inter stylistic sets only apply to the default family. */
+  --theme-ui-font: var(--font-sans);
+  --theme-font-features: 'cv11', 'ss01', 'ss03';
   /* Terminal ANSI palette (light): readable on the app background. */
   --terminal-selection: #6b4eff33;
   --terminal-ansi-black: #383a42;
@@ -70,6 +75,12 @@
   --terminal-ansi-bright-magenta: #a13aa8;
   --terminal-ansi-bright-cyan: #147f8c;
   --terminal-ansi-bright-white: #0e0e11;
+}
+
+/* Monospace interface, requested by a theme's `ui-font: mono` token. */
+:root[data-ui-font='mono'] {
+  --theme-ui-font: var(--font-mono);
+  --theme-font-features: normal;
 }
 
 .dark {
@@ -436,8 +447,8 @@
     background-size: cover;
     background-attachment: fixed;
     color: var(--foreground);
-    font-family: var(--font-sans);
-    font-feature-settings: 'cv11', 'ss01', 'ss03';
+    font-family: var(--theme-ui-font);
+    font-feature-settings: var(--theme-font-features);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     overscroll-behavior: none;
@@ -1135,7 +1146,7 @@ html.reduce-motion *::after {
   --normal-border-hover: var(--border-strong);
   --normal-text: var(--foreground);
   --border-radius: var(--theme-radius-xl);
-  font-family: var(--font-sans);
+  font-family: var(--theme-ui-font);
 }
 
 .zylara-toaster [data-sonner-toast][data-styled='true'] {

@@ -105,6 +105,10 @@ function themeRows() {
     ...(themeTokens.required ?? []).map((token) => [`\`--${token}\``, 'required']),
     ...(themeTokens.optionalColor ?? []).map((token) => [`\`--${token}\``, 'optional color']),
     ...(themeTokens.optionalLength ?? []).map((token) => [`\`--${token}\``, 'optional length']),
+    ...Object.entries(themeTokens.optionalKeyword ?? {}).map(([token, values]) => [
+      `\`${token}\``,
+      `optional keyword (${values.join('|')})`,
+    ]),
   ];
 }
 

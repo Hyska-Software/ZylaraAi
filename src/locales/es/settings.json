@@ -255,7 +255,8 @@
       "ember": "Ámbar y terracota cálidos, con aspecto de papel.",
       "grove": "Verdes salvia y tonos profundos de bosque.",
       "nebula": "Púrpura y menta sobre superficies cósmicas profundas.",
-      "nocturne": "Violeta, rosa y menta en una paleta nocturna."
+      "nocturne": "Violeta, rosa y menta en una paleta nocturna.",
+      "phosphor": "Fósforo verde, interfaz monoespaciada y esquinas rectas de terminal."
     },
     "actions": {
       "install": "Instalar tema…",

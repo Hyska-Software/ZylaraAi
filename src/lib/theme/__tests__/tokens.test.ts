@@ -37,9 +37,17 @@ describe('normalizeThemeTokens', () => {
     });
   });
 
+  it('keeps keyword tokens only with one of their declared values', () => {
+    expect(normalizeThemeTokens({ 'ui-font': 'mono' })).toEqual({ 'ui-font': 'mono' });
+    expect(normalizeThemeTokens({ 'ui-font': 'sans' })).toEqual({ 'ui-font': 'sans' });
+    expect(normalizeThemeTokens({ 'ui-font': 'cursive' })).toEqual({});
+    expect(normalizeThemeTokens({ 'ui-font': '' })).toEqual({});
+  });
+
   it('exposes the shared allowlist', () => {
     expect(THEME_TOKEN_ALLOWLIST.has('background')).toBe(true);
     expect(THEME_TOKEN_ALLOWLIST.has('radius-2xl')).toBe(true);
+    expect(THEME_TOKEN_ALLOWLIST.has('ui-font')).toBe(true);
     expect(THEME_TOKEN_ALLOWLIST.has('app-wallpaper')).toBe(false);
   });
 });

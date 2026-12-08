@@ -25,6 +25,7 @@ const TOKEN_NAMES = [
   '--warning',
   '--font-sans',
   '--font-mono',
+  '--theme-ui-font',
 ] as const;
 
 function readTokens(): string {
@@ -57,7 +58,7 @@ function buildSrcDoc(html: string, dark: boolean): string {
   const baseStyle = `<style>
     :root{${readTokens()}color-scheme:${dark ? 'dark' : 'light'};}
     html,body{margin:0;padding:0;}
-    body{font-family:var(--font-sans);font-size:13px;line-height:1.65;color:var(--foreground);background:var(--background);-webkit-font-smoothing:antialiased;padding:0;}
+    body{font-family:var(--theme-ui-font, var(--font-sans));font-size:13px;line-height:1.65;color:var(--foreground);background:var(--background);-webkit-font-smoothing:antialiased;padding:0;}
     *,*::before,*::after{box-sizing:border-box;}
     img,video,canvas,svg{max-width:100%;height:auto;}
     a{color:var(--accent);}
