@@ -147,6 +147,38 @@ describe('Markdown — blocos GFM', () => {
     expect(container.querySelectorAll('tbody td')).toHaveLength(2);
   });
 
+  it('sizes Markdown table columns with a bounded colgroup', () => {
+    const { container } = renderMarkdown(
+      [
+        '| # | Decisão | Alternativa descartada | Motivo |',
+        '| - | :--- | :--- | :--- |',
+        '| 1 | Harness em Rust | Loop no renderer | streaming robusto, cancelamento, persistência atômica |',
+      ].join('\n'),
+    );
+
+    const table = container.querySelector<HTMLTableElement>('table');
+    expect(table?.className).toContain('zylara-table-balanced');
+    expect(table?.style.getPropertyValue('--zylara-table-cols')).toBe('4');
+
+    const widths = Array.from(table?.querySelectorAll<HTMLTableColElement>('colgroup col') ?? []).map(
+      (col) => Number.parseFloat(col.style.width),
+    );
+    expect(widths).toHaveLength(4);
+    expect(widths.reduce((total, width) => total + width, 0)).toBeCloseTo(100, 1);
+    expect(Math.min(...widths)).toBeGreaterThanOrEqual(12);
+    expect(Math.max(...widths)).toBeLessThanOrEqual(45);
+  });
+
+  it('expands colspan into logical columns for raw HTML tables', () => {
+    const { container } = renderMarkdown(
+      '<table><thead><tr><th colspan="2">Agrupado</th><th>Outro</th></tr></thead>' +
+        '<tbody><tr><td>1</td><td>2</td><td>3</td></tr></tbody></table>',
+    );
+
+    expect(container.querySelectorAll('table colgroup col')).toHaveLength(3);
+    expect(container.querySelectorAll('tbody td')).toHaveLength(3);
+  });
+
   it('renders raw HTML tables with caption and sanitized alignment', () => {
     const { container } = renderMarkdown(
       '<table><caption>Legenda da tabela</caption><thead><tr><th align="center">Chave</th></tr></thead>' +
@@ -638,6 +670,7 @@ describe('Markdown — variante thinking', () => {
     expect(headers[0].style.textAlign).toBe('left');
     expect(headers[1].style.textAlign).toBe('right');
     expect(container.querySelectorAll('tbody td')).toHaveLength(2);
+    expect(container.querySelectorAll('table colgroup col')).toHaveLength(2);
   });
 
   it('renderiza citação e alerta GitHub com rótulo pt-BR', () => {
@@ -882,6 +915,8 @@ describe('Markdown — bordas uniformes (regra de produto)', () => {
     // Regressão: sem o layer, os seletores de elemento do Markdown (p, ol, li,
     // details) vazam para dentro da UI generativa e desalinham os blocos.
     expect(css).toMatch(/@layer components\s*\{[\s\S]*?\.zylara-prose\s*\{/);
+    expect(css).toContain('.zylara-table-balanced');
+    expect(css).toContain('--zylara-table-min-col');
     for (const selector of [
       '.zylara-prose .zylara-genui p',
       '.zylara-prose .zylara-genui ol',

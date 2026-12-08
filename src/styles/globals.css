@@ -42,6 +42,8 @@
   --user-bubble: #f2f2f4;
   --assistant-bubble: transparent;
   --code-bg: #f7f7f8;
+  /* Minimum readable width per table column; narrow wrappers scroll instead. */
+  --zylara-table-min-col: 6.5rem;
   --shadow-color: 220 20% 20%;
   /* Radius scale consumed by the Tailwind utilities (`--theme-radius-*` is
      overridable by an installed theme without rebuilding the CSS). */
@@ -800,7 +802,17 @@
 }
 
 /* Tables: the wrapper scrolls horizontally; captions sit below the table.
-   `white-space` was reviewed: cells wrap naturally instead of forcing nowrap. */
+   Both Markdown and GenUI emit `<colgroup>` widths from the same sizing helper;
+   `table-layout: fixed` makes those widths authoritative and the minimum keeps
+   short columns legible on narrow containers. */
+.zylara-table-balanced {
+  table-layout: fixed;
+  min-width: calc(var(--zylara-table-cols, 2) * var(--zylara-table-min-col));
+}
+.zylara-table-balanced th,
+.zylara-table-balanced td {
+  overflow-wrap: anywhere;
+}
 .zylara-prose .zylara-table-wrap {
   margin-block: 1em;
 }
@@ -1044,7 +1056,7 @@
   border: 0;
   font-style: normal;
 }
-.zylara-prose .zylara-genui table {
+.zylara-prose .zylara-genui table:not(.zylara-table-balanced) {
   width: auto;
   border-collapse: collapse;
   margin-block: 0;

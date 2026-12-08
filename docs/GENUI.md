@@ -190,7 +190,7 @@ descartadas com aviso — use exatamente estes nomes.
 
 | Tipo | Props | Notas |
 | --- | --- | --- |
-| `table` | `columns` (2–10), `rows` (1–200), `caption?` | Cada linha com o mesmo nº de colunas. Até 8 colunas recomendadas. Para muitas linhas, entregue um CSV via `create_file`. |
+| `table` | `columns` (2–10), `rows` (1–200), `caption?` | Cada linha com o mesmo nº de colunas. Até 8 colunas recomendadas. Larguras equilibradas por conteúdo com piso/teto por coluna; tabelas estreitas rolam horizontalmente. Para muitas linhas, entregue um CSV via `create_file`. |
 | `chart` | `type` (`bar\|line\|area\|pie`), `data` (2–60 `{label, value}`), `title?`, `suffix?` | Título recomendado (métrica + unidade). Pizza ≤ 7 fatias. Valor único vai em `stat`. |
 | `gauge` | `value` (obrigatório), `min?` (0), `max?` (100), `target?`, `suffix?`, `title?`, `caption?` | Métrica única contra uma meta; arco de 240° com marcador de `target`. |
 | `funnel` | `stages` (2–8 `{label, value}`), `suffix?`, `title?`, `caption?` | Conversão por etapa, relativa ao estágio anterior. |

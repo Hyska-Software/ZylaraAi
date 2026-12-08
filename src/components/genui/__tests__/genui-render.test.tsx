@@ -116,6 +116,36 @@ describe('renderização das primitivas', () => {
     expect(document.body.textContent).toMatch(/nenhum valor|gráfico inválido/i);
   });
 
+  it('distribui as colunas da tabela com colgroup equilibrado', () => {
+    renderBlock([
+      {
+        type: 'table',
+        props: {
+          columns: ['#', 'Decisão', 'Alternativa descartada', 'Motivo'],
+          rows: [
+            ['1', 'Harness em Rust', 'Loop no renderer', 'streaming robusto, cancelamento, persistência atômica'],
+            ['2', 'SQLite', 'arquivos JSON por conversa', 'consultas, integridade, busca'],
+          ],
+          caption: 'Decisões registradas',
+        },
+      },
+    ]);
+
+    const table = screen.getByRole('table') as HTMLTableElement;
+    expect(table.className).toContain('table-fixed');
+    expect(table.className).toContain('zylara-table-balanced');
+    expect(table.style.getPropertyValue('--zylara-table-cols')).toBe('4');
+
+    const widths = Array.from(table.querySelectorAll<HTMLTableColElement>('colgroup col')).map((col) =>
+      Number.parseFloat(col.style.width),
+    );
+    expect(widths).toHaveLength(4);
+    expect(widths.reduce((total, width) => total + width, 0)).toBeCloseTo(100, 1);
+    expect(Math.min(...widths)).toBeGreaterThanOrEqual(12);
+    expect(Math.max(...widths)).toBeLessThanOrEqual(45);
+    expect(screen.getByText('Decisões registradas')).toBeTruthy();
+  });
+
   it('renderiza o gráfico de área', () => {
     renderBlock([
       {

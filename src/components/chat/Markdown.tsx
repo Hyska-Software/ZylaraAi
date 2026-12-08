@@ -4,8 +4,10 @@ import {
   memo,
   useMemo,
   type ComponentPropsWithoutRef,
+  type CSSProperties,
   type ReactNode,
 } from 'react';
+import type { Element, ElementContent } from 'hast';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
@@ -15,6 +17,7 @@ import remarkMath from 'remark-math';
 import { ChartBlock, GenUIBlock, HtmlPreview, MermaidBlock } from '@/components/genui';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { t } from '@/lib/i18n';
+import { tableColumnLayout } from '@/lib/tableLayout';
 import { cn } from '@/lib/utils';
 import { CodeBlock, normalizeLanguage } from './CodeBlock';
 import { GitHubAlert, parseGitHubAlert } from './markdown/GitHubAlert';
@@ -163,10 +166,63 @@ function MarkdownHeading2({ node, children, ...props }: ComponentPropsWithoutRef
   return <h2 {...props}>{children}</h2>;
 }
 
-function MarkdownTable({ children }: ComponentPropsWithoutRef<'table'>) {
+/** Flattens the sanitized hast subtree of a cell into sizing text. */
+function hastText(node: ElementContent): string {
+  if (node.type === 'text') return node.value;
+  if (node.type !== 'element') return '';
+  return node.children.map(hastText).join(' ');
+}
+
+/**
+ * Extracts one string per logical column from the sanitized hast table.
+ * `colspan` is expanded so the generated `<colgroup>` cannot be shorter than a
+ * raw HTML row; GFM tables naturally produce one cell per column.
+ */
+function hastTableRows(node: Element | undefined): string[][] {
+  const rows: string[][] = [];
+  if (!node) return rows;
+
+  const visit = (element: Element): void => {
+    if (element.tagName === 'tr') {
+      const cells: string[] = [];
+      for (const child of element.children) {
+        if (child.type !== 'element' || (child.tagName !== 'th' && child.tagName !== 'td')) continue;
+        const span = Number(child.properties?.colSpan ?? 1);
+        const count = Number.isFinite(span) ? Math.min(Math.max(Math.trunc(span), 1), 12) : 1;
+        const text = hastText(child).trim();
+        for (let index = 0; index < count; index += 1) cells.push(text);
+      }
+      rows.push(cells);
+      return;
+    }
+    for (const child of element.children) {
+      if (child.type === 'element') visit(child);
+    }
+  };
+
+  visit(node);
+  return rows;
+}
+
+function MarkdownTable({ node, children, ...props }: ComponentPropsWithoutRef<'table'> & ExtraProps) {
+  const layout = tableColumnLayout(hastTableRows(node));
+  const style = {
+    ...props.style,
+    '--zylara-table-cols': layout.columns,
+  } as CSSProperties;
+
   return (
     <div className="zylara-table-wrap my-3 w-full overflow-x-auto">
-      <table>{children}</table>
+      <table {...props} className={cn(props.className, 'zylara-table-balanced')} style={style}>
+        {layout.columns > 0 ? (
+          <colgroup>
+            {layout.widths.map((width, index) => (
+              <col key={index} style={{ width: `${width}%` }} />
+            ))}
+          </colgroup>
+        ) : null}
+        {children}
+      </table>
     </div>
   );
 }

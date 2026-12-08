@@ -81,16 +81,22 @@ Pipeline hoje (`src/components/chat/Markdown.tsx`):
    `details`, `blockquote`, tabela). Assim utilitários Tailwind da UI
    generativa sempre vencem e margens/padding/bordas do Markdown não vazam para
    os componentes (`docs/GENUI.md` §10).
-5. **Mensagem do usuário** continua texto puro (bolha com edição/cópia) —
+6. **Tabelas responsivas**: Markdown e GenUI compartilham `tableColumnLayout`
+   (`src/lib/tableLayout.ts`). Cada tabela recebe um `<colgroup>` com larguras
+   derivadas do conteúdo (peso limitado, piso por coluna e teto por coluna) e
+   `table-layout: fixed`; o wrapper rola horizontalmente abaixo da largura
+   mínima `--zylara-table-min-col`. `colspan` de HTML cru é expandido em colunas
+   lógicas; o alinhamento GFM e a legenda continuam intactos.
+7. **Mensagem do usuário** continua texto puro (bolha com edição/cópia) —
    fora de escopo.
-6. **Preview de artefato Markdown** (`ArtifactPreview`) continua modo
+8. **Preview de artefato Markdown** (`ArtifactPreview`) continua modo
    texto/código — fora de escopo do chat.
-7. **Sem sintaxes não-Markdown**: emoji shortcode, MDX, frontmatter,
+9. **Sem sintaxes não-Markdown**: emoji shortcode, MDX, frontmatter,
    definition lists, wiki links.
-8. **Fences especiais inalteradas** (`ui`, `mermaid`, `chart`, `html`, `svg`)
-   e sem duplicar catálogo/limites da UI generativa (fonte única:
-   `data/genui-contract.json`).
-9. **Dólar escapado em math (`\$`).** O `remark-math`/micromark não trata `\$`
+10. **Fences especiais inalteradas** (`ui`, `mermaid`, `chart`, `html`, `svg`)
+    e sem duplicar catálogo/limites da UI generativa (fonte única:
+    `data/genui-contract.json`).
+11. **Dólar escapado em math (`\$`).** O `remark-math`/micromark não trata `\$`
    como escape: o `$` logo após a barra fecha o span de math, trunca a fórmula
    e o texto seguinte vira math (cascata). O renderer faz um round-trip:
    `protectEscapedDollars` troca todo `\$` por um sentinela (U+E000) **antes**
@@ -136,8 +142,9 @@ links externos e `mailto:` abertos no navegador/app padrão; âncoras internas
 **`src/components/chat/Markdown.test.tsx`** (render + DOM):
 títulos; ênfase/forte/riscado; inline code; listas (aninhadas, `start`);
 task lists (tight e loose, item com múltiplos parágrafos; checkbox disabled +
-checked + rótulos pt-BR); tabela (wrapper com
-scroll, alinhamento inline, header); citação + alertas (5 tipos, rótulo
+checked + rótulos pt-BR); tabela (wrapper com scroll, alinhamento inline,
+header, `colgroup` equilibrado nas variantes default/thinking, `colspan` de HTML
+cru); citação + alertas (5 tipos, rótulo
 pt-BR, marcador removido, `[!FOO]` continua citação); links (externo abre via
 mocked opener, `mailto:`, âncora não abre navegador); imagens (alt, lazy,
 fallback em erro); código cercado (header + copiar, fences delegadas
@@ -148,6 +155,10 @@ célula de tabela com `\$`, cascata do parágrafo do FOLLOW, prosa `custa \$5`,
 `\$` literal em inline code/fence, sem vazamento de sentinela); notas de rodapé
 (seção, ref, backref, rótulo oculto pt-BR); HTML seguro (`kbd`, `mark`, `sup`,
 `br`, `details/summary`) renderizado; `<pre>` de HTML cru preservado.
+
+**`src/lib/tableLayout.test.ts`** (compartilhado com GenUI): soma das larguras,
+piso/teto por coluna, coluna longa sem monopolizar a tabela, fallback para
+tabela vazia e contagem explícita de colunas.
 
 **`src/components/chat/Markdown.security.test.tsx`** (vetores):
 `<script>`, `<style>`, `<iframe>`, `<object>`, `<embed>`, `<svg onload>`,

@@ -1,6 +1,8 @@
+import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { asStringArray, chartFromProps, propArray, propString, type GenUIValue } from '@/lib/genui/schema';
+import { tableColumnLayout } from '@/lib/tableLayout';
 import { ChartSvg } from '../ChartSvg';
 import type { GenUINodeProps } from './GenUILayout';
 
@@ -21,19 +23,37 @@ export function GenUITable({ props }: GenUINodeProps) {
   }
 
   const header = columns.length ? columns : asStringArray(rows[0]);
+  const cellText = (cell: GenUIValue): string =>
+    typeof cell === 'string' || typeof cell === 'number' || typeof cell === 'boolean' ? String(cell) : '';
+  const textRows = [
+    header,
+    ...rows.map((row) => (Array.isArray(row) ? (row as GenUIValue[]).map(cellText) : [])),
+  ];
+  const layout = tableColumnLayout(textRows, header.length);
+  const style = { '--zylara-table-cols': layout.columns } as CSSProperties;
 
   return (
     <div className="overflow-hidden rounded-xl border border-border">
       <div className="max-h-[420px] overflow-auto">
-        <table className="w-full border-collapse text-left text-[12.5px]">
+        <table
+          className="zylara-table-balanced table-fixed w-full border-collapse text-left text-[12.5px]"
+          style={style}
+        >
           {caption ? <caption className="px-3 py-2 text-left text-[11px] text-foreground-subtle">{caption}</caption> : null}
+          {layout.columns > 0 ? (
+            <colgroup>
+              {layout.widths.map((width, index) => (
+                <col key={index} style={{ width: `${width}%` }} />
+              ))}
+            </colgroup>
+          ) : null}
           <thead className="sticky top-0 z-10 bg-surface">
             <tr>
               {header.map((column, index) => (
                 <th
                   key={`${column}-${index}`}
                   scope="col"
-                  className="whitespace-nowrap border-b border-border px-3 py-2 font-semibold text-foreground"
+                  className="break-words border-b border-border px-3 py-2 font-semibold text-foreground"
                 >
                   {column}
                 </th>
@@ -41,25 +61,18 @@ export function GenUITable({ props }: GenUINodeProps) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, rowIndex) => {
-              const cells = Array.isArray(row) ? row : [];
-              return (
-                <tr key={rowIndex} className="odd:bg-surface-raised even:bg-surface/50">
-                  {header.map((_, cellIndex) => {
-                    const cell = cells[cellIndex];
-                    const text =
-                      typeof cell === 'string' || typeof cell === 'number' || typeof cell === 'boolean'
-                        ? String(cell)
-                        : '';
-                    return (
-                      <td key={cellIndex} className="border-b border-border px-3 py-2 align-top text-foreground-muted last:border-b-0">
-                        {text}
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
+            {textRows.slice(1).map((cells, rowIndex) => (
+              <tr key={rowIndex} className="odd:bg-surface-raised even:bg-surface/50">
+                {header.map((_, cellIndex) => (
+                  <td
+                    key={cellIndex}
+                    className="break-words border-b border-border px-3 py-2 align-top text-foreground-muted last:border-b-0"
+                  >
+                    {cells[cellIndex] ?? ''}
+                  </td>
+                ))}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
