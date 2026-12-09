@@ -46,7 +46,12 @@ pub struct PackageInspection {
     pub engine_ok: bool,
 }
 
+/// Stable error code: `PLUGIN_PACKAGE_INVALID: <details>`.
 pub fn read_bytes(bytes: &[u8], allow_unsigned: bool) -> Result<PackageFiles> {
+    read_bytes_inner(bytes, allow_unsigned).context("PLUGIN_PACKAGE_INVALID")
+}
+
+fn read_bytes_inner(bytes: &[u8], allow_unsigned: bool) -> Result<PackageFiles> {
     let limits = contract::limits();
     if bytes.len() as u64 > limits.trusted_package_bytes {
         bail!(

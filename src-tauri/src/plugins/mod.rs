@@ -437,6 +437,9 @@ pub struct PluginManager {
     /// Serializes package/version mutations (install, update, rollback,
     /// uninstall) so two commands can never interleave staging/rename/DB writes.
     install_lock: Mutex<()>,
+    /// Serializes in-memory state publication: two `reload()` calls racing on
+    /// the same DB otherwise overwrite each other with a stale snapshot.
+    state_lock: Mutex<()>,
     /// Package integrity is verified once per process, on the first reload.
     integrity_checked: std::sync::atomic::AtomicBool,
     /// Set when the renderer reports its plugin host mounted. Tool dispatch
@@ -616,6 +619,7 @@ impl PluginManager {
             state: RwLock::new(RuntimeState::default()),
             pending: Mutex::new(HashMap::new()),
             install_lock: Mutex::new(()),
+            state_lock: Mutex::new(()),
             integrity_checked: std::sync::atomic::AtomicBool::new(false),
             host_ready: std::sync::atomic::AtomicBool::new(false),
         });
@@ -653,6 +657,9 @@ impl PluginManager {
     }
 
     pub fn reload(&self) {
+        // Publishes one consistent snapshot at a time. Callers may already hold
+        // `install_lock`; the single allowed order is install_lock → state_lock.
+        let _publish = self.state_lock.lock();
         let options = self.options();
         let all_rows = self.db.plugin_list().unwrap_or_else(|error| {
             eprintln!("zylara: failed to list plugins: {error:#}");
@@ -1780,8 +1787,22 @@ impl PluginManager {
                 .as_ref()
                 .map(|existing| existing.auto_update)
                 .unwrap_or(false),
-            previous_version: existing.as_ref().map(|existing| existing.version.clone()),
-            previous_root: existing.as_ref().map(|existing| existing.root.clone()),
+            previous_version: match &existing {
+                // Reinstalling the same version must not turn the current
+                // install into its own rollback target.
+                Some(current) if current.version == manifest.version => {
+                    current.previous_version.clone()
+                }
+                Some(current) => Some(current.version.clone()),
+                None => None,
+            },
+            previous_root: match &existing {
+                Some(current) if current.version == manifest.version => {
+                    current.previous_root.clone()
+                }
+                Some(current) => Some(current.root.clone()),
+                None => None,
+            },
             disabled_reason,
             size_bytes: size as i64,
         };
@@ -1796,10 +1817,9 @@ impl PluginManager {
                     verified.fingerprint.as_str(),
                 )
             });
-        let atomic_key = if allow_key_rotation { None } else { pin };
         if let Err(error) = self
             .db
-            .plugin_install_atomic(&stored, &granted, atomic_key)
+            .plugin_install_atomic(&stored, &granted, pin, allow_key_rotation)
         {
             // Roll the filesystem back to the version that was installed.
             let _ = std::fs::remove_dir_all(&target);
@@ -1844,27 +1864,16 @@ impl PluginManager {
             Some(&digest),
             "installed",
         );
-        if let Some(verified) = &package.verified {
-            if allow_key_rotation {
-                self.db.plugin_rotate_publisher_key(
-                    &manifest.publisher.id,
-                    &verified.key_id,
-                    &verified.public_key,
-                    &verified.fingerprint,
-                )?;
+        if allow_key_rotation {
+            if let Some(verified) = &package.verified {
+                // The rotation committed with the install row; this entry only
+                // records it for audit.
                 let _ = self.db.plugin_audit(
                     &stored.id,
                     "publisher_key",
                     Some(&verified.fingerprint),
                     "rotated",
                 );
-            } else {
-                self.db.plugin_pin_publisher(
-                    &manifest.publisher.id,
-                    &verified.key_id,
-                    &verified.public_key,
-                    &verified.fingerprint,
-                )?;
             }
         }
         self.cleanup_old_versions(&stored);
@@ -1909,8 +1918,22 @@ impl PluginManager {
             updated_at: now,
             last_used_at: None,
             auto_update: false,
-            previous_version: existing.as_ref().map(|existing| existing.version.clone()),
-            previous_root: existing.as_ref().map(|existing| existing.root.clone()),
+            previous_version: match &existing {
+                // Reinstalling the same version must not turn the current
+                // install into its own rollback target.
+                Some(current) if current.version == manifest.version => {
+                    current.previous_version.clone()
+                }
+                Some(current) => Some(current.version.clone()),
+                None => None,
+            },
+            previous_root: match &existing {
+                Some(current) if current.version == manifest.version => {
+                    current.previous_root.clone()
+                }
+                Some(current) => Some(current.root.clone()),
+                None => None,
+            },
             disabled_reason: (!permissions_complete).then(|| "permissions_incomplete".to_string()),
             size_bytes: package
                 .files
@@ -1918,8 +1941,9 @@ impl PluginManager {
                 .map(|bytes| bytes.len() as u64)
                 .sum::<u64>() as i64,
         };
-        self.db.plugin_upsert(&stored)?;
-        self.db.plugin_replace_permissions(&stored.id, &granted)?;
+        // One transaction: a dev reinstall must not leave the row without the
+        // new grant map (or vice versa).
+        self.db.plugin_install_atomic(&stored, &granted, None, false)?;
         let _ = self
             .db
             .plugin_log(&stored.id, "info", "development folder loaded");
@@ -2046,16 +2070,9 @@ impl PluginManager {
             bail!("PLUGIN_NOT_FOUND: `{plugin_id}` is not installed");
         };
         self.fail_pending_for(plugin_id, "PLUGIN_DISABLED: the plugin was uninstalled");
-        for root in [Some(stored.root.clone()), stored.previous_root.clone()]
-            .into_iter()
-            .flatten()
-        {
-            let path = PathBuf::from(root);
-            if path.starts_with(&self.plugins_dir) {
-                let _ = std::fs::remove_dir_all(path);
-            }
-        }
-        let _ = std::fs::remove_dir_all(self.plugins_dir.join(plugin_id));
+        // DB first: the app stops seeing the plugin before its files go away.
+        // A failed file removal is logged (and retried by a later install/boot)
+        // instead of leaving a half-uninstalled plugin row behind.
         if !keep_data {
             self.db.plugin_delete(plugin_id)?;
             if let Some(app) = &self.app {
@@ -2065,16 +2082,42 @@ impl PluginManager {
             // Keep plugin_state/settings/secrets; only the package rows go.
             self.db.plugin_forget(plugin_id)?;
         }
+        for root in [Some(stored.root.clone()), stored.previous_root.clone()]
+            .into_iter()
+            .flatten()
+        {
+            let path = PathBuf::from(root);
+            if path.starts_with(&self.plugins_dir) {
+                if let Err(error) = std::fs::remove_dir_all(&path) {
+                    if error.kind() != std::io::ErrorKind::NotFound {
+                        eprintln!("zylara: failed to remove {}: {error}", path.display());
+                    }
+                }
+            }
+        }
+        let plugin_dir = self.plugins_dir.join(plugin_id);
+        if let Err(error) = std::fs::remove_dir_all(&plugin_dir) {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                eprintln!("zylara: failed to remove {}: {error}", plugin_dir.display());
+            }
+        }
         self.reload();
         self.emit_changed();
         Ok(())
     }
 
     pub fn set_enabled(&self, plugin_id: &str, enabled: bool) -> Result<PluginRecord> {
+        let _mutation = self.install_lock.lock();
         let Some(stored) = self.db.plugin_get(plugin_id)? else {
             bail!("PLUGIN_NOT_FOUND: `{plugin_id}` is not installed");
         };
         if enabled {
+            if let Some(reason) = self.db.plugin_revoked(plugin_id, &stored.version)? {
+                bail!(
+                    "PLUGIN_REVOKED: version {} was revoked ({reason})",
+                    stored.version
+                );
+            }
             if !self.options().plugins_enabled {
                 bail!("PLUGIN_DISABLED_GLOBALLY: enable plugins in Settings → Plugins");
             }
@@ -2120,6 +2163,7 @@ impl PluginManager {
         plugin_id: &str,
         grants: Vec<String>,
     ) -> Result<PluginRecord> {
+        let _mutation = self.install_lock.lock();
         let Some(stored) = self.db.plugin_get(plugin_id)? else {
             bail!("PLUGIN_NOT_FOUND: `{plugin_id}` is not installed");
         };
@@ -2187,6 +2231,9 @@ impl PluginManager {
         ) else {
             bail!("PLUGIN_NO_ROLLBACK: `{plugin_id}` has no previous version");
         };
+        if let Some(reason) = self.db.plugin_revoked(plugin_id, &version)? {
+            bail!("PLUGIN_REVOKED: version {version} was revoked ({reason})");
+        }
         if !Path::new(&root).is_dir() {
             bail!("PLUGIN_ROLLBACK_MISSING: previous version files are gone");
         }

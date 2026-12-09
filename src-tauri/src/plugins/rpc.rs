@@ -6,6 +6,7 @@
 //! targets (including DNS answers).
 
 use std::net::{IpAddr, Ipv4Addr};
+use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
@@ -693,21 +694,73 @@ impl PluginManager {
         Ok(path)
     }
 
+    /// Opens `path` and proves the handle is the file that was validated.
+    ///
+    /// The grant check runs on a canonical path; a symlink swapped in between
+    /// that check and the open would redirect the operation. Opening first and
+    /// comparing the handle with the path closes that window: Unix opens the
+    /// final component with `O_NOFOLLOW` and compares `dev/ino`; elsewhere the
+    /// path is re-canonicalized and the metadata compared (`std` exposes no
+    /// portable file id on Windows).
+    fn open_verified(path: &Path) -> Result<std::fs::File> {
+        let mut options = std::fs::OpenOptions::new();
+        options.read(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt as _;
+            options.custom_flags(libc::O_NOFOLLOW);
+        }
+        let file = options
+            .open(path)
+            .with_context(|| format!("cannot open {}", path.display()))?;
+        let after = dunce::canonicalize(path)
+            .with_context(|| format!("cannot resolve {}", path.display()))?;
+        if after != path {
+            bail!("PLUGIN_RPC_INVALID: path changed while opening");
+        }
+        let handle = file.metadata()?;
+        let current = std::fs::metadata(path)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt as _;
+            if handle.dev() != current.dev() || handle.ino() != current.ino() {
+                bail!("PLUGIN_RPC_INVALID: path changed while opening");
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            if handle.len() != current.len() || handle.modified().ok() != current.modified().ok() {
+                bail!("PLUGIN_RPC_INVALID: path changed while opening");
+            }
+        }
+        Ok(file)
+    }
+
     fn fs_read(&self, _plugin_id: &str, grants: &[String], params: &Value) -> Result<Value> {
+        use std::io::Read as _;
+
         let requested = Self::fs_path(params)?;
         let path = dunce::canonicalize(&requested)
             .with_context(|| format!("cannot resolve {}", requested.display()))?;
         if !permissions::fs_path_allowed(grants, "fs.read", &path) {
             bail!("{ERR_PERMISSION_DENIED}: no `fs.read` grant matches the path");
         }
-        let metadata = std::fs::metadata(&path)?;
+        let file = Self::open_verified(&path)?;
+        let metadata = file.metadata()?;
         if !metadata.is_file() {
             bail!("PLUGIN_RPC_INVALID: path is not a file");
         }
         if metadata.len() > 10 * 1024 * 1024 {
             bail!("PLUGIN_QUOTA_FS: file exceeds 10 MiB");
         }
-        let bytes = std::fs::read(&path)?;
+        // Read through the verified handle, capped even if the file grows.
+        let mut bytes = Vec::new();
+        file.take(10 * 1024 * 1024 + 1)
+            .read_to_end(&mut bytes)
+            .with_context(|| format!("cannot read {}", path.display()))?;
+        if bytes.len() > 10 * 1024 * 1024 {
+            bail!("PLUGIN_QUOTA_FS: file exceeds 10 MiB");
+        }
         let (content, base64) = match String::from_utf8(bytes.clone()) {
             Ok(text) => (text, None),
             Err(_) => {
@@ -760,17 +813,11 @@ impl PluginManager {
         {
             Ok(file) => file,
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                if std::fs::symlink_metadata(&path)
-                    .map(|metadata| metadata.file_type().is_symlink())
-                    .unwrap_or(false)
-                {
-                    bail!("PLUGIN_RPC_INVALID: refusing to write through a symlink");
-                }
-                std::fs::OpenOptions::new()
-                    .write(true)
-                    .truncate(true)
-                    .open(&path)
-                    .with_context(|| format!("cannot open {}", path.display()))?
+                // Existing file: verify the handle is the path that passed the
+                // grant check, then truncate through the handle (never by path).
+                let file = Self::open_verified(&path)?;
+                file.set_len(0)?;
+                file
             }
             Err(error) => {
                 return Err(error).with_context(|| format!("cannot create {}", path.display()));
@@ -792,7 +839,22 @@ impl PluginManager {
             bail!("PLUGIN_RPC_INVALID: path is not a directory");
         }
         let mut entries = Vec::new();
-        for entry in std::fs::read_dir(&path)?.flatten().take(500) {
+        let dir = std::fs::read_dir(&path)?;
+        // Re-resolve after opening the directory: a swapped component would
+        // otherwise list a tree that never passed the grant check.
+        let after = dunce::canonicalize(&path)
+            .with_context(|| format!("cannot resolve {}", path.display()))?;
+        if after != path {
+            bail!("PLUGIN_RPC_INVALID: path changed while listing");
+        }
+        for entry in dir.flatten().take(500) {
+            // Never follow a link while listing: its target was not granted.
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
+            if file_type.is_symlink() {
+                continue;
+            }
             let metadata = entry.metadata().ok();
             entries.push(json!({
                 "name": entry.file_name().to_string_lossy(),
@@ -855,5 +917,21 @@ mod tests {
     #[test]
     fn params_size_counts_serialized_bytes() {
         assert!(params_size(&json!({"a": "b"})).unwrap() > 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn fs_open_rejects_a_symlink() {
+        use std::os::unix::fs::symlink;
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let secret = dir.path().join("secret.txt");
+        std::fs::write(&secret, b"secret").expect("write secret");
+        let link = dir.path().join("swap.txt");
+        symlink(&secret, &link).expect("symlink");
+
+        let error = PluginManager::open_verified(&link)
+            .expect_err("opening through a symlink must fail");
+        assert!(!error.to_string().is_empty());
     }
 }

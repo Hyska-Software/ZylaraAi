@@ -630,17 +630,29 @@ function createHost(plugin: PluginRecord, registration: TrustedRegistration) {
       ui: {
         getState: useUiStore.getState,
         setState: useUiStore.setState,
-        subscribe: useUiStore.subscribe,
+        subscribe: (listener: () => void) => {
+          const unsubscribe = useUiStore.subscribe(listener);
+          registration.cleanup.push(unsubscribe);
+          return unsubscribe;
+        },
       },
       app: {
         getState: useAppStore.getState,
         setState: useAppStore.setState,
-        subscribe: useAppStore.subscribe,
+        subscribe: (listener: () => void) => {
+          const unsubscribe = useAppStore.subscribe(listener);
+          registration.cleanup.push(unsubscribe);
+          return unsubscribe;
+        },
       },
       chat: {
         getState: useChatStore.getState,
         setState: useChatStore.setState,
-        subscribe: useChatStore.subscribe,
+        subscribe: (listener: () => void) => {
+          const unsubscribe = useChatStore.subscribe(listener);
+          registration.cleanup.push(unsubscribe);
+          return unsubscribe;
+        },
       },
     },
     notify(title: string, body = '') {
@@ -879,6 +891,9 @@ export function unloadTrustedPlugin(pluginId: string) {
   loading.delete(pluginId);
   const entry = loaded.get(pluginId);
   if (!entry) return;
+  // Drop the entry before running cleanup: a re-entrant or repeated unload
+  // must not run deactivate/cleanup twice.
+  loaded.delete(pluginId);
   try {
     entry.deactivate?.();
   } catch {
@@ -891,7 +906,6 @@ export function unloadTrustedPlugin(pluginId: string) {
   }
   unregisterSafe(entry.registration);
   unregisterTrustedPlugin(pluginId);
-  loaded.delete(pluginId);
   eventHandlers.delete(pluginId);
   // `failures` and `signatures` are reset here so a re-enable or a fixed update
   // starts from a clean slate instead of inheriting the old counter.

@@ -643,7 +643,12 @@ const TEMPLATE_CAPABILITY_KEYS: &[&str] = &[
 ];
 
 impl PluginManifest {
+    /// Stable error code: `PLUGIN_MANIFEST_INVALID: <details>`.
     pub fn parse(bytes: &[u8]) -> Result<Self> {
+        Self::parse_inner(bytes).context("PLUGIN_MANIFEST_INVALID")
+    }
+
+    fn parse_inner(bytes: &[u8]) -> Result<Self> {
         if bytes.len() > MAX_MANIFEST_BYTES {
             bail!(
                 "manifest.json exceeds {} bytes (got {})",
@@ -2026,7 +2031,11 @@ mod tests {
         let mut value = manifest_json();
         value["permissions"] = serde_json::json!(["process.spawn"]);
         let error = parse(value).expect_err("reserved permission");
-        assert!(error.to_string().contains("PLUGIN_PERMISSION_RESERVED"));
+        // The chain keeps both the stable manifest code and the specific one
+        // the renderer matches on.
+        let chain = format!("{error:#}");
+        assert!(chain.contains("PLUGIN_MANIFEST_INVALID"), "{chain}");
+        assert!(chain.contains("PLUGIN_PERMISSION_RESERVED"), "{chain}");
     }
 
     #[test]

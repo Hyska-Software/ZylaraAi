@@ -979,6 +979,15 @@ CREATE TABLE IF NOT EXISTS plugin_publisher_keys (
   trusted_at         INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY(publisher_id, key_id)
 );
+-- Revoked plugin versions persist across registry refreshes so a revoked
+-- version cannot be re-enabled or restored by rollback later.
+CREATE TABLE IF NOT EXISTS plugin_revocations (
+  plugin_id          TEXT NOT NULL,
+  version            TEXT NOT NULL,
+  reason             TEXT NOT NULL DEFAULT '',
+  seen_at            INTEGER NOT NULL,
+  PRIMARY KEY(plugin_id, version)
+);
 -- Fingerprint of the enabled-plugin configuration per conversation, used to
 -- attribute a prompt-cache break to the specific `plugin_config_changed`.
 CREATE TABLE IF NOT EXISTS plugin_cache_state (

@@ -698,6 +698,10 @@ impl PluginManager {
     pub(crate) fn apply_revocations(&self, index: &RegistryIndex) -> Result<()> {
         let mut changed = false;
         for entry in &index.revoked {
+            // Persist the revocation even when the plugin is not installed, so
+            // a later re-enable or rollback can refuse the revoked version.
+            self.db()
+                .plugin_revocation_record(&entry.id, &entry.version, &entry.reason)?;
             if let Some(stored) = self.db().plugin_get(&entry.id)? {
                 if stored.version == entry.version && stored.enabled {
                     self.db()

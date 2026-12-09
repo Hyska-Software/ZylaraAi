@@ -543,6 +543,168 @@ fn rollback_does_not_regrant_permissions_missing_from_the_current_map() {
 }
 
 #[test]
+fn revoked_version_cannot_be_reenabled() {
+    let temp = tempfile::tempdir().expect("temp");
+    let manager = manager(&temp, &Settings::default());
+    let package = write_package(
+        temp.path(),
+        "demo-1.0.0.zplugin",
+        &build_package("1.0.0", &["ui.view"]),
+    );
+    install_active(&manager, &package);
+    manager
+        .set_enabled("com.acme.demo", false)
+        .expect("disable plugin");
+
+    manager
+        .db()
+        .plugin_revocation_record("com.acme.demo", "1.0.0", "CVE-test")
+        .expect("record revocation");
+
+    let error = manager
+        .set_enabled("com.acme.demo", true)
+        .expect_err("a revoked version must not be re-enabled");
+    assert!(error.to_string().contains("PLUGIN_REVOKED"), "{error}");
+}
+
+#[test]
+fn rollback_refuses_a_revoked_previous_version() {
+    let temp = tempfile::tempdir().expect("temp");
+    let settings = Settings {
+        plugin_dev_mode: true,
+        ..Settings::default()
+    };
+    let manager = manager(&temp, &settings);
+    let v1 = write_package(temp.path(), "v1.zplugin", &build_package("1.0.0", &["ui.view"]));
+    install_active(&manager, &v1);
+    let v2 = write_package(temp.path(), "v2.zplugin", &build_package("1.1.0", &["ui.view"]));
+    manager
+        .install(
+            &v2,
+            super::InstallOptions {
+                source: "test".to_string(),
+                allow_unsigned: false,
+                granted_permissions: None,
+            },
+        )
+        .expect("update v2");
+
+    manager
+        .db()
+        .plugin_revocation_record("com.acme.demo", "1.0.0", "CVE-test")
+        .expect("record revocation");
+
+    let error = manager
+        .rollback("com.acme.demo")
+        .expect_err("rollback to a revoked version must fail");
+    assert!(error.to_string().contains("PLUGIN_REVOKED"), "{error}");
+}
+
+#[test]
+fn uninstall_preserves_plugin_audit() {
+    let temp = tempfile::tempdir().expect("temp");
+    let manager = manager(&temp, &Settings::default());
+    let package = write_package(temp.path(), "v1.zplugin", &build_package("1.0.0", &["ui.view"]));
+    install_active(&manager, &package);
+    assert!(!manager
+        .db()
+        .plugin_audit_rows(Some("com.acme.demo"), 100)
+        .expect("audit before uninstall")
+        .is_empty());
+
+    manager.uninstall("com.acme.demo", false).expect("uninstall");
+    assert!(manager.record("com.acme.demo").is_none());
+    // The security trail survives the uninstall; logs/tool calls do not.
+    let audit = manager
+        .db()
+        .plugin_audit_rows(Some("com.acme.demo"), 100)
+        .expect("audit after uninstall");
+    assert!(!audit.is_empty());
+    assert!(audit.iter().any(|row| row.capability == "install"));
+}
+
+#[test]
+fn reinstall_same_version_keeps_the_previous_rollback_target() {
+    let temp = tempfile::tempdir().expect("temp");
+    let settings = Settings {
+        plugin_dev_mode: true,
+        ..Settings::default()
+    };
+    let manager = manager(&temp, &settings);
+    let v1 = write_package(temp.path(), "v1.zplugin", &build_package("1.0.0", &["ui.view"]));
+    install_active(&manager, &v1);
+    let v2 = write_package(temp.path(), "v2.zplugin", &build_package("1.1.0", &["ui.view"]));
+    manager
+        .install(
+            &v2,
+            super::InstallOptions {
+                source: "test".to_string(),
+                allow_unsigned: false,
+                granted_permissions: None,
+            },
+        )
+        .expect("update v2");
+    assert_eq!(
+        manager
+            .record("com.acme.demo")
+            .expect("record")
+            .previous_version
+            .as_deref(),
+        Some("1.0.0")
+    );
+
+    manager
+        .install(
+            &v2,
+            super::InstallOptions {
+                source: "test".to_string(),
+                allow_unsigned: false,
+                granted_permissions: None,
+            },
+        )
+        .expect("reinstall the same version");
+
+    // Reinstalling 1.1.0 must not make 1.1.0 its own rollback target.
+    assert_eq!(
+        manager
+            .record("com.acme.demo")
+            .expect("record")
+            .previous_version
+            .as_deref(),
+        Some("1.0.0")
+    );
+}
+
+#[test]
+fn concurrent_reloads_publish_a_consistent_state() {
+    let temp = tempfile::tempdir().expect("temp");
+    let manager = manager(&temp, &Settings::default());
+    let package = write_package(temp.path(), "v1.zplugin", &build_package("1.0.0", &["ui.view"]));
+    install_active(&manager, &package);
+
+    let mut handles = Vec::new();
+    for index in 0..4u32 {
+        let manager = manager.clone();
+        handles.push(std::thread::spawn(move || {
+            for round in 0..8u32 {
+                // Enabling/disabling publishes through `reload` while the other
+                // threads reload directly: the published snapshot must never be
+                // a half-built state.
+                let _ = manager.set_enabled("com.acme.demo", (index + round) % 2 == 0);
+                manager.reload();
+            }
+        }));
+    }
+    for handle in handles {
+        handle.join().expect("reload must not panic or deadlock");
+    }
+
+    let snapshot = manager.snapshot();
+    assert_eq!(snapshot.plugins.len(), 1);
+    assert_eq!(snapshot.plugins[0].id, "com.acme.demo");
+}
+
+#[test]
 fn registry_revocation_reloads_the_live_runtime() {
     let temp = tempfile::tempdir().expect("temp");
     let settings = Settings {
@@ -696,14 +858,16 @@ fn rejects_path_traversal_zip_and_unsigned_packages() {
     let bytes = zip_files(&files);
     let path = write_package(temp.path(), "evil.zplugin", &bytes);
     let error = package::read_file(&path, true).expect_err("traversal rejected");
-    assert!(error.to_string().contains("unsafe ZIP entry"), "{error:#}");
+    let chain = format!("{error:#}");
+    assert!(chain.contains("PLUGIN_PACKAGE_INVALID"), "{chain}");
+    assert!(chain.contains("unsafe ZIP entry"), "{chain}");
 
     files.remove("../escape.txt");
     files.remove(signature::SIGNATURE_PATH);
     let bytes = zip_files(&files);
     let path = write_package(temp.path(), "unsigned.zplugin", &bytes);
     let error = package::read_file(&path, false).expect_err("unsigned rejected");
-    assert!(error.to_string().contains("not signed"), "{error:#}");
+    assert!(format!("{error:#}").contains("not signed"), "{error:#}");
 }
 
 #[test]

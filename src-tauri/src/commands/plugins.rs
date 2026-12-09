@@ -40,23 +40,33 @@ pub fn list_plugins(state: State<'_, AppState>) -> PluginSnapshot {
 }
 
 #[tauri::command]
-pub fn inspect_plugin_package(
+pub async fn inspect_plugin_package(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<PluginPackageInspection, String> {
-    manager(&state)
-        .inspect(std::path::Path::new(&path))
-        .map_err(to_error)
+    let manager = state.plugins.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        manager
+            .inspect(std::path::Path::new(&path))
+            .map_err(to_error)
+    })
+    .await
+    .map_err(to_error)?
 }
 
 #[tauri::command]
-pub fn inspect_plugin_folder(
+pub async fn inspect_plugin_folder(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<PluginPackageInspection, String> {
-    manager(&state)
-        .inspect_dev_folder(std::path::Path::new(&path))
-        .map_err(to_error)
+    let manager = state.plugins.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        manager
+            .inspect_dev_folder(std::path::Path::new(&path))
+            .map_err(to_error)
+    })
+    .await
+    .map_err(to_error)?
 }
 
 #[tauri::command]
@@ -76,7 +86,7 @@ pub async fn inspect_plugin_url(
 }
 
 #[tauri::command]
-pub fn install_plugin(
+pub async fn install_plugin(
     state: State<'_, AppState>,
     path: String,
     granted_permissions: Option<Vec<String>>,
@@ -84,51 +94,63 @@ pub fn install_plugin(
     allow_key_rotation: Option<bool>,
 ) -> Result<PluginRecord, String> {
     let granted_permissions = require_consent(granted_permissions)?;
-    let path = std::path::Path::new(&path);
-    let existing = manager(&state)
-        .inspect(path)
-        .ok()
-        .map(|inspection| inspection.manifest.id)
-        .and_then(|id| manager(&state).record(&id))
-        .is_some();
-    if existing && !state.active_turns().is_empty() {
-        return Err(active_turn_error("updating a plugin"));
-    }
-    manager(&state)
-        .install_with_rotation(
-            path,
-            InstallOptions {
-                source: "file".to_string(),
-                allow_unsigned: allow_unsigned.unwrap_or(false),
-                granted_permissions: Some(granted_permissions),
-            },
-            allow_key_rotation.unwrap_or(false),
-        )
-        .map_err(to_error)
+    let manager = state.plugins.clone();
+    let turns_active = !state.active_turns().is_empty();
+    // ZIP parsing, hashing and extraction are blocking; keep them off the
+    // Tokio worker so the command never stalls the runtime.
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = std::path::Path::new(&path);
+        let existing = manager
+            .inspect(path)
+            .ok()
+            .map(|inspection| inspection.manifest.id)
+            .and_then(|id| manager.record(&id))
+            .is_some();
+        if existing && turns_active {
+            return Err(active_turn_error("updating a plugin"));
+        }
+        manager
+            .install_with_rotation(
+                path,
+                InstallOptions {
+                    source: "file".to_string(),
+                    allow_unsigned: allow_unsigned.unwrap_or(false),
+                    granted_permissions: Some(granted_permissions),
+                },
+                allow_key_rotation.unwrap_or(false),
+            )
+            .map_err(to_error)
+    })
+    .await
+    .map_err(to_error)?
 }
 
 #[tauri::command]
-pub fn install_plugin_folder(
+pub async fn install_plugin_folder(
     state: State<'_, AppState>,
     path: String,
     granted_permissions: Option<Vec<String>>,
 ) -> Result<PluginRecord, String> {
     let granted_permissions = require_consent(granted_permissions)?;
-    let existing = manager(&state)
-        .inspect_dev_folder(std::path::Path::new(&path))
-        .ok()
-        .map(|inspection| inspection.manifest.id)
-        .and_then(|id| manager(&state).record(&id))
-        .is_some();
-    if existing && !state.active_turns().is_empty() {
-        return Err(active_turn_error("updating a plugin"));
-    }
-    manager(&state)
-        .install_dev_folder(
-            std::path::Path::new(&path),
-            Some(granted_permissions),
-        )
-        .map_err(to_error)
+    let manager = state.plugins.clone();
+    let turns_active = !state.active_turns().is_empty();
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = std::path::Path::new(&path);
+        let existing = manager
+            .inspect_dev_folder(path)
+            .ok()
+            .map(|inspection| inspection.manifest.id)
+            .and_then(|id| manager.record(&id))
+            .is_some();
+        if existing && turns_active {
+            return Err(active_turn_error("updating a plugin"));
+        }
+        manager
+            .install_dev_folder(path, Some(granted_permissions))
+            .map_err(to_error)
+    })
+    .await
+    .map_err(to_error)?
 }
 
 #[tauri::command]
@@ -169,7 +191,7 @@ pub async fn install_plugin_url(
 }
 
 #[tauri::command]
-pub fn uninstall_plugin(
+pub async fn uninstall_plugin(
     state: State<'_, AppState>,
     plugin_id: String,
     keep_data: Option<bool>,
@@ -177,9 +199,13 @@ pub fn uninstall_plugin(
     if !state.active_turns().is_empty() {
         return Err(active_turn_error("uninstalling a plugin"));
     }
-    manager(&state)
-        .uninstall(&plugin_id, keep_data.unwrap_or(false))
-        .map_err(to_error)
+    let manager = state.plugins.clone();
+    let keep_data = keep_data.unwrap_or(false);
+    tauri::async_runtime::spawn_blocking(move || {
+        manager.uninstall(&plugin_id, keep_data).map_err(to_error)
+    })
+    .await
+    .map_err(to_error)?
 }
 
 #[tauri::command]
@@ -420,14 +446,19 @@ pub async fn install_plugin_store(
 }
 
 #[tauri::command]
-pub fn rollback_plugin(
+pub async fn rollback_plugin(
     state: State<'_, AppState>,
     plugin_id: String,
 ) -> Result<PluginRecord, String> {
     if !state.active_turns().is_empty() {
         return Err(active_turn_error("rolling back a plugin"));
     }
-    manager(&state).rollback(&plugin_id).map_err(to_error)
+    let manager = state.plugins.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        manager.rollback(&plugin_id).map_err(to_error)
+    })
+    .await
+    .map_err(to_error)?
 }
 
 #[tauri::command]

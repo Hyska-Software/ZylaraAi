@@ -163,6 +163,7 @@ describe('trusted loader', () => {
     expect(loadedTrustedPluginIds()).toContain(plugin.id);
 
     unloadTrustedPlugin(plugin.id);
+    unloadTrustedPlugin(plugin.id);
 
     expect(trustedGlobals.__trustedCleanup).toBe(1);
     expect(trustedGlobals.__trustedDeactivate).toBe(1);

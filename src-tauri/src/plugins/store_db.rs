@@ -183,6 +183,38 @@ fn upsert_plugin_row(conn: &rusqlite::Connection, plugin: &StoredPlugin) -> Resu
     Ok(())
 }
 
+/// Revokes every key of a publisher and pins the replacement, inside the
+/// caller's transaction so a failed install cannot leave the old key revoked.
+fn rotate_publisher_key_row(
+    conn: &rusqlite::Connection,
+    publisher_id: &str,
+    key_id: &str,
+    public_key: &str,
+    fingerprint: &str,
+) -> Result<()> {
+    let now = crate::domain::now_ms();
+    conn.execute(
+        "UPDATE plugin_publisher_keys SET revoked = 1, rotated_at = ?2 WHERE publisher_id = ?1",
+        params![publisher_id, now],
+    )?;
+    conn.execute(
+        "INSERT INTO plugin_publisher_keys \
+         (publisher_id, key_id, public_key, fingerprint, revoked, rotated_at) \
+         VALUES (?1, ?2, ?3, ?4, 0, ?5) \
+         ON CONFLICT(publisher_id, key_id) DO UPDATE SET public_key = excluded.public_key, \
+         fingerprint = excluded.fingerprint, revoked = 0, rotated_at = excluded.rotated_at",
+        params![publisher_id, key_id, public_key, fingerprint, now],
+    )?;
+    conn.execute(
+        "INSERT INTO plugin_publishers (publisher_id, key_id, public_key, fingerprint, trusted_at) \
+         VALUES (?1, ?2, ?3, ?4, ?5) \
+         ON CONFLICT(publisher_id, key_id) DO UPDATE SET public_key = excluded.public_key, \
+         fingerprint = excluded.fingerprint, trusted_at = excluded.trusted_at",
+        params![publisher_id, key_id, public_key, fingerprint, now],
+    )?;
+    Ok(())
+}
+
 impl Db {
     pub fn plugin_delete(&self, id: &str) -> Result<()> {
         let mut conn = self.connection();
@@ -192,32 +224,38 @@ impl Db {
             "plugin_settings",
             "plugin_state",
             "plugin_logs",
-            "plugin_audit",
             "plugin_tool_calls",
         ] {
             tx.execute(&format!("DELETE FROM {table} WHERE plugin_id = ?1"), params![id])?;
         }
+        // `plugin_audit` is deliberately kept: it stores decision + param
+        // digests (never secrets) and is the security trail for an uninstall.
         tx.execute("DELETE FROM plugins WHERE id = ?1", params![id])?;
         tx.commit()?;
         Ok(())
     }
 
-    /// Writes the installed plugin, its grants and (optionally) the pinned
-    /// publisher key in a single transaction. On failure the previous install is
-    /// untouched, instead of leaving a plugin row with no permissions or an
-    /// unpinned key.
+    /// Writes the installed plugin, its grants and (optionally) the pinned or
+    /// rotated publisher key in a single transaction. On failure the previous
+    /// install is untouched, instead of leaving a plugin row with no
+    /// permissions or an unpinned key.
     pub fn plugin_install_atomic(
         &self,
         plugin: &StoredPlugin,
         grants: &BTreeMap<String, bool>,
         key: Option<(&str, &str, &str, &str)>,
+        rotate_key: bool,
     ) -> Result<()> {
         let conn = self.connection();
         let tx = conn.unchecked_transaction()?;
         upsert_plugin_row(&tx, plugin)?;
         replace_permissions_row(&tx, &plugin.id, grants)?;
         if let Some((publisher_id, key_id, public_key, fingerprint)) = key {
-            pin_publisher_row(&tx, publisher_id, key_id, public_key, fingerprint)?;
+            if rotate_key {
+                rotate_publisher_key_row(&tx, publisher_id, key_id, public_key, fingerprint)?;
+            } else {
+                pin_publisher_row(&tx, publisher_id, key_id, public_key, fingerprint)?;
+            }
         }
         tx.commit()?;
         Ok(())
@@ -614,7 +652,8 @@ impl Db {
     }
 
     /// Rotates a publisher key. Only the explicit user consent path calls this;
-    /// it keeps the old key (revoked) for auditability.
+    /// it keeps the old key (revoked) for auditability. Runs in one transaction
+    /// so a failure cannot revoke the old key without pinning the new one.
     pub fn plugin_rotate_publisher_key(
         &self,
         publisher_id: &str,
@@ -622,27 +661,10 @@ impl Db {
         public_key: &str,
         fingerprint: &str,
     ) -> Result<()> {
-        let now = crate::domain::now_ms();
-        let conn = self.connection();
-        conn.execute(
-            "UPDATE plugin_publisher_keys SET revoked = 1, rotated_at = ?2 WHERE publisher_id = ?1",
-            params![publisher_id, now],
-        )?;
-        conn.execute(
-            "INSERT INTO plugin_publisher_keys \
-             (publisher_id, key_id, public_key, fingerprint, revoked, rotated_at) \
-             VALUES (?1, ?2, ?3, ?4, 0, ?5) \
-             ON CONFLICT(publisher_id, key_id) DO UPDATE SET public_key = excluded.public_key, \
-             fingerprint = excluded.fingerprint, revoked = 0, rotated_at = excluded.rotated_at",
-            params![publisher_id, key_id, public_key, fingerprint, now],
-        )?;
-        conn.execute(
-            "INSERT INTO plugin_publishers (publisher_id, key_id, public_key, fingerprint, trusted_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5) \
-             ON CONFLICT(publisher_id, key_id) DO UPDATE SET public_key = excluded.public_key, \
-             fingerprint = excluded.fingerprint, trusted_at = excluded.trusted_at",
-            params![publisher_id, key_id, public_key, fingerprint, now],
-        )?;
+        let mut conn = self.connection();
+        let tx = conn.transaction()?;
+        rotate_publisher_key_row(&tx, publisher_id, key_id, public_key, fingerprint)?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -665,6 +687,30 @@ impl Db {
             params![key, etag, body, crate::domain::now_ms()],
         )?;
         Ok(())
+    }
+
+    /// Persists a revoked version so re-enable/rollback can refuse it later.
+    pub fn plugin_revocation_record(&self, plugin_id: &str, version: &str, reason: &str) -> Result<()> {
+        self.connection().execute(
+            "INSERT INTO plugin_revocations (plugin_id, version, reason, seen_at) \
+             VALUES (?1, ?2, ?3, ?4) \
+             ON CONFLICT(plugin_id, version) DO UPDATE SET reason = excluded.reason, \
+             seen_at = excluded.seen_at",
+            params![plugin_id, version, reason, crate::domain::now_ms()],
+        )?;
+        Ok(())
+    }
+
+    /// Reason a version was revoked, if the registry ever reported it.
+    pub fn plugin_revoked(&self, plugin_id: &str, version: &str) -> Result<Option<String>> {
+        self.connection()
+            .query_row(
+                "SELECT reason FROM plugin_revocations WHERE plugin_id = ?1 AND version = ?2",
+                params![plugin_id, version],
+                |row| row.get(0),
+            )
+            .optional()
+            .context("falha ao ler revogação de plugin")
     }
 
     pub fn plugin_cache_fingerprint(&self, conversation_id: &str) -> Result<Option<String>> {

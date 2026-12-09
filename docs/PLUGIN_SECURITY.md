@@ -95,3 +95,15 @@ desligam terceiros. Safe mode nunca apaga plugins, dados ou segredos.
 Toda capacidade privilegiada gera `plugin_audit` (decisão + digest dos params) e
 chamadas de tool geram `plugin_tool_calls`. Logs passam por limite por plugin e
 são redigidos quando contêm segredos conhecidos.
+
+Desinstalar apaga logs, settings e KV do plugin, mas **preserva `plugin_audit`**:
+ela guarda só decisão + digest (nunca valores), e é a trilha necessária para
+explicar o que o plugin fez enquanto esteve instalado.
+
+## Versões revogadas
+
+O registry assinado pode revogar uma versão (`revoked[]`). A revogação é
+persistida em `plugin_revocations` no primeiro refresh que a vê, mesmo quando o
+plugin não está instalado; com isso `set_enabled` e `rollback` respondem
+`PLUGIN_REVOKED` e a versão não volta por ação do usuário. Atualizar para uma
+versão não revogada continua normal.
