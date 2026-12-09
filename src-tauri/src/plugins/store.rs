@@ -625,7 +625,7 @@ impl PluginManager {
                 bail!("PLUGIN_PUBLISHER_MISMATCH: package was not signed by the registry publisher key");
             }
         }
-        self.install_package_with_rotation(
+        self.install_package_offloaded(
             package,
             super::InstallOptions {
                 source: format!("store:{registry_url}"),
@@ -634,6 +634,7 @@ impl PluginManager {
             },
             allow_key_rotation,
         )
+        .await
     }
 
     pub async fn update_from_registry(

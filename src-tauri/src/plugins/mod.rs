@@ -440,6 +440,9 @@ pub struct PluginManager {
     /// Serializes in-memory state publication: two `reload()` calls racing on
     /// the same DB otherwise overwrite each other with a stale snapshot.
     state_lock: Mutex<()>,
+    /// Weak handle to this manager. Async registry flows need an owned handle to
+    /// move the blocking install tail to `spawn_blocking`.
+    self_ref: std::sync::OnceLock<std::sync::Weak<Self>>,
     /// Package integrity is verified once per process, on the first reload.
     integrity_checked: std::sync::atomic::AtomicBool,
     /// Set when the renderer reports its plugin host mounted. Tool dispatch
@@ -620,9 +623,13 @@ impl PluginManager {
             pending: Mutex::new(HashMap::new()),
             install_lock: Mutex::new(()),
             state_lock: Mutex::new(()),
+            self_ref: std::sync::OnceLock::new(),
             integrity_checked: std::sync::atomic::AtomicBool::new(false),
             host_ready: std::sync::atomic::AtomicBool::new(false),
         });
+        // Record the self handle once; async registry flows use it to offload
+        // their blocking install tail to the Tokio blocking pool.
+        let _ = manager.self_ref.set(Arc::downgrade(&manager));
         manager.reload();
         if register_global {
             set_global_manager(&manager);
@@ -1639,6 +1646,36 @@ impl PluginManager {
             allow_key_rotation,
             InstallMode::User,
         )
+    }
+
+    /// Weak self handle. `None` only before `load()` registers it, or while the
+    /// manager is dropping.
+    fn arc_self(&self) -> Option<Arc<Self>> {
+        self.self_ref.get()?.upgrade()
+    }
+
+    /// Runs the blocking install tail on the Tokio blocking pool when the
+    /// manager owns a self handle and a runtime is available. Falls back to an
+    /// inline call (unit tests without a runtime, or a manager built outside
+    /// `load()`), which keeps the behaviour identical for callers.
+    pub(crate) async fn install_package_offloaded(
+        &self,
+        package: package::PackageFiles,
+        options: InstallOptions,
+        allow_key_rotation: bool,
+    ) -> Result<PluginRecord> {
+        if tokio::runtime::Handle::try_current().is_ok() {
+            if let Some(this) = self.arc_self() {
+                // ZIP parsing, hashing, extraction, DB writes and `reload` are
+                // blocking; the async registry flow must not hold a worker.
+                return tokio::task::spawn_blocking(move || {
+                    this.install_package_with_rotation(package, options, allow_key_rotation)
+                })
+                .await
+                .map_err(|error| anyhow::anyhow!("PLUGIN_INSTALL_TASK_FAILED: {error}"))?;
+            }
+        }
+        self.install_package_with_rotation(package, options, allow_key_rotation)
     }
 
     fn install_package_with_mode(
