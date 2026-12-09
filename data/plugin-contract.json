@@ -6,7 +6,7 @@
   "toolNamePrefix": "plugin__",
   "toolNameMaxChars": 64,
   "layouts": ["chat", "code", "agent"],
-  "hostPages": ["chat", "skills", "library", "plugins", "team", "stats", "routines"],
+  "hostPages": ["chat", "skills", "library", "plugins", "team", "stats", "routines", "apps", "overview", "work", "session"],
   "limits": {
     "packageBytes": 52428800,
     "trustedPackageBytes": 209715200,

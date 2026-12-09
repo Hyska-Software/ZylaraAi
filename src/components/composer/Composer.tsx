@@ -200,8 +200,9 @@ export function Composer() {
 
   const isStreaming = streaming !== null;
   const providerBlocked = selectedProvider !== undefined && !providerReady;
-  const pluginRevision = usePluginRegistry().revision;
-  const pluginCommandCount = usePluginRegistry().commands.length;
+  const pluginRegistry = usePluginRegistry();
+  const pluginRevision = pluginRegistry.revision;
+  const pluginCommandCount = pluginRegistry.commands.length;
   const slashMenusEnabled =
     codeMenusEnabled || pluginCommandCount > 0 || Boolean(activeConversationId);
   const hasDraft =

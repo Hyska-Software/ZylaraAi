@@ -51,7 +51,7 @@ permission; a contribution without its permission is rejected.
 
 ### Host pages
 
-`chat`, `skills`, `library`, `plugins`, `team`, `stats`, `routines`
+`chat`, `skills`, `library`, `plugins`, `team`, `stats`, `routines`, `apps`, `overview`, `work`, `session`
 
 ### Slots
 

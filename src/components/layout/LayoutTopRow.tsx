@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { ChromeBrand, DragSpacer, SidebarToggle } from './ChromeBrand';
 import { GlobalActions } from './ChromeActions';
 import { useChromeCornerReservePx } from './ChromeCorner';
-import { useIsCompact } from './hooks';
+import { useCompactRailEnabled, useIsCompact } from './hooks';
 import { DRAG_ROW_CLASS, useWindowDragProps } from './windowChrome';
 
 export interface LayoutTopRowProps {
@@ -37,7 +37,13 @@ export function LayoutTopRow({
 }: LayoutTopRowProps) {
   const isCompact = useIsCompact();
   const sidebarOpen = useUiStore((state) => state.sidebarOpen);
-  const showSidebarChrome = showBrand ?? (isCompact || !sidebarOpen);
+  const layoutMode = useUiStore((state) => state.layoutMode);
+  const compactRailEnabled = useCompactRailEnabled();
+  /* The compact rail (Code/Agents) already carries the app brand, so the
+     center chrome must not mount `app.titlebar.brand` a second time. */
+  const railVisible =
+    compactRailEnabled && (layoutMode === 'code' || layoutMode === 'agent');
+  const showSidebarChrome = showBrand ?? ((isCompact || !sidebarOpen) && !railVisible);
   const reserve = useChromeCornerReservePx(reserveRole);
   const drag = useWindowDragProps();
 

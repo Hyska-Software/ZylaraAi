@@ -12,8 +12,10 @@ import { t } from '@/lib/i18n';
 import { pluginI18nKey } from './i18n';
 import {
   PLUGIN_SLOTS,
+  pluginComponentReserved,
   pluginPermissionBase,
   pluginPermissionSpec,
+  pluginSlotReserved,
 } from './contract';
 import type {
   ArtifactViewerContribution,
@@ -244,6 +246,7 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
       // Settings while the plugin stays enabled must unmount the surface, and
       // `loadTrustedPlugin` may not re-run for an unchanged version.
       for (const componentId of registration.overrides.keys()) {
+        if (pluginComponentReserved(componentId)) continue;
         if (!hasPermission(plugin, `ui.override:${componentId}`)) continue;
         const owners = overrideOwners.get(componentId) ?? [];
         owners.push(plugin.id);
@@ -369,6 +372,9 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
       });
     }
     plugin.manifest.contributes.ui.slots.forEach((slot, index) => {
+      // Reserved surfaces are not mounted by this host; the backend already
+      // rejects them, and the renderer must not project them either.
+      if (pluginSlotReserved(slot.slot)) return;
       if (!hasPermission(plugin, `ui.slot:${slot.slot}`)) return;
       const component =
         registration?.slots.get(slot.slot) ??
@@ -399,6 +405,7 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
     if (registration) {
       const allow = (permission: string) => hasPermission(plugin, permission);
       for (const slotId of registration.slots.keys()) {
+        if (pluginSlotReserved(slotId)) continue;
         if (!allow(`ui.slot:${slotId}`)) continue;
         if (plugin.manifest.contributes.ui.slots.some((slot) => slot.slot === slotId)) {
           continue;
@@ -425,6 +432,7 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
         });
       }
       for (const [componentId, componentFn] of registration.overrides) {
+        if (pluginComponentReserved(componentId)) continue;
         if (!allow(`ui.override:${componentId}`)) continue;
         uiReplacements.push({
           key: `${plugin.id}:replace:${componentId}`,
@@ -440,6 +448,7 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
         });
       }
       for (const [componentId, wrappers] of registration.wrappers) {
+        if (pluginComponentReserved(componentId)) continue;
         if (!allow(`ui.override:${componentId}`)) continue;
         wrappers.forEach((wrapper, index) => {
           uiWraps.push({
@@ -472,7 +481,9 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
       }
       if (allow('ui.slot')) {
         uiSlots.push(
-          ...registration.uiSlots.filter((entry) => allow(`ui.slot:${entry.slot}`)),
+          ...registration.uiSlots.filter(
+            (entry) => !pluginSlotReserved(entry.slot) && allow(`ui.slot:${entry.slot}`),
+          ),
         );
       }
       if (allow('ui.view')) uiPages.push(...registration.uiPages);
@@ -487,10 +498,12 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
       if (allow('ui.css.global')) uiCss.push(...registration.uiCss);
       if (allow('ui.genui')) uiGenui.push(...registration.uiGenui);
       for (const entry of registration.uiReplacements) {
+        if (pluginComponentReserved(entry.component)) continue;
         if (!allow(`ui.override:${entry.component}`)) continue;
         uiReplacements.push(entry);
       }
       for (const entry of registration.uiWraps) {
+        if (pluginComponentReserved(entry.component)) continue;
         if (!allow(`ui.override:${entry.component}`)) continue;
         uiWraps.push(entry);
       }

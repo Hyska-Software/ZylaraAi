@@ -117,6 +117,7 @@ export function PluginPageHeader({
       </div>
       <PluginSlot
         slot="plugins.detail.actions"
+        context={{ pluginId }}
         className="shrink-0"
         compact
         onlyPluginId={pluginId}

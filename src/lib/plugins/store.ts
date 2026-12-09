@@ -178,6 +178,17 @@ function mergeLocaleFallback(
   return merged;
 }
 
+/** Deep-copies a locale tree, dropping keys that could pollute prototypes. */
+function sanitizeLocale(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const clean: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (FORBIDDEN_LOCALE_KEYS.has(key)) continue;
+    clean[key] = sanitizeLocale(entry);
+  }
+  return clean;
+}
+
 function flattenedPluginLocales(bundle: PluginLocaleBundle): void {
   // Plugin bundles live under `plugins:<hash>` inside the shared `plugins`
   // namespace. i18next only removes a whole namespace, and that namespace also
@@ -185,16 +196,19 @@ function flattenedPluginLocales(bundle: PluginLocaleBundle): void {
   // subtree instead of risking the host catalog. The hash makes the leftover
   // keys unreachable for other plugins.
   for (const [pluginId, locales] of Object.entries(bundle.entries ?? {})) {
-    const fallback = locales.en;
-    const english = fallback && typeof fallback === 'object' && !Array.isArray(fallback)
-      ? (fallback as Record<string, unknown>)
-      : {};
+    const english = (
+      locales.en && typeof locales.en === 'object' && !Array.isArray(locales.en)
+        ? sanitizeLocale(locales.en)
+        : {}
+    ) as Record<string, unknown>;
     for (const [locale, value] of Object.entries(locales)) {
       if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+      // Every locale is untrusted input: sanitize both sides before merging so
+      // `__proto__`/`constructor` keys never reach i18next.
       const merged =
         locale === 'en'
-          ? (value as Record<string, unknown>)
-          : mergeLocaleFallback(english, value as Record<string, unknown>);
+          ? english
+          : mergeLocaleFallback(english, sanitizeLocale(value) as Record<string, unknown>);
       i18n.addResourceBundle(
         locale,
         'plugins',

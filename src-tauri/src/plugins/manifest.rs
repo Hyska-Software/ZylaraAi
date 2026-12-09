@@ -825,7 +825,7 @@ impl PluginManifest {
                 if slot.component.is_some() || slot.entry.is_some() {
                     bail!("slot `{}` mixes action with entry/component", slot.slot);
                 }
-                validate_action(action)?;
+                validate_action(self, action)?;
             }
         }
         if self.contributes.ui.slots.len() > MAX_SLOTS {
@@ -941,7 +941,7 @@ impl PluginManifest {
             if !command_ids.insert(command.id.as_str()) {
                 bail!("duplicate command id `{}`", command.id);
             }
-            validate_action(&command.action)?;
+            validate_action(self, &command.action)?;
             if let Some(hotkey) = &command.hotkey {
                 if !self.has_permission("hotkeys") {
                     bail!("command `{}` declares a hotkey without the `hotkeys` permission", command.id);
@@ -1469,13 +1469,22 @@ fn validate_hotkey(hotkey: &str) -> Result<()> {
     Ok(())
 }
 
-fn validate_action(action: &PluginAction) -> Result<()> {
+fn validate_action(manifest: &PluginManifest, action: &PluginAction) -> Result<()> {
     match action {
         PluginAction::OpenView { target } | PluginAction::OpenPanel { target } => {
             validate_contribution_id(target, "action target")?;
         }
         PluginAction::OpenPage { target, layout } => {
             validate_contribution_id(target, "action target")?;
+            let own_page = manifest
+                .contributes
+                .ui
+                .views
+                .iter()
+                .any(|view| &view.id == target);
+            if !own_page && !contract::host_pages().iter().any(|page| page == target) {
+                bail!("action page `{target}` is unknown");
+            }
             if let Some(layout) = layout {
                 if !contract::layout_ids().iter().any(|candidate| candidate == layout) {
                     bail!("action layout `{layout}` is invalid");

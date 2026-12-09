@@ -209,7 +209,7 @@ export function openNavTarget(entry: NavEntry): void {
   openHostNavTarget(entry.page, layout);
 }
 
-function openHostNavTarget(page: string, layout: LayoutMode): void {
+export function openHostNavTarget(page: string, layout: LayoutMode): void {
   const ui = useUiStore.getState();
   ui.setLayoutMode(layout);
   if (layout === 'code') {

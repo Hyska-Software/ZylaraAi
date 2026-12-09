@@ -18,7 +18,7 @@ plugin GenUI components read `plugin-genui`.
 
 ### Host pages
 
-`chat`, `skills`, `library`, `plugins`, `team`, `stats`, `routines`
+`chat`, `skills`, `library`, `plugins`, `team`, `stats`, `routines`, `apps`, `overview`, `work`, `session`
 
 ### Slots
 

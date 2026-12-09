@@ -174,6 +174,39 @@ function SessionRow({
   onRemoveFromCode,
   onDelete,
 }: SessionRowProps) {
+  return (
+    <Slot
+      name="sidebar.conversation.row.frame"
+      owner={{ conversation, active }}
+    >
+      <SessionRowContent
+        conversation={conversation}
+        active={active}
+        shared={shared}
+        sortable={sortable}
+        onSelect={onSelect}
+        onTogglePin={onTogglePin}
+        onStartRename={onStartRename}
+        onExport={onExport}
+        onRemoveFromCode={onRemoveFromCode}
+        onDelete={onDelete}
+      />
+    </Slot>
+  );
+}
+
+function SessionRowContent({
+  conversation,
+  active,
+  shared,
+  sortable,
+  onSelect,
+  onTogglePin,
+  onStartRename,
+  onExport,
+  onRemoveFromCode,
+  onDelete,
+}: SessionRowProps) {
   const { t } = useTranslation('code');
   const stream = useChatStore((state) => selectConversationStream(state, conversation.id));
   const pending = useChatStore((state) =>

@@ -3,25 +3,12 @@ import { toast } from 'sonner';
 
 import { useUiStore, type LayoutMode } from '@/lib/store/uiStore';
 import { pluginHasPermission } from '@/lib/plugins/registry';
+import { PLUGIN_HOST_PAGES } from '@/lib/plugins/contract';
 import type { PluginRecord } from '@/lib/plugins/types';
+import { openHostNavTarget } from './nav';
 import { notifyPluginUi, pluginUiState } from './registry';
 
 const LAYOUTS: LayoutMode[] = ['chat', 'code', 'agent'];
-
-function openHostPage(page: string): void {
-  const ui = useUiStore.getState();
-  if (page === 'library' || page === 'plugins' || page === 'skills') {
-    ui.setActiveView(page);
-    return;
-  }
-  if (page === 'team' || page === 'routines' || page === 'stats') {
-    ui.setAgentView(page);
-    return;
-  }
-  if (page === 'session') {
-    ui.setCodeView('session');
-  }
-}
 
 export function runPluginHostAction(
   plugin: PluginRecord,
@@ -49,8 +36,8 @@ export function runPluginHostAction(
         ui.openPluginPage({ pluginId: plugin.id, pageId }, layout);
         return { ok: true };
       }
-      if (['library', 'plugins', 'skills', 'team', 'routines', 'stats', 'session'].includes(pageId)) {
-        openHostPage(pageId);
+      if (PLUGIN_HOST_PAGES.includes(pageId)) {
+        openHostNavTarget(pageId, layout);
         return { ok: true };
       }
       throw new Error(`PLUGIN_PAGE_MISSING: ${pageId}`);

@@ -21,6 +21,10 @@ pub static HOST_PAGE_IDS: &[&str] = &[
     "team",
     "stats",
     "routines",
+    "apps",
+    "overview",
+    "work",
+    "session",
 ];
 
 pub static SLOT_IDS: &[&str] = &[

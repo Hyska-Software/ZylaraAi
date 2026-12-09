@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/api', () => ({ api: mocks }));
 
 import { usePluginStore } from '@/lib/plugins/store';
+import { pluginI18nKey } from '@/lib/plugins/i18n';
+import { i18n } from '@/lib/i18n';
 import { useThemeStore } from '@/lib/store/themeStore';
 import type { PluginManifest, PluginRecord, PluginSnapshot } from '@/lib/plugins/types';
 import { useUiStore } from '@/lib/store/uiStore';
@@ -194,5 +196,34 @@ describe('plugin store activation targets', () => {
 
     expect(useUiStore.getState().pluginPages.chat).toBeNull();
     expect(useUiStore.getState().pluginDockTab.code).toBeNull();
+  });
+});
+
+describe('plugin locale bundles', () => {
+  it('strips prototype-polluting keys from every locale', async () => {
+    const plugin = record();
+    mocks.listPlugins.mockResolvedValue(snapshot([plugin]));
+    mocks.getPluginLocales.mockResolvedValue({
+      entries: {
+        [plugin.id]: {
+          en: JSON.parse(
+            '{"title":"Demo","__proto__":{"polluted":true},"nested":{"constructor":{"prototype":{"polluted":true}}}}',
+          ),
+          'pt-BR': JSON.parse('{"title":"Demo PT","__proto__":{"polluted":true}}'),
+        },
+      },
+    });
+
+    await usePluginStore.getState().reload();
+    const key = pluginI18nKey(plugin.id);
+    const en = i18n.getResource('en', 'plugins', key) as Record<string, unknown>;
+    expect(en.title).toBe('Demo');
+    expect(Object.prototype.hasOwnProperty.call(en, '__proto__')).toBe(false);
+    const nested = en.nested as Record<string, unknown>;
+    expect(Object.prototype.hasOwnProperty.call(nested, 'constructor')).toBe(false);
+    const pt = i18n.getResource('pt-BR', 'plugins', key) as Record<string, unknown>;
+    expect(pt.title).toBe('Demo PT');
+    expect(Object.prototype.hasOwnProperty.call(pt, '__proto__')).toBe(false);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 });

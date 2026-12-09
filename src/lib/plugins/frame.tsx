@@ -252,6 +252,9 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
     useEffect(() => () => reservation.current.release?.(), []);
 
     const send = (message: Record<string, unknown>) => {
+      // `targetOrigin` must stay '*' while the frame has an opaque origin
+      // (`sandbox="allow-scripts"` without `allow-same-origin`): the receiver
+      // validates origin, source and the per-frame token instead.
       frameRef.current?.contentWindow?.postMessage({ ...message, token }, '*');
     };
 
@@ -272,9 +275,22 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
       };
     }
 
+    // A sandboxed frame without `allow-same-origin` reports the opaque origin
+    // "null"; a few webviews serialize the asset URL origin instead. Anything
+    // else means the frame navigated away and must not reach the host
+    // protocol, even if it somehow learned the nonce.
+    const frameOrigin = (() => {
+      try {
+        return new URL(pluginAssetUrl(plugin.id, entry)).origin;
+      } catch {
+        return null;
+      }
+    })();
+
     useEffect(() => {
       const onMessage = (event: MessageEvent) => {
         if (event.source !== frameRef.current?.contentWindow) return;
+        if (event.origin !== 'null' && event.origin !== frameOrigin) return;
         const data = event.data as Record<string, unknown> | null;
         if (!data || data.token !== token || typeof data.type !== 'string') return;
         if (data.type === 'ready') {

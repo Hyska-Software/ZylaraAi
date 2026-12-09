@@ -38,6 +38,8 @@ export interface PluginComponentSpec {
 export interface PluginPermissionSpec {
   id: string;
   scoped: boolean;
+  scope?: 'id' | 'path' | 'host' | 'event';
+  wildcard?: boolean;
   risk: PluginRisk;
   trustedOnly: boolean;
   description: string;
@@ -61,6 +63,8 @@ export interface PluginLimits {
   dataBytes: number;
   logBytes: number;
   networkBytes: number;
+  compressionRatio: number;
+  singleFileBytes: number;
   rpcBytes: number;
   toolResultChars: number;
   toolTimeoutSecs: number;
@@ -103,6 +107,7 @@ export interface PluginContract {
   reservedComponents: string[];
   reservedPermissions: string[];
   events: PluginEventSpec[];
+  rpc: string[];
   permissions: PluginPermissionSpec[];
 }
 
@@ -207,3 +212,23 @@ export function pluginIconName(value: string | null | undefined): PluginIconName
     ? (value as PluginIconName)
     : 'Puzzle';
 }
+
+/*
+ * Compile-time parity guards: if `data/plugin-contract.json` gains a key that
+ * the interfaces above do not declare, these assignments stop typechecking.
+ * They never run; `void` keeps them referenced under `noUnusedLocals`.
+ */
+function assertLimitCovered(key: keyof typeof rawContract.limits): keyof PluginLimits {
+  return key;
+}
+function assertPermissionFieldCovered(
+  key: keyof (typeof rawContract.permissions)[number],
+): keyof PluginPermissionSpec {
+  return key;
+}
+function assertContractFieldCovered(key: keyof typeof rawContract): keyof PluginContract {
+  return key;
+}
+void assertLimitCovered;
+void assertPermissionFieldCovered;
+void assertContractFieldCovered;

@@ -20,6 +20,10 @@ export const HOST_PAGE_IDS = [
     "team",
     "stats",
     "routines",
+    "apps",
+    "overview",
+    "work",
+    "session",
 ] as const;
 export type PluginHostPageId = (typeof HOST_PAGE_IDS)[number];
 

@@ -8,9 +8,10 @@ global.
 A fonte única do contrato é [`data/plugin-contract.json`](../data/plugin-contract.json);
 o JSON Schema do manifesto fica em
 [`data/plugin-manifest.schema.json`](../data/plugin-manifest.schema.json).
-Tipos e constantes derivados ficam em `src/lib/plugins/contract.ts`,
-`src-tauri/src/plugins/contract.rs` e `packages/plugin-sdk`. Rode
-`pnpm plugin:contract` após editar o JSON.
+Espelhos gerados ficam em `src-tauri/src/plugins/contract_generated.rs` e
+`packages/plugin-sdk`; `src/lib/plugins/contract.ts` projeta o JSON em tipos com
+guardas de paridade em tempo de compilação. Rode `pnpm plugin:contract` após
+editar o JSON.
 
 ## 1. Níveis de plugin
 
@@ -605,7 +606,7 @@ aprovação.
 - `pnpm typecheck`
 - `pnpm test`
 - `pnpm i18n:check`
-- `pnpm plugin:contract` + `node scripts/check-plugin-surfaces.mjs`
+- `pnpm plugin:check` (contrato, skills e superfícies montadas)
 - `cd src-tauri && cargo check`
 - `cd src-tauri && cargo test --lib plugins::`
 - Smoke manual: instalar `.zplugin`, abrir view/painel/aba de sidebar, conceder/revogar
