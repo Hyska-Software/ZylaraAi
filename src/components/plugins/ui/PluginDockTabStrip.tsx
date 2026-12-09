@@ -69,7 +69,8 @@ export function PluginDockTabStrip({ layout, compact = false, className }: Plugi
       {(sortable: SortableListApi) => (
         <div
           ref={sortable.containerRef}
-          role="presentation"
+          role="tablist"
+          aria-label={t('host.pluginTabs')}
           className={cn('flex shrink-0 items-center gap-0.5', className)}
           data-plugin-dock-tabs={layout}
         >

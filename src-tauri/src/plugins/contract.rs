@@ -139,6 +139,8 @@ pub struct PluginLimits {
     pub agent_templates_per_plugin: usize,
     pub template_instructions_chars: usize,
     pub custom_providers: usize,
+    pub rpc_calls_per_minute: usize,
+    pub audit_retention_days: u64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -180,6 +182,14 @@ fn validate(contract: &PluginContract) {
     );
     assert!(!contract.layouts.is_empty(), "plugin contract layouts");
     assert!(!contract.host_pages.is_empty(), "plugin contract hostPages");
+    assert!(
+        contract.limits.rpc_calls_per_minute > 0,
+        "plugin contract rpcCallsPerMinute"
+    );
+    assert!(
+        contract.limits.audit_retention_days > 0,
+        "plugin contract auditRetentionDays"
+    );
     for slot in &contract.slots {
         assert!(
             matches!(

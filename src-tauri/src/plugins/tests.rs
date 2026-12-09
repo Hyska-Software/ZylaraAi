@@ -1177,11 +1177,13 @@ fn plugin_genui_presentations_are_validated_before_reaching_the_renderer() {
         super::PendingCall {
             plugin_id: "com.acme.demo".to_string(),
             tool: "lookup".to_string(),
+            nonce: "test-nonce".to_string(),
             sender,
         },
     );
     let rejected = manager.complete_tool_call(super::PluginToolResult {
         plugin_id: Some("com.acme.demo".to_string()),
+        nonce: Some("test-nonce".to_string()),
         call_id: "call-genui".to_string(),
         content: "result".to_string(),
         presentation: Some(json!({

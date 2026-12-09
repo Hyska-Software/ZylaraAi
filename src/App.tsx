@@ -737,6 +737,7 @@ export default function App() {
                   <ComponentSlot
                     name="code.panel"
                     fallback={CodePanel as unknown as PluginComponent}
+                    props={{ layout: 'agent' }}
                   />
                 )
               ) : (

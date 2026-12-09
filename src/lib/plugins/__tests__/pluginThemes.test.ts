@@ -131,4 +131,10 @@ describe('plugin themes', () => {
       ]),
     ).toEqual([]);
   });
+
+  it('hides contributed themes in safe mode and with plugins disabled', () => {
+    expect(pluginThemeInfos([record()], { safeMode: true })).toEqual([]);
+    expect(pluginThemeInfos([record()], { pluginsEnabled: false })).toEqual([]);
+    expect(pluginThemeInfos([record()], { safeMode: false, pluginsEnabled: true })).toHaveLength(1);
+  });
 });

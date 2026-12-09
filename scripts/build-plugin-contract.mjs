@@ -59,6 +59,15 @@ if (!Array.isArray(contract.hostPages) || contract.hostPages.length === 0) fail(
 for (const page of contract.hostPages) {
   if (typeof page !== 'string' || !ENTRY_ID.test(page)) fail(`invalid host page: ${page}`);
 }
+if (!Array.isArray(contract.uiIcons) || contract.uiIcons.length === 0) {
+  fail('uiIcons must be a non-empty array');
+}
+if (new Set(contract.uiIcons).size !== contract.uiIcons.length) fail('uiIcons has duplicates');
+for (const icon of contract.uiIcons) {
+  if (typeof icon !== 'string' || !/^[A-Z][A-Za-z0-9]{0,31}$/.test(icon)) {
+    fail(`invalid ui icon: ${icon}`);
+  }
+}
 
 for (const [key, values] of Object.entries(RECIPE_VALUES)) {
   if (!Array.isArray(values) || values.length === 0) fail(`styleRecipes.${key} must be a non-empty array`);
@@ -244,6 +253,8 @@ for (const key of [
   'agentTemplatesPerPlugin',
   'templateInstructionsChars',
   'customProviders',
+  'rpcCallsPerMinute',
+  'auditRetentionDays',
 ]) {
   if (!Number.isInteger(limits[key]) || limits[key] <= 0) fail(`limit ${key} must be a positive integer`);
 }
@@ -397,6 +408,8 @@ pub const LIMIT_MODE_PROMPT_CHARS: usize = ${limits.modePromptChars};
 pub const LIMIT_AGENT_TEMPLATES_PER_PLUGIN: usize = ${limits.agentTemplatesPerPlugin};
 pub const LIMIT_TEMPLATE_INSTRUCTIONS_CHARS: usize = ${limits.templateInstructionsChars};
 pub const LIMIT_CUSTOM_PROVIDERS: usize = ${limits.customProviders};
+pub const LIMIT_RPC_CALLS_PER_MINUTE: usize = ${limits.rpcCallsPerMinute};
+pub const LIMIT_AUDIT_RETENTION_DAYS: u64 = ${limits.auditRetentionDays};
 
 ${numberConst('UI_LIMIT_SLOT_ENTRIES', uiLimits.slotEntriesPerPlugin)}
 ${numberConst('UI_LIMIT_NAV_ENTRIES', uiLimits.navEntriesPerPlugin)}
@@ -477,6 +490,11 @@ export const RPC_METHODS = [
 ${stringArray(rpcMethods)}
 ] as const;
 export type PluginRpcMethod = (typeof RPC_METHODS)[number];
+
+export const UI_ICON_IDS = [
+${stringArray(contract.uiIcons, '  ')}
+] as const;
+export type PluginUiIconId = (typeof UI_ICON_IDS)[number];
 
 export const PLUGIN_LIMITS = ${JSON.stringify(limits, null, 2)} as const;
 

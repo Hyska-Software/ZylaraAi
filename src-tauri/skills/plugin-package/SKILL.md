@@ -63,6 +63,8 @@ Generated limits:
 | `agentTemplatesPerPlugin` | 8 |
 | `templateInstructionsChars` | 8000 |
 | `customProviders` | 64 |
+| `rpcCallsPerMinute` | 600 |
+| `auditRetentionDays` | 30 |
 
 ### UI limits
 

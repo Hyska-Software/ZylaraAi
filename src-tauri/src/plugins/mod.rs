@@ -297,6 +297,10 @@ pub struct PluginSkillRoot {
 #[serde(rename_all = "camelCase")]
 pub struct PluginToolCallEvent {
     pub call_id: String,
+    /// Random per-call nonce. The renderer must echo it in `PluginToolResult`;
+    /// the backend refuses answers that do not match the pending call, so one
+    /// plugin (or any other webview code) cannot answer another plugin's call.
+    pub nonce: String,
     pub plugin_id: String,
     pub plugin_name: String,
     pub tool: String,
@@ -325,6 +329,10 @@ pub struct PluginToolResult {
     /// second plugin) cannot answer another plugin's pending call.
     #[serde(default)]
     pub plugin_id: Option<String>,
+    /// Nonce echoed from the dispatch event; proves the answer belongs to this
+    /// call and not to a forged payload.
+    #[serde(default)]
+    pub nonce: Option<String>,
     pub call_id: String,
     #[serde(default)]
     pub content: String,
@@ -341,6 +349,7 @@ pub struct PluginToolResult {
 struct PendingCall {
     plugin_id: String,
     tool: String,
+    nonce: String,
     sender: tokio::sync::oneshot::Sender<PluginToolResult>,
 }
 
@@ -434,6 +443,13 @@ pub struct PluginManager {
     forced_safe_mode: RwLock<bool>,
     state: RwLock<RuntimeState>,
     pending: Mutex<HashMap<String, PendingCall>>,
+    /// Sliding one-minute budget per plugin for `plugin_rpc` calls. The broker is
+    /// reachable by any mounted sandboxed UI, so an untrusted loop must not be
+    /// able to grow the audit table (or the CPU) without bound.
+    rpc_window: Mutex<HashMap<String, (i64, u32)>>,
+    /// Serializes the read-check-write span of `storage.set` so two concurrent
+    /// writes cannot both pass the quota check.
+    kv_lock: Mutex<()>,
     /// Serializes package/version mutations (install, update, rollback,
     /// uninstall) so two commands can never interleave staging/rename/DB writes.
     install_lock: Mutex<()>,
@@ -621,6 +637,8 @@ impl PluginManager {
             forced_safe_mode: RwLock::new(forced),
             state: RwLock::new(RuntimeState::default()),
             pending: Mutex::new(HashMap::new()),
+            rpc_window: Mutex::new(HashMap::new()),
+            kv_lock: Mutex::new(()),
             install_lock: Mutex::new(()),
             state_lock: Mutex::new(()),
             self_ref: std::sync::OnceLock::new(),
@@ -656,13 +674,6 @@ impl PluginManager {
         }
     }
 
-    /// True only on the first call after startup, so package hashing runs once.
-    fn verify_integrity_once(&self) -> bool {
-        !self
-            .integrity_checked
-            .swap(true, std::sync::atomic::Ordering::SeqCst)
-    }
-
     pub fn reload(&self) {
         // Publishes one consistent snapshot at a time. Callers may already hold
         // `install_lock`; the single allowed order is install_lock → state_lock.
@@ -678,6 +689,14 @@ impl PluginManager {
         let mut skills = Vec::new();
         let mut prompt_parts: Vec<(String, String, String)> = Vec::new();
         let mut tool_owner_names: HashSet<String> = HashSet::new();
+        // Package integrity is verified once per process: the first `reload()`
+        // that actually activates a plugin hashes **every** effective package.
+        // The flag is only consumed after a check ran, so a boot with no active
+        // plugins (safe mode) still verifies packages later.
+        let integrity_pending = !self
+            .integrity_checked
+            .load(std::sync::atomic::Ordering::SeqCst);
+        let mut integrity_verified = false;
         for stored in all_rows {
             let manifest: PluginManifest = match serde_json::from_str(&stored.manifest_json) {
                 Ok(manifest) => manifest,
@@ -697,7 +716,8 @@ impl PluginManager {
             // Package integrity is verified once per process (boot/reload after
             // start), not on every snapshot refresh: hashing every package on
             // each `emit_changed` would be wasteful.
-            let integrity_broken = if effective && self.verify_integrity_once() {
+            let integrity_broken = if effective && integrity_pending {
+                integrity_verified = true;
                 !package_integrity_ok(&stored)
             } else {
                 false
@@ -830,6 +850,10 @@ impl PluginManager {
                 &prompt,
                 icon,
             ));
+        }
+        if integrity_verified {
+            self.integrity_checked
+                .store(true, std::sync::atomic::Ordering::SeqCst);
         }
         // Deterministic prompt order and total cap.
         prompt_parts.sort_by(|left, right| left.0.cmp(&right.0));
@@ -1206,16 +1230,19 @@ impl PluginManager {
             .unwrap_or(contract::limits().tool_timeout_secs)
             .clamp(1, 600);
         let (sender, receiver) = tokio::sync::oneshot::channel();
+        let nonce = uuid::Uuid::new_v4().to_string();
         self.pending.lock().insert(
             call_id.clone(),
             PendingCall {
                 plugin_id: plugin_id.to_string(),
                 tool: tool.name.clone(),
+                nonce: nonce.clone(),
                 sender,
             },
         );
         let payload = PluginToolCallEvent {
             call_id: call_id.clone(),
+            nonce,
             plugin_id: plugin_id.to_string(),
             plugin_name,
             tool: tool.name.clone(),
@@ -1332,15 +1359,22 @@ impl PluginManager {
             let Some(call) = pending.get(&result.call_id) else {
                 bail!("PLUGIN_CALL_UNKNOWN: no pending plugin call `{}`", result.call_id);
             };
-            call.plugin_id.clone()
+            (call.plugin_id.clone(), call.nonce.clone())
         };
         let Some(plugin_id) = result.plugin_id.as_deref() else {
             bail!("PLUGIN_CALL_MISMATCH: the result must identify the plugin that answered");
         };
-        if plugin_id != pending_plugin {
+        if plugin_id != pending_plugin.0 {
             bail!(
-                "PLUGIN_CALL_MISMATCH: `{plugin_id}` cannot answer a call owned by `{pending_plugin}`"
+                "PLUGIN_CALL_MISMATCH: `{plugin_id}` cannot answer a call owned by `{}`",
+                pending_plugin.0
             );
+        }
+        let Some(nonce) = result.nonce.as_deref() else {
+            bail!("PLUGIN_CALL_MISMATCH: the result must echo the call nonce");
+        };
+        if nonce != pending_plugin.1 {
+            bail!("PLUGIN_CALL_MISMATCH: the result nonce does not match the pending call");
         }
         if result.content.chars().count() > contract::limits().tool_result_chars * 2 {
             bail!("PLUGIN_RESULT_TOO_LARGE: plugin result exceeds the limit");
@@ -1386,7 +1420,7 @@ impl PluginManager {
             bail!("PLUGIN_CALL_UNKNOWN: no pending plugin call `{}`", result.call_id);
         };
         let _ = self.db.plugin_audit(
-            pending_plugin.as_str(),
+            pending_plugin.0.as_str(),
             &format!("tool:{}", pending.tool),
             None,
             if result.is_error { "answered:error" } else { "answered" },
@@ -2861,14 +2895,17 @@ fn plugin_image(image: PluginToolImage) -> Option<ToolImage> {
     if image.data_base64.len() > 6 * 1024 * 1024 {
         return None;
     }
+    // Validation lowercases the mime type; consume it the same way so an
+    // `IMAGE/PNG` result is not accepted and then silently dropped.
+    let mime_type = image.mime_type.trim().to_ascii_lowercase();
     if !matches!(
-        image.mime_type.as_str(),
+        mime_type.as_str(),
         "image/png" | "image/jpeg" | "image/webp" | "image/gif"
     ) {
         return None;
     }
     Some(ToolImage {
-        mime_type: image.mime_type,
+        mime_type,
         data_base64: image.data_base64,
         width: image.width,
         height: image.height,
@@ -2882,7 +2919,10 @@ fn package_integrity_ok(stored: &StoredPlugin) -> bool {
     if stored.source.contains("dev") || stored.package_hash.is_empty() {
         return true;
     }
-    if stored.size_bytes as u64 > contract::limits().package_bytes {
+    // The package was never larger than what the parser accepts; using the
+    // install limit (not the 50 MiB package limit) keeps large trusted packages
+    // inside the integrity check.
+    if stored.size_bytes as u64 > contract::limits().trusted_package_bytes {
         return true;
     }
     match package::read_dev_folder(Path::new(&stored.root)) {

@@ -61,7 +61,14 @@ fn validate_scope(base: &str, scope: &str) -> Result<()> {
         bail!("{ERR_PERMISSION_UNKNOWN}: `{base}:*` is not allowed; declare the scope explicitly");
     }
     if contract::permission_wildcard(base) && scope.contains('*') {
-        bail!("{ERR_PERMISSION_UNKNOWN}: `{base}:{scope}` wildcards are only allowed as `{base}:*`");
+        // `net:*.example.com` is the only nested wildcard: it names the exact
+        // subdomain family the user consented to, unlike the bare `net:*`.
+        let subdomain_family = contract::permission_scope_kind(base) == "host"
+            && scope.starts_with("*.")
+            && !scope[2..].contains('*');
+        if !subdomain_family {
+            bail!("{ERR_PERMISSION_UNKNOWN}: `{base}:{scope}` wildcards are only allowed as `{base}:*`");
+        }
     }
     match contract::permission_scope_kind(base) {
         "id" => {
@@ -79,11 +86,13 @@ fn validate_scope(base: &str, scope: &str) -> Result<()> {
             }
         }
         "host" => {
-            if scope.len() > 253
-                || scope.contains(['/', '\\', ':', ' ', '@', '#', '?'])
-                || scope.starts_with('.')
-                || scope.ends_with('.')
-                || !scope
+            let host = scope.strip_prefix("*.").unwrap_or(scope);
+            if host.is_empty()
+                || host.len() > 253
+                || host.contains(['/', '\\', ':', ' ', '@', '#', '?', '*'])
+                || host.starts_with('.')
+                || host.ends_with('.')
+                || !host
                     .chars()
                     .all(|ch| ch.is_ascii_alphanumeric() || ch == '.' || ch == '-' || ch == '_')
             {
@@ -167,8 +176,9 @@ pub fn require_any(grants: &[String], required: &[&str]) -> Result<()> {
     )
 }
 
-/// `raw.githubusercontent.com` matches `net:raw.githubusercontent.com` and
-/// `net:github.com` does not. Wildcards match any host.
+/// `net:raw.githubusercontent.com` matches exactly that host, and
+/// `net:*.example.com` matches its subdomains. A bare host never widens to its
+/// subdomains: the consent dialog shows exactly what was declared.
 pub fn net_host_allowed(grants: &[String], host: &str) -> bool {
     let host = host.trim().trim_end_matches('.').to_ascii_lowercase();
     if host.is_empty() {
@@ -182,7 +192,10 @@ pub fn net_host_allowed(grants: &[String], host: &str) -> bool {
             return true;
         }
         let scope = scope.trim().trim_end_matches('.').to_ascii_lowercase();
-        host == scope || host.ends_with(&format!(".{scope}"))
+        if let Some(family) = scope.strip_prefix("*.") {
+            return !family.is_empty() && host.ends_with(&format!(".{family}"));
+        }
+        host == scope
     })
 }
 
@@ -242,13 +255,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn scoped_net_grants_match_subdomains_but_not_suffix_attacks() {
+    fn scoped_net_grants_match_exactly_unless_the_scope_names_a_family() {
         let grants = vec!["net:github.com".to_string()];
         assert!(net_host_allowed(&grants, "github.com"));
-        assert!(net_host_allowed(&grants, "api.github.com"));
+        assert!(!net_host_allowed(&grants, "api.github.com"));
         assert!(!net_host_allowed(&grants, "evilgithub.com"));
         assert!(!net_host_allowed(&grants, "github.com.evil.example"));
+
+        let family = vec!["net:*.github.com".to_string()];
+        assert!(net_host_allowed(&family, "api.github.com"));
+        assert!(net_host_allowed(&family, "raw.github.com"));
+        assert!(!net_host_allowed(&family, "github.com"));
+        assert!(!net_host_allowed(&family, "evilgithub.com"));
+
         assert!(net_host_allowed(&vec!["net:*".to_string()], "anywhere.example"));
+    }
+
+    #[test]
+    fn subdomain_family_scopes_are_the_only_nested_net_wildcard() {
+        assert!(validate_declared(&["net:*.example.com".to_string()]).is_ok());
+        assert!(validate_declared(&["net:*.exa*mple.com".to_string()]).is_err());
+        assert!(validate_declared(&["net:*.".to_string()]).is_err());
+        assert!(validate_declared(&["net:*".to_string()]).is_ok());
     }
 
     #[test]

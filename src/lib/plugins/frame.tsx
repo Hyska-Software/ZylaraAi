@@ -222,7 +222,9 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
     const [ready, setReady] = useState(false);
     const [failed, setFailed] = useState<string | null>(null);
     const [height, setHeight] = useState<number | null>(null);
-    const pendingTools = useRef(new Map<string, (result: PluginToolResult) => void>());
+    const pendingTools = useRef(
+      new Map<string, { resolve: (result: PluginToolResult) => void; nonce: string }>(),
+    );
     const contextRef = useRef(context);
     contextRef.current = context;
     const readyRef = useRef(false);
@@ -256,6 +258,29 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
       // (`sandbox="allow-scripts"` without `allow-same-origin`): the receiver
       // validates origin, source and the per-frame token instead.
       frameRef.current?.contentWindow?.postMessage({ ...message, token }, '*');
+    };
+
+    // A frame can post messages in a loop. Resize and host actions are the two
+    // that reach host state, so they share a small per-frame budget (60/s).
+    const budget = useRef({ windowStart: 0, count: 0 });
+    const allowMessage = (): boolean => {
+      const now = Date.now();
+      if (now - budget.current.windowStart >= 1_000) {
+        budget.current = { windowStart: now, count: 0 };
+      }
+      if (budget.current.count >= 60) return false;
+      budget.current.count += 1;
+      return true;
+    };
+    // `host-action` is replayable: the same id must run once.
+    const executedHostActions = useRef(new Set<string>());
+    const rememberHostAction = (id: string): boolean => {
+      if (!id) return true;
+      const executed = executedHostActions.current;
+      if (executed.has(id)) return false;
+      if (executed.size >= 200) executed.clear();
+      executed.add(id);
+      return true;
     };
 
     function initMessage(): Record<string, unknown> {
@@ -297,7 +322,9 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
           const first = !readyRef.current;
           readyRef.current = true;
           setReady(true);
-          failures.delete(plugin.id);
+          // The crash counter is *not* reset here: a frame that crashes, reloads
+          // and replays `ready` used to reset itself and never reached the
+          // 3-failure limit. `loadTrustedPlugin` clears it after a real load.
           send(initMessage());
           // `ready` is replayable by the frame (it may re-init after its own
           // reload) but the host callback must run once per mount.
@@ -309,6 +336,7 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
         if (!readyRef.current) return;
         if (data.type === 'resize') {
           if (backend) return;
+          if (!allowMessage()) return;
           const next = Number(data.height);
           if (Number.isFinite(next)) {
             setHeight(Math.max(minHeight, Math.min(maxHeight, Math.round(next))));
@@ -339,6 +367,7 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
         if (!backend && data.type === 'host-action') {
           const id = typeof data.id === 'string' ? data.id : '';
           const action = typeof data.action === 'string' ? data.action : '';
+          if (!allowMessage() || !rememberHostAction(id)) return;
           const params =
             typeof data.params === 'object' && data.params
               ? (data.params as Record<string, unknown>)
@@ -364,7 +393,7 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
           if (!pending) return;
           pendingTools.current.delete(callId);
           // Field by field: the frame may only supply the payload, never the
-          // identity of the call (the backend also checks `pluginId`).
+          // identity of the call (the backend also checks `pluginId` + nonce).
           const raw =
             typeof data.result === 'object' && data.result
               ? (data.result as Record<string, unknown>)
@@ -376,9 +405,10 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
           const images = Array.isArray(raw.images)
             ? (raw.images.slice(0, 4) as PluginToolResult['images'])
             : undefined;
-          pending({
+          pending.resolve({
             pluginId: plugin.id,
             callId,
+            nonce: pending.nonce,
             content,
             isError: raw.isError === true,
             summary: typeof raw.summary === 'string' ? raw.summary : undefined,
@@ -446,9 +476,10 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
       return () => {
         liveFrames.delete(record);
         setArmed(false);
-        for (const resolve of pendingTools.current.values()) {
+        for (const { resolve, nonce } of pendingTools.current.values()) {
           resolve({
             callId: '',
+            nonce,
             content: 'PLUGIN_FRAME_UNMOUNTED: the plugin view was closed',
             isError: true,
           });
@@ -477,12 +508,13 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
         if (!ready) {
           resolve({
             callId: toolEvent.callId,
+            nonce: toolEvent.nonce,
             content: 'PLUGIN_BACKEND_NOT_READY: plugin backend is still loading',
             isError: true,
           });
           return promise;
         }
-        pendingTools.current.set(toolEvent.callId, resolve);
+        pendingTools.current.set(toolEvent.callId, { resolve, nonce: toolEvent.nonce });
         send({
           type: 'tool',
           callId: toolEvent.callId,
@@ -493,8 +525,9 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
           const pending = pendingTools.current.get(toolEvent.callId);
           if (!pending) return;
           pendingTools.current.delete(toolEvent.callId);
-          pending({
+          pending.resolve({
             callId: toolEvent.callId,
+            nonce: toolEvent.nonce,
             content: 'PLUGIN_BACKEND_TIMEOUT: no answer from the plugin backend',
             isError: true,
           });
@@ -577,7 +610,9 @@ export function invokeBackendTool(
   const frame = backendFrames.get(pluginId);
   if (!frame) {
     return Promise.resolve({
+      pluginId,
       callId: event.callId,
+      nonce: event.nonce,
       content: 'PLUGIN_BACKEND_UNAVAILABLE: no backend frame is mounted for this plugin',
       isError: true,
     });

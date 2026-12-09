@@ -710,7 +710,7 @@ impl Db {
                 |row| row.get(0),
             )
             .optional()
-            .context("falha ao ler revogação de plugin")
+            .context("cannot read the plugin revocation state")
     }
 
     pub fn plugin_cache_fingerprint(&self, conversation_id: &str) -> Result<Option<String>> {

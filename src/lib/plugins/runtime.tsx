@@ -74,6 +74,13 @@ async function dispatchToolCall(event: PluginToolCallEvent): Promise<void> {
 }
 
 async function runTool(event: PluginToolCallEvent): Promise<PluginToolResult> {
+  // Identity of the call comes from the event, never from plugin code: the
+  // backend compares both the plugin id and the per-call nonce.
+  const base = {
+    pluginId: event.pluginId,
+    callId: event.callId,
+    nonce: event.nonce,
+  };
   const registration = trustedPluginRegistration(event.pluginId);
   const handler =
     registration?.toolHandlers.get(event.tool) ??
@@ -84,14 +91,13 @@ async function runTool(event: PluginToolCallEvent): Promise<PluginToolResult> {
         handler({ tool: event.tool, arguments: event.arguments }),
       );
       if (typeof value === 'string') {
-        return { pluginId: event.pluginId, callId: event.callId, content: value, isError: false };
+        return { ...base, content: value, isError: false };
       }
       const partial = (value ?? {}) as Partial<PluginToolResult>;
       // Never let the handler choose the call identity: the backend binds the
       // result to the plugin that owns the pending call.
       return {
-        pluginId: event.pluginId,
-        callId: event.callId,
+        ...base,
         content: typeof partial.content === 'string' ? partial.content : '',
         isError: Boolean(partial.isError),
         summary: typeof partial.summary === 'string' ? partial.summary : undefined,
@@ -100,8 +106,7 @@ async function runTool(event: PluginToolCallEvent): Promise<PluginToolResult> {
       };
     } catch (error) {
       return {
-        pluginId: event.pluginId,
-        callId: event.callId,
+        ...base,
         content: error instanceof Error ? error.message : String(error),
         isError: true,
       };
@@ -115,8 +120,7 @@ async function runTool(event: PluginToolCallEvent): Promise<PluginToolResult> {
     return invokeBackendTool(event.pluginId, event);
   }
   return {
-    pluginId: event.pluginId,
-    callId: event.callId,
+    ...base,
     content: `PLUGIN_TOOL_UNAVAILABLE: plugin \`${event.pluginId}\` has no handler or backend for \`${event.tool}\``,
     isError: true,
   };

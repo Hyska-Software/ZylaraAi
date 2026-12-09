@@ -475,6 +475,8 @@ export interface PluginToolImage {
 export interface PluginToolResult {
   /** Plugin that produced the result; the backend rejects a foreign id. */
   pluginId?: string;
+  /** Nonce echoed from the call event; the backend rejects a foreign/missing one. */
+  nonce?: string;
   callId: string;
   content: string;
   isError: boolean;
@@ -485,6 +487,8 @@ export interface PluginToolResult {
 
 export interface PluginToolCallEvent {
   callId: string;
+  /** Random per-call nonce the plugin host must echo back in the result. */
+  nonce: string;
   pluginId: string;
   pluginName: string;
   tool: string;

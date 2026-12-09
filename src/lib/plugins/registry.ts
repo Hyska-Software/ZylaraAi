@@ -13,9 +13,11 @@ import { pluginI18nKey } from './i18n';
 import {
   PLUGIN_SLOTS,
   pluginComponentReserved,
+  pluginComponentSpec,
   pluginPermissionBase,
   pluginPermissionSpec,
   pluginSlotReserved,
+  pluginSlotSpec,
 } from './contract';
 import type {
   ArtifactViewerContribution,
@@ -204,6 +206,30 @@ function activePlugins(snapshot: PluginSnapshot): PluginRecord[] {
 
 const ALL_LAYOUTS: PluginLayoutId[] = ['chat', 'code', 'agent'];
 
+/**
+ * Layouts a contribution may target: what the plugin declared intersected with
+ * what the contract allows for that slot/component. The contract is the host's
+ * promise (`code.panel` is code-only), so a plugin cannot widen it and the host
+ * cannot mount it where the contract says it does not exist.
+ */
+function intersectLayouts(
+  declared: readonly PluginLayoutId[] | undefined,
+  allowed: readonly PluginLayoutId[],
+): PluginLayoutId[] {
+  const base = declared?.length ? declared : allowed;
+  return base.filter((layout) => allowed.includes(layout));
+}
+
+function componentLayouts(componentId: string): PluginLayoutId[] {
+  const spec = pluginComponentSpec(componentId);
+  return spec?.layouts?.length ? (spec.layouts as PluginLayoutId[]) : ALL_LAYOUTS;
+}
+
+function slotLayouts(slotId: string): PluginLayoutId[] {
+  const spec = pluginSlotSpec(slotId);
+  return spec?.layouts?.length ? (spec.layouts as PluginLayoutId[]) : ALL_LAYOUTS;
+}
+
 function viewLayouts(view: ViewContribution): PluginLayoutId[] {
   if (view.layouts?.length) return view.layouts;
   if (view.surface === 'global' || !view.surface) return ALL_LAYOUTS;
@@ -346,7 +372,10 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
       plugin.manifest.contributes.ui.panels.forEach((panel) => {
         const component =
           registration?.panels.get(panel.id) ?? registration?.components.get(panel.id) ?? null;
-        const tab = panel.tab ?? plugin.manifest.apiVersion >= 2;
+        // A panel is a dock tab unless it explicitly opts into takeover
+        // (`tab: false`). The old `?? apiVersion >= 2` turned every v1 panel into
+        // a full-dock takeover, contradicting docs/PLUGINS.md §3.
+        const tab = panel.tab !== false;
         panels.push({
           plugin,
           panel,
@@ -381,6 +410,10 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
         registration?.components.get(`${slot.slot}:${index}`) ??
         (slot.component ? registration?.components.get(slot.component) ?? null : null);
       const spec = PLUGIN_SLOTS.find((entry) => entry.id === slot.slot);
+      const layouts = intersectLayouts(slot.layouts, slotLayouts(slot.slot));
+      // The contract decides where a slot exists; an empty intersection means
+      // this contribution has nowhere to render.
+      if (layouts.length === 0) return;
       uiSlots.push({
         key: `${plugin.id}:slot:${slot.id ?? index}`,
         plugin,
@@ -388,7 +421,7 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
         source: 'manifest',
         order: slot.order ?? 100,
         priority: slot.priority ?? 100,
-        layouts: slot.layouts?.length ? slot.layouts : allLayouts,
+        layouts,
         slot: slot.slot,
         entryId: slot.id ?? `slot-${index}`,
         kind: spec?.kind ?? 'list',
@@ -434,6 +467,8 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
       for (const [componentId, componentFn] of registration.overrides) {
         if (pluginComponentReserved(componentId)) continue;
         if (!allow(`ui.override:${componentId}`)) continue;
+        const layouts = intersectLayouts(undefined, componentLayouts(componentId));
+        if (layouts.length === 0) continue;
         uiReplacements.push({
           key: `${plugin.id}:replace:${componentId}`,
           plugin,
@@ -441,7 +476,7 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
           source: 'trusted',
           order: 100,
           priority: 100,
-          layouts: allLayouts,
+          layouts,
           component: componentId,
           entryId: componentId,
           componentFn,
@@ -450,6 +485,8 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
       for (const [componentId, wrappers] of registration.wrappers) {
         if (pluginComponentReserved(componentId)) continue;
         if (!allow(`ui.override:${componentId}`)) continue;
+        const layouts = intersectLayouts(undefined, componentLayouts(componentId));
+        if (layouts.length === 0) continue;
         wrappers.forEach((wrapper, index) => {
           uiWraps.push({
             key: `${plugin.id}:wrap:${componentId}:${index}`,
@@ -458,7 +495,7 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
             source: 'trusted',
             order: index * 10,
             priority: 100,
-            layouts: allLayouts,
+            layouts,
             component: componentId,
             entryId: `${componentId}:${index}`,
             wrapper,
@@ -473,7 +510,7 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
           source: 'trusted',
           order: 100,
           priority: 100,
-          layouts: allLayouts,
+          layouts: intersectLayouts(undefined, componentLayouts('layout.shell')),
           component: 'layout.shell',
           entryId: 'layout.shell',
           componentFn: registration.shell,
@@ -500,12 +537,16 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
       for (const entry of registration.uiReplacements) {
         if (pluginComponentReserved(entry.component)) continue;
         if (!allow(`ui.override:${entry.component}`)) continue;
-        uiReplacements.push(entry);
+        const layouts = intersectLayouts(entry.layouts, componentLayouts(entry.component));
+        if (layouts.length === 0) continue;
+        uiReplacements.push({ ...entry, layouts });
       }
       for (const entry of registration.uiWraps) {
         if (pluginComponentReserved(entry.component)) continue;
         if (!allow(`ui.override:${entry.component}`)) continue;
-        uiWraps.push(entry);
+        const layouts = intersectLayouts(entry.layouts, componentLayouts(entry.component));
+        if (layouts.length === 0) continue;
+        uiWraps.push({ ...entry, layouts });
       }
       if (allow('ui.command')) {
         for (const command of registration.uiCommands) {
@@ -686,6 +727,33 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
       otherPluginId: shellOwners[1],
     });
   }
+  // Trusted runtime commands are pushed without the slash/hotkey uniqueness pass
+  // used for manifest commands, so one final pass keeps the palette and the slash
+  // menu deterministic for both lanes.
+  const uniqueCommands: ResolvedCommand[] = [];
+  const slashOwners = new Map<string, string>();
+  const hotkeyOwners = new Map<string, string>();
+  for (const entry of commands) {
+    const raw = (entry.command.command ?? '').trim().replace(/^\//, '') || entry.command.id;
+    const slash = `/${raw.toLowerCase()}`;
+    const hotkey = entry.command.hotkey?.trim().toLowerCase() ?? '';
+    const slashOwner = slashOwners.get(slash);
+    const hotkeyOwner = hotkey ? hotkeyOwners.get(hotkey) : undefined;
+    if (slashOwner || hotkeyOwner) {
+      conflicts.push({
+        kind: hotkeyOwner ? 'hotkey' : 'command',
+        value: hotkeyOwner ?? slash,
+        pluginId: entry.plugin.id,
+        otherPluginId: hotkeyOwner ?? slashOwner ?? entry.plugin.id,
+      });
+      continue;
+    }
+    slashOwners.set(slash, entry.plugin.id);
+    if (hotkey) hotkeyOwners.set(hotkey, entry.plugin.id);
+    uniqueCommands.push(entry);
+  }
+  commands.length = 0;
+  commands.push(...uniqueCommands);
   artifactViewers.sort(
     (left, right) =>
       left.viewer.priority - right.viewer.priority ||

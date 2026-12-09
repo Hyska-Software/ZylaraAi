@@ -38,7 +38,8 @@ Regras que o host garante hoje e que um plugin não consegue contornar:
   `..` e glob só no último segmento, id de slot/componente existente e não
   reservado, escopo de evento declarado).
 - **Identidade da resposta de tool.** `plugin_call_result` exige `pluginId` e o
-  backend compara com o dono da chamada pendente (`PLUGIN_CALL_MISMATCH`);
+  `nonce` sorteado na chamada pendente; o backend compara os dois com o dono da
+  chamada (`PLUGIN_CALL_MISMATCH`) e um plugin não responde pela chamada de outro;
   resultados com mais de 4 imagens, mime fora da allowlist ou payload acima do
   limite são recusados sem destruir a chamada pendente.
 - **Host pronto.** `dispatch_tool` recusa na hora
@@ -456,9 +457,10 @@ Catálogo e risco em `data/plugin-contract.json`. Escopos:
 - `agent.tools`, `agent.prompt`, `agent.skills`, `agent.modes`, `agent.templates`
 - `providers`, `chat.read`, `chat.write`, `commands`, `hotkeys`, `events:<scope>`
   (escopo precisa ser um escopo de evento declarado)
-- `net:<host>` (HTTPS, allowlist, redirects revalidados, loopback/privado
-  bloqueado — inclusive IPv4 mapeado em IPv6 e multicast). `net:*` é o **único**
-  wildcard aceito.
+- `net:<host>` (HTTPS, host **exato** — subdomínios exigem `net:*.dominio.com`;
+  allowlist, redirects revalidados por origem, loopback/privado bloqueado —
+  inclusive IPv4 mapeado em IPv6 e multicast). `net:*` é o **único** wildcard
+  aceito sem escopo de família.
 - `fs.read:<glob>`, `fs.write:<glob>` (caminho absoluto, sem `..`, glob só no
   último segmento; `fs.read:*` não é grant)
 

@@ -91,6 +91,44 @@ fn params_size(params: &Value) -> Option<usize> {
     serde_json::to_vec(params).ok().map(|bytes| bytes.len())
 }
 
+/// `(scheme, host, port)` of a URL. Credentials may only be forwarded by a
+/// redirect that keeps the full origin, not just the host.
+fn origin_of(url: &url::Url) -> (String, String, u16) {
+    (
+        url.scheme().to_string(),
+        url.host_str().unwrap_or_default().to_ascii_lowercase(),
+        url.port_or_known_default().unwrap_or(0),
+    )
+}
+
+/// Every method [`PluginManager::rpc`] dispatches. The parity test asserts this
+/// list matches `data/plugin-contract.json` (`contract::RPC_METHODS`), so a new
+/// contract method cannot be added without a handler (and vice versa).
+pub(crate) const HANDLED_METHODS: &[&str] = &[
+    "ping",
+    "storage.get",
+    "storage.set",
+    "storage.remove",
+    "storage.list",
+    "settings.get",
+    "settings.set",
+    "settings.all",
+    "secrets.has",
+    "secrets.names",
+    "secrets.read",
+    "net.request",
+    "chat.read",
+    "chat.draft",
+    "chat.list",
+    "log",
+    "notify",
+    "opener.open",
+    "clipboard.read",
+    "fs.read",
+    "fs.write",
+    "fs.list",
+];
+
 impl PluginManager {
     pub async fn rpc(&self, plugin_id: &str, method: &str, params: Value) -> Result<Value> {
         let Some(record) = self.record(plugin_id) else {
@@ -101,6 +139,16 @@ impl PluginManager {
         }
         if params_size(&params).unwrap_or(0) > contract::limits().rpc_bytes as usize {
             bail!("PLUGIN_RPC_TOO_LARGE: params exceed the RPC limit");
+        }
+        if !HANDLED_METHODS.contains(&method) {
+            bail!("PLUGIN_RPC_UNKNOWN: unknown method `{method}`");
+        }
+        if !self.rpc_budget_available(plugin_id) {
+            let _ = self.db().plugin_audit(plugin_id, method, None, "rate_limited");
+            bail!(
+                "PLUGIN_RATE_LIMITED: more than {} RPC calls in a minute",
+                contract::limits().rpc_calls_per_minute
+            );
         }
         let grants = self
             .db()
@@ -131,7 +179,11 @@ impl PluginManager {
             "fs.list" => self.fs_list(plugin_id, &grants, &params),
             other => bail!("PLUGIN_RPC_UNKNOWN: unknown method `{other}`"),
         };
-        let decision = if result.is_ok() { "allowed" } else { "error" };
+        let decision = match &result {
+            Ok(_) => "allowed",
+            Err(error) if error.to_string().contains("PLUGIN_PERMISSION_DENIED") => "denied",
+            Err(_) => "error",
+        };
         let _ = self.db().plugin_audit(
             plugin_id,
             method,
@@ -139,6 +191,23 @@ impl PluginManager {
             decision,
         );
         result
+    }
+
+    /// Sliding one-minute budget for `plugin_rpc`. A sandboxed frame can call the
+    /// broker in a loop, so the backend (not the renderer) must bound it.
+    fn rpc_budget_available(&self, plugin_id: &str) -> bool {
+        let limit = contract::limits().rpc_calls_per_minute as u32;
+        let now = crate::domain::now_ms();
+        let mut windows = self.rpc_window.lock();
+        let entry = windows.entry(plugin_id.to_string()).or_insert((now, 0));
+        if now.saturating_sub(entry.0) >= 60_000 {
+            *entry = (now, 0);
+        }
+        if entry.1 >= limit {
+            return false;
+        }
+        entry.1 += 1;
+        true
     }
 
     fn storage_key(params: &Value) -> Result<String> {
@@ -168,6 +237,9 @@ impl PluginManager {
         let key = Self::storage_key(params)?;
         let value = params.get("value").cloned().unwrap_or(Value::Null);
         let raw = serde_json::to_string(&value)?;
+        // The whole quota check plus write happens under one lock: otherwise two
+        // concurrent `storage.set` calls both pass the check and exceed `kvBytes`.
+        let _guard = self.kv_lock.lock();
         let current = self.db().plugin_state_bytes(plugin_id).unwrap_or(0);
         let previous = self
             .db()
@@ -218,7 +290,7 @@ impl PluginManager {
     }
 
     fn settings_get(&self, plugin_id: &str, grants: &[String], params: &Value) -> Result<Value> {
-        permissions::require_any(grants, &["settings", "storage"])?;
+        permissions::require(grants, "settings")?;
         let key = Self::settings_key(params)?;
         let value = self
             .db()
@@ -241,7 +313,7 @@ impl PluginManager {
     }
 
     fn settings_all(&self, plugin_id: &str, grants: &[String]) -> Result<Value> {
-        permissions::require_any(grants, &["settings", "storage"])?;
+        permissions::require(grants, "settings")?;
         let mut values = serde_json::Map::new();
         for (key, raw) in self.db().plugin_settings_all(plugin_id)? {
             values.insert(
@@ -616,7 +688,7 @@ impl PluginManager {
                 let carries_credentials = params.get("secret").is_some()
                     || headers.contains_key(reqwest::header::AUTHORIZATION)
                     || headers.contains_key(reqwest::header::PROXY_AUTHORIZATION);
-                if carries_credentials && next.host_str() != current.host_str() {
+                if carries_credentials && origin_of(&next) != origin_of(&current) {
                     bail!("PLUGIN_NET_BLOCKED: redirect would forward credentials to another host");
                 }
                 current = next;
@@ -917,6 +989,24 @@ mod tests {
     #[test]
     fn params_size_counts_serialized_bytes() {
         assert!(params_size(&json!({"a": "b"})).unwrap() > 0);
+    }
+
+    #[test]
+    fn handled_methods_match_the_contract() {
+        let mut handled = HANDLED_METHODS.to_vec();
+        handled.sort_unstable();
+        let mut declared = crate::plugins::contract_generated::RPC_METHODS.to_vec();
+        declared.sort_unstable();
+        assert_eq!(handled, declared, "plugin_rpc dispatch and contract diverge");
+    }
+
+    #[test]
+    fn redirect_origin_keeps_scheme_host_and_port() {
+        let base = url::Url::parse("https://api.example.com/v1").unwrap();
+        let same = url::Url::parse("https://api.example.com/v2").unwrap();
+        let other_port = url::Url::parse("https://api.example.com:8443/v2").unwrap();
+        assert_eq!(origin_of(&base), origin_of(&same));
+        assert_ne!(origin_of(&base), origin_of(&other_port));
     }
 
     #[cfg(unix)]

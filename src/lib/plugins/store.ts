@@ -123,7 +123,14 @@ function clearLegacyTheme(): void {
 }
 
 function syncPluginThemes(snapshot: PluginSnapshot): void {
-  useThemeStore.getState().setPluginThemes(pluginThemeInfos(snapshot.plugins));
+  useThemeStore
+    .getState()
+    .setPluginThemes(
+      pluginThemeInfos(snapshot.plugins, {
+        safeMode: snapshot.safeMode,
+        pluginsEnabled: snapshot.pluginsEnabled,
+      }),
+    );
 }
 
 /** Drops center pages and dock tabs whose contribution no longer exists. */

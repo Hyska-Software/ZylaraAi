@@ -1690,6 +1690,19 @@ pub fn validate_plugin_id(id: &str) -> Result<()> {
     {
         bail!("plugin id `{id}` uses a reserved namespace");
     }
+    // The id names the install directory (`<app-data>/plugins/<id>/<version>`),
+    // so a segment Windows refuses as a device name would install on Linux and
+    // fail on Windows later with an opaque IO error.
+    const WINDOWS_DEVICE_NAMES: [&str; 22] = [
+        "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7",
+        "com8", "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+    ];
+    if id
+        .split(['.', '-', '_'])
+        .any(|segment| WINDOWS_DEVICE_NAMES.contains(&segment))
+    {
+        bail!("plugin id `{id}` uses a segment reserved by Windows");
+    }
     Ok(())
 }
 
@@ -2179,10 +2192,12 @@ mod tests {
 
     #[test]
     fn rejects_reserved_ids_and_invalid_semver() {
-        for id in ["zylara.github", "com.zylara.foo", "github", "Com.Acme", "a..b"] {
+        for id in ["zylara.github", "com.zylara.foo", "github", "Com.Acme", "a..b", "com.con"] {
             assert!(validate_plugin_id(id).is_err(), "{id}");
         }
         assert!(validate_plugin_id("com.acme.github").is_ok());
+        assert!(validate_plugin_id("com.acme.com1").is_err());
+        assert!(validate_plugin_id("com.acme.com10").is_ok());
         assert!(parse_semver("1.4.0").is_ok());
         assert!(parse_semver("1.4").is_err());
         assert!(parse_semver("1.4.0-beta.1").is_ok());

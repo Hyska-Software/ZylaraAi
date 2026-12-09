@@ -120,8 +120,8 @@ Reserved slots are not mounted by this host version; a manifest that targets one
 | `agent.header.actions` | list | layout | agent | declarative, sandbox, trusted | — | Actions in the agent thread header. |
 | `agent.panel.tabs` | list | layout | agent | declarative, sandbox, trusted | — | Extra tabs in the agent right panel. |
 | `agent.panel.header` | list | layout | agent | declarative, sandbox, trusted | — | Header of the agent right panel. |
-| `right.panel.header` | list | layout | chat, code, agent | declarative, sandbox, trusted | — | Header of the right dock. |
-| `right.panel.body.frame` | hoc | layout | chat, code, agent | trusted | — | Wraps the active right dock panel. |
+| `right.panel.header` | list | layout | chat, agent | declarative, sandbox, trusted | — | Header of the right dock (the Code layout uses code.panel.header). |
+| `right.panel.body.frame` | hoc | layout | chat, agent | trusted | — | Wraps the active right dock panel (the Code layout uses code.panel.body.frame). |
 | `settings.plugins.header` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Header of the plugins settings tab. |
 | `settings.rail.before` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Content before the settings rail items. |
 | `settings.rail.after` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Content after the settings rail items. |
@@ -290,6 +290,8 @@ Components marked `reserved` still support variants/presets but cannot be replac
 | `agentTemplatesPerPlugin` | 8 |
 | `templateInstructionsChars` | 8000 |
 | `customProviders` | 64 |
+| `rpcCallsPerMinute` | 600 |
+| `auditRetentionDays` | 30 |
 
 ### UI limits
 

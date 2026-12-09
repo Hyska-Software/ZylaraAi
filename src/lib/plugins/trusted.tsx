@@ -92,14 +92,16 @@ function createHost(plugin: PluginRecord, registration: TrustedRegistration) {
     jsxs: jsxRuntime.jsxs,
     Fragment: jsxRuntime.Fragment,
     ui: (() => {
-      let seq = 0;
       const allLayouts: LayoutId[] = ['chat', 'code', 'agent'];
       const ensure = (permission: string) => {
         if (pluginHasPermission(plugin, permission)) return;
         log('warn', `PLUGIN_PERMISSION_DENIED: ${permission}`);
         throw new Error(`PLUGIN_PERMISSION_DENIED: ${permission}`);
       };
-      const keyFor = (kind: string, id: string) => `${plugin.id}:ui:${kind}:${id}:${++seq}`;
+      // Deterministic key: user preferences (`disabled`, `winners`), the open
+      // dock tab and the sidebar tab persist this string, so it must survive a
+      // trusted reload. The previous per-registration counter broke that.
+      const keyFor = (kind: string, id: string) => `${plugin.id}:ui:${kind}:${id}`;
       const base = (
         kind: string,
         id: string,
@@ -120,9 +122,22 @@ function createHost(plugin: PluginRecord, registration: TrustedRegistration) {
         if (index >= 0) list.splice(index, 1);
         refreshTrustedPlugin(plugin.id);
       };
-      const changed = () => refreshTrustedPlugin(plugin.id);
+      // Registrations happen inside `activate()`; publishing the whole UI
+      // projection once per registration made a plugin with 20 surfaces rebuild
+      // and republish every list 20 times. One microtask coalesces them.
+      let flushScheduled = false;
+      const changed = () => {
+        if (flushScheduled) return;
+        flushScheduled = true;
+        queueMicrotask(() => {
+          flushScheduled = false;
+          refreshTrustedPlugin(plugin.id);
+        });
+      };
       const push = <T extends { key: string }>(list: T[], entry: T) => {
-        list.push(entry);
+        const existing = list.findIndex((item) => item.key === entry.key);
+        if (existing >= 0) list.splice(existing, 1, entry);
+        else list.push(entry);
         changed();
         return dispose(list, entry.key);
       };
@@ -397,7 +412,9 @@ function createHost(plugin: PluginRecord, registration: TrustedRegistration) {
         },
         addCss(css: string, opts?: { layouts?: LayoutId[]; id?: string }) {
           ensure('ui.css.global');
-          const id = opts?.id ?? `css-${++seq}`;
+          // Deterministic fallback id: CSS entries are keyed by it, so a reload
+          // must map to the same key (`--id` still lets a plugin override it).
+          const id = opts?.id ?? 'global';
           const entry: CssEntry = {
             key: keyFor('css', id),
             pluginId: plugin.id,

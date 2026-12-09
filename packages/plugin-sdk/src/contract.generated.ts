@@ -396,6 +396,25 @@ export const RPC_METHODS = [
 ] as const;
 export type PluginRpcMethod = (typeof RPC_METHODS)[number];
 
+export const UI_ICON_IDS = [
+  "Plug",
+  "Puzzle",
+  "Sparkles",
+  "GitBranch",
+  "Globe",
+  "Database",
+  "Terminal",
+  "PanelRight",
+  "LayoutGrid",
+  "Wand2",
+  "Bot",
+  "Zap",
+  "ListChecks",
+  "Library",
+  "Activity",
+] as const;
+export type PluginUiIconId = (typeof UI_ICON_IDS)[number];
+
 export const PLUGIN_LIMITS = {
   "packageBytes": 52428800,
   "trustedPackageBytes": 209715200,
@@ -416,7 +435,9 @@ export const PLUGIN_LIMITS = {
   "modePromptChars": 8000,
   "agentTemplatesPerPlugin": 8,
   "templateInstructionsChars": 8000,
-  "customProviders": 64
+  "customProviders": 64,
+  "rpcCallsPerMinute": 600,
+  "auditRetentionDays": 30
 } as const;
 
 export const PLUGIN_UI_LIMITS = {

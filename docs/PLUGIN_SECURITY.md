@@ -38,7 +38,8 @@ verifica grants persistidos no Rust e audita cada capacidade.
 
 ## Rede
 
-`net.request` exige grant `net:<host>`, HTTPS (HTTP só em developer mode),
+`net.request` exige grant `net:<host>` (host exato; `net:*.dominio.com` libera a
+família de subdomínios declarada), HTTPS (HTTP só em developer mode),
 bloqueia localhost/loopback/privado/link-local/metadata, resolve DNS e revalida
 cada redirect (máx. 3), aplica timeout, limita corpo e remove `set-cookie`,
 `authorization` e `www-authenticate` da resposta. Credenciais só entram via

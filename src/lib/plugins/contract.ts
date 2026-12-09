@@ -73,6 +73,8 @@ export interface PluginLimits {
   agentTemplatesPerPlugin: number;
   templateInstructionsChars: number;
   customProviders: number;
+  rpcCallsPerMinute: number;
+  auditRetentionDays: number;
 }
 
 export interface PluginUiLimits {
@@ -98,6 +100,7 @@ export interface PluginContract {
   toolNameMaxChars: number;
   layouts: PluginLayoutId[];
   hostPages: string[];
+  uiIcons: string[];
   limits: PluginLimits;
   uiLimits: PluginUiLimits;
   styleRecipes: Record<string, string[]>;

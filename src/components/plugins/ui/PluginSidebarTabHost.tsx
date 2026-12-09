@@ -32,6 +32,7 @@ export interface PluginSidebarTabHostProps {
 
 /** Body of the active plugin sidebar tab (nothing when none is open). */
 export function PluginSidebarTabHost({ layout, className }: PluginSidebarTabHostProps) {
+  const { t } = useTranslation('plugins');
   const ui = usePluginUi();
   const prefs = usePluginUiPrefs();
   const conversationId = useChatStore((state) => state.activeId);
@@ -42,8 +43,12 @@ export function PluginSidebarTabHost({ layout, className }: PluginSidebarTabHost
   const unavailable = !prefs.enabled || (activeKey ? prefs.disabled.includes(activeKey) : false);
 
   useEffect(() => {
-    if (!activeKey || (!tab && !prefs.enabled) || unavailable) {
-      if (activeKey) useUiStore.getState().setPluginSidebarTab(layout, null);
+    if (!activeKey) return;
+    // The selected tab can disappear (plugin disabled/uninstalled, permission
+    // revoked). Clearing the key keeps the strip and the body in sync; the body
+    // renders an unavailable state instead of an empty region.
+    if (unavailable || !tab) {
+      useUiStore.getState().setPluginSidebarTab(layout, null);
     }
   }, [activeKey, layout, tab, unavailable, prefs.enabled]);
 
@@ -62,7 +67,8 @@ export function PluginSidebarTabHost({ layout, className }: PluginSidebarTabHost
         <p className="truncate text-[12px] font-medium text-foreground">{title}</p>
         <button
           type="button"
-          aria-label={title}
+          aria-label={t('host.close')}
+          title={t('host.close')}
           className="rounded-md p-1 text-foreground-subtle transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           onClick={() => useUiStore.getState().setPluginSidebarTab(layout, null)}
         >
@@ -140,8 +146,9 @@ export function PluginSidebarTabStrip({ layout }: { layout: LayoutMode }) {
       {(sortable: SortableListApi) => (
         <div
           ref={sortable.containerRef}
-          className="scrollbar-none flex items-center gap-1 overflow-x-auto px-2 pb-1"
           role="tablist"
+          aria-label={t('host.sidebarTabs')}
+          className="scrollbar-none flex items-center gap-1 overflow-x-auto px-2 pb-1"
         >
           {orderedTabs.map((tab) => {
             const active = tab.key === activeKey;

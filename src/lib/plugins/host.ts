@@ -235,7 +235,13 @@ export interface SlotActionSource {
 
 export function runSlotAction(entry: SlotActionSource): void {
   if (!entry.action) return;
-  void runPluginAction(entry.plugin, entry.action);
+  // A declarative action can fail (missing page/panel, revoked permission).
+  // Swallowing it into an unhandled rejection made the button look dead.
+  void runPluginAction(entry.plugin, entry.action).catch((error) => {
+    toast.error(t('plugins:errors.actionFailed'), {
+      description: error instanceof Error ? error.message : String(error),
+    });
+  });
 }
 
 export function slotLabel(entry: SlotActionSource): string {

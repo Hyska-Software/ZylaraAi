@@ -212,7 +212,7 @@ function PanelLauncher({ onOpenTab }: PanelLauncherProps) {
  * windows wide enough for the docked layout, so the conversation always keeps
  * at least 480px.
  */
-export function CodePanel() {
+export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | 'code' | 'agent' } = {}) {
   const { t } = useTranslation('code');
   const open = useUiStore((state) => state.codePanelOpen);
   const tab = useUiStore((state) => state.codePanelTab);
@@ -221,12 +221,12 @@ export function CodePanel() {
   const setTabOrder = useUiStore((state) => state.setCodePanelTabOrder);
   const openTabs = useUiStore((state) => state.codePanelOpenTabs);
   const closeTab = useUiStore((state) => state.closeCodePanelTab);
-  const pluginDock = useUiStore((state) => state.pluginDockTab.code);
+  const pluginDock = useUiStore((state) => state.pluginDockTab[hostLayout]);
   const ui = usePluginUi();
   const disabledPluginUi = usePluginUiPrefs((state) => state.disabled);
   const pluginTabs = useMemo(
-    () => dockTabsForLayout(ui.panelTabs, 'code', disabledPluginUi),
-    [disabledPluginUi, ui.panelTabs],
+    () => dockTabsForLayout(ui.panelTabs, hostLayout, disabledPluginUi),
+    [disabledPluginUi, ui.panelTabs, hostLayout],
   );
   /* A docked key can outlive its plugin (disable/uninstall). Falling back to the
      host tab keeps the Changes/Files/Terminal content visible instead of a
@@ -842,7 +842,7 @@ export function CodePanel() {
                   </div>
                 );
               })}
-              <PluginDockTabStrip layout="code" compact={compactTabs} />
+              <PluginDockTabStrip layout={hostLayout} compact={compactTabs} />
             </RecipeDiv>
           )}
         </SortableList>
@@ -878,7 +878,7 @@ export function CodePanel() {
 
         <Slot
           name="code.panel.tabs"
-          owner={{ layout: 'code' }}
+          owner={{ layout: hostLayout }}
           filter={(entry) => !isRedundantDockTabAction(entry, pluginTabs)}
         />
 
@@ -902,11 +902,11 @@ export function CodePanel() {
         aria-label={showLauncher ? t('code:panel.launcher.aria') : undefined}
         className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
-        <Slot name="code.panel.body.frame" owner={{ layout: 'code' }}>
+        <Slot name="code.panel.body.frame" owner={{ layout: hostLayout }}>
         {showLauncher ? (
           <PanelLauncher onOpenTab={setTab} />
         ) : activePluginDock ? (
-          <PluginDockTabHost layout="code" tabKey={activePluginDock} />
+          <PluginDockTabHost layout={hostLayout} tabKey={activePluginDock} />
         ) : tab === 'changes' ? (
           <div className="flex min-h-0 flex-1 flex-col">
             {/* Workspace + branch só na aba Alterações (as abas Arquivos/Terminal

@@ -82,7 +82,11 @@ pub async fn inspect_plugin_url(
     )
     .await
     .map_err(to_error)?;
-    manager(&state).inspect_bytes(&bytes).map_err(to_error)
+    // ZIP parsing and hashing are blocking; keep them off the async runtime.
+    let manager = state.plugins.clone();
+    tauri::async_runtime::spawn_blocking(move || manager.inspect_bytes(&bytes).map_err(to_error))
+        .await
+        .map_err(to_error)?
 }
 
 #[tauri::command]
@@ -177,17 +181,24 @@ pub async fn install_plugin_url(
             return Err(active_turn_error("updating a plugin"));
         }
     }
-    manager(&state)
-        .install_bytes_with_rotation(
-            &bytes,
-            InstallOptions {
-                source: "url".to_string(),
-                allow_unsigned: allow_unsigned.unwrap_or(false),
-                granted_permissions: Some(granted_permissions),
-            },
-            allow_key_rotation.unwrap_or(false),
-        )
-        .map_err(to_error)
+    // Extraction, signature verification and the atomic swap are blocking: run
+    // them off the Tokio worker like the file/folder install paths do.
+    let manager = state.plugins.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        manager
+            .install_bytes_with_rotation(
+                &bytes,
+                InstallOptions {
+                    source: "url".to_string(),
+                    allow_unsigned: allow_unsigned.unwrap_or(false),
+                    granted_permissions: Some(granted_permissions),
+                },
+                allow_key_rotation.unwrap_or(false),
+            )
+            .map_err(to_error)
+    })
+    .await
+    .map_err(to_error)?
 }
 
 #[tauri::command]
@@ -403,6 +414,7 @@ pub async fn update_plugin(
     if !state.active_turns().is_empty() {
         return Err(active_turn_error("updating a plugin"));
     }
+    let granted_permissions = require_consent(granted_permissions)?;
     let settings = crate::config::load_settings(&app);
     let url = url
         .filter(|url| !url.trim().is_empty())
@@ -411,7 +423,7 @@ pub async fn update_plugin(
         .update_from_registry_with_rotation(
             &url,
             &plugin_id,
-            granted_permissions,
+            Some(granted_permissions),
             allow_key_rotation.unwrap_or(false),
         )
         .await
@@ -427,6 +439,7 @@ pub async fn install_plugin_store(
     granted_permissions: Option<Vec<String>>,
     allow_key_rotation: Option<bool>,
 ) -> Result<PluginRecord, String> {
+    let granted_permissions = require_consent(granted_permissions)?;
     let settings = crate::config::load_settings(&app);
     let url = url
         .filter(|url| !url.trim().is_empty())
@@ -438,7 +451,7 @@ pub async fn install_plugin_store(
         .install_from_registry_with_rotation(
             &url,
             &plugin_id,
-            granted_permissions,
+            Some(granted_permissions),
             allow_key_rotation.unwrap_or(false),
         )
         .await

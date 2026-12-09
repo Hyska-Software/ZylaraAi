@@ -93,6 +93,8 @@ in Rust; unknown methods and ungranted calls fail closed.
 | `agentTemplatesPerPlugin` | 8 |
 | `templateInstructionsChars` | 8000 |
 | `customProviders` | 64 |
+| `rpcCallsPerMinute` | 600 |
+| `auditRetentionDays` | 30 |
 
 ### UI limits
 

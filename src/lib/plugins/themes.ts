@@ -31,7 +31,11 @@ export function pluginThemeId(pluginId: string, themeId: string): string {
 /** Host-compatible themes for every enabled plugin that may contribute themes. */
 export function pluginThemeInfos(
   plugins: readonly PluginRecord[],
+  options: { safeMode?: boolean; pluginsEnabled?: boolean } = {},
 ): ThemeInfo[] {
+  // Safe mode and the global "disable plugins" switch must hide contributed
+  // themes too: the registry gate (`activePlugins`) already hides their UI.
+  if (options.safeMode || options.pluginsEnabled === false) return [];
   const themes: ThemeInfo[] = [];
   const seen = new Set<string>();
   for (const plugin of plugins) {

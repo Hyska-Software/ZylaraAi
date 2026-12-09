@@ -7,6 +7,23 @@
   "toolNameMaxChars": 64,
   "layouts": ["chat", "code", "agent"],
   "hostPages": ["chat", "skills", "library", "plugins", "team", "stats", "routines", "apps", "overview", "work", "session"],
+  "uiIcons": [
+    "Plug",
+    "Puzzle",
+    "Sparkles",
+    "GitBranch",
+    "Globe",
+    "Database",
+    "Terminal",
+    "PanelRight",
+    "LayoutGrid",
+    "Wand2",
+    "Bot",
+    "Zap",
+    "ListChecks",
+    "Library",
+    "Activity"
+  ],
   "limits": {
     "packageBytes": 52428800,
     "trustedPackageBytes": 209715200,
@@ -27,7 +44,9 @@
     "modePromptChars": 8000,
     "agentTemplatesPerPlugin": 8,
     "templateInstructionsChars": 8000,
-    "customProviders": 64
+    "customProviders": 64,
+    "rpcCallsPerMinute": 600,
+    "auditRetentionDays": 30
   },
   "uiLimits": {
     "slotEntriesPerPlugin": 64,
@@ -119,9 +138,9 @@
     { "id": "agent.tabs", "title": "Agent center tabs", "kind": "list", "scope": "layout", "props": [], "layouts": ["agent"], "modes": ["declarative", "sandbox", "trusted"], "replacement": false, "description": "Extra tabs in the agents center." },
     { "id": "agent.panel.tabs", "title": "Agent panel tabs", "kind": "list", "scope": "layout", "props": [], "layouts": ["agent"], "modes": ["declarative", "sandbox", "trusted"], "replacement": false, "description": "Extra tabs in the agent right panel." },
     { "id": "agent.panel.header", "title": "Agent panel header", "kind": "list", "scope": "layout", "props": [], "layouts": ["agent"], "modes": ["declarative", "sandbox", "trusted"], "replacement": false, "description": "Header of the agent right panel." },
-    { "id": "right.panel.header", "title": "Right panel header", "kind": "list", "scope": "layout", "props": [], "layouts": ["chat", "code", "agent"], "modes": ["declarative", "sandbox", "trusted"], "replacement": false, "description": "Header of the right dock." },
-    { "id": "right.panel.tabs", "title": "Right panel tabs", "kind": "list", "scope": "layout", "props": [], "layouts": ["chat", "code", "agent"], "modes": ["declarative", "sandbox", "trusted"], "replacement": false, "description": "Extra tabs in the right dock." },
-    { "id": "right.panel.body.frame", "title": "Right panel body frame", "kind": "hoc", "scope": "layout", "props": [], "layouts": ["chat", "code", "agent"], "modes": ["trusted"], "replacement": false, "description": "Wraps the active right dock panel." },
+    { "id": "right.panel.header", "title": "Right panel header", "kind": "list", "scope": "layout", "props": [], "layouts": ["chat", "agent"], "modes": ["declarative", "sandbox", "trusted"], "replacement": false, "description": "Header of the right dock (the Code layout uses code.panel.header)." },
+    { "id": "right.panel.tabs", "title": "Right panel tabs", "kind": "list", "scope": "layout", "props": [], "layouts": ["chat", "agent"], "modes": ["declarative", "sandbox", "trusted"], "replacement": false, "description": "Extra tabs in the right dock." },
+    { "id": "right.panel.body.frame", "title": "Right panel body frame", "kind": "hoc", "scope": "layout", "props": [], "layouts": ["chat", "agent"], "modes": ["trusted"], "replacement": false, "description": "Wraps the active right dock panel (the Code layout uses code.panel.body.frame)." },
     { "id": "settings.plugins.header", "title": "Plugins settings header", "kind": "list", "scope": "root", "props": [], "layouts": ["chat", "code", "agent"], "modes": ["declarative", "sandbox", "trusted"], "replacement": false, "description": "Header of the plugins settings tab." },
     { "id": "settings.rail.before", "title": "Settings rail before", "kind": "list", "scope": "root", "props": [], "layouts": ["chat", "code", "agent"], "modes": ["declarative", "sandbox", "trusted"], "replacement": false, "description": "Content before the settings rail items." },
     { "id": "settings.rail.after", "title": "Settings rail after", "kind": "list", "scope": "root", "props": [], "layouts": ["chat", "code", "agent"], "modes": ["declarative", "sandbox", "trusted"], "replacement": false, "description": "Content after the settings rail items." },
