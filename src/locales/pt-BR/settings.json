@@ -1383,7 +1383,14 @@
       "actionsAria": "Ações de {{name}}",
       "connectAria": "Conectar {{name}}",
       "connect": "Conectar",
-      "showLess": "Mostrar menos"
+      "showLess": "Mostrar menos",
+      "featured": "Destaques",
+      "categories": "Categorias",
+      "otherCategory": "Outros",
+      "searchPlaceholder": "Buscar por nome ou o que faz",
+      "searchResults": "Resultados da busca",
+      "toolCount": "Ferramentas: {{count}}",
+      "viewAll": "Ver todos"
     },
     "guide": {
       "button": "Abrir guia de configuração",

@@ -66,7 +66,14 @@ const available: ComposioToolkitSummary[] = Array.from({ length: 52 }, (_, index
   description: `Descrição do app ${index}`,
   app: `App ${index}`,
   logoUrl: index === 0 ? 'http://insecure.test/logo.svg' : null,
-  categories: [],
+  categories:
+    index === 0
+      ? ['Automation', 'Development']
+      : index === 2
+        ? []
+        : index < 25
+          ? ['Automation']
+          : ['Productivity'],
   toolsCount: 10,
 }));
 const allToolkits: ComposioToolkitSummary[] = [
@@ -137,19 +144,52 @@ describe('AppsView', () => {
   it('shows connected apps and the dynamic available count', () => {
     render(<AppsView />);
     expect(screen.getAllByText('Conectado').length).toBeGreaterThan(0);
-    expect(screen.getByText('Mais apps')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Destaques' })).toBeTruthy();
+    expect(screen.getByText('App 51')).toBeTruthy();
     expect(screen.getAllByText('52 apps').length).toBeGreaterThan(0);
     expect(screen.getByText('GitHub')).toBeTruthy();
     expect(screen.getByText('Gmail')).toBeTruthy();
   });
 
-  it('filters the catalog by name and description', () => {
+  it('filters the catalog by name, description, and category', () => {
     render(<AppsView />);
     fireEvent.change(screen.getByLabelText('Buscar apps'), {
       target: { value: 'app 7' },
     });
     expect(screen.getByText('App 7')).toBeTruthy();
     expect(screen.queryByText('App 1')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Buscar apps'), {
+      target: { value: 'Productivity' },
+    });
+    expect(screen.getByText('App 25')).toBeTruthy();
+    expect(screen.queryByText('App 7')).toBeNull();
+  });
+
+  it('groups apps by source categories and provides an uncategorized fallback', () => {
+    render(<AppsView />);
+    expect(screen.getByRole('button', { name: 'Automation' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Development' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Outros' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Automation' }));
+    expect(screen.getByRole('heading', { name: 'Automation' })).toBeTruthy();
+    expect(screen.getByText('App 0')).toBeTruthy();
+    expect(screen.queryByText('App 26')).toBeNull();
+  });
+
+  it('shows every available app instead of stopping at an initial page limit', () => {
+    render(<AppsView />);
+    expect(screen.getByText('App 51')).toBeTruthy();
+  });
+
+  it('opens a complete category from its storefront section', () => {
+    render(<AppsView />);
+    const automationSection = screen.getByRole('region', { name: 'Automation' });
+    fireEvent.click(within(automationSection).getByRole('button', { name: 'Ver todos' }));
+    expect(screen.getByText('App 0')).toBeTruthy();
+    expect(screen.getByText('App 24')).toBeTruthy();
+    expect(screen.queryByText('App 25')).toBeNull();
   });
 
   it('opens a connect link for an available app', async () => {
@@ -221,8 +261,8 @@ describe('AppsView', () => {
     expect(container.querySelectorAll('[data-tauri-drag-region].h-10')).toHaveLength(1);
     const region = screen.getByRole('region', { name: 'Apps' });
     expect(document.activeElement).toBe(region);
-    expect(container.querySelector('.max-w-4xl')).toBeTruthy();
-    const tile = screen.getByText('App 0').closest('li');
+    expect(container.querySelector('.max-w-none')).toBeTruthy();
+    const tile = screen.getByText('App 6').closest('li');
     expect(tile?.className).toContain('bg-surface');
     expect(tile?.className).toContain('hover:bg-surface-hover/60');
   });

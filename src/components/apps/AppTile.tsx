@@ -12,12 +12,16 @@ import {
 } from '@/components/ui';
 import { CatalogTile } from '@/components/layout/CatalogPage';
 import type { ComposioConnectionSummary, ComposioToolkitSummary } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 interface AppTileProps {
   toolkit: ComposioToolkitSummary;
   connection?: ComposioConnectionSummary;
   pending: boolean;
   confirming: boolean;
+  featured?: boolean;
+  featuredCompact?: boolean;
+  className?: string;
   onConnect: (slug: string) => void;
   onReconnect: (slug: string) => void;
   onRemove: () => void;
@@ -25,7 +29,7 @@ interface AppTileProps {
   onCancelRemove: () => void;
 }
 
-function AppGlyph({ toolkit }: { toolkit: ComposioToolkitSummary }) {
+function AppGlyph({ toolkit, featured = false }: { toolkit: ComposioToolkitSummary; featured?: boolean }) {
   const [failed, setFailed] = useState(false);
   const url = toolkit.logoUrl;
   if (url && /^https:\/\//i.test(url) && !failed) {
@@ -34,7 +38,10 @@ function AppGlyph({ toolkit }: { toolkit: ComposioToolkitSummary }) {
         src={url}
         alt=""
         onError={() => setFailed(true)}
-        className="size-8 shrink-0 rounded-md bg-surface-hover object-contain p-1"
+        className={cn(
+          'shrink-0 rounded-md bg-surface-hover object-contain p-1',
+          featured ? 'size-12' : 'size-8',
+        )}
       />
     );
   }
@@ -42,7 +49,10 @@ function AppGlyph({ toolkit }: { toolkit: ComposioToolkitSummary }) {
   return (
     <span
       aria-hidden="true"
-      className="flex size-8 shrink-0 items-center justify-center rounded-md bg-surface-hover text-[11px] font-semibold text-foreground-muted"
+      className={cn(
+        'flex shrink-0 items-center justify-center rounded-md bg-surface-hover font-semibold text-foreground-muted',
+        featured ? 'size-12 text-sm' : 'size-8 text-[11px]',
+      )}
     >
       {initials}
     </span>
@@ -54,6 +64,9 @@ export function AppTile({
   connection,
   pending,
   confirming,
+  featured = false,
+  featuredCompact = false,
+  className,
   onConnect,
   onReconnect,
   onRemove,
@@ -64,6 +77,123 @@ export function AppTile({
   const name = toolkit.name || toolkit.slug;
   const description = toolkit.description || t('apps.catalogView.connectedHint');
   const active = connection?.status.toUpperCase() === 'ACTIVE';
+  const connectionActions = connection ? (
+    <>
+      <Badge tone={active ? 'success' : 'warning'}>
+        {active ? t('apps.status.active') : t('apps.status.pending')}
+      </Badge>
+      {confirming ? (
+        <>
+          <Button type="button" size="sm" variant="danger" onClick={onConfirmRemove}>
+            {t('apps.catalogView.confirmRemove')}
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={onCancelRemove}>
+            {t('apps.catalogView.cancel')}
+          </Button>
+        </>
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <IconButton
+              label={t('apps.catalogView.actionsAria', { name })}
+              size="sm"
+              variant="ghost"
+            >
+              <Ellipsis className="size-4" />
+            </IconButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-40">
+            <DropdownMenuItem
+              icon={<RotateCw className="size-3.5" />}
+              disabled={pending}
+              onSelect={() => onReconnect(toolkit.slug)}
+            >
+              {t('apps.catalogView.reconnect')}
+            </DropdownMenuItem>
+            <DropdownMenuItem icon={<Trash2 className="size-3.5" />} onSelect={onRemove}>
+              {t('apps.catalogView.remove')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </>
+  ) : (
+    <Button
+      type="button"
+      size="sm"
+      variant={featured ? 'secondary' : 'ghost'}
+      aria-label={t('apps.catalogView.connectAria', { name })}
+      disabled={pending}
+      onClick={() => onConnect(toolkit.slug)}
+    >
+      <Plus className="size-4" aria-hidden="true" />
+      {t('apps.catalogView.connect')}
+    </Button>
+  );
+
+  if (featured && featuredCompact) {
+    return (
+      <li
+        aria-busy={pending || undefined}
+        className={cn(
+          'relative isolate flex min-w-0 overflow-hidden rounded-xl bg-surface-raised p-3 transition-colors',
+          'min-h-32 hover:bg-surface-hover focus-within:bg-surface-hover/80',
+          className,
+        )}
+      >
+        <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 items-start gap-3">
+            <AppGlyph toolkit={toolkit} />
+            <div className="min-w-0 flex-1">
+              <h3 className="truncate text-[13px] font-semibold text-foreground">{name}</h3>
+              <p className="mt-1 line-clamp-1 text-[11px] text-foreground-muted">{description}</p>
+            </div>
+          </div>
+          <div className="mt-auto flex justify-end pt-2">{connectionActions}</div>
+        </div>
+      </li>
+    );
+  }
+
+  if (featured) {
+    return (
+      <li
+        aria-busy={pending || undefined}
+        className={cn(
+          'relative isolate flex min-w-0 overflow-hidden rounded-xl bg-surface-raised p-4 transition-colors',
+          'hover:bg-surface-hover focus-within:bg-surface-hover/80',
+          'min-h-44',
+          className,
+        )}
+      >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-10 -top-12 size-40 rounded-full bg-accent-soft"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-2 top-10 size-20 rounded-full bg-surface-hover"
+        />
+        <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+          <div className="flex items-start justify-between gap-3">
+            <AppGlyph toolkit={toolkit} featured />
+            {toolkit.toolsCount != null ? (
+              <span className="rounded-full bg-surface px-2 py-1 text-[10px] text-foreground-muted">
+                {t('apps.catalogView.toolCount', { count: toolkit.toolsCount })}
+              </span>
+            ) : null}
+          </div>
+          <div className="mt-auto min-w-0 pt-4">
+            <h3 className="truncate text-base font-semibold tracking-tight text-foreground">{name}</h3>
+            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-foreground-muted">
+              {description}
+            </p>
+            <div className="mt-3 flex items-center justify-end gap-3">{connectionActions}</div>
+          </div>
+        </div>
+      </li>
+    );
+  }
 
   return (
     <CatalogTile
@@ -71,61 +201,8 @@ export function AppTile({
       glyph={<AppGlyph toolkit={toolkit} />}
       title={name}
       description={description}
-      trailing={
-        connection ? (
-          <>
-            <Badge tone={active ? 'success' : 'warning'}>
-              {active ? t('apps.status.active') : t('apps.status.pending')}
-            </Badge>
-            {confirming ? (
-              <>
-                <Button type="button" size="sm" variant="danger" onClick={onConfirmRemove}>
-                  {t('apps.catalogView.confirmRemove')}
-                </Button>
-                <Button type="button" size="sm" variant="ghost" onClick={onCancelRemove}>
-                  {t('apps.catalogView.cancel')}
-                </Button>
-              </>
-            ) : (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <IconButton
-                    label={t('apps.catalogView.actionsAria', { name })}
-                    size="sm"
-                    variant="ghost"
-                  >
-                    <Ellipsis className="size-4" />
-                  </IconButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-40">
-                  <DropdownMenuItem
-                    icon={<RotateCw className="size-3.5" />}
-                    disabled={pending}
-                    onSelect={() => onReconnect(toolkit.slug)}
-                  >
-                    {t('apps.catalogView.reconnect')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem icon={<Trash2 className="size-3.5" />} onSelect={onRemove}>
-                    {t('apps.catalogView.remove')}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </>
-        ) : (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            aria-label={t('apps.catalogView.connectAria', { name })}
-            disabled={pending}
-            onClick={() => onConnect(toolkit.slug)}
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            {t('apps.catalogView.connect')}
-          </Button>
-        )
-      }
+      trailing={connectionActions}
+      className={className}
     />
   );
 }

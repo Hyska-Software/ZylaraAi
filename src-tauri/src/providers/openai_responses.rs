@@ -1,12 +1,13 @@
 //! OpenAI Responses protocol adapter (SSE).
 //!
-//! Used by GPT, Grok and Muse. Text/reasoning arrive as named events
-//! (`response.output_text.delta`, `response.reasoning_summary_text.delta`), tool
-//! calls as `response.function_call_arguments.delta` items and the final
+//! Used by GPT, Grok and Muse. Text and reasoning summaries arrive as named events
+//! (`response.output_text.delta`, `response.reasoning_summary_text.delta`); raw
+//! reasoning text is buffered as a per-item fallback. Tool calls arrive as
+//! `response.function_call_arguments.delta` items and the final
 //! `response.completed` event carries the full output (used as `provider_state`)
 //! plus the usage block.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde_json::{json, Value};
 
@@ -349,6 +350,13 @@ struct ResponsesTool {
     done: bool,
 }
 
+#[derive(Default)]
+struct ReasoningItem {
+    summary_parts: BTreeMap<u32, String>,
+    raw_parts: BTreeMap<u32, String>,
+    finalized: bool,
+}
+
 struct Handler<'a> {
     sink: &'a EventSink,
     /// Route that produced the request (used to gate the OpenCode gateway
@@ -360,6 +368,11 @@ struct Handler<'a> {
     text_items: HashMap<String, String>,
     /// Item de mensagem atual; uma troca de item vira um parágrafo novo.
     current_text_item: Option<String>,
+    /// Reasoning candidates keyed by Responses item id.
+    reasoning_items: HashMap<String, ReasoningItem>,
+    reasoning_item_order: Vec<String>,
+    current_reasoning_block: Option<String>,
+    has_reasoning_output: bool,
     usage: Option<UsageInfo>,
     /// Verbatim `response.usage` block (safe excerpt is emitted as `UsageRaw`).
     raw_usage: Option<Value>,
@@ -378,6 +391,10 @@ impl<'a> Handler<'a> {
             text: String::new(),
             text_items: HashMap::new(),
             current_text_item: None,
+            reasoning_items: HashMap::new(),
+            reasoning_item_order: Vec::new(),
+            current_reasoning_block: None,
+            has_reasoning_output: false,
             usage: None,
             raw_usage: None,
             output: None,
@@ -405,10 +422,27 @@ impl<'a> Handler<'a> {
                     }
                 }
             }
-            "response.reasoning_summary_text.delta" | "response.reasoning_text.delta" => {
+            "response.reasoning_summary_text.delta" => {
                 if let Some(delta) = value.get("delta").and_then(Value::as_str) {
                     if !delta.is_empty() {
-                        emit(self.sink, ProviderEvent::ReasoningDelta(delta.to_string()))?;
+                        let key = text_item_key(&value);
+                        let index = value
+                            .get("summary_index")
+                            .and_then(as_u32)
+                            .unwrap_or_default();
+                        self.append_reasoning_summary(&key, index, delta)?;
+                    }
+                }
+            }
+            "response.reasoning_text.delta" => {
+                if let Some(delta) = value.get("delta").and_then(Value::as_str) {
+                    if !delta.is_empty() {
+                        let key = text_item_key(&value);
+                        let index = value
+                            .get("content_index")
+                            .and_then(as_u32)
+                            .unwrap_or_default();
+                        self.buffer_raw_reasoning(&key, index, delta);
                     }
                 }
             }
@@ -563,6 +597,10 @@ impl<'a> Handler<'a> {
                 }
                 self.finish_tool(index)
             }
+            Some("reasoning") => {
+                let key = text_item_key(value);
+                self.finalize_reasoning_item(&key, Some(item))
+            }
             Some("message") => {
                 // Some gateways skip the incremental deltas; recover the text
                 // from the finished output item. If this item already streamed,
@@ -607,17 +645,137 @@ impl<'a> Handler<'a> {
         let Some(response) = value.get("response") else {
             return Ok(());
         };
-        if let Some(output) = response.get("output") {
-            if output.is_array() {
-                self.output = Some(output.clone());
+        if let Some(error) = response.get("error").filter(|error| !error.is_null()) {
+            return Err(anyhow::Error::new(ProviderError::from_stream_error(error)));
+        }
+        if let Some(output) = response.get("output").filter(|output| output.is_array()) {
+            self.output = Some(output.clone());
+            if let Some(items) = output.as_array() {
+                for (index, item) in items.iter().enumerate() {
+                    if item.get("type").and_then(Value::as_str) == Some("reasoning") {
+                        let key = reasoning_item_key(item, index as u32);
+                        self.finalize_reasoning_item(&key, Some(item))?;
+                    }
+                }
             }
         }
+        self.finalize_pending_reasoning()?;
         if let Some(usage) = response.get("usage").filter(|usage| !usage.is_null()) {
             self.raw_usage = Some(usage.clone());
             self.usage = Some(parse_usage(usage, &self.provider_id));
         }
-        if let Some(error) = response.get("error").filter(|error| !error.is_null()) {
-            return Err(anyhow::Error::new(ProviderError::from_stream_error(error)));
+        Ok(())
+    }
+
+    /// Emits summary text incrementally while retaining raw reasoning as fallback.
+    fn append_reasoning_summary(
+        &mut self,
+        item_key: &str,
+        index: u32,
+        delta: &str,
+    ) -> anyhow::Result<()> {
+        self.register_reasoning_item(item_key);
+        let Some(item) = self.reasoning_items.get_mut(item_key) else {
+            return Ok(());
+        };
+        if item.finalized {
+            return Ok(());
+        }
+        item.summary_parts.entry(index).or_default().push_str(delta);
+        self.emit_reasoning_piece(item_key, "summary", index, delta)
+    }
+
+    /// Buffers raw reasoning until its item closes so a later summary can win.
+    fn buffer_raw_reasoning(&mut self, item_key: &str, index: u32, delta: &str) {
+        self.register_reasoning_item(item_key);
+        if let Some(item) = self.reasoning_items.get_mut(item_key) {
+            if !item.finalized {
+                item.raw_parts.entry(index).or_default().push_str(delta);
+            }
+        }
+    }
+
+    fn register_reasoning_item(&mut self, item_key: &str) {
+        if !self.reasoning_items.contains_key(item_key) {
+            self.reasoning_item_order.push(item_key.to_string());
+            self.reasoning_items
+                .insert(item_key.to_string(), ReasoningItem::default());
+        }
+    }
+
+    fn emit_reasoning_piece(
+        &mut self,
+        item_key: &str,
+        channel: &str,
+        index: u32,
+        text: &str,
+    ) -> anyhow::Result<()> {
+        if text.is_empty() {
+            return Ok(());
+        }
+        let block_key = format!("{item_key}:{channel}:{index}");
+        if self.current_reasoning_block.as_deref() != Some(block_key.as_str()) {
+            if self.has_reasoning_output {
+                emit(self.sink, ProviderEvent::ReasoningDelta("\n\n".to_string()))?;
+            }
+            self.current_reasoning_block = Some(block_key);
+        }
+        self.has_reasoning_output = true;
+        emit(self.sink, ProviderEvent::ReasoningDelta(text.to_string()))
+    }
+
+    fn finalize_reasoning_item(
+        &mut self,
+        item_key: &str,
+        final_item: Option<&Value>,
+    ) -> anyhow::Result<()> {
+        self.register_reasoning_item(item_key);
+        let Some(current) = self.reasoning_items.get(item_key) else {
+            return Ok(());
+        };
+        if current.finalized {
+            return Ok(());
+        }
+        let streamed_summary = current.summary_parts.clone();
+        let raw_parts = current.raw_parts.clone();
+        let final_summary = final_item.map(reasoning_summary_parts).unwrap_or_default();
+        let has_summary = streamed_summary.values().any(|text| !text.is_empty())
+            || final_summary.values().any(|text| !text.is_empty());
+
+        if has_summary {
+            for (index, recovered) in final_summary {
+                let streamed = streamed_summary
+                    .get(&index)
+                    .map(String::as_str)
+                    .unwrap_or("");
+                if recovered.starts_with(streamed) {
+                    let suffix = &recovered[streamed.len()..];
+                    if !suffix.is_empty() {
+                        self.emit_reasoning_piece(item_key, "summary", index, suffix)?;
+                        if let Some(item) = self.reasoning_items.get_mut(item_key) {
+                            item.summary_parts
+                                .entry(index)
+                                .or_default()
+                                .push_str(suffix);
+                        }
+                    }
+                }
+            }
+        } else {
+            for (index, raw) in raw_parts {
+                self.emit_reasoning_piece(item_key, "raw", index, &raw)?;
+            }
+        }
+
+        if let Some(item) = self.reasoning_items.get_mut(item_key) {
+            item.finalized = true;
+        }
+        Ok(())
+    }
+
+    fn finalize_pending_reasoning(&mut self) -> anyhow::Result<()> {
+        for item_key in self.reasoning_item_order.clone() {
+            self.finalize_reasoning_item(&item_key, None)?;
         }
         Ok(())
     }
@@ -684,6 +842,8 @@ impl<'a> Handler<'a> {
     }
 
     fn finish(mut self) -> ProviderResult<()> {
+        self.finalize_pending_reasoning()
+            .map_err(to_provider_error)?;
         for index in 0..self.tools.len() {
             self.finish_tool(index).map_err(to_provider_error)?;
         }
@@ -740,6 +900,30 @@ fn text_item_key(value: &Value) -> String {
                 .map(|index| format!("output:{index}"))
         })
         .unwrap_or_else(|| "default".to_string())
+}
+
+fn reasoning_item_key(item: &Value, output_index: u32) -> String {
+    item.get("id")
+        .and_then(Value::as_str)
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("output:{output_index}"))
+}
+
+fn reasoning_summary_parts(item: &Value) -> BTreeMap<u32, String> {
+    item.get("summary")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter_map(|(index, part)| {
+            if part.get("type").and_then(Value::as_str) != Some("summary_text") {
+                return None;
+            }
+            let text = part.get("text").and_then(Value::as_str)?;
+            Some((index as u32, text.to_string()))
+        })
+        .collect()
 }
 
 fn parse_usage(usage: &Value, provider_id: &str) -> UsageInfo {
@@ -1119,6 +1303,146 @@ mod tests {
         let digest_planned = cache::digest(WireProtocol::OpenaiResponses, "openai", &planned);
         assert_eq!(digest_plain.segments, digest_planned.segments);
         assert_eq!(digest_plain.total_chars, digest_planned.total_chars);
+    }
+
+    fn drain_reasoning_deltas(
+        events: &mut tokio::sync::mpsc::UnboundedReceiver<ProviderEvent>,
+    ) -> Vec<String> {
+        let mut deltas = Vec::new();
+        while let Ok(event) = events.try_recv() {
+            if let ProviderEvent::ReasoningDelta(delta) = event {
+                deltas.push(delta);
+            }
+        }
+        deltas
+    }
+
+    #[tokio::test]
+    async fn handler_preserves_reasoning_chunks_and_separates_logical_blocks() {
+        let (sink, mut events) = tokio::sync::mpsc::unbounded_channel();
+        {
+            let mut handler = Handler::new(&sink, "openai".to_string());
+            for data in [
+                r#"{"type":"response.reasoning_summary_text.delta","item_id":"rs_1","output_index":0,"summary_index":0,"delta":"First "}"#,
+                r#"{"type":"response.reasoning_summary_text.delta","item_id":"rs_1","output_index":0,"summary_index":0,"delta":"part"}"#,
+                r#"{"type":"response.reasoning_summary_text.delta","item_id":"rs_1","output_index":0,"summary_index":1,"delta":"Second"}"#,
+                r#"{"type":"response.reasoning_summary_text.delta","output_index":1,"summary_index":0,"delta":"Third"}"#,
+            ] {
+                handler.on_event(None, data).expect("reasoning delta");
+            }
+            handler
+                .on_event(
+                    None,
+                    r#"{"type":"response.output_item.done","output_index":1,"item":{"id":"rs_2","type":"reasoning","summary":[{"type":"summary_text","text":"Third"}]}}"#,
+                )
+                .expect("item id is reconciled with its output index");
+            handler.finish().expect("finish");
+        }
+
+        assert_eq!(
+            drain_reasoning_deltas(&mut events),
+            vec!["First ", "part", "\n\n", "Second", "\n\n", "Third"]
+        );
+    }
+
+    #[tokio::test]
+    async fn handler_prefers_summary_and_uses_raw_reasoning_only_as_fallback() {
+        let (sink, mut events) = tokio::sync::mpsc::unbounded_channel();
+        {
+            let mut handler = Handler::new(&sink, "openai".to_string());
+            handler
+                .on_event(
+                    None,
+                    r#"{"type":"response.reasoning_summary_text.delta","item_id":"rs_summary","summary_index":0,"delta":"Visible summary."}"#,
+                )
+                .expect("summary delta");
+            handler
+                .on_event(
+                    None,
+                    r#"{"type":"response.reasoning_text.delta","item_id":"rs_summary","content_index":0,"delta":"Raw reasoning."}"#,
+                )
+                .expect("raw reasoning delta");
+            handler
+                .on_event(
+                    None,
+                    r#"{"type":"response.output_item.done","item":{"id":"rs_summary","type":"reasoning","summary":[{"type":"summary_text","text":"Visible summary."}]}}"#,
+                )
+                .expect("summary item done");
+
+            handler
+                .on_event(
+                    None,
+                    r#"{"type":"response.reasoning_text.delta","item_id":"rs_raw","output_index":1,"content_index":0,"delta":"Fallback reasoning."}"#,
+                )
+                .expect("raw-only delta");
+            handler
+                .on_event(
+                    None,
+                    r#"{"type":"response.completed","response":{"output":[]}}"#,
+                )
+                .expect("raw-only response completion");
+            handler.finish().expect("finish");
+        }
+
+        assert_eq!(
+            drain_reasoning_deltas(&mut events),
+            vec!["Visible summary.", "\n\n", "Fallback reasoning."]
+        );
+    }
+
+    #[tokio::test]
+    async fn handler_recovers_final_reasoning_summary_without_duplicates() {
+        let (sink, mut events) = tokio::sync::mpsc::unbounded_channel();
+        {
+            let mut handler = Handler::new(&sink, "openai".to_string());
+            handler
+                .on_event(
+                    None,
+                    r#"{"type":"response.reasoning_summary_text.delta","item_id":"rs_1","summary_index":0,"delta":"Comp"}"#,
+                )
+                .expect("partial summary");
+            handler
+                .on_event(
+                    None,
+                    r#"{"type":"response.output_item.done","item":{"id":"rs_1","type":"reasoning","summary":[{"type":"summary_text","text":"Complete"}]}}"#,
+                )
+                .expect("item completion fills suffix");
+            handler
+                .on_event(
+                    None,
+                    r#"{"type":"response.completed","response":{"output":[{"id":"rs_1","type":"reasoning","summary":[{"type":"summary_text","text":"Complete"}]}]}}"#,
+                )
+                .expect("response completion does not duplicate");
+            handler.finish().expect("finish");
+        }
+
+        assert_eq!(drain_reasoning_deltas(&mut events), vec!["Comp", "lete"]);
+    }
+
+    #[tokio::test]
+    async fn handler_recovers_reasoning_summary_when_no_delta_arrives() {
+        let (sink, mut events) = tokio::sync::mpsc::unbounded_channel();
+        {
+            let mut handler = Handler::new(&sink, "openai".to_string());
+            handler
+                .on_event(
+                    None,
+                    r#"{"type":"response.output_item.done","item":{"id":"rs_1","type":"reasoning","summary":[{"type":"summary_text","text":"Recovered summary."}]}}"#,
+                )
+                .expect("item completion recovers summary");
+            handler
+                .on_event(
+                    None,
+                    r#"{"type":"response.completed","response":{"output":[{"id":"rs_1","type":"reasoning","summary":[{"type":"summary_text","text":"Recovered summary."}]},{"id":"rs_2","type":"reasoning","summary":[{"type":"summary_text","text":"Completed summary."}]}]}}"#,
+                )
+                .expect("response output recovers missing item summary");
+            handler.finish().expect("finish");
+        }
+
+        assert_eq!(
+            drain_reasoning_deltas(&mut events),
+            vec!["Recovered summary.", "\n\n", "Completed summary."]
+        );
     }
 
     /// Itens `message` distintos na mesma resposta são parágrafos distintos.

@@ -1382,7 +1382,14 @@
       "actionsAria": "Actions for {{name}}",
       "connectAria": "Connect {{name}}",
       "connect": "Connect",
-      "showLess": "Show fewer"
+      "showLess": "Show fewer",
+      "featured": "Featured",
+      "categories": "Categories",
+      "otherCategory": "Other",
+      "searchPlaceholder": "Search by name or what it does",
+      "searchResults": "Search results",
+      "toolCount": "Tools: {{count}}",
+      "viewAll": "View all"
     },
     "guide": {
       "button": "Open setup guide",

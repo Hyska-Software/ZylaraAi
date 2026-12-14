@@ -1382,7 +1382,14 @@
       "actionsAria": "Acciones de {{name}}",
       "connectAria": "Conectar {{name}}",
       "connect": "Conectar",
-      "showLess": "Mostrar menos"
+      "showLess": "Mostrar menos",
+      "featured": "Destacados",
+      "categories": "Categorías",
+      "otherCategory": "Otros",
+      "searchPlaceholder": "Buscar por nombre o función",
+      "searchResults": "Resultados de búsqueda",
+      "toolCount": "Herramientas: {{count}}",
+      "viewAll": "Ver todos"
     },
     "guide": {
       "button": "Abrir guía de configuración",
