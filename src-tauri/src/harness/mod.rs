@@ -12,7 +12,7 @@ use serde_json::Value;
 use tauri::Manager;
 use tokio_util::sync::CancellationToken;
 
-use crate::catalog::{CatalogFile, ModelInfo, ProviderAuth, ProviderInfo};
+use crate::catalog::{CatalogFile, ModelInfo, ProviderAuth, ProviderInfo, RequestProfile};
 use crate::db::{CacheStateRecord, Db, StoredAttachment, UsageLogCache};
 use crate::domain::{
     now_ms, AttachmentInfo, CacheBreakReason, CacheSample, CacheSettings, ChatMessage, Citation,
@@ -1973,6 +1973,87 @@ fn agent_turn_profile(is_agent: bool, requested: TurnProfile) -> TurnProfile {
     if is_agent { TurnProfile::Code } else { requested }
 }
 
+fn effective_context_window(
+    provider_id: &str,
+    request_profile: RequestProfile,
+    configured_window: Option<u32>,
+    catalog_window: u32,
+) -> u32 {
+    if provider_id != "openai" || request_profile != RequestProfile::ChatgptPlan {
+        return catalog_window;
+    }
+    match configured_window {
+        Some(248_000) => 248_000,
+        Some(512_000) => 512_000,
+        _ => catalog_window,
+    }
+}
+
+#[cfg(test)]
+mod openai_plan_context_window_tests {
+    use super::effective_context_window;
+    use crate::catalog::RequestProfile;
+
+    #[test]
+    fn override_applies_only_to_the_openai_chatgpt_plan_route() {
+        let catalog_window = 128_000;
+        assert_eq!(
+            effective_context_window(
+                "openai",
+                RequestProfile::ChatgptPlan,
+                None,
+                catalog_window,
+            ),
+            catalog_window,
+        );
+        assert_eq!(
+            effective_context_window(
+                "openai",
+                RequestProfile::ChatgptPlan,
+                Some(248_000),
+                catalog_window,
+            ),
+            248_000,
+        );
+        assert_eq!(
+            effective_context_window(
+                "openai",
+                RequestProfile::ChatgptPlan,
+                Some(512_000),
+                catalog_window,
+            ),
+            512_000,
+        );
+        assert_eq!(
+            effective_context_window(
+                "openai",
+                RequestProfile::Standard,
+                Some(512_000),
+                catalog_window,
+            ),
+            catalog_window,
+        );
+        assert_eq!(
+            effective_context_window(
+                "opencode-go",
+                RequestProfile::ChatgptPlan,
+                Some(512_000),
+                catalog_window,
+            ),
+            catalog_window,
+        );
+        assert_eq!(
+            effective_context_window(
+                "openai",
+                RequestProfile::ChatgptPlan,
+                Some(1_000_000),
+                catalog_window,
+            ),
+            catalog_window,
+        );
+    }
+}
+
 fn restrict_implicit_agent_workspace(tools: &mut Vec<String>) {
     tools.retain(|name| !matches!(name.as_str(), "run_command" | "run_checks" | "task"));
 }
@@ -2112,7 +2193,7 @@ pub async fn run_turn(
     let primary_provider_id = payload.provider_id.clone();
     let primary_model_id = payload.model_id.clone();
     let route = resolve_turn_route(&deps, &primary_provider_id, &primary_model_id).await;
-    let (provider, model, mut credential, protocols) = match route {
+    let (provider, mut model, mut credential, protocols) = match route {
         Ok(route) => route,
         Err(primary_error) => {
             let fallback = agent.as_ref().and_then(|agent| {
@@ -2182,6 +2263,14 @@ pub async fn run_turn(
             }
         }
     };
+    // Keep the chosen plan window consistent across history budgeting, context
+    // stats and compaction. API-key and non-OpenAI routes keep catalog metadata.
+    model.context_window = effective_context_window(
+        &provider.id,
+        provider.request_profile(credential.auth_mode()),
+        settings.openai_plan_context_window,
+        model.context_window,
+    );
     // ACP sessions record which external agent owns the thread. This is the
     // `agentKind` seam reserved in docs/goals/code-harness/GOAL.md P8; HTTP
     // providers keep their existing `zylara` value untouched.

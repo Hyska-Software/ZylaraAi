@@ -1690,6 +1690,9 @@ pub struct Settings {
     /// inside the same 10-minute window never hits the providers twice.
     #[serde(default = "default_true")]
     pub catalog_auto_refresh: bool,
+    /// Local context window override for ChatGPT plan requests; `None` uses model metadata.
+    #[serde(default)]
+    pub openai_plan_context_window: Option<u32>,
     /* ---- resiliência de requests aos provedores ---- */
     /// Deadline between connection open and response headers, in seconds.
     pub provider_headers_timeout_secs: u32,
@@ -1820,6 +1823,7 @@ impl Default for Settings {
             diff_open_mode: "tab".into(),
             cache: CacheSettings::default(),
             catalog_auto_refresh: true,
+            openai_plan_context_window: None,
             provider_headers_timeout_secs: 120,
             provider_first_event_timeout_secs: 180,
             provider_idle_timeout_secs: 120,

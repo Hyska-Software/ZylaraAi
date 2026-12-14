@@ -407,6 +407,13 @@
       "keyIntro": "Enter your API key to connect your {{name}} account and use its models in Zylara.",
       "continue": "Continue"
     },
+    "chatgptContext": {
+      "label": "ChatGPT plan context window",
+      "description": "Sets the local context budget and automatic compaction limit for ChatGPT plan requests; it does not change the model's server-side context limit.",
+      "default": "Use model default",
+      "248k": "248k tokens",
+      "512k": "512k tokens"
+    },
     "more": {
       "title": "See more providers",
       "description": "New providers show up here as soon as they are supported.",

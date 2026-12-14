@@ -2828,6 +2828,8 @@ export interface Settings {
    * opens. The backend throttles it to one attempt every 10 minutes.
    */
   catalogAutoRefresh?: boolean;
+  /** Effective local context window for ChatGPT plan requests; null keeps model metadata. */
+  openaiPlanContextWindow?: 248_000 | 512_000 | null;
   /** Deadline entre conexão e headers da resposta, em segundos. */
   providerHeadersTimeoutSecs?: number;
   /** Deadline do primeiro evento SSE com dados, em segundos. */

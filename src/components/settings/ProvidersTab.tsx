@@ -55,6 +55,7 @@ import {
   DialogTitle,
   Input,
   Label,
+  NativeSelect,
   Spinner,
   Switch,
   IconButton,
@@ -1057,6 +1058,28 @@ export function ProvidersTab() {
 
     return (
       <div className="flex flex-col gap-4">
+        <SettingRow
+          vertical
+          label={t('providers.chatgptContext.label')}
+          description={t('providers.chatgptContext.description')}
+        >
+          <NativeSelect
+            value={String(settings.openaiPlanContextWindow ?? 'default')}
+            onChange={(event) => {
+              const value = event.target.value;
+              void saveSettings({
+                openaiPlanContextWindow:
+                  value === '248000' ? 248_000 : value === '512000' ? 512_000 : null,
+              });
+            }}
+            aria-label={t('providers.chatgptContext.label')}
+          >
+            <option value="default">{t('providers.chatgptContext.default')}</option>
+            <option value="248000">{t('providers.chatgptContext.248k')}</option>
+            <option value="512000">{t('providers.chatgptContext.512k')}</option>
+          </NativeSelect>
+        </SettingRow>
+
         <div className="flex flex-wrap items-center gap-2">
           <AccountBadge auth={authStatus} pending={pending} />
           {authStatus?.accountLabel ? (

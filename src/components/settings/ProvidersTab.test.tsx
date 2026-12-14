@@ -701,6 +701,40 @@ describe('ProvidersTab — seção de confiabilidade', () => {
   });
 });
 
+describe('ProvidersTab — janela de contexto OpenAI', () => {
+  it('persists the selected ChatGPT plan context window and restores the model default', async () => {
+    await renderTab();
+    const user = userEvent.setup();
+    const dialog = await openConfig(user, 'OpenAI (ChatGPT)');
+    const contextWindow = within(dialog).getByRole('combobox', {
+      name: 'Janela de contexto do plano ChatGPT',
+    }) as HTMLSelectElement;
+
+    expect(contextWindow.value).toBe('default');
+
+    await user.selectOptions(contextWindow, '248000');
+    await waitFor(() =>
+      expect(mocks.saveSettings).toHaveBeenLastCalledWith(
+        expect.objectContaining({ openaiPlanContextWindow: 248_000 }),
+      ),
+    );
+
+    await user.selectOptions(contextWindow, '512000');
+    await waitFor(() =>
+      expect(mocks.saveSettings).toHaveBeenLastCalledWith(
+        expect.objectContaining({ openaiPlanContextWindow: 512_000 }),
+      ),
+    );
+
+    await user.selectOptions(contextWindow, 'default');
+    await waitFor(() =>
+      expect(mocks.saveSettings).toHaveBeenLastCalledWith(
+        expect.objectContaining({ openaiPlanContextWindow: null }),
+      ),
+    );
+  });
+});
+
 describe('ProvidersTab — catálogo de modelos', () => {
   it('atualiza o catálogo ao clicar no botão e avisa o resultado', async () => {
     await renderTab();

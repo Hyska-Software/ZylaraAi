@@ -407,6 +407,13 @@
       "keyIntro": "Introduce tu clave de API para conectar tu cuenta de {{name}} y usar sus modelos en Zylara.",
       "continue": "Continuar"
     },
+    "chatgptContext": {
+      "label": "Ventana de contexto del plan ChatGPT",
+      "description": "Establece el presupuesto local de contexto y el límite de compactación automática para las solicitudes del plan de ChatGPT; no cambia el límite del modelo en el servidor.",
+      "default": "Usar el valor predeterminado del modelo",
+      "248k": "248k tokens",
+      "512k": "512k tokens"
+    },
     "more": {
       "title": "Ver más proveedores",
       "description": "Los nuevos proveedores aparecen aquí en cuanto estén disponibles.",

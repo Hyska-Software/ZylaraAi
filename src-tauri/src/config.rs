@@ -306,6 +306,12 @@ fn normalize_settings(mut settings: Settings) -> Settings {
     settings.compact_threshold_percent = settings
         .compact_threshold_percent
         .clamp(COMPACT_THRESHOLD_MIN_PERCENT, COMPACT_THRESHOLD_MAX_PERCENT);
+    if !matches!(
+        settings.openai_plan_context_window,
+        None | Some(248_000) | Some(512_000)
+    ) {
+        settings.openai_plan_context_window = None;
+    }
     settings.approval_timeout_secs = settings
         .approval_timeout_secs
         .clamp(APPROVAL_TIMEOUT_MIN_SECS, APPROVAL_TIMEOUT_MAX_SECS);
@@ -2336,6 +2342,31 @@ mod tests {
         let raw = serialize_settings_json(&legacy).expect("serialize settings");
         let value: serde_json::Value = serde_json::from_str(&raw).expect("json");
         assert_eq!(value["legacyLayoutEnabled"], true);
+    }
+
+    #[test]
+    fn openai_plan_context_window_defaults_and_validates_supported_values() {
+        let legacy = parse_settings_json("{}").expect("parse legacy settings");
+        assert_eq!(legacy.openai_plan_context_window, None);
+
+        for value in [248_000, 512_000] {
+            let normalized = normalize_settings(Settings {
+                openai_plan_context_window: Some(value),
+                ..Settings::default()
+            });
+            assert_eq!(normalized.openai_plan_context_window, Some(value));
+            let serialized = serialize_settings_json(&normalized).expect("serialize settings");
+            let parsed = parse_settings_json(&serialized).expect("parse serialized settings");
+            assert_eq!(parsed.openai_plan_context_window, Some(value));
+        }
+
+        for value in [0, 128_000, 1_000_000] {
+            let normalized = normalize_settings(Settings {
+                openai_plan_context_window: Some(value),
+                ..Settings::default()
+            });
+            assert_eq!(normalized.openai_plan_context_window, None);
+        }
     }
 
     #[test]

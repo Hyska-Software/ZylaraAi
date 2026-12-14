@@ -75,6 +75,8 @@ Perfil de request do plano (`RequestProfile::ChatgptPlan`): `store:false`,
 são function tools do cliente; `include:["reasoning.encrypted_content"]` permite
 replay de raciocínio. O perfil `Standard` (API key) mantém o body completo.
 
+Em **Configurações › Provedores › OpenAI (ChatGPT)**, a preferência **Janela de contexto do plano ChatGPT** pode manter o padrão do catálogo ou definir 248k/512k. Ela só afeta a janela efetiva local de turnos com perfil `ChatgptPlan`, usada pelo orçamento do histórico, medidor e compactação automática; API key e outros provedores mantêm o contexto do catálogo. A escolha não é enviada no request e não altera nem garante a capacidade real do modelo no servidor. Se o limite remoto da conta/modelo for menor, o provedor ainda pode rejeitar o request e o tratamento existente de overflow continua valendo.
+
 Erros de plano vêm em `error.code` (`subscription_sharing_usage_limit_exceeded`,
 `…_user_not_eligible`, `…_unsupported_capability`, …) e são mapeados para
 `TurnEvent::Error.code`/`hint`, com CTA "Gerenciar uso"

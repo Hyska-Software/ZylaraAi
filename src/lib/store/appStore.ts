@@ -197,6 +197,7 @@ const DEFAULT_SETTINGS: Settings = {
   closeToTray: true,
   closeToTrayPrompted: false,
   catalogAutoRefresh: true,
+  openaiPlanContextWindow: null,
   pluginsEnabled: true,
   pluginRegistryUrl: '',
   pluginAutoUpdate: false,
