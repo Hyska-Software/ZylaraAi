@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-08T21:51:00.620Z",
+ "generatedAt": "2026-12-15T19:49:30.653Z",
  "sources": {
   "docs": [
    "https://opencode.ai/v2/docs/console/go/",
@@ -211,10 +211,10 @@
       "output": 0.48,
       "cache_read": 0.0024
      },
-     "releaseDate": "2026-10-17",
+     "releaseDate": "2026-12-14",
      "knowledge": "2025-05",
      "openWeights": true,
-     "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
      "tags": [
       "open-weights",
       "fast",
@@ -683,7 +683,7 @@
       "output": 4.4,
       "cache_read": 0.26
      },
-     "releaseDate": "2026-06-13",
+     "releaseDate": "2026-06-16",
      "knowledge": null,
      "openWeights": true,
      "description": "Open flagship GLM for long-horizon coding agents and million-token context work",
@@ -1930,7 +1930,8 @@
      "modalities": {
       "input": [
        "text",
-       "image"
+       "image",
+       "video"
       ],
       "output": [
        "text"
@@ -2023,6 +2024,57 @@
       "fast"
      ],
      "status": "stable"
+    },
+    {
+     "id": "muse-ember-1.1-free",
+     "name": "Muse Ember 1.1 Free",
+     "family": "muse",
+     "protocols": [
+      "openai-responses"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 270000,
+     "cost": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0
+     },
+     "releaseDate": "2026-12-08",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Muse Ember 1.1 is Meta's efficient reasoning model for agent work, free for a limited time",
+     "tags": [
+      "free",
+      "reasoning",
+      "vision"
+     ],
+     "status": "free"
     },
     {
      "id": "muse-spark-1.2-contributor",
@@ -2447,7 +2499,18 @@
       "openai-chat"
      ],
      "reasoning": true,
-     "reasoningOptions": [],
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
      "attachment": true,
      "modalities": {
       "input": [
@@ -2466,11 +2529,12 @@
       "output": 2.7,
       "cache_read": 0.1
      },
-     "releaseDate": "2026-11-30",
+     "releaseDate": "2026-12-01",
      "knowledge": null,
      "openWeights": false,
-     "description": "StepFun's flagship model for coding and professional knowledge work, with native text, image, and video input and a 1M-token context window",
+     "description": "StepFun's flagship model for agentic work, coding and professional tasks, with native text, image and video input and a 1M-token context window",
      "tags": [
+      "reasoning",
       "vision"
      ],
      "status": "stable"
@@ -3405,10 +3469,60 @@
       "output": 0.48,
       "cache_read": 0.0024
      },
-     "releaseDate": "2026-10-17",
+     "releaseDate": "2026-12-14",
      "knowledge": "2025-05",
      "openWeights": true,
-     "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
+     "tags": [
+      "open-weights",
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "deepseek-v4.1-flash-fast",
+     "name": "DeepSeek V4.1 Flash Fast",
+     "family": "deepseek",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "toggle"
+      },
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 384000,
+     "cost": {
+      "input": 0.6,
+      "output": 2.4,
+      "cache_read": 0.012
+     },
+     "releaseDate": "2026-12-15",
+     "knowledge": "2025-05",
+     "openWeights": true,
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
      "tags": [
       "open-weights",
       "fast",
@@ -3455,10 +3569,10 @@
       "output": 0,
       "cache_read": 0
      },
-     "releaseDate": "2026-10-17",
+     "releaseDate": "2026-12-14",
      "knowledge": "2025-05",
      "openWeights": true,
-     "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
      "tags": [
       "free",
       "open-weights",
@@ -3509,7 +3623,7 @@
      "releaseDate": "2026-12-07",
      "knowledge": "2025-05",
      "openWeights": true,
-     "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
      "tags": [
       "open-weights",
       "fast",
@@ -3691,6 +3805,40 @@
       "free",
       "reasoning",
       "vision"
+     ],
+     "status": "free"
+    },
+    {
+     "id": "flint-v1.1-free",
+     "name": "Flint 1.1 Free",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [],
+     "attachment": false,
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 262144,
+     "maxOutput": 262144,
+     "cost": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0
+     },
+     "releaseDate": "2026-12-02",
+     "knowledge": "2026-06",
+     "openWeights": true,
+     "description": "Recursive's mixture-of-experts coding model, tuned for harness support and tool calling, free for a limited time",
+     "tags": [
+      "free"
      ],
      "status": "free"
     },
@@ -4585,6 +4733,48 @@
     {
      "id": "gemini-nano-banana-2.1",
      "name": "Nano Banana 2.1",
+     "family": "gemini",
+     "protocols": [
+      "google"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 65536,
+     "cost": null,
+     "releaseDate": null,
+     "knowledge": null,
+     "openWeights": false,
+     "description": null,
+     "tags": [
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "gemini-nano-banana-3",
+     "name": "Nano Banana 3",
      "family": "gemini",
      "protocols": [
       "google"
@@ -6322,6 +6512,75 @@
      "status": "stable"
     },
     {
+     "id": "gpt-6.3-astra",
+     "name": "GPT 6.3 Astra",
+     "family": "gpt",
+     "protocols": [
+      "openai-responses"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf",
+       "audio"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1050000,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 8,
+      "output": 40,
+      "cache_read": 0.4,
+      "cache_write": 10,
+      "input_audio": 8,
+      "tiers": [
+       {
+        "input": 16,
+        "output": 60,
+        "cache_read": 0.8,
+        "cache_write": 20,
+        "tier": {
+         "type": "context",
+         "size": 272000
+        }
+       }
+      ],
+      "context_over_200k": {
+       "input": 16,
+       "output": 60,
+       "cache_read": 0.8,
+       "cache_write": 20
+      }
+     },
+     "releaseDate": "2026-12-11",
+     "knowledge": "2026-05-18",
+     "openWeights": false,
+     "description": "OpenAI's flagship reasoning model for complex coding, visual design, research and professional work, with native audio understanding.",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "grok-4.5",
      "name": "Grok 4.5",
      "family": "grok",
@@ -7730,6 +7989,60 @@
       "vision"
      ],
      "status": "stable"
+    },
+    {
+     "id": "qwen3.8-omni-flash",
+     "name": "Qwen3.8 Omni Flash",
+     "family": "qwen",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "medium",
+        "xhigh"
+       ]
+      },
+      {
+       "type": "budget_tokens"
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "audio",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 131072,
+     "cost": {
+      "input": 0.113,
+      "output": 0.382,
+      "cache_read": 0.014,
+      "cache_write": 0.113
+     },
+     "releaseDate": "2026-09-17",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Qwen omni model for text, vision, audio, and multimodal agent tasks",
+     "tags": [
+      "open-weights",
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
     }
    ],
    "notes": [
@@ -7788,188 +8101,6 @@
     "loopbackHost": "127.0.0.1"
    },
    "models": [
-    {
-     "id": "gpt-5",
-     "name": "GPT-5",
-     "family": "gpt",
-     "protocols": [
-      "openai-responses"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "minimal",
-        "low",
-        "medium",
-        "high"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 400000,
-     "maxOutput": 128000,
-     "cost": {
-      "input": 1.25,
-      "output": 10,
-      "cache_read": 0.125
-     },
-     "releaseDate": "2025-08-07",
-     "knowledge": "2024-09-30",
-     "openWeights": false,
-     "description": "Original GPT-5 workhorse for reasoning, coding, writing, and tool workflows",
-     "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "gpt-5-mini",
-     "name": "GPT-5 Mini",
-     "family": "gpt",
-     "protocols": [
-      "openai-responses"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "minimal",
-        "low",
-        "medium",
-        "high"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 400000,
-     "maxOutput": 128000,
-     "cost": {
-      "input": 0.25,
-      "output": 2,
-      "cache_read": 0.025
-     },
-     "releaseDate": "2025-08-07",
-     "knowledge": "2024-05-31",
-     "openWeights": false,
-     "description": "Small GPT-5 for responsive agents, coding help, and everyday automation",
-     "tags": [
-      "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "gpt-5-nano",
-     "name": "GPT-5 Nano",
-     "family": "gpt",
-     "protocols": [
-      "openai-responses"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "minimal",
-        "low",
-        "medium",
-        "high"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 400000,
-     "maxOutput": 128000,
-     "cost": {
-      "input": 0.05,
-      "output": 0.4,
-      "cache_read": 0.005
-     },
-     "releaseDate": "2025-08-07",
-     "knowledge": "2024-05-31",
-     "openWeights": false,
-     "description": "Tiny GPT-5 lane for routing, extraction, classification, and bulk jobs",
-     "tags": [
-      "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "gpt-5-pro",
-     "name": "GPT-5 Pro",
-     "family": "gpt",
-     "protocols": [
-      "openai-responses"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "high"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 400000,
-     "maxOutput": 272000,
-     "cost": {
-      "input": 15,
-      "output": 120
-     },
-     "releaseDate": "2025-10-06",
-     "knowledge": "2024-09-30",
-     "openWeights": false,
-     "description": "Higher-accuracy GPT-5 tier for tough analysis, coding reviews, and planning",
-     "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
     {
      "id": "gpt-5.1",
      "name": "GPT-5.1",
@@ -8970,6 +9101,75 @@
      "status": "stable"
     },
     {
+     "id": "gpt-6-luna-healthcare",
+     "name": "GPT-6 Luna Healthcare",
+     "family": "gpt",
+     "protocols": [
+      "openai-responses"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1050000,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 0.1,
+      "output": 0.5,
+      "cache_read": 0.01,
+      "cache_write": 0.125,
+      "tiers": [
+       {
+        "input": 0.2,
+        "output": 0.75,
+        "cache_read": 0.02,
+        "cache_write": 0.25,
+        "tier": {
+         "type": "context",
+         "size": 272000
+        }
+       }
+      ],
+      "context_over_200k": {
+       "input": 0.2,
+       "output": 0.75,
+       "cache_read": 0.02,
+       "cache_write": 0.25
+      }
+     },
+     "releaseDate": "2026-12-11",
+     "knowledge": "2026-05-18",
+     "openWeights": false,
+     "description": "GPT-6 Luna paired with a harness tailored to clinical questions; its web search uses a dedicated index of medical sources.",
+     "tags": [
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "gpt-6-sol",
      "name": "GPT-6 Sol",
      "family": "gpt",
@@ -9230,6 +9430,74 @@
      "knowledge": "2026-06-01",
      "openWeights": false,
      "description": "Fast, efficient model for visual reasoning, precise computer use, and clear, natural writing.",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "gpt-6.1-terra-healthcare",
+     "name": "GPT-6.1 Terra Healthcare",
+     "family": "gpt",
+     "protocols": [
+      "openai-responses"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1050000,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 1,
+      "output": 5,
+      "cache_read": 0.05,
+      "cache_write": 1.25,
+      "tiers": [
+       {
+        "input": 2,
+        "output": 7.5,
+        "cache_read": 0.1,
+        "cache_write": 2.5,
+        "tier": {
+         "type": "context",
+         "size": 272000
+        }
+       }
+      ],
+      "context_over_200k": {
+       "input": 2,
+       "output": 7.5,
+       "cache_read": 0.1,
+       "cache_write": 2.5
+      }
+     },
+     "releaseDate": "2026-12-11",
+     "knowledge": "2026-06-01",
+     "openWeights": false,
+     "description": "GPT-6.1 Terra paired with a harness tailored to clinical questions; its web search uses a dedicated index of medical sources.",
      "tags": [
       "reasoning",
       "vision"
@@ -9505,8 +9773,8 @@
      "status": "stable"
     },
     {
-     "id": "o3",
-     "name": "o3",
+     "id": "gpt-6.3-astra",
+     "name": "GPT-6.3 Astra",
      "family": "gpt",
      "protocols": [
       "openai-responses"
@@ -9518,7 +9786,9 @@
        "values": [
         "low",
         "medium",
-        "high"
+        "high",
+        "xhigh",
+        "max"
        ]
       }
      ],
@@ -9527,23 +9797,44 @@
       "input": [
        "text",
        "image",
-       "pdf"
+       "pdf",
+       "audio"
       ],
       "output": [
        "text"
       ]
      },
-     "contextWindow": 200000,
-     "maxOutput": 100000,
+     "contextWindow": 1050000,
+     "maxOutput": 128000,
      "cost": {
-      "input": 2,
-      "output": 8,
-      "cache_read": 0.5
+      "input": 8,
+      "output": 40,
+      "cache_read": 0.4,
+      "cache_write": 10,
+      "input_audio": 8,
+      "tiers": [
+       {
+        "input": 16,
+        "output": 60,
+        "cache_read": 0.8,
+        "cache_write": 20,
+        "tier": {
+         "type": "context",
+         "size": 272000
+        }
+       }
+      ],
+      "context_over_200k": {
+       "input": 16,
+       "output": 60,
+       "cache_read": 0.8,
+       "cache_write": 20
+      }
      },
-     "releaseDate": "2025-04-16",
-     "knowledge": "2024-06",
+     "releaseDate": "2026-12-11",
+     "knowledge": "2026-05-18",
      "openWeights": false,
-     "description": "Deliberate o-series reasoner for hard math, coding, and multi-step analysis",
+     "description": "OpenAI's flagship reasoning model for complex coding, visual design, research and professional work, with native audio understanding.",
      "tags": [
       "reasoning",
       "vision"
@@ -9551,8 +9842,8 @@
      "status": "stable"
     },
     {
-     "id": "o3-pro",
-     "name": "o3-pro",
+     "id": "gpt-6.3-astra-healthcare",
+     "name": "GPT-6.3 Astra Healthcare",
      "family": "gpt",
      "protocols": [
       "openai-responses"
@@ -9564,7 +9855,9 @@
        "values": [
         "low",
         "medium",
-        "high"
+        "high",
+        "xhigh",
+        "max"
        ]
       }
      ],
@@ -9572,22 +9865,44 @@
      "modalities": {
       "input": [
        "text",
-       "image"
+       "image",
+       "pdf",
+       "audio"
       ],
       "output": [
        "text"
       ]
      },
-     "contextWindow": 200000,
-     "maxOutput": 100000,
+     "contextWindow": 1050000,
+     "maxOutput": 128000,
      "cost": {
-      "input": 20,
-      "output": 80
+      "input": 8,
+      "output": 40,
+      "cache_read": 0.4,
+      "cache_write": 10,
+      "tiers": [
+       {
+        "input": 16,
+        "output": 60,
+        "cache_read": 0.8,
+        "cache_write": 20,
+        "tier": {
+         "type": "context",
+         "size": 272000
+        }
+       }
+      ],
+      "context_over_200k": {
+       "input": 16,
+       "output": 60,
+       "cache_read": 0.8,
+       "cache_write": 20
+      }
      },
-     "releaseDate": "2025-06-10",
-     "knowledge": "2024-06",
+     "releaseDate": "2026-12-11",
+     "knowledge": "2026-05-18",
      "openWeights": false,
-     "description": "High-effort o3 tier for difficult technical reasoning and careful answers",
+     "description": "GPT-6.3 Astra paired with a harness tailored to clinical questions; its web search uses a dedicated index of medical sources.",
      "tags": [
       "reasoning",
       "vision"
@@ -10622,10 +10937,10 @@
       "reasoning": 0.6,
       "cache_read": 0.003
      },
-     "releaseDate": "2026-10-17",
+     "releaseDate": "2026-12-14",
      "knowledge": "2025-05",
      "openWeights": true,
-     "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
      "tags": [
       "open-weights",
       "fast",
@@ -10673,10 +10988,10 @@
       "reasoning": 0.6,
       "cache_read": 0.003
      },
-     "releaseDate": "2026-10-17",
+     "releaseDate": "2026-12-14",
      "knowledge": "2025-05",
      "openWeights": true,
-     "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
      "tags": [
       "open-weights",
       "fast",
@@ -10735,7 +11050,7 @@
     },
     {
      "id": "deepseek-flash",
-     "name": "DeepSeek V4.1 Flash 1017",
+     "name": "DeepSeek V4.1 Flash 1214",
      "family": "deepseek",
      "protocols": [
       "openai-chat"
@@ -10772,10 +11087,10 @@
       "reasoning": 0.6,
       "cache_read": 0.003
      },
-     "releaseDate": "2026-10-17",
+     "releaseDate": "2026-12-14",
      "knowledge": "2025-05",
      "openWeights": true,
-     "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
      "tags": [
       "open-weights",
       "fast",
@@ -11337,6 +11652,51 @@
      "status": "stable"
     },
     {
+     "id": "magistral-medium-latest",
+     "name": "Magistral Medium (latest)",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "high"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 262144,
+     "maxOutput": 262144,
+     "cost": {
+      "input": 1.5,
+      "output": 7.5,
+      "cache_read": 0.15
+     },
+     "releaseDate": "2026-04-28",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Balanced Mistral model for enterprise assistants, multilingual work, and tools",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "ministral-14b-2512",
      "name": "Ministral 3 14B",
      "family": "default",
@@ -11585,41 +11945,6 @@
      "description": "Speech transcription model for accurate audio-to-text and captioning workflows",
      "tags": [
       "fast",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "voxtral-small-2507",
-     "name": "Voxtral Small",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": false,
-     "reasoningOptions": [],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "audio",
-       "pdf"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 32768,
-     "maxOutput": 32000,
-     "cost": {
-      "input": 0.1,
-      "output": 0.3
-     },
-     "releaseDate": "2025-07-15",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Instruct model with native audio input for speech understanding and tool use",
-     "tags": [
       "vision"
      ],
      "status": "stable"
@@ -12860,7 +13185,7 @@
       "cache_read": 0.24,
       "cache_write": 0
      },
-     "releaseDate": "2026-03-16",
+     "releaseDate": "2026-03-15",
      "knowledge": null,
      "openWeights": false,
      "description": "Faster GLM-5 lane for coding agents that need lower latency",
@@ -12947,7 +13272,7 @@
       "cache_read": 0.26,
       "cache_write": 0
      },
-     "releaseDate": "2026-06-13",
+     "releaseDate": "2026-06-16",
      "knowledge": null,
      "openWeights": true,
      "description": "Open flagship GLM for long-horizon coding agents and million-token context work",
@@ -13234,7 +13559,7 @@
       "cache_read": 0.24,
       "cache_write": 0
      },
-     "releaseDate": "2026-04-01",
+     "releaseDate": "2026-04-02",
      "knowledge": null,
      "openWeights": false,
      "description": "Fast GLM vision model for screenshots, documents, and multimodal agent tasks",
@@ -13262,8 +13587,58 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "MINIMAX_API_KEY",
-   "defaultModelId": "MiniMax-M4",
+   "defaultModelId": "DeepSeek-Flash",
    "models": [
+    {
+     "id": "DeepSeek-Flash",
+     "name": "DeepSeek V4.1 Flash 1214",
+     "family": "deepseek",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "toggle"
+      },
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 393216,
+     "cost": {
+      "input": 0.15,
+      "output": 0.6,
+      "cache_read": 0.003
+     },
+     "releaseDate": "2026-12-14",
+     "knowledge": "2025-05",
+     "openWeights": true,
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
+     "tags": [
+      "open-weights",
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
     {
      "id": "MiniMax-M2",
      "name": "MiniMax-M2",
@@ -13603,7 +13978,8 @@
      "modalities": {
       "input": [
        "text",
-       "image"
+       "image",
+       "video"
       ],
       "output": [
        "text"
@@ -13620,6 +13996,55 @@
      "knowledge": null,
      "openWeights": false,
      "description": "MiniMax flagship natively multimodal model for long-horizon coding and agentic tasks",
+     "tags": [
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "MiniMax-M4-Highspeed",
+     "name": "MiniMax-M4-Highspeed",
+     "family": "minimax",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 262144,
+     "cost": {
+      "input": 1.6,
+      "output": 6.2,
+      "cache_read": 0.1
+     },
+     "releaseDate": "2026-12-14",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "High-speed MiniMax-M4 with the same performance and about 2-3x output speed",
      "tags": [
       "fast",
       "reasoning",
@@ -13862,7 +14287,7 @@
      "releaseDate": "2026-01-29",
      "knowledge": "2025-01",
      "openWeights": true,
-     "description": "StepFun flash lane for quick multimodal reasoning and coding assistance",
+     "description": "StepFun flash lane for quick reasoning and coding assistance",
      "tags": [
       "fast",
       "reasoning"
@@ -13904,8 +14329,8 @@
      },
      "releaseDate": "2026-04-02",
      "knowledge": "2025-01",
-     "openWeights": true,
-     "description": "StepFun flash model for efficient multimodal reasoning, coding, and tool use",
+     "openWeights": false,
+     "description": "StepFun flash model for efficient reasoning, coding, and tool use",
      "tags": [
       "fast",
       "reasoning"
@@ -14116,8 +14541,56 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "OPENROUTER_API_KEY",
-   "defaultModelId": "google/gemini-nano-banana-3",
+   "defaultModelId": "deepseek/deepseek-v4.1-flash-1214",
    "models": [
+    {
+     "id": "deepseek/deepseek-v4.1-flash-1214",
+     "name": "DeepSeek V4.1 Flash 1214",
+     "family": "deepseek",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 393216,
+     "cost": {
+      "input": 0.15,
+      "output": 0.6,
+      "cache_read": 0.003
+     },
+     "releaseDate": "2026-12-14",
+     "knowledge": "2025-05",
+     "openWeights": true,
+     "description": "Fast DeepSeek model for efficient chat, coding help, and agent loops",
+     "tags": [
+      "open-weights",
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
     {
      "id": "amazon/ergo-1.0:tee",
      "name": "Amazon Ergo (TEE)",
@@ -14150,9 +14623,9 @@
      "contextWindow": 1048576,
      "maxOutput": 131072,
      "cost": {
-      "input": 0.765,
-      "output": 2.385,
-      "cache_read": 0.025628
+      "input": 0.6375,
+      "output": 1.9875,
+      "cache_read": 0.021356
      },
      "releaseDate": "2026-12-01",
      "knowledge": "2026-05",
@@ -14242,104 +14715,6 @@
      "status": "free"
     },
     {
-     "id": "thinkingmachines/inkling-2-mini",
-     "name": "Inkling 2 Mini",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "minimal",
-        "low",
-        "medium",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 65536,
-     "cost": {
-      "input": 0.06,
-      "output": 0.24,
-      "cache_read": 0.012
-     },
-     "releaseDate": "2026-11-20",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
-     "tags": [
-      "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "thinkingmachines/inkling-2-mini:tee",
-     "name": "Inkling 2 Mini (TEE)",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "minimal",
-        "low",
-        "medium",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 262144,
-     "maxOutput": 65536,
-     "cost": {
-      "input": 0.0241,
-      "output": 0.0965,
-      "cache_read": 0.00241
-     },
-     "releaseDate": "2026-11-20",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
-     "tags": [
-      "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "inclusionai/ling-3.2-air",
      "name": "Ling 3.2 Air",
      "family": "default",
@@ -14369,7 +14744,7 @@
       "output": 1,
       "cache_read": 0.05
      },
-     "releaseDate": "2026-11-25",
+     "releaseDate": "2026-11-24",
      "knowledge": null,
      "openWeights": true,
      "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
@@ -14691,7 +15066,7 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 65536,
+     "maxOutput": 943718,
      "cost": {
       "input": 3,
       "output": 15,
@@ -14759,6 +15134,74 @@
      "status": "stable"
     },
     {
+     "id": "openai/gpt-6.3-astra",
+     "name": "GPT-6.3 Astra",
+     "family": "gpt",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf",
+       "audio"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1050000,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 8,
+      "output": 40,
+      "cache_read": 0.4,
+      "cache_write": 10,
+      "tiers": [
+       {
+        "input": 16,
+        "output": 60,
+        "cache_read": 0.8,
+        "cache_write": 20,
+        "tier": {
+         "type": "context",
+         "size": 272000
+        }
+       }
+      ],
+      "context_over_200k": {
+       "input": 16,
+       "output": 60,
+       "cache_read": 0.8,
+       "cache_write": 20
+      }
+     },
+     "releaseDate": "2026-12-11",
+     "knowledge": "2026-05-18",
+     "openWeights": false,
+     "description": "GPT model for general reasoning, writing, coding, and tool-assisted tasks",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "~moonshotai/kimi-pro-latest",
      "name": "Kimi Pro Latest",
      "family": "kimi",
@@ -14789,11 +15232,11 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 943718,
+     "maxOutput": 693000,
      "cost": {
-      "input": 0.2403,
-      "output": 8.1523,
-      "cache_read": 0.2
+      "input": 0.21,
+      "output": 8.1,
+      "cache_read": 0.18
      },
      "releaseDate": "2026-11-30",
      "knowledge": null,
@@ -14939,9 +15382,9 @@
      "contextWindow": 1048576,
      "maxOutput": 65536,
      "cost": {
-      "input": 0.039,
-      "output": 0.29,
-      "cache_read": 0.002925
+      "input": 0.029,
+      "output": 0.175,
+      "cache_read": 0.00145
      },
      "releaseDate": "2026-12-04",
      "knowledge": null,
@@ -14987,9 +15430,9 @@
      "contextWindow": 1048576,
      "maxOutput": 65536,
      "cost": {
-      "input": 0.06,
-      "output": 0.36,
-      "cache_read": 0.003
+      "input": 0.024,
+      "output": 0.144,
+      "cache_read": 0.0012
      },
      "releaseDate": "2026-12-04",
      "knowledge": null,
@@ -15034,7 +15477,7 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 65536,
+     "maxOutput": 64000,
      "cost": {
       "input": 1,
       "output": 2.7,
@@ -15067,11 +15510,59 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "AI_GATEWAY_API_KEY",
-   "defaultModelId": "meta/muse-ember-1.1",
+   "defaultModelId": "quiverai/arrow-2.5",
    "models": [
     {
-     "id": "reflection/beam-contributor",
-     "name": "Beam 1.0 Contributor",
+     "id": "deepseek/deepseek-v4.1-flash-1214",
+     "name": "DeepSeek V4.1 Flash 1214",
+     "family": "deepseek",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 262144,
+     "cost": {
+      "input": 0.3,
+      "output": 1.2,
+      "cache_read": 0.007
+     },
+     "releaseDate": "2026-12-14",
+     "knowledge": "2025-05",
+     "openWeights": true,
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
+     "tags": [
+      "open-weights",
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "quiverai/arrow-2.5",
+     "name": "Arrow 2.5",
      "family": "default",
      "protocols": [
       "openai-chat"
@@ -15084,34 +15575,82 @@
         "low",
         "medium",
         "high",
-        "xhigh",
-        "max"
+        "xhigh"
        ]
       }
      ],
-     "attachment": false,
+     "attachment": true,
      "modalities": {
       "input": [
-       "text"
+       "text",
+       "image"
       ],
       "output": [
        "text"
       ]
      },
-     "contextWindow": 1048576,
-     "maxOutput": 131072,
+     "contextWindow": 131072,
+     "maxOutput": 65536,
      "cost": {
       "input": 0,
       "output": 0
      },
-     "releaseDate": "2026-12-01",
+     "releaseDate": "2026-12-15",
      "knowledge": null,
      "openWeights": false,
-     "description": "Reasoning model for deliberate analysis, multi-step problem solving, and tool use",
+     "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
      "tags": [
-      "reasoning"
+      "reasoning",
+      "vision"
      ],
-     "status": "beta"
+     "status": "stable"
+    },
+    {
+     "id": "quiverai/arrow-2.5-telos",
+     "name": "Arrow 2.5 Telos",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 131072,
+     "maxOutput": 125000,
+     "cost": {
+      "input": 6,
+      "output": 30,
+      "cache_read": 0.6,
+      "cache_write": 7.5
+     },
+     "releaseDate": "2026-12-15",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
     },
     {
      "id": "amazon/ergo-1.0",
@@ -15202,6 +15741,53 @@
      "status": "stable"
     },
     {
+     "id": "google/gemini-nano-banana-3",
+     "name": "Gemini Nano Banana 3",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "minimal",
+        "medium",
+        "high"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text",
+       "image"
+      ]
+     },
+     "contextWindow": 131072,
+     "maxOutput": 65536,
+     "cost": {
+      "input": 1.5,
+      "output": 7.5,
+      "cache_read": 0.15
+     },
+     "releaseDate": "2026-12-08",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Image model for generation and editing with native transparency, layer decomposition, object segmentation, and up to 8K output",
+     "tags": [
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "thinkingmachines/inkling-2-mini",
      "name": "Inkling 2 Mini",
      "family": "default",
@@ -15241,9 +15827,9 @@
       "cache_read": 0.015
      },
      "releaseDate": "2026-11-20",
-     "knowledge": null,
+     "knowledge": "2026-09",
      "openWeights": true,
-     "description": "Looped MoE reasoning model (26.4B total, 3.4B active) for agentic coding, vision, and knowledge work",
+     "description": "Looped MoE reasoning model (26.4B total, 5.4B active with looping) for agentic coding, vision, and knowledge work",
      "tags": [
       "fast",
       "reasoning",
@@ -15325,54 +15911,6 @@
      "openWeights": false,
      "description": "Tool-capable chat model for instruction following and agentic application workflows",
      "tags": [],
-     "status": "stable"
-    },
-    {
-     "id": "google/gemini-4-hydrogen",
-     "name": "Gemini 4 Hydrogen",
-     "family": "gemini",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high",
-        "xhigh"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "pdf"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1000000,
-     "maxOutput": 65536,
-     "cost": {
-      "input": 1.5,
-      "output": 7.5,
-      "cache_read": 0.075
-     },
-     "releaseDate": "2026-11-12",
-     "knowledge": "2026-03",
-     "openWeights": false,
-     "description": "Gemini multimodal model for text, image, audio, video, and document tasks",
-     "tags": [
-      "fast",
-      "reasoning",
-      "vision"
-     ],
      "status": "stable"
     },
     {
@@ -15652,8 +16190,8 @@
      "status": "stable"
     },
     {
-     "id": "openai/gpt-6.2-sol",
-     "name": "GPT-6.2 Sol",
+     "id": "openai/gpt-6.3-astra",
+     "name": "GPT-6.3 Astra",
      "family": "gpt",
      "protocols": [
       "openai-chat"
@@ -15685,16 +16223,16 @@
      "contextWindow": 1050000,
      "maxOutput": 128000,
      "cost": {
-      "input": 2,
-      "output": 10,
-      "cache_read": 0.1,
-      "cache_write": 2.5,
+      "input": 8,
+      "output": 40,
+      "cache_read": 0.4,
+      "cache_write": 10,
       "tiers": [
        {
-        "input": 4,
-        "output": 15,
-        "cache_read": 0.2,
-        "cache_write": 5,
+        "input": 16,
+        "output": 60,
+        "cache_read": 0.8,
+        "cache_write": 20,
         "tier": {
          "type": "context",
          "size": 272001
@@ -15702,16 +16240,16 @@
        }
       ],
       "context_over_200k": {
-       "input": 4,
-       "output": 15,
-       "cache_read": 0.2,
-       "cache_write": 5
+       "input": 16,
+       "output": 60,
+       "cache_read": 0.8,
+       "cache_write": 20
       }
      },
-     "releaseDate": "2026-11-17",
-     "knowledge": "2026-06-01",
+     "releaseDate": "2026-12-11",
+     "knowledge": "2026-05-18",
      "openWeights": false,
-     "description": "An efficient reasoning model for everyday work, multistep agentic workflows, and coding.",
+     "description": "OpenAI's flagship reasoning model for complex coding, visual design, research and professional work, with native audio understanding.",
      "tags": [
       "reasoning",
       "vision"
@@ -15719,8 +16257,8 @@
      "status": "stable"
     },
     {
-     "id": "openai/gpt-6.2-sol-fast",
-     "name": "GPT-6.2 Sol (Fast)",
+     "id": "openai/gpt-6.3-astra-fast",
+     "name": "GPT-6.3 Astra (Fast)",
      "family": "gpt",
      "protocols": [
       "openai-chat"
@@ -15752,16 +16290,16 @@
      "contextWindow": 1050000,
      "maxOutput": 128000,
      "cost": {
-      "input": 4,
-      "output": 20,
-      "cache_read": 0.2,
-      "cache_write": 5,
+      "input": 16,
+      "output": 80,
+      "cache_read": 0.8,
+      "cache_write": 20,
       "tiers": [
        {
-        "input": 8,
-        "output": 30,
-        "cache_read": 0.4,
-        "cache_write": 10,
+        "input": 32,
+        "output": 120,
+        "cache_read": 1.6,
+        "cache_write": 40,
         "tier": {
          "type": "context",
          "size": 272001
@@ -15769,62 +16307,17 @@
        }
       ],
       "context_over_200k": {
-       "input": 8,
-       "output": 30,
-       "cache_read": 0.4,
-       "cache_write": 10
+       "input": 32,
+       "output": 120,
+       "cache_read": 1.6,
+       "cache_write": 40
       }
      },
-     "releaseDate": "2026-11-17",
-     "knowledge": "2026-06-01",
+     "releaseDate": "2026-12-11",
+     "knowledge": "2026-05-18",
      "openWeights": false,
-     "description": "An efficient reasoning model for everyday work, multistep agentic workflows, and coding.",
+     "description": "OpenAI's flagship reasoning model for complex coding, visual design, research and professional work, with native audio understanding.",
      "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "tencent/hy4-flash",
-     "name": "Tencent Hy4 Flash",
-     "family": "hy",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "high"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1024000,
-     "maxOutput": 64000,
-     "cost": {
-      "input": 0.07,
-      "output": 0.281,
-      "cache_read": 0.003
-     },
-     "releaseDate": "2026-11-16",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Tencent's lower-cost Hy4 tier for everyday agent and productivity tasks, with image understanding and a 1M-token context window.",
-     "tags": [
-      "fast",
       "reasoning",
       "vision"
      ],
@@ -15970,57 +16463,6 @@
      "knowledge": null,
      "openWeights": true,
      "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
-     "tags": [
-      "open-weights",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "alibaba/qwen4-max",
-     "name": "Qwen 4 Max",
-     "family": "qwen",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "low",
-        "high",
-        "xhigh"
-       ]
-      },
-      {
-       "type": "budget_tokens"
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1000000,
-     "maxOutput": 384000,
-     "cost": {
-      "input": 1.5,
-      "output": 4.5,
-      "cache_read": 0.075,
-      "cache_write": 1.875
-     },
-     "releaseDate": "2026-11-16",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Flagship multimodal model for coding, office productivity, frontend design, and complex agentic tasks",
      "tags": [
       "open-weights",
       "reasoning",
@@ -16340,52 +16782,6 @@
    "defaultModelId": "stepfun-ai/Step-5",
    "models": [
     {
-     "id": "deepseek-ai/DeepSeek-V4-Pro-0813",
-     "name": "DeepSeek V4 Pro 0813",
-     "family": "deepseek",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "toggle"
-      },
-      {
-       "type": "effort",
-       "values": [
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": false,
-     "modalities": {
-      "input": [
-       "text"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 384000,
-     "cost": {
-      "input": 1.32,
-      "output": 3.96,
-      "cache_read": 0.13
-     },
-     "releaseDate": "2026-08-13",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "DeepSeek V4 Pro snapshot with million-token context and support for thinking and non-thinking modes",
-     "tags": [
-      "open-weights",
-      "reasoning"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "deepseek-ai/DeepSeek-V4.1-Flash",
      "name": "DeepSeek V4.1 Flash",
      "family": "deepseek",
@@ -16530,6 +16926,54 @@
      "status": "stable"
     },
     {
+     "id": "deepseek-ai/DeepSeek-V4.1-Flash-1017-spot",
+     "name": "DeepSeek V4.1 Flash 1017 Spot",
+     "family": "deepseek",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 384000,
+     "cost": {
+      "input": 0.2,
+      "output": 0.8,
+      "cache_read": 0.004
+     },
+     "releaseDate": "2026-10-17",
+     "knowledge": "2025-05",
+     "openWeights": true,
+     "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
+     "tags": [
+      "open-weights",
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "reflection/Beam-1.0-501B-A23B",
      "name": "Beam 1.0 501B A23B",
      "family": "default",
@@ -16660,7 +17104,7 @@
       "cache_read": 0.03
      },
      "releaseDate": "2026-11-05",
-     "knowledge": null,
+     "knowledge": "2026-09",
      "openWeights": true,
      "description": "Multimodal MoE reasoning model (594B total, 17B active) for agentic coding, vision, and knowledge work",
      "tags": [
@@ -16702,6 +17146,52 @@
      "status": "stable"
     },
     {
+     "id": "zai-org/GLM-5.2",
+     "name": "GLM-5.2",
+     "family": "glm",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "toggle"
+      },
+      {
+       "type": "effort",
+       "values": [
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": false,
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048575,
+     "maxOutput": 164000,
+     "cost": {
+      "input": 1.4,
+      "output": 4.4,
+      "cache_read": 0.26
+     },
+     "releaseDate": "2026-06-16",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Open flagship GLM for long-horizon coding agents and million-token context work",
+     "tags": [
+      "open-weights",
+      "reasoning"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "zai-org/GLM-5.3",
      "name": "GLM-5.3",
      "family": "glm",
@@ -16731,9 +17221,9 @@
      "contextWindow": 1048575,
      "maxOutput": 262144,
      "cost": {
-      "input": 1.4,
-      "output": 4.4,
-      "cache_read": 0.26
+      "input": 1.26,
+      "output": 3.96,
+      "cache_read": 0.234
      },
      "releaseDate": "2026-08-14",
      "knowledge": null,
@@ -17117,8 +17607,8 @@
      "status": "stable"
     },
     {
-     "id": "Qwen/Qwen3.8-Flash",
-     "name": "Qwen3.8 Flash",
+     "id": "Qwen/Qwen3.5-9B",
+     "name": "Qwen3.5 9B",
      "family": "qwen",
      "protocols": [
       "openai-chat"
@@ -17127,14 +17617,6 @@
      "reasoningOptions": [
       {
        "type": "toggle"
-      },
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "xhigh"
-       ]
       }
      ],
      "attachment": true,
@@ -17148,58 +17630,19 @@
        "text"
       ]
      },
-     "contextWindow": 1000000,
-     "maxOutput": 131072,
+     "contextWindow": 262144,
+     "maxOutput": 65536,
      "cost": {
-      "input": 0.15,
-      "output": 0.47
+      "input": 0.17,
+      "output": 0.25
      },
-     "releaseDate": "2026-08-26",
+     "releaseDate": "2026-02-23",
      "knowledge": null,
-     "openWeights": false,
-     "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
+     "openWeights": true,
+     "description": "Qwen instruction model for multilingual chat, reasoning, and tool use",
      "tags": [
       "open-weights",
-      "fast",
       "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "Qwen/Qwen4-Max",
-     "name": "Qwen4 Max",
-     "family": "qwen",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "video",
-       "pdf"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1000000,
-     "maxOutput": 262144,
-     "cost": {
-      "input": 1.5,
-      "output": 4.5,
-      "cache_read": 0.075
-     },
-     "releaseDate": "2026-11-16",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Flagship multimodal model for coding, office productivity, frontend design, and complex agentic tasks",
-     "tags": [
-      "open-weights",
       "vision"
      ],
      "status": "stable"
@@ -17268,7 +17711,7 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "FIREWORKS_API_KEY",
-   "defaultModelId": "accounts/fireworks/models/inkling-2-mini",
+   "defaultModelId": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
    "models": [
     {
      "id": "accounts/fireworks/routers/deepseek-flash-latest",
@@ -17312,56 +17755,6 @@
      "knowledge": "2025-05",
      "openWeights": true,
      "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
-     "tags": [
-      "open-weights",
-      "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "accounts/fireworks/models/deepseek-v4p1-flash",
-     "name": "DeepSeek V4.1 Flash",
-     "family": "deepseek",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "toggle"
-      },
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 384000,
-     "cost": {
-      "input": 0.3,
-      "output": 1.2,
-      "cache_read": 0.006
-     },
-     "releaseDate": "2026-09-10",
-     "knowledge": "2025-05",
-     "openWeights": true,
-     "description": "DeepSeek V4.1 Flash model for reasoning and agentic coding",
      "tags": [
       "open-weights",
       "fast",
@@ -17421,58 +17814,8 @@
      "status": "stable"
     },
     {
-     "id": "accounts/fireworks/routers/deepseek-v4p1-flash-1017-us",
-     "name": "DeepSeek V4.1 Flash 1017 (US)",
-     "family": "deepseek",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "toggle"
-      },
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 384000,
-     "cost": {
-      "input": 0.45,
-      "output": 1.8,
-      "cache_read": 0.009
-     },
-     "releaseDate": "2026-10-17",
-     "knowledge": "2025-05",
-     "openWeights": true,
-     "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
-     "tags": [
-      "open-weights",
-      "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "accounts/fireworks/routers/deepseek-v4p1-flash-1017-flex",
-     "name": "DeepSeek V4.1 Flash 1017 Flex",
+     "id": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
+     "name": "DeepSeek V4.1 Flash 1214",
      "family": "deepseek",
      "protocols": [
       "openai-chat"
@@ -17508,10 +17851,10 @@
       "output": 0.6,
       "cache_read": 0.003
      },
-     "releaseDate": "2026-10-17",
+     "releaseDate": "2026-12-14",
      "knowledge": "2025-05",
      "openWeights": true,
-     "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
      "tags": [
       "open-weights",
       "fast",
@@ -17521,8 +17864,8 @@
      "status": "stable"
     },
     {
-     "id": "accounts/fireworks/routers/deepseek-v4p1-flash-1017-spot",
-     "name": "DeepSeek V4.1 Flash 1017 Spot",
+     "id": "accounts/fireworks/routers/deepseek-v4p1-flash-1214-us",
+     "name": "DeepSeek V4.1 Flash 1214 (US)",
      "family": "deepseek",
      "protocols": [
       "openai-chat"
@@ -17536,157 +17879,6 @@
        "type": "effort",
        "values": [
         "low",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1000000,
-     "maxOutput": 384000,
-     "cost": {
-      "input": 0.15,
-      "output": 0.6,
-      "cache_read": 0.003
-     },
-     "releaseDate": "2026-10-17",
-     "knowledge": "2025-05",
-     "openWeights": true,
-     "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
-     "tags": [
-      "open-weights",
-      "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast",
-     "name": "DeepSeek V4.1 Flash 1017 Ultra-fast",
-     "family": "deepseek",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "toggle"
-      },
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1000000,
-     "maxOutput": 384000,
-     "cost": {
-      "input": 1.2,
-      "output": 4.8,
-      "cache_read": 0.024
-     },
-     "releaseDate": "2026-10-17",
-     "knowledge": "2025-05",
-     "openWeights": true,
-     "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
-     "tags": [
-      "open-weights",
-      "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "accounts/fireworks/routers/deepseek-v4p1-flash-spot",
-     "name": "DeepSeek V4.1 Flash Spot",
-     "family": "deepseek",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "toggle"
-      },
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1000000,
-     "maxOutput": 384000,
-     "cost": {
-      "input": 0.15,
-      "output": 0.6,
-      "cache_read": 0.003
-     },
-     "releaseDate": "2026-09-10",
-     "knowledge": "2025-05",
-     "openWeights": true,
-     "description": "DeepSeek V4.1 Flash model for reasoning and agentic coding",
-     "tags": [
-      "open-weights",
-      "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "accounts/fireworks/models/ember-1",
-     "name": "Ember-1",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "toggle"
-      },
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
         "high",
         "max"
        ]
@@ -17703,17 +17895,69 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 131072,
+     "maxOutput": 384000,
      "cost": {
-      "input": 3,
-      "output": 15,
-      "cache_read": 0.3
+      "input": 0.1875,
+      "output": 0.75,
+      "cache_read": 0.00375
      },
-     "releaseDate": "2026-09-22",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Specialized model from Fireworks built on Kimi K3, producing shorter reasoning traces with approximately 40% fewer tokens while maintaining comparable quality",
+     "releaseDate": "2026-12-14",
+     "knowledge": "2025-05",
+     "openWeights": true,
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
      "tags": [
+      "open-weights",
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast",
+     "name": "DeepSeek V4.1 Flash 1214 Ultra-fast",
+     "family": "deepseek",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "toggle"
+      },
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 384000,
+     "cost": {
+      "input": 0.375,
+      "output": 1.5,
+      "cache_read": 0.0075
+     },
+     "releaseDate": "2026-12-14",
+     "knowledge": "2025-05",
+     "openWeights": true,
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
+     "tags": [
+      "open-weights",
+      "fast",
       "reasoning",
       "vision"
      ],
@@ -17758,9 +18002,58 @@
       "cache_read": 0.015
      },
      "releaseDate": "2026-11-20",
-     "knowledge": null,
+     "knowledge": "2026-09",
      "openWeights": true,
-     "description": "Looped MoE reasoning model (26.4B total, 3.4B active) for agentic coding, vision, and knowledge work",
+     "description": "Looped MoE reasoning model (26.4B total, 5.4B active with looping) for agentic coding, vision, and knowledge work",
+     "tags": [
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "accounts/fireworks/routers/inkling-2-mini-spot",
+     "name": "Inkling 2 Mini Spot",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 65536,
+     "cost": {
+      "input": 0.075,
+      "output": 0.25,
+      "cache_read": 0.0075
+     },
+     "releaseDate": "2026-11-20",
+     "knowledge": "2026-09",
+     "openWeights": true,
+     "description": "Looped MoE reasoning model (26.4B total, 5.4B active with looping) for agentic coding, vision, and knowledge work",
      "tags": [
       "fast",
       "reasoning",
@@ -17808,7 +18101,7 @@
       "cache_read": 0.03
      },
      "releaseDate": "2026-11-05",
-     "knowledge": null,
+     "knowledge": "2026-09",
      "openWeights": true,
      "description": "Multimodal MoE reasoning model (594B total, 17B active) for agentic coding, vision, and knowledge work",
      "tags": [
@@ -17912,6 +18205,54 @@
      "status": "stable"
     },
     {
+     "id": "accounts/fireworks/routers/hy4-flash-spot",
+     "name": "Hy4 flash Spot",
+     "family": "hy",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "high"
+       ]
+      },
+      {
+       "type": "budget_tokens"
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 524288,
+     "maxOutput": 65536,
+     "cost": {
+      "input": 0.035,
+      "output": 0.1405,
+      "cache_read": 0.0015
+     },
+     "releaseDate": "2026-11-16",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Tencent's lower-cost Hy4 tier for everyday agent and productivity tasks, with image understanding and a 1M-token context window.",
+     "tags": [
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "accounts/fireworks/models/kimi-k3p1-pro",
      "name": "Kimi K3.1 Pro",
      "family": "kimi",
@@ -17999,6 +18340,106 @@
       "input": 2.5,
       "output": 12.5,
       "cache_read": 0.25
+     },
+     "releaseDate": "2026-10-23",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Multimodal Kimi model with a 1M-token context window and always-on reasoning, for coding, 3D creation and financial research",
+     "tags": [
+      "open-weights",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "accounts/fireworks/routers/kimi-k3p1-pro-spot",
+     "name": "Kimi K3.1 Pro Spot",
+     "family": "kimi",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "toggle"
+      },
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 1048576,
+     "cost": {
+      "input": 1,
+      "output": 5,
+      "cache_read": 0.1
+     },
+     "releaseDate": "2026-10-23",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Multimodal Kimi model with a 1M-token context window and always-on reasoning, for coding, 3D creation and financial research",
+     "tags": [
+      "open-weights",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "accounts/fireworks/routers/kimi-k3p1-pro-us-spot",
+     "name": "Kimi K3.1 Pro Spot (US)",
+     "family": "kimi",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "toggle"
+      },
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 1048576,
+     "cost": {
+      "input": 1.25,
+      "output": 6.25,
+      "cache_read": 0.125
      },
      "releaseDate": "2026-10-23",
      "knowledge": null,
@@ -18160,52 +18601,6 @@
      "status": "stable"
     },
     {
-     "id": "accounts/fireworks/models/muse-spark-open",
-     "name": "Muse Spark Open",
-     "family": "muse",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high",
-        "xhigh"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 131072,
-     "cost": {
-      "input": 1.25,
-      "output": 4.25,
-      "cache_read": 0.15
-     },
-     "releaseDate": "2026-10-15",
-     "knowledge": "2026-01-04",
-     "openWeights": true,
-     "description": "Muse Spark Open is an 816B total / 42B active open-weight multimodal reasoning model from Meta for coding and long-horizon agentic work, with 1M-token context.",
-     "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "accounts/fireworks/models/qwen4-max",
      "name": "Qwen4 Max",
      "family": "qwen",
@@ -18251,6 +18646,53 @@
       "vision"
      ],
      "status": "stable"
+    },
+    {
+     "id": "accounts/fireworks/routers/qwen4-max-spot",
+     "name": "Qwen4 Max Spot",
+     "family": "qwen",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "high",
+        "xhigh"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 262144,
+     "maxOutput": 262144,
+     "cost": {
+      "input": 0.75,
+      "output": 2.25,
+      "cache_read": 0.0375
+     },
+     "releaseDate": "2026-11-16",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Flagship multimodal model for coding, office productivity, frontend design, and complex agentic tasks",
+     "tags": [
+      "open-weights",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
     }
    ],
    "category": "host",
@@ -18269,8 +18711,57 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "CEREBRAS_API_KEY",
-   "defaultModelId": "qwen-3.8-27b",
+   "defaultModelId": "inkling-2-small",
    "models": [
+    {
+     "id": "inkling-2-small",
+     "name": "Inkling 2 Small",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 262144,
+     "maxOutput": 40960,
+     "cost": {
+      "input": 0.19,
+      "output": 1.5,
+      "cache_read": 0.19
+     },
+     "releaseDate": "2026-11-05",
+     "knowledge": "2026-09",
+     "openWeights": true,
+     "description": "Multimodal MoE reasoning model (594B total, 17B active) for agentic coding, vision, and knowledge work",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
     {
      "id": "gpt-oss-120b",
      "name": "GPT OSS 120B",
@@ -18378,7 +18869,7 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "NVIDIA_API_KEY",
-   "defaultModelId": "thinkingmachines/inkling-2-small",
+   "defaultModelId": "qwen/qwen4-35b-a3b",
    "models": [
     {
      "id": "nvidia/active-speaker-detection",
@@ -18447,6 +18938,52 @@
      "status": "stable"
     },
     {
+     "id": "thinkingmachines/inkling-2-mini",
+     "name": "Inkling 2 Mini",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": false,
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 65536,
+     "cost": {
+      "input": 0,
+      "output": 0
+     },
+     "releaseDate": "2026-11-20",
+     "knowledge": "2026-09",
+     "openWeights": true,
+     "description": "Looped MoE reasoning model (26.4B total, 5.4B active with looping) for agentic coding, vision, and knowledge work",
+     "tags": [
+      "fast",
+      "reasoning"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "thinkingmachines/inkling-2-small",
      "name": "Inkling 2 Small",
      "family": "default",
@@ -18485,7 +19022,7 @@
       "output": 0
      },
      "releaseDate": "2026-11-05",
-     "knowledge": null,
+     "knowledge": "2026-09",
      "openWeights": true,
      "description": "Multimodal MoE reasoning model (594B total, 17B active) for agentic coding, vision, and knowledge work",
      "tags": [
@@ -18513,7 +19050,7 @@
        "text"
       ]
      },
-     "contextWindow": 262144,
+     "contextWindow": 131072,
      "maxOutput": 32768,
      "cost": {
       "input": 0,
@@ -18588,39 +19125,6 @@
      "openWeights": true,
      "description": "Translation model for English and 36 other languages with few-shot example prompts",
      "tags": [],
-     "status": "stable"
-    },
-    {
-     "id": "nvidia/sparsedrive",
-     "name": "sparsedrive",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": false,
-     "reasoningOptions": [],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "video"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 128000,
-     "maxOutput": 8192,
-     "cost": {
-      "input": 0,
-      "output": 0
-     },
-     "releaseDate": "2025-03-18",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "End-to-end autonomous driving stack for perception, prediction, and planning",
-     "tags": [
-      "vision"
-     ],
      "status": "stable"
     },
     {
@@ -18830,49 +19334,6 @@
      "status": "stable"
     },
     {
-     "id": "mistralai/mistral-large-4-1t-a52b",
-     "name": "Mistral Large 4",
-     "family": "mistral",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "high"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 262144,
-     "maxOutput": 262144,
-     "cost": {
-      "input": 0,
-      "output": 0
-     },
-     "releaseDate": "2026-10-05",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Mistral's 1T-parameter multimodal MoE for reasoning, coding, and agentic work",
-     "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
      "name": "Nemotron 3 Nano Omni",
      "family": "nemotron",
@@ -19024,7 +19485,7 @@
        "text"
       ]
      },
-     "contextWindow": 128000,
+     "contextWindow": 131072,
      "maxOutput": 8192,
      "cost": {
       "input": 0,
@@ -19119,6 +19580,46 @@
      "status": "stable"
     },
     {
+     "id": "qwen/qwen4-35b-a3b",
+     "name": "Qwen4 35B-A3B",
+     "family": "qwen",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "toggle"
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 1048576,
+     "cost": {
+      "input": 0,
+      "output": 0
+     },
+     "releaseDate": "2026-12-04",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Qwen 4 small MoE (35B total, 3B active) with vision, tool calling and reasoning",
+     "tags": [
+      "open-weights",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "stepfun-ai/step-5-preview",
      "name": "Step 5 Preview",
      "family": "step",
@@ -19183,7 +19684,7 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "DEEPINFRA_API_KEY",
-   "defaultModelId": "thinkingmachines/Inkling-2-Mini",
+   "defaultModelId": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
    "models": [
     {
      "id": "deepseek-ai/DeepSeek-V4-Flash-Vision-Exp",
@@ -19331,6 +19832,54 @@
      "status": "stable"
     },
     {
+     "id": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+     "name": "DeepSeek V4.1 Flash 1214",
+     "family": "deepseek",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 384000,
+     "cost": {
+      "input": 0.098,
+      "output": 0.294,
+      "cache_read": 0.00294
+     },
+     "releaseDate": "2026-12-14",
+     "knowledge": "2025-05",
+     "openWeights": true,
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
+     "tags": [
+      "open-weights",
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "RadixArk/DaisyRose-27B",
      "name": "DaisyRose-27B",
      "family": "default",
@@ -19379,49 +19928,6 @@
      "status": "stable"
     },
     {
-     "id": "ibm-granite/granite-4.2-8b",
-     "name": "Granite 4.2 8B",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "low",
-        "high"
-       ]
-      }
-     ],
-     "attachment": false,
-     "modalities": {
-      "input": [
-       "text"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 131072,
-     "maxOutput": 117964,
-     "cost": {
-      "input": 0.06,
-      "output": 0.25,
-      "cache_read": 0.015
-     },
-     "releaseDate": "2026-08-25",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Reasoning model for deliberate analysis, multi-step problem solving, and tool use",
-     "tags": [
-      "reasoning"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "thinkingmachines/Inkling-2-Mini",
      "name": "Inkling 2 Mini",
      "family": "default",
@@ -19460,9 +19966,9 @@
       "cache_read": 0.015
      },
      "releaseDate": "2026-11-20",
-     "knowledge": null,
+     "knowledge": "2026-09",
      "openWeights": true,
-     "description": "Looped MoE reasoning model (26.4B total, 3.4B active) for agentic coding, vision, and knowledge work",
+     "description": "Looped MoE reasoning model (26.4B total, 5.4B active with looping) for agentic coding, vision, and knowledge work",
      "tags": [
       "fast",
       "reasoning",
@@ -19504,12 +20010,12 @@
      "contextWindow": 1048576,
      "maxOutput": 262144,
      "cost": {
-      "input": 0.285,
-      "output": 0.95,
-      "cache_read": 0.0285
+      "input": 0.24,
+      "output": 0.8,
+      "cache_read": 0.024
      },
      "releaseDate": "2026-11-05",
-     "knowledge": null,
+     "knowledge": "2026-09",
      "openWeights": true,
      "description": "Multimodal MoE reasoning model (594B total, 17B active) for agentic coding, vision, and knowledge work",
      "tags": [
@@ -19593,7 +20099,7 @@
      },
      "releaseDate": "2026-11-05",
      "knowledge": null,
-     "openWeights": false,
+     "openWeights": true,
      "description": "Native multimodal MoE model with 560B total and 25B active parameters for complex visual understanding, multimodal agents, 3D interaction, and medical imaging",
      "tags": [
       "fast",
@@ -19962,56 +20468,6 @@
      "status": "stable"
     },
     {
-     "id": "Qwen/Qwen3.8-27B",
-     "name": "Qwen3.8 27B",
-     "family": "qwen",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "toggle"
-      },
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "xhigh"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "video"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 262144,
-     "maxOutput": 131072,
-     "cost": {
-      "input": 0.15,
-      "output": 1.875,
-      "cache_read": 0.0375
-     },
-     "releaseDate": "2026-08-14",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Dense 27B vision-language model for coding, agent tasks, and image and video understanding",
-     "tags": [
-      "open-weights",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "Qwen/Qwen3.8-Flash",
      "name": "Qwen3.8 Flash",
      "family": "qwen",
@@ -20049,6 +20505,54 @@
      "tags": [
       "open-weights",
       "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "Qwen/Qwen4-35B-A3B",
+     "name": "Qwen4 35B-A3B",
+     "family": "qwen",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "high",
+        "xhigh"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 262144,
+     "cost": {
+      "input": 0.06,
+      "output": 0.36,
+      "cache_read": 0.003
+     },
+     "releaseDate": "2026-12-04",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Qwen 4 small MoE (35B total, 3B active) with vision, tool calling and reasoning",
+     "tags": [
+      "open-weights",
       "reasoning",
       "vision"
      ],
@@ -20441,7 +20945,7 @@
       "cache_read": 0.26,
       "cache_write": 0
      },
-     "releaseDate": "2026-06-13",
+     "releaseDate": "2026-06-16",
      "knowledge": null,
      "openWeights": true,
      "description": "Open flagship GLM for long-horizon coding agents and million-token context work",
@@ -21443,7 +21947,7 @@
       "input": 2.0187,
       "output": 6.16825
      },
-     "releaseDate": "2026-06-13",
+     "releaseDate": "2026-06-16",
      "knowledge": null,
      "openWeights": true,
      "description": "Open flagship GLM for long-horizon coding agents and million-token context work",
@@ -21821,7 +22325,7 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "NOVITA_API_KEY",
-   "defaultModelId": "qwen/qwen4-35b-a3b",
+   "defaultModelId": "deepseek/deepseek-v4.1-flash-1214",
    "models": [
     {
      "id": "deepseek/deepseek-v4.1-flash",
@@ -21924,9 +22428,9 @@
      "status": "stable"
     },
     {
-     "id": "inclusionai/ling-3.0-flash-sante",
-     "name": "Ling 3.0 Flash Sante",
-     "family": "default",
+     "id": "deepseek/deepseek-v4.1-flash-1214",
+     "name": "DeepSeek V4.1 Flash 1214",
+     "family": "deepseek",
      "protocols": [
       "openai-chat"
      ],
@@ -21934,31 +22438,42 @@
      "reasoningOptions": [
       {
        "type": "toggle"
+      },
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "high",
+        "max"
+       ]
       }
      ],
-     "attachment": false,
+     "attachment": true,
      "modalities": {
       "input": [
-       "text"
+       "text",
+       "image"
       ],
       "output": [
        "text"
       ]
      },
-     "contextWindow": 262144,
-     "maxOutput": 32768,
+     "contextWindow": 1048576,
+     "maxOutput": 393216,
      "cost": {
-      "input": 0.075,
-      "output": 0.22,
-      "cache_read": 0.015
+      "input": 0.3,
+      "output": 1.2,
+      "cache_read": 0.006
      },
-     "releaseDate": "2026-09-04",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Health and medicine specialization of Ling 3.0 Flash for medical reasoning and evidence-based retrieval",
+     "releaseDate": "2026-12-14",
+     "knowledge": "2025-05",
+     "openWeights": true,
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
      "tags": [
+      "open-weights",
       "fast",
-      "reasoning"
+      "reasoning",
+      "vision"
      ],
      "status": "stable"
     },
@@ -22821,7 +23336,7 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "VENICE_API_KEY",
-   "defaultModelId": "qwen-4-35b-a3b",
+   "defaultModelId": "deepseek-v4-1-flash-1214",
    "models": [
     {
      "id": "claude-fable-5-2",
@@ -22872,8 +23387,8 @@
      "status": "stable"
     },
     {
-     "id": "deepseek-v4-1-flash-1017-ultrafast",
-     "name": "DeepSeek V4.1 Flash 1017 Ultrafast",
+     "id": "deepseek-v4-1-flash-1214",
+     "name": "DeepSeek V4.1 Flash (1214)",
      "family": "deepseek",
      "protocols": [
       "openai-chat"
@@ -22901,16 +23416,16 @@
       ]
      },
      "contextWindow": 1000000,
-     "maxOutput": 131072,
+     "maxOutput": 262144,
      "cost": {
-      "input": 1.5,
-      "output": 6,
-      "cache_read": 0.03
+      "input": 0.15,
+      "output": 0.6,
+      "cache_read": 0.0075
      },
-     "releaseDate": "2026-10-23",
-     "knowledge": null,
+     "releaseDate": "2026-12-14",
+     "knowledge": "2025-05",
      "openWeights": true,
-     "description": "Fast DeepSeek model for efficient chat, coding help, and agent loops",
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
      "tags": [
       "open-weights",
       "fast",
@@ -22963,42 +23478,6 @@
       "open-weights",
       "fast",
       "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "abliteration-abliterated-model-large-flash",
-     "name": "Abliterated Large Flash",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1000000,
-     "maxOutput": 131072,
-     "cost": {
-      "input": 1.25,
-      "output": 2.5,
-      "cache_read": 0.125
-     },
-     "releaseDate": "2026-10-23",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
-     "tags": [
-      "fast",
       "vision"
      ],
      "status": "stable"
@@ -23087,9 +23566,9 @@
       "cache_read": 0.024
      },
      "releaseDate": "2026-11-20",
-     "knowledge": null,
+     "knowledge": "2026-09",
      "openWeights": true,
-     "description": "Looped MoE reasoning model (26.4B total, 3.4B active) for agentic coding, vision, and knowledge work",
+     "description": "Looped MoE reasoning model (26.4B total, 5.4B active with looping) for agentic coding, vision, and knowledge work",
      "tags": [
       "fast",
       "reasoning",
@@ -23285,73 +23764,6 @@
      "tags": [
       "open-weights",
       "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "openai-gpt-61-terra",
-     "name": "GPT-6.1 Terra",
-     "family": "gpt",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1050000,
-     "maxOutput": 128000,
-     "cost": {
-      "input": 1,
-      "output": 5,
-      "cache_read": 0.05,
-      "cache_write": 1.25,
-      "tiers": [
-       {
-        "input": 2,
-        "output": 7.5,
-        "cache_read": 0.1,
-        "cache_write": 2.5,
-        "tier": {
-         "type": "context",
-         "size": 272000
-        }
-       }
-      ],
-      "context_over_200k": {
-       "input": 2,
-       "output": 7.5,
-       "cache_read": 0.1,
-       "cache_write": 2.5
-      }
-     },
-     "releaseDate": "2026-10-26",
-     "knowledge": "2026-06-01",
-     "openWeights": false,
-     "description": "Fast, efficient model for visual reasoning, precise computer use, and clear, natural writing.",
-     "tags": [
       "reasoning",
       "vision"
      ],
@@ -23622,6 +24034,72 @@
      "status": "stable"
     },
     {
+     "id": "openai-gpt-63-astra",
+     "name": "GPT-6.3 Astra",
+     "family": "gpt",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1050000,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 8,
+      "output": 40,
+      "cache_read": 0.4,
+      "cache_write": 10,
+      "tiers": [
+       {
+        "input": 16,
+        "output": 60,
+        "cache_read": 0.8,
+        "cache_write": 20,
+        "tier": {
+         "type": "context",
+         "size": 272000
+        }
+       }
+      ],
+      "context_over_200k": {
+       "input": 16,
+       "output": 60,
+       "cache_read": 0.8,
+       "cache_write": 20
+      }
+     },
+     "releaseDate": "2026-12-11",
+     "knowledge": "2026-05-18",
+     "openWeights": false,
+     "description": "OpenAI's flagship reasoning model for complex coding, visual design, research and professional work, with native audio understanding.",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "hy4",
      "name": "Hy4",
      "family": "hy",
@@ -23661,6 +24139,53 @@
      "description": "A next-generation multimodal productivity model with significantly enhanced Agent and complex task execution capabilities.",
      "tags": [
       "reasoning"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "obliteratus-kimi-k3-1-pro",
+     "name": "Obliteratus Kimi K3.1 Pro",
+     "family": "kimi",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 131072,
+     "cost": {
+      "input": 1,
+      "output": 5,
+      "cache_read": 0.1
+     },
+     "releaseDate": "2026-12-09",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Kimi multimodal agent model for visual understanding, coding, and planning",
+     "tags": [
+      "open-weights",
+      "reasoning",
+      "vision"
      ],
      "status": "stable"
     },
