@@ -68,12 +68,14 @@ const available: ComposioToolkitSummary[] = Array.from({ length: 52 }, (_, index
   logoUrl: index === 0 ? 'http://insecure.test/logo.svg' : null,
   categories:
     index === 0
-      ? ['Automation', 'Development']
-      : index === 2
-        ? []
-        : index < 25
-          ? ['Automation']
-          : ['Productivity'],
+      ? ['Automation', 'workflow', 'Development']
+      : index === 1
+        ? ['Communication', 'Email']
+        : index === 2
+          ? []
+          : index < 25
+            ? ['Automation']
+            : ['Productivity'],
   toolsCount: 10,
 }));
 const allToolkits: ComposioToolkitSummary[] = [
@@ -169,23 +171,88 @@ describe('AppsView', () => {
     expect(screen.queryByText('App 7')).toBeNull();
   });
 
-  it('groups apps by source categories and provides an uncategorized fallback', () => {
+  it('uses canonical category names and icons while grouping aliases', () => {
     render(<AppsView />);
-    expect(screen.getByRole('button', { name: 'Automation' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Development' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Outros' })).toBeTruthy();
+    const automation = screen.getByRole('button', { name: 'Automação' });
+    const development = screen.getByRole('button', { name: 'Ferramentas de desenvolvimento' });
+    const communication = screen.getByRole('button', { name: 'Comunicação' });
+    const email = screen.getByRole('button', { name: 'E-mail' });
+    const uncategorized = screen.getByRole('button', { name: 'Outros' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Automation' }));
-    expect(screen.getByRole('heading', { name: 'Automation' })).toBeTruthy();
-    expect(screen.getByText('App 0')).toBeTruthy();
+    expect(automation.querySelector('svg')?.classList.contains('lucide-zap')).toBe(true);
+    expect(development.querySelector('svg')?.classList.contains('lucide-code-2')).toBe(true);
+    expect(communication.querySelector('svg')?.classList.contains('lucide-message-square')).toBe(true);
+    expect(email.querySelector('svg')?.classList.contains('lucide-mail')).toBe(true);
+    expect(uncategorized.querySelector('svg')?.classList.contains('lucide-grid-3x3')).toBe(true);
+
+    fireEvent.click(automation);
+    expect(screen.getByRole('heading', { name: 'Automação' })).toBeTruthy();
+    expect(screen.getAllByText('App 0')).toHaveLength(1);
     expect(screen.queryByText('App 26')).toBeNull();
+    expect(
+      screen.getByRole('region', { name: 'Automação' }).querySelector('svg.lucide-zap'),
+    ).toBeTruthy();
+  });
+
+  it('localizes supported category aliases with a distinct semantic icon', () => {
+    const categoryCases = [
+      ['artificial_intelligence', 'IA', 'lucide-bot'],
+      ['workflow', 'Automação', 'lucide-zap'],
+      ['calendar', 'Calendário', 'lucide-calendar-days'],
+      ['communication', 'Comunicação', 'lucide-message-square'],
+      ['crm', 'CRM e vendas', 'lucide-trending-up'],
+      ['data_analytics', 'Dados e análises', 'lucide-database'],
+      ['developer_tools', 'Ferramentas de desenvolvimento', 'lucide-code-2'],
+      ['e-commerce', 'Comércio eletrônico', 'lucide-shopping-cart'],
+      ['email', 'E-mail', 'lucide-mail'],
+      ['file_storage', 'Armazenamento de arquivos', 'lucide-folder-open'],
+      ['finance', 'Finanças', 'lucide-credit-card'],
+      ['marketing', 'Marketing', 'lucide-megaphone'],
+      ['project_management', 'Gerenciamento de projetos', 'lucide-clipboard-list'],
+      ['productivity', 'Produtividade', 'lucide-briefcase'],
+      ['social_media', 'Redes sociais', 'lucide-share-2'],
+      ['customer_support', 'Suporte ao cliente', 'lucide-life-buoy'],
+    ] as const;
+    const categoryToolkits: ComposioToolkitSummary[] = categoryCases.map(
+      ([category], index) => ({
+        slug: `category-${index}`,
+        name: `Category ${index}`,
+        categories: [category],
+        toolsCount: 1,
+      }),
+    );
+    useAppStore.setState({
+      composioToolkits: [
+        ...allToolkits,
+        ...categoryToolkits,
+        {
+          slug: 'custom-category',
+          name: 'Custom category',
+          categories: ['custom_integration_tools'],
+          toolsCount: 1,
+        },
+      ],
+    });
+    render(<AppsView />);
+
+    const iconClasses: string[] = [];
+    for (const [, label, iconClass] of categoryCases) {
+      const button = screen.getByRole('button', { name: label });
+      const icon = button.querySelector('svg');
+      expect(icon?.classList.contains(iconClass)).toBe(true);
+      iconClasses.push(iconClass);
+    }
+    expect(new Set(iconClasses).size).toBe(categoryCases.length);
+
+    const customCategory = screen.getByRole('button', { name: 'Custom Integration Tools' });
+    expect(customCategory.querySelector('svg')?.classList.contains('lucide-grid-3x3')).toBe(true);
   });
 
   it('renders category previews and reveals every available app on demand', () => {
     render(<AppsView />);
     expect(screen.queryByText('App 51')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Productivity' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Produtividade' }));
     expect(screen.getByText('App 25')).toBeTruthy();
     expect(screen.queryByText('App 51')).toBeNull();
 
@@ -259,7 +326,7 @@ describe('AppsView', () => {
 
   it('opens a complete category from its storefront section', () => {
     render(<AppsView />);
-    const automationSection = screen.getByRole('region', { name: 'Automation' });
+    const automationSection = screen.getByRole('region', { name: 'Automação' });
     fireEvent.click(within(automationSection).getByRole('button', { name: 'Ver todos' }));
     expect(screen.getByText('App 0')).toBeTruthy();
     expect(screen.getByText('App 24')).toBeTruthy();

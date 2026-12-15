@@ -9,24 +9,28 @@ import {
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
-  BarChart3,
+  Bot,
+  Briefcase,
+  CalendarDays,
+  ClipboardList,
   Code2,
   CreditCard,
   Database,
-  FileText,
+  FolderOpen,
   Grid3X3,
   LifeBuoy,
   Mail,
   Megaphone,
   MessageSquare,
-  Package,
   Search,
   Settings2,
   Share2,
+  ShoppingCart,
   Star,
   TrendingUp,
   Zap,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { openExternal } from '@/lib/genui/open-external';
 import { useAppStore, useUiStore } from '@/lib/store';
 import type { ComposioConnectionSummary, ComposioToolkitSummary } from '@/lib/types';
@@ -50,43 +54,193 @@ const CATALOG_PAGE_SIZE = 24;
 interface ToolkitCategory {
   id: string;
   label: string;
+  icon: LucideIcon;
   toolkits: ComposioToolkitSummary[];
 }
 
-function categoryId(label: string): string {
-  return label.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+interface CategoryDefinition {
+  id: string;
+  translationKey: string;
+  aliases: readonly string[];
+  icon: LucideIcon;
+}
+
+const CATEGORY_DEFINITIONS: readonly CategoryDefinition[] = [
+  {
+    id: 'ai',
+    translationKey: 'apps.catalogView.categoryNames.ai',
+    aliases: ['AI', 'Artificial Intelligence'],
+    icon: Bot,
+  },
+  {
+    id: 'automation',
+    translationKey: 'apps.catalogView.categoryNames.automation',
+    aliases: ['Automation', 'Workflow', 'Workflows'],
+    icon: Zap,
+  },
+  {
+    id: 'calendar',
+    translationKey: 'apps.catalogView.categoryNames.calendar',
+    aliases: ['Calendar', 'Calendars', 'Scheduling'],
+    icon: CalendarDays,
+  },
+  {
+    id: 'communication',
+    translationKey: 'apps.catalogView.categoryNames.communication',
+    aliases: ['Communication', 'Communications', 'Messaging'],
+    icon: MessageSquare,
+  },
+  {
+    id: 'crm',
+    translationKey: 'apps.catalogView.categoryNames.crm',
+    aliases: ['CRM', 'CRM and Sales', 'Sales', 'Customer Relationship Management'],
+    icon: TrendingUp,
+  },
+  {
+    id: 'data-analytics',
+    translationKey: 'apps.catalogView.categoryNames.dataAnalytics',
+    aliases: ['Data', 'Analytics', 'Data Analytics', 'Data & Analytics'],
+    icon: Database,
+  },
+  {
+    id: 'developer-tools',
+    translationKey: 'apps.catalogView.categoryNames.developerTools',
+    aliases: ['Developer Tools', 'Development', 'Developer', 'Engineering', 'Code'],
+    icon: Code2,
+  },
+  {
+    id: 'ecommerce',
+    translationKey: 'apps.catalogView.categoryNames.ecommerce',
+    aliases: ['E-commerce', 'Ecommerce', 'E Commerce', 'Commerce'],
+    icon: ShoppingCart,
+  },
+  {
+    id: 'email',
+    translationKey: 'apps.catalogView.categoryNames.email',
+    aliases: ['Email', 'E-mail', 'Mail'],
+    icon: Mail,
+  },
+  {
+    id: 'file-storage',
+    translationKey: 'apps.catalogView.categoryNames.fileStorage',
+    aliases: ['File Storage', 'Cloud Storage', 'Storage'],
+    icon: FolderOpen,
+  },
+  {
+    id: 'finance',
+    translationKey: 'apps.catalogView.categoryNames.finance',
+    aliases: ['Finance', 'Payments', 'Payment', 'Billing'],
+    icon: CreditCard,
+  },
+  {
+    id: 'marketing',
+    translationKey: 'apps.catalogView.categoryNames.marketing',
+    aliases: ['Marketing', 'Campaigns', 'Advertising'],
+    icon: Megaphone,
+  },
+  {
+    id: 'project-management',
+    translationKey: 'apps.catalogView.categoryNames.projectManagement',
+    aliases: ['Project Management', 'Projects'],
+    icon: ClipboardList,
+  },
+  {
+    id: 'productivity',
+    translationKey: 'apps.catalogView.categoryNames.productivity',
+    aliases: ['Productivity'],
+    icon: Briefcase,
+  },
+  {
+    id: 'social-media',
+    translationKey: 'apps.catalogView.categoryNames.socialMedia',
+    aliases: ['Social Media', 'Social', 'Community'],
+    icon: Share2,
+  },
+  {
+    id: 'support',
+    translationKey: 'apps.catalogView.categoryNames.support',
+    aliases: ['Customer Support', 'Support', 'Helpdesk', 'Help'],
+    icon: LifeBuoy,
+  },
+];
+
+function normalizeCategoryKey(value: string): string {
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .replace(/&/g, ' and ')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+const CATEGORY_BY_ALIAS = new Map<string, CategoryDefinition>(
+  CATEGORY_DEFINITIONS.flatMap((definition) =>
+    definition.aliases.map((alias) => [normalizeCategoryKey(alias), definition] as const),
+  ),
+);
+
+function humanizeCategoryLabel(value: string): string {
+  const spaced = value
+    .trim()
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[._-]+/g, ' ')
+    .replace(/\s+/g, ' ');
+  return spaced.replace(/(^|\s)\p{L}/gu, (letter) => letter.toLocaleUpperCase());
 }
 
 function groupToolkitsByCategory(
   toolkits: ComposioToolkitSummary[],
   uncategorizedLabel: string,
+  translateCategory: (translationKey: string) => string,
 ): ToolkitCategory[] {
   const groups = new Map<
     string,
     { category: ToolkitCategory; seen: Set<string> }
   >();
-  const uncategorizedId = categoryId(uncategorizedLabel);
+  const uncategorizedId = '__uncategorized__';
+
   for (const toolkit of toolkits) {
-    const labels = [
-      ...new Set((toolkit.categories ?? []).map((value) => value.trim()).filter(Boolean)),
+    const rawLabels = [
+      ...new Set(
+        (toolkit.categories ?? []).map((value) => value.trim()).filter(Boolean),
+      ),
     ];
-    if (labels.length === 0) labels.push(uncategorizedLabel);
-    for (const label of labels) {
-      const id = categoryId(label);
-      const existing = groups.get(id);
+    const categories =
+      rawLabels.length > 0
+        ? rawLabels.map((rawLabel) => {
+            const definition = CATEGORY_BY_ALIAS.get(normalizeCategoryKey(rawLabel));
+            return {
+              id:
+                definition?.id ??
+                `custom:${normalizeCategoryKey(rawLabel).replace(/\s+/g, '-')}`,
+              label: definition
+                ? translateCategory(definition.translationKey)
+                : humanizeCategoryLabel(rawLabel),
+              icon: definition?.icon ?? Grid3X3,
+            };
+          })
+        : [{ id: uncategorizedId, label: uncategorizedLabel, icon: Grid3X3 }];
+    const uniqueCategories = new Map(categories.map((category) => [category.id, category]));
+
+    for (const category of uniqueCategories.values()) {
+      const existing = groups.get(category.id);
       if (existing) {
         if (!existing.seen.has(toolkit.slug)) {
           existing.seen.add(toolkit.slug);
           existing.category.toolkits.push(toolkit);
         }
       } else {
-        groups.set(id, {
-          category: { id, label, toolkits: [toolkit] },
+        groups.set(category.id, {
+          category: { ...category, toolkits: [toolkit] },
           seen: new Set([toolkit.slug]),
         });
       }
     }
   }
+
   return [...groups.values()]
     .map((entry) => entry.category)
     .sort((left, right) => {
@@ -151,22 +305,7 @@ export function preferredConnections(
   return bySlug;
 }
 
-function CategoryIcon({ category }: { category: string }) {
-  const normalized = category.toLocaleLowerCase();
-  let Icon = Grid3X3;
-  if (/automation|workflow/.test(normalized)) Icon = Zap;
-  else if (/data|analytic|database/.test(normalized)) Icon = Database;
-  else if (/development|developer|code|engineering/.test(normalized)) Icon = Code2;
-  else if (/doc|file|document/.test(normalized)) Icon = FileText;
-  else if (/email|mail/.test(normalized)) Icon = Mail;
-  else if (/marketing|campaign|publish/.test(normalized)) Icon = Megaphone;
-  else if (/messag|communication|chat/.test(normalized)) Icon = MessageSquare;
-  else if (/payment|billing|finance/.test(normalized)) Icon = CreditCard;
-  else if (/product|project/.test(normalized)) Icon = Package;
-  else if (/social|community/.test(normalized)) Icon = Share2;
-  else if (/support|help/.test(normalized)) Icon = LifeBuoy;
-  else if (/sale|crm/.test(normalized)) Icon = TrendingUp;
-  else if (/report/.test(normalized)) Icon = BarChart3;
+function CategoryIcon({ icon: Icon }: { icon: LucideIcon }) {
   return <Icon aria-hidden="true" className="size-4 shrink-0" />;
 }
 
@@ -310,7 +449,12 @@ export function AppsView() {
     [toolkits, connectedBySlug],
   );
   const allCategories = useMemo(
-    () => groupToolkitsByCategory(toolkits, t('apps.catalogView.otherCategory')),
+    () =>
+      groupToolkitsByCategory(
+        toolkits,
+        t('apps.catalogView.otherCategory'),
+        (translationKey) => t(translationKey),
+      ),
     [toolkits, t],
   );
   const categories = useMemo(
@@ -559,7 +703,7 @@ export function AppsView() {
                           : 'text-foreground-muted hover:bg-surface-hover/60 hover:text-foreground'
                       }`}
                     >
-                      <CategoryIcon category={category.label} />
+                      <CategoryIcon icon={category.icon} />
                       <span className="truncate">{category.label}</span>
                     </button>
                   </li>
@@ -624,6 +768,9 @@ export function AppsView() {
             ) : activeCategory !== FEATURED_CATEGORY ? (
               <CatalogSection
                 title={activeGroup?.label ?? t('apps.catalogView.otherCategory')}
+                headingExtra={
+                  activeGroup ? <CategoryIcon icon={activeGroup.icon} /> : undefined
+                }
                 count={t('apps.catalogView.count', { count: catalogItems.length })}
               >
                 <CatalogGrid>{renderAvailableTiles(visibleCatalogItems)}</CatalogGrid>
@@ -637,6 +784,7 @@ export function AppsView() {
                   <CatalogSection
                     key={category.id}
                     title={category.label}
+                    headingExtra={<CategoryIcon icon={category.icon} />}
                     className="[content-visibility:auto] [contain-intrinsic-size:auto_20rem]"
                     count={
                       <span className="flex items-center gap-3">

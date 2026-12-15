@@ -278,8 +278,8 @@ impl ComposioClient {
                             values
                                 .iter()
                                 .filter_map(|entry| {
-                                    optional_str(entry, "slug")
-                                        .or_else(|| optional_str(entry, "name"))
+                                    optional_str(entry, "name")
+                                        .or_else(|| optional_str(entry, "slug"))
                                         .or_else(|| entry.as_str().map(str::to_string))
                                 })
                                 .collect()
@@ -358,7 +358,11 @@ mod tests {
                 "meta": {
                     "description": "Send and read mail",
                     "logo": "https://example.test/gmail.svg",
-                    "categories": [{ "slug": "Communication" }, "Email"],
+                    "categories": [
+                        { "slug": "communication", "name": "Communication" },
+                        { "slug": "email" },
+                        "Email"
+                    ],
                     "tools_count": 42
                 }
             }]
@@ -368,7 +372,14 @@ mod tests {
         let gmail = &toolkits[0];
         assert_eq!(gmail.description.as_deref(), Some("Send and read mail"));
         assert_eq!(gmail.logo_url.as_deref(), Some("https://example.test/gmail.svg"));
-        assert_eq!(gmail.categories, vec!["Communication".to_string(), "Email".to_string()]);
+        assert_eq!(
+            gmail.categories,
+            vec![
+                "Communication".to_string(),
+                "email".to_string(),
+                "Email".to_string()
+            ]
+        );
         assert_eq!(gmail.tools_count, Some(42));
     }
 
