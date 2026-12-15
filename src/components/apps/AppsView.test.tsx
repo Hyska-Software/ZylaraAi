@@ -244,8 +244,11 @@ describe('AppsView', () => {
     }
     expect(new Set(iconClasses).size).toBe(categoryCases.length);
 
-    const customCategory = screen.getByRole('button', { name: 'Custom Integration Tools' });
-    expect(customCategory.querySelector('svg')?.classList.contains('lucide-grid-3x3')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Custom Integration Tools' })).toBeNull();
+    const otherCategory = screen.getByRole('button', { name: 'Outros' });
+    expect(otherCategory.querySelector('svg')?.classList.contains('lucide-grid-3x3')).toBe(true);
+    fireEvent.click(otherCategory);
+    expect(screen.getByText('Custom category')).toBeTruthy();
   });
 
   it('renders category previews and reveals every available app on demand', () => {

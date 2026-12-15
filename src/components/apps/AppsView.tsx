@@ -182,15 +182,6 @@ const CATEGORY_BY_ALIAS = new Map<string, CategoryDefinition>(
   ),
 );
 
-function humanizeCategoryLabel(value: string): string {
-  const spaced = value
-    .trim()
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/[._-]+/g, ' ')
-    .replace(/\s+/g, ' ');
-  return spaced.replace(/(^|\s)\p{L}/gu, (letter) => letter.toLocaleUpperCase());
-}
-
 function groupToolkitsByCategory(
   toolkits: ComposioToolkitSummary[],
   uncategorizedLabel: string,
@@ -208,21 +199,21 @@ function groupToolkitsByCategory(
         (toolkit.categories ?? []).map((value) => value.trim()).filter(Boolean),
       ),
     ];
-    const categories =
-      rawLabels.length > 0
-        ? rawLabels.map((rawLabel) => {
-            const definition = CATEGORY_BY_ALIAS.get(normalizeCategoryKey(rawLabel));
-            return {
-              id:
-                definition?.id ??
-                `custom:${normalizeCategoryKey(rawLabel).replace(/\s+/g, '-')}`,
-              label: definition
-                ? translateCategory(definition.translationKey)
-                : humanizeCategoryLabel(rawLabel),
-              icon: definition?.icon ?? Grid3X3,
-            };
-          })
-        : [{ id: uncategorizedId, label: uncategorizedLabel, icon: Grid3X3 }];
+    const categories = rawLabels.flatMap((rawLabel) => {
+      const definition = CATEGORY_BY_ALIAS.get(normalizeCategoryKey(rawLabel));
+      return definition
+        ? [
+            {
+              id: definition.id,
+              label: translateCategory(definition.translationKey),
+              icon: definition.icon,
+            },
+          ]
+        : [];
+    });
+    if (categories.length === 0) {
+      categories.push({ id: uncategorizedId, label: uncategorizedLabel, icon: Grid3X3 });
+    }
     const uniqueCategories = new Map(categories.map((category) => [category.id, category]));
 
     for (const category of uniqueCategories.values()) {
