@@ -38,9 +38,12 @@ const COMPOSIO_SETTINGS_CONVERSATION = 'composio:settings';
 
 const COMPOSIO_WATCH_INTERVAL_MS = 2_000;
 const COMPOSIO_WATCH_TIMEOUT_MS = 180_000;
+/** Toolkit catalog is large and rarely changes; connections still refresh on each visit. */
+const COMPOSIO_TOOLKITS_TTL_MS = 5 * 60 * 1000;
 /** One bounded watcher per toolkit; values cancel its pending poll. */
 const composioWatchers = new Map<string, () => void>();
 const composioWatchTimers = new Map<string, ReturnType<typeof setTimeout>>();
+let composioRefreshInFlight: Promise<void> | null = null;
 
 function connectionSignature(connections: ComposioConnectionSummary[]): string {
   return connections
@@ -220,6 +223,8 @@ interface AppState {
   composioStatus: ComposioStatus | null;
   composioConnections: ComposioConnectionSummary[];
   composioToolkits: ComposioToolkitSummary[];
+  /** Last successful toolkit catalog fetch, used to skip redundant reloads. */
+  composioToolkitsFetchedAt: number | null;
   composioLoading: boolean;
   composioError: string | null;
   providers: ProviderInfo[];
@@ -243,7 +248,7 @@ interface AppState {
    */
   reloadSettings: () => Promise<void>;
   setProviderKey: (providerId: string, key: string | null) => Promise<void>;
-  refreshComposio: () => Promise<void>;
+  refreshComposio: (force?: boolean) => Promise<void>;
   /** Polls until a new active connection for `toolkit` appears; returns a cancel function. */
   watchComposioConnection: (toolkit: string) => () => void;
   setComposioKey: (key: string | null) => Promise<void>;
@@ -333,6 +338,7 @@ export const useAppStore = create<AppState>()(
       composioStatus: null,
       composioConnections: [],
       composioToolkits: [],
+      composioToolkitsFetchedAt: null,
       composioLoading: false,
       composioError: null,
       providers: [],
@@ -453,40 +459,75 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      refreshComposio: async () => {
-        set({ composioLoading: true, composioError: null });
-        try {
-          const status = await api.composioStatus();
-          if (status.state === 'not_configured') {
-            set({
-              composioStatus: status,
-              composioConnections: [],
-              composioToolkits: [],
-              composioLoading: false,
-            });
-            return;
-          }
-          const [connections, toolkits] = await Promise.all([
-            api.composioConnections(),
-            api.composioToolkits().catch(() => []),
-          ]);
-          set({
-            composioStatus: status,
-            composioConnections: connections.items,
-            composioToolkits: toolkits,
-            composioLoading: false,
-          });
-        } catch (error) {
-          set({ composioError: errorMessage(error), composioLoading: false });
+      refreshComposio: async (force = false) => {
+        if (composioRefreshInFlight) {
+          if (!force) return composioRefreshInFlight;
+          await composioRefreshInFlight.catch(() => undefined);
         }
+
+        const run = (async () => {
+          set({ composioLoading: true, composioError: null });
+          try {
+            const status = await api.composioStatus();
+            if (status.state === 'not_configured') {
+              set({
+                composioStatus: status,
+                composioConnections: [],
+                composioToolkits: [],
+                composioToolkitsFetchedAt: null,
+                composioLoading: false,
+              });
+              return;
+            }
+            const snapshot = get();
+            const hasToolkits = snapshot.composioToolkits.length > 0;
+            const toolkitsFresh =
+              hasToolkits &&
+              snapshot.composioToolkitsFetchedAt !== null &&
+              Date.now() - snapshot.composioToolkitsFetchedAt < COMPOSIO_TOOLKITS_TTL_MS;
+            const fetchToolkits = force || !toolkitsFresh;
+            const [connections, toolkitResult] = await Promise.all([
+              api.composioConnections(),
+              fetchToolkits
+                ? api.composioToolkits().then(
+                    (toolkits) => ({ ok: true, toolkits }),
+                    () => ({ ok: false, toolkits: snapshot.composioToolkits }),
+                  )
+                : Promise.resolve({ ok: true, toolkits: snapshot.composioToolkits }),
+            ]);
+            set((state) => ({
+              composioStatus: status,
+              composioConnections:
+                connectionSignature(connections.items) ===
+                connectionSignature(state.composioConnections)
+                  ? state.composioConnections
+                  : connections.items,
+              composioToolkits: toolkitResult.toolkits,
+              composioToolkitsFetchedAt:
+                fetchToolkits && toolkitResult.ok
+                  ? Date.now()
+                  : state.composioToolkitsFetchedAt,
+              composioLoading: false,
+            }));
+          } catch (error) {
+            set({ composioError: errorMessage(error), composioLoading: false });
+          }
+        })();
+
+        let tracked: Promise<void>;
+        tracked = run.finally(() => {
+          if (composioRefreshInFlight === tracked) composioRefreshInFlight = null;
+        });
+        composioRefreshInFlight = tracked;
+        return tracked;
       },
 
       setComposioKey: async (key) => {
         set({ composioLoading: true, composioError: null });
         try {
           const status = await api.composioSetKey(key);
-          set({ composioStatus: status });
-          await get().refreshComposio();
+          set({ composioStatus: status, composioToolkitsFetchedAt: null });
+          await get().refreshComposio(true);
         } catch (error) {
           set({ composioError: errorMessage(error), composioLoading: false });
         }
@@ -570,6 +611,7 @@ export const useAppStore = create<AppState>()(
           if (removed) composioWatchers.get(removed.toolkit)?.();
           await get().refreshComposio();
         } catch (error) {
+          // Keep the cached data so a failed disconnect does not blank the page.
           set({ composioError: errorMessage(error) });
         }
       },

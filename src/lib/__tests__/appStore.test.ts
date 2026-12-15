@@ -528,6 +528,7 @@ describe('appStore — Composio slice', () => {
       composioStatus: null,
       composioConnections: [],
       composioToolkits: [],
+      composioToolkitsFetchedAt: null,
       composioLoading: false,
       composioError: null,
     });
@@ -539,6 +540,73 @@ describe('appStore — Composio slice', () => {
     expect(state.composioStatus).toEqual(status);
     expect(state.composioToolkits).toEqual([{ slug: 'gmail', name: 'Gmail' }]);
     expect(state.composioLoading).toBe(false);
+  });
+
+  it('reuses cached toolkits within the TTL while refreshing connections', async () => {
+    await useAppStore.getState().refreshComposio();
+    await useAppStore.getState().refreshComposio();
+
+    expect(mocks.api.composioStatus).toHaveBeenCalledTimes(2);
+    expect(mocks.api.composioConnections).toHaveBeenCalledTimes(2);
+    expect(mocks.api.composioToolkits).toHaveBeenCalledTimes(1);
+  });
+
+  it('forces a toolkit refresh and refetches after the cache TTL', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
+
+    await useAppStore.getState().refreshComposio();
+    expect(mocks.api.composioToolkits).toHaveBeenCalledTimes(1);
+
+    await useAppStore.getState().refreshComposio(true);
+    expect(mocks.api.composioToolkits).toHaveBeenCalledTimes(2);
+
+    vi.advanceTimersByTime(5 * 60 * 1000 + 1);
+    await useAppStore.getState().refreshComposio();
+    expect(mocks.api.composioToolkits).toHaveBeenCalledTimes(3);
+  });
+
+  it('deduplicates concurrent non-forced refreshes', async () => {
+    let resolveStatus: (value: ComposioStatus) => void = () => {};
+    mocks.api.composioStatus.mockImplementationOnce(
+      () =>
+        new Promise<ComposioStatus>((resolve) => {
+          resolveStatus = resolve;
+        }),
+    );
+
+    const first = useAppStore.getState().refreshComposio();
+    const second = useAppStore.getState().refreshComposio();
+    resolveStatus(status);
+    await Promise.all([first, second]);
+
+    expect(mocks.api.composioStatus).toHaveBeenCalledTimes(1);
+    expect(mocks.api.composioConnections).toHaveBeenCalledTimes(1);
+    expect(mocks.api.composioToolkits).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps cached toolkits when a forced refresh fails', async () => {
+    await useAppStore.getState().refreshComposio();
+    const cached = useAppStore.getState().composioToolkits;
+    mocks.api.composioToolkits.mockRejectedValueOnce(new Error('offline'));
+
+    await useAppStore.getState().refreshComposio(true);
+
+    const state = useAppStore.getState();
+    expect(state.composioToolkits).toBe(cached);
+    expect(state.composioError).toBeNull();
+    expect(mocks.api.composioToolkits).toHaveBeenCalledTimes(2);
+  });
+
+  it('invalidates the toolkit cache after changing the key and reuses it on disconnect', async () => {
+    await useAppStore.getState().refreshComposio();
+    expect(mocks.api.composioToolkits).toHaveBeenCalledTimes(1);
+
+    await useAppStore.getState().setComposioKey('ckey_new');
+    expect(mocks.api.composioToolkits).toHaveBeenCalledTimes(2);
+
+    await useAppStore.getState().disconnectComposio('ca_1');
+    expect(mocks.api.composioToolkits).toHaveBeenCalledTimes(2);
   });
 
   it('uses a synthetic conversation id for Settings-initiated links', async () => {

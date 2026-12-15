@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Ellipsis, Plus, RotateCw, Trash2 } from 'lucide-react';
 import {
@@ -23,13 +23,21 @@ interface AppTileProps {
   featuredCompact?: boolean;
   className?: string;
   onConnect: (slug: string) => void;
-  onReconnect: (slug: string) => void;
-  onRemove: () => void;
-  onConfirmRemove: () => void;
-  onCancelRemove: () => void;
+  onReconnect?: (slug: string) => void;
+  onRemove?: (connectedAccountId: string) => void;
+  onConfirmRemove?: (connectedAccountId: string) => void;
+  onCancelRemove?: () => void;
 }
 
-function AppGlyph({ toolkit, featured = false }: { toolkit: ComposioToolkitSummary; featured?: boolean }) {
+function AppGlyph({
+  toolkit,
+  featured = false,
+  eager = false,
+}: {
+  toolkit: ComposioToolkitSummary;
+  featured?: boolean;
+  eager?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
   const url = toolkit.logoUrl;
   if (url && /^https:\/\//i.test(url) && !failed) {
@@ -37,6 +45,8 @@ function AppGlyph({ toolkit, featured = false }: { toolkit: ComposioToolkitSumma
       <img
         src={url}
         alt=""
+        loading={eager ? 'eager' : 'lazy'}
+        decoding="async"
         onError={() => setFailed(true)}
         className={cn(
           'shrink-0 rounded-md bg-surface-hover object-contain p-1',
@@ -59,7 +69,7 @@ function AppGlyph({ toolkit, featured = false }: { toolkit: ComposioToolkitSumma
   );
 }
 
-export function AppTile({
+export const AppTile = memo(function AppTile({
   toolkit,
   connection,
   pending,
@@ -84,10 +94,20 @@ export function AppTile({
       </Badge>
       {confirming ? (
         <>
-          <Button type="button" size="sm" variant="danger" onClick={onConfirmRemove}>
+          <Button
+            type="button"
+            size="sm"
+            variant="danger"
+            onClick={() => onConfirmRemove?.(connection.connectedAccountId)}
+          >
             {t('apps.catalogView.confirmRemove')}
           </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={onCancelRemove}>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => onCancelRemove?.()}
+          >
             {t('apps.catalogView.cancel')}
           </Button>
         </>
@@ -106,11 +126,14 @@ export function AppTile({
             <DropdownMenuItem
               icon={<RotateCw className="size-3.5" />}
               disabled={pending}
-              onSelect={() => onReconnect(toolkit.slug)}
+              onSelect={() => onReconnect?.(toolkit.slug)}
             >
               {t('apps.catalogView.reconnect')}
             </DropdownMenuItem>
-            <DropdownMenuItem icon={<Trash2 className="size-3.5" />} onSelect={onRemove}>
+            <DropdownMenuItem
+              icon={<Trash2 className="size-3.5" />}
+              onSelect={() => onRemove?.(connection.connectedAccountId)}
+            >
               {t('apps.catalogView.remove')}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -143,7 +166,7 @@ export function AppTile({
       >
         <div className="relative z-10 flex min-w-0 flex-1 flex-col">
           <div className="flex min-w-0 items-start gap-3">
-            <AppGlyph toolkit={toolkit} />
+            <AppGlyph toolkit={toolkit} eager />
             <div className="min-w-0 flex-1">
               <h3 className="truncate text-[13px] font-semibold text-foreground">{name}</h3>
               <p className="mt-1 line-clamp-1 text-[11px] text-foreground-muted">{description}</p>
@@ -176,7 +199,7 @@ export function AppTile({
         />
         <div className="relative z-10 flex min-w-0 flex-1 flex-col">
           <div className="flex items-start justify-between gap-3">
-            <AppGlyph toolkit={toolkit} featured />
+            <AppGlyph toolkit={toolkit} featured eager />
             {toolkit.toolsCount != null ? (
               <span className="rounded-full bg-surface px-2 py-1 text-[10px] text-foreground-muted">
                 {t('apps.catalogView.toolCount', { count: toolkit.toolsCount })}
@@ -198,11 +221,11 @@ export function AppTile({
   return (
     <CatalogTile
       aria-busy={pending || undefined}
-      glyph={<AppGlyph toolkit={toolkit} />}
+      glyph={<AppGlyph toolkit={toolkit} eager={Boolean(connection)} />}
       title={name}
       description={description}
       trailing={connectionActions}
       className={className}
     />
   );
-}
+});

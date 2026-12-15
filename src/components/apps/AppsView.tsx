@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
   BarChart3,
@@ -36,6 +43,8 @@ import { AppTile } from './AppTile';
 
 const FEATURED_CATEGORY = '__featured__';
 const FEATURED_TILE_COUNT = 6;
+const CATEGORY_PREVIEW_COUNT = 8;
+const CATALOG_PAGE_SIZE = 24;
 
 interface ToolkitCategory {
   id: string;
@@ -51,37 +60,62 @@ function groupToolkitsByCategory(
   toolkits: ComposioToolkitSummary[],
   uncategorizedLabel: string,
 ): ToolkitCategory[] {
-  const groups = new Map<string, ToolkitCategory>();
+  const groups = new Map<
+    string,
+    { category: ToolkitCategory; seen: Set<string> }
+  >();
+  const uncategorizedId = categoryId(uncategorizedLabel);
   for (const toolkit of toolkits) {
-    const labels = [...new Set((toolkit.categories ?? []).map((value) => value.trim()).filter(Boolean))];
+    const labels = [
+      ...new Set((toolkit.categories ?? []).map((value) => value.trim()).filter(Boolean)),
+    ];
     if (labels.length === 0) labels.push(uncategorizedLabel);
     for (const label of labels) {
       const id = categoryId(label);
       const existing = groups.get(id);
       if (existing) {
-        if (!existing.toolkits.some((item) => item.slug === toolkit.slug)) {
-          existing.toolkits.push(toolkit);
+        if (!existing.seen.has(toolkit.slug)) {
+          existing.seen.add(toolkit.slug);
+          existing.category.toolkits.push(toolkit);
         }
       } else {
-        groups.set(id, { id, label, toolkits: [toolkit] });
+        groups.set(id, {
+          category: { id, label, toolkits: [toolkit] },
+          seen: new Set([toolkit.slug]),
+        });
       }
     }
   }
-  return [...groups.values()].sort((left, right) => {
-    if (left.id === categoryId(uncategorizedLabel)) return 1;
-    if (right.id === categoryId(uncategorizedLabel)) return -1;
-    return left.label.localeCompare(right.label, undefined, { sensitivity: 'base' });
-  });
+  return [...groups.values()]
+    .map((entry) => entry.category)
+    .sort((left, right) => {
+      if (left.id === uncategorizedId) return 1;
+      if (right.id === uncategorizedId) return -1;
+      return left.label.localeCompare(right.label, undefined, { sensitivity: 'base' });
+    });
 }
 
-function filterByQuery(toolkits: ComposioToolkitSummary[], query: string): ComposioToolkitSummary[] {
+function searchTextFor(toolkit: ComposioToolkitSummary): string {
+  return [
+    toolkit.slug,
+    toolkit.name,
+    toolkit.description,
+    toolkit.app,
+    ...(toolkit.categories ?? []),
+  ]
+    .filter((value): value is string => typeof value === 'string')
+    .join('\n')
+    .toLocaleLowerCase();
+}
+
+function filterByQuery(
+  toolkits: ComposioToolkitSummary[],
+  query: string,
+  searchIndex: ReadonlyMap<string, string>,
+): ComposioToolkitSummary[] {
   const normalized = query.trim().toLocaleLowerCase();
   if (!normalized) return toolkits;
-  return toolkits.filter((toolkit) =>
-    [toolkit.slug, toolkit.name, toolkit.description, toolkit.app, ...(toolkit.categories ?? [])]
-      .filter((value): value is string => typeof value === 'string')
-      .some((value) => value.toLocaleLowerCase().includes(normalized)),
-  );
+  return toolkits.filter((toolkit) => searchIndex.get(toolkit.slug)?.includes(normalized));
 }
 
 function featuredToolkits(toolkits: ComposioToolkitSummary[]): ComposioToolkitSummary[] {
@@ -135,6 +169,40 @@ function CategoryIcon({ category }: { category: string }) {
   return <Icon aria-hidden="true" className="size-4 shrink-0" />;
 }
 
+/**
+ * Keeps category/search grids small on first paint while still exposing every
+ * app through an incremental "More apps" button (and auto-reveal near the end
+ * when IntersectionObserver is available).
+ */
+function useIncrementalReveal(resetKey: string, pageSize: number, totalCount: number) {
+  const [reveal, setReveal] = useState({ key: resetKey, count: pageSize });
+  const visibleCount = reveal.key === resetKey ? reveal.count : pageSize;
+  const hasMore = totalCount > visibleCount;
+  const showMore = useCallback(() => {
+    setReveal((current) => ({
+      key: resetKey,
+      count: (current.key === resetKey ? current.count : pageSize) + pageSize,
+    }));
+  }, [resetKey, pageSize]);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!hasMore || typeof IntersectionObserver === 'undefined') return;
+    const node = sentinelRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) showMore();
+      },
+      { rootMargin: '200px 0px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, showMore]);
+
+  return { visibleCount, hasMore, showMore, sentinelRef };
+}
+
 export function AppsView() {
   const { t } = useTranslation('settings');
   const status = useAppStore((state) => state.composioStatus);
@@ -154,10 +222,12 @@ export function AppsView() {
   const openSettings = useUiStore((state) => state.openSettings);
 
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
   const [selectedCategory, setSelectedCategory] = useState(FEATURED_CATEGORY);
   const [pendingToolkit, setPendingToolkit] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const stopWatching = useRef<(() => void) | null>(null);
+  const pendingRef = useRef(false);
 
   useEffect(() => {
     void refreshComposio();
@@ -165,11 +235,19 @@ export function AppsView() {
 
   useEffect(() => () => stopWatching.current?.(), []);
 
+  const toolkitBySlug = useMemo(
+    () => new Map(toolkits.map((toolkit) => [toolkit.slug, toolkit])),
+    [toolkits],
+  );
+  const searchIndex = useMemo(
+    () => new Map(toolkits.map((toolkit) => [toolkit.slug, searchTextFor(toolkit)])),
+    [toolkits],
+  );
   const connectedBySlug = useMemo(() => preferredConnections(connections), [connections]);
   const connectedTiles = useMemo(
     () =>
       Array.from(connectedBySlug.values()).map((connection) => {
-        const info = toolkits.find((toolkit) => toolkit.slug === connection.toolkit);
+        const info = toolkitBySlug.get(connection.toolkit);
         return (
           info ?? {
             slug: connection.toolkit,
@@ -182,49 +260,104 @@ export function AppsView() {
           }
         );
       }),
-    [connectedBySlug, toolkits],
+    [connectedBySlug, toolkitBySlug],
   );
   const available = useMemo(
     () => toolkits.filter((toolkit) => !connectedBySlug.has(toolkit.slug)),
     [toolkits, connectedBySlug],
   );
+  const allCategories = useMemo(
+    () => groupToolkitsByCategory(toolkits, t('apps.catalogView.otherCategory')),
+    [toolkits, t],
+  );
   const categories = useMemo(
-    () => groupToolkitsByCategory(available, t('apps.catalogView.otherCategory')),
-    [available, t],
+    () =>
+      allCategories
+        .map((category) => ({
+          ...category,
+          toolkits: category.toolkits.filter((toolkit) => !connectedBySlug.has(toolkit.slug)),
+        }))
+        .filter((category) => category.toolkits.length > 0),
+    [allCategories, connectedBySlug],
   );
   const featured = useMemo(() => featuredToolkits(available), [available]);
-  const filtered = useMemo(() => filterByQuery(available, query), [available, query]);
+  const featuredSlugs = useMemo(() => new Set(featured.map((toolkit) => toolkit.slug)), [featured]);
+  const categorySections = useMemo(
+    () =>
+      categories
+        .map((category) => ({
+          category,
+          items: category.toolkits.filter((toolkit) => !featuredSlugs.has(toolkit.slug)),
+        }))
+        .filter((section) => section.items.length > 0),
+    [categories, featuredSlugs],
+  );
+  const normalizedQuery = deferredQuery.trim();
+  const isSearching = normalizedQuery.length > 0;
+  const filtered = useMemo(
+    () => filterByQuery(available, deferredQuery, searchIndex),
+    [available, deferredQuery, searchIndex],
+  );
   const filteredSlugs = useMemo(() => new Set(filtered.map((toolkit) => toolkit.slug)), [filtered]);
   const hasSelectedCategory = categories.some((category) => category.id === selectedCategory);
   const activeCategory =
     selectedCategory !== FEATURED_CATEGORY && !hasSelectedCategory
       ? FEATURED_CATEGORY
       : selectedCategory;
-  const activeGroup = categories.find((category) => category.id === activeCategory);
-  const featuredSlugs = useMemo(() => new Set(featured.map((toolkit) => toolkit.slug)), [featured]);
-  const catalogItems = activeGroup
-    ? activeGroup.toolkits.filter((toolkit) => filteredSlugs.has(toolkit.slug))
-    : filtered;
+  const activeGroup = useMemo(
+    () => categories.find((category) => category.id === activeCategory),
+    [categories, activeCategory],
+  );
+  const catalogItems = useMemo(
+    () =>
+      activeGroup
+        ? activeGroup.toolkits.filter((toolkit) => filteredSlugs.has(toolkit.slug))
+        : filtered,
+    [activeGroup, filtered, filteredSlugs],
+  );
+  const catalogResetKey = `${activeCategory}\u0000${normalizedQuery}`;
+  const {
+    visibleCount,
+    hasMore: hasMoreCatalogItems,
+    showMore: showMoreCatalogItems,
+    sentinelRef,
+  } = useIncrementalReveal(catalogResetKey, CATALOG_PAGE_SIZE, catalogItems.length);
+  const visibleCatalogItems = useMemo(
+    () => catalogItems.slice(0, visibleCount),
+    [catalogItems, visibleCount],
+  );
 
-  async function connect(slug: string) {
-    if (pendingToolkit) return;
-    setPendingToolkit(slug);
-    try {
-      const url = await connectComposio(slug);
-      if (url) {
-        await openExternal(url);
-        stopWatching.current?.();
-        stopWatching.current = watchComposioConnection(slug);
+  const connect = useCallback(
+    async (slug: string) => {
+      if (pendingRef.current) return;
+      pendingRef.current = true;
+      setPendingToolkit(slug);
+      try {
+        const url = await connectComposio(slug);
+        if (url) {
+          await openExternal(url);
+          stopWatching.current?.();
+          stopWatching.current = watchComposioConnection(slug);
+        }
+      } finally {
+        pendingRef.current = false;
+        setPendingToolkit(null);
       }
-    } finally {
-      setPendingToolkit(null);
-    }
-  }
-
-  async function remove(id: string) {
-    setConfirmId(null);
-    await disconnectComposio(id);
-  }
+    },
+    [connectComposio, watchComposioConnection],
+  );
+  const handleConnect = useCallback((slug: string) => void connect(slug), [connect]);
+  const handleRequestRemove = useCallback((connectedAccountId: string) => {
+    setConfirmId(connectedAccountId);
+  }, []);
+  const handleCancelRemove = useCallback(() => setConfirmId(null), []);
+  const handleConfirmRemove = useCallback(
+    (connectedAccountId: string) => {
+      setConfirmId(null);
+      void disconnectComposio(connectedAccountId);
+    },
+    [disconnectComposio],
+  );
 
   function goBack() {
     if (layoutMode === 'code') setCodeView('session');
@@ -246,11 +379,7 @@ export function AppsView() {
         toolkit={toolkit}
         pending={pendingToolkit === toolkit.slug}
         confirming={false}
-        onConnect={(slug) => void connect(slug)}
-        onReconnect={(slug) => void connect(slug)}
-        onRemove={() => {}}
-        onConfirmRemove={() => {}}
-        onCancelRemove={() => {}}
+        onConnect={handleConnect}
       />
     ));
   }
@@ -265,15 +394,24 @@ export function AppsView() {
           connection={connection}
           pending={pendingToolkit === toolkit.slug}
           confirming={confirmId === connection.connectedAccountId}
-          onConnect={(slug) => void connect(slug)}
-          onReconnect={(slug) => void connect(slug)}
-          onRemove={() => setConfirmId(connection.connectedAccountId)}
-          onConfirmRemove={() => void remove(connection.connectedAccountId)}
-          onCancelRemove={() => setConfirmId(null)}
+          onConnect={handleConnect}
+          onReconnect={handleConnect}
+          onRemove={handleRequestRemove}
+          onConfirmRemove={handleConfirmRemove}
+          onCancelRemove={handleCancelRemove}
         />
       );
     });
   }
+
+  const revealMore = hasMoreCatalogItems ? (
+    <div className="flex flex-col items-center gap-2 pt-1">
+      <Button type="button" size="sm" variant="secondary" onClick={showMoreCatalogItems}>
+        {t('apps.catalogView.moreApps')}
+      </Button>
+      <div ref={sentinelRef} aria-hidden="true" className="h-px w-full" />
+    </div>
+  ) : null;
 
   return (
     <CatalogPage
@@ -333,7 +471,12 @@ export function AppsView() {
         {backendError ? (
           <CatalogNotice tone="danger">
             <span className="flex-1">{backendError}</span>
-            <Button type="button" size="sm" variant="ghost" onClick={() => void refreshComposio()}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => void refreshComposio(true)}
+            >
               {t('apps.actions.retry')}
             </Button>
           </CatalogNotice>
@@ -383,7 +526,7 @@ export function AppsView() {
           </aside>
 
           <main className="min-w-0 space-y-6">
-            {!query.trim() && activeCategory === FEATURED_CATEGORY ? (
+            {!isSearching && activeCategory === FEATURED_CATEGORY ? (
               <CatalogSection title={t('apps.catalogView.featured')}>
                 {featured.length === 0 ? (
                   <CatalogEmptyState
@@ -401,11 +544,7 @@ export function AppsView() {
                         featured
                         featuredCompact={index > 0}
                         className={index === 0 ? 'xl:col-span-2 xl:row-span-2' : undefined}
-                        onConnect={(slug) => void connect(slug)}
-                        onReconnect={(slug) => void connect(slug)}
-                        onRemove={() => {}}
-                        onConfirmRemove={() => {}}
-                        onCancelRemove={() => {}}
+                        onConnect={handleConnect}
                       />
                     ))}
                   </CatalogGrid>
@@ -422,7 +561,7 @@ export function AppsView() {
               </CatalogSection>
             ) : null}
 
-            {query.trim() ? (
+            {isSearching ? (
               <CatalogSection
                 title={t('apps.catalogView.searchResults')}
                 count={t('apps.catalogView.count', { count: catalogItems.length })}
@@ -433,7 +572,10 @@ export function AppsView() {
                     title={t('apps.catalogView.emptyAvailable')}
                   />
                 ) : (
-                  <CatalogGrid>{renderAvailableTiles(catalogItems)}</CatalogGrid>
+                  <>
+                    <CatalogGrid>{renderAvailableTiles(visibleCatalogItems)}</CatalogGrid>
+                    {revealMore}
+                  </>
                 )}
               </CatalogSection>
             ) : activeCategory !== FEATURED_CATEGORY ? (
@@ -441,33 +583,35 @@ export function AppsView() {
                 title={activeGroup?.label ?? t('apps.catalogView.otherCategory')}
                 count={t('apps.catalogView.count', { count: catalogItems.length })}
               >
-                <CatalogGrid>{renderAvailableTiles(catalogItems)}</CatalogGrid>
+                <CatalogGrid>{renderAvailableTiles(visibleCatalogItems)}</CatalogGrid>
+                {revealMore}
               </CatalogSection>
             ) : (
-              categories.map((category) => {
-                const categoryTiles = category.toolkits.filter(
-                  (toolkit) => !featuredSlugs.has(toolkit.slug),
-                );
-                if (categoryTiles.length === 0) return null;
+              categorySections.map(({ category, items }) => {
+                const preview = items.slice(0, CATEGORY_PREVIEW_COUNT);
+                const hasMoreItems = items.length > preview.length;
                 return (
                   <CatalogSection
                     key={category.id}
                     title={category.label}
+                    className="[content-visibility:auto] [contain-intrinsic-size:auto_20rem]"
                     count={
                       <span className="flex items-center gap-3">
-                        <span>{t('apps.catalogView.count', { count: categoryTiles.length })}</span>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setSelectedCategory(category.id)}
-                        >
-                          {t('apps.catalogView.viewAll')}
-                        </Button>
+                        <span>{t('apps.catalogView.count', { count: items.length })}</span>
+                        {hasMoreItems ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setSelectedCategory(category.id)}
+                          >
+                            {t('apps.catalogView.viewAll')}
+                          </Button>
+                        ) : null}
                       </span>
                     }
                   >
-                    <CatalogGrid>{renderAvailableTiles(categoryTiles)}</CatalogGrid>
+                    <CatalogGrid>{renderAvailableTiles(preview)}</CatalogGrid>
                   </CatalogSection>
                 );
               })

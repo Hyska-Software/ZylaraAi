@@ -145,24 +145,24 @@ describe('AppsView', () => {
     render(<AppsView />);
     expect(screen.getAllByText('Conectado').length).toBeGreaterThan(0);
     expect(screen.getByRole('heading', { name: 'Destaques' })).toBeTruthy();
-    expect(screen.getByText('App 51')).toBeTruthy();
+    expect(screen.getByText('App 6')).toBeTruthy();
     expect(screen.getAllByText('52 apps').length).toBeGreaterThan(0);
     expect(screen.getByText('GitHub')).toBeTruthy();
     expect(screen.getByText('Gmail')).toBeTruthy();
   });
 
-  it('filters the catalog by name, description, and category', () => {
+  it('filters the catalog by name, description, and category', async () => {
     render(<AppsView />);
     fireEvent.change(screen.getByLabelText('Buscar apps'), {
       target: { value: 'app 7' },
     });
-    expect(screen.getByText('App 7')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('App 7')).toBeTruthy());
     expect(screen.queryByText('App 1')).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Buscar apps'), {
       target: { value: 'Productivity' },
     });
-    expect(screen.getByText('App 25')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('App 25')).toBeTruthy());
     expect(screen.queryByText('App 7')).toBeNull();
   });
 
@@ -178,9 +178,46 @@ describe('AppsView', () => {
     expect(screen.queryByText('App 26')).toBeNull();
   });
 
-  it('shows every available app instead of stopping at an initial page limit', () => {
+  it('renders category previews and reveals every available app on demand', () => {
     render(<AppsView />);
+    expect(screen.queryByText('App 51')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Productivity' }));
+    expect(screen.getByText('App 25')).toBeTruthy();
+    expect(screen.queryByText('App 51')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mais apps' }));
     expect(screen.getByText('App 51')).toBeTruthy();
+  });
+
+  it('searches the whole catalog even when matches are outside the initial chunk', async () => {
+    render(<AppsView />);
+    expect(screen.queryByText('App 51')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Buscar apps'), {
+      target: { value: 'App 51' },
+    });
+
+    await waitFor(() => expect(screen.getByText('App 51')).toBeTruthy());
+  });
+
+  it('lazy-loads catalog logos while keeping featured logos eager', () => {
+    useAppStore.setState({
+      composioToolkits: allToolkits.map((toolkit) =>
+        toolkit.slug === 'app-7' || toolkit.slug === 'app-0'
+          ? { ...toolkit, logoUrl: `https://logos.test/${toolkit.slug}.svg` }
+          : toolkit,
+      ),
+    });
+    render(<AppsView />);
+
+    const featured = screen.getByText('App 0').closest('li');
+    expect(featured?.querySelector('img')?.getAttribute('loading')).toBe('eager');
+    expect(featured?.querySelector('img')?.getAttribute('decoding')).toBe('async');
+
+    const catalogTile = screen.getByText('App 7').closest('li');
+    expect(catalogTile?.querySelector('img')?.getAttribute('loading')).toBe('lazy');
+    expect(catalogTile?.querySelector('img')?.getAttribute('decoding')).toBe('async');
   });
 
   it('opens a complete category from its storefront section', () => {

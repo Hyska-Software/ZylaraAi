@@ -206,7 +206,7 @@ export function AppsTab() {
       {errorText ? (
         <div role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-xs text-foreground">
           <span>{errorText}</span>
-          <Button type="button" variant="ghost" size="sm" onClick={() => void refreshComposio()}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => void refreshComposio(true)}>
             {t('apps.actions.retry')}
           </Button>
         </div>
