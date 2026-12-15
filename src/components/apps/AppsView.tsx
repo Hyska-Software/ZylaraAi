@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
   BarChart3,
@@ -198,9 +199,51 @@ function useIncrementalReveal(resetKey: string, pageSize: number, totalCount: nu
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasMore, showMore]);
+    // Re-observe after each page so a visible sentinel keeps revealing pages.
+  }, [hasMore, showMore, visibleCount]);
 
   return { visibleCount, hasMore, showMore, sentinelRef };
+}
+
+/**
+ * Category previews are cheap to compute but still mount a grid each. Mount
+ * them only when the section approaches the viewport so the first paint of a
+ * large catalog stays small; environments without IntersectionObserver (tests
+ * and older webviews) render eagerly.
+ */
+function LazyCategoryGrid({ children }: { children: ReactNode }) {
+  const [mounted, setMounted] = useState(false);
+  const holderRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (mounted) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setMounted(true);
+      return;
+    }
+    const node = holderRef.current;
+    if (!node) {
+      setMounted(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setMounted(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '600px 0px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [mounted]);
+
+  return (
+    <div ref={holderRef} className={mounted ? undefined : 'min-h-24'}>
+      {mounted ? children : null}
+    </div>
+  );
 }
 
 export function AppsView() {
@@ -611,7 +654,9 @@ export function AppsView() {
                       </span>
                     }
                   >
-                    <CatalogGrid>{renderAvailableTiles(preview)}</CatalogGrid>
+                    <LazyCategoryGrid>
+                      <CatalogGrid>{renderAvailableTiles(preview)}</CatalogGrid>
+                    </LazyCategoryGrid>
                   </CatalogSection>
                 );
               })

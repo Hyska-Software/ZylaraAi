@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -139,7 +139,10 @@ describe('AppsView', () => {
     useUiStore.setState({ layoutMode: 'chat', activeView: 'apps' });
   });
 
-  afterEach(() => cleanup());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    cleanup();
+  });
 
   it('shows connected apps and the dynamic available count', () => {
     render(<AppsView />);
@@ -188,6 +191,40 @@ describe('AppsView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Mais apps' }));
     expect(screen.getByText('App 51')).toBeTruthy();
+  });
+
+  it('defers category previews until their section intersects the viewport', () => {
+    const callbacks: IntersectionObserverCallback[] = [];
+    class FakeIntersectionObserver implements IntersectionObserver {
+      readonly root = null;
+      readonly rootMargin = '';
+      readonly scrollMargin = '';
+      readonly thresholds: readonly number[] = [];
+      constructor(callback: IntersectionObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+      takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    render(<AppsView />);
+
+    expect(screen.queryByText('App 6')).toBeNull();
+
+    act(() => {
+      for (const callback of [...callbacks]) {
+        callback(
+          [{ isIntersecting: true } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        );
+      }
+    });
+
+    expect(screen.getByText('App 6')).toBeTruthy();
   });
 
   it('searches the whole catalog even when matches are outside the initial chunk', async () => {
