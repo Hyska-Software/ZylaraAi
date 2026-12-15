@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
 import { AgentActivityDialog } from './AgentActivityDialog';
+import { AgentConfirmDialog } from './AgentConfirmDialog';
 import { AgentChannelDialog } from './AgentChannelDialog';
 import { AgentChannelTemplateDialog } from './AgentChannelTemplateDialog';
 import { AgentDialogBody } from './AgentDialogBody';
@@ -56,6 +57,7 @@ const runChannelReorder = createSerialRunner();
 function sortChannels(channels: AgentChannel[]): AgentChannel[] {
   return [...channels].sort(
     (left, right) =>
+      Number(right.pinned) - Number(left.pinned) ||
       (left.sortOrder ?? 0) - (right.sortOrder ?? 0) ||
       right.updatedAt - left.updatedAt ||
       compareText(left.id, right.id),
@@ -95,6 +97,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
   const [channelDialogOpen, setChannelDialogOpen] = useState(false);
   const [channelTemplateDialogOpen, setChannelTemplateDialogOpen] = useState(false);
   const [editingChannel, setEditingChannel] = useState<AgentChannel | null>(null);
+  const [deleteChannelTarget, setDeleteChannelTarget] = useState<AgentChannel | null>(null);
   const [renameThreadTarget, setRenameThreadTarget] = useState<Conversation | null>(null);
   const [renameThreadValue, setRenameThreadValue] = useState('');
   const [renameThreadBusy, setRenameThreadBusy] = useState(false);
@@ -330,6 +333,29 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
       toast.error(t('sidebar.reorderChannelsError'), { description: String(error) });
       loadChannels();
     });
+  };
+
+  const toggleChannelPin = async (channel: AgentChannel) => {
+    try {
+      const saved = await api.setAgentChannelPinned(channel.id, !channel.pinned);
+      setChannels((current) =>
+        sortChannels(current.map((item) => (item.id === saved.id ? saved : item))),
+      );
+    } catch (error) {
+      toast.error(t('sidebar.pinError'), { description: String(error) });
+    }
+  };
+
+  const deleteChannel = async (channel: AgentChannel) => {
+    try {
+      await api.deleteAgentChannel(channel.id);
+      setChannels((current) => current.filter((item) => item.id !== channel.id));
+      if (activeChannelId === channel.id) setActiveChannelId(null);
+      window.dispatchEvent(new CustomEvent('zylara:channels-changed'));
+      toast.success(t('channelDialog.deleted'), { description: channelLabel(channel) });
+    } catch (error) {
+      toast.error(t('sidebar.deleteChannelError'), { description: String(error) });
+    }
   };
 
   const handleReorderThreads = (agent: Agent, visibleIds: string[]) => {
@@ -728,6 +754,8 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
                           pending={inboxCounts[channel.id] ?? 0}
                           sortable={sortable}
                           onSelect={() => selectChannel(channel)}
+                          onTogglePin={() => void toggleChannelPin(channel)}
+                          onDelete={() => setDeleteChannelTarget(channel)}
                           onEdit={() => {
                             setEditingChannel(channel);
                             setChannelDialogOpen(true);
@@ -892,6 +920,25 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
           setChannels((current) => current.filter((channel) => channel.id !== deletedId));
           if (activeChannelId === deletedId) setActiveChannelId(null);
           window.dispatchEvent(new CustomEvent('zylara:channels-changed'));
+        }}
+      />
+
+      <AgentConfirmDialog
+        open={deleteChannelTarget !== null}
+        title={t('sidebar.deleteChannelTitle')}
+        description={
+          deleteChannelTarget
+            ? t('sidebar.deleteChannelDescription', { name: channelLabel(deleteChannelTarget) })
+            : ''
+        }
+        confirmLabel={t('common:actions.delete')}
+        cancelLabel={t('common:actions.cancel')}
+        tone="danger"
+        onConfirm={() => {
+          if (deleteChannelTarget) void deleteChannel(deleteChannelTarget);
+        }}
+        onOpenChange={(open) => {
+          if (!open) setDeleteChannelTarget(null);
         }}
       />
 

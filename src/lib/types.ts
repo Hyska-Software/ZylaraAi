@@ -1759,6 +1759,7 @@ export interface AgentSharedMemory {
 export interface AgentChannel {
   id: string;
   name: string;
+  pinned: boolean;
   kind?: 'channel' | 'dm';
   /** Agent that answers first and may delegate work to other members. */
   leaderAgentId?: string | null;

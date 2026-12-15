@@ -27,6 +27,7 @@ import { AgentChannelView } from './AgentChannelView';
 const channel: AgentChannel = {
   id: 'channel-1',
   name: 'Lançamento',
+  pinned: false,
   kind: 'channel',
   memberIds: ['agent-1', 'agent-2'],
   createdAt: 1,

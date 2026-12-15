@@ -119,9 +119,11 @@ conversa principal, com `source` schedule/event/manual, `scheduled_for`,
 
 ### `agent_channels` / `agent_channel_members` / `agent_channel_messages`
 
-Um canal tem nome, membros (até 6) e um histórico cronológico `user`/`agent`;
-cada mensagem guarda `attachments` (JSON `[]` nas antigas). Cada membro tem uma
-thread privada oculta (`conversations.channel_id`) usada para o turno real.
+Um canal tem nome, membros (até 6), estado `pinned` e ordem manual
+(`sort_order`); canais fixados aparecem primeiro, mantendo a ordem manual dentro
+de cada grupo. O histórico é cronológico `user`/`agent`; cada mensagem guarda
+`attachments` (JSON `[]` nas antigas). Cada membro tem uma thread privada oculta
+(`conversations.channel_id`) usada para o turno real.
 
 ## 3. Capabilities — aplicadas no backend
 

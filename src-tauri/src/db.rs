@@ -266,6 +266,7 @@ CREATE TABLE IF NOT EXISTS agent_channels (
   kind        TEXT NOT NULL DEFAULT 'channel',
   dm_key      TEXT,
   leader_agent_id TEXT,
+  pinned      INTEGER NOT NULL DEFAULT 0,
   sort_order  INTEGER NOT NULL DEFAULT 0,
   created_at  INTEGER NOT NULL,
   updated_at  INTEGER NOT NULL
@@ -1797,6 +1798,12 @@ fn migrate_conversations_schema(conn: &Connection) -> Result<()> {
         "agent_channels",
         "dm_key",
         "ALTER TABLE agent_channels ADD COLUMN dm_key TEXT",
+    )?;
+    ensure_column(
+        conn,
+        "agent_channels",
+        "pinned",
+        "ALTER TABLE agent_channels ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0",
     )?;
     ensure_column(
         conn,
@@ -6707,9 +6714,9 @@ impl Db {
         let conn = self.conn.lock();
         let mut stmt = conn.prepare(
             "SELECT c.id, c.name, c.kind, c.created_at, c.updated_at, MAX(m.created_at), \
-             c.sort_order, c.leader_agent_id \
+             c.sort_order, c.leader_agent_id, c.pinned \
              FROM agent_channels c LEFT JOIN agent_channel_messages m ON m.channel_id = c.id \
-             GROUP BY c.id ORDER BY c.sort_order ASC, c.updated_at DESC, c.id",
+             GROUP BY c.id ORDER BY c.pinned DESC, c.sort_order ASC, c.updated_at DESC, c.id",
         )?;
         let rows = stmt.query_map([], |row| {
             Ok((
@@ -6721,14 +6728,24 @@ impl Db {
                 row.get::<_, Option<i64>>(5)?,
                 row.get::<_, i64>(6)?,
                 row.get::<_, Option<String>>(7)?,
+                row.get::<_, bool>(8)?,
             ))
         })?;
         let base = rows.collect::<rusqlite::Result<Vec<_>>>()?;
         drop(stmt);
         drop(conn);
         let mut channels = Vec::with_capacity(base.len());
-        for (id, name, kind, created_at, updated_at, last_message_at, sort_order, leader_agent_id) in
-            base
+        for (
+            id,
+            name,
+            kind,
+            created_at,
+            updated_at,
+            last_message_at,
+            sort_order,
+            leader_agent_id,
+            pinned,
+        ) in base
         {
             channels.push(AgentChannel {
                 member_ids: self.channel_members(&id)?,
@@ -6736,6 +6753,7 @@ impl Db {
                 name,
                 kind,
                 leader_agent_id,
+                pinned,
                 sort_order,
                 created_at,
                 updated_at,
@@ -6754,6 +6772,20 @@ impl Db {
 
     pub fn reorder_agent_channels(&self, ids: &[String]) -> anyhow::Result<()> {
         self.apply_sort_order("agent_channels", ids)
+    }
+
+    pub fn set_agent_channel_pinned(&self, id: &str, pinned: bool) -> Result<AgentChannel> {
+        let conn = self.conn.lock();
+        let changed = conn.execute(
+            "UPDATE agent_channels SET pinned = ?2 WHERE id = ?1",
+            params![id, pinned],
+        )?;
+        if changed == 0 {
+            return Err(anyhow::anyhow!("AGENT_CHANNEL_NOT_FOUND: canal `{id}` não existe"));
+        }
+        drop(conn);
+        self.get_agent_channel(id)?
+            .ok_or_else(|| anyhow::anyhow!("canal atualizado não encontrado"))
     }
 
     pub fn create_agent_channel(&self, input: &AgentChannelInput, now: i64) -> Result<AgentChannel> {
@@ -14681,6 +14713,94 @@ mod tests {
             .map(|item| item.id.as_str())
             .collect::<Vec<_>>();
         assert_eq!(pinned, vec![fourth.id.as_str(), first.id.as_str()]);
+    }
+
+    #[test]
+    fn agent_channel_pinning_defaults_false_and_persists_toggles() {
+        let db = test_db();
+        let agent = db.create_agent(&agent_input("Ana")).expect("agent");
+        let channel = db
+            .create_agent_channel(
+                &crate::agents::AgentChannelInput {
+                    name: "Canal".to_string(),
+                    member_ids: vec![agent.id],
+                    leader_agent_id: None,
+                },
+                now_ms(),
+            )
+            .expect("channel");
+        assert!(!channel.pinned);
+
+        let pinned = db
+            .set_agent_channel_pinned(&channel.id, true)
+            .expect("pin channel");
+        assert!(pinned.pinned);
+        assert!(db
+            .get_agent_channel(&channel.id)
+            .expect("get channel")
+            .expect("channel exists")
+            .pinned);
+
+        let unpinned = db
+            .set_agent_channel_pinned(&channel.id, false)
+            .expect("unpin channel");
+        assert!(!unpinned.pinned);
+        assert!(!db
+            .get_agent_channel(&channel.id)
+            .expect("get channel")
+            .expect("channel exists")
+            .pinned);
+        assert!(db.set_agent_channel_pinned("missing", true).is_err());
+    }
+
+    #[test]
+    fn pinned_agent_channels_sort_first_without_changing_manual_order() {
+        let db = test_db();
+        let agent = db.create_agent(&agent_input("Ana")).expect("agent");
+        let channel_input = |name: &str| crate::agents::AgentChannelInput {
+            name: name.to_string(),
+            member_ids: vec![agent.id.clone()],
+            leader_agent_id: None,
+        };
+        let first = db
+            .create_agent_channel(&channel_input("Primeiro"), now_ms())
+            .expect("primeiro");
+        let second = db
+            .create_agent_channel(&channel_input("Segundo"), now_ms())
+            .expect("segundo");
+        let third = db
+            .create_agent_channel(&channel_input("Terceiro"), now_ms())
+            .expect("terceiro");
+        let fourth = db
+            .create_agent_channel(&channel_input("Quarto"), now_ms())
+            .expect("quarto");
+
+        db.reorder_agent_channels(&[
+            third.id.clone(),
+            first.id.clone(),
+            fourth.id.clone(),
+            second.id.clone(),
+        ])
+        .expect("reorder channels");
+        db.set_agent_channel_pinned(&fourth.id, true)
+            .expect("pin fourth");
+        db.set_agent_channel_pinned(&third.id, true)
+            .expect("pin third");
+
+        let listed = db.list_agent_channels().expect("list channels");
+        let ids = listed.iter().map(|item| item.id.as_str()).collect::<Vec<_>>();
+        assert_eq!(
+            ids,
+            vec![third.id.as_str(), fourth.id.as_str(), first.id.as_str(), second.id.as_str()]
+        );
+        assert_eq!(
+            listed.iter().map(|item| item.sort_order).collect::<Vec<_>>(),
+            vec![0, 2, 1, 3]
+        );
+        assert_eq!(
+            listed.iter().map(|item| item.pinned).collect::<Vec<_>>(),
+            vec![true, true, false, false]
+        );
     }
 
     #[test]

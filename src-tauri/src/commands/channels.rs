@@ -306,6 +306,18 @@ pub fn reorder_agent_channels(state: State<'_, AppState>, ids: Vec<String>) -> R
 }
 
 #[tauri::command]
+pub fn set_agent_channel_pinned(
+    state: State<'_, AppState>,
+    channel_id: String,
+    pinned: bool,
+) -> Result<AgentChannel, String> {
+    state
+        .db
+        .set_agent_channel_pinned(&channel_id, pinned)
+        .map_err(to_error)
+}
+
+#[tauri::command]
 pub fn create_agent_channel(
     state: State<'_, AppState>,
     input: AgentChannelInput,

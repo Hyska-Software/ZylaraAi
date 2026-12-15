@@ -419,6 +419,8 @@ export const api = {
   cancelAgentChannelRun: (runId: string) =>
     invoke<AgentChannelRun>('cancel_agent_channel_run', { runId }),
   reorderAgentChannels: (ids: string[]) => invoke<void>('reorder_agent_channels', { ids }),
+  setAgentChannelPinned: (channelId: string, pinned: boolean) =>
+    invoke<AgentChannel>('set_agent_channel_pinned', { channelId, pinned }),
   createAgentChannel: (input: AgentChannelInput) =>
     invoke<AgentChannel>('create_agent_channel', { input }),
   updateAgentChannel: (channelId: string, input: AgentChannelInput) =>

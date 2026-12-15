@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   reorderAgents: vi.fn(),
   reorderConversations: vi.fn(),
   reorderAgentChannels: vi.fn(),
+  setAgentChannelPinned: vi.fn(),
+  deleteAgentChannel: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({ api: mocks }));
@@ -95,6 +97,7 @@ function channel(overrides: Partial<AgentChannel> = {}): AgentChannel {
   return {
     id: 'channel-1',
     name: 'Lançamento',
+    pinned: false,
     memberIds: ['agent-1'],
     createdAt: 1,
     updatedAt: 2,
@@ -129,6 +132,10 @@ beforeEach(() => {
   mocks.renameConversation.mockResolvedValue(undefined);
   mocks.deleteConversation.mockResolvedValue(undefined);
   mocks.setConversationPinned.mockResolvedValue(undefined);
+  mocks.setAgentChannelPinned.mockImplementation(async (channelId: string, pinned: boolean) =>
+    channel({ id: channelId, pinned }),
+  );
+  mocks.deleteAgentChannel.mockResolvedValue(undefined);
   mocks.exportConversation.mockResolvedValue('C:/tmp/thread.md');
   mocks.listAgents.mockResolvedValue([agent()]);
   useAgentStore.setState({
@@ -286,6 +293,77 @@ describe('AgentSidebar — channels', () => {
     fireEvent.click(rows[0]);
     expect(useUiStore.getState().activeChannelId).toBe('channel-1');
     expect(useUiStore.getState().activeAgentId).toBeNull();
+  });
+
+  it('offers channel management actions from the context menu', async () => {
+    mocks.listAgentChannels.mockResolvedValue([channel()]);
+    render(<AgentSidebar />);
+
+    openMenu(await screen.findByRole('button', { name: 'Opções do canal Lançamento' }));
+    expect(await screen.findByRole('menuitem', { name: 'Abrir canal' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Editar canal' }));
+
+    expect(await screen.findByText('Editar canal')).toBeTruthy();
+  });
+
+  it('pins and unpins channels, moving them within the section', async () => {
+    const launch = channel({ id: 'channel-1', name: 'Lançamento', sortOrder: 0 });
+    const operations = channel({ id: 'channel-2', name: 'Operações', sortOrder: 1 });
+    mocks.listAgentChannels.mockResolvedValue([launch, operations]);
+    mocks.setAgentChannelPinned.mockImplementation(async (channelId: string, pinned: boolean) =>
+      channel({
+        id: channelId,
+        name: channelId === 'channel-2' ? 'Operações' : 'Lançamento',
+        sortOrder: channelId === 'channel-2' ? 1 : 0,
+        pinned,
+      }),
+    );
+    render(<AgentSidebar />);
+
+    const operationsRow = await screen.findByRole('button', { name: 'Operações' });
+    const launchRow = screen.getByRole('button', { name: 'Lançamento' });
+    openMenu(screen.getByRole('button', { name: 'Opções do canal Operações' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Fixar' }));
+    await waitFor(() => expect(mocks.setAgentChannelPinned).toHaveBeenNthCalledWith(1, 'channel-2', true));
+    expect(
+      operationsRow.compareDocumentPosition(launchRow) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    openMenu(screen.getByRole('button', { name: 'Opções do canal Operações' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Desafixar' }));
+    await waitFor(() => expect(mocks.setAgentChannelPinned).toHaveBeenNthCalledWith(2, 'channel-2', false));
+    expect(
+      launchRow.compareDocumentPosition(operationsRow) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('confirms channel deletion and clears its active selection', async () => {
+    mocks.listAgentChannels.mockResolvedValueOnce([channel()]).mockResolvedValue([]);
+    render(<AgentSidebar />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Lançamento' }));
+    openMenu(screen.getByRole('button', { name: 'Opções do canal Lançamento' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Excluir' }));
+    expect(await screen.findByRole('alertdialog')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+
+    await waitFor(() => expect(mocks.deleteAgentChannel).toHaveBeenCalledWith('channel-1'));
+    await waitFor(() => expect(useUiStore.getState().activeChannelId).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Lançamento' })).toBeNull());
+  });
+
+  it('keeps direct-message options limited to opening and pinning', async () => {
+    mocks.listAgentChannels.mockResolvedValue([
+      channel({ kind: 'dm', name: 'DM · Irineu', memberIds: [] }),
+    ]);
+    render(<AgentSidebar />);
+
+    openMenu(await screen.findByRole('button', { name: 'Opções do canal DM · Irineu' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Abrir canal' }));
+
+    expect(useUiStore.getState().activeChannelId).toBe('channel-1');
+    expect(screen.queryByRole('menuitem', { name: 'Editar canal' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Excluir' })).toBeNull();
   });
 
   it('abre a galeria de templates de canal pela ação da seção Canais', async () => {

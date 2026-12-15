@@ -928,6 +928,9 @@ pub struct AgentChannel {
     /// Agent that answers first and may delegate to other members.
     #[serde(default)]
     pub leader_agent_id: Option<String>,
+    /// Whether the channel is pinned above unpinned channels.
+    #[serde(default)]
+    pub pinned: bool,
     /// Manual position inside the Canais section (0 = recency order).
     #[serde(default)]
     pub sort_order: i64,

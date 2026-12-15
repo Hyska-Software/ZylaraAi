@@ -384,6 +384,7 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::playbooks::get_agent_playbook_run,
             commands::channels::list_agent_channels,
             commands::channels::reorder_agent_channels,
+            commands::channels::set_agent_channel_pinned,
             commands::channels::create_agent_channel,
             commands::channels::update_agent_channel,
             commands::channels::delete_agent_channel,
