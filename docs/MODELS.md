@@ -202,21 +202,25 @@ Fora deste conjunto ficam os provedores que exigem OAuth/assinatura
 novo (Bedrock Converse, Vertex ADC, agentes hospedados) e os engines locais
 (Ollama, LM Studio, vLLM), que precisam de um caminho "sem credencial" na UI.
 
-## Troca de modelo/provedor no meio da conversa (layout Code)
+## Troca de modelo/provedor no meio da conversa (Code e Agentes)
 
-Sessões do **layout Code** podem trocar de modelo e de provedor entre turnos
-(nativas ou compartilhadas do Chat). O Chat mantém o travamento após o primeiro
-envio. Regras:
+Sessões do **layout Code** (nativas ou compartilhadas do Chat) e conversas do
+layout **Agentes** podem trocar de modelo/provedor entre turnos. O Chat mantém o
+travamento após o primeiro envio. Regras:
 
 - A troca vale **entre turnos**: durante o streaming o seletor fica bloqueado
   (o modelo é resolvido no início do turno) e o backend recusa a mudança com
   turno ativo (`MODEL_LOCKED`).
-- O par escolhido é uma propriedade da sessão: em uma sessão **já iniciada** é
-  persistido imediatamente (`set_conversation_model`, só sessões do Code) sem
-  alterar `Settings.defaultProvider/defaultModel`; o próximo turno, as rodadas
-  automáticas do objetivo e a reabertura da sessão usam o par novo. Numa sessão
-  nova/vazia vale o comportamento anterior: a escolha também vira o modelo
-  padrão das próximas conversas.
+- Em uma sessão **Code já iniciada**, o par é persistido na conversa
+  (`set_conversation_model`) sem alterar `Settings.defaultProvider/defaultModel`;
+  o próximo turno, as rodadas do objetivo e a reabertura usam a rota nova. Em
+  uma conversa **Agente já iniciada**, o par também é persistido somente naquela
+  conversa e não altera o modelo padrão da persona; novas threads usam sempre a
+  rota configurada no agente, independente da seleção global ou de outras
+  conversas. Em uma thread vazia de agente, escolher o modelo continua
+  atualizando a persona e sincronizando a thread vazia. Para uma sessão
+  Code nova/vazia, a escolha mantém o comportamento anterior e atualiza o padrão
+  das próximas conversas.
 - Cada resposta guarda o modelo que a produziu. Ao montar o histórico de um
   turno com outro modelo/provedor, as mensagens assistant antigas caem no
   **fallback neutro** (texto + tool calls + tool results), sem replay bruto de
@@ -229,8 +233,9 @@ envio. Regras:
   mudou”; o hit volta a subir nos turnos seguintes.
 - O transcript marca o ponto da troca com um divisor “Modelo alterado para …”;
   o rodapé de cada resposta continua mostrando o nome do modelo que a gerou.
-- Configurações › Modelo e contexto nunca altera uma sessão já iniciada — ela edita
-  apenas o padrão das próximas conversas.
+- Configurações › Modelo e contexto nunca altera uma sessão já iniciada — edita
+  apenas o padrão das próximas conversas de Chat/Code. O modelo padrão de uma
+  persona é editado pelo seletor de uma thread vazia ou pelo editor do agente.
 
 ## Cache de prompt
 

@@ -280,21 +280,19 @@ pub fn truncate_conversation(
 }
 
 /* ------------------------------------------------------------------ */
-/* Model change (mid-session, Code only)                               */
+/* Model change (mid-session, Code and Agent)                          */
 /* ------------------------------------------------------------------ */
 
-/// Valida uma troca de provedor/modelo antes de persistir: normaliza os ids,
-/// exige uma sessão do layout Code e confirma que o par resolve no catálogo.
+/// Validates a provider/model change before persisting it: normalizes ids,
+/// requires a Code session or Agent conversation, and resolves the pair in the catalog.
 ///
-/// O Chat mantém o modelo travado após a primeira mensagem; o layout Code —
-/// nativo (`mode == "code"`) ou sessão do Chat vinculada (`codeLinked`) — pode
-/// trocar a rota no meio da conversa. Uma thread de agente ainda vazia também
-/// aceita a troca: o composer atualiza a persona e congela a rota atual antes
-/// do primeiro turno. As respostas antigas continuam com o modelo em que foram
-/// geradas (o harness faz o fallback neutro do replay).
+/// Chat keeps its model locked after the first message. Code sessions and Agent
+/// conversations may change routes between turns. An empty Agent thread can
+/// also accept a route change before its first turn. Old replies keep their
+/// original model; the harness uses neutral replay across routes.
 ///
-/// O prefixo `MODEL_LOCKED: ` é contrato com o renderer, que o remove ao
-/// mostrar a recusa em pt-BR.
+/// The `MODEL_LOCKED: ` prefix is a renderer contract and is removed before
+/// displaying a localized refusal.
 pub(crate) fn validate_model_change(
     conversation: &Conversation,
     provider_id: &str,
@@ -312,17 +310,9 @@ pub(crate) fn validate_model_change(
     }
     let is_code_session =
         conversation.mode == crate::domain::CONVERSATION_MODE_CODE || conversation.code_linked;
-    let is_empty_agent_thread = conversation.mode == crate::domain::CONVERSATION_MODE_AGENT
-        && conversation.message_count == 0;
-    if !is_code_session && !is_empty_agent_thread {
-        if conversation.mode == crate::domain::CONVERSATION_MODE_AGENT {
-            return Err(
-                crate::i18n::t("conversations.errors.agentModelLocked"),
-            );
-        }
-        return Err(
-            crate::i18n::t("conversations.errors.chatModelLocked"),
-        );
+    let is_agent_conversation = conversation.mode == crate::domain::CONVERSATION_MODE_AGENT;
+    if !is_code_session && !is_agent_conversation {
+        return Err(crate::i18n::t("conversations.errors.chatModelLocked"));
     }
     if !provider_known(provider_id) {
         return Err(crate::i18n::t_args(
@@ -339,12 +329,11 @@ pub(crate) fn validate_model_change(
     Ok((provider_id.to_string(), model_id.to_string()))
 }
 
-/// Troca o provedor/modelo de uma sessão **do Code** no meio da conversa.
+/// Changes the provider/model of a Code session or Agent conversation between turns.
 ///
-/// Defesa em profundidade do requisito: o renderer já só oferece a troca em
-/// sessões do Code e fora de um turno ativo; o backend revalida para que a
-/// regra valha também para chamadas IPC diretas. O par precisa resolver na
-/// visão mesclada do catálogo (inclui os modelos que só a conta conhece).
+/// The renderer only offers the change outside an active turn; the backend
+/// revalidates this for direct IPC calls. The pair must resolve in the merged
+/// catalog, including account-only models.
 #[tauri::command]
 pub fn set_conversation_model(
     state: State<'_, AppState>,
@@ -855,15 +844,13 @@ mod tests {
     }
 
     #[test]
-    fn model_change_is_locked_for_started_agent_threads() {
-        let mut conversation =
-            sample_conversation(crate::domain::CONVERSATION_MODE_AGENT, false);
+    fn model_change_is_allowed_for_started_agent_threads() {
+        let mut conversation = sample_conversation(crate::domain::CONVERSATION_MODE_AGENT, false);
         conversation.message_count = 2;
-        let error =
+        let changed =
             validate_model_change(&conversation, "openai", "gpt-6-luna", |_| true, |_, _| true)
-                .expect_err("thread de agente iniciada não troca de modelo");
-        assert!(error.starts_with("MODEL_LOCKED: "), "{error}");
-        assert!(error.contains("agente"), "{error}");
+                .expect("started Agent conversations can change models between turns");
+        assert_eq!(changed, ("openai".to_string(), "gpt-6-luna".to_string()));
     }
 
     #[test]

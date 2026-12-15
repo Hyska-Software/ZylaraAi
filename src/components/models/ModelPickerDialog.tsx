@@ -333,10 +333,9 @@ function ModelPickerDialogBody({ onClose }: ModelPickerDialogBodyProps) {
 
   const commitSelection = async (next: PreviewState) => {
     if (!next.modelId) return;
-    // The store owns the routing rules: a started Code session persists the pair
-    // on the session, while new/empty chats keep the previous behavior. When the
-    // choice is refused (turn running, backend error) the dialog stays open so
-    // the toast is visible.
+    // The store owns the routing rules: started Code/Agent sessions persist the
+    // pair on the session, while new/empty conversations keep their existing
+    // default behavior. A refused choice leaves the dialog open for its toast.
     const committed = await useChatStore.getState().chooseModel({
       providerId: next.providerId,
       modelId: next.modelId,
@@ -598,7 +597,7 @@ function ModelPickerDialogBody({ onClose }: ModelPickerDialogBodyProps) {
 
 /**
  * Shown instead of the selector while the model cannot change: a started Chat
- * conversation (or a Code session with a turn running). The compact dialog only
+ * conversation or a Code/Agent session with a turn running. The compact dialog only
  * explains why and summarizes the model in use — the thinking mode stays
  * editable in the composer.
  */
@@ -611,7 +610,12 @@ function ModelLockedDialog({
 }) {
   const { t } = useTranslation('models');
   const copy = modelLockCopy(reason);
-  const selection = useAppStore((state) => state.selection);
+  const globalSelection = useAppStore((state) => state.selection);
+  const layoutMode = useUiStore((state) => state.layoutMode);
+  const agentSelection = useChatStore(
+    useShallow((state) => agentSelectionForLayout(state, layoutMode)),
+  );
+  const selection = agentSelection ?? globalSelection;
   const storeProviders = useAppStore((state) => state.providers);
   const providerList = storeProviders.length ? storeProviders : catalogProviders();
   // Resolve against the merged list so account-only models keep their name.
@@ -666,10 +670,9 @@ function ModelLockedDialog({
  *
  * Mounted once in `App` and driven by `useUiStore.modelPickerOpen`; the dialog
  * body is only rendered while open, so every opening starts from a clean state.
- * The store decides when the model can change: a Chat conversation is locked
- * after its first message, a Code session stays switchable between turns and a
- * running turn locks every layout. When locked, the same dialog shows the
- * explanation instead of the selector (`modelLockReason`).
+ * The store decides when the model can change: Chat locks after its first
+ * message, Code and Agent sessions stay switchable between turns, and a running
+ * turn locks every layout. When locked, this dialog explains why.
  */
 export function ModelPickerDialog() {
   const open = useUiStore((state) => state.modelPickerOpen);

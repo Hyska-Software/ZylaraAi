@@ -224,8 +224,8 @@ export function ModelPill({
   const refreshAcpThinking = useAppStore((state) => state.refreshAcpThinking);
   const toggleFavorite = useAppStore((state) => state.toggleFavorite);
   const setReasoning = useChatStore((state) => state.setReasoning);
-  // Chat locks the model once the conversation starts; a Code session keeps it
-  // switchable between turns (a running turn always locks it).
+  // Chat locks the model after the first message; Code and Agent sessions keep
+  // it switchable between turns (a running turn always locks it).
   const layoutMode = useUiStore((state) => state.layoutMode);
   const lockReason = useChatStore((state) => modelLockReason(state, layoutMode));
   const locked = lockReason !== null;
@@ -602,8 +602,8 @@ export function ModelPill({
     setThinkingValue(nextReasoning);
     setActiveThinkingId(currentThinkingId(nextReasoning));
 
-    // `chooseModel` persists the pair on a started Code session (the change is a
-    // session property there) and keeps the old behavior on new/empty chats.
+    // `chooseModel` persists the pair on started Code/Agent sessions and keeps
+    // the existing default-selection behavior on new or empty conversations.
     void useChatStore.getState().chooseModel({
       providerId: entry.providerId,
       modelId: entry.model.id,

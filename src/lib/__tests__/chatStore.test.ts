@@ -64,6 +64,7 @@ import { useAgentStore } from '@/lib/store/agentStore';
 import { useAppStore } from '@/lib/store/appStore';
 import {
   useChatStore,
+  agentSelectionForLayout,
   hasSendCredential,
   selectActiveConversationStarted,
   modelLockReason,
@@ -1468,6 +1469,57 @@ describe('model lock', () => {
     expect(modelLockReason(useChatStore.getState(), 'code')).toBe('streaming');
   });
 
+  it('unlocks started Agent conversations between turns but keeps the streaming lock', () => {
+    useUiStore.setState({ layoutMode: 'agent', activeAgentId: 'agent-1' });
+    useChatStore.setState({
+      activeId: 'agent-thread',
+      conversations: [
+        conversation({
+          id: 'agent-thread',
+          mode: 'agent',
+          agentId: 'agent-1',
+          messageCount: 2,
+        }),
+      ],
+      messagesByConversation: {
+        'agent-thread': [userMessage({ conversationId: 'agent-thread' }), assistantMessage({ conversationId: 'agent-thread' })],
+      },
+      streaming: null,
+    });
+
+    expect(modelLockReason(useChatStore.getState(), 'agent')).toBeNull();
+
+    useChatStore.setState({ streaming: streamingState('agent-thread') });
+    expect(modelLockReason(useChatStore.getState(), 'agent')).toBe('streaming');
+  });
+
+  it('uses the active Agent conversation route while keeping reasoning from the persona', () => {
+    const reasoning = { mode: 'effort' as const, effort: 'high' as const };
+    useAgentStore.setState({
+      agentsById: { 'agent-1': agentRecord({ reasoning }) },
+    });
+    useUiStore.setState({ layoutMode: 'agent', activeAgentId: 'agent-1' });
+    useChatStore.setState({
+      activeId: 'agent-thread',
+      conversations: [
+        conversation({
+          id: 'agent-thread',
+          mode: 'agent',
+          agentId: 'agent-1',
+          providerId: 'anthropic',
+          modelId: 'claude-sonnet-5-5',
+          messageCount: 2,
+        }),
+      ],
+    });
+
+    expect(agentSelectionForLayout(useChatStore.getState(), 'agent')).toEqual({
+      providerId: 'anthropic',
+      modelId: 'claude-sonnet-5-5',
+      reasoning,
+    });
+  });
+
   it('selectActiveConversationStarted tracks messages regardless of layout', () => {
     expect(selectActiveConversationStarted(useChatStore.getState())).toBe(false);
     useChatStore.setState({
@@ -1536,6 +1588,71 @@ describe('model lock', () => {
     // Session-level change: the configured default for new chats is untouched.
     expect(mocks.api.saveSettings).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('chooseModel persists a started Agent route on its conversation only', async () => {
+    const agent = agentRecord();
+    useAgentStore.setState({ agentsById: { [agent.id]: agent }, orderedIds: [agent.id] });
+    useUiStore.setState({ layoutMode: 'agent', activeAgentId: agent.id });
+    useChatStore.setState({
+      activeId: 'agent-thread',
+      conversations: [
+        conversation({
+          id: 'agent-thread',
+          mode: 'agent',
+          agentId: agent.id,
+          providerId: agent.providerId,
+          modelId: agent.modelId,
+          messageCount: 2,
+        }),
+      ],
+      messagesByConversation: {
+        'agent-thread': [userMessage({ conversationId: 'agent-thread' }), assistantMessage({ conversationId: 'agent-thread' })],
+      },
+    });
+    const next = {
+      providerId: 'anthropic',
+      modelId: 'claude-sonnet-5-5',
+      reasoning: null,
+    };
+    mocks.api.setConversationModel.mockResolvedValue(
+      conversation({
+        id: 'agent-thread',
+        mode: 'agent',
+        agentId: agent.id,
+        providerId: next.providerId,
+        modelId: next.modelId,
+        messageCount: 2,
+      }),
+    );
+
+    await expect(useChatStore.getState().chooseModel(next)).resolves.toBe(true);
+
+    expect(mocks.api.setConversationModel).toHaveBeenCalledWith(
+      'agent-thread',
+      'anthropic',
+      'claude-sonnet-5-5',
+    );
+    expect(mocks.api.updateAgent).toHaveBeenCalledWith(
+      agent.id,
+      expect.objectContaining({
+        providerId: agent.providerId,
+        modelId: agent.modelId,
+        reasoning: null,
+      }),
+    );
+    expect(useAgentStore.getState().agentsById[agent.id]).toMatchObject({
+      providerId: agent.providerId,
+      modelId: agent.modelId,
+    });
+    expect(useChatStore.getState().conversations[0]).toMatchObject({
+      providerId: next.providerId,
+      modelId: next.modelId,
+    });
+    expect(toast.success).toHaveBeenCalledWith(
+      'Modelo da sessão alterado',
+      expect.objectContaining({ description: 'As próximas respostas usarão Claude Sonnet 5.5.' }),
+    );
   });
 
   it('chooseModel only updates the thinking mode when the session keeps the same route', async () => {
@@ -1772,38 +1889,7 @@ describe('model lock', () => {
     });
   });
 
-  it('chooseModel refuses to switch the route of a started agent thread', async () => {
-    useUiStore.setState({ layoutMode: 'agent', activeAgentId: 'agent-1' });
-    useAgentStore.setState({
-      agentsById: { 'agent-1': agentRecord() },
-      orderedIds: ['agent-1'],
-    });
-    const thread = conversation({
-      id: 'agent-thread',
-      mode: 'agent',
-      agentId: 'agent-1',
-      messageCount: 2,
-    });
-    useChatStore.setState({
-      activeId: thread.id,
-      conversations: [thread],
-      messagesByConversation: {
-        [thread.id]: [userMessage({ conversationId: thread.id }), assistantMessage({ conversationId: thread.id })],
-      },
-    });
-
-    await expect(
-      useChatStore
-        .getState()
-        .chooseModel({ providerId: 'anthropic', modelId: 'claude-sonnet-5-5', reasoning: null }),
-    ).resolves.toBe(false);
-
-    expect(mocks.api.updateAgent).not.toHaveBeenCalled();
-    expect(mocks.api.setConversationModel).not.toHaveBeenCalled();
-    expect(toast.info).toHaveBeenCalled();
-  });
-
-  it('setReasoning updates the persona while the agent model is locked', async () => {
+  it('setReasoning remains persona-scoped when an Agent thread owns its model route', async () => {
     useUiStore.setState({ layoutMode: 'agent', activeAgentId: 'agent-1' });
     useAgentStore.setState({
       agentsById: {
@@ -1904,6 +1990,149 @@ describe('model lock', () => {
       providerId: 'anthropic',
       modelId: 'claude-sonnet-5-5',
       profile: 'code',
+    });
+  });
+
+  it('send uses the persisted route of a started Agent conversation', async () => {
+    const agent = agentRecord();
+    const thread = conversation({
+      id: 'agent-thread',
+      mode: 'agent',
+      agentId: agent.id,
+      providerId: 'anthropic',
+      modelId: 'claude-sonnet-5-5',
+      messageCount: 2,
+    });
+    useAgentStore.setState({ agentsById: { [agent.id]: agent }, orderedIds: [agent.id] });
+    useUiStore.setState({ layoutMode: 'agent', activeAgentId: agent.id });
+    useChatStore.setState({
+      activeId: thread.id,
+      conversations: [thread],
+      messagesByConversation: {
+        [thread.id]: [userMessage({ conversationId: thread.id }), assistantMessage({ conversationId: thread.id })],
+      },
+    });
+    useAppStore.setState({
+      selection: { providerId: 'openai', modelId: 'gpt-6.1-sol', reasoning: null },
+    });
+
+    const payloads: TurnPayload[] = [];
+    mocks.api.runTurn.mockImplementation(async (payload: TurnPayload) => {
+      payloads.push(payload);
+      emitBus(payload, {
+        type: 'turn_started',
+        turnId: payload.turnId!,
+        userMessageId: 'agent-user-2',
+        assistantMessageId: 'agent-assistant-2',
+      });
+      const result = {
+        userMessage: userMessage({ id: 'agent-user-2', conversationId: thread.id }),
+        assistantMessage: assistantMessage({ id: 'agent-assistant-2', conversationId: thread.id }),
+        usage: null,
+        error: null,
+        conversation: { ...thread, messageCount: 4 },
+      };
+      emitBus(payload, { type: 'done', result });
+      return result;
+    });
+
+    await useChatStore.getState().send('Continue');
+    await vi.waitFor(() => expect(useChatStore.getState().streaming).toBeNull());
+
+    expect(payloads[0]).toMatchObject({
+      providerId: 'anthropic',
+      modelId: 'claude-sonnet-5-5',
+    });
+  });
+
+  it('queues Agent messages with the conversation route while a turn is active', async () => {
+    const agent = agentRecord();
+    const thread = conversation({
+      id: 'agent-thread',
+      mode: 'agent',
+      agentId: agent.id,
+      providerId: 'anthropic',
+      modelId: 'claude-sonnet-5-5',
+      messageCount: 2,
+    });
+    useAgentStore.setState({ agentsById: { [agent.id]: agent }, orderedIds: [agent.id] });
+    useUiStore.setState({ layoutMode: 'agent', activeAgentId: agent.id });
+    useChatStore.setState({
+      activeId: thread.id,
+      conversations: [thread],
+      messagesByConversation: { [thread.id]: [userMessage({ conversationId: thread.id })] },
+      streaming: {
+        turnId: 'agent-turn',
+        conversationId: thread.id,
+        assistantId: 'agent-assistant-1',
+        userMessageId: 'agent-user-1',
+        phase: 'text',
+        step: 1,
+        startedAt: Date.now(),
+        turnKind: 'user',
+      },
+    });
+
+    await useChatStore.getState().send('Later');
+
+    expect(useMessageQueueStore.getState().byConversation[thread.id]?.[0]).toMatchObject({
+      providerId: 'anthropic',
+      modelId: 'claude-sonnet-5-5',
+    });
+  });
+
+  it('regenerate uses the active Agent conversation route instead of the persona default', async () => {
+    const agent = agentRecord();
+    const thread = conversation({
+      id: 'agent-thread',
+      mode: 'agent',
+      agentId: agent.id,
+      providerId: 'anthropic',
+      modelId: 'claude-sonnet-5-5',
+      messageCount: 2,
+    });
+    useAgentStore.setState({ agentsById: { [agent.id]: agent }, orderedIds: [agent.id] });
+    useUiStore.setState({ layoutMode: 'agent', activeAgentId: agent.id });
+    useChatStore.setState({
+      activeId: thread.id,
+      conversations: [thread],
+      messagesByConversation: {
+        [thread.id]: [
+          userMessage({ id: 'agent-user-1', conversationId: thread.id }),
+          assistantMessage({ id: 'agent-assistant-1', conversationId: thread.id }),
+        ],
+      },
+    });
+    useAppStore.setState({
+      selection: { providerId: 'openai', modelId: 'gpt-6.1-sol', reasoning: null },
+    });
+
+    const payloads: TurnPayload[] = [];
+    mocks.api.runTurn.mockImplementation(async (payload: TurnPayload) => {
+      payloads.push(payload);
+      emitBus(payload, {
+        type: 'turn_started',
+        turnId: payload.turnId!,
+        userMessageId: 'agent-user-1',
+        assistantMessageId: 'agent-assistant-2',
+      });
+      const result = {
+        userMessage: userMessage({ id: 'agent-user-1', conversationId: thread.id }),
+        assistantMessage: assistantMessage({ id: 'agent-assistant-2', conversationId: thread.id }),
+        usage: null,
+        error: null,
+        conversation: { ...thread, messageCount: 2 },
+      };
+      emitBus(payload, { type: 'done', result });
+      return result;
+    });
+
+    await useChatStore.getState().regenerate();
+    await vi.waitFor(() => expect(useChatStore.getState().streaming).toBeNull());
+
+    expect(payloads[0]).toMatchObject({
+      providerId: 'anthropic',
+      modelId: 'claude-sonnet-5-5',
     });
   });
 

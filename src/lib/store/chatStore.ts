@@ -168,12 +168,10 @@ interface ChatState {
   /**
    * Applies a model/provider choice (and its thinking mode).
    *
-   * A started Code session treats the pair as a **session property**: the
-   * change is persisted immediately (the next turn, goal rounds and reopening
-   * the session use it) without touching the configured defaults. Everywhere
-   * else the previous behavior is kept: the selection is applied and becomes
-   * the default for new conversations. Locked targets are ignored with the
-   * same copy the selector surfaces show.
+   * Started Code sessions and Agent conversations treat the pair as a **session
+   * property** and persist it without changing configured model defaults. An
+   * empty Agent thread still edits its persona route. Locked targets are
+   * ignored with the same copy the selector surfaces show.
    */
   chooseModel: (selection: ModelSelection) => Promise<boolean>;
   /**
@@ -345,6 +343,8 @@ function shouldNotify(category: string, conversationId: string): boolean {
  *   model/provider mid-task. The backend persists the pair per session and
  *   replays older messages neutrally (each reply keeps its own model), so the
  *   switch is allowed between turns.
+ * - Agent conversations persist their own model/provider pair, while new
+ *   threads continue using the persona default.
  * - A running turn always locks the selector: the model is resolved when the
  *   turn starts and must not change under it.
  */
@@ -391,9 +391,11 @@ export function modelLockReason(state: ChatState, layout: LayoutMode): ModelLock
   const conversation = state.activeId
     ? state.conversations.find((entry) => entry.id === state.activeId)
     : undefined;
-  // Only Code sessions get the per-session model switch; a Chat-only session
-  // shown here (transitional state) keeps the Chat rules.
-  const unlockable = layout === 'code' && isCodeSessionConversation(conversation);
+  // Started Code sessions and Agent conversations own a per-session route.
+  // A Chat-only session shown in another layout keeps the Chat rules.
+  const unlockable =
+    (layout === 'code' && isCodeSessionConversation(conversation)) ||
+    (layout === 'agent' && conversation?.mode === 'agent');
   if (!unlockable && selectActiveConversationStarted(state)) return 'started';
   // While a turn is visible, the selector stays locked even if the active
   // conversation has not loaded yet (defensive: the model is already frozen
@@ -403,23 +405,25 @@ export function modelLockReason(state: ChatState, layout: LayoutMode): ModelLock
 }
 
 /**
- * Route of the active agent surface. Agent conversations own their frozen pair
- * (`conversations.provider_id/model_id`, resolved by the harness), while the
- * thinking mode always comes from the persona.
+ * Route of the active agent surface. Each conversation owns its provider/model
+ * pair; the thinking mode remains configured on the persona.
  */
 export function agentSelectionForLayout(
   state: ChatState,
   layout: LayoutMode,
 ): ModelSelection | null {
   if (layout !== 'agent') return null;
-  const activeAgentId = useUiStore.getState().activeAgentId;
+  const conversation = state.activeId
+    ? state.conversations.find((entry) => entry.id === state.activeId)
+    : undefined;
+  const activeAgentId =
+    conversation?.mode === 'agent' && conversation.agentId
+      ? conversation.agentId
+      : useUiStore.getState().activeAgentId;
   const agent = activeAgentId
     ? useAgentStore.getState().agentsById[activeAgentId]
     : undefined;
   if (!agent) return null;
-  const conversation = state.activeId
-    ? state.conversations.find((entry) => entry.id === state.activeId)
-    : undefined;
   const linked =
     conversation?.mode === 'agent' && conversation.agentId === agent.id
       ? conversation
@@ -488,7 +492,7 @@ export function modelLockCopy(reason: ModelLockReason): { title: string; descrip
 /**
  * Resolves a model in the **merged** view the composer uses: the bundled
  * catalog plus the account-only list of each provider (`useAppStore.providers`).
- * An account-only model chosen in a Code session must resolve here too — the
+ * An account-only model chosen for a conversation must resolve here too — the
  * static catalog alone would silently keep a stale selection when the session is
  * reopened, and the next send would overwrite the persisted pair.
  */
@@ -497,7 +501,7 @@ function modelForRoute(providerId: string, modelId: string) {
   return findModelIn(merged, providerId, modelId) ?? getModel(providerId, modelId);
 }
 
-/** Aligns the active selection with the model a conversation was started with. */
+/** Aligns the active selection with the model currently stored on a conversation. */
 function syncSelectionToConversation(conversation: Conversation, messageCount: number): void {
   if (messageCount === 0) return;
   const model = modelForRoute(conversation.providerId, conversation.modelId);
@@ -520,8 +524,8 @@ function syncSelectionToConversation(conversation: Conversation, messageCount: n
 /**
  * Hard guarantee for started Chat conversations: the model used by a turn
  * always comes from the conversation, never from a stale/mutated global
- * selection. Returns `null` when the model is not locked (new/custom turns and
- * Code sessions, whose model is persisted per session by `chooseModel`).
+ * selection. Agent sessions use `agentSelectionForLayout`; Code sessions keep
+ * their session route in the active selection.
  */
 function lockedSelectionFor(state: ChatState): ModelSelection | null {
   if (modelLockReason(state, useUiStore.getState().layoutMode) !== 'started') return null;
@@ -2407,9 +2411,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
       if (layout === 'code' || layout === 'agent') {
         useUiStore.getState().setCodeView('session');
       }
-      // Leaving a started conversation resets the composer to the configured
-      // default model (the previous conversation keeps its own model, which may
-      // have been changed during the session in the Code layout).
+      // Leaving a started conversation resets the global composer selection to
+      // its configured default; Code/Agent conversations retain their own route.
       if (selectActiveConversationStarted(get())) {
         useAppStore
           .getState()
@@ -2570,15 +2573,54 @@ export const useChatStore = create<ChatState>()((set, get) => {
           toast.info(t('chat:toasts.selectAgentForModel'));
           return false;
         }
+        const agentConversation =
+          conversation?.mode === 'agent' && conversation.agentId === agent.id
+            ? conversation
+            : undefined;
+        if (agentConversation && selectActiveConversationStarted(state)) {
+          try {
+            const updated = await api.setConversationModel(
+              agentConversation.id,
+              selection.providerId,
+              selection.modelId,
+            );
+            set((current) => ({
+              conversations: current.conversations.map((entry) =>
+                entry.id === updated.id ? updated : entry,
+              ),
+            }));
+            try {
+              await patchAgentRoute(agent.id, { reasoning: selection.reasoning ?? null });
+            } catch (error) {
+              toast.error(t('chat:toasts.changeReasoningFailed'), {
+                description: String(error instanceof Error ? error.message : error),
+              });
+            }
+            const name =
+              modelForRoute(selection.providerId, selection.modelId)?.name ?? selection.modelId;
+            toast.success(t('chat:toasts.sessionModelChanged'), {
+              description: t('chat:toasts.nextResponsesModel', { model: name }),
+            });
+            return true;
+          } catch (error) {
+            toast.error(t('chat:toasts.changeModelFailed'), {
+              description: String(error instanceof Error ? error.message : error).replace(
+                /^MODEL_LOCKED:\s*/,
+                '',
+              ),
+            });
+            return false;
+          }
+        }
         try {
           await patchAgentRoute(agent.id, {
             providerId: selection.providerId,
             modelId: selection.modelId,
             reasoning: selection.reasoning ?? null,
           });
-          // Agent turns resolve the pair from the conversation (frozen at
-          // creation). An empty thread must follow the persona edit so its
-          // first message uses the model the user just picked.
+          // Agent turns resolve the pair from the conversation. An empty thread
+          // must follow the persona edit so its first message uses the selected
+          // model and new threads keep the same persona default.
           const current = get();
           const liveConversation = conversationId
             ? current.conversations.find((entry) => entry.id === conversationId)
@@ -2819,14 +2861,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           });
           return false;
         }
-        const agent = agentId ? useAgentStore.getState().agentsById[agentId] : undefined;
-        const agentSelection: ModelSelection | null = agent
-          ? {
-              providerId: agent.providerId,
-              modelId: agent.modelId,
-              reasoning: agent.reasoning,
-            }
-          : null;
+        const agentSelection = agentSelectionForLayout(state, ui.layoutMode);
         const selection =
           options?.selection ??
           lockedSelectionFor(state) ??
@@ -2869,19 +2904,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
 
       const app = useAppStore.getState();
       const ui = useUiStore.getState();
-      const activeAgent =
-        ui.layoutMode === 'agent' && ui.activeAgentId
-          ? useAgentStore.getState().agentsById[ui.activeAgentId]
-          : undefined;
-      const agentSelection: ModelSelection | null = activeAgent
-        ? {
-            providerId: activeAgent.providerId,
-            modelId: activeAgent.modelId,
-            reasoning: activeAgent.reasoning,
-          }
-        : null;
-      // A started conversation keeps its model even if some other surface
-      // changed the global selection (defense in depth for the model lock).
+      const agentSelection = agentSelectionForLayout(state, ui.layoutMode);
+      // Conversation-owned routes remain authoritative even if another surface
+      // changed the global selection.
       const selection =
         options?.selection ?? lockedSelectionFor(state) ?? agentSelection ?? app.selection;
       const reasoning = options?.reasoning !== undefined ? options.reasoning : selection.reasoning;
@@ -2951,8 +2976,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
       }
 
       const app = useAppStore.getState();
-      // Regenerating keeps the model the conversation was started with.
-      const selection = lockedSelectionFor(state) ?? app.selection;
+      // Regenerating uses the route currently stored on the conversation.
+      const selection =
+        agentSelectionForLayout(state, currentLayout()) ?? lockedSelectionFor(state) ?? app.selection;
       const turnId = newId();
       try {
         await api.truncateConversation(conversationId, lastAssistant.id);
@@ -3031,7 +3057,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const point = target?.resumeState ?? null;
       if (!target || !point) return false;
       const lastUser = [...messages].reverse().find((message) => message.role === 'user');
-      const selection = lockedSelectionFor(state) ?? useAppStore.getState().selection;
+      const selection =
+        agentSelectionForLayout(state, currentLayout()) ??
+        lockedSelectionFor(state) ??
+        useAppStore.getState().selection;
       const turnId = newId();
       const stream: StreamingState = {
         turnId,

@@ -12116,6 +12116,8 @@ mod tests {
             .expect("thread");
         assert_eq!(first.mode, CONVERSATION_MODE_AGENT);
         assert_eq!(first.agent_id.as_deref(), Some(agent.id.as_str()));
+        assert_eq!(first.provider_id, agent.provider_id);
+        assert_eq!(first.model_id, agent.model_id);
         assert_eq!(db.list_agent_threads(&agent.id, None, Some(1)).expect("page").items.len(), 1);
         assert!(db.list_agent_threads(&agent.id, None, Some(1)).expect("page").has_more);
         assert_eq!(db.get_agent(&agent.id).expect("get").unwrap().thread_count, 3);

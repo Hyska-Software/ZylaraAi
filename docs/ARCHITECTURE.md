@@ -107,10 +107,12 @@ mesmo loop: prompt, catálogo de tools, política e orçamentos. O perfil `code`
 do Code (nativa ou `code_linked`) e em threads de agente. Threads de agente usam o runtime Code
 mesmo quando o pedido chega como Chat e, a cada passo, passam por: compactação de contexto (se
 necessário), política/aprovação por tool, journal de arquivos e emissão de eventos de sessão.
-No layout Code o par `provider_id`/`model_id` é uma **propriedade da sessão** e pode ser trocado
-entre turnos (comando `set_conversation_model`); cada resposta persiste o modelo que a produziu e
-mensagens assistant de outra rota entram no histórico seguinte pelo fallback neutro
-(`render::frozen_replay_mode`), nunca pelo replay bruto do `provider_state`.
+No layout Code e nas conversas do layout Agentes, o par `provider_id`/`model_id` é uma
+**propriedade da sessão** e pode ser trocado entre turnos (comando `set_conversation_model`). Em
+conversas de agente iniciadas, a rota muda somente na conversa; threads novas usam o modelo padrão
+da persona. Cada resposta persiste o modelo que a produziu e mensagens assistant de outra rota
+entram no histórico seguinte pelo fallback neutro (`render::frozen_replay_mode`), nunca pelo
+replay bruto do `provider_state`.
 
 **Objetivo (Goal).** Além do perfil, o turno tem `TurnPayload.turnKind` (`user` default |
 `goal_round`) e `TurnPayload.goalRequest` (fluxo `/goal`: intenção de criação no turno humano,
@@ -561,10 +563,12 @@ indisponíveis em subagentes).
     chip remove a intenção); com objetivo persistente, abre o popover de controle.
     Plano completo: `docs/goals/code-goals/PLAN.md`.
 12. **Troca de modelo/provedor na sessão**: `set_conversation_model` persiste o par da conversa
-    entre turnos (só sessões do Code; recusa turno ativo e sessão nativa do Chat). A UI libera o
-    seletor no layout Code, mantém o bloqueio durante o streaming e marca a troca no transcript com
-    o divisor "Modelo alterado para …". As respostas antigas mantêm o modelo que as produziu
-    (histórico neutro) e o epoch de cache registra “Modelo ou provedor mudou”. Contrato/evidência:
+    entre turnos para sessões do Code e conversas do layout Agentes; recusa turno ativo e conversa
+    nativa do Chat já iniciada. A UI libera o seletor no Code e em conversas iniciadas de Agentes,
+    mantém o bloqueio durante o streaming e marca a troca no transcript com o divisor "Modelo
+    alterado para …". Em Agentes a rota é local à conversa; threads novas usam o modelo padrão da
+    persona. As respostas antigas mantêm o modelo que as produziu (histórico neutro) e o epoch de
+    cache registra “Modelo ou provedor mudou”. Contrato/evidência:
     `docs/goals/code-model-switch/`.
 
 Contratos completos (tools/eventos/comandos/UI): `docs/goals/code-harness/TOOLS.md`,

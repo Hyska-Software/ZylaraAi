@@ -81,10 +81,12 @@ starters, `capabilities_json`, `memory_enabled`, `workspace_id`,
 - `workspace_id` é opcional; sem ele cada conversa usa uma pasta interna própria.
 - `permission_mode` é herdado pela conversa criada e pode ser trocado na sessão
   pelo chip do Code.
-- O seletor de modelo do composer do layout Agentes edita a rota da persona
-  (provedor, modelo e raciocínio). Antes da primeira mensagem ele também
-  sincroniza o par congelado da thread vazia; depois disso o modelo da conversa
-  fica travado e o segmento ✦ continua ajustando o raciocínio da persona.
+- O seletor de modelo do composer do layout Agentes usa a rota da conversa
+  ativa e mantém o raciocínio configurado na persona. Em uma conversa vazia,
+  escolher um provedor/modelo atualiza a rota padrão da persona e sincroniza a
+  thread. Depois da primeira mensagem, a troca altera somente a rota daquela
+  conversa; threads novas continuam usando o modelo padrão da persona. O
+  segmento ✦ continua ajustando o raciocínio da persona.
 
 ### `conversations` — conversa principal
 

@@ -155,11 +155,11 @@ export function Composer() {
   const agentSelection = useChatStore(
     useShallow((state) => agentSelectionForLayout(state, layoutMode)),
   );
-  // D9 gate: an agent owns its provider, so the global composer selection is
-  // irrelevant in that layout.
+  // D9 gate follows the active Agent conversation route, which may differ from
+  // the persona default after a session-level model change.
   const globalProviderId = useAppStore((state) => state.selection.providerId);
   const effectiveProviderId =
-    isAgentLayout && activeAgent ? activeAgent.providerId : globalProviderId;
+    isAgentLayout && agentSelection ? agentSelection.providerId : globalProviderId;
   const selectedProvider = useAppStore((state) =>
     state.providers.find((provider) => provider.id === effectiveProviderId),
   );
