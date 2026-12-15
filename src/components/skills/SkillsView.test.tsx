@@ -530,7 +530,10 @@ describe('SkillsView — layout alinhado ao de Plugins', () => {
     expect(chromeRows[0].textContent).toContain('Skills');
     expect(chromeRows[0].textContent).toContain('Abrir pasta de skills');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(document.querySelector('.max-w-4xl')).toBeTruthy();
+    const pageContent = document.querySelector('[data-page-content]');
+    expect(pageContent?.className).toContain('w-full');
+    expect(pageContent?.className).toContain('min-w-0');
+    expect(pageContent?.className).not.toContain('max-w-');
     const tile = screen.getByRole('button', { name: /^relatorios/ }).closest('li');
     expect(tile?.className).toContain('bg-surface');
     expect(tile?.className).toContain('hover:bg-surface-hover/60');

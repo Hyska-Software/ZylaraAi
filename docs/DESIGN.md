@@ -89,10 +89,10 @@ Regras: nunca usar hex solto em componentes — sempre `bg-background`, `text-fo
 
 ### 5.1 Catalog and management pages
 
-The Apps page is the design reference for every catalog/management surface shown in the center column: Apps, Plugins, Skills, Library and the agent roster, in all three layouts. `src/components/layout/CatalogPage.tsx` is the single implementation of this pattern:
+The Apps page is the design reference for every catalog/management surface shown in the center column: Apps, Plugins, Skills, Library and the agent roster, in all three layouts. These pages use the full width left after the sidebar and chrome, with local width limits only for reading-focused content. `src/components/layout/CatalogPage.tsx` is the shared implementation of this pattern:
 
 - One 40px `LayoutTopRow` per page: layout-aware back action, accent icon, `text-[13px] font-semibold` title and a compact count pill; page actions sit before the global chrome cluster. No page adds a second header row.
-- Scrollable body with `px-6 py-5` and a centered `max-w-4xl` column (`gap-4` or `gap-6`).
+- Scrollable body with `px-6 py-5` and a full-width, `min-w-0` content wrapper (`gap-4` or `gap-6`).
 - One full-width search input (`pl-9`, 16px icon) plus optional spinner, status badge and page tools (refresh, sort, grid/list toggle, upload, install). No separate toolbar header.
 - Titled sections with an 11px count and a 1px `bg-border` divider; tabs stay inside the content column.
 - `grid gap-2 md:grid-cols-2` lists of compact tiles: `rounded-lg bg-surface px-3 py-2.5`, 32px `rounded-md` glyph, 13px medium title, 11px muted description, Badge status and trailing actions, with `hover:bg-surface-hover/60` and a visible focus ring.

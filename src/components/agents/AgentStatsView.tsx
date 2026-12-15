@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 
 import { ChartSvg } from '@/components/genui';
+import { PageContent } from '@/components/layout/PageContent';
 import { Button, IconButton, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatNumber, formatPercent } from '@/lib/i18n/format';
@@ -95,7 +96,7 @@ export function AgentStatsView() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="shrink-0 border-b border-border bg-surface">
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-6 py-5">
+        <PageContent className="flex flex-col gap-3 px-6 py-5">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="ghost"
@@ -137,11 +138,11 @@ export function AgentStatsView() {
               </button>
             ))}
           </div>
-        </div>
+        </PageContent>
       </header>
 
       <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-4xl px-6 py-5">
+        <PageContent className="px-6 py-5">
           {error ? (
             <div
               role="alert"
@@ -343,7 +344,7 @@ export function AgentStatsView() {
               </p>
             </>
           )}
-        </div>
+        </PageContent>
       </main>
     </div>
   );

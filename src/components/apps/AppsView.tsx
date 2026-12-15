@@ -294,7 +294,7 @@ export function AppsView() {
     >
       <CatalogBody
         className="px-5 py-4"
-        contentClassName="mx-0 max-w-none gap-4"
+        contentClassName="gap-4"
       >
         <CatalogSearchRow
           value={query}

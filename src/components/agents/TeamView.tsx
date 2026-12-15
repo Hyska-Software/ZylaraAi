@@ -9,6 +9,7 @@ import { AgentBuilderDialog } from './AgentBuilderDialog';
 import { AgentDialogBody } from './AgentDialogBody';
 import { AgentTemplatesDialog } from './AgentTemplatesDialog';
 import { formatUsageCost, formatUsageTokens, modelLabel, relativeTime } from './agentUtils';
+import { PageContent } from '@/components/layout/PageContent';
 import {
   AGENT_TEMPLATES,
   localizedAgentTemplate,
@@ -267,7 +268,7 @@ export function TeamView() {
   return (
     <div className="h-full min-h-0 overflow-y-auto">
       {agents.length === 0 ? (
-        <div className="flex min-h-[70vh] items-center justify-center px-6 py-10">
+        <PageContent className="flex min-h-[70vh] items-center justify-center px-6 py-10">
           <div className="w-full max-w-2xl text-center">
             <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-surface-hover text-accent">
               <Sparkles className="size-6" />
@@ -317,9 +318,9 @@ export function TeamView() {
               </Button>
             </div>
           </div>
-        </div>
+        </PageContent>
       ) : (
-        <div className="mx-auto w-full max-w-4xl px-6 py-5">
+        <PageContent className="px-6 py-5">
           <div className="flex items-end justify-between gap-4">
             <div>
               <h1 className="text-[13px] font-semibold">{t('team.title')}</h1>
@@ -365,47 +366,49 @@ export function TeamView() {
               />
             ))}
           </div>
-        </div>
+        </PageContent>
       )}
 
       {archived.length > 0 ? (
-        <section className="mx-auto w-full max-w-4xl px-6 pb-6">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <h2 className="text-[13px] font-semibold">{t('team.archivedTitle')}</h2>
-              <p className="mt-1 text-[12px] text-foreground-muted">
-                {t('team.archivedDescription')}
-              </p>
-            </div>
-            <span className="text-[11px] text-foreground-subtle">
-              {t('team.archivedCount', { count: archived.length })}
-            </span>
-          </div>
-          <div className="mt-4 space-y-2">
-            {archived.map((agent) => (
-              <div
-                key={agent.id}
-                className="flex items-center gap-3 rounded-lg bg-surface p-3 transition-colors hover:bg-surface-hover/60"
-              >
-                <AgentAvatar avatar={agent.avatar} size="sm" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium">{agent.name}</p>
-                  <p className="truncate text-[11px] text-foreground-muted">
-                    {agent.role} · {t('team.threads', { count: agent.threadCount })}
-                  </p>
-                </div>
-                <Button size="sm" variant="ghost" onClick={() => void restoreAgent(agent)}>
-                  <ArchiveRestore className="mr-1.5 size-3.5" />
-                  {t('team.restore')}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setDeleteTarget(agent)}>
-                  <Trash2 className="mr-1.5 size-3.5" />
-                  {t('common:actions.delete')}
-                </Button>
+        <PageContent className="px-6 pb-6">
+          <section>
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <h2 className="text-[13px] font-semibold">{t('team.archivedTitle')}</h2>
+                <p className="mt-1 text-[12px] text-foreground-muted">
+                  {t('team.archivedDescription')}
+                </p>
               </div>
-            ))}
-          </div>
-        </section>
+              <span className="text-[11px] text-foreground-subtle">
+                {t('team.archivedCount', { count: archived.length })}
+              </span>
+            </div>
+            <div className="mt-4 space-y-2">
+              {archived.map((agent) => (
+                <div
+                  key={agent.id}
+                  className="flex items-center gap-3 rounded-lg bg-surface p-3 transition-colors hover:bg-surface-hover/60"
+                >
+                  <AgentAvatar avatar={agent.avatar} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-medium">{agent.name}</p>
+                    <p className="truncate text-[11px] text-foreground-muted">
+                      {agent.role} · {t('team.threads', { count: agent.threadCount })}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="ghost" onClick={() => void restoreAgent(agent)}>
+                    <ArchiveRestore className="mr-1.5 size-3.5" />
+                    {t('team.restore')}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setDeleteTarget(agent)}>
+                    <Trash2 className="mr-1.5 size-3.5" />
+                    {t('common:actions.delete')}
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </section>
+        </PageContent>
       ) : null}
 
       <AgentBuilderDialog open={builderOpen} onOpenChange={setBuilderOpen} />

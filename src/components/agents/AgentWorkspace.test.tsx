@@ -112,6 +112,18 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
+function expectFullWidthPageContent(): void {
+  const pageContents = Array.from(
+    document.querySelectorAll<HTMLElement>('[data-page-content]'),
+  );
+  expect(pageContents.length).toBeGreaterThan(0);
+  for (const pageContent of pageContents) {
+    expect(pageContent.className).toContain('w-full');
+    expect(pageContent.className).toContain('min-w-0');
+    expect(pageContent.className).not.toContain('max-w-');
+  }
+}
+
 describe('AgentWorkspace — right panel', () => {
   it('offers a single panel control in the layout chrome row', async () => {
     render(<AgentWorkspace />);
@@ -151,6 +163,7 @@ describe('AgentWorkspace — overview page', () => {
 
     expect(await screen.findByRole('heading', { name: 'Visão Geral' })).toBeTruthy();
     expect(screen.getByRole('timer')).toBeTruthy();
+    expectFullWidthPageContent();
   });
 });
 
@@ -161,6 +174,7 @@ describe('AgentWorkspace — stats page', () => {
 
     expect(await screen.findByRole('heading', { name: 'Estatísticas' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Voltar à Equipe' })).toBeTruthy();
+    expectFullWidthPageContent();
   });
 });
 
@@ -177,5 +191,19 @@ describe('AgentWorkspace — routines page', () => {
     expect(await screen.findByRole('heading', { name: 'Rotinas' })).toBeTruthy();
     expect(await screen.findByText('Nenhuma rotina para este filtro.')).toBeTruthy();
     expect(mocks.listAllAgentRoutines).toHaveBeenCalled();
+    expectFullWidthPageContent();
+  });
+});
+
+describe('AgentWorkspace — other host pages', () => {
+  it.each([
+    ['team', 'Equipe'],
+    ['work', 'Trabalho'],
+  ] as const)('renders the full-width %s page', async (agentView, heading) => {
+    useUiStore.setState({ activeAgentId: null, activeChannelId: null, agentView });
+    render(<AgentWorkspace />);
+
+    expect(await screen.findByRole('heading', { name: heading })).toBeTruthy();
+    expectFullWidthPageContent();
   });
 });

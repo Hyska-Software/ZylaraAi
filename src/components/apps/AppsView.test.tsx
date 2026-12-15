@@ -261,7 +261,10 @@ describe('AppsView', () => {
     expect(container.querySelectorAll('[data-tauri-drag-region].h-10')).toHaveLength(1);
     const region = screen.getByRole('region', { name: 'Apps' });
     expect(document.activeElement).toBe(region);
-    expect(container.querySelector('.max-w-none')).toBeTruthy();
+    const pageContent = container.querySelector('[data-page-content]');
+    expect(pageContent?.className).toContain('w-full');
+    expect(pageContent?.className).toContain('min-w-0');
+    expect(pageContent?.className).toContain('gap-4');
     const tile = screen.getByText('App 6').closest('li');
     expect(tile?.className).toContain('bg-surface');
     expect(tile?.className).toContain('hover:bg-surface-hover/60');

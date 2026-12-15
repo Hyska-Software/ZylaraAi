@@ -83,7 +83,11 @@ describe('CatalogPage — shared catalog shell', () => {
     expect(scroller?.className).toContain('px-6');
     expect(scroller?.className).toContain('py-5');
     const content = scroller?.firstElementChild;
-    expect(content?.className).toContain('max-w-4xl');
+    expect(content?.getAttribute('data-page-content')).toBe('');
+    expect(content?.className).toContain('w-full');
+    expect(content?.className).toContain('min-w-0');
+    expect(content?.className).not.toContain('max-w-');
+    expect(content?.className).not.toContain('mx-auto');
 
     const search = screen.getByRole('searchbox', { name: 'Buscar apps' });
     expect(search.className).toContain('pl-9');

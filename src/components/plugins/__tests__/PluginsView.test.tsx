@@ -50,7 +50,10 @@ describe('PluginsView — linha de chrome', () => {
     expect(chromeRows[0].textContent).toContain('0 instalados');
     expect(screen.getByRole('heading', { level: 1, name: 'Plugins' })).toBeTruthy();
     expect(screen.getByRole('searchbox', { name: 'Buscar plugins' })).toBeTruthy();
-    expect(document.querySelector('.max-w-4xl')).toBeTruthy();
+    const pageContent = document.querySelector('[data-page-content]');
+    expect(pageContent?.className).toContain('w-full');
+    expect(pageContent?.className).toContain('min-w-0');
+    expect(pageContent?.className).not.toContain('max-w-');
   });
 
   it('uses the provided back action and label in the chrome row', () => {

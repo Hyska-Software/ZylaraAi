@@ -4,6 +4,7 @@ import { RefreshCw } from 'lucide-react';
 
 import { AgentAvatar } from './AgentAvatar';
 import { formatUsageCost, formatUsageTokens, relativeTime } from './agentUtils';
+import { PageContent } from '@/components/layout/PageContent';
 import { Badge, Button, IconButton, Spinner } from '@/components/ui';
 import { AGENT_TASK_TERMINAL_STATUSES, useAgentActivity } from '@/lib/agentActivity';
 import { api } from '@/lib/api';
@@ -180,7 +181,7 @@ export function AgentOverviewView() {
 
   return (
     <div className="h-full min-h-0 overflow-y-auto">
-      <div className="mx-auto w-full max-w-4xl px-6 py-5">
+      <PageContent className="px-6 py-5">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-[13px] font-semibold">{t('overview.title')}</h1>
@@ -400,7 +401,7 @@ export function AgentOverviewView() {
             </nav>
           </>
         )}
-      </div>
+      </PageContent>
     </div>
   );
 }

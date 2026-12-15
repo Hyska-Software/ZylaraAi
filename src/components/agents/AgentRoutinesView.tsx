@@ -22,6 +22,7 @@ import { AgentAvatar } from './AgentAvatar';
 import { AgentPlaybooksView } from './AgentPlaybooksView';
 import { AgentRoutineEditorDialog } from './AgentRoutineEditorDialog';
 import { AgentRoutineRunsDialog } from './AgentRoutineRunsDialog';
+import { PageContent } from '@/components/layout/PageContent';
 import {
   Badge,
   Button,
@@ -644,7 +645,7 @@ export function AgentRoutinesView() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="shrink-0 border-b border-border bg-surface">
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-6 py-5">
+        <PageContent className="flex flex-col gap-3 px-6 py-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h1 className="text-[13px] font-semibold">{t('routinesView.title')}</h1>
@@ -782,11 +783,11 @@ export function AgentRoutinesView() {
               <ChevronRight className="size-4" />
             </IconButton>
           </div>
-        </div>
+        </PageContent>
       </header>
 
       <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-4xl px-6 py-5">
+        <PageContent className="px-6 py-5">
           <AgentPlaybooksView
             agentId={effectiveFilter === 'all' ? (creatableAgents[0]?.id ?? null) : effectiveFilter}
           />
@@ -873,7 +874,7 @@ export function AgentRoutinesView() {
               </section>
             </div>
           )}
-        </div>
+        </PageContent>
       </main>
 
       <AgentRoutineEditorDialog

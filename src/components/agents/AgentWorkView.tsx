@@ -13,6 +13,7 @@ import {
 import { AgentAvatar } from './AgentAvatar';
 import { AgentSuggestionCard } from './AgentSuggestionCard';
 import { TASK_RESUMABLE_STATUSES, taskStatusMeta } from './agentTaskStatus';
+import { PageContent } from '@/components/layout/PageContent';
 import { Badge, Button } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
@@ -183,7 +184,7 @@ export function AgentWorkView() {
 
   return (
     <div className="h-full min-h-0 overflow-y-auto px-6 py-5">
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
+      <PageContent className="flex flex-col gap-5">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-[13px] font-semibold">{t('workView.title')}</h1>
@@ -371,7 +372,7 @@ export function AgentWorkView() {
             ) : null}
           </section>
         )}
-      </div>
+      </PageContent>
     </div>
   );
 }

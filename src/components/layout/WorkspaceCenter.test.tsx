@@ -164,6 +164,14 @@ afterEach(() => {
   cleanup();
 });
 
+function expectCenterPageFillsAvailableSpace(testId: string): void {
+  const page = screen.getByTestId(testId);
+  const host = page.parentElement;
+  expect(host?.className).toContain('min-h-0');
+  expect(host?.className).toContain('flex-1');
+  expect(host?.className).not.toContain('max-w-');
+}
+
 describe('WorkspaceCenter — modo Chat', () => {
   it('shows the conversation by default', () => {
     render(<WorkspaceCenter />);
@@ -181,11 +189,13 @@ describe('WorkspaceCenter — modo Chat', () => {
     useUiStore.setState({ activeView: 'apps' });
     render(<WorkspaceCenter />);
     expect(screen.getByTestId('apps-view')).toBeTruthy();
+    expectCenterPageFillsAvailableSpace('apps-view');
     cleanup();
 
     useUiStore.setState({ layoutMode: 'code', codeView: 'apps', activeView: 'chat' });
     render(<WorkspaceCenter />);
     expect(screen.getByTestId('apps-view')).toBeTruthy();
+    expectCenterPageFillsAvailableSpace('apps-view');
   });
 
   it('replaces the conversation with Skills but keeps the chat mounted', () => {
@@ -214,6 +224,7 @@ describe('WorkspaceCenter — modo Chat', () => {
     const plugins = render(<WorkspaceCenter />);
 
     expect(screen.getByTestId('plugins-view')).toBeTruthy();
+    expectCenterPageFillsAvailableSpace('plugins-view');
     expect(document.querySelectorAll('[data-tauri-drag-region]')).toHaveLength(0);
     plugins.unmount();
 
@@ -221,6 +232,7 @@ describe('WorkspaceCenter — modo Chat', () => {
     render(<WorkspaceCenter />);
 
     expect(screen.getByTestId('skills-view')).toBeTruthy();
+    expectCenterPageFillsAvailableSpace('skills-view');
     expect(document.querySelectorAll('[data-tauri-drag-region]')).toHaveLength(0);
   });
 });
@@ -473,6 +485,26 @@ describe('WorkspaceCenter - aba central de subagente', () => {
     expect(screen.getByTestId('subagent-chat-view').textContent).toBe('Revisar o diff');
     expect(screen.getByTestId('code-session-header')).toBeTruthy();
     expect(screen.getByTestId('chat-view').parentElement?.className).toContain('hidden');
+  });
+});
+
+describe('WorkspaceCenter — modo Agentes', () => {
+  it('shows Apps and Plugins in full-width center hosts', () => {
+    useUiStore.setState({
+      layoutMode: 'agent',
+      agentView: 'apps',
+      activeAgentId: null,
+      activeChannelId: null,
+    });
+    render(<WorkspaceCenter />);
+
+    expectCenterPageFillsAvailableSpace('apps-view');
+    cleanup();
+
+    useUiStore.setState({ agentView: 'plugins' });
+    render(<WorkspaceCenter />);
+
+    expectCenterPageFillsAvailableSpace('plugins-view');
   });
 });
 

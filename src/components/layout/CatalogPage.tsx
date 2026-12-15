@@ -1,8 +1,9 @@
 /**
  * Shared page shell for the catalog/management surfaces (Apps, Plugins,
  * Skills, Library, agent roster). The design is the Apps page: one 40px chrome
- * row, a centered reading column, compact tiles with surface contrast instead
- * of borders, and discreet status/empty states.
+ * row, a full-width content area, compact tiles with surface contrast instead
+ * of borders, and discreet status/empty states. Reading-focused children can
+ * keep their own local width constraints.
  *
  * Keeps `LayoutTopRow` as the layout's only chrome row: the shell never adds a
  * second header above the catalog pages (DESIGN §5).
@@ -12,6 +13,7 @@ import type { HTMLAttributes, LiHTMLAttributes, ReactNode } from 'react';
 import { ArrowLeft, Search } from 'lucide-react';
 import { Button, Input, Spinner } from '@/components/ui';
 import { LayoutTopRow } from './LayoutTopRow';
+import { PageContent } from './PageContent';
 import { cn } from '@/lib/utils';
 
 export interface CatalogPageProps {
@@ -54,7 +56,7 @@ export function CatalogPage({
       aria-label={label}
       aria-busy={busy || undefined}
       className={cn(
-        'flex h-full min-h-0 flex-col bg-background outline-none',
+        'flex h-full min-h-0 min-w-0 flex-col bg-background outline-none',
         'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
         className,
       )}
@@ -102,12 +104,10 @@ export interface CatalogBodyProps {
 
 export function CatalogBody({ className, contentClassName, children }: CatalogBodyProps) {
   return (
-    <div className={cn('min-h-0 flex-1 overflow-y-auto px-6 py-5', className)}>
-      <div
-        className={cn('mx-auto flex w-full max-w-4xl flex-col gap-6', contentClassName)}
-      >
+    <div className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto px-6 py-5', className)}>
+      <PageContent className={cn('flex flex-col gap-6', contentClassName)}>
         {children}
-      </div>
+      </PageContent>
     </div>
   );
 }
