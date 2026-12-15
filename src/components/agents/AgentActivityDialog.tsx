@@ -4,6 +4,7 @@ import { Activity, AlertTriangle, ListChecks, MessageSquare, Square, Timer } fro
 
 import { AgentAvatar } from './AgentAvatar';
 import { AgentDialogBody } from './AgentDialogBody';
+import { CodeSessionCards } from '@/components/code/CodeAgentWidgets';
 import {
   Badge,
   Button,
@@ -15,6 +16,7 @@ import {
   DialogTitle,
 } from '@/components/ui';
 import { useAgentActivity } from '@/lib/agentActivity';
+import { api } from '@/lib/api';
 import { useAgentStore, useChatStore, useCodeStore, useUiStore } from '@/lib/store';
 import type { Conversation } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -63,10 +65,12 @@ export function AgentActivityDialog({
     session.questions.map((question) => ({ conversationId: session.conversationId, question })),
   );
 
-  const focusConversation = (conversationId: string) => {
-    const conversation = conversations.find((entry) => entry.id === conversationId);
+  const focusConversation = async (conversationId: string) => {
+    const conversation = conversations.find((entry) => entry.id === conversationId)
+      ?? (await api.getConversation(conversationId).catch(() => null))?.conversation;
     if (conversation?.mode === 'agent') {
       useUiStore.getState().setLayoutMode('agent');
+      useUiStore.getState().setActiveChannelId(null);
       if (conversation.agentId) {
         useUiStore.getState().setActiveAgentId(conversation.agentId);
       }
@@ -183,10 +187,10 @@ export function AgentActivityDialog({
                 {t('activityDialog.needsYou')}
               </h3>
               {approvals.map(({ conversationId, approval }) => (
+                <div key={approval.id}>
                 <button
-                  key={approval.id}
                   type="button"
-                  onClick={() => focusConversation(conversationId)}
+                  onClick={() => void focusConversation(conversationId)}
                   className="flex w-full items-center gap-3 rounded-xl bg-warning-soft/40 p-3 text-left hover:bg-warning-soft/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <AlertTriangle className="size-4 shrink-0 text-warning" />
@@ -200,6 +204,7 @@ export function AgentActivityDialog({
                   </span>
                   <Badge tone="warning">{t('activityDialog.review')}</Badge>
                 </button>
+                </div>
               ))}
               {questions.map(({ conversationId, question }) => (
                 <button
@@ -219,6 +224,9 @@ export function AgentActivityDialog({
                   </span>
                   <Badge tone="accent">{t('activityDialog.answer')}</Badge>
                 </button>
+              ))}
+              {[...new Set([...approvals, ...questions].map((entry) => entry.conversationId))].map((id) => (
+                <CodeSessionCards key={id} conversationId={id} />
               ))}
             </section>
           ) : null}

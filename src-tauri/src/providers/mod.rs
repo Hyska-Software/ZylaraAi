@@ -1426,7 +1426,7 @@ pub(crate) async fn stream_one(
 /// cargo test --lib providers::smoke -- --ignored --nocapture --test-threads=1
 /// ```
 #[cfg(test)]
-mod smoke {
+pub(crate) mod smoke {
     use std::collections::HashMap;
 
     use serde_json::{json, Value};
@@ -1451,7 +1451,7 @@ mod smoke {
         trace: Vec<String>,
     }
 
-    fn auth_key() -> Option<String> {
+    pub(crate) fn auth_key() -> Option<String> {
         let home = std::env::var("USERPROFILE")
             .or_else(|_| std::env::var("HOME"))
             .ok()?;

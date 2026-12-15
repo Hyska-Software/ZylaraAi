@@ -16,6 +16,7 @@ import type {
   AgentChannelInput,
   AgentChannelMessage,
   AgentChannelPostResult,
+  AgentChannelRun,
   AgentInboxCount,
   AgentInput,
   AgentMemory,
@@ -408,7 +409,15 @@ export const api = {
   reassignAgentTask: (taskId: string, toAgentId: string) =>
     invoke<AgentTask>('reassign_agent_task', { taskId, toAgentId }),
   runAgentTaskNow: (taskId: string) => invoke<AgentTask>('run_agent_task_now', { taskId }),
+  respondAgentTask: (taskId: string, response: string) =>
+    invoke<AgentTask>('respond_agent_task', { taskId, response }),
   listAgentChannels: () => invoke<AgentChannel[]>('list_agent_channels'),
+  listAgentChannelRuns: (channelId: string, limit = 50) =>
+    invoke<AgentChannelRun[]>('list_agent_channel_runs', { channelId, limit }),
+  listAgentChannelRunMessages: (runId: string) =>
+    invoke<AgentChannelMessage[]>('list_agent_channel_run_messages', { runId }),
+  cancelAgentChannelRun: (runId: string) =>
+    invoke<AgentChannelRun>('cancel_agent_channel_run', { runId }),
   reorderAgentChannels: (ids: string[]) => invoke<void>('reorder_agent_channels', { ids }),
   createAgentChannel: (input: AgentChannelInput) =>
     invoke<AgentChannel>('create_agent_channel', { input }),

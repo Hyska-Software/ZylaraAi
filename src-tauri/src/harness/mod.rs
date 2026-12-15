@@ -2055,7 +2055,7 @@ mod openai_plan_context_window_tests {
 }
 
 fn restrict_implicit_agent_workspace(tools: &mut Vec<String>) {
-    tools.retain(|name| !matches!(name.as_str(), "run_command" | "run_checks" | "task"));
+    tools.retain(|name| !matches!(name.as_str(), "run_command" | "run_checks"));
 }
 
 pub async fn run_turn(
@@ -2693,6 +2693,29 @@ pub async fn run_turn(
             context.agents_md = code::context::read_instructions(&root);
         }
     }
+    // A child of an agent without an explicit workspace reads the same private
+    // directory. Derive the root from the persisted parent, never from IPC.
+    if options.delegation_depth > 0 && conversation.workspace_id.is_none() {
+        if let Some(parent_id) = conversation.parent_conversation_id.as_deref() {
+            if let Some(parent) = deps.db.get_conversation(parent_id)? {
+                if parent.agent_id.is_some() && parent.workspace_id.is_none() {
+                    let root = match parent.task_id.as_deref() {
+                        Some(task_id) => agent_workspace::prepare_for_task(&data_dir, task_id)?,
+                        None => agent_workspace::prepare(&data_dir, &parent.id)?,
+                    };
+                    if options.subagent_workspace_root.as_ref() != Some(&root) {
+                        anyhow::bail!("Subagent workspace does not match its parent");
+                    }
+                    if let Some(context) = code_context.as_mut() {
+                        context.root = Some(root.clone());
+                        context.trusted = true;
+                        context.internal = true;
+                        context.agents_md = code::context::read_instructions(&root);
+                    }
+                }
+            }
+        }
+    }
     if let Some(context) = code_context.as_mut() {
         context.goal_request = payload.goal_request;
         context.subagent = options.delegation_depth > 0;
@@ -2711,7 +2734,7 @@ pub async fn run_turn(
             },
         );
     }
-    let code_rules = if profile == TurnProfile::Code {
+    let mut code_rules = if profile == TurnProfile::Code {
         // Boundary rules belong to the persona bound to this conversation and
         // travel with it across sessions/workspaces.
         deps.db
@@ -2724,6 +2747,9 @@ pub async fn run_turn(
     } else {
         Vec::new()
     };
+    if options.delegation_depth > 0 {
+        code_rules.extend(options.inherited_subagent_denials.iter().cloned());
+    }
     // MCP servers: the first time a Code session runs with configured servers,
     // connect and discover tools (later turns use the cache). Subagents are
     // read-only: they neither connect MCP nor receive its tools.
@@ -2773,7 +2799,19 @@ pub async fn run_turn(
             if options.channel_leader {
                 apply_channel_leader_tools(agent, &mut allowed);
             }
-            if options.delegation_depth == 0 {
+            if options.inbox_delivery {
+                allowed.retain(|name| name != "agent_message");
+            }
+            if options.channel_run_id.is_some() {
+                allowed.retain(|name| name != "task_wait");
+            }
+            if options.scoped_inbox {
+                allowed.retain(|name| matches!(name.as_str(),
+                    "read_file" | "list_dir" | "search_files" | "search_text" |
+                    "read_tool_output" | "git_status" | "git_diff" | "git_log" |
+                    "web_search" | "fetch_url" | "agent_directory" | "agent_usage"));
+            }
+            if options.delegation_depth == 0 && !options.scoped_inbox {
                 if let Some(manager) = crate::plugins::global_manager() {
                     for definition in manager.tool_definitions(TurnProfile::Code) {
                         if !agent.capabilities.allows_tool(&definition.name) {
@@ -3199,6 +3237,11 @@ pub async fn run_turn(
                 code_rules.clone()
             };
             let parent_turn = code::subagent::ParentTurnContext {
+                allowed_tools: options.allowed_tools.clone(),
+                allowed_skills: options.allowed_skills.clone(),
+                denied_rules: code_rules.iter()
+                    .filter(|rule| rule.decision == crate::domain::ApprovalDecision::Denied)
+                    .cloned().collect(),
                 conversation_id: payload.conversation_id.clone(),
                 provider_id: provider.id.clone(),
                 model_id: model.id.clone(),
@@ -3210,6 +3253,7 @@ pub async fn run_turn(
                 turn_id: tool_turn_id.clone(),
             };
             Some(crate::tools::registry::ToolCtx {
+                agent_options: options.clone(),
                 db: deps.db.clone(),
                 http: deps.search_http.clone(),
                 conversation_id: payload.conversation_id.clone(),
@@ -4481,6 +4525,9 @@ pub async fn run_turn(
         }
     }
 
+    // Each child records its own usage. Keep the parent's own usage for
+    // billing, while exposing the aggregate to the caller.
+    let parent_billing_usage = total_usage.clone();
     // Subagent usage from this turn: merged before the `Usage`/`TurnResult`
     // events so the user sees the real cost of the parent turn.
     {
@@ -4570,7 +4617,7 @@ pub async fn run_turn(
         &assistant_message.id,
         &provider.id,
         &model.id,
-        &usage,
+        &parent_billing_usage,
         &usage_cache,
     ) {
         eprintln!("zylara: falha ao registrar usage: {error:#}");
@@ -7517,6 +7564,381 @@ mod agent_loop_tests {
             result.assistant_message.content,
             "Resposta pela rota de reserva."
         );
+    }
+
+    #[tokio::test]
+    async fn channel_leader_tool_delegates_to_the_bound_run() {
+        let temp = TempDb::new();
+        let agent_input = |name: &str| -> crate::agents::AgentInput {
+            serde_json::from_value(serde_json::json!({
+                "name": name, "providerId": "opencode-go", "modelId": "deepseek-v4.1-flash"
+            })).expect("agent input")
+        };
+        let leader = temp.db.create_agent(&agent_input("Leader")).expect("leader");
+        let worker = temp.db.create_agent(&agent_input("Worker")).expect("worker");
+        let team = temp.db.create_agent_channel(&crate::agents::AgentChannelInput {
+            name: "Team".into(), member_ids: vec![leader.id.clone(), worker.id.clone()],
+            leader_agent_id: Some(leader.id.clone()),
+        }, crate::domain::now_ms()).expect("channel");
+        let (_, run) = temp.db.append_agent_channel_post_with_run(
+            &team.id, "Review", &[], &leader.id, crate::domain::now_ms(),
+        ).expect("post");
+        let run = temp.db.claim_channel_run(&run.id, run.version, crate::domain::now_ms()).expect("claim").expect("run");
+        let thread = temp.db.get_or_create_channel_conversation(&team.id, &leader.id, "Leader").expect("thread");
+        let run = temp.db.set_agent_channel_run_conversation(&run.id, &thread.id, run.version, crate::domain::now_ms()).expect("bind");
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let target = worker.id.clone();
+        let streamer: ProviderStreamer = Arc::new(move |_, sink| {
+            let index = calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let args = serde_json::json!({"toAgentId": target, "title": "Review", "brief": "Inspect the change"}).to_string();
+            Box::pin(async move {
+                if index == 0 {
+                    let _ = sink.send(ProviderEvent::ToolCallStart { index: 0, id: "delegate-1".into(), name: "delegate_task".into() });
+                    let _ = sink.send(ProviderEvent::ToolCallDone { index: 0, arguments: args });
+                } else {
+                    let _ = sink.send(ProviderEvent::TextDelta("Delegated".into()));
+                }
+                let _ = sink.send(ProviderEvent::Done);
+                Ok(())
+            })
+        });
+        let data = tempfile::tempdir().expect("data");
+        let mut harness = deps(temp.db.clone(), streamer);
+        harness.data_dir = Some(data.path().to_path_buf());
+        let (events, _) = channel();
+        let result = run_turn(harness, TurnPayload {
+            conversation_id: thread.id, content: "Review".into(), attachment_ids: Vec::new(),
+            provider_id: leader.provider_id, model_id: leader.model_id, reasoning: None,
+            options: TurnOptions { channel_run_id: Some(run.id.clone()), channel_leader: true, max_steps: Some(3), ..Default::default() },
+            profile: TurnProfile::Code, turn_kind: TurnKind::User, goal_request: false,
+            turn_id: None, resume_assistant_message_id: None,
+        }, Settings::default(), events, CancellationToken::new()).await.expect("leader turn");
+        assert!(result.error.is_none());
+        let tasks = temp.db.list_agent_tasks_for_channel_run(&run.id).expect("tasks");
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].owner_agent_id, worker.id);
+    }
+
+    #[tokio::test]
+    #[ignore = "Requires the OpenCode Go gateway credential and makes live model requests"]
+    async fn live_channel_leader_worker_and_subagent() {
+        let key = crate::providers::smoke::auth_key().expect("OpenCode Go credential required");
+        live_channel_smoke("opencode-go", "deepseek-v4.1-flash", key, false).await;
+    }
+
+    #[tokio::test]
+    async fn channel_leader_routes_a_bounded_direct_exchange_to_the_run() {
+        let temp = TempDb::new();
+        let input = |name: &str| -> crate::agents::AgentInput {
+            serde_json::from_value(serde_json::json!({
+                "name": name, "providerId": "opencode-go", "modelId": "deepseek-v4.1-flash"
+            })).expect("agent input")
+        };
+        let leader = temp.db.create_agent(&input("Leader")).expect("leader");
+        let peer = temp.db.create_agent(&input("Peer")).expect("peer");
+        let team = temp.db.create_agent_channel(&crate::agents::AgentChannelInput {
+            name: "Team".into(), member_ids: vec![leader.id.clone(), peer.id.clone()],
+            leader_agent_id: Some(leader.id.clone()),
+        }, crate::domain::now_ms()).expect("channel");
+        let (_, run) = temp.db.append_agent_channel_post_with_run(&team.id, "Discuss", &[], &leader.id,
+            crate::domain::now_ms()).expect("post");
+        let run = temp.db.claim_channel_run(&run.id, run.version, crate::domain::now_ms()).expect("claim").expect("run");
+        let thread = temp.db.get_or_create_channel_conversation(&team.id, &leader.id, "Leader").expect("thread");
+        let run = temp.db.set_agent_channel_run_conversation(&run.id, &thread.id, run.version, crate::domain::now_ms()).expect("bind");
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let target = peer.id.clone();
+        let streamer: ProviderStreamer = Arc::new(move |_, sink| {
+            let step = calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let args = serde_json::json!({"toAgentId": target, "content": "What is your view?", "replyTurns": 1}).to_string();
+            Box::pin(async move {
+                if step == 0 {
+                    let _ = sink.send(ProviderEvent::ToolCallStart { index: 0, id: "message".into(), name: "agent_message".into() });
+                    let _ = sink.send(ProviderEvent::ToolCallDone { index: 0, arguments: args });
+                } else { let _ = sink.send(ProviderEvent::TextDelta("Asked the peer".into())); }
+                let _ = sink.send(ProviderEvent::Done);
+                Ok(())
+            })
+        });
+        let data = tempfile::tempdir().expect("data");
+        let mut harness = deps(temp.db.clone(), streamer);
+        harness.data_dir = Some(data.path().to_path_buf());
+        let (events, _) = channel();
+        let result = run_turn(harness, TurnPayload {
+            conversation_id: thread.id, content: "Ask the peer".into(), attachment_ids: Vec::new(),
+            provider_id: leader.provider_id, model_id: leader.model_id, reasoning: None,
+            options: TurnOptions { channel_run_id: Some(run.id.clone()), channel_leader: true,
+                max_steps: Some(4), ..Default::default() },
+            profile: TurnProfile::Code, turn_kind: TurnKind::User, goal_request: false,
+            turn_id: None, resume_assistant_message_id: None,
+        }, Settings::default(), events, CancellationToken::new()).await.expect("leader");
+        assert!(result.error.is_none());
+        let (_, _) = temp.db.append_agent_channel_run_reply(&run.id, run.version, &leader.id,
+            &result.assistant_message.content, "waiting_tasks", None, crate::domain::now_ms()).expect("reply");
+        let first = temp.db.list_pending_agent_inbox(10).expect("inbox").remove(0);
+        assert_eq!(first.channel_run_id.as_deref(), Some(run.id.as_str()));
+        assert_eq!(first.recipient_agent_id, peer.id);
+        assert!(temp.db.claim_agent_inbox(&first.id, crate::domain::now_ms()).expect("claim"));
+        temp.db.complete_agent_inbox_reply(&first, "Peer view", crate::domain::now_ms()).expect("reply");
+        let second = temp.db.list_pending_agent_inbox(10).expect("inbox").remove(0);
+        assert_eq!(second.recipient_agent_id, leader.id);
+        assert!(temp.db.claim_agent_inbox(&second.id, crate::domain::now_ms()).expect("claim"));
+        temp.db.complete_agent_inbox_reply(&second, "Decision", crate::domain::now_ms()).expect("reply");
+        assert!(!temp.db.channel_run_inbox_pending(&run.id).expect("pending"));
+        assert_eq!(temp.db.channel_run_messages(&run.id).expect("messages").len(), 3);
+    }
+
+    #[tokio::test]
+    async fn channel_worker_executes_a_subagent_and_returns_to_the_leader() {
+        let temp = TempDb::new();
+        let input = |name: &str| -> crate::agents::AgentInput {
+            serde_json::from_value(serde_json::json!({
+                "name": name, "providerId": "opencode-go", "modelId": "deepseek-v4.1-flash"
+            })).expect("agent input")
+        };
+        let leader = temp.db.create_agent(&input("Leader")).expect("leader");
+        let worker = temp.db.create_agent(&input("Worker")).expect("worker");
+        let team = temp.db.create_agent_channel(&crate::agents::AgentChannelInput {
+            name: "Team".into(), member_ids: vec![leader.id.clone(), worker.id.clone()],
+            leader_agent_id: Some(leader.id.clone()),
+        }, crate::domain::now_ms()).expect("channel");
+        let (_, run) = temp.db.append_agent_channel_post_with_run(&team.id, "Inspect", &[], &leader.id, crate::domain::now_ms()).expect("post");
+        let run = temp.db.claim_channel_run(&run.id, run.version, crate::domain::now_ms()).expect("claim").expect("run");
+        let thread = temp.db.get_or_create_channel_conversation(&team.id, &leader.id, "Leader").expect("thread");
+        let run = temp.db.set_agent_channel_run_conversation(&run.id, &thread.id, run.version, crate::domain::now_ms()).expect("bind");
+        let target = worker.id.clone();
+        let leader_calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let leader_streamer: ProviderStreamer = Arc::new(move |_, sink| {
+            let step = leader_calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let args = serde_json::json!({"toAgentId": target, "title": "Inspect", "brief": "Read sample.txt"}).to_string();
+            Box::pin(async move {
+                if step == 0 {
+                    let _ = sink.send(ProviderEvent::ToolCallStart { index: 0, id: "delegate".into(), name: "delegate_task".into() });
+                    let _ = sink.send(ProviderEvent::ToolCallDone { index: 0, arguments: args });
+                } else { let _ = sink.send(ProviderEvent::TextDelta("Delegated".into())); }
+                let _ = sink.send(ProviderEvent::Done);
+                Ok(())
+            })
+        });
+        let data = tempfile::tempdir().expect("data");
+        let mut leader_deps = deps(temp.db.clone(), leader_streamer);
+        leader_deps.data_dir = Some(data.path().to_path_buf());
+        let payload = |id: String, text: &str, is_leader: bool| TurnPayload {
+            conversation_id: id, content: text.into(), attachment_ids: Vec::new(),
+            provider_id: "opencode-go".into(), model_id: "deepseek-v4.1-flash".into(), reasoning: None,
+            options: TurnOptions { channel_run_id: Some(run.id.clone()), channel_leader: is_leader, max_steps: Some(5), ..Default::default() },
+            profile: TurnProfile::Code, turn_kind: TurnKind::User, goal_request: false,
+            turn_id: None, resume_assistant_message_id: None,
+        };
+        let (events, _) = channel();
+        let first = run_turn(leader_deps, payload(thread.id.clone(), "Delegate inspection", true),
+            Settings::default(), events, CancellationToken::new()).await.expect("leader");
+        assert!(first.error.is_none());
+        let task = temp.db.list_agent_tasks_for_channel_run(&run.id).expect("tasks").remove(0);
+        let (_, waiting) = temp.db.append_agent_channel_run_reply(&run.id, run.version, &leader.id,
+            &first.assistant_message.content, "waiting_tasks", None, crate::domain::now_ms()).expect("reply");
+        let task = temp.db.claim_agent_task(&task.id, crate::domain::now_ms()).expect("claim task");
+        let blocked = temp.db.transition_agent_task(&task.id, Some(task.version), Some(&worker.id),
+            "waiting_input", "agent", serde_json::json!({"progress": "Which sample?"}),
+            Some("Which sample?"), None, crate::domain::now_ms()).expect("block");
+        temp.db.respond_agent_task(&blocked.id, blocked.version, "sample.txt", crate::domain::now_ms()).expect("response");
+        let (task, response) = temp.db.claim_agent_task_with_input(&blocked.id, crate::domain::now_ms()).expect("resume");
+        assert_eq!(response.as_deref(), Some("sample.txt"));
+        let worker_thread = temp.db.create_agent_conversation(&worker.id, "Worker task").expect("thread");
+        temp.db.set_agent_task_conversation(&task.id, &worker_thread.id, crate::domain::now_ms()).expect("bind task");
+        let root = super::agent_workspace::prepare_for_task(data.path(), &task.id).expect("workspace");
+        std::fs::write(root.join("sample.txt"), "VALUE_42").expect("sample");
+        let worker_calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let child_calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let worker_streamer: ProviderStreamer = Arc::new(move |request, sink| {
+            let child = request.system_prompt.contains("exploration subagent");
+            let step = if child { child_calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) }
+                else { worker_calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) };
+            let saw_value = request.history.iter().any(|message| message.text.contains("VALUE_42"));
+            Box::pin(async move {
+                if step == 0 {
+                    let (name, args) = if child { ("read_file", r#"{"path":"sample.txt"}"#) }
+                        else { ("task", r#"{"description":"Read sample","prompt":"Read sample.txt","subagent_type":"explore"}"#) };
+                    let _ = sink.send(ProviderEvent::ToolCallStart { index: 0, id: format!("call-{name}"), name: name.into() });
+                    let _ = sink.send(ProviderEvent::ToolCallDone { index: 0, arguments: args.into() });
+                } else {
+                    anyhow::ensure!(saw_value, "Tool result must reach the next model request");
+                    let _ = sink.send(ProviderEvent::TextDelta("VALUE_42".into()));
+                }
+                let _ = sink.send(ProviderEvent::Done);
+                Ok(())
+            })
+        });
+        let mut worker_deps = deps(temp.db.clone(), worker_streamer);
+        worker_deps.data_dir = Some(data.path().to_path_buf());
+        let (events, _) = channel();
+        let report = run_turn(worker_deps, payload(worker_thread.id.clone(), "Inspect using a subagent", false),
+            Settings::default(), events, CancellationToken::new()).await.expect("worker");
+        assert!(report.error.is_none());
+        assert!(report.assistant_message.content.contains("VALUE_42"));
+        assert_eq!(temp.db.list_subagent_conversations(&worker_thread.id).expect("children").len(), 1);
+        let task = temp.db.get_agent_task(&task.id).expect("lookup").expect("task");
+        temp.db.transition_agent_task(&task.id, Some(task.version), Some(&worker.id), "done", "agent",
+            serde_json::json!({}), Some("VALUE_42"), None, crate::domain::now_ms()).expect("done");
+        let queued = temp.db.transition_agent_channel_run(&run.id, waiting.version, "synthesis_queued", None, None, crate::domain::now_ms()).expect("queue");
+        let synthesis = temp.db.claim_channel_synthesis(&run.id, queued.version, crate::domain::now_ms()).expect("claim").expect("synthesis");
+        let final_streamer: ProviderStreamer = Arc::new(|request, sink| {
+            let has_report = request.history.iter().any(|message| message.text.contains("VALUE_42"));
+            Box::pin(async move {
+                anyhow::ensure!(has_report, "Leader must receive the worker report");
+                let _ = sink.send(ProviderEvent::TextDelta("Result: VALUE_42".into()));
+                let _ = sink.send(ProviderEvent::Done);
+                Ok(())
+            })
+        });
+        let mut final_deps = deps(temp.db.clone(), final_streamer);
+        final_deps.data_dir = Some(data.path().to_path_buf());
+        let (events, _) = channel();
+        let final_turn = run_turn(final_deps, payload(thread.id, "Summarize VALUE_42", true),
+            Settings::default(), events, CancellationToken::new()).await.expect("synthesis");
+        assert!(final_turn.error.is_none());
+        let (_, completed) = temp.db.append_agent_channel_run_reply(&run.id, synthesis.version, &leader.id,
+            &final_turn.assistant_message.content, "completed", None, crate::domain::now_ms()).expect("final");
+        assert_eq!(completed.status, "completed");
+    }
+
+    #[tokio::test]
+    #[ignore = "Requires the app's OpenRouter credential and a free model route"]
+    async fn live_free_channel_leader_worker_and_subagent() {
+        let app_data = std::env::var_os("APPDATA").map(std::path::PathBuf::from)
+            .expect("Application data directory required").join("app.zylara.chat");
+        let key = crate::config::test_api_key_at(&app_data, "openrouter")
+            .expect("OpenRouter credential required");
+        live_channel_smoke("openrouter", "meta/muse-ember-1.1:free", key, false).await;
+    }
+
+    #[tokio::test]
+    #[ignore = "Requires the app's OpenCode Zen credential and a free model route"]
+    async fn live_zen_channel_leader_worker_and_subagent() {
+        let app_data = std::env::var_os("APPDATA").map(std::path::PathBuf::from)
+            .expect("Application data directory required").join("app.zylara.chat");
+        let key = crate::config::test_api_key_at(&app_data, "opencode-zen")
+            .expect("OpenCode Zen credential required");
+        live_channel_smoke("opencode-zen", "deepseek-v4.1-flash-free", key, false).await;
+    }
+
+    #[tokio::test]
+    #[ignore = "Requires a connected ChatGPT plan with an unexpired access token"]
+    async fn live_openai_channel_leader_worker_and_subagent() {
+        let app_data = std::env::var_os("APPDATA").map(std::path::PathBuf::from)
+            .expect("Application data directory required").join("app.zylara.chat");
+        let secrets = app_data.join("secrets.json");
+        let (store, error) = crate::config::test_oauth_snapshot_at(&secrets);
+        assert!(error.is_none(), "Cannot read the OAuth store");
+        let client = store.active_client_id("openai").expect("Active OpenAI account required");
+        let registration = store.registration("openai", client).expect("OpenAI registration required");
+        let expires = registration.saved_at.saturating_add(
+            i64::try_from(registration.expires_in.saturating_mul(1_000)).unwrap_or(i64::MAX)
+        );
+        assert!(!registration.disconnected && registration.plan_usage
+            && !registration.access_token.is_empty() && expires > crate::domain::now_ms() + 300_000,
+            "A fresh ChatGPT access token is required; sign in through the application");
+        let token = registration.access_token.clone();
+        live_channel_smoke("openai", "gpt-5.6-luna", token, true).await;
+    }
+
+    async fn live_channel_smoke(provider: &str, model: &str, key: String, bearer: bool) {
+        use crate::domain::{ReasoningMode, ReasoningSelection};
+        let temp = TempDb::new();
+        let input = |name: &str| -> crate::agents::AgentInput {
+            serde_json::from_value(serde_json::json!({
+                "name": name, "providerId": provider, "modelId": model,
+                "reasoning": {"mode": "effort", "effort": "max"}
+            })).expect("agent input")
+        };
+        let leader = temp.db.create_agent(&input("Leader")).expect("leader");
+        let worker = temp.db.create_agent(&input("Worker")).expect("worker");
+        let team = temp.db.create_agent_channel(&crate::agents::AgentChannelInput {
+            name: "Live smoke".into(), member_ids: vec![leader.id.clone(), worker.id.clone()],
+            leader_agent_id: Some(leader.id.clone()),
+        }, crate::domain::now_ms()).expect("channel");
+        let (_, run) = temp.db.append_agent_channel_post_with_run(
+            &team.id, "Ask the worker to inspect the sample and report its value.", &[], &leader.id,
+            crate::domain::now_ms(),
+        ).expect("post");
+        let run = temp.db.claim_channel_run(&run.id, run.version, crate::domain::now_ms()).expect("claim").expect("run");
+        let thread = temp.db.get_or_create_channel_conversation(&team.id, &leader.id, "Leader").expect("thread");
+        let run = temp.db.set_agent_channel_run_conversation(&run.id, &thread.id, run.version, crate::domain::now_ms()).expect("bind");
+        let data = tempfile::tempdir().expect("data");
+        let mut harness = deps(temp.db.clone(), Arc::new(|_, _| Box::pin(async { anyhow::bail!("Unexpected mock provider") })));
+        harness.streamer = None;
+        if bearer {
+            harness.credential_override = Some(CredentialOverride::Bearer(key.clone()));
+            harness.api_key_override = None;
+        } else {
+            harness.api_key_override = Some(key.clone());
+        }
+        harness.catalog = crate::catalog::CatalogFile::load().expect("catalog");
+        harness.data_dir = Some(data.path().to_path_buf());
+        let reasoning = Some(ReasoningSelection { mode: ReasoningMode::Effort, effort: Some("max".into()), budget: None });
+        let payload = |conversation_id: String, content: String, leader_turn: bool| TurnPayload {
+            conversation_id, content, attachment_ids: Vec::new(),
+            provider_id: provider.into(), model_id: model.into(),
+            reasoning: reasoning.clone(),
+            options: TurnOptions { channel_run_id: Some(run.id.clone()), channel_leader: leader_turn,
+                max_steps: Some(6), ..Default::default() },
+            profile: TurnProfile::Code, turn_kind: TurnKind::User, goal_request: false,
+            turn_id: None, resume_assistant_message_id: None,
+        };
+        let (events, _) = channel();
+        let first = run_turn(harness.clone(), payload(thread.id, format!(
+            "Call delegate_task exactly once with toAgentId {id}, title Inspect, brief Ask a read-only explore subagent to read sample.txt and report its value. Then confirm delegation.", id = worker.id
+        ), true), Settings::default(), events, CancellationToken::new()).await.expect("leader turn");
+        assert!(first.error.is_none(), "Leader failed: {}",
+            first.error.as_ref().map(|error| error.message.replace(&key, "[redacted]")).unwrap_or_default());
+        let tasks = temp.db.list_agent_tasks_for_channel_run(&run.id).expect("tasks");
+        assert_eq!(tasks.len(), 1, "leader must delegate");
+        let (_, run) = temp.db.append_agent_channel_run_reply(
+            &run.id, run.version, &leader.id, &first.assistant_message.content, "waiting_tasks", None, crate::domain::now_ms(),
+        ).expect("leader reply");
+        let task = temp.db.claim_agent_task(&tasks[0].id, crate::domain::now_ms()).expect("claim task");
+        let worker_thread = temp.db.create_agent_conversation(&worker.id, "Task").expect("worker thread");
+        temp.db.set_agent_task_conversation(&task.id, &worker_thread.id, crate::domain::now_ms()).expect("bind task");
+        let root = super::agent_workspace::prepare_for_task(data.path(), &task.id).expect("workspace");
+        std::fs::write(root.join("sample.txt"), "VALUE_42").expect("sample");
+        let (events, _) = channel();
+        let blocked_turn = run_turn(harness.clone(), payload(worker_thread.id.clone(), format!(
+            "Call update_task for task {id} with status waiting_input and progress 'Which sample file should I inspect?'. Then stop and wait for the user's answer.",
+            id = task.id
+        ), false), Settings::default(), events, CancellationToken::new()).await.expect("blocker turn");
+        assert!(blocked_turn.error.is_none(), "Blocker turn failed: {}",
+            blocked_turn.error.as_ref().map(|error| error.message.replace(&key, "[redacted]")).unwrap_or_default());
+        let blocked = temp.db.get_agent_task(&task.id).expect("lookup").expect("task");
+        assert_eq!(blocked.status, "waiting_input", "Worker must request input");
+        temp.db.respond_agent_task(&blocked.id, blocked.version, "sample.txt", crate::domain::now_ms()).expect("response");
+        let (_, response) = temp.db.claim_agent_task_with_input(&blocked.id, crate::domain::now_ms()).expect("resume");
+        assert_eq!(response.as_deref(), Some("sample.txt"));
+        let (events, _) = channel();
+        let result = run_turn(harness.clone(), payload(worker_thread.id.clone(),
+            format!("User response: {}. Use the task tool with subagent_type explore to read the file. Return the value from the report.",
+                response.unwrap_or_default()), false
+        ), Settings::default(), events, CancellationToken::new()).await.expect("worker turn");
+        assert!(result.error.is_none(), "Worker failed: {}",
+            result.error.as_ref().map(|error| error.message.replace(&key, "[redacted]")).unwrap_or_default());
+        assert!(result.assistant_message.content.contains("VALUE_42"));
+        assert!(!temp.db.list_subagent_conversations(&worker_thread.id).expect("subagents").is_empty());
+        let task = temp.db.get_agent_task(&task.id).expect("lookup").expect("task");
+        temp.db.transition_agent_task(&task.id, Some(task.version), Some(&worker.id), "done", "agent",
+            serde_json::json!({}), Some(&result.assistant_message.content), None, crate::domain::now_ms()).expect("done");
+        let run = temp.db.transition_agent_channel_run(&run.id, run.version, "synthesis_queued", None, None, crate::domain::now_ms()).expect("queue");
+        let run = temp.db.claim_channel_synthesis(&run.id, run.version, crate::domain::now_ms()).expect("claim").expect("synthesis");
+        let (events, _) = channel();
+        let final_turn = run_turn(harness, payload(run.leader_conversation_id.clone().expect("leader thread"),
+            format!("Summarize the worker report for the user: {}", result.assistant_message.content), true
+        ), Settings::default(), events, CancellationToken::new()).await.expect("synthesis turn");
+        assert!(final_turn.error.is_none(), "Synthesis failed: {}",
+            final_turn.error.as_ref().map(|error| error.message.replace(&key, "[redacted]")).unwrap_or_default());
+        assert!(final_turn.assistant_message.content.contains("VALUE_42"));
+        temp.db.append_agent_channel_run_reply(&run.id, run.version, &leader.id,
+            &final_turn.assistant_message.content, "completed", None, crate::domain::now_ms()).expect("final reply");
+        let usage = [first.usage.as_ref(), blocked_turn.usage.as_ref(), result.usage.as_ref(), final_turn.usage.as_ref()];
+        let tokens: Vec<_> = usage.iter().map(|entry| entry.and_then(|u| u.total_tokens)).collect();
+        let costs: Vec<_> = usage.iter().map(|entry| entry.and_then(|u| u.cost)).collect();
+        eprintln!("CHANNEL_SMOKE_USAGE provider={provider} model={model} tokens={tokens:?} cost_usd={costs:?}");
     }
 
     #[tokio::test]
@@ -16218,6 +16640,7 @@ mod agent_loop_tests {
         subagent: Arc<dyn crate::harness::code::subagent::SubagentRunner>,
     ) -> crate::tools::registry::ToolCtx {
         crate::tools::registry::ToolCtx {
+            agent_options: Default::default(),
             db: Arc::new(crate::db::Db::open_in_memory().expect("db")),
             http: reqwest::Client::new(),
             conversation_id: "conv-1".into(),

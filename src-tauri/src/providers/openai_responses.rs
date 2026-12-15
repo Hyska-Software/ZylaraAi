@@ -371,6 +371,8 @@ struct Handler<'a> {
     /// Reasoning candidates keyed by Responses item id.
     reasoning_items: HashMap<String, ReasoningItem>,
     reasoning_item_order: Vec<String>,
+    reasoning_output_keys: HashMap<u32, String>,
+    reasoning_item_keys: HashMap<String, String>,
     current_reasoning_block: Option<String>,
     has_reasoning_output: bool,
     usage: Option<UsageInfo>,
@@ -393,6 +395,8 @@ impl<'a> Handler<'a> {
             current_text_item: None,
             reasoning_items: HashMap::new(),
             reasoning_item_order: Vec::new(),
+            reasoning_output_keys: HashMap::new(),
+            reasoning_item_keys: HashMap::new(),
             current_reasoning_block: None,
             has_reasoning_output: false,
             usage: None,
@@ -425,7 +429,7 @@ impl<'a> Handler<'a> {
             "response.reasoning_summary_text.delta" => {
                 if let Some(delta) = value.get("delta").and_then(Value::as_str) {
                     if !delta.is_empty() {
-                        let key = text_item_key(&value);
+                        let key = self.reasoning_event_key(&value);
                         let index = value
                             .get("summary_index")
                             .and_then(as_u32)
@@ -437,7 +441,7 @@ impl<'a> Handler<'a> {
             "response.reasoning_text.delta" => {
                 if let Some(delta) = value.get("delta").and_then(Value::as_str) {
                     if !delta.is_empty() {
-                        let key = text_item_key(&value);
+                        let key = self.reasoning_event_key(&value);
                         let index = value
                             .get("content_index")
                             .and_then(as_u32)
@@ -479,8 +483,14 @@ impl<'a> Handler<'a> {
         let Some(item) = value.get("item") else {
             return Ok(());
         };
-        if item.get("type").and_then(Value::as_str) != Some("function_call") {
-            return Ok(());
+        match item.get("type").and_then(Value::as_str) {
+            Some("reasoning") => {
+                let key = self.reasoning_event_key(value);
+                self.register_reasoning_item(&key);
+                return Ok(());
+            }
+            Some("function_call") => {}
+            _ => return Ok(()),
         }
         let item_id = item
             .get("id")
@@ -598,7 +608,7 @@ impl<'a> Handler<'a> {
                 self.finish_tool(index)
             }
             Some("reasoning") => {
-                let key = text_item_key(value);
+                let key = self.reasoning_event_key(value);
                 self.finalize_reasoning_item(&key, Some(item))
             }
             Some("message") => {
@@ -653,7 +663,7 @@ impl<'a> Handler<'a> {
             if let Some(items) = output.as_array() {
                 for (index, item) in items.iter().enumerate() {
                     if item.get("type").and_then(Value::as_str) == Some("reasoning") {
-                        let key = reasoning_item_key(item, index as u32);
+                        let key = self.reasoning_output_item_key(item, index as u32);
                         self.finalize_reasoning_item(&key, Some(item))?;
                     }
                 }
@@ -665,6 +675,69 @@ impl<'a> Handler<'a> {
             self.usage = Some(parse_usage(usage, &self.provider_id));
         }
         Ok(())
+    }
+
+    fn reasoning_event_key(&mut self, value: &Value) -> String {
+        let item_id = value
+            .get("item")
+            .and_then(|item| item.get("id"))
+            .and_then(Value::as_str)
+            .or_else(|| value.get("item_id").and_then(Value::as_str))
+            .filter(|id| !id.is_empty())
+            .map(str::to_string);
+        let output_index = value.get("output_index").and_then(as_u32);
+        let key = if let Some(index) = output_index {
+            self.reasoning_output_keys
+                .get(&index)
+                .cloned()
+                .or_else(|| {
+                    item_id
+                        .as_ref()
+                        .and_then(|id| self.reasoning_item_keys.get(id).cloned())
+                })
+                .unwrap_or_else(|| format!("output:{index}"))
+        } else if let Some(id) = item_id.as_ref() {
+            self.reasoning_item_keys
+                .get(id)
+                .cloned()
+                .unwrap_or_else(|| id.clone())
+        } else {
+            "default".to_string()
+        };
+        if let Some(index) = output_index {
+            self.reasoning_output_keys.insert(index, key.clone());
+        }
+        if let Some(id) = item_id {
+            self.reasoning_item_keys.insert(id, key.clone());
+        }
+        key
+    }
+
+    fn reasoning_output_item_key(&mut self, item: &Value, output_index: u32) -> String {
+        let item_id = item
+            .get("id")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty())
+            .map(str::to_string);
+        let key = self
+            .reasoning_output_keys
+            .get(&output_index)
+            .cloned()
+            .or_else(|| {
+                item_id
+                    .as_ref()
+                    .and_then(|id| self.reasoning_item_keys.get(id).cloned())
+            })
+            .unwrap_or_else(|| {
+                item_id
+                    .clone()
+                    .unwrap_or_else(|| format!("output:{output_index}"))
+            });
+        self.reasoning_output_keys.insert(output_index, key.clone());
+        if let Some(id) = item_id {
+            self.reasoning_item_keys.insert(id, key.clone());
+        }
+        key
     }
 
     /// Emits summary text incrementally while retaining raw reasoning as fallback.
@@ -900,14 +973,6 @@ fn text_item_key(value: &Value) -> String {
                 .map(|index| format!("output:{index}"))
         })
         .unwrap_or_else(|| "default".to_string())
-}
-
-fn reasoning_item_key(item: &Value, output_index: u32) -> String {
-    item.get("id")
-        .and_then(Value::as_str)
-        .filter(|id| !id.is_empty())
-        .map(str::to_string)
-        .unwrap_or_else(|| format!("output:{output_index}"))
 }
 
 fn reasoning_summary_parts(item: &Value) -> BTreeMap<u32, String> {

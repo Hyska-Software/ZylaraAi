@@ -75,7 +75,9 @@ Limites:
 - 3 handoffs por tarefa;
 - orçamento por tarefa (turnos/tokens/custo), deadline e limite diário local
   por agente;
-- tarefas não assistidas rodam com `approvals: None`/`questions: None`.
+- tarefas fora de um run rodam com `approvals: None`/`questions: None`.
+  Tarefas coordenadas usam os registros interativos de aprovação e perguntas.
+  A resposta a `waiting_input` é gravada antes de reenfileirar a tarefa.
 
 ## Runner
 

@@ -597,6 +597,7 @@ impl From<&Agent> for AgentInput {
 pub struct AgentTask {
     pub id: String,
     pub channel_id: Option<String>,
+    pub channel_run_id: Option<String>,
     pub parent_task_id: Option<String>,
     pub owner_agent_id: String,
     pub created_by_agent_id: Option<String>,
@@ -729,6 +730,10 @@ pub struct AgentInboxItem {
     pub last_error: Option<String>,
     pub created_at: i64,
     pub delivered_at: Option<i64>,
+    #[serde(default)]
+    pub reply_remaining: u32,
+    #[serde(default)]
+    pub channel_run_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -990,6 +995,29 @@ pub struct AgentChannelMessage {
     #[serde(default)]
     pub attachments: Vec<AttachmentInfo>,
     pub created_at: i64,
+}
+
+/// A durable leader-coordinated run started by one user post in a channel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentChannelRun {
+    pub id: String,
+    pub channel_id: String,
+    pub user_message_id: String,
+    pub leader_agent_id: String,
+    pub leader_conversation_id: Option<String>,
+    /// `queued` | `leader_turn` | `waiting_tasks` | `waiting_human` | `synthesis_queued` |
+    /// `synthesizing` | `completed` | `failed` | `cancelled`.
+    pub status: String,
+    pub result_message_id: Option<String>,
+    pub error: Option<String>,
+    pub version: i64,
+    pub created_at: i64,
+    pub updated_at: i64,
+    #[serde(default)]
+    pub round: u32,
+    #[serde(skip)]
+    pub lease_token: Option<String>,
 }
 
 /// A durable fact/preference the agent chose to keep across conversations.
@@ -2524,3 +2552,4 @@ mod tests {
         assert!(normalize_input(bad).is_err());
     }
 }
+pub mod coordination;

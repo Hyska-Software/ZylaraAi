@@ -865,6 +865,7 @@ async fn read_file(ctx: &ToolCtx, args: &Value) -> ToolOutcome {
         Err(outcome) => return outcome,
     };
     let relative = relative_path(ctx, &path);
+    if let Some(outcome) = ctx.explicit_denial("read_file", &relative) { return outcome; }
     // Arquivos de segredo exigem consentimento explícito mesmo na leitura.
     if is_secret_path(&relative) {
         if let Err(outcome) = policy_check(
@@ -2073,7 +2074,7 @@ async fn edit_file(ctx: &ToolCtx, args: &Value) -> ToolOutcome {
 /// Ponte para as tools antigas do Chat (web/skills) reaproveitadas no Code:
 /// monta o `ToolRuntime` equivalente e delega para `tools::execute`.
 async fn bridge_chat_tool(ctx: &ToolCtx, name: &str, args: &Value) -> ToolOutcome {
-    let mut options = crate::domain::TurnOptions::default();
+    let mut options = ctx.agent_options.clone();
     options.web_search = ctx.settings.web_search_enabled;
     options.create_files = false;
     options.run_code = false;
@@ -2125,6 +2126,9 @@ fn subagent_failure(error: anyhow::Error) -> ToolOutcome {
 /// Autonomous worker children cannot escalate: the parent must be autonomous
 /// and outside Plan mode at launch time.
 fn ensure_worker_allowed(ctx: &ToolCtx) -> Result<(), ToolOutcome> {
+    if !ctx.workspace.as_ref().is_some_and(|workspace| !workspace.internal && workspace.trusted) {
+        return Err(err("SUBAGENT_MODE_REQUIRED", "A trusted explicit workspace is required for agent workers"));
+    }
     let mode = ctx
         .db
         .get_conversation(&ctx.conversation_id)
@@ -3908,6 +3912,7 @@ mod tests {
         fn ctx_for_turn(&self, turn_kind: crate::domain::TurnKind) -> ToolCtx {
             let emit: Arc<dyn crate::harness::EventEmitter> = self.recorder.clone();
             ToolCtx {
+    agent_options: Default::default(),
                 turn_kind,
                 db: self.db.clone(),
                 http: reqwest::Client::new(),

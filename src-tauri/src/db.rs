@@ -17,7 +17,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::agents::{
-    Agent, AgentChannel, AgentChannelInput, AgentChannelMessage, AgentEvent, AgentInboxCount,
+    Agent, AgentChannel, AgentChannelInput, AgentChannelMessage, AgentChannelRun, AgentEvent, AgentInboxCount,
     AgentInboxItem, AgentInput, AgentMemory, AgentMemoryInput, AgentPlaybook, AgentPlaybookRun,
     AgentRoutine, AgentRoutineInput, AgentRoutineQueueItem, AgentRoutineRun, AgentSharedMemory,
     AgentSuggestion, AgentTask, AgentTaskEvent,
@@ -51,11 +51,16 @@ const AGENT_COLUMNS: &str = "a.id, a.name, a.role, a.description, a.avatar_json,
      a.capabilities_json, a.memory_enabled, a.memory_revision, a.workspace_id, a.permission_mode, a.docker_image, \
      a.computer_environment, a.archived_at, a.created_at, a.updated_at";
 
-const AGENT_TASK_COLUMNS: &str = "id, channel_id, parent_task_id, owner_agent_id, \
+const AGENT_TASK_COLUMNS: &str = "id, channel_id, channel_run_id, parent_task_id, owner_agent_id, \
      created_by_agent_id, created_by_user, title, brief, acceptance, status, priority, \
      max_turns, max_tokens, max_cost, deadline_at, conversation_id, origin_conversation_id, \
      workspace_id, retry_count, result, result_artifact_ids, lease_until, handoff_count, version, \
      created_at, updated_at";
+
+static AGENT_CHANNEL_THREAD_LOCK: std::sync::OnceLock<parking_lot::Mutex<()>> = std::sync::OnceLock::new();
+
+const AGENT_CHANNEL_RUN_COLUMNS: &str = "id, channel_id, user_message_id, leader_agent_id, \
+     leader_conversation_id, status, result_message_id, error, version, created_at, updated_at, round, lease_token";
 
 const AGENT_ROUTINE_COLUMNS: &str = "id, agent_id, title, prompt, schedule_kind, \
      interval_minutes, hour, minute, enabled, conversation_id, next_run_at, last_run_at, \
@@ -67,7 +72,7 @@ const AGENT_ROUTINE_QUEUE_COLUMNS: &str = "id, routine_id, agent_id, conversatio
 
 const AGENT_INBOX_ITEM_COLUMNS: &str = "i.id, i.recipient_agent_id, i.sender_agent_id, \
      i.sender_user, i.channel_id, c.name, i.message_id, COALESCE(s.name, 'Usuário'), \
-     m.content, i.status, i.attempts, i.last_error, i.created_at, i.delivered_at";
+     m.content, i.status, i.attempts, i.last_error, i.created_at, i.delivered_at, i.reply_remaining, i.channel_run_id";
 
 const WORKSPACE_COLUMNS: &str = "id, name, path, created_at, updated_at, last_opened_at, \
      pinned, trusted, sort_order, icon";
@@ -282,10 +287,33 @@ CREATE TABLE IF NOT EXISTS agent_channel_messages (
 CREATE INDEX IF NOT EXISTS idx_agent_channel_messages
   ON agent_channel_messages(channel_id, created_at, id);
 
+-- One durable coordination run per user post handled by a channel leader.
+CREATE TABLE IF NOT EXISTS agent_channel_runs (
+  id                    TEXT PRIMARY KEY,
+  channel_id            TEXT NOT NULL REFERENCES agent_channels(id) ON DELETE CASCADE,
+  user_message_id       TEXT NOT NULL REFERENCES agent_channel_messages(id) ON DELETE CASCADE,
+  leader_agent_id       TEXT NOT NULL,
+  leader_conversation_id TEXT,
+  status                TEXT NOT NULL DEFAULT 'leader_turn',
+  result_message_id     TEXT,
+  error                 TEXT,
+  version               INTEGER NOT NULL DEFAULT 1,
+    round                 INTEGER NOT NULL DEFAULT 0,
+  lease_token           TEXT,
+  lease_until           INTEGER,
+  created_at            INTEGER NOT NULL,
+  updated_at            INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_agent_channel_runs_channel
+  ON agent_channel_runs(channel_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_agent_channel_runs_status
+  ON agent_channel_runs(status, updated_at, id);
+
 -- Delegated work: one owner, optional channel/parent, budget and lease.
 CREATE TABLE IF NOT EXISTS agent_tasks (
   id                    TEXT PRIMARY KEY,
   channel_id            TEXT,
+  channel_run_id        TEXT REFERENCES agent_channel_runs(id) ON DELETE SET NULL,
   parent_task_id        TEXT,
   owner_agent_id        TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
   created_by_agent_id   TEXT,
@@ -304,6 +332,7 @@ CREATE TABLE IF NOT EXISTS agent_tasks (
   workspace_id          TEXT,
   retry_count           INTEGER NOT NULL DEFAULT 0,
   result                TEXT,
+  resume_input          TEXT,
   result_artifact_ids   TEXT NOT NULL DEFAULT '[]',
   lease_until           INTEGER,
   handoff_count         INTEGER NOT NULL DEFAULT 0,
@@ -340,6 +369,8 @@ CREATE TABLE IF NOT EXISTS agent_inbox (
   message_id         TEXT NOT NULL REFERENCES agent_channel_messages(id) ON DELETE CASCADE,
   status             TEXT NOT NULL DEFAULT 'pending',
   attempts           INTEGER NOT NULL DEFAULT 0,
+  reply_remaining    INTEGER NOT NULL DEFAULT 0,
+  channel_run_id     TEXT REFERENCES agent_channel_runs(id) ON DELETE SET NULL,
   last_error         TEXT,
   claimed_at         INTEGER,
   delivered_at       INTEGER,
@@ -348,6 +379,35 @@ CREATE TABLE IF NOT EXISTS agent_inbox (
 );
 CREATE INDEX IF NOT EXISTS idx_agent_inbox_pending
   ON agent_inbox(recipient_agent_id, status, created_at);
+CREATE TABLE IF NOT EXISTS agent_channel_run_messages (
+  run_id     TEXT NOT NULL REFERENCES agent_channel_runs(id) ON DELETE CASCADE,
+  message_id TEXT NOT NULL REFERENCES agent_channel_messages(id) ON DELETE CASCADE,
+  PRIMARY KEY (run_id, message_id)
+);
+CREATE TABLE IF NOT EXISTS agent_channel_run_inbox_threads (
+  run_id TEXT NOT NULL REFERENCES agent_channel_runs(id) ON DELETE CASCADE,
+  channel_id TEXT NOT NULL REFERENCES agent_channels(id) ON DELETE CASCADE,
+  agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+  conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  PRIMARY KEY (run_id, channel_id, agent_id)
+);
+CREATE TABLE IF NOT EXISTS agent_channel_run_usage (
+  run_id TEXT NOT NULL REFERENCES agent_channel_runs(id) ON DELETE CASCADE,
+  turn_id TEXT NOT NULL,
+  tokens INTEGER NOT NULL DEFAULT 0,
+  cost REAL NOT NULL DEFAULT 0,
+  PRIMARY KEY (run_id, turn_id)
+);
+CREATE TABLE IF NOT EXISTS agent_channel_run_review_tasks (
+  run_id TEXT NOT NULL REFERENCES agent_channel_runs(id) ON DELETE CASCADE,
+  task_id TEXT NOT NULL REFERENCES agent_tasks(id) ON DELETE CASCADE,
+  task_version INTEGER NOT NULL,
+  PRIMARY KEY (run_id, task_id)
+);
+CREATE TABLE IF NOT EXISTS agent_task_channel_publications (
+  task_id    TEXT PRIMARY KEY REFERENCES agent_tasks(id) ON DELETE CASCADE,
+  message_id TEXT NOT NULL REFERENCES agent_channel_messages(id) ON DELETE CASCADE
+);
 
 -- Internal events used by event-triggered routines (v1.17).
 CREATE TABLE IF NOT EXISTS agent_events (
@@ -1686,9 +1746,45 @@ fn migrate_conversations_schema(conn: &Connection) -> Result<()> {
     )?;
     ensure_column(
         conn,
+        "agent_channel_runs",
+        "round",
+        "ALTER TABLE agent_channel_runs ADD COLUMN round INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_column(conn, "agent_channel_runs", "lease_token", "ALTER TABLE agent_channel_runs ADD COLUMN lease_token TEXT")?;
+    ensure_column(conn, "agent_channel_runs", "lease_until", "ALTER TABLE agent_channel_runs ADD COLUMN lease_until INTEGER")?;
+    ensure_column(
+        conn,
+        "agent_inbox",
+        "reply_remaining",
+        "ALTER TABLE agent_inbox ADD COLUMN reply_remaining INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_column(
+        conn,
+        "agent_inbox",
+        "channel_run_id",
+        "ALTER TABLE agent_inbox ADD COLUMN channel_run_id TEXT REFERENCES agent_channel_runs(id) ON DELETE SET NULL",
+    )?;
+    ensure_column(
+        conn,
         "agent_tasks",
         "retry_count",
         "ALTER TABLE agent_tasks ADD COLUMN retry_count INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_column(
+        conn,
+        "agent_tasks",
+        "channel_run_id",
+        "ALTER TABLE agent_tasks ADD COLUMN channel_run_id TEXT REFERENCES agent_channel_runs(id) ON DELETE SET NULL",
+    )?;
+    ensure_column(
+        conn,
+        "agent_tasks",
+        "resume_input",
+        "ALTER TABLE agent_tasks ADD COLUMN resume_input TEXT",
+    )?;
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS idx_agent_tasks_channel_run \
+         ON agent_tasks(channel_run_id, status, created_at);",
     )?;
     ensure_column(
         conn,
@@ -2360,6 +2456,24 @@ fn agent_channel_message_from_row(row: &Row<'_>) -> rusqlite::Result<AgentChanne
     })
 }
 
+fn agent_channel_run_from_row(row: &Row<'_>) -> rusqlite::Result<AgentChannelRun> {
+    Ok(AgentChannelRun {
+        id: row.get(0)?,
+        channel_id: row.get(1)?,
+        user_message_id: row.get(2)?,
+        leader_agent_id: row.get(3)?,
+        leader_conversation_id: row.get(4)?,
+        status: row.get(5)?,
+        result_message_id: row.get(6)?,
+        error: row.get(7)?,
+        version: row.get(8)?,
+        created_at: row.get(9)?,
+        updated_at: row.get(10)?,
+        round: row.get(11)?,
+        lease_token: row.get(12)?,
+    })
+}
+
 fn agent_inbox_item_from_row(row: &Row<'_>) -> rusqlite::Result<AgentInboxItem> {
     Ok(AgentInboxItem {
         id: row.get(0)?,
@@ -2376,6 +2490,8 @@ fn agent_inbox_item_from_row(row: &Row<'_>) -> rusqlite::Result<AgentInboxItem> 
         last_error: row.get(11)?,
         created_at: row.get(12)?,
         delivered_at: row.get(13)?,
+        reply_remaining: row.get(14)?,
+        channel_run_id: row.get(15)?,
     })
 }
 
@@ -2488,34 +2604,35 @@ fn computer_action_from_row(row: &Row<'_>) -> rusqlite::Result<ComputerActionRec
 }
 
 fn agent_task_from_row(row: &Row<'_>) -> rusqlite::Result<AgentTask> {
-    let artifacts: String = row.get(20)?;
+    let artifacts: String = row.get(21)?;
     Ok(AgentTask {
         id: row.get(0)?,
         channel_id: row.get(1)?,
-        parent_task_id: row.get(2)?,
-        owner_agent_id: row.get(3)?,
-        created_by_agent_id: row.get(4)?,
-        created_by_user: row.get::<_, i64>(5)? != 0,
-        title: row.get(6)?,
-        brief: row.get(7)?,
-        acceptance: row.get(8)?,
-        status: row.get(9)?,
-        priority: row.get(10)?,
-        max_turns: row.get(11)?,
-        max_tokens: row.get(12)?,
-        max_cost: row.get(13)?,
-        deadline_at: row.get(14)?,
-        conversation_id: row.get(15)?,
-        origin_conversation_id: row.get(16)?,
-        workspace_id: row.get(17)?,
-        retry_count: row.get(18)?,
-        result: row.get(19)?,
+        channel_run_id: row.get(2)?,
+        parent_task_id: row.get(3)?,
+        owner_agent_id: row.get(4)?,
+        created_by_agent_id: row.get(5)?,
+        created_by_user: row.get::<_, i64>(6)? != 0,
+        title: row.get(7)?,
+        brief: row.get(8)?,
+        acceptance: row.get(9)?,
+        status: row.get(10)?,
+        priority: row.get(11)?,
+        max_turns: row.get(12)?,
+        max_tokens: row.get(13)?,
+        max_cost: row.get(14)?,
+        deadline_at: row.get(15)?,
+        conversation_id: row.get(16)?,
+        origin_conversation_id: row.get(17)?,
+        workspace_id: row.get(18)?,
+        retry_count: row.get(19)?,
+        result: row.get(20)?,
         result_artifact_ids: serde_json::from_str(&artifacts).unwrap_or_default(),
-        lease_until: row.get(21)?,
-        handoff_count: row.get(22)?,
-        version: row.get(23)?,
-        created_at: row.get(24)?,
-        updated_at: row.get(25)?,
+        lease_until: row.get(22)?,
+        handoff_count: row.get(23)?,
+        version: row.get(24)?,
+        created_at: row.get(25)?,
+        updated_at: row.get(26)?,
     })
 }
 
@@ -5027,6 +5144,25 @@ impl Db {
         created_by_user: bool,
         now: i64,
     ) -> Result<AgentTask> {
+        self.create_agent_task_with_run(
+            input,
+            created_by_agent_id,
+            origin_conversation_id,
+            created_by_user,
+            None,
+            now,
+        )
+    }
+
+    pub fn create_agent_task_with_run(
+        &self,
+        input: &AgentTaskInput,
+        created_by_agent_id: Option<&str>,
+        origin_conversation_id: Option<&str>,
+        created_by_user: bool,
+        channel_run_id: Option<&str>,
+        now: i64,
+    ) -> Result<AgentTask> {
         let conn = self.conn.lock();
         let owner_exists: i64 = conn.query_row(
             "SELECT COUNT(*) FROM agents WHERE id = ?1 AND archived_at IS NULL",
@@ -5049,6 +5185,69 @@ impl Db {
                 return Err(anyhow::anyhow!(
                     "AGENT_TASK_INVALID: o agente destino não participa do canal"
                 ));
+            }
+        }
+        if let Some(run_id) = channel_run_id {
+            if created_by_user {
+                return Err(anyhow::anyhow!(
+                    "AGENT_CHANNEL_RUN_FORBIDDEN: only agents may create run tasks"
+                ));
+            }
+            let task_count: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM agent_tasks WHERE channel_run_id = ?1", [run_id], |row| row.get(0),
+            )?;
+            if task_count >= 32 {
+                anyhow::bail!("AGENT_CHANNEL_RUN_LIMIT: task limit reached");
+            }
+            let (run_channel, leader_id, leader_conversation, run_status, round): (
+                String,
+                String,
+                Option<String>,
+                String,
+                u32,
+            ) = conn.query_row(
+                "SELECT channel_id, leader_agent_id, leader_conversation_id, status, round \
+                 FROM agent_channel_runs WHERE id = ?1",
+                [run_id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+            )?;
+            if input.channel_id.as_deref() != Some(run_channel.as_str()) {
+                return Err(anyhow::anyhow!(
+                    "AGENT_CHANNEL_RUN_FORBIDDEN: task is outside the run channel"
+                ));
+            }
+            match input.parent_task_id.as_deref() {
+                Some(parent_id) => {
+                    let (parent_run_id, parent_owner, parent_channel): (
+                        Option<String>,
+                        String,
+                        Option<String>,
+                    ) = conn.query_row(
+                        "SELECT channel_run_id, owner_agent_id, channel_id FROM agent_tasks WHERE id = ?1",
+                        [parent_id],
+                        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                    )?;
+                    if parent_run_id.as_deref() != Some(run_id)
+                        || Some(parent_owner.as_str()) != created_by_agent_id
+                        || parent_channel.as_deref() != Some(run_channel.as_str())
+                        || !matches!(run_status.as_str(), "leader_turn" | "waiting_tasks" | "waiting_human" | "synthesizing")
+                    {
+                        return Err(anyhow::anyhow!(
+                            "AGENT_CHANNEL_RUN_FORBIDDEN: subtask is outside the authorized tree"
+                        ));
+                    }
+                }
+                None => {
+                    if created_by_agent_id != Some(leader_id.as_str())
+                        || leader_conversation.as_deref() != origin_conversation_id
+                        || !matches!(run_status.as_str(), "leader_turn" | "synthesizing")
+                        || round >= 4
+                    {
+                        return Err(anyhow::anyhow!(
+                            "AGENT_CHANNEL_RUN_FORBIDDEN: only the leader may start run tasks"
+                        ));
+                    }
+                }
             }
         }
         let open: i64 = conn.query_row(
@@ -5099,16 +5298,17 @@ impl Db {
             .deadline_minutes
             .map(|minutes| now + i64::from(minutes) * 60_000);
         conn.execute(
-            "INSERT INTO agent_tasks (id, channel_id, parent_task_id, owner_agent_id, \
+            "INSERT INTO agent_tasks (id, channel_id, channel_run_id, parent_task_id, owner_agent_id, \
              created_by_agent_id, created_by_user, title, brief, acceptance, status, priority, \
              max_turns, max_tokens, max_cost, deadline_at, conversation_id, \
              origin_conversation_id, workspace_id, retry_count, result, result_artifact_ids, \
              lease_until, handoff_count, version, created_at, updated_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'queued', 0, ?10, ?11, ?12, ?13, \
-             NULL, ?15, ?16, 0, NULL, '[]', NULL, 0, 1, ?14, ?14)",
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'queued', 0, ?11, ?12, ?13, ?14, \
+             NULL, ?15, ?16, 0, NULL, '[]', NULL, 0, 1, ?17, ?17)",
             params![
                 id,
                 input.channel_id,
+                channel_run_id,
                 input.parent_task_id,
                 input.to_agent_id,
                 created_by_agent_id,
@@ -5120,9 +5320,9 @@ impl Db {
                 input.max_tokens.unwrap_or(100_000) as i64,
                 input.max_cost.unwrap_or(1.0),
                 deadline_at,
-                now,
                 origin_conversation_id,
                 input.workspace_id,
+                now,
             ],
         )
         .context("falha ao criar tarefa do agente")?;
@@ -5265,9 +5465,19 @@ impl Db {
     }
 
     pub fn claim_agent_task(&self, task_id: &str, now: i64) -> Result<AgentTask> {
+        self.claim_agent_task_with_input(task_id, now)
+            .map(|(task, _)| task)
+    }
+
+    pub fn claim_agent_task_with_input(
+        &self,
+        task_id: &str,
+        now: i64,
+    ) -> Result<(AgentTask, Option<String>)> {
         let conn = self.conn.lock();
+        let tx = conn.unchecked_transaction()?;
         let current = {
-            let mut stmt = conn.prepare(&format!(
+            let mut stmt = tx.prepare(&format!(
                 "SELECT {AGENT_TASK_COLUMNS} FROM agent_tasks WHERE id = ?1"
             ))?;
             let mut rows = stmt.query_map([task_id], agent_task_from_row)?;
@@ -5281,17 +5491,30 @@ impl Db {
                 current.status
             ));
         }
+        if let Some(run_id) = current.channel_run_id.as_deref() {
+            let status: String = tx.query_row(
+                "SELECT status FROM agent_channel_runs WHERE id = ?1", [run_id], |row| row.get(0),
+            )?;
+            if !matches!(status.as_str(), "waiting_tasks" | "waiting_human") {
+                anyhow::bail!("AGENT_TASK_BUSY: channel run is not accepting task execution");
+            }
+        }
         if current.lease_until.is_some_and(|lease| lease > now) {
             return Err(anyhow::anyhow!(
                 "AGENT_TASK_BUSY: outro runner tem a tarefa até {}",
                 current.lease_until.unwrap_or(0)
             ));
         }
+        let resume_input: Option<String> = tx.query_row(
+            "SELECT resume_input FROM agent_tasks WHERE id = ?1",
+            [task_id],
+            |row| row.get(0),
+        )?;
         let version = current.version + 1;
         let lease = now + crate::agents::AGENT_TASK_LEASE_MS;
-        let changed = conn.execute(
+        let changed = tx.execute(
             "UPDATE agent_tasks SET status = 'running', lease_until = ?2, version = ?3, \
-             updated_at = ?4 \
+             updated_at = ?4, resume_input = NULL \
              WHERE id = ?1 AND version = ?5 AND status IN ('queued','accepted') \
              AND (lease_until IS NULL OR lease_until <= ?4)",
             params![task_id, lease, version, now, current.version],
@@ -5299,19 +5522,93 @@ impl Db {
         if changed == 0 {
             return Err(anyhow::anyhow!("AGENT_TASK_BUSY: a tarefa foi reivindicada por outro runner"));
         }
-        conn.execute(
+        tx.execute(
             "INSERT INTO agent_task_events (id, task_id, from_status, to_status, actor, \
-             payload_json, created_at) VALUES (?1, ?2, ?3, 'running', 'system', '{}', ?4)",
+             payload_json, created_at) VALUES (?1, ?2, ?3, 'running', 'system', ?4, ?5)",
             params![
                 uuid::Uuid::new_v4().to_string(),
                 task_id,
                 current.status,
+                serde_json::json!({ "resumeInputConsumed": resume_input.is_some() }).to_string(),
                 now
             ],
         )?;
+        tx.commit()?;
+        drop(conn);
+        let task = self
+            .get_agent_task(task_id)?
+            .ok_or_else(|| anyhow::anyhow!("tarefa reivindicada não encontrada"))?;
+        Ok((task, resume_input))
+    }
+
+    pub fn respond_agent_task(
+        &self,
+        task_id: &str,
+        expected_version: i64,
+        response: &str,
+        now: i64,
+    ) -> Result<AgentTask> {
+        let response = response.trim();
+        if response.is_empty() || response.chars().count() > 8_000 {
+            return Err(anyhow::anyhow!(
+                "AGENT_TASK_INPUT_INVALID: response must contain 1-8000 characters"
+            ));
+        }
+        let conn = self.conn.lock();
+        let tx = conn.unchecked_transaction()?;
+        let current = {
+            let mut stmt = tx.prepare(&format!(
+                "SELECT {AGENT_TASK_COLUMNS} FROM agent_tasks WHERE id = ?1"
+            ))?;
+            let mut rows = stmt.query_map([task_id], agent_task_from_row)?;
+            rows.next()
+                .transpose()?
+                .ok_or_else(|| anyhow::anyhow!("AGENT_TASK_NOT_FOUND: tarefa `{task_id}` não existe"))?
+        };
+        if current.status != "waiting_input" {
+            return Err(anyhow::anyhow!(
+                "AGENT_TASK_INVALID: only waiting_input tasks accept a response"
+            ));
+        }
+        let changed = tx.execute(
+            "UPDATE agent_tasks SET status = 'queued', resume_input = ?2, lease_until = NULL, \
+             version = version + 1, updated_at = ?3 WHERE id = ?1 AND version = ?4 AND status = 'waiting_input'",
+            params![task_id, response, now, expected_version],
+        )?;
+        if changed == 0 {
+            return Err(anyhow::anyhow!("AGENT_TASK_STALE: task changed before response"));
+        }
+        tx.execute(
+            "INSERT INTO agent_task_events (id, task_id, from_status, to_status, actor, payload_json, created_at) \
+             VALUES (?1, ?2, 'waiting_input', 'queued', 'user', ?3, ?4)",
+            params![
+                uuid::Uuid::new_v4().to_string(),
+                task_id,
+                serde_json::json!({ "userResponse": response }).to_string(),
+                now,
+            ],
+        )?;
+        tx.execute(
+            "INSERT INTO agent_events (id, kind, payload_json, source_agent_id, channel_id, task_id, created_at) \
+             VALUES (?1, 'task.status', ?2, NULL, ?3, ?4, ?5)",
+            params![
+                uuid::Uuid::new_v4().to_string(),
+                serde_json::json!({
+                    "taskId": task_id,
+                    "title": current.title,
+                    "status": "queued",
+                    "ownerAgentId": current.owner_agent_id,
+                    "channelId": current.channel_id,
+                }).to_string(),
+                current.channel_id,
+                task_id,
+                now,
+            ],
+        )?;
+        tx.commit()?;
         drop(conn);
         self.get_agent_task(task_id)?
-            .ok_or_else(|| anyhow::anyhow!("tarefa reivindicada não encontrada"))
+            .ok_or_else(|| anyhow::anyhow!("task not found after response"))
     }
 
     /// Extends a running task lease. Returns false when the task is no longer
@@ -6643,6 +6940,18 @@ impl Db {
         message_id: &str,
         now: i64,
     ) -> Result<()> {
+        self.enqueue_agent_inbox_with_replies(recipient_agent_id, sender_agent_id, channel_id, message_id, 0, now)
+    }
+
+    pub fn enqueue_agent_inbox_with_replies(
+        &self,
+        recipient_agent_id: &str,
+        sender_agent_id: Option<&str>,
+        channel_id: &str,
+        message_id: &str,
+        reply_remaining: u32,
+        now: i64,
+    ) -> Result<()> {
         let conn = self.conn.lock();
         let exists: i64 = conn.query_row(
             "SELECT COUNT(*) FROM agents WHERE id = ?1 AND archived_at IS NULL",
@@ -6657,19 +6966,169 @@ impl Db {
         conn.execute(
             "INSERT OR IGNORE INTO agent_inbox \
              (id, recipient_agent_id, sender_agent_id, sender_user, channel_id, message_id, \
-              status, attempts, created_at) \
-             VALUES (?1, ?2, ?3, 0, ?4, ?5, 'pending', 0, ?6)",
+              status, attempts, created_at, reply_remaining) \
+             VALUES (?1, ?2, ?3, 0, ?4, ?5, 'pending', 0, ?6, ?7)",
             params![
                 uuid::Uuid::new_v4().to_string(),
                 recipient_agent_id,
                 sender_agent_id,
                 channel_id,
                 message_id,
-                now
+                now,
+                reply_remaining.min(4)
             ],
         )
         .context("falha ao enfileirar mensagem direta")?;
         Ok(())
+    }
+
+    /// Queue a direct question within the authorized channel run.
+    pub fn queue_channel_run_message(
+        &self, run_id: &str, origin: &str, sender: &str, target: &str,
+        dm_channel: &str, content: &str, replies: u32, now: i64,
+    ) -> Result<()> {
+        let mut conn = self.conn.lock();
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let allowed: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM agent_channel_runs r
+             JOIN agent_channel_members s ON s.channel_id = r.channel_id AND s.agent_id = ?3
+             JOIN agent_channel_members d ON d.channel_id = r.channel_id AND d.agent_id = ?4
+             JOIN agents a ON a.id = d.agent_id AND a.archived_at IS NULL
+             WHERE r.id = ?1 AND r.status IN ('leader_turn','waiting_tasks','waiting_human','synthesizing')
+             AND r.round < 4
+             AND ((r.leader_agent_id = ?3 AND r.leader_conversation_id = ?2
+                   AND r.status IN ('leader_turn','synthesizing'))
+               OR EXISTS (SELECT 1 FROM agent_tasks t WHERE t.channel_run_id = r.id
+                    AND t.conversation_id = ?2 AND t.owner_agent_id = ?3 AND t.status = 'running'))",
+            params![run_id, origin, sender, target], |row| row.get(0),
+        )?;
+        if allowed == 0 || sender == target { anyhow::bail!("AGENT_CHANNEL_RUN_FORBIDDEN: invalid message target or sender"); }
+        let count: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM agent_channel_run_messages WHERE run_id = ?1", [run_id], |row| row.get(0),
+        )?;
+        if count >= 64 { anyhow::bail!("AGENT_CHANNEL_RUN_LIMIT: message limit reached"); }
+        let dm_valid: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM agent_channels c
+             JOIN agent_channel_members a ON a.channel_id = c.id AND a.agent_id = ?2
+             JOIN agent_channel_members b ON b.channel_id = c.id AND b.agent_id = ?3
+             WHERE c.id = ?1 AND c.kind = 'dm'", params![dm_channel, sender, target], |row| row.get(0),
+        )?;
+        if dm_valid == 0 { anyhow::bail!("Invalid direct message channel"); }
+        let id = uuid::Uuid::new_v4().to_string();
+        tx.execute(
+            "INSERT INTO agent_channel_messages (id, channel_id, role, agent_id, content, attachments, created_at)
+             VALUES (?1, ?2, 'agent', ?3, ?4, '[]', ?5)", params![id, dm_channel, sender, content, now],
+        )?;
+        tx.execute("INSERT INTO agent_channel_run_messages (run_id, message_id) VALUES (?1, ?2)", params![run_id, id])?;
+        tx.execute(
+            "INSERT INTO agent_inbox (id, recipient_agent_id, sender_agent_id, channel_id, message_id,
+             status, attempts, created_at, reply_remaining, channel_run_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, 'pending', 0, ?6, ?7, ?8)",
+            params![uuid::Uuid::new_v4().to_string(), target, sender, dm_channel, id, now, replies.min(4), run_id],
+        )?;
+        tx.execute("UPDATE agent_channels SET updated_at = ?2 WHERE id = ?1", params![dm_channel, now])?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn channel_run_messages(&self, run_id: &str) -> Result<Vec<AgentChannelMessage>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn.prepare(
+            "SELECT m.id, m.channel_id, m.role, m.agent_id, m.content, m.created_at, m.attachments
+             FROM agent_channel_run_messages r JOIN agent_channel_messages m ON m.id = r.message_id
+             WHERE r.run_id = ?1 ORDER BY m.created_at, m.rowid",
+        )?;
+        let rows = stmt.query_map([run_id], agent_channel_message_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn channel_run_inbox_pending(&self, run_id: &str) -> Result<bool> {
+        let conn = self.conn.lock();
+        let count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM agent_inbox WHERE channel_run_id = ?1 AND status IN ('pending','delivering')",
+            [run_id], |row| row.get(0),
+        )?;
+        Ok(count > 0)
+    }
+
+    pub fn channel_run_inbox_failures(&self, run_id: &str) -> Result<Vec<String>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn.prepare(
+            "SELECT COALESCE(last_error, 'Direct exchange failed') FROM agent_inbox
+             WHERE channel_run_id = ?1 AND status = 'failed' ORDER BY created_at, id",
+        )?;
+        let rows = stmt.query_map([run_id], |row| row.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn cancel_channel_run_inbox(&self, run_id: &str) -> Result<Vec<String>> {
+        let mut conn = self.conn.lock();
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let conversations = {
+            let mut stmt = tx.prepare(
+                "SELECT DISTINCT c.conversation_id FROM agent_inbox i JOIN agent_channel_run_inbox_threads c
+                 ON c.run_id = i.channel_run_id AND c.channel_id = i.channel_id AND c.agent_id = i.recipient_agent_id
+                 WHERE i.channel_run_id = ?1 AND i.status = 'delivering'",
+            )?;
+            let rows = stmt.query_map([run_id], |row| row.get::<_, String>(0))?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        tx.execute(
+            "UPDATE agent_inbox SET status = 'cancelled', claimed_at = NULL
+             WHERE channel_run_id = ?1 AND status IN ('pending','delivering')", [run_id],
+        )?;
+        tx.commit()?;
+        Ok(conversations)
+    }
+
+    /// Scoped exchanges use separate threads so a reply cannot expose history
+    /// from a private conversation or another channel run.
+    pub fn get_or_create_run_inbox_thread(
+        &self, run_id: &str, channel_id: &str, agent_id: &str, title: &str,
+    ) -> Result<Conversation> {
+        let _guard = AGENT_CHANNEL_THREAD_LOCK.get_or_init(|| parking_lot::Mutex::new(())).lock();
+        let existing: Option<String> = {
+            let conn = self.conn.lock();
+            conn.query_row(
+                "SELECT conversation_id FROM agent_channel_run_inbox_threads
+                 WHERE run_id = ?1 AND channel_id = ?2 AND agent_id = ?3",
+                params![run_id, channel_id, agent_id], |row| row.get(0),
+            ).optional()?
+        };
+        if let Some(id) = existing {
+            return self.get_conversation(&id)?.ok_or_else(|| anyhow::anyhow!("Scoped inbox thread is missing"));
+        }
+        let thread = self.create_agent_conversation_in_channel(agent_id, title, Some(channel_id))?;
+        let conn = self.conn.lock();
+        if let Err(error) = conn.execute(
+            "INSERT INTO agent_channel_run_inbox_threads (run_id, channel_id, agent_id, conversation_id)
+             VALUES (?1, ?2, ?3, ?4)", params![run_id, channel_id, agent_id, thread.id],
+        ) {
+            drop(conn);
+            let _ = self.delete_conversation(&thread.id);
+            return Err(error.into());
+        }
+        Ok(thread)
+    }
+
+    pub fn record_channel_run_usage(&self, run_id: &str, turn_id: &str, usage: Option<&crate::domain::UsageInfo>) -> Result<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+                "INSERT OR IGNORE INTO agent_channel_run_usage (run_id, turn_id, tokens, cost)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![run_id, turn_id, usage.and_then(|u| u.total_tokens).unwrap_or(0),
+                    usage.and_then(|u| u.cost).unwrap_or(0.0)],
+            )?;
+        Ok(())
+    }
+
+    pub fn channel_run_usage(&self, run_id: &str) -> Result<(i64, f64, i64)> {
+        let conn = self.conn.lock();
+        Ok(conn.query_row(
+            "SELECT COALESCE(SUM(tokens), 0), COALESCE(SUM(cost), 0), COUNT(*)
+             FROM agent_channel_run_usage WHERE run_id = ?1", [run_id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )?)
     }
 
     pub fn list_pending_agent_inbox(&self, limit: u32) -> Result<Vec<AgentInboxItem>> {
@@ -6733,9 +7192,79 @@ impl Db {
         let conn = self.conn.lock();
         conn.execute(
             "UPDATE agent_inbox SET status = ?2, last_error = ?3, claimed_at = NULL, \
-             delivered_at = COALESCE(?4, delivered_at) WHERE id = ?1",
+             delivered_at = COALESCE(?4, delivered_at) WHERE id = ?1 AND status <> 'cancelled'",
             params![id, status, error, delivered_at],
         )?;
+        Ok(())
+    }
+
+    /// Publish a reply and enqueue the next turn atomically. A stale delivery
+    /// cannot publish after the inbox item has been reclaimed.
+    pub fn complete_agent_inbox_reply(
+        &self,
+        item: &AgentInboxItem,
+        content: &str,
+        now: i64,
+    ) -> Result<()> {
+        let mut conn = self.conn.lock();
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        if let Some(run_id) = item.channel_run_id.as_deref() {
+            let active: i64 = tx.query_row(
+                "SELECT COUNT(*) FROM agent_channel_runs WHERE id = ?1
+                 AND status IN ('leader_turn','waiting_tasks','waiting_human','synthesizing')",
+                [run_id], |row| row.get(0),
+            )?;
+            if active == 0 { anyhow::bail!("Channel run is no longer active"); }
+        }
+        let changed = tx.execute(
+            "UPDATE agent_inbox SET status = 'delivered', claimed_at = NULL, delivered_at = ?3
+             WHERE id = ?1 AND status = 'delivering' AND attempts = ?2",
+            params![item.id, item.attempts + 1, now],
+        )?;
+        if changed != 1 { anyhow::bail!("Agent inbox delivery is stale"); }
+        let member: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM agent_channel_members WHERE channel_id = ?1 AND agent_id = ?2",
+            params![item.channel_id, item.recipient_agent_id], |row| row.get(0),
+        )?;
+        if member == 0 { anyhow::bail!("Agent is no longer a channel member"); }
+        if content.trim().is_empty() { anyhow::bail!("Agent reply is empty"); }
+        let message_id = uuid::Uuid::new_v4().to_string();
+        tx.execute(
+            "INSERT INTO agent_channel_messages (id, channel_id, role, agent_id, content, attachments, created_at)
+             VALUES (?1, ?2, 'agent', ?3, ?4, '[]', ?5)",
+            params![message_id, item.channel_id, item.recipient_agent_id, content, now],
+        )?;
+        tx.execute("UPDATE agent_channels SET updated_at = ?2 WHERE id = ?1", params![item.channel_id, now])?;
+        if let Some(run_id) = item.channel_run_id.as_deref() {
+            tx.execute("INSERT INTO agent_channel_run_messages (run_id, message_id) VALUES (?1, ?2)", params![run_id, message_id])?;
+        }
+        tx.execute(
+            "INSERT INTO agent_events (id, kind, payload_json, source_agent_id, channel_id, task_id, created_at)
+             VALUES (?1, 'channel.message', ?2, ?3, ?4, NULL, ?5)",
+            params![uuid::Uuid::new_v4().to_string(), serde_json::json!({
+                "channelId": item.channel_id, "messageId": message_id, "role": "agent",
+                "agentId": item.recipient_agent_id, "content": content,
+            }).to_string(), item.recipient_agent_id, item.channel_id, now],
+        )?;
+        if item.reply_remaining > 0 {
+            if let Some(sender) = item.sender_agent_id.as_deref() {
+                let active_member: i64 = tx.query_row(
+                    "SELECT COUNT(*) FROM agents a JOIN agent_channel_members m ON m.agent_id = a.id
+                     WHERE a.id = ?1 AND a.archived_at IS NULL AND m.channel_id = ?2",
+                    params![sender, item.channel_id], |row| row.get(0),
+                )?;
+                if active_member > 0 {
+                    tx.execute(
+                        "INSERT INTO agent_inbox (id, recipient_agent_id, sender_agent_id, channel_id,
+                         message_id, status, attempts, created_at, reply_remaining, channel_run_id)
+                         VALUES (?1, ?2, ?3, ?4, ?5, 'pending', 0, ?6, ?7, ?8)",
+                        params![uuid::Uuid::new_v4().to_string(), sender, item.recipient_agent_id,
+                            item.channel_id, message_id, now, item.reply_remaining - 1, item.channel_run_id],
+                    )?;
+                }
+            }
+        }
+        tx.commit()?;
         Ok(())
     }
 
@@ -7167,6 +7696,526 @@ impl Db {
         })
     }
 
+    /// Atomically appends the user post and creates its leader-coordinated run.
+    /// Publish a task's terminal result once, even after a runner retry.
+    pub fn publish_agent_task_result(
+        &self, task_id: &str, channel_id: &str, agent_id: Option<&str>, content: &str, now: i64,
+    ) -> Result<bool> {
+        let mut conn = self.conn.lock();
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let valid: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM agent_tasks t LEFT JOIN agent_channel_runs r ON r.id = t.channel_run_id
+             WHERE t.id = ?1 AND t.channel_id = ?2 AND t.status IN ('done','failed','declined','cancelled')
+             AND (t.channel_run_id IS NULL OR r.status NOT IN ('cancelled','failed'))",
+            params![task_id, channel_id], |row| row.get(0),
+        )?;
+        if valid == 0 { return Ok(false); }
+        let exists: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM agent_task_channel_publications WHERE task_id = ?1", [task_id], |row| row.get(0),
+        )?;
+        if exists != 0 { return Ok(false); }
+        let id = uuid::Uuid::new_v4().to_string();
+        let role = if agent_id.is_some() { "agent" } else { "system" };
+        tx.execute(
+            "INSERT INTO agent_channel_messages (id, channel_id, role, agent_id, content, attachments, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, '[]', ?6)", params![id, channel_id, role, agent_id, content, now],
+        )?;
+        tx.execute("INSERT INTO agent_task_channel_publications (task_id, message_id) VALUES (?1, ?2)", params![task_id, id])?;
+        tx.execute("UPDATE agent_channels SET updated_at = ?2 WHERE id = ?1", params![channel_id, now])?;
+        tx.execute(
+            "INSERT INTO agent_events (id, kind, payload_json, source_agent_id, channel_id, task_id, created_at)
+             VALUES (?1, 'channel.message', ?2, ?3, ?4, ?5, ?6)",
+            params![uuid::Uuid::new_v4().to_string(), serde_json::json!({
+                "channelId": channel_id, "messageId": id, "role": role, "agentId": agent_id, "content": content,
+            }).to_string(), agent_id, channel_id, task_id, now],
+        )?;
+        tx.commit()?;
+        Ok(true)
+    }
+
+    pub fn append_agent_channel_post_with_run(
+        &self,
+        channel_id: &str,
+        content: &str,
+        attachments: &[AttachmentInfo],
+        leader_agent_id: &str,
+        now: i64,
+    ) -> Result<(AgentChannelMessage, AgentChannelRun)> {
+        let message_id = uuid::Uuid::new_v4().to_string();
+        let run_id = uuid::Uuid::new_v4().to_string();
+        let attachments_json = serde_json::to_string(attachments)?;
+        let conn = self.conn.lock();
+        let tx = conn.unchecked_transaction()?;
+        let leader_is_active_member: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM agent_channels c \
+             JOIN agent_channel_members m ON m.channel_id = c.id \
+             JOIN agents a ON a.id = m.agent_id \
+             WHERE c.id = ?1 AND c.kind = 'channel' AND c.leader_agent_id = ?2 \
+               AND m.agent_id = ?2 AND a.archived_at IS NULL",
+            params![channel_id, leader_agent_id],
+            |row| row.get(0),
+        )?;
+        if leader_is_active_member == 0 {
+            return Err(anyhow::anyhow!(
+                "AGENT_CHANNEL_RUN_INVALID: active leader is not a channel member"
+            ));
+        }
+        tx.execute(
+            "INSERT INTO agent_channel_messages \
+             (id, channel_id, role, agent_id, content, created_at, attachments) \
+             VALUES (?1, ?2, 'user', NULL, ?3, ?4, ?5)",
+            params![message_id, channel_id, content, now, attachments_json],
+        )?;
+        tx.execute(
+            "UPDATE agent_channels SET updated_at = ?2 WHERE id = ?1",
+            params![channel_id, now],
+        )?;
+        let preview: String = content.chars().take(16_000).collect();
+        tx.execute(
+            "INSERT INTO agent_events \
+             (id, kind, payload_json, source_agent_id, channel_id, task_id, created_at) \
+             VALUES (?1, 'channel.message', ?2, NULL, ?3, NULL, ?4)",
+            params![
+                uuid::Uuid::new_v4().to_string(),
+                serde_json::json!({
+                    "channelId": channel_id,
+                    "messageId": message_id,
+                    "role": "user",
+                    "agentId": null,
+                    "content": preview,
+                })
+                .to_string(),
+                channel_id,
+                now,
+            ],
+        )?;
+        tx.execute(
+            "INSERT INTO agent_channel_runs \
+             (id, channel_id, user_message_id, leader_agent_id, status, version, created_at, updated_at) \
+             VALUES (?1, ?2, ?3, ?4, 'queued', 1, ?5, ?5)",
+            params![run_id, channel_id, message_id, leader_agent_id, now],
+        )?;
+        tx.commit()?;
+        Ok((
+            AgentChannelMessage {
+                id: message_id.clone(),
+                channel_id: channel_id.to_string(),
+                role: "user".to_string(),
+                agent_id: None,
+                content: content.to_string(),
+                attachments: attachments.to_vec(),
+                created_at: now,
+            },
+            AgentChannelRun {
+                id: run_id,
+                channel_id: channel_id.to_string(),
+                user_message_id: message_id,
+                leader_agent_id: leader_agent_id.to_string(),
+                leader_conversation_id: None,
+                status: "queued".to_string(),
+                result_message_id: None,
+                error: None,
+                version: 1,
+                created_at: now,
+                updated_at: now,
+                round: 0,
+                lease_token: None,
+            },
+        ))
+    }
+
+    pub fn append_agent_channel_run_reply(
+        &self,
+        run_id: &str,
+        expected_version: i64,
+        agent_id: &str,
+        content: &str,
+        next_status: &str,
+        error: Option<&str>,
+        now: i64,
+    ) -> Result<(AgentChannelMessage, AgentChannelRun)> {
+        let content = content.trim();
+        if content.is_empty() {
+            return Err(anyhow::anyhow!("AGENT_CHANNEL_RUN_INVALID: empty leader reply"));
+        }
+        let conn = self.conn.lock();
+        let tx = conn.unchecked_transaction()?;
+        let (channel_id, leader_agent_id, status, version): (String, String, String, i64) =
+            tx.query_row(
+                "SELECT channel_id, leader_agent_id, status, version \
+                 FROM agent_channel_runs WHERE id = ?1",
+                [run_id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )?;
+        if leader_agent_id != agent_id
+            || version != expected_version
+            || !matches!(status.as_str(), "leader_turn" | "synthesizing")
+        {
+            return Err(anyhow::anyhow!(
+                "AGENT_CHANNEL_RUN_STALE: leader or run state changed"
+            ));
+        }
+        let allowed_status = match status.as_str() {
+            "leader_turn" => matches!(next_status, "waiting_tasks" | "waiting_human" | "completed"),
+            "synthesizing" => matches!(next_status, "completed" | "waiting_tasks" | "waiting_human"),
+            _ => false,
+        };
+        if !allowed_status {
+            return Err(anyhow::anyhow!(
+                "AGENT_CHANNEL_RUN_INVALID: reply cannot transition to `{next_status}`"
+            ));
+        }
+        let message_id = uuid::Uuid::new_v4().to_string();
+        tx.execute(
+            "INSERT INTO agent_channel_messages \
+             (id, channel_id, role, agent_id, content, created_at, attachments) \
+             VALUES (?1, ?2, 'agent', ?3, ?4, ?5, '[]')",
+            params![message_id, channel_id, agent_id, content, now],
+        )?;
+        tx.execute(
+            "UPDATE agent_channels SET updated_at = ?2 WHERE id = ?1",
+            params![channel_id, now],
+        )?;
+        let preview: String = content.chars().take(16_000).collect();
+        tx.execute(
+            "INSERT INTO agent_events \
+             (id, kind, payload_json, source_agent_id, channel_id, task_id, created_at) \
+             VALUES (?1, 'channel.message', ?2, ?3, ?4, NULL, ?5)",
+            params![
+                uuid::Uuid::new_v4().to_string(),
+                serde_json::json!({
+                    "channelId": channel_id,
+                    "messageId": message_id,
+                    "role": "agent",
+                    "agentId": agent_id,
+                    "content": preview,
+                })
+                .to_string(),
+                agent_id,
+                channel_id,
+                now,
+            ],
+        )?;
+        let changed = tx.execute(
+            "UPDATE agent_channel_runs SET status = ?2, \
+             result_message_id = CASE WHEN ?2 = 'completed' THEN ?3 ELSE result_message_id END, \
+             error = ?4, version = version + 1, updated_at = ?5, lease_token = NULL, lease_until = NULL \
+             WHERE id = ?1 AND version = ?6 AND leader_agent_id = ?7",
+            params![run_id, next_status, message_id, error, now, expected_version, agent_id],
+        )?;
+        if changed == 0 {
+            return Err(anyhow::anyhow!("AGENT_CHANNEL_RUN_STALE: run changed before reply commit"));
+        }
+        tx.commit()?;
+        drop(conn);
+        let message = AgentChannelMessage {
+            id: message_id,
+            channel_id,
+            role: "agent".to_string(),
+            agent_id: Some(agent_id.to_string()),
+            content: content.to_string(),
+            attachments: Vec::new(),
+            created_at: now,
+        };
+        let run = self
+            .get_agent_channel_run(run_id)?
+            .ok_or_else(|| anyhow::anyhow!("channel run not found after reply"))?;
+        Ok((message, run))
+    }
+
+    pub fn get_agent_channel_run(&self, run_id: &str) -> Result<Option<AgentChannelRun>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {AGENT_CHANNEL_RUN_COLUMNS} FROM agent_channel_runs WHERE id = ?1"
+        ))?;
+        let mut rows = stmt.query_map([run_id], agent_channel_run_from_row)?;
+        Ok(rows.next().transpose()?)
+    }
+
+    pub fn list_agent_channel_runs(
+        &self,
+        channel_id: &str,
+        limit: u32,
+    ) -> Result<Vec<AgentChannelRun>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {AGENT_CHANNEL_RUN_COLUMNS} FROM agent_channel_runs \
+             WHERE channel_id = ?1 ORDER BY created_at DESC, id DESC LIMIT ?2"
+        ))?;
+        let rows = stmt.query_map(
+            params![channel_id, i64::from(limit.clamp(1, 200))],
+            agent_channel_run_from_row,
+        )?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn list_runnable_agent_channel_runs(&self, limit: u32) -> Result<Vec<AgentChannelRun>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {AGENT_CHANNEL_RUN_COLUMNS} FROM agent_channel_runs \
+             WHERE (status = 'queued' AND NOT EXISTS (
+                 SELECT 1 FROM agent_channel_runs other WHERE other.channel_id = agent_channel_runs.channel_id
+                 AND other.id <> agent_channel_runs.id AND other.status NOT IN ('completed','failed','cancelled')
+                 AND (other.status <> 'queued' OR other.rowid < agent_channel_runs.rowid)
+             )) OR status = 'synthesis_queued'
+             OR (status = 'waiting_tasks' AND (
+                 NOT EXISTS (SELECT 1 FROM agent_tasks t WHERE t.channel_run_id = agent_channel_runs.id
+                         AND t.status NOT IN ('done','failed','cancelled','declined','waiting_input','waiting_approval','review'))
+                     AND NOT EXISTS (SELECT 1 FROM agent_inbox i WHERE i.channel_run_id = agent_channel_runs.id
+                         AND i.status IN ('pending','delivering'))
+             ))
+             OR (status = 'waiting_human' AND (NOT EXISTS (
+                 SELECT 1 FROM agent_tasks t WHERE t.channel_run_id = agent_channel_runs.id
+                 AND t.status IN ('waiting_input','waiting_approval','review')
+             ) OR EXISTS (
+                 SELECT 1 FROM agent_tasks t WHERE t.channel_run_id = agent_channel_runs.id
+                 AND NOT EXISTS (SELECT 1 FROM agent_channel_run_review_tasks r
+                     WHERE r.run_id = agent_channel_runs.id AND r.task_id = t.id AND r.task_version = t.version)
+             )))
+             OR (status IN ('waiting_tasks','waiting_human') AND created_at <= ?2)
+             ORDER BY updated_at, id LIMIT ?1"
+        ))?;
+        let rows = stmt.query_map(
+            params![i64::from(limit.clamp(1, 200)), crate::domain::now_ms() - 86_400_000],
+            agent_channel_run_from_row,
+        )?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn set_agent_channel_run_conversation(
+        &self,
+        run_id: &str,
+        conversation_id: &str,
+        expected_version: i64,
+        now: i64,
+    ) -> Result<AgentChannelRun> {
+        let conn = self.conn.lock();
+        let changed = conn.execute(
+            "UPDATE agent_channel_runs SET leader_conversation_id = ?2, version = version + 1, updated_at = ?3 \
+             WHERE id = ?1 AND version = ?4 AND status = 'leader_turn'",
+            params![run_id, conversation_id, now, expected_version],
+        )?;
+        if changed == 0 {
+            return Err(anyhow::anyhow!("AGENT_CHANNEL_RUN_STALE: run changed before binding its leader thread"));
+        }
+        drop(conn);
+        self.get_agent_channel_run(run_id)?
+            .ok_or_else(|| anyhow::anyhow!("channel run not found after binding leader thread"))
+    }
+
+    pub fn transition_agent_channel_run(
+        &self,
+        run_id: &str,
+        expected_version: i64,
+        to_status: &str,
+        result_message_id: Option<&str>,
+        error: Option<&str>,
+        now: i64,
+    ) -> Result<AgentChannelRun> {
+        let conn = self.conn.lock();
+        let current: AgentChannelRun = {
+            let mut stmt = conn.prepare(&format!(
+                "SELECT {AGENT_CHANNEL_RUN_COLUMNS} FROM agent_channel_runs WHERE id = ?1"
+            ))?;
+            let mut rows = stmt.query_map([run_id], agent_channel_run_from_row)?;
+            rows.next()
+                .transpose()?
+                .ok_or_else(|| anyhow::anyhow!("AGENT_CHANNEL_RUN_NOT_FOUND: {run_id}"))?
+        };
+        let allowed = matches!(
+            (current.status.as_str(), to_status),
+            ("queued", "leader_turn" | "failed" | "cancelled")
+                | ("leader_turn", "waiting_tasks" | "waiting_human" | "synthesis_queued" | "completed" | "failed" | "cancelled")
+                | ("waiting_tasks", "waiting_human" | "synthesis_queued" | "failed" | "cancelled")
+                | ("waiting_human", "waiting_tasks" | "synthesis_queued" | "failed" | "cancelled")
+                | ("synthesis_queued", "synthesizing" | "failed" | "cancelled")
+                | ("synthesizing", "completed" | "waiting_tasks" | "waiting_human" | "synthesis_queued" | "failed" | "cancelled")
+        );
+        if !allowed {
+            return Err(anyhow::anyhow!(
+                "AGENT_CHANNEL_RUN_INVALID: transition {} -> {to_status} is not allowed",
+                current.status
+            ));
+        }
+        let changed = conn.execute(
+            "UPDATE agent_channel_runs SET status = ?2, result_message_id = COALESCE(?3, result_message_id), \
+             error = ?4, version = version + 1, updated_at = ?5, lease_token = NULL, lease_until = NULL
+             WHERE id = ?1 AND version = ?6",
+            params![run_id, to_status, result_message_id, error, now, expected_version],
+        )?;
+        if changed == 0 {
+            return Err(anyhow::anyhow!("AGENT_CHANNEL_RUN_STALE: run version changed"));
+        }
+        drop(conn);
+        self.get_agent_channel_run(run_id)?
+            .ok_or_else(|| anyhow::anyhow!("channel run not found after transition"))
+    }
+
+    /// Claim a run only if no earlier run owns the channel. The check and update
+    /// share the connection lock and transaction, including across DB connections.
+    pub fn claim_channel_run(
+        &self,
+        run_id: &str,
+        version: i64,
+        now: i64,
+    ) -> Result<Option<AgentChannelRun>> {
+        let mut conn = self.conn.lock();
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let token = uuid::Uuid::new_v4().to_string();
+        let changed = tx.execute(
+            "UPDATE agent_channel_runs AS r SET status = 'leader_turn', version = version + 1, updated_at = ?3,
+             lease_token = ?4, lease_until = ?3 + 120000
+             WHERE id = ?1 AND version = ?2 AND status = 'queued'
+             AND NOT EXISTS (
+                 SELECT 1 FROM agent_channel_runs AS other
+                 WHERE other.channel_id = r.channel_id AND other.id <> r.id
+                 AND other.status NOT IN ('completed','failed','cancelled')
+                 AND (other.status <> 'queued' OR other.rowid < r.rowid)
+             )",
+            params![run_id, version, now, token],
+        )?;
+        tx.commit()?;
+        drop(conn);
+        if changed == 0 { return Ok(None); }
+        self.get_agent_channel_run(run_id)
+    }
+
+    /// Claim a synthesis round exactly once using the persisted version.
+    pub fn claim_channel_synthesis(
+        &self,
+        run_id: &str,
+        version: i64,
+        now: i64,
+    ) -> Result<Option<AgentChannelRun>> {
+        let mut conn = self.conn.lock();
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let token = uuid::Uuid::new_v4().to_string();
+        let changed = tx.execute(
+            "UPDATE agent_channel_runs SET status = 'synthesizing', round = round + 1,
+             version = version + 1, updated_at = ?3, lease_token = ?4, lease_until = ?3 + 120000
+             WHERE id = ?1 AND version = ?2 AND status = 'synthesis_queued' AND round < 4",
+            params![run_id, version, now, token],
+        )?;
+        if changed != 0 {
+            tx.execute("DELETE FROM agent_channel_run_review_tasks WHERE run_id = ?1", [run_id])?;
+            tx.execute(
+                "INSERT INTO agent_channel_run_review_tasks (run_id, task_id, task_version)
+                 SELECT ?1, id, version FROM agent_tasks WHERE channel_run_id = ?1", [run_id],
+            )?;
+        }
+        tx.commit()?;
+        drop(conn);
+        if changed == 0 { return Ok(None); }
+        self.get_agent_channel_run(run_id)
+    }
+
+    pub fn channel_run_tasks_changed_since_review(&self, run_id: &str) -> Result<bool> {
+        let conn = self.conn.lock();
+        let count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM agent_tasks t WHERE t.channel_run_id = ?1
+             AND NOT EXISTS (SELECT 1 FROM agent_channel_run_review_tasks r
+                 WHERE r.run_id = ?1 AND r.task_id = t.id AND r.task_version = t.version)",
+            [run_id], |row| row.get(0),
+        )?;
+        Ok(count > 0)
+    }
+
+    /// Interrupted model turns may have performed side effects. Mark them for
+    /// review instead of replaying them after a process restart.
+    pub fn recover_interrupted_channel_runs(&self, now: i64) -> Result<Vec<AgentChannelRun>> {
+        let conn = self.conn.lock();
+        let ids = {
+            let mut stmt = conn.prepare("SELECT id FROM agent_channel_runs WHERE status IN ('leader_turn', 'synthesizing')")?;
+            let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        conn.execute(
+            "UPDATE agent_channel_runs SET status = 'failed', version = version + 1,
+             error = 'Channel turn interrupted by application restart', updated_at = ?1,
+             lease_token = NULL, lease_until = NULL
+             WHERE status IN ('leader_turn', 'synthesizing')",
+            [now],
+        )?;
+        drop(conn);
+        ids.iter().filter_map(|id| self.get_agent_channel_run(id).transpose()).collect()
+    }
+
+    /// A task may have changed files before the process stopped. Do not
+    /// automatically replay that work when recovering a coordinated run.
+    pub fn recover_interrupted_channel_tasks(&self, now: i64) -> Result<()> {
+        let tasks = {
+            let conn = self.conn.lock();
+            let mut stmt = conn.prepare(&format!(
+                "SELECT {AGENT_TASK_COLUMNS} FROM agent_tasks
+                 WHERE channel_run_id IS NOT NULL AND status = 'running'"
+            ))?;
+            let rows = stmt.query_map([], agent_task_from_row)?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        for task in tasks {
+            self.transition_agent_task(
+                &task.id, Some(task.version), Some(&task.owner_agent_id), "failed", "system",
+                serde_json::json!({ "reason": "application restarted during task execution" }),
+                Some("Task interrupted by application restart; review prior actions before retrying"),
+                None, now,
+            )?;
+        }
+        Ok(())
+    }
+
+    pub fn renew_channel_run_lease(&self, run_id: &str, token: &str, now: i64) -> Result<bool> {
+        let conn = self.conn.lock();
+        Ok(conn.execute(
+            "UPDATE agent_channel_runs SET lease_until = ?3 + 120000
+             WHERE id = ?1 AND lease_token = ?2 AND status IN ('leader_turn','synthesizing')",
+            params![run_id, token, now],
+        )? == 1)
+    }
+
+    pub fn expired_channel_run_leases(&self, now: i64) -> Result<Vec<AgentChannelRun>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {AGENT_CHANNEL_RUN_COLUMNS} FROM agent_channel_runs
+             WHERE status IN ('leader_turn','synthesizing') AND lease_until <= ?1"
+        ))?;
+        let rows = stmt.query_map([now], agent_channel_run_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn expire_channel_run_lease(&self, run_id: &str, version: i64, now: i64) -> Result<Option<AgentChannelRun>> {
+        let conn = self.conn.lock();
+        let changed = conn.execute(
+            "UPDATE agent_channel_runs SET status = 'failed', version = version + 1,
+             error = 'Leader lease expired; review prior actions before retrying',
+             lease_token = NULL, lease_until = NULL, updated_at = ?3
+             WHERE id = ?1 AND version = ?2 AND lease_until <= ?3
+             AND status IN ('leader_turn','synthesizing')", params![run_id, version, now],
+        )?;
+        drop(conn);
+        if changed == 0 { return Ok(None); }
+        self.get_agent_channel_run(run_id)
+    }
+
+    pub fn get_agent_channel_message(&self, id: &str) -> Result<Option<AgentChannelMessage>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn.prepare(
+            "SELECT id, channel_id, role, agent_id, content, created_at, attachments
+             FROM agent_channel_messages WHERE id = ?1",
+        )?;
+        let mut rows = stmt.query_map([id], agent_channel_message_from_row)?;
+        Ok(rows.next().transpose()?)
+    }
+
+    pub fn list_agent_tasks_for_channel_run(&self, run_id: &str) -> Result<Vec<AgentTask>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {AGENT_TASK_COLUMNS} FROM agent_tasks WHERE channel_run_id = ?1 \
+             ORDER BY priority DESC, created_at, id"
+        ))?;
+        let rows = stmt.query_map([run_id], agent_task_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
     /// Returns (creating when needed) the hidden thread of one agent inside a channel.
     pub fn get_or_create_channel_conversation(
         &self,
@@ -7174,14 +8223,12 @@ impl Db {
         agent_id: &str,
         title: &str,
     ) -> Result<crate::domain::Conversation> {
-        use std::sync::LazyLock;
-        static CHANNEL_THREAD_LOCK: LazyLock<parking_lot::Mutex<()>> =
-            LazyLock::new(|| parking_lot::Mutex::new(()));
-        let _guard = CHANNEL_THREAD_LOCK.lock();
+        let _guard = AGENT_CHANNEL_THREAD_LOCK.get_or_init(|| parking_lot::Mutex::new(())).lock();
         let conn = self.conn.lock();
         let mut stmt = conn.prepare(&format!(
             "SELECT {CONVERSATION_COLUMNS} FROM conversations \
-             WHERE channel_id = ?1 AND agent_id = ?2 LIMIT 1"
+             WHERE channel_id = ?1 AND agent_id = ?2
+             AND id NOT IN (SELECT conversation_id FROM agent_channel_run_inbox_threads) LIMIT 1"
         ))?;
         let mut rows = stmt.query_map(params![channel_id, agent_id], conversation_from_row)?;
         if let Some(row) = rows.next() {
@@ -7303,6 +8350,18 @@ impl Db {
         }
         self.get_conversation(&child.id)?
             .ok_or_else(|| anyhow::anyhow!("conversa de subagente não encontrada"))
+    }
+
+    /// Bind a hidden Code child to the parent's persona for policy rules.
+    pub fn inherit_subagent_persona(&self, child: &str, parent: &str) -> Result<()> {
+        let conn = self.conn.lock();
+        let changed = conn.execute(
+            "UPDATE conversations SET agent_id = (SELECT agent_id FROM conversations WHERE id = ?2)
+             WHERE id = ?1 AND parent_conversation_id = ?2",
+            params![child, parent],
+        )?;
+        if changed != 1 { anyhow::bail!("Subagent parent binding is invalid"); }
+        Ok(())
     }
 
     /// Links an existing conversation to its parent subagent transcript.
@@ -9469,6 +10528,156 @@ impl Db {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn blocked_channel_task_is_reviewed_once_until_its_version_changes() {
+        let db = test_db();
+        let leader = db.create_agent(&agent_input("Leader")).expect("leader");
+        let worker = db.create_agent(&agent_input("Worker")).expect("worker");
+        let channel = db.create_agent_channel(&crate::agents::AgentChannelInput {
+            name: "Team".into(), member_ids: vec![leader.id.clone(), worker.id.clone()],
+            leader_agent_id: Some(leader.id.clone()),
+        }, now_ms()).expect("channel");
+        let (_, run) = db.append_agent_channel_post_with_run(&channel.id, "Review", &[], &leader.id, now_ms()).expect("post");
+        let run = db.claim_channel_run(&run.id, run.version, now_ms()).expect("claim").expect("run");
+        let thread = db.get_or_create_channel_conversation(&channel.id, &leader.id, "Leader").expect("thread");
+        let run = db.set_agent_channel_run_conversation(&run.id, &thread.id, run.version, now_ms()).expect("bind");
+        let task = db.create_agent_task_with_run(&crate::agents::AgentTaskInput {
+            to_agent_id: worker.id.clone(), title: "Review".into(), brief: "Inspect".into(),
+            channel_id: Some(channel.id.clone()), ..Default::default()
+        }, Some(&leader.id), Some(&thread.id), false, Some(&run.id), now_ms()).expect("task");
+        let (_, run) = db.append_agent_channel_run_reply(&run.id, run.version, &leader.id, "Delegated", "waiting_tasks", None, now_ms()).expect("reply");
+        let task = db.claim_agent_task(&task.id, now_ms()).expect("claim task");
+        let blocked = db.transition_agent_task(&task.id, Some(task.version), Some(&worker.id),
+            "waiting_input", "agent", serde_json::json!({}), Some("Need input"), None, now_ms()).expect("block");
+        assert_eq!(db.list_runnable_agent_channel_runs(50).expect("runnable")[0].id, run.id);
+        let run = db.transition_agent_channel_run(&run.id, run.version, "synthesis_queued", None, None, now_ms()).expect("queue review");
+        let run = db.claim_channel_synthesis(&run.id, run.version, now_ms()).expect("claim review").expect("run");
+        assert!(!db.channel_run_tasks_changed_since_review(&run.id).expect("snapshot"));
+        let (_, run) = db.append_agent_channel_run_reply(&run.id, run.version, &leader.id, "Waiting for input", "waiting_human", None, now_ms()).expect("reply");
+        assert!(db.list_runnable_agent_channel_runs(50).expect("runnable").is_empty());
+        db.respond_agent_task(&blocked.id, blocked.version, "Input", now_ms()).expect("respond");
+        assert!(db.channel_run_tasks_changed_since_review(&run.id).expect("changed"));
+        assert_eq!(db.list_runnable_agent_channel_runs(50).expect("runnable")[0].id, run.id);
+    }
+
+    #[test]
+    fn channel_lease_renewal_and_expiration_use_the_claim_token() {
+        let db = test_db();
+        let leader = db.create_agent(&agent_input("Leader")).expect("leader");
+        let channel = db.create_agent_channel(&crate::agents::AgentChannelInput {
+            name: "Team".into(), member_ids: vec![leader.id.clone()],
+            leader_agent_id: Some(leader.id.clone()),
+        }, 1000).expect("channel");
+        let (_, run) = db.append_agent_channel_post_with_run(&channel.id, "Request", &[], &leader.id, 1000).expect("post");
+        let claimed = db.claim_channel_run(&run.id, run.version, 1000).expect("claim").expect("run");
+        let token = claimed.lease_token.as_deref().expect("lease");
+        assert!(!db.renew_channel_run_lease(&run.id, "wrong", 2000).expect("renew"));
+        assert!(db.renew_channel_run_lease(&run.id, token, 60_000).expect("renew"));
+        assert!(db.expire_channel_run_lease(&run.id, claimed.version, 121_001).expect("expire").is_none());
+        let failed = db.expire_channel_run_lease(&run.id, claimed.version, 180_001).expect("expire").expect("failed");
+        assert_eq!(failed.status, "failed");
+        assert!(!db.renew_channel_run_lease(&run.id, token, 180_002).expect("renew"));
+    }
+
+    #[test]
+    fn leader_run_delegates_and_publishes_one_synthesis() {
+        let db = test_db();
+        let leader = db.create_agent(&agent_input("Leader")).expect("leader");
+        let worker = db.create_agent(&agent_input("Worker")).expect("worker");
+        let channel = db.create_agent_channel(&crate::agents::AgentChannelInput {
+            name: "Team".into(), member_ids: vec![leader.id.clone(), worker.id.clone()],
+            leader_agent_id: Some(leader.id.clone()),
+        }, now_ms()).expect("channel");
+        let (_, run) = db.append_agent_channel_post_with_run(&channel.id, "Review", &[], &leader.id, now_ms()).expect("post");
+        assert_eq!(db.list_runnable_agent_channel_runs(50).expect("runnable").len(), 1);
+        let run = db.claim_channel_run(&run.id, run.version, now_ms()).expect("claim").expect("run");
+        let thread = db.get_or_create_channel_conversation(&channel.id, &leader.id, "Leader").expect("thread");
+        let run = db.set_agent_channel_run_conversation(&run.id, &thread.id, run.version, now_ms()).expect("bind");
+        let task = db.create_agent_task_with_run(&crate::agents::AgentTaskInput {
+            to_agent_id: worker.id.clone(), title: "Review".into(), brief: "Review changes".into(),
+            channel_id: Some(channel.id.clone()), ..Default::default()
+        }, Some(&leader.id), Some(&thread.id), false, Some(&run.id), now_ms()).expect("task");
+        let (_, run) = db.append_agent_channel_run_reply(&run.id, run.version, &leader.id, "Delegated", "waiting_tasks", None, now_ms()).expect("reply");
+        assert!(db.claim_agent_task(&task.id, now_ms()).is_ok());
+        let task = db.get_agent_task(&task.id).expect("lookup").expect("task");
+        let done = db.transition_agent_task(&task.id, Some(task.version), Some(&worker.id), "done", "agent",
+            serde_json::json!({}), Some("Reviewed"), None, now_ms()).expect("done");
+        assert!(db.publish_agent_task_result(&done.id, &channel.id, Some(&worker.id), "Reviewed", now_ms()).expect("publish"));
+        assert!(!db.publish_agent_task_result(&done.id, &channel.id, Some(&worker.id), "Reviewed", now_ms()).expect("deduplicate"));
+        let run = db.transition_agent_channel_run(&run.id, run.version, "synthesis_queued", None, None, now_ms()).expect("queue synthesis");
+        let run = db.claim_channel_synthesis(&run.id, run.version, now_ms()).expect("claim").expect("synthesis");
+        assert_eq!(run.round, 1);
+        assert!(db.claim_channel_synthesis(&run.id, run.version, now_ms()).expect("claim").is_none());
+        let followup = db.create_agent_task_with_run(&crate::agents::AgentTaskInput {
+            to_agent_id: worker.id.clone(), title: "Follow up".into(), brief: "Check the finding".into(),
+            channel_id: Some(channel.id.clone()), ..Default::default()
+        }, Some(&leader.id), Some(&thread.id), false, Some(&run.id), now_ms()).expect("follow-up");
+        let (_, run) = db.append_agent_channel_run_reply(&run.id, run.version, &leader.id, "Checking again", "waiting_tasks", None, now_ms()).expect("follow-up reply");
+        let running = db.claim_agent_task(&followup.id, now_ms()).expect("claim follow-up");
+        db.transition_agent_task(&followup.id, Some(running.version), Some(&worker.id), "done", "agent",
+            serde_json::json!({}), Some("Confirmed"), None, now_ms()).expect("follow-up done");
+        let run = db.transition_agent_channel_run(&run.id, run.version, "synthesis_queued", None, None, now_ms()).expect("queue");
+        let run = db.claim_channel_synthesis(&run.id, run.version, now_ms()).expect("claim").expect("second synthesis");
+        assert_eq!(run.round, 2);
+        let (_, run) = db.append_agent_channel_run_reply(&run.id, run.version, &leader.id, "Final review", "completed", None, now_ms()).expect("final");
+        assert_eq!(run.status, "completed");
+        assert!(run.result_message_id.is_some());
+    }
+
+    #[test]
+    fn scoped_direct_exchange_is_bounded_and_cannot_publish_after_cancel() {
+        let db = test_db();
+        let leader = db.create_agent(&agent_input("Leader")).expect("leader");
+        let peer = db.create_agent(&agent_input("Peer")).expect("peer");
+        let outsider = db.create_agent(&agent_input("Outside")).expect("outside");
+        let channel = db.create_agent_channel(&crate::agents::AgentChannelInput {
+            name: "Team".into(), member_ids: vec![leader.id.clone(), peer.id.clone()],
+            leader_agent_id: Some(leader.id.clone()),
+        }, now_ms()).expect("channel");
+        let (_, run) = db.append_agent_channel_post_with_run(&channel.id, "Question", &[], &leader.id, now_ms()).expect("post");
+        let run = db.claim_channel_run(&run.id, run.version, now_ms()).expect("claim").expect("claimed");
+        let thread = db.get_or_create_channel_conversation(&channel.id, &leader.id, "Leader").expect("thread");
+        let run = db.set_agent_channel_run_conversation(&run.id, &thread.id, run.version, now_ms()).expect("bind");
+        let dm = db.get_or_create_dm_channel(&leader.id, &peer.id, now_ms()).expect("dm");
+        let invalid = db.get_or_create_dm_channel(&leader.id, &outsider.id, now_ms()).expect("other dm");
+        assert!(db.queue_channel_run_message(&run.id, &thread.id, &leader.id, &outsider.id, &invalid.id, "no", 0, now_ms()).is_err());
+        db.queue_channel_run_message(&run.id, &thread.id, &leader.id, &peer.id, &dm.id, "Question", 1, now_ms()).expect("queue");
+        let scoped = db.get_or_create_run_inbox_thread(&run.id, &dm.id, &peer.id, "Scoped").expect("scoped thread");
+        let private = db.get_or_create_channel_conversation(&dm.id, &peer.id, "Private").expect("private thread");
+        assert_ne!(scoped.id, private.id);
+        assert_eq!(db.get_or_create_run_inbox_thread(&run.id, &dm.id, &peer.id, "Scoped").expect("reuse").id, scoped.id);
+        let first = db.list_pending_agent_inbox(10).expect("inbox").remove(0);
+        assert!(db.claim_agent_inbox(&first.id, now_ms()).expect("claim"));
+        db.complete_agent_inbox_reply(&first, "Answer", now_ms()).expect("reply");
+        assert!(db.complete_agent_inbox_reply(&first, "Duplicate", now_ms()).is_err());
+        let second = db.list_pending_agent_inbox(10).expect("inbox").remove(0);
+        assert_eq!(second.reply_remaining, 0);
+        assert!(db.claim_agent_inbox(&second.id, now_ms()).expect("claim"));
+        db.transition_agent_channel_run(&run.id, run.version, "cancelled", None, None, now_ms()).expect("cancel");
+        assert!(db.complete_agent_inbox_reply(&second, "Late", now_ms()).is_err());
+        assert_eq!(db.channel_run_messages(&run.id).expect("messages").len(), 2);
+    }
+
+    #[test]
+    fn channel_runs_are_claimed_in_order_and_cancelled_runs_cannot_publish() {
+        let db = super::tests::test_db();
+        let leader = db.create_agent(&agent_input("Leader")).expect("leader");
+        let channel = db.create_agent_channel(&crate::agents::AgentChannelInput {
+            name: "Team".into(),
+            member_ids: vec![leader.id.clone()],
+            leader_agent_id: Some(leader.id.clone()),
+        }, now_ms()).expect("channel");
+        let (_, first) = db.append_agent_channel_post_with_run(&channel.id, "first", &[], &leader.id, now_ms()).expect("first");
+        let (_, second) = db.append_agent_channel_post_with_run(&channel.id, "second", &[], &leader.id, now_ms()).expect("second");
+        assert_eq!(first.status, "queued");
+        assert!(db.claim_channel_run(&second.id, second.version, now_ms()).expect("claim").is_none());
+        let claimed = db.claim_channel_run(&first.id, first.version, now_ms()).expect("claim").expect("first claim");
+        assert_eq!(claimed.status, "leader_turn");
+        assert!(db.claim_channel_run(&first.id, first.version, now_ms()).expect("claim").is_none());
+        let cancelled = db.transition_agent_channel_run(&first.id, claimed.version, "cancelled", None, None, now_ms()).expect("cancel");
+        assert!(db.append_agent_channel_run_reply(&first.id, cancelled.version, &leader.id, "late", "completed", None, now_ms()).is_err());
+        assert!(db.claim_channel_run(&second.id, second.version, now_ms()).expect("claim").is_some());
+    }
     use super::*;
     use crate::domain::{
         CacheBreakReason, CacheState, Citation, MessageStatus, SegmentKind, ToolCallRecord,

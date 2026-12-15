@@ -78,6 +78,9 @@ pub async fn execute(ctx: &ToolCtx, call: &ToolCallRecord) -> ToolOutcome {
         Ok(args) => args,
         Err(outcome) => return outcome,
     };
+    let target = ["path", "toAgentId", "channelId", "taskId"].iter()
+        .find_map(|key| args.get(*key).and_then(Value::as_str)).unwrap_or("");
+    if let Some(outcome) = ctx.explicit_denial(&call.name, target) { return outcome; }
     // Contexto por chamada: o id da tool call é usado por progresso, aprovação e
     // apresentação (`presentation`) do card correto.
     let mut call_ctx = ctx.clone();
@@ -217,6 +220,9 @@ fn run_memory(ctx: &ToolCtx, args: Value) -> ToolOutcome {
 /// Agent-only tools (directory/usage/routines). The persona comes from the
 /// conversation, never from the model.
 fn run_agent_tool(ctx: &ToolCtx, tool: &str, args: Value) -> ToolOutcome {
+    if tool == "agent_message" && ctx.agent_options.inbox_delivery {
+        return ToolOutcome::error("An inbox delivery cannot start another conversation");
+    }
     let conversation = match ctx.db.get_conversation(&ctx.conversation_id) {
         Ok(Some(conversation)) => conversation,
         Ok(None) => return ToolOutcome::error("AGENT_TOOL_INVALID: conversa não encontrada"),
@@ -225,7 +231,12 @@ fn run_agent_tool(ctx: &ToolCtx, tool: &str, args: Value) -> ToolOutcome {
     let Some(agent_id) = conversation.agent_id.as_deref() else {
         return ToolOutcome::error("as ferramentas de agente só existem em conversas de um agente");
     };
-    crate::tools::agents::run_with_hooks(&ctx.db, agent_id, tool, &args, &ctx.settings, ctx.agent_hooks.as_deref())
+    if tool == "agent_message" {
+        if let Some(outcome) = deny_agent_action(ctx, &conversation, tool, &args) { return outcome; }
+    }
+    crate::tools::agents::run_with_context(&ctx.db, agent_id, tool, &args, &ctx.settings,
+        ctx.agent_hooks.as_deref(), ctx.agent_options.channel_run_id.as_deref()
+            .map(|id| (id, ctx.conversation_id.as_str())))
 }
 
 /// `task_wait` is async and must not go through the synchronous delegation
@@ -260,7 +271,37 @@ fn run_delegation(ctx: &ToolCtx, tool: &str, args: Value) -> ToolOutcome {
     let Some(agent_id) = conversation.agent_id.as_deref() else {
         return ToolOutcome::error("a delegação só existe em conversas de um agente");
     };
-    crate::tools::tasks::run_with_hooks(&ctx.db, agent_id, &ctx.conversation_id, tool, &args, ctx.agent_hooks.as_deref())
+    if let Some(outcome) = deny_agent_action(ctx, &conversation, tool, &args) { return outcome; }
+    crate::tools::tasks::run_with_channel_run(&ctx.db, agent_id, &ctx.conversation_id, tool, &args,
+        ctx.agent_options.channel_run_id.as_deref(), ctx.agent_hooks.as_deref())
+}
+
+/// Delegation can schedule work in another session. Enforce explicit deny
+/// rules and Plan mode before handing the request to the task service.
+fn deny_agent_action(
+    ctx: &ToolCtx, conversation: &crate::domain::Conversation, tool: &str, args: &Value,
+) -> Option<ToolOutcome> {
+    if !matches!(tool, "agent_message" | "delegate_task" | "handoff_task" | "send_message" |
+        "accept_task" | "decline_task" | "update_task" | "finish_task" | "task_cancel") {
+        return None;
+    }
+    let target = ["toAgentId", "channelId", "taskId"].iter()
+        .find_map(|key| args.get(*key).and_then(Value::as_str)).or(Some(""));
+    let plan_mode = crate::harness::code::session::plan_mode_active(&ctx.db, &conversation.id).unwrap_or(true);
+    let policy = crate::policy::PolicyContext {
+        mode: crate::domain::PermissionMode::Autonomous,
+        plan_mode, trusted: true, session_id: &conversation.id,
+        workspace_id: conversation.workspace_id.as_deref(), agent_id: conversation.agent_id.as_deref(),
+        rules: ctx.policy_rules(),
+    };
+    let facts = crate::policy::CallFacts {
+        tool, risk: crate::domain::RiskClass::Write, mutating: true, target,
+        inside_workspace: true, secret: false, destructive_reason: None,
+    };
+    match crate::policy::decide(&policy, &facts) {
+        crate::policy::PolicyDecision::Deny { code, reason } => Some(ToolOutcome::error(format!("{code}: {reason}"))),
+        _ => None,
+    }
 }
 
 /// Executa um lote de chamadas respeitando o scheduler do registry
@@ -365,6 +406,21 @@ mod tests {
         assert!(outcome.content.contains("TOOL_UNKNOWN"));
     }
 
+    #[test]
+    fn delegation_respects_explicit_deny_rules() {
+        let mut ctx = test_ctx();
+        let conversation = ctx.db.create_conversation("Test", "provider", "model").expect("conversation");
+        ctx.rules.push(crate::domain::ApprovalRule {
+            id: "deny".into(), scope: crate::domain::ApprovalScope::Session,
+            scope_id: Some(conversation.id.clone()), tool: "delegate_task".into(),
+            matcher: "glob".into(), pattern: "*".into(),
+            decision: crate::domain::ApprovalDecision::Denied, created_at: 1,
+        });
+        let args = serde_json::json!({"toAgentId": "peer"});
+        assert!(deny_agent_action(&ctx, &conversation, "delegate_task", &args).is_some());
+        assert!(deny_agent_action(&ctx, &conversation, "task_list", &args).is_none());
+    }
+
     #[tokio::test]
     async fn tool_outside_the_turn_catalog_is_rejected_before_execution() {
         let mut ctx = test_ctx();
@@ -385,6 +441,7 @@ mod tests {
 
     fn test_ctx() -> ToolCtx {
         ToolCtx {
+            agent_options: Default::default(),
             db: std::sync::Arc::new(crate::db::Db::open_in_memory().expect("db")),
             http: reqwest::Client::new(),
             conversation_id: "conv-1".into(),

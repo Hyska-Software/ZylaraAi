@@ -1933,6 +1933,7 @@ mod tests {
             let conversation = db.create_agent_conversation(&agent.id, order).expect("conversation");
             let internal = conversation_download_dir(&db, temp.path(), &conversation.id).expect("resolve").expect("directory");
             let ctx = crate::tools::registry::ToolCtx {
+    agent_options: Default::default(),
                 db: db.clone(), http: reqwest::Client::new(), conversation_id: conversation.id.clone(),
                 message_id: "message".into(), tool_call_id: "call".into(), turn_id: "turn".into(),
                 workspace: None, settings: settings.clone(), cancel: tokio_util::sync::CancellationToken::new(), agent_hooks: None,
@@ -2141,6 +2142,7 @@ mod tests {
         assert!(!release.is_finished());
         assert!(gate.action.try_lock().is_err());
         let ctx = crate::tools::registry::ToolCtx {
+    agent_options: Default::default(),
             db: db.clone(), http: reqwest::Client::new(), conversation_id: conversation.clone(),
             message_id: "cdp-message".into(), tool_call_id: "cdp-call".into(), turn_id: "cdp-turn".into(),
             workspace: None, settings: crate::domain::Settings { execution_environment: "docker".into(), ..Default::default() },

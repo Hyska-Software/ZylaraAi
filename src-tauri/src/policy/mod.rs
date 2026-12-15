@@ -221,6 +221,14 @@ fn match_rule(ctx: &PolicyContext<'_>, facts: &CallFacts<'_>) -> Option<PolicyDe
         .map(|_| PolicyDecision::Allow)
 }
 
+/// Check explicit denials for tools that otherwise need no approval gate.
+pub(crate) fn explicit_denial(ctx: &PolicyContext<'_>, facts: &CallFacts<'_>) -> Option<PolicyDecision> {
+    match match_rule(ctx, facts) {
+        Some(denial @ PolicyDecision::Deny { .. }) => Some(denial),
+        _ => None,
+    }
+}
+
 /// Shared scope filter for the policy engine and the MCP path, so a boundary
 /// rule for one persona can never leak into another agent's tools.
 pub(crate) fn rule_scope_applies(

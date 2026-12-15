@@ -29,6 +29,7 @@ import { AgentAvatar } from './AgentAvatar';
 import { AgentAvatarStack } from './AgentAvatarStack';
 import { channelReplyTargets } from './agentUtils';
 import { AgentTaskBoardDialog } from './AgentTaskBoardDialog';
+import { AgentChannelRunPanel } from './AgentChannelRunPanel';
 import { TASK_TERMINAL_STATUSES, taskStatusMeta } from './agentTaskStatus';
 import { Markdown } from '@/components/chat/Markdown';
 import { AttachmentChips } from '@/components/composer/AttachmentChips';
@@ -568,6 +569,7 @@ export function AgentChannelView({
           </IconButton>
         )}
       </header>
+      {!isDm && leader && <AgentChannelRunPanel channelId={channel.id} tasks={tasks} names={names} />}
 
       <div
         ref={scrollRef}

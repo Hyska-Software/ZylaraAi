@@ -973,6 +973,11 @@ fn update_oauth_at<T>(
     Ok(value)
 }
 
+#[cfg(test)]
+pub(crate) fn test_oauth_snapshot_at(path: &Path) -> (OAuthStore, Option<String>) {
+    oauth_snapshot_at(path)
+}
+
 /// Serialized read-modify-write of the OAuth block.
 ///
 /// The file is reloaded **inside** the global lock, so two concurrent callers
@@ -1173,6 +1178,11 @@ fn clean_key(value: Option<&String>) -> Option<String> {
 /// API key stored in `secrets.json` for this provider.
 pub fn api_key_from_secrets(app: &AppHandle, provider_id: &str) -> Option<String> {
     api_key_from_secrets_file(&load_secrets(app), provider_id)
+}
+
+#[cfg(test)]
+pub(crate) fn test_api_key_at(data_dir: &Path, provider_id: &str) -> Option<String> {
+    api_key_from_secrets_file(&load_secrets_reporting(&secrets_path_at(data_dir)), provider_id)
 }
 
 fn api_key_from_secrets_file(secrets: &SecretsFile, provider_id: &str) -> Option<String> {

@@ -78,13 +78,15 @@ pub fn definitions(agent: &Agent) -> Vec<ToolDefinition> {
             name: "agent_message".to_string(),
             description: "Send a direct message to another active agent. Creates or reuses the \
                           private DM channel and queues one delivery; it does not start the target \
-                          turn immediately. Use `agent_inbox` to read the reply."
+                          turn immediately. Set replyTurns to request up to four additional alternating replies. \
+                          Use `agent_inbox` to read the conversation."
                 .to_string(),
             parameters: json!({
                 "type": "object",
                 "properties": {
                     "toAgentId": { "type": "string" },
-                    "content": { "type": "string", "maxLength": 16000 }
+                    "content": { "type": "string", "maxLength": 16000 },
+                    "replyTurns": { "type": "integer", "minimum": 0, "maximum": 4 }
                 },
                 "required": ["toAgentId", "content"],
                 "additionalProperties": false
@@ -663,6 +665,8 @@ fn agent_message(
     agent_id: &str,
     target_id: &str,
     content: &str,
+    reply_turns: u32,
+    origin: Option<(&str, &str)>,
     hooks: Option<&dyn AgentHooks>,
 ) -> ToolOutcome {
     let target_id = target_id.trim();
@@ -701,10 +705,35 @@ fn agent_message(
         }
         Err(error) => return ToolOutcome::error(format!("{error:#}")),
     };
+    if let Some((run_id, _)) = origin {
+        let run = match db.get_agent_channel_run(run_id) {
+            Ok(Some(run)) => run,
+            _ => return ToolOutcome::error("Channel run is unavailable"),
+        };
+        let member = db.get_agent_channel(&run.channel_id).ok().flatten()
+            .is_some_and(|channel| channel.member_ids.contains(&target.id));
+        if !member {
+            return ToolOutcome::error("AGENT_CHANNEL_RUN_FORBIDDEN: target is outside the channel");
+        }
+    }
     let channel = match db.get_or_create_dm_channel(agent_id, &target.id, crate::domain::now_ms()) {
         Ok(channel) => channel,
         Err(error) => return ToolOutcome::error(format!("{error:#}")),
     };
+    if let Some((run_id, conversation_id)) = origin {
+        return match db.queue_channel_run_message(
+            run_id, conversation_id, agent_id, &target.id, &channel.id, content, reply_turns, crate::domain::now_ms(),
+        ) {
+            Ok(()) => {
+                if let Some(hooks) = hooks { hooks.channel_updated(&channel.id); }
+                ToolOutcome {
+                    content: json!({ "queued": true, "channelId": channel.id, "toAgentId": target.id }).to_string(),
+                    ..Default::default()
+                }
+            }
+            Err(error) => ToolOutcome::error(format!("{error:#}")),
+        };
+    }
     let message = match db.append_agent_channel_message(
         &channel.id,
         "agent",
@@ -717,7 +746,7 @@ fn agent_message(
         Err(error) => return ToolOutcome::error(format!("{error:#}")),
     };
     if let Err(error) =
-        db.enqueue_agent_inbox(&target.id, Some(agent_id), &channel.id, &message.id, crate::domain::now_ms())
+        db.enqueue_agent_inbox_with_replies(&target.id, Some(agent_id), &channel.id, &message.id, reply_turns, crate::domain::now_ms())
     {
         return ToolOutcome::error(format!("{error:#}"));
     }
@@ -1389,6 +1418,18 @@ pub fn run_with_hooks(
     settings: &Settings,
     hooks: Option<&dyn AgentHooks>,
 ) -> ToolOutcome {
+    run_with_context(db, agent_id, tool, args, settings, hooks, None)
+}
+
+pub fn run_with_context(
+    db: &Db,
+    agent_id: &str,
+    tool: &str,
+    args: &Value,
+    settings: &Settings,
+    hooks: Option<&dyn AgentHooks>,
+    origin: Option<(&str, &str)>,
+) -> ToolOutcome {
     let agent = match db.get_agent(agent_id) {
         Ok(Some(agent)) => agent,
         Ok(None) => {
@@ -1434,7 +1475,8 @@ pub fn run_with_hooks(
             let Some(content) = json_str(args, "content") else {
                 return ToolOutcome::error(i18n::t("tools.agents.contentRequired"));
             };
-            agent_message(db, agent_id, &target, &content, hooks)
+            let replies = args.get("replyTurns").and_then(Value::as_u64).unwrap_or(0).min(4) as u32;
+            agent_message(db, agent_id, &target, &content, replies, origin, hooks)
         }
         "routine_list" => {
             if let Err(outcome) = require_automation(&agent) {

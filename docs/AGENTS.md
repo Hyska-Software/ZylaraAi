@@ -527,6 +527,44 @@ Contrato completo: `docs/TASKS.md`.
   colunas (incluindo encerradas), retomar, reatribuir e cancelar; diálogo
   **Atividade** centraliza pendências e turnos de fundo.
 
+### Coordenação do líder e subagentes
+
+Cada post em um canal com líder cria um `agent_channel_runs` em `queued`.
+O scheduler admite uma execução por canal e publica a primeira resposta do
+líder antes de iniciar o trabalho delegado. Tarefas e trocas diretas ficam
+vinculadas ao run. Quando terminam, o líder recebe os resultados e decide
+se conclui ou solicita outra rodada. A interface mostra a execução e permite
+cancelar seus descendentes.
+
+Quando os trabalhos restantes estão bloqueados, o líder recebe os motivos
+para decidir se aguarda a pessoa ou cancela e delega uma substituição.
+O backend registra as versões revisadas e só retoma a decisão quando o
+estado das tarefas muda. O líder pode cancelar descendentes do próprio run.
+
+O backend limita a quatro rodadas de síntese, 32 tarefas, 64 mensagens diretas
+iniciadas no run e 24 horas de duração. O orçamento agregado usa os tokens e
+custos reportados pelos provedores, com limites de 2 milhões de tokens,
+US$ 10 e 64 turnos. Turnos já em andamento podem ultrapassar o limite antes
+de reportar uso. Mensagens diretas aceitam até quatro respostas adicionais.
+Trocas vinculadas ao canal validam os membros e são entregues depois da
+resposta do líder. A conversa direta fora de um run mantém o comportamento
+anterior quando `replyTurns` é omitido.
+
+O claim do líder usa versão e lease renovável. Ao reiniciar o aplicativo,
+turnos interrompidos são encerrados com erro para revisão de possíveis
+efeitos já realizados. Execuções em fila ou aguardando tarefas podem continuar.
+O cancelamento impede novas publicações do run.
+
+Agentes com delegação e a ferramenta `task` autorizadas podem chamar os
+subagentes do Code. Os filhos herdam a lista de ferramentas e as regras da
+persona. O diretório privado permite exploração de leitura. Workers com
+escrita exigem workspace explícito confiável, modo Autônomo e Plano inativo.
+Os transcripts ficam disponíveis no diálogo de subagentes do layout.
+
+As solicitações de aprovação e perguntas de tarefas coordenadas aparecem em
+Atividade. Uma resposta a `waiting_input` é enviada pelo formulário da tarefa.
+Tarefas sem run continuam sem canal interativo de aprovação.
+
 ## 9.2 Computer use
 
 Contrato completo: `docs/COMPUTER.md`.

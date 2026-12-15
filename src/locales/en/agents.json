@@ -994,6 +994,23 @@
     "unknownRole": "Unknown role: {{role}}"
   },
   "channel": {
+    "coordination": {
+      "exchanges": "Direct exchanges",
+      "title": "Team coordination",
+      "cancel": "Cancel run",
+      "cancelError": "Could not cancel the run",
+      "status": {
+        "queued": "Queued",
+        "leader_turn": "Leader planning",
+        "waiting_tasks": "Waiting for tasks",
+        "waiting_human": "Needs your input",
+        "synthesis_queued": "Preparing review",
+        "synthesizing": "Leader reviewing",
+        "completed": "Completed",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      }
+    },
     "you": "You",
     "unknownAgent": "Unknown agent",
     "system": "System",
@@ -1045,6 +1062,11 @@
     "moreTasks_zero": "+{{count}} tasks"
   },
   "tasks": {
+    "subagents": "Subagents",
+    "subagentsError": "Could not load subagents",
+    "response": "Response to the task",
+    "sendResponse": "Send response",
+    "responseError": "Could not send the response",
     "noThreadTitle": "This task has no thread yet",
     "noThreadDescription": "Run the task to create the agent thread.",
     "cancelTitle": "Cancel task?",

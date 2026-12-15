@@ -6,6 +6,7 @@ import { AgentAvatar } from './AgentAvatar';
 import { AgentActivityDots } from './AgentActivityDots';
 import { AgentComputerControl } from './AgentComputerControl';
 import { AgentConversationWorkspace } from './AgentConversationWorkspace';
+import { AgentSubagentsDialog } from './AgentSubagentsDialog';
 import { TASK_TERMINAL_STATUSES, taskStatusMeta } from './agentTaskStatus';
 import { modelLabel } from './agentUtils';
 import { CodeContextMeterChip } from '@/components/code/CodeAgentWidgets';
@@ -113,6 +114,7 @@ export function AgentThreadHeader({
         </p>
       </div>
       <AgentComputerControl conversationId={conversation.id} />
+      <AgentSubagentsDialog conversationId={conversation.id} />
       <Slot
         name="agent.header.actions"
         owner={{ agentId: agent.id, conversationId: conversation.id }}

@@ -203,6 +203,23 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
                     crate::commands::tasks::scheduler_tick(task_scheduler.clone()).await;
                 }
             });
+            let channel_scheduler = app.handle().clone();
+            let channel_state = app.state::<crate::state::AppState>();
+            match channel_state.db.recover_interrupted_channel_runs(crate::domain::now_ms()) {
+                Ok(runs) => for run in runs {
+                    let _ = crate::commands::channels::cancel_channel_run_children(app.handle(), &channel_state, &run.id);
+                },
+                Err(error) => eprintln!("Channel recovery: {error:#}"),
+            }
+            if let Err(error) = channel_state.db.recover_interrupted_channel_tasks(crate::domain::now_ms()) {
+                eprintln!("Channel task recovery: {error:#}");
+            }
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    crate::commands::channel_coordination::tick(channel_scheduler.clone()).await;
+                    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                }
+            });
             // Direct messages: deliver pending inbox rows immediately after boot
             // and every 5s while the app is open.
             let inbox_scheduler = app.handle().clone();
@@ -371,6 +388,9 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::channels::update_agent_channel,
             commands::channels::delete_agent_channel,
             commands::channels::list_agent_channel_messages,
+            commands::channels::list_agent_channel_runs,
+            commands::channels::list_agent_channel_run_messages,
+            commands::channels::cancel_agent_channel_run,
             commands::inbox::list_agent_channel_inbox_counts,
             commands::channels::post_agent_channel_message,
             commands::tasks::list_agent_tasks,
@@ -378,6 +398,7 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::tasks::create_agent_task,
             commands::tasks::cancel_agent_task,
             commands::tasks::resume_agent_task,
+            commands::tasks::respond_agent_task,
             commands::tasks::reassign_agent_task,
             commands::tasks::run_agent_task_now,
             commands::conversations::list_conversations,

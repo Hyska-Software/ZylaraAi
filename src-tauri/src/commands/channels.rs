@@ -5,12 +5,13 @@
 //! own hidden channel thread with the shared history injected as context. The
 //! replies are appended back to the channel, so the next member sees them.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
-use crate::agents::{Agent, AgentChannel, AgentChannelInput, AgentChannelMessage};
+use crate::agents::{Agent, AgentChannel, AgentChannelInput, AgentChannelMessage, AgentChannelRun};
 use crate::commands::attachments::resolve_attachments;
 use crate::domain::{MessageStatus, TurnKind, TurnOptions, TurnPayload, TurnProfile};
 use crate::events::TurnEvent;
@@ -35,6 +36,8 @@ impl EventEmitter for SilentEmitter {
 pub struct AgentChannelPostResult {
     pub messages: Vec<AgentChannelMessage>,
     pub errors: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run: Option<AgentChannelRun>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -43,6 +46,76 @@ pub struct AgentChannelUpdatedEvent {
     pub channel_id: String,
     /// Message that changed, so the renderer can refresh only when needed.
     pub message_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentChannelRunUpdatedEvent {
+    pub run: AgentChannelRun,
+}
+
+pub(crate) struct ChannelTurnEventEmitter {
+    pub(crate) app: AppHandle,
+    pub(crate) db: Arc<crate::db::Db>,
+    pub(crate) turn_id: String,
+    pub(crate) conversation_id: String,
+    pub(crate) seq: AtomicU64,
+}
+
+impl EventEmitter for ChannelTurnEventEmitter {
+    fn emit(&self, event: TurnEvent) {
+        let seq = self.seq.fetch_add(1, Ordering::SeqCst) + 1;
+        let Ok(json) = serde_json::to_string(&event) else {
+            return;
+        };
+        let _ = self.db.append_turn_event(
+            &self.turn_id,
+            seq,
+            &self.conversation_id,
+            &json,
+            now_ms(),
+        );
+        let _ = self.app.emit(
+            "zylara:turn-event",
+            serde_json::json!({
+                "turnId": self.turn_id,
+                "seq": seq,
+                "conversationId": self.conversation_id,
+                "event": event,
+            }),
+        );
+    }
+}
+
+pub(crate) fn emit_channel_run_updated(app: &AppHandle, run: &AgentChannelRun) {
+    let _ = app.emit(
+        "zylara:agent-channel-run-updated",
+        AgentChannelRunUpdatedEvent { run: run.clone() },
+    );
+}
+
+fn transition_channel_run(
+    app: &AppHandle,
+    db: &crate::db::Db,
+    current: &mut Option<AgentChannelRun>,
+    status: &str,
+    result_message_id: Option<&str>,
+    error: Option<&str>,
+) -> anyhow::Result<()> {
+    let Some(run) = current.clone() else {
+        return Ok(());
+    };
+    let updated = db.transition_agent_channel_run(
+        &run.id,
+        run.version,
+        status,
+        result_message_id,
+        error,
+        now_ms(),
+    )?;
+    emit_channel_run_updated(app, &updated);
+    *current = Some(updated);
+    Ok(())
 }
 
 fn escape_channel_text(value: &str) -> String {
@@ -128,7 +201,7 @@ fn resolve_channel_leader(
         .map(str::to_string)
 }
 
-fn build_channel_leader_prompt(
+pub(crate) fn build_channel_leader_prompt(
     channel_name: &str,
     agent_name: &str,
     members: &[(String, String)],
@@ -276,6 +349,106 @@ pub fn list_agent_channel_messages(
         .map_err(to_error)
 }
 
+#[tauri::command]
+pub fn list_agent_channel_runs(
+    state: State<'_, AppState>,
+    channel_id: String,
+    limit: Option<u32>,
+) -> Result<Vec<AgentChannelRun>, String> {
+    state
+        .db
+        .list_agent_channel_runs(&channel_id, limit.unwrap_or(50))
+        .map_err(to_error)
+}
+
+#[tauri::command]
+pub fn list_agent_channel_run_messages(
+    state: State<'_, AppState>,
+    run_id: String,
+) -> Result<Vec<AgentChannelMessage>, String> {
+    state.db.channel_run_messages(&run_id).map_err(to_error)
+}
+
+#[tauri::command]
+pub fn cancel_agent_channel_run(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    run_id: String,
+) -> Result<AgentChannelRun, String> {
+    let run = state
+        .db
+        .get_agent_channel_run(&run_id)
+        .map_err(to_error)?
+        .ok_or_else(|| format!("AGENT_CHANNEL_RUN_NOT_FOUND: {run_id}"))?;
+    if matches!(run.status.as_str(), "completed" | "failed" | "cancelled") {
+        return Ok(run);
+    }
+    let cancelled = state
+        .db
+        .transition_agent_channel_run(
+            &run.id,
+            run.version,
+            "cancelled",
+            None,
+            Some("cancelled by user"),
+            now_ms(),
+        )
+        .map_err(to_error)?;
+    if let Some(conversation_id) = run.leader_conversation_id.as_deref() {
+        state.cancel_conversation(conversation_id);
+    }
+    cancel_channel_run_children(&app, &state, &run.id).map_err(to_error)?;
+    emit_channel_run_updated(&app, &cancelled);
+    let _ = app.emit(
+        "zylara:agent-channel-updated",
+        AgentChannelUpdatedEvent {
+            channel_id: cancelled.channel_id.clone(),
+            message_id: None,
+        },
+    );
+    Ok(cancelled)
+}
+
+pub(crate) fn cancel_channel_run_children(app: &AppHandle, state: &AppState, run_id: &str) -> anyhow::Result<()> {
+    for conversation_id in state.db.cancel_channel_run_inbox(run_id)? {
+        state.cancel_conversation(&conversation_id);
+    }
+    for task in state
+        .db
+        .list_agent_tasks_for_channel_run(run_id)?
+    {
+        if matches!(task.status.as_str(), "done" | "failed" | "cancelled" | "declined") {
+            continue;
+        }
+        if let Some(conversation_id) = task.conversation_id.as_deref() {
+            state.cancel_conversation(conversation_id);
+        }
+        if let Ok(updated) = state.db.transition_agent_task(
+            &task.id,
+            Some(task.version),
+            None,
+            "cancelled",
+            "user",
+            serde_json::json!({ "reason": "channel run cancelled" }),
+            Some("channel run cancelled"),
+            None,
+            now_ms(),
+        ) {
+            let _ = app.emit(
+                "zylara:agent-task-updated",
+                crate::commands::tasks::AgentTaskUpdatedEvent {
+                    task_id: updated.id,
+                    owner_agent_id: updated.owner_agent_id,
+                    status: updated.status,
+                    title: updated.title,
+                    origin_conversation_id: updated.origin_conversation_id,
+                },
+            );
+        }
+    }
+    Ok(())
+}
+
 /// Posts one user message and asks every member agent for a reply, in order.
 #[tauri::command]
 pub async fn post_agent_channel_message(
@@ -313,17 +486,56 @@ pub async fn post_agent_channel_message(
         return Err(crate::i18n::t("channels.errors.emptyMessage"));
     }
 
-    let user_message = state
-        .db
-        .append_agent_channel_message(
-            &channel_id,
-            "user",
+    let leader_target = channel
+        .leader_agent_id
+        .as_deref()
+        .filter(|leader_id| channel.member_ids.iter().any(|member_id| member_id == *leader_id))
+        .and_then(|leader_id| state.db.get_agent(leader_id).ok().flatten())
+        .filter(|agent| !agent.is_archived())
+        .map(|agent| agent.id);
+    if channel.leader_agent_id.is_some() && leader_target.is_none() {
+        return Err("AGENT_CHANNEL_LEADER_UNAVAILABLE".to_string());
+    }
+    let (user_message, mut channel_run) = if let Some(leader_id) = leader_target.as_deref() {
+        let (message, run) = state
+            .db
+            .append_agent_channel_post_with_run(
+                &channel_id,
+                &content,
+                &attachments,
+                leader_id,
+                now_ms(),
+            )
+            .map_err(to_error)?;
+        (message, Some(run))
+    } else {
+        (
+            state
+                .db
+                .append_agent_channel_message(
+                    &channel_id,
+                    "user",
+                    None,
+                    &content,
+                    &attachments,
+                    now_ms(),
+                )
+                .map_err(to_error)?,
             None,
-            &content,
-            &attachments,
-            now_ms(),
         )
-        .map_err(to_error)?;
+    };
+    if let Some(run) = channel_run.as_ref() {
+        emit_channel_run_updated(&app, run);
+        let _ = app.emit(
+            "zylara:agent-channel-updated",
+            AgentChannelUpdatedEvent {
+                channel_id: channel_id.clone(),
+                message_id: Some(user_message.id.clone()),
+            },
+        );
+        let messages = state.db.list_agent_channel_messages(&channel_id, Some(300)).map_err(to_error)?;
+        return Ok(AgentChannelPostResult { messages, errors: Vec::new(), run: channel_run });
+    }
     let turn_attachment_ids: Vec<String> =
         attachments.iter().map(|attachment| attachment.id.clone()).collect();
 
@@ -363,11 +575,6 @@ pub async fn post_agent_channel_message(
         .iter()
         .map(|agent| (agent.id.clone(), agent.name.clone()))
         .collect();
-    let active_member_ids: Vec<String> = member_agents
-        .iter()
-        .filter(|agent| !agent.is_archived())
-        .map(|agent| agent.id.clone())
-        .collect();
     let active_members: Vec<(String, String)> = member_agents
         .iter()
         .filter(|agent| !agent.is_archived())
@@ -375,10 +582,6 @@ pub async fn post_agent_channel_message(
         .collect();
     let names_map: std::collections::HashMap<String, String> =
         member_names.iter().cloned().collect();
-    let leader_target = resolve_channel_leader(
-        channel.leader_agent_id.as_deref(),
-        &active_member_ids,
-    );
     let targets = match leader_target.as_deref() {
         Some(leader) => vec![leader.to_string()],
         None => channel_targets(&content, &member_names),
@@ -413,7 +616,11 @@ pub async fn post_agent_channel_message(
         let messages = db
             .list_agent_channel_messages(&channel_id, Some(300))
             .map_err(to_error)?;
-        return Ok(AgentChannelPostResult { messages, errors });
+        return Ok(AgentChannelPostResult {
+            messages,
+            errors,
+            run: None,
+        });
     }
 
     for agent_id in &targets {
@@ -485,11 +692,33 @@ pub async fn post_agent_channel_message(
                 continue;
             }
         };
+        let is_leader = leader_target.as_deref() == Some(agent_id.as_str());
+        if is_leader {
+            if let Some((run_id, version)) = channel_run
+                .as_ref()
+                .map(|run| (run.id.clone(), run.version))
+            {
+                match db.set_agent_channel_run_conversation(
+                    &run_id,
+                    &conversation.id,
+                    version,
+                    now_ms(),
+                ) {
+                    Ok(bound) => {
+                        emit_channel_run_updated(&app, &bound);
+                        channel_run = Some(bound);
+                    }
+                    Err(error) => {
+                        errors.push(format!("AGENT_CHANNEL_RUN_BIND_FAILED: {error:#}"));
+                        continue;
+                    }
+                }
+            }
+        }
         let history = db
             .list_agent_channel_messages(&channel.id, Some(24))
             .unwrap_or_default();
         let history_text = build_channel_context(&channel.id, &history, &names_map);
-        let is_leader = leader_target.as_deref() == Some(agent_id.as_str());
         let prompt = if is_leader {
             build_channel_leader_prompt(&channel.name, &agent.name, &active_members)
         } else {
@@ -525,8 +754,9 @@ pub async fn post_agent_channel_message(
                 continue;
             }
         };
+        let conversation_id = conversation.id.clone();
         let payload = TurnPayload {
-            conversation_id: conversation.id,
+            conversation_id: conversation_id.clone(),
             content: prompt,
             attachment_ids: turn_attachment_ids.clone(),
             provider_id: agent.provider_id.clone(),
@@ -534,21 +764,37 @@ pub async fn post_agent_channel_message(
             reasoning: agent.reasoning.clone(),
             options: TurnOptions {
                 channel_context: Some(history_text),
+                channel_run_id: if is_leader {
+                    channel_run.as_ref().map(|run| run.id.clone())
+                } else {
+                    None
+                },
                 channel_leader: is_leader,
                 ..TurnOptions::default()
             },
             profile,
             turn_kind: TurnKind::User,
             goal_request: false,
-            turn_id: Some(turn_id),
+            turn_id: Some(turn_id.clone()),
             resume_assistant_message_id: None,
         };
         let mut reply_message_id: Option<String> = None;
+        let emitter: Arc<dyn EventEmitter> = if is_leader {
+            Arc::new(ChannelTurnEventEmitter {
+                app: app.clone(),
+                db: db.clone(),
+                turn_id,
+                conversation_id: conversation_id.clone(),
+                seq: AtomicU64::new(0),
+            })
+        } else {
+            Arc::new(SilentEmitter)
+        };
         match harness::run_turn(
             deps.clone(),
             payload,
             settings.clone(),
-            Arc::new(SilentEmitter),
+            emitter,
             cancel,
         )
         .await
@@ -558,6 +804,18 @@ pub async fn post_agent_channel_message(
                     "channels.errors.agentInterrupted",
                     &[("agent", &agent.name)],
                 ));
+                if is_leader {
+                    if let Err(error) = transition_channel_run(
+                        &app,
+                        &db,
+                        &mut channel_run,
+                        "cancelled",
+                        None,
+                        Some("leader turn cancelled"),
+                    ) {
+                        errors.push(format!("AGENT_CHANNEL_RUN_UPDATE_FAILED: {error:#}"));
+                    }
+                }
                 let _ = app.emit(
                     "zylara:agent-channel-updated",
                     AgentChannelUpdatedEvent {
@@ -573,6 +831,50 @@ pub async fn post_agent_channel_message(
                         "channels.errors.agentNoText",
                         &[("agent", &agent.name)],
                     ));
+                    if is_leader {
+                        let _ = transition_channel_run(
+                            &app,
+                            &db,
+                            &mut channel_run,
+                            "failed",
+                            None,
+                            Some("leader produced no publishable reply"),
+                        );
+                    }
+                } else if is_leader && channel_run.is_some() {
+                    let Some(run) = channel_run.as_ref().cloned() else {
+                        errors.push("AGENT_CHANNEL_RUN_MISSING".to_string());
+                        continue;
+                    };
+                    let tasks = db.list_agent_tasks_for_channel_run(&run.id).unwrap_or_default();
+                    let next_status = if tasks.is_empty() {
+                        "completed"
+                    } else if tasks.iter().any(|task| {
+                        matches!(task.status.as_str(), "waiting_input" | "waiting_approval" | "review")
+                    }) {
+                        "waiting_human"
+                    } else {
+                        "waiting_tasks"
+                    };
+                    match db.append_agent_channel_run_reply(
+                        &run.id,
+                        run.version,
+                        &agent.id,
+                        &reply,
+                        next_status,
+                        None,
+                        now_ms(),
+                    ) {
+                        Ok((message, updated)) => {
+                            reply_message_id = Some(message.id);
+                            channel_run = Some(updated.clone());
+                            emit_channel_run_updated(&app, &updated);
+                        }
+                        Err(error) => errors.push(crate::i18n::t_args(
+                            "channels.errors.appendReplyFailed",
+                            &[("agent", &agent.name), ("error", &format!("{error:#}"))],
+                        )),
+                    }
                 } else {
                     match db.append_agent_channel_message(
                         &channel.id,
@@ -593,7 +895,7 @@ pub async fn post_agent_channel_message(
                     "zylara:agent-channel-updated",
                     AgentChannelUpdatedEvent {
                         channel_id: channel.id.clone(),
-                        message_id: reply_message_id,
+                        message_id: reply_message_id.clone(),
                     },
                 );
             }
@@ -602,6 +904,18 @@ pub async fn post_agent_channel_message(
                     "channels.errors.agentFailed",
                     &[("agent", &agent.name), ("error", &format!("{error:#}"))],
                 ));
+                if is_leader {
+                    if let Err(run_error) = transition_channel_run(
+                        &app,
+                        &db,
+                        &mut channel_run,
+                        "failed",
+                        None,
+                        Some(&format!("{error:#}")),
+                    ) {
+                        errors.push(format!("AGENT_CHANNEL_RUN_UPDATE_FAILED: {run_error:#}"));
+                    }
+                }
                 let _ = app.emit(
                     "zylara:agent-channel-updated",
                     AgentChannelUpdatedEvent {
@@ -616,7 +930,11 @@ pub async fn post_agent_channel_message(
     let messages = db
         .list_agent_channel_messages(&channel_id, Some(300))
         .map_err(to_error)?;
-    Ok(AgentChannelPostResult { messages, errors })
+    Ok(AgentChannelPostResult {
+        messages,
+        errors,
+        run: channel_run,
+    })
 }
 
 #[cfg(test)]

@@ -823,6 +823,22 @@ pub struct TurnOptions {
     /// a persisted user message. Internal: only the channel runner sets it.
     #[serde(skip)]
     pub channel_context: Option<String>,
+    /// Durable channel run associated with this leader/task turn; never accepted from IPC.
+    #[serde(skip)]
+    pub channel_run_id: Option<String>,
+    /// Prevent a delivered direct message from starting an unbounded conversation.
+    #[serde(skip)]
+    pub inbox_delivery: bool,
+    /// Scoped inbox replies may inspect data but cannot perform delegated work.
+    #[serde(skip)]
+    pub scoped_inbox: bool,
+    /// Internal workspace root shared with an agent subagent. The harness validates it against
+    /// the parent conversation's app-owned workspace before use.
+    #[serde(skip)]
+    pub subagent_workspace_root: Option<std::path::PathBuf>,
+    /// Deny rules inherited from the parent turn, scoped to the child.
+    #[serde(skip)]
+    pub inherited_subagent_denials: Vec<ApprovalRule>,
     /// Channel leader turn. Internal: only the channel runner sets this.
     #[serde(skip)]
     pub channel_leader: bool,
@@ -910,6 +926,11 @@ impl Default for TurnOptions {
             max_steps: None,
             system_prompt_override: None,
             channel_context: None,
+            channel_run_id: None,
+            inbox_delivery: false,
+            scoped_inbox: false,
+            subagent_workspace_root: None,
+            inherited_subagent_denials: Vec::new(),
             channel_leader: false,
             event_context: None,
             regenerate: false,

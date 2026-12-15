@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { AgentAvatar } from './AgentAvatar';
 import { AgentConfirmDialog } from './AgentConfirmDialog';
 import { AgentDialogBody } from './AgentDialogBody';
+import { AgentTaskResponseForm } from './AgentTaskResponseForm';
 import {
   Badge,
   Button,
@@ -251,7 +252,9 @@ export function AgentTaskBoardDialog({
                         <p className="mt-1 text-[10px] text-foreground-subtle">
                           {t('tasks.updatedAt', { date: formatDateTime(task.updatedAt) })}
                         </p>
-                        {TASK_RESUMABLE_STATUSES.includes(task.status) ? (
+                        {task.status === 'waiting_input' ? (
+                          <AgentTaskResponseForm taskId={task.id} />
+                        ) : TASK_RESUMABLE_STATUSES.includes(task.status) ? (
                           <Button
                             size="sm"
                             variant="ghost"

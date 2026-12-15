@@ -454,6 +454,9 @@ pub async fn execute(rt: &ToolRuntime, call: &ToolCallRecord) -> ToolOutcome {
         // Durable agent memory (only for agent turns with memory enabled).
         "memory" => memory::run(rt, &arguments),
         name if agents::is_agent_tool(name) => {
+            if name == "agent_message" && rt.options.inbox_delivery {
+                return ToolOutcome::error("An inbox delivery cannot start another conversation");
+            }
             let Some(agent_id) = rt.options.agent_id.as_deref() else {
                 return ToolOutcome::error(i18n::t("tools.mod.agentToolsRequireAgent"));
             };
@@ -469,7 +472,8 @@ pub async fn execute(rt: &ToolRuntime, call: &ToolCallRecord) -> ToolOutcome {
                     i18n::t("tools.agents.planModeDenied")
                 ));
             }
-            agents::run_with_hooks(&rt.db, agent_id, name, &arguments, &rt.settings, rt.agent_hooks.as_deref())
+            agents::run_with_context(&rt.db, agent_id, name, &arguments, &rt.settings, rt.agent_hooks.as_deref(),
+                rt.options.channel_run_id.as_deref().map(|id| (id, rt.conversation_id.as_str())))
         }
         "task_wait" => {
             let Some(agent_id) = rt.options.agent_id.as_deref() else {
@@ -488,7 +492,15 @@ pub async fn execute(rt: &ToolRuntime, call: &ToolCallRecord) -> ToolOutcome {
             let Some(agent_id) = rt.options.agent_id.as_deref() else {
                 return ToolOutcome::error(i18n::t("tools.mod.delegationRequiresAgent"));
             };
-            tasks::run_with_hooks(&rt.db, agent_id, &rt.conversation_id, name, &arguments, rt.agent_hooks.as_deref())
+            tasks::run_with_channel_run(
+                &rt.db,
+                agent_id,
+                &rt.conversation_id,
+                name,
+                &arguments,
+                rt.options.channel_run_id.as_deref(),
+                rt.agent_hooks.as_deref(),
+            )
         }
         name if composio::NAMES.contains(&name) => {
             composio::run_chat(rt, &call.id, name, &arguments).await

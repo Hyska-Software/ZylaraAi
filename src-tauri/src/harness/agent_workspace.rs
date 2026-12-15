@@ -81,7 +81,7 @@ mod tests {
         let mut tools = vec!["run_command", "run_checks", "task", "browser_snapshot", "computer_screenshot"]
             .into_iter().map(str::to_string).collect();
         super::super::restrict_implicit_agent_workspace(&mut tools);
-        assert_eq!(tools, vec!["browser_snapshot", "computer_screenshot"]);
+        assert_eq!(tools, vec!["task", "browser_snapshot", "computer_screenshot"]);
     }
 
     #[test]

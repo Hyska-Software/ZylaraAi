@@ -994,6 +994,23 @@
     "unknownRole": "Papel desconhecido: {{role}}"
   },
   "channel": {
+    "coordination": {
+      "exchanges": "Conversas diretas",
+      "title": "Coordenação da equipe",
+      "cancel": "Cancelar execução",
+      "cancelError": "Não foi possível cancelar a execução",
+      "status": {
+        "queued": "Na fila",
+        "leader_turn": "Líder planejando",
+        "waiting_tasks": "Aguardando tarefas",
+        "waiting_human": "Precisa da sua resposta",
+        "synthesis_queued": "Preparando revisão",
+        "synthesizing": "Líder revisando",
+        "completed": "Concluída",
+        "failed": "Falhou",
+        "cancelled": "Cancelada"
+      }
+    },
     "you": "Você",
     "unknownAgent": "Agente desconhecido",
     "system": "Sistema",
@@ -1045,6 +1062,11 @@
     "moreTasks_zero": "+{{count}} tarefas"
   },
   "tasks": {
+    "subagents": "Subagentes",
+    "subagentsError": "Não foi possível carregar os subagentes",
+    "response": "Resposta à tarefa",
+    "sendResponse": "Enviar resposta",
+    "responseError": "Não foi possível enviar a resposta",
     "noThreadTitle": "Esta tarefa ainda não tem thread",
     "noThreadDescription": "Rode a tarefa para criar a thread do agente.",
     "cancelTitle": "Cancelar tarefa?",

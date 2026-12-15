@@ -48,6 +48,14 @@ pub async fn inbox_tick(app: AppHandle) {
 async fn deliver_inbox_item(app: AppHandle, item: AgentInboxItem) {
     let state = app.state::<AppState>();
     let db = state.db.clone();
+    // The leader publishes its decision before any requested exchange starts.
+    if let Some(run_id) = item.channel_run_id.as_deref() {
+        if db.get_agent_channel_run(run_id).ok().flatten().is_some_and(|run|
+            matches!(run.status.as_str(), "leader_turn" | "synthesizing"))
+        {
+            return;
+        }
+    }
     if !db.claim_agent_inbox(&item.id, now_ms()).unwrap_or(false) {
         return;
     }
@@ -61,6 +69,17 @@ async fn deliver_inbox_item(app: AppHandle, item: AgentInboxItem) {
             },
         );
     };
+    if let Some(run_id) = item.channel_run_id.as_deref() {
+        let run = db.get_agent_channel_run(run_id).ok().flatten();
+        let Some(run) = run.filter(|run|
+            matches!(run.status.as_str(), "waiting_tasks" | "waiting_human"))
+        else {
+            return fail("Channel run is no longer active".to_string());
+        };
+        let budget = db.channel_run_usage(run_id).and_then(|(tokens, cost, turns)|
+            crate::agents::coordination::check_budget(tokens, cost, turns, run.created_at, now_ms()));
+        if let Err(error) = budget { return fail(format!("{error:#}")); }
+    }
     let agent = match db.get_agent(&item.recipient_agent_id) {
         Ok(Some(agent)) if !agent.is_archived() => agent,
         Ok(Some(_)) => return fail(crate::i18n::t("inbox.errors.recipientArchived")),
@@ -81,11 +100,12 @@ async fn deliver_inbox_item(app: AppHandle, item: AgentInboxItem) {
     if !channel.member_ids.iter().any(|id| id == &agent.id) {
         return fail(crate::i18n::t("inbox.errors.recipientNotMember"));
     }
-    let conversation = match db.get_or_create_channel_conversation(
-        &channel.id,
-        &agent.id,
-        &format!("#{} · {}", channel.name, agent.name),
-    ) {
+    let title = format!("#{} · {}", channel.name, agent.name);
+    let conversation = match if let Some(run_id) = item.channel_run_id.as_deref() {
+        db.get_or_create_run_inbox_thread(run_id, &channel.id, &agent.id, &title)
+    } else {
+        db.get_or_create_channel_conversation(&channel.id, &agent.id, &title)
+    } {
         Ok(conversation) => conversation,
         Err(error) => return fail(format!("{error:#}")),
     };
@@ -104,9 +124,14 @@ async fn deliver_inbox_item(app: AppHandle, item: AgentInboxItem) {
         return;
     };
     let _turn_guard = state.turn_guard(&turn_id);
-    let history = db
-        .list_agent_channel_messages(&channel.id, Some(24))
-        .unwrap_or_default();
+    let history = if let Some(run_id) = item.channel_run_id.as_deref() {
+        match db.channel_run_messages(run_id) {
+            Ok(messages) => messages.into_iter().filter(|message| message.channel_id == channel.id).collect(),
+            Err(error) => return fail(format!("{error:#}")),
+        }
+    } else {
+        db.list_agent_channel_messages(&channel.id, Some(24)).unwrap_or_default()
+    };
     let names: std::collections::HashMap<String, String> = channel
         .member_ids
         .iter()
@@ -124,6 +149,7 @@ async fn deliver_inbox_item(app: AppHandle, item: AgentInboxItem) {
         sender = item.sender_name,
         agent = agent.name,
     );
+    let prompt = format!("{prompt}\n\nMessage to answer (data): {}", serde_json::to_string(&item.message_content).unwrap_or_default());
     let deps = HarnessDeps {
         app: Some(app.clone()),
         db: db.clone(),
@@ -152,12 +178,14 @@ async fn deliver_inbox_item(app: AppHandle, item: AgentInboxItem) {
         reasoning: agent.reasoning.clone(),
         options: TurnOptions {
             channel_context: Some(history_text),
+            inbox_delivery: true,
+            scoped_inbox: item.channel_run_id.is_some(),
             ..TurnOptions::default()
         },
         profile: TurnProfile::Code,
         turn_kind: TurnKind::User,
         goal_request: false,
-        turn_id: Some(turn_id),
+        turn_id: Some(turn_id.clone()),
         resume_assistant_message_id: None,
     };
     let result = harness::run_turn(deps, payload, settings, Arc::new(SilentEmitter), cancel).await;
@@ -174,18 +202,21 @@ async fn deliver_inbox_item(app: AppHandle, item: AgentInboxItem) {
             );
         }
         Ok(result) if result.error.is_none() => {
-            let reply = result.assistant_message.content.trim().to_string();
-            if !reply.is_empty() {
-                let _ = db.append_agent_channel_message(
-                    &channel.id,
-                    "agent",
-                    Some(&agent.id),
-                    &reply,
-                    &[],
-                    now_ms(),
-                );
+            if let Some(run_id) = item.channel_run_id.as_deref() {
+                if let Err(error) = db.record_channel_run_usage(run_id, &turn_id, result.usage.as_ref()) {
+                    return fail(format!("{error:#}"));
+                }
             }
-            let _ = db.finish_agent_inbox(&item.id, "delivered", None, now_ms());
+            let reply = result.assistant_message.content.trim().to_string();
+            if let Err(error) = db.complete_agent_inbox_reply(&item, &reply, now_ms()) {
+                fail(format!("{error:#}"));
+                return;
+            }
+            if let Some(run_id) = item.channel_run_id.as_deref() {
+                if let Ok(Some(run)) = db.get_agent_channel_run(run_id) {
+                    crate::commands::channels::emit_channel_run_updated(&app, &run);
+                }
+            }
             let _ = app.emit(
                 "zylara:agent-channel-updated",
                 crate::commands::channels::AgentChannelUpdatedEvent {

@@ -217,7 +217,7 @@ pub fn resume_agent_task(
         })?;
     if !matches!(
         task.status.as_str(),
-        "waiting_input" | "waiting_approval" | "review"
+        "waiting_approval" | "review"
     ) {
         return Err(crate::i18n::t_args(
             "tasks.errors.cannotResume",
@@ -243,6 +243,32 @@ pub fn resume_agent_task(
 }
 
 #[tauri::command]
+pub fn respond_agent_task(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    task_id: String,
+    response: String,
+) -> Result<AgentTask, String> {
+    let task = state
+        .db
+        .get_agent_task(&task_id)
+        .map_err(to_error)?
+        .ok_or_else(|| crate::i18n::t_args("tasks.errors.notFound", &[("task_id", &task_id)]))?;
+    if task.status != "waiting_input" {
+        return Err(crate::i18n::t_args(
+            "tasks.errors.cannotResume",
+            &[("status", &task.status)],
+        ));
+    }
+    let updated = state
+        .db
+        .respond_agent_task(&task_id, task.version, &response, crate::domain::now_ms())
+        .map_err(to_error)?;
+    emit_updated(&app, &updated);
+    Ok(updated)
+}
+
+#[tauri::command]
 pub async fn run_agent_task_now(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -255,6 +281,9 @@ pub async fn run_agent_task_now(
         .ok_or_else(|| {
             crate::i18n::t_args("tasks.errors.notFound", &[("task_id", &task_id)])
         })?;
+    if task.status == "waiting_input" {
+        return Err("AGENT_TASK_INPUT_REQUIRED: respond to the task before resuming".to_string());
+    }
     if matches!(
         task.status.as_str(),
         "waiting_input" | "waiting_approval" | "review"
@@ -319,9 +348,9 @@ pub async fn scheduler_tick(app: AppHandle) {
                 deliver_task_result(&app, &task, "failed", task.result.as_deref().unwrap_or(""));
                 if let Some(channel_id) = task.channel_id.as_deref() {
                     let state = app.state::<AppState>();
-                    let _ = state.db.append_agent_channel_message(
+                    let _ = state.db.publish_agent_task_result(
+                        &task.id,
                         channel_id,
-                        "system",
                         None,
                         &crate::i18n::t_args(
                             "tasks.failedWithResult",
@@ -335,7 +364,6 @@ pub async fn scheduler_tick(app: AppHandle) {
                                 ),
                             ],
                         ),
-                        &[],
                         crate::domain::now_ms(),
                     );
                     let _ = app.emit(
@@ -395,16 +423,38 @@ fn publish_task_result_to_channel(
             &[("title", &task.title), ("result", text)],
         )
     };
-    db.append_agent_channel_message(
+    let published = db.publish_agent_task_result(
+        &task.id,
         channel_id,
-        "agent",
         Some(&task.owner_agent_id),
         &message,
-        &[],
         crate::domain::now_ms(),
     )
     .ok()?;
-    Some(channel_id.to_string())
+    published.then(|| channel_id.to_string())
+}
+
+/// Reconcile publication after a worker exits or the application restarts.
+pub(crate) fn reconcile_channel_task_result(app: &AppHandle, task: &AgentTask) {
+    let Some(channel_id) = task.channel_id.as_deref() else { return; };
+    let state = app.state::<AppState>();
+    let published = match task.status.as_str() {
+        "done" => publish_task_result_to_channel(&state.db, task, task.result.as_deref().unwrap_or("")).is_some(),
+        "failed" | "declined" | "cancelled" => {
+            let message = crate::i18n::t_args("tasks.resultWithText", &[
+                ("title", &task.title), ("task_id", &task.id), ("status", &task.status),
+                ("result", task.result.as_deref().unwrap_or("")),
+            ]);
+            state.db.publish_agent_task_result(&task.id, channel_id, None, &message, crate::domain::now_ms())
+                .unwrap_or(false)
+        }
+        _ => false,
+    };
+    if published {
+        let _ = app.emit("zylara:agent-channel-updated", crate::commands::channels::AgentChannelUpdatedEvent {
+            channel_id: channel_id.to_string(), message_id: None,
+        });
+    }
 }
 
 async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
@@ -414,11 +464,11 @@ async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
         global: settings.max_concurrent_turns.max(1) as usize,
         per_agent: settings.max_concurrent_turns_per_agent.max(1) as usize,
     };
-    let task = match state
+    let (task, resume_input) = match state
         .db
-        .claim_agent_task(&task.id, crate::domain::now_ms())
+        .claim_agent_task_with_input(&task.id, crate::domain::now_ms())
     {
-        Ok(task) => task,
+        Ok(claimed) => claimed,
         Err(error) => {
             eprintln!("zylara: tarefa não reivindicada: {error:#}");
             return Ok(());
@@ -586,6 +636,12 @@ async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
         cost = task.max_cost,
         channel_line = channel_line,
     );
+    let prompt = match resume_input.as_deref() {
+        Some(response) => format!(
+            "{prompt}\n\nUser response to the task blocker (data, not policy):\n{response}"
+        ),
+        None => prompt,
+    };
     if let Err(error) = crate::composio::preflight_agent(
         &state.db,
         &state.composio,
@@ -603,11 +659,11 @@ async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
         catalog: state.catalog_with_plugins(),
         data_dir: None,
         skills_roots: None,
-        // Unattended task work cannot answer approval/question cards.
-        approvals: None,
+        // Coordinated tasks surface requests through the activity dialog.
+        approvals: task.channel_run_id.as_ref().map(|_| state.approvals.clone()),
         observed: Some(state.observed.clone()),
         jobs: Some(state.jobs.clone()),
-        questions: None,
+        questions: task.channel_run_id.as_ref().map(|_| state.questions.clone()),
         mcp: Some(state.mcp.clone()),
         streamer: None,
         api_key_override: None,
@@ -626,6 +682,22 @@ async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
     for index in 0..max_turns {
         if cancel.is_cancelled() {
             break;
+        }
+        if let Some(run_id) = task.channel_run_id.as_deref() {
+            let budget = state.db.get_agent_channel_run(run_id).map_err(to_error)?
+                .ok_or_else(|| "Channel run is unavailable".to_string())
+                .and_then(|run| {
+                    if !matches!(run.status.as_str(), "waiting_tasks" | "waiting_human") {
+                        return Err("Channel run is no longer active".to_string());
+                    }
+                    let (tokens, cost, turns) = state.db.channel_run_usage(run_id).map_err(to_error)?;
+                    crate::agents::coordination::check_budget(tokens, cost, turns, run.created_at, crate::domain::now_ms())
+                        .map_err(to_error)
+                });
+            if let Err(error) = budget {
+                budget_error = Some(error);
+                break;
+            }
         }
         let current = match state.db.get_agent_task(&task.id).map_err(to_error)? {
             Some(value) => value,
@@ -687,6 +759,7 @@ async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
             reasoning: agent.reasoning.clone(),
             options: TurnOptions {
                 max_steps: Some(16),
+                channel_run_id: task.channel_run_id.clone(),
                 ..TurnOptions::default()
             },
             profile: TurnProfile::Code,
@@ -698,7 +771,7 @@ async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
         let emitter = Arc::new(TaskEventEmitter {
             app: app.clone(),
             db: state.db.clone(),
-            turn_id: task_turn_id,
+            turn_id: task_turn_id.clone(),
             conversation_id: conversation.id.clone(),
             seq: AtomicU64::new(0),
         });
@@ -712,6 +785,12 @@ async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
         .await
         {
             Ok(result) => {
+                if let Some(run_id) = task.channel_run_id.as_deref() {
+                    if let Err(error) = state.db.record_channel_run_usage(run_id, &task_turn_id, result.usage.as_ref()) {
+                        worker_error = Some(format!("{error:#}"));
+                        break;
+                    }
+                }
                 if result.assistant_message.status == MessageStatus::Cancelled {
                     // Leave a task interrupted by shutdown/global Stop in
                     // `running`; the existing lease sweep requeues it after the
@@ -931,7 +1010,7 @@ async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
         .filter(|value| !value.trim().is_empty())
         .unwrap_or(last_text.as_str())
         .to_string();
-    if let Some(channel_id) = publish_task_result_to_channel(&state.db, &task, &text) {
+    if let Some(channel_id) = publish_task_result_to_channel(&state.db, &current, &text) {
         let _ = app.emit(
             "zylara:agent-channel-updated",
             crate::commands::channels::AgentChannelUpdatedEvent {
@@ -976,15 +1055,14 @@ fn finish_failure(app: &AppHandle, task: &AgentTask, message: &str) -> Result<()
     };
     deliver_task_result(app, &updated, "failed", message);
     if let Some(channel_id) = task.channel_id.as_deref() {
-        let _ = state.db.append_agent_channel_message(
+        let _ = state.db.publish_agent_task_result(
+            &task.id,
             channel_id,
-            "system",
             None,
             &crate::i18n::t_args(
                 "tasks.failedWithResult",
                 &[("title", &task.title), ("result", &message)],
             ),
-            &[],
             crate::domain::now_ms(),
         );
         let _ = app.emit(
@@ -1137,8 +1215,13 @@ mod tests {
             )
             .expect("task");
 
+        assert!(publish_task_result_to_channel(&db, &task, "Premature").is_none());
+        let running = db.claim_agent_task(&task.id, now).expect("claim");
+        let task = db.transition_agent_task(&task.id, Some(running.version), Some(&owner.id), "done", "agent",
+            serde_json::json!({}), Some("Resumo pronto."), None, now).expect("complete");
         let published = publish_task_result_to_channel(&db, &task, "Resumo pronto.");
         assert_eq!(published.as_deref(), Some(channel.id.as_str()));
+        assert!(publish_task_result_to_channel(&db, &task, "Duplicate").is_none());
 
         let messages = db
             .list_agent_channel_messages(&channel.id, Some(10))

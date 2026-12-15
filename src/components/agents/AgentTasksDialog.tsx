@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
 
 import { AgentDialogBody } from './AgentDialogBody';
+import { AgentTaskResponseForm } from './AgentTaskResponseForm';
 import {
   Badge,
   Button,
@@ -249,7 +250,9 @@ export function AgentTasksDialog({
                       )}
                       {t('tasks.run')}
                     </Button>
-                    {TASK_RESUMABLE_STATUSES.includes(task.status) ? (
+                    {task.status === 'waiting_input' ? (
+                      <AgentTaskResponseForm taskId={task.id} />
+                    ) : TASK_RESUMABLE_STATUSES.includes(task.status) ? (
                       <Button
                         size="sm"
                         variant="ghost"

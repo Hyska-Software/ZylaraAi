@@ -47,6 +47,7 @@ import { PluginUiDisabledBanner } from '@/components/plugins/PluginUiDisabledBan
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { SplashScreen } from '@/components/SplashScreen';
 import type {
+  AgentChannelRunUpdatedPayload,
   AgentRoutineRunEvent,
   AgentTaskUpdatedEvent,
   TurnEventBusPayload,
@@ -362,6 +363,15 @@ export default function App() {
       'failed',
       'declined',
     ]);
+    let unlistenRun: (() => void) | undefined;
+    void listen<AgentChannelRunUpdatedPayload>('zylara:agent-channel-run-updated', (event) => {
+      if (!disposed) {
+        window.dispatchEvent(new CustomEvent('zylara:agent-channel-run-updated', { detail: event.payload }));
+      }
+    }).then((unlisten) => {
+      if (disposed) unlisten();
+      else unlistenRun = unlisten;
+    }).catch(() => {});
     void listen<AgentTaskUpdatedEvent>('zylara:agent-task-updated', (event) => {
       if (disposed) return;
       window.dispatchEvent(
@@ -448,6 +458,7 @@ export default function App() {
     });
     return () => {
       disposed = true;
+      unlistenRun?.();
       unlisten?.();
     };
   }, []);

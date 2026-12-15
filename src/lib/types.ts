@@ -1789,6 +1789,37 @@ export interface AgentChannelMessage {
 export interface AgentChannelPostResult {
   messages: AgentChannelMessage[];
   errors: string[];
+  run?: AgentChannelRun | null;
+}
+
+export type AgentChannelRunStatus =
+  | 'queued'
+  | 'leader_turn'
+  | 'waiting_tasks'
+  | 'waiting_human'
+  | 'synthesis_queued'
+  | 'synthesizing'
+  | 'completed'
+  | 'failed'
+  | 'cancelled';
+
+export interface AgentChannelRun {
+  id: string;
+  channelId: string;
+  userMessageId: string;
+  leaderAgentId: string;
+  leaderConversationId: string | null;
+  status: AgentChannelRunStatus;
+  resultMessageId: string | null;
+  error: string | null;
+  version: number;
+  round: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AgentChannelRunUpdatedPayload {
+  run: AgentChannelRun;
 }
 
 /** Payload of `zylara:agent-channel-updated` emitted by the backend. */
@@ -1854,6 +1885,7 @@ export interface DockerImageInfo {
 export interface AgentTask {
   id: string;
   channelId: string | null;
+  channelRunId?: string | null;
   parentTaskId: string | null;
   ownerAgentId: string;
   createdByAgentId: string | null;

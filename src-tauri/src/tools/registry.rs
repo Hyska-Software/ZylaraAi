@@ -89,6 +89,8 @@ pub struct WorkspaceHandle {
 /// `turn_id` estável, aprovação/observação/eventos e o registro de jobs.
 #[derive(Clone)]
 pub struct ToolCtx {
+    /// Internal turn options carried into the agent tool bridge.
+    pub agent_options: crate::domain::TurnOptions,
     pub db: Arc<Db>,
     pub http: reqwest::Client,
     pub conversation_id: String,
@@ -139,6 +141,30 @@ pub struct ToolCtx {
 }
 
 impl ToolCtx {
+    /// Apply persisted deny rules even to read-only tools.
+    pub fn explicit_denial(&self, tool: &str, target: &str) -> Option<ToolOutcome> {
+        if self.rules.is_empty() { return None; }
+        let conversation = match self.db.get_conversation(&self.conversation_id) {
+            Ok(Some(conversation)) => conversation,
+            _ => return Some(ToolOutcome::error("POLICY_CONTEXT_UNAVAILABLE")),
+        };
+        let policy = crate::policy::PolicyContext {
+            mode: PermissionMode::ReadOnly, plan_mode: false, trusted: true,
+            session_id: &self.conversation_id,
+            workspace_id: conversation.workspace_id.as_deref(),
+            agent_id: conversation.agent_id.as_deref(),
+            rules: &self.rules,
+        };
+        let facts = crate::policy::CallFacts {
+            tool, risk: RiskClass::Read, mutating: false, target: Some(target),
+            inside_workspace: true, secret: false, destructive_reason: None,
+        };
+        match crate::policy::explicit_denial(&policy, &facts) {
+            Some(crate::policy::PolicyDecision::Deny { code, reason }) =>
+                Some(ToolOutcome::error(format!("{code}: {reason}"))),
+            _ => None,
+        }
+    }
     /// Raiz do workspace quando houver (`None` = tools que exigem workspace
     /// devem falhar com `FS_NO_WORKSPACE`).
     pub fn workspace_root(&self) -> Option<&std::path::Path> {
@@ -937,6 +963,7 @@ mod tests {
 
     fn test_ctx() -> ToolCtx {
         ToolCtx {
+            agent_options: Default::default(),
             db: Arc::new(Db::open_in_memory().expect("banco em memória")),
             http: reqwest::Client::new(),
             conversation_id: "conv-1".into(),

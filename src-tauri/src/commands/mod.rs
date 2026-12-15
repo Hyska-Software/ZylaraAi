@@ -6,6 +6,7 @@ pub mod acp;
 pub mod agent_hooks;
 pub mod browser;
 pub mod channels;
+pub mod channel_coordination;
 pub mod computer;
 pub mod composio;
 pub mod diagnostics;

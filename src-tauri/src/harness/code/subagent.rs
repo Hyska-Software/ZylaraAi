@@ -129,6 +129,10 @@ pub struct ParentTurnContext {
     pub workspace_id: Option<String>,
     /// Turn id of the parent request; writable children journal under it.
     pub turn_id: String,
+    /// Effective parent allowlists restrict the child's tool catalog.
+    pub allowed_tools: Option<Vec<String>>,
+    pub allowed_skills: Option<Vec<String>>,
+    pub denied_rules: Vec<crate::domain::ApprovalRule>,
 }
 
 /// Delegation request coming from the `task` tool.
@@ -501,6 +505,23 @@ async fn run_child(
         retain: false,
     };
     db.set_conversation_workspace(&child.id, parent.workspace_id.as_deref())?;
+    db.inherit_subagent_persona(&child.id, &parent.conversation_id)?;
+    let private_root = match db.get_conversation(&parent.conversation_id)? {
+        Some(parent_conversation) if parent_conversation.agent_id.is_some()
+            && parent_conversation.workspace_id.is_none() => {
+            let data = data_dir.as_deref().ok_or_else(|| anyhow::anyhow!("Application data directory is unavailable"))?;
+            Some(match parent_conversation.task_id.as_deref() {
+                Some(task_id) => crate::harness::agent_workspace::prepare_for_task(data, task_id)?,
+                None => crate::harness::agent_workspace::prepare(data, &parent_conversation.id)?,
+            })
+        }
+        _ => None,
+    };
+    let inherited_denials = parent.denied_rules.iter().cloned().map(|mut rule| {
+        rule.scope = crate::domain::ApprovalScope::Session;
+        rule.scope_id = Some(child.id.clone());
+        rule
+    }).collect();
     // The child is read-only for investigation kinds; a worker inherits the
     // parent's autonomous envelope (the caller already verified the parent
     // mode) and gets write/shell tools. The catalog is the execution boundary.
@@ -532,6 +553,10 @@ async fn run_child(
             create_files: false,
             run_code: false,
             subagent_write: request.kind.is_writable(),
+            subagent_workspace_root: private_root,
+            inherited_subagent_denials: inherited_denials,
+            allowed_tools: parent.allowed_tools.clone(),
+            allowed_skills: parent.allowed_skills.clone(),
             journal_owner: request.kind.is_writable().then(|| {
                 crate::domain::JournalOwner {
                     conversation_id: parent.conversation_id.clone(),
@@ -774,6 +799,9 @@ mod tests {
 
     fn parent_context(parent: &crate::domain::Conversation) -> ParentTurnContext {
         ParentTurnContext {
+            allowed_tools: None,
+            allowed_skills: None,
+            denied_rules: Vec::new(),
             conversation_id: parent.id.clone(),
             provider_id: parent.provider_id.clone(),
             model_id: parent.model_id.clone(),
@@ -844,6 +872,9 @@ mod tests {
             &deps,
             &settings,
             ParentTurnContext {
+                allowed_tools: None,
+                allowed_skills: None,
+                denied_rules: Vec::new(),
                 conversation_id: parent.id.clone(),
                 provider_id: parent.provider_id.clone(),
                 model_id: parent.model_id.clone(),
@@ -881,6 +912,72 @@ mod tests {
             .get_conversation(&outcome.conversation_id)
             .expect("conversa filha")
             .is_some());
+    }
+
+    #[tokio::test]
+    async fn agent_child_inherits_tool_limits_and_private_workspace() {
+        use crate::providers::ProviderEvent;
+        let tools = Arc::new(parking_lot::Mutex::new(Vec::<String>::new()));
+        let captured = tools.clone();
+        let streamer: crate::harness::ProviderStreamer = Arc::new(move |request, sink| {
+            *captured.lock() = request.tools.iter().map(|tool| tool.name.clone()).collect();
+            Box::pin(async move {
+                let _ = sink.send(ProviderEvent::TextDelta("Report".into()));
+                let _ = sink.send(ProviderEvent::Done);
+                Ok(())
+            })
+        });
+        let (db, deps, _) = fixture(streamer);
+        let input: crate::agents::AgentInput = serde_json::from_value(serde_json::json!({
+            "name": "Reader", "providerId": "opencode-go", "modelId": "deepseek-v4.1-flash"
+        })).expect("agent input");
+        let agent = db.create_agent(&input).expect("agent");
+        let parent = db.create_agent_conversation(&agent.id, "Parent").expect("parent");
+        let mut context = parent_context(&parent);
+        context.allowed_tools = Some(vec!["read_file".into(), "task".into()]);
+        let runner = runner(&deps, &Settings::default(), context, 0, Arc::new(Mutex::new(UsageInfo::default())));
+        let result = runner.run(request("Inspect"), CancellationToken::new(), None).await.expect("child");
+        let child = db.get_conversation(&result.conversation_id).expect("lookup").expect("child");
+        assert_eq!(child.agent_id.as_deref(), Some(agent.id.as_str()));
+        assert!(tools.lock().iter().any(|tool| tool == "read_file"));
+        assert!(!tools.lock().iter().any(|tool| tool == "write_file" || tool == "task"));
+    }
+
+    #[tokio::test]
+    async fn child_cannot_read_a_path_denied_in_the_parent_session() {
+        use crate::providers::ProviderEvent;
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let streamer: crate::harness::ProviderStreamer = Arc::new(move |request, sink| {
+            let step = calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let denied = request.history.iter().any(|message| message.text.contains("POLICY_DENIED"));
+            Box::pin(async move {
+                if step == 0 {
+                    let _ = sink.send(ProviderEvent::ToolCallStart { index: 0, id: "read".into(), name: "read_file".into() });
+                    let _ = sink.send(ProviderEvent::ToolCallDone { index: 0, arguments: r#"{"path":"private.txt"}"#.into() });
+                } else {
+                    anyhow::ensure!(denied, "Parent denial must reach the child tool");
+                    let _ = sink.send(ProviderEvent::TextDelta("Denied as requested".into()));
+                }
+                let _ = sink.send(ProviderEvent::Done);
+                Ok(())
+            })
+        });
+        let (db, deps, parent) = fixture(streamer);
+        let root = tempfile::tempdir().expect("workspace");
+        std::fs::write(root.path().join("private.txt"), "private").expect("file");
+        let workspace = db.create_workspace("Test", &root.path().to_string_lossy()).expect("workspace");
+        db.set_workspace_trusted(&workspace.id, true).expect("trust");
+        db.set_conversation_workspace(&parent.id, Some(&workspace.id)).expect("bind workspace");
+        let mut context = parent_context(&parent);
+        context.workspace_id = Some(workspace.id);
+        context.denied_rules.push(crate::domain::ApprovalRule {
+            id: "deny".into(), scope: crate::domain::ApprovalScope::Session,
+            scope_id: Some(parent.id), tool: "read_file".into(), matcher: "glob".into(),
+            pattern: "*".into(), decision: crate::domain::ApprovalDecision::Denied, created_at: 1,
+        });
+        let runner = runner(&deps, &Settings::default(), context, 0, Arc::new(Mutex::new(UsageInfo::default())));
+        let outcome = runner.run(request("Read private.txt"), CancellationToken::new(), None).await.expect("child");
+        assert!(outcome.text.contains("Denied"));
     }
 
     #[tokio::test]
@@ -1219,6 +1316,9 @@ mod tests {
         db.set_conversation_workspace(&parent.id, Some(&workspace.id))
             .expect("workspace da conversa");
         let context = ParentTurnContext {
+            allowed_tools: None,
+            allowed_skills: None,
+            denied_rules: Vec::new(),
             conversation_id: parent.id.clone(),
             provider_id: parent.provider_id.clone(),
             model_id: parent.model_id.clone(),

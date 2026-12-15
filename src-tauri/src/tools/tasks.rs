@@ -274,6 +274,18 @@ pub fn run_with_hooks(
     args: &Value,
     hooks: Option<&dyn crate::tools::AgentHooks>,
 ) -> ToolOutcome {
+    run_with_channel_run(db, agent_id, conversation_id, tool, args, None, hooks)
+}
+
+pub fn run_with_channel_run(
+    db: &Db,
+    agent_id: &str,
+    conversation_id: &str,
+    tool: &str,
+    args: &Value,
+    channel_run_id: Option<&str>,
+    hooks: Option<&dyn crate::tools::AgentHooks>,
+) -> ToolOutcome {
     let agent = match db.get_agent(agent_id) {
         Ok(Some(agent)) => agent,
         Ok(None) => {
@@ -294,13 +306,22 @@ pub fn run_with_hooks(
         }
         Err(error) => return ToolOutcome::error(format!("{error:#}")),
     };
-    let channel_leader = conversation
-        .channel_id
-        .as_deref()
-        .and_then(|channel_id| db.get_agent_channel(channel_id).ok().flatten())
-        .is_some_and(|channel| channel.leader_agent_id.as_deref() == Some(agent_id));
+    let leader_run = channel_run_id
+        .and_then(|id| db.get_agent_channel_run(id).ok().flatten())
+        .filter(|run| {
+            run.leader_agent_id == agent_id
+                && run.leader_conversation_id.as_deref() == Some(conversation_id)
+                && matches!(run.status.as_str(), "leader_turn" | "synthesizing")
+        });
     let delegation = agent.capabilities.delegation;
-    let can_delegate = delegation || channel_leader;
+    let can_delegate = delegation || leader_run.as_ref().is_some_and(|run| run.round < 4);
+    if let (Some(run_id), Some(task_id)) = (channel_run_id, json_str(args, "taskId")) {
+        match db.get_agent_task(&task_id) {
+            Ok(Some(task)) if task.channel_run_id.as_deref() == Some(run_id) => {}
+            Ok(_) => return ToolOutcome::error("AGENT_CHANNEL_RUN_FORBIDDEN: task is outside this run"),
+            Err(error) => return ToolOutcome::error(format!("{error:#}")),
+        }
+    }
     let now = crate::domain::now_ms();
     match tool {
         "delegate_task" => {
@@ -333,19 +354,25 @@ pub fn run_with_hooks(
                     .and_then(|task| task.channel_id)
             });
             let input = AgentTaskInput {
-                to_agent_id: to_agent,
+                to_agent_id: to_agent.clone(),
                 title,
                 brief,
                 acceptance: json_str(args, "acceptance").unwrap_or_default(),
                 channel_id: inherited_channel,
                 parent_task_id: conversation.task_id.clone(),
-                workspace_id: conversation.workspace_id.clone().or_else(|| {
+                workspace_id: if channel_run_id.is_some() {
+                    match db.get_agent(&to_agent) {
+                        Ok(Some(target)) => target.workspace_id,
+                        Ok(None) => return ToolOutcome::error("Target agent is unavailable"),
+                        Err(error) => return ToolOutcome::error(format!("{error:#}")),
+                    }
+                } else { conversation.workspace_id.clone().or_else(|| {
                     conversation
                         .task_id
                         .as_deref()
                         .and_then(|task_id| db.get_agent_task(task_id).ok().flatten())
                         .and_then(|task| task.workspace_id)
-                }),
+                }) },
                 max_turns: args.get("maxTurns").and_then(Value::as_u64).map(|v| v as u32),
                 max_tokens: args.get("maxTokens").and_then(Value::as_u64).map(|v| v as u32),
                 max_cost: args.get("maxCost").and_then(Value::as_f64),
@@ -358,7 +385,14 @@ pub fn run_with_hooks(
                 Ok(input) => input,
                 Err(error) => return ToolOutcome::error(error),
             };
-            match db.create_agent_task(&input, Some(agent_id), Some(conversation_id), false, now) {
+            match db.create_agent_task_with_run(
+                &input,
+                Some(agent_id),
+                Some(conversation_id),
+                false,
+                channel_run_id,
+                now,
+            ) {
                 Ok(task) => {
                     let task_id = task.id.clone();
                     notify_task(db, &task_id, hooks);
@@ -383,7 +417,14 @@ pub fn run_with_hooks(
                 .and_then(Value::as_u64)
                 .unwrap_or(50)
                 .clamp(1, 100) as u32;
-            match db.list_agent_tasks_visible(agent_id, channel, status.as_deref(), limit) {
+            let tasks = if let Some(run_id) = channel_run_id {
+                db.list_agent_tasks_for_channel_run(run_id).map(|tasks| tasks.into_iter()
+                    .filter(|task| status.as_deref().map_or(true, |s| task.status == s))
+                    .take(limit as usize).collect())
+            } else {
+                db.list_agent_tasks_visible(agent_id, channel, status.as_deref(), limit)
+            };
+            match tasks {
                 Ok(tasks) => ToolOutcome {
                     content: serde_json::to_string_pretty(&tasks)
                         .unwrap_or_else(|_| "[]".to_string()),
@@ -452,6 +493,7 @@ pub fn run_with_hooks(
             }
             if task.owner_agent_id != agent_id
                 && task.created_by_agent_id.as_deref() != Some(agent_id)
+                && !leader_run.as_ref().is_some_and(|run| task.channel_run_id.as_deref() == Some(run.id.as_str()))
             {
                 return ToolOutcome::error(format!(
                     "AGENT_TASK_FORBIDDEN: {}",
@@ -602,6 +644,11 @@ pub fn run_with_hooks(
                 return ToolOutcome::error(i18n::t("tools.tasks.invalidStatus"));
             }
             let progress = json_str(args, "progress").unwrap_or_default();
+            let blocker = matches!(status.as_str(), "waiting_input" | "waiting_approval" | "review")
+                .then_some(progress.as_str());
+            if blocker.is_some_and(|text| text.trim().is_empty()) {
+                return ToolOutcome::error("Provide the blocker or review details in progress");
+            }
             match db.transition_agent_task(
                 &task_id,
                 Some(task.version),
@@ -609,7 +656,7 @@ pub fn run_with_hooks(
                 &status,
                 "agent",
                 json!({ "progress": progress }),
-                None,
+                blocker,
                 None,
                 now,
             ) {
@@ -701,6 +748,15 @@ pub fn run_with_hooks(
             let Some(channel_id) = json_str(args, "channelId") else {
                 return ToolOutcome::error(i18n::t("tools.tasks.channelIdRequired"));
             };
+            if let Some(run_id) = channel_run_id {
+                let run = match db.get_agent_channel_run(run_id) {
+                    Ok(Some(run)) => run,
+                    _ => return ToolOutcome::error("Channel run is unavailable"),
+                };
+                if run.channel_id != channel_id || matches!(run.status.as_str(), "completed" | "failed" | "cancelled") {
+                    return ToolOutcome::error("AGENT_CHANNEL_RUN_FORBIDDEN: channel is outside the active run");
+                }
+            }
             let Some(content) = json_str(args, "content") else {
                 return ToolOutcome::error(i18n::t("tools.tasks.contentRequired"));
             };
@@ -1206,7 +1262,15 @@ mod tests {
             .get_or_create_channel_conversation(&channel.id, &second.id, "#Lançamento · Bia")
             .expect("member thread");
 
-        let delegated = run(
+        let (_, queued) = db.append_agent_channel_post_with_run(
+            &channel.id, "Summarize", &[], &first.id, crate::domain::now_ms(),
+        ).expect("post");
+        let claimed = db.claim_channel_run(&queued.id, queued.version, crate::domain::now_ms())
+            .expect("claim").expect("claimed");
+        let bound = db.set_agent_channel_run_conversation(
+            &claimed.id, &leader_thread.id, claimed.version, crate::domain::now_ms(),
+        ).expect("bind");
+        let delegated = run_with_channel_run(
             &db,
             &first.id,
             &leader_thread.id,
@@ -1216,6 +1280,8 @@ mod tests {
                 "title": "Resumo",
                 "brief": "Resuma a conversa.",
             }),
+            Some(&bound.id),
+            None,
         );
         assert!(!delegated.is_error, "{}", delegated.content);
         let value: serde_json::Value = serde_json::from_str(&delegated.content).expect("json");
@@ -1227,6 +1293,29 @@ mod tests {
             value["originConversationId"].as_str(),
             Some(leader_thread.id.as_str())
         );
+        let parent_id = value["id"].as_str().expect("task id");
+        let child = db.create_agent_task_with_run(&crate::agents::AgentTaskInput {
+            to_agent_id: first.id.clone(), title: "Follow-up".into(), brief: "Inspect".into(),
+            channel_id: Some(channel.id.clone()), parent_task_id: Some(parent_id.into()),
+            ..Default::default()
+        }, Some(&second.id), Some(&member_thread.id), false, Some(&bound.id), crate::domain::now_ms())
+            .expect("child task");
+        let cancelled = run_with_channel_run(&db, &first.id, &leader_thread.id, "task_cancel",
+            &serde_json::json!({ "taskId": child.id, "reason": "Reassign" }), Some(&bound.id), None);
+        assert!(!cancelled.is_error, "{}", cancelled.content);
+        assert_eq!(task_status(&db, &child.id), "cancelled");
+        let unrelated = db.create_agent_task(&crate::agents::AgentTaskInput {
+            to_agent_id: second.id.clone(), title: "Unrelated".into(), brief: "Other work".into(),
+            channel_id: Some(channel.id.clone()), ..Default::default()
+        }, None, None, true, crate::domain::now_ms()).expect("unrelated task");
+        let outside = run_with_channel_run(&db, &first.id, &leader_thread.id, "task_get",
+            &serde_json::json!({ "taskId": unrelated.id }), Some(&bound.id), None);
+        assert!(outside.is_error);
+        assert!(outside.content.contains("AGENT_CHANNEL_RUN_FORBIDDEN"));
+        let listed = run_with_channel_run(&db, &first.id, &leader_thread.id, "task_list",
+            &serde_json::json!({}), Some(&bound.id), None);
+        assert!(!listed.is_error);
+        assert!(!listed.content.contains(&unrelated.id));
 
         let denied = run(
             &db,

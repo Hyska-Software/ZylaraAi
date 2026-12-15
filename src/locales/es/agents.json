@@ -994,6 +994,23 @@
     "unknownRole": "Rol desconocido: {{role}}"
   },
   "channel": {
+    "coordination": {
+      "exchanges": "Conversaciones directas",
+      "title": "Coordinación del equipo",
+      "cancel": "Cancelar ejecución",
+      "cancelError": "No se pudo cancelar la ejecución",
+      "status": {
+        "queued": "En cola",
+        "leader_turn": "Líder planificando",
+        "waiting_tasks": "Esperando tareas",
+        "waiting_human": "Necesita tu respuesta",
+        "synthesis_queued": "Preparando revisión",
+        "synthesizing": "Líder revisando",
+        "completed": "Completada",
+        "failed": "Falló",
+        "cancelled": "Cancelada"
+      }
+    },
     "you": "Tú",
     "unknownAgent": "Agente desconocido",
     "system": "Sistema",
@@ -1045,6 +1062,11 @@
     "moreTasks_zero": "+{{count}} tareas"
   },
   "tasks": {
+    "subagents": "Subagentes",
+    "subagentsError": "No se pudieron cargar los subagentes",
+    "response": "Respuesta a la tarea",
+    "sendResponse": "Enviar respuesta",
+    "responseError": "No se pudo enviar la respuesta",
     "noThreadTitle": "Esta tarea aún no tiene hilo",
     "noThreadDescription": "Ejecuta la tarea para crear el hilo del agente.",
     "cancelTitle": "¿Cancelar tarea?",

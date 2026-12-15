@@ -61,7 +61,15 @@ function liveMessages(target: CodeSubagentTab, live: NonNullable<ReturnType<type
 }
 
 function useLive(target: CodeSubagentTab) {
-  return useChatStore((state) => state.streaming?.subagents?.[target.taskCallId] ?? null);
+  return useChatStore((state) => {
+    const visible = state.streaming?.subagents?.[target.taskCallId];
+    if (visible?.conversationId === target.conversationId) return visible;
+    for (const stream of Object.values(state.streamsByConversation)) {
+      const child = stream.subagents?.[target.taskCallId];
+      if (child?.conversationId === target.conversationId) return child;
+    }
+    return null;
+  });
 }
 
 function statusOfDetail(detail: ConversationDetail | null): 'done' | 'error' | 'cancelled' {
