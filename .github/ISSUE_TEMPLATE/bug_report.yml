@@ -1,0 +1,56 @@
+name: Relatar um bug
+description: Reporte um comportamento inesperado do aplicativo.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Não inclua API keys, tokens, credenciais, dados pessoais, banco de dados local
+        ou logs sem sanitização. Para vulnerabilidades, use o canal privado descrito
+        em SECURITY.md, não uma issue pública.
+  - type: input
+    id: app-version
+    attributes:
+      label: Versão do Zylara
+      description: Informe a versão exibida em Configurações → Sobre.
+      placeholder: 0.19.1
+    validations:
+      required: true
+  - type: dropdown
+    id: operating-system
+    attributes:
+      label: Sistema operacional
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Outro
+    validations:
+      required: true
+  - type: textarea
+    id: steps-to-reproduce
+    attributes:
+      label: Como reproduzir
+      description: Liste os passos mínimos para reproduzir o problema.
+      placeholder: "1. ...\n2. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Comportamento esperado
+    validations:
+      required: true
+  - type: textarea
+    id: actual-behavior
+    attributes:
+      label: Comportamento observado
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnósticos sanitizados
+      description: Opcional. Remova tokens, caminhos pessoais, conteúdo privado e qualquer credencial antes de compartilhar.
+    validations:
+      required: false

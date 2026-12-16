@@ -146,6 +146,10 @@ cargo test --lib tools::web_search::tests::live -- --ignored --nocapture
 cargo test --lib tools::fetch_url::tests::live -- --ignored --nocapture
 ```
 
+## Contribuindo
+
+Contribuições são bem-vindas por pull request. Leia o [guia de contribuição](CONTRIBUTING.md) antes de começar. Para reportar uma vulnerabilidade com segurança, siga a [política de segurança](SECURITY.md) e não publique detalhes exploráveis em uma issue.
+
 ## Estrutura
 
 ```

@@ -1,0 +1,37 @@
+name: Sugerir uma funcionalidade
+description: Compartilhe um problema ou necessidade que o Zylara poderia resolver.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Para mudanças amplas, alinhe a proposta com o mantenedor antes de abrir um
+        pull request. Não inclua segredos ou dados pessoais.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual problema você quer resolver?
+      description: Descreva a necessidade, não apenas a solução desejada.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Solução proposta
+      description: Como você imagina que o Zylara poderia ajudar?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+      description: Opcional. Descreva soluções ou contornos que você já avaliou.
+    validations:
+      required: false
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribuição
+      options:
+        - label: Tenho interesse em ajudar a implementar esta proposta.
+          required: false
