@@ -1785,6 +1785,8 @@ export interface AgentChannel {
   kind?: 'channel' | 'dm';
   /** Agent that answers first and may delegate work to other members. */
   leaderAgentId?: string | null;
+  /** Shared workspace override for channel member turns and tasks. */
+  workspaceId?: string | null;
   /** Posição manual na seção Canais (0 = ordem por recência). */
   sortOrder?: number;
   memberIds: string[];
@@ -1797,6 +1799,7 @@ export interface AgentChannelInput {
   name: string;
   memberIds: string[];
   leaderAgentId?: string | null;
+  workspaceId?: string | null;
 }
 
 export interface AgentChannelMessage {

@@ -969,6 +969,11 @@
     "noLeader": "Ninguno — todos responden",
     "leaderListAria": "Líder del canal",
     "leaderHint": "El líder responde primero y puede delegar tareas específicas a los demás miembros. Sin líder, el canal responde como antes (menciones o todos).",
+    "workspace": "Carpeta del canal",
+    "workspaceDefault": "Usar la carpeta predeterminada de cada agente",
+    "workspaceHint": "Al seleccionarla, esta carpeta reemplaza la de cada participante para las respuestas y tareas delegadas del canal.",
+    "workspaceUntrusted": "{{name}} (no confiable)",
+    "workspaceLoadError": "No se pudieron cargar las carpetas: {{cause}}",
     "delete": "Eliminar canal",
     "save": "Guardar canal",
     "create": "Crear canal"

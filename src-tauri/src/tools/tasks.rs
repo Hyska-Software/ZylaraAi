@@ -358,12 +358,16 @@ pub fn run_with_channel_run(
                 title,
                 brief,
                 acceptance: json_str(args, "acceptance").unwrap_or_default(),
-                channel_id: inherited_channel,
+                channel_id: inherited_channel.clone(),
                 parent_task_id: conversation.task_id.clone(),
                 workspace_id: if channel_run_id.is_some() {
-                    match db.get_agent(&to_agent) {
-                        Ok(Some(target)) => target.workspace_id,
-                        Ok(None) => return ToolOutcome::error("Target agent is unavailable"),
+                    let Some(channel_id) = inherited_channel.as_deref() else {
+                        return ToolOutcome::error(
+                            "AGENT_CHANNEL_RUN_FORBIDDEN: task has no channel context",
+                        );
+                    };
+                    match db.resolve_agent_channel_workspace(channel_id, &to_agent) {
+                        Ok(workspace_id) => workspace_id,
                         Err(error) => return ToolOutcome::error(format!("{error:#}")),
                     }
                 } else { conversation.workspace_id.clone().or_else(|| {
@@ -1245,12 +1249,18 @@ mod tests {
         let db = Db::open_in_memory().expect("db");
         let first = agent(&db, "Ana", false);
         let second = agent(&db, "Bia", false);
+        let workspace = db
+            .create_workspace("Canal", "C:/projects/channel")
+            .expect("workspace");
+        db.set_workspace_trusted(&workspace.id, true)
+            .expect("trust workspace");
         let channel = db
             .create_agent_channel(
                 &crate::agents::AgentChannelInput {
                     name: "Lançamento".to_string(),
                     member_ids: vec![first.id.clone(), second.id.clone()],
                     leader_agent_id: Some(first.id.clone()),
+                    workspace_id: Some(workspace.id.clone()),
                 },
                 crate::domain::now_ms(),
             )
@@ -1294,6 +1304,14 @@ mod tests {
             Some(leader_thread.id.as_str())
         );
         let parent_id = value["id"].as_str().expect("task id");
+        let delegated_task = db
+            .get_agent_task(parent_id)
+            .expect("load delegated task")
+            .expect("delegated task");
+        assert_eq!(
+            delegated_task.workspace_id.as_deref(),
+            Some(workspace.id.as_str())
+        );
         let child = db.create_agent_task_with_run(&crate::agents::AgentTaskInput {
             to_agent_id: first.id.clone(), title: "Follow-up".into(), brief: "Inspect".into(),
             channel_id: Some(channel.id.clone()), parent_task_id: Some(parent_id.into()),

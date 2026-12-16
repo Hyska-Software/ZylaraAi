@@ -21,6 +21,55 @@ fn to_error(error: impl std::fmt::Display) -> String {
     format!("{error:#}")
 }
 
+fn assign_task_workspace(db: &crate::db::Db, input: &mut AgentTaskInput) -> Result<(), String> {
+    if let Some(channel_id) = input.channel_id.as_deref() {
+        let channel = db
+            .get_agent_channel(channel_id)
+            .map_err(to_error)?
+            .ok_or_else(|| {
+                crate::i18n::t_args(
+                    "channels.errors.notFound",
+                    &[("channel_id", channel_id)],
+                )
+            })?;
+        if channel.kind == "channel" {
+            if let Some(workspace_id) = channel.workspace_id {
+                input.workspace_id = Some(workspace_id);
+            } else if input.workspace_id.is_none() {
+                input.workspace_id = db
+                    .resolve_agent_channel_workspace(channel_id, &input.to_agent_id)
+                    .map_err(to_error)?;
+            }
+        } else if input.workspace_id.is_none() {
+            input.workspace_id = db
+                .get_agent(&input.to_agent_id)
+                .map_err(to_error)?
+                .and_then(|agent| agent.workspace_id);
+        }
+    } else if input.workspace_id.is_none() {
+        input.workspace_id = db
+            .get_agent(&input.to_agent_id)
+            .map_err(to_error)?
+            .and_then(|agent| agent.workspace_id);
+    }
+
+    if let Some(workspace_id) = input.workspace_id.as_deref() {
+        let workspace = db
+            .get_workspace(workspace_id)
+            .map_err(to_error)?
+            .ok_or_else(|| {
+                crate::i18n::t_args(
+                    "workspace.errors.notFound",
+                    &[("workspace_id", workspace_id)],
+                )
+            })?;
+        if !workspace.trusted {
+            return Err(crate::i18n::t("workspace.errors.untrusted"));
+        }
+    }
+    Ok(())
+}
+
 /// Task turns run in the background but must remain inspectable: persist the
 /// turn events and publish them on the global bus so an open task thread shows
 /// progress while the task is still running (and can reattach after reload).
@@ -112,13 +161,7 @@ pub fn create_agent_task(
     input: AgentTaskInput,
 ) -> Result<AgentTask, String> {
     let mut input = input.normalize()?;
-    if input.workspace_id.is_none() {
-        input.workspace_id = state
-            .db
-            .get_agent(&input.to_agent_id)
-            .map_err(to_error)?
-            .and_then(|agent| agent.workspace_id);
-    }
+    assign_task_workspace(&state.db, &mut input)?;
     state
         .db
         .create_agent_task(&input, None, None, true, crate::domain::now_ms())
@@ -541,23 +584,32 @@ async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
         }
     };
 
-    if let Some(workspace_id) = task.workspace_id.as_deref() {
-        if let Err(error) =
-            state
-                .db
-                .set_conversation_workspace(&conversation.id, Some(workspace_id))
-        {
-            return finish_failure(
-                app,
-                &task,
-                &format!("AGENT_TASK_WORKSPACE_UNAVAILABLE: {error:#}"),
+    if let Err(error) = crate::commands::workspace::bind_conversation_workspace(
+        &state.db,
+        &conversation.id,
+        task.workspace_id.as_deref(),
+        crate::computer::browser::global(),
+    )
+    .await
+    {
+        if error.contains("AGENT_WORKSPACE_BUSY") {
+            let _ = state.db.transition_agent_task(
+                &task.id,
+                Some(task.version),
+                Some(&task.owner_agent_id),
+                "queued",
+                "system",
+                serde_json::json!({ "reason": "conversation busy" }),
+                None,
+                None,
+                crate::domain::now_ms(),
             );
+            return Ok(());
         }
-    } else if let Err(error) = state.db.set_conversation_workspace(&conversation.id, None) {
         return finish_failure(
             app,
             &task,
-            &format!("AGENT_TASK_WORKSPACE_UNAVAILABLE: {error:#}"),
+            &format!("AGENT_TASK_WORKSPACE_UNAVAILABLE: {error}"),
         );
     }
 
@@ -1191,6 +1243,32 @@ mod tests {
     }
 
     #[test]
+    fn channel_task_uses_the_channel_workspace_override() {
+        let db = crate::db::Db::open_in_memory().expect("db");
+        let owner = agent(&db, "Bia");
+        let workspace = db
+            .create_workspace("Canal", "C:/projects/channel")
+            .expect("workspace");
+        db.set_workspace_trusted(&workspace.id, true)
+            .expect("trust workspace");
+        let channel = db
+            .create_agent_channel(
+                &crate::agents::AgentChannelInput {
+                    name: "Projeto".to_string(),
+                    member_ids: vec![owner.id.clone()],
+                    leader_agent_id: None,
+                    workspace_id: Some(workspace.id.clone()),
+                },
+                crate::domain::now_ms(),
+            )
+            .expect("channel");
+        let mut input = task_input(&channel.id, &owner.id);
+
+        assign_task_workspace(&db, &mut input).expect("workspace assignment");
+        assert_eq!(input.workspace_id.as_deref(), Some(workspace.id.as_str()));
+    }
+
+    #[test]
     fn completed_task_publishes_its_result_to_the_channel() {
         let db = crate::db::Db::open_in_memory().expect("db");
         let owner = agent(&db, "Bia");
@@ -1201,6 +1279,7 @@ mod tests {
                     name: "Lançamento".to_string(),
                     member_ids: vec![owner.id.clone()],
                     leader_agent_id: None,
+                    workspace_id: None,
                 },
                 now,
             )
@@ -1245,6 +1324,7 @@ mod tests {
                     name: "Lançamento".to_string(),
                     member_ids: vec![leader.id.clone(), member.id.clone()],
                     leader_agent_id: Some(leader.id.clone()),
+                    workspace_id: None,
                 },
                 now,
             )

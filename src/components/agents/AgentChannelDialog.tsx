@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { AgentAvatar } from './AgentAvatar';
 import { AgentConfirmDialog } from './AgentConfirmDialog';
 import { AgentDialogBody } from './AgentDialogBody';
+import { AgentWorkspacePicker } from './AgentWorkspacePicker';
 import {
   Button,
   Dialog,
@@ -17,13 +18,14 @@ import {
   DialogTitle,
   Input,
   Label,
+  NativeSelect,
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui';
 import { api } from '@/lib/api';
 import { selectActiveAgents, useAgentStore } from '@/lib/store';
-import type { AgentChannel } from '@/lib/types';
+import type { AgentChannel, Workspace } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 export function AgentChannelDialog({
@@ -44,6 +46,9 @@ export function AgentChannelDialog({
   const [name, setName] = useState('');
   const [memberIds, setMemberIds] = useState<string[]>([]);
   const [leaderAgentId, setLeaderAgentId] = useState<string | null>(null);
+  const [workspaceId, setWorkspaceId] = useState('');
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [workspacesLoading, setWorkspacesLoading] = useState(false);
   const [leaderOpen, setLeaderOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -54,10 +59,41 @@ export function AgentChannelDialog({
     setName(channel?.name ?? '');
     setMemberIds(channel?.memberIds ?? []);
     setLeaderAgentId(channel?.leaderAgentId ?? null);
+    setWorkspaceId(channel?.workspaceId ?? '');
     setLeaderOpen(false);
     setDeleteConfirmOpen(false);
     setError(null);
   }, [open, channel]);
+
+  useEffect(() => {
+    if (!open) return;
+    let disposed = false;
+    setWorkspacesLoading(true);
+    void api
+      .listWorkspaces()
+      .then((items) => {
+        if (!disposed) {
+          setWorkspaces(items);
+          if (
+            channel?.workspaceId &&
+            !items.some((workspace) => workspace.id === channel.workspaceId)
+          ) {
+            setWorkspaceId((current) => (current === channel.workspaceId ? '' : current));
+          }
+        }
+      })
+      .catch((cause) => {
+        if (!disposed) {
+          setError(t('channelDialog.workspaceLoadError', { cause: String(cause) }));
+        }
+      })
+      .finally(() => {
+        if (!disposed) setWorkspacesLoading(false);
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [open, t, channel?.workspaceId]);
 
   const memberAgents = agents.filter((agent) => memberIds.includes(agent.id));
   const selectedLeader = leaderAgentId
@@ -110,6 +146,7 @@ export function AgentChannelDialog({
         name: name.trim(),
         memberIds,
         leaderAgentId: selectedLeader?.id ?? null,
+        workspaceId: workspaceId || null,
       };
       const saved = channel
         ? await api.updateAgentChannel(channel.id, input)
@@ -301,6 +338,37 @@ export function AgentChannelDialog({
               {t('channelDialog.leaderHint')}
             </p>
           </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="channel-workspace">{t('channelDialog.workspace')}</Label>
+            <NativeSelect
+              id="channel-workspace"
+              value={workspaceId}
+              disabled={saving || workspacesLoading}
+              onChange={(event) => setWorkspaceId(event.target.value)}
+            >
+              <option value="">{t('channelDialog.workspaceDefault')}</option>
+              {workspaces.map((workspace) => (
+                <option key={workspace.id} value={workspace.id} disabled={!workspace.trusted}>
+                  {workspace.trusted
+                    ? workspace.name
+                    : t('channelDialog.workspaceUntrusted', { name: workspace.name })}
+                </option>
+              ))}
+            </NativeSelect>
+            <AgentWorkspacePicker
+              onSelected={(workspace) => {
+                setError(null);
+                setWorkspaces((current) => [
+                  ...current.filter((item) => item.id !== workspace.id),
+                  workspace,
+                ]);
+                setWorkspaceId(workspace.id);
+              }}
+            />
+            <p className="text-[10px] text-foreground-subtle">
+              {t('channelDialog.workspaceHint')}
+            </p>
+          </div>
           {error ? (
             <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12px] text-danger">
               {error}
@@ -323,7 +391,13 @@ export function AgentChannelDialog({
           </Button>
           <Button
             variant="primary"
-            disabled={saving || !name.trim() || agents.length === 0 || memberIds.length === 0}
+            disabled={
+              saving ||
+              workspacesLoading ||
+              !name.trim() ||
+              agents.length === 0 ||
+              memberIds.length === 0
+            }
             onClick={() => void save()}
           >
             {saving ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : null}

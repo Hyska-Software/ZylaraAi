@@ -69,7 +69,7 @@ async fn deliver_inbox_item(app: AppHandle, item: AgentInboxItem) {
             },
         );
     };
-    if let Some(run_id) = item.channel_run_id.as_deref() {
+    let channel_run = if let Some(run_id) = item.channel_run_id.as_deref() {
         let run = db.get_agent_channel_run(run_id).ok().flatten();
         let Some(run) = run.filter(|run|
             matches!(run.status.as_str(), "waiting_tasks" | "waiting_human"))
@@ -79,7 +79,10 @@ async fn deliver_inbox_item(app: AppHandle, item: AgentInboxItem) {
         let budget = db.channel_run_usage(run_id).and_then(|(tokens, cost, turns)|
             crate::agents::coordination::check_budget(tokens, cost, turns, run.created_at, now_ms()));
         if let Err(error) = budget { return fail(format!("{error:#}")); }
-    }
+        Some(run)
+    } else {
+        None
+    };
     let agent = match db.get_agent(&item.recipient_agent_id) {
         Ok(Some(agent)) if !agent.is_archived() => agent,
         Ok(Some(_)) => return fail(crate::i18n::t("inbox.errors.recipientArchived")),
@@ -109,6 +112,18 @@ async fn deliver_inbox_item(app: AppHandle, item: AgentInboxItem) {
         Ok(conversation) => conversation,
         Err(error) => return fail(format!("{error:#}")),
     };
+    if let Some(run) = channel_run.as_ref() {
+        if let Err(error) = super::channels::bind_channel_agent_workspace(
+            &db,
+            &run.channel_id,
+            &agent.id,
+            &conversation.id,
+        )
+        .await
+        {
+            return fail(error);
+        }
+    }
     let settings = crate::config::load_settings(&app);
     let limits = crate::concurrency::TurnLimits {
         global: settings.max_concurrent_turns.max(1) as usize,

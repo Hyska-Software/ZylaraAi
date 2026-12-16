@@ -7617,6 +7617,7 @@ mod agent_loop_tests {
         let team = temp.db.create_agent_channel(&crate::agents::AgentChannelInput {
             name: "Team".into(), member_ids: vec![leader.id.clone(), worker.id.clone()],
             leader_agent_id: Some(leader.id.clone()),
+            workspace_id: None,
         }, crate::domain::now_ms()).expect("channel");
         let (_, run) = temp.db.append_agent_channel_post_with_run(
             &team.id, "Review", &[], &leader.id, crate::domain::now_ms(),
@@ -7677,6 +7678,7 @@ mod agent_loop_tests {
         let team = temp.db.create_agent_channel(&crate::agents::AgentChannelInput {
             name: "Team".into(), member_ids: vec![leader.id.clone(), peer.id.clone()],
             leader_agent_id: Some(leader.id.clone()),
+            workspace_id: None,
         }, crate::domain::now_ms()).expect("channel");
         let (_, run) = temp.db.append_agent_channel_post_with_run(&team.id, "Discuss", &[], &leader.id,
             crate::domain::now_ms()).expect("post");
@@ -7738,6 +7740,7 @@ mod agent_loop_tests {
         let team = temp.db.create_agent_channel(&crate::agents::AgentChannelInput {
             name: "Team".into(), member_ids: vec![leader.id.clone(), worker.id.clone()],
             leader_agent_id: Some(leader.id.clone()),
+            workspace_id: None,
         }, crate::domain::now_ms()).expect("channel");
         let (_, run) = temp.db.append_agent_channel_post_with_run(&team.id, "Inspect", &[], &leader.id, crate::domain::now_ms()).expect("post");
         let run = temp.db.claim_channel_run(&run.id, run.version, crate::domain::now_ms()).expect("claim").expect("run");
@@ -7893,6 +7896,7 @@ mod agent_loop_tests {
         let team = temp.db.create_agent_channel(&crate::agents::AgentChannelInput {
             name: "Live smoke".into(), member_ids: vec![leader.id.clone(), worker.id.clone()],
             leader_agent_id: Some(leader.id.clone()),
+            workspace_id: None,
         }, crate::domain::now_ms()).expect("channel");
         let (_, run) = temp.db.append_agent_channel_post_with_run(
             &team.id, "Ask the worker to inspect the sample and report its value.", &[], &leader.id,
@@ -14066,6 +14070,7 @@ mod agent_loop_tests {
                     name: "Progress channel".to_string(),
                     member_ids: vec![agent.id.clone()],
                     leader_agent_id: None,
+                    workspace_id: None,
                 },
                 crate::domain::now_ms(),
             )

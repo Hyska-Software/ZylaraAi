@@ -22,6 +22,44 @@ fn to_error(error: impl std::fmt::Display) -> String {
     format!("{error:#}")
 }
 
+fn validate_channel_workspace(db: &crate::db::Db, input: &AgentChannelInput) -> Result<(), String> {
+    let Some(workspace_id) = input.workspace_id.as_deref() else {
+        return Ok(());
+    };
+    let workspace = db
+        .get_workspace(workspace_id)
+        .map_err(to_error)?
+        .ok_or_else(|| {
+            crate::i18n::t_args(
+                "workspace.errors.notFound",
+                &[("workspace_id", workspace_id)],
+            )
+        })?;
+    if !workspace.trusted {
+        return Err(crate::i18n::t("workspace.errors.untrusted"));
+    }
+    Ok(())
+}
+
+pub(crate) async fn bind_channel_agent_workspace(
+    db: &crate::db::Db,
+    channel_id: &str,
+    agent_id: &str,
+    conversation_id: &str,
+) -> Result<(), String> {
+    let workspace_id = db
+        .resolve_agent_channel_workspace(channel_id, agent_id)
+        .map_err(to_error)?;
+    crate::commands::workspace::bind_conversation_workspace(
+        db,
+        conversation_id,
+        workspace_id.as_deref(),
+        crate::computer::browser::global(),
+    )
+    .await
+    .map(|_| ())
+}
+
 fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
@@ -323,6 +361,7 @@ pub fn create_agent_channel(
     input: AgentChannelInput,
 ) -> Result<AgentChannel, String> {
     let input = input.normalize()?;
+    validate_channel_workspace(&state.db, &input)?;
     state
         .db
         .create_agent_channel(&input, now_ms())
@@ -336,6 +375,7 @@ pub fn update_agent_channel(
     input: AgentChannelInput,
 ) -> Result<AgentChannel, String> {
     let input = input.normalize()?;
+    validate_channel_workspace(&state.db, &input)?;
     state
         .db
         .update_agent_channel(&channel_id, &input, now_ms())
@@ -704,6 +744,20 @@ pub async fn post_agent_channel_message(
                 continue;
             }
         };
+        if let Err(error) = bind_channel_agent_workspace(
+            &db,
+            &channel.id,
+            &agent.id,
+            &conversation.id,
+        )
+        .await
+        {
+            errors.push(crate::i18n::t_args(
+                "channels.errors.workspaceUnavailable",
+                &[("agent", &agent.name), ("error", &error)],
+            ));
+            continue;
+        }
         let is_leader = leader_target.as_deref() == Some(agent_id.as_str());
         if is_leader {
             if let Some((run_id, version)) = channel_run
@@ -958,6 +1012,69 @@ mod tests {
             ("a".to_string(), "Ana".to_string()),
             ("b".to_string(), "Bia".to_string()),
         ]
+    }
+
+    #[test]
+    fn channel_workspace_validation_requires_a_trusted_workspace() {
+        let db = crate::db::Db::open_in_memory().expect("db");
+        let workspace = db
+            .create_workspace("Projeto", "C:/projects/channel")
+            .expect("workspace");
+        let input = AgentChannelInput {
+            name: "Projeto".to_string(),
+            member_ids: vec!["agent-1".to_string()],
+            leader_agent_id: None,
+            workspace_id: Some(workspace.id.clone()),
+        };
+
+        let error = validate_channel_workspace(&db, &input).expect_err("untrusted workspace");
+        assert!(error.contains("AGENT_WORKSPACE_UNTRUSTED"));
+        db.set_workspace_trusted(&workspace.id, true)
+            .expect("trust workspace");
+        assert!(validate_channel_workspace(&db, &input).is_ok());
+    }
+
+    #[tokio::test]
+    async fn channel_workspace_binding_applies_to_the_member_thread() {
+        let db = crate::db::Db::open_in_memory().expect("db");
+        let agent_input: crate::agents::AgentInput = serde_json::from_value(serde_json::json!({
+            "name": "Ana",
+            "providerId": "opencode-go",
+            "modelId": "deepseek-v4.1-flash"
+        }))
+        .expect("agent input");
+        let agent = db.create_agent(&agent_input).expect("agent");
+        let workspace = db
+            .create_workspace("Canal", "C:/projects/channel")
+            .expect("workspace");
+        db.set_workspace_trusted(&workspace.id, true)
+            .expect("trust workspace");
+        let channel = db
+            .create_agent_channel(
+                &crate::agents::AgentChannelInput {
+                    name: "Projeto".to_string(),
+                    member_ids: vec![agent.id.clone()],
+                    leader_agent_id: None,
+                    workspace_id: Some(workspace.id.clone()),
+                },
+                crate::domain::now_ms(),
+            )
+            .expect("channel");
+        let conversation = db
+            .get_or_create_channel_conversation(&channel.id, &agent.id, "#Projeto · Ana")
+            .expect("channel thread");
+
+        bind_channel_agent_workspace(&db, &channel.id, &agent.id, &conversation.id)
+            .await
+            .expect("bind channel folder");
+        assert_eq!(
+            db.get_conversation(&conversation.id)
+                .expect("reload conversation")
+                .expect("conversation")
+                .workspace_id
+                .as_deref(),
+            Some(workspace.id.as_str())
+        );
     }
 
     #[test]

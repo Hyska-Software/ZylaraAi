@@ -125,9 +125,10 @@ main conversation, with `source` schedule/event/manual, `scheduled_for`,
 
 ### `agent_channels` / `agent_channel_members` / `agent_channel_messages`
 
-A channel has a name, members (up to 6), a `pinned` state and manual order
-(`sort_order`); pinned channels appear first, keeping the manual order within
-each group. The history is chronological `user`/`agent`; each message stores
+A channel has a name, members (up to 6), an optional shared `workspace_id`, a
+`pinned` state and manual order (`sort_order`); pinned channels appear first,
+keeping the manual order within each group. The history is chronological
+`user`/`agent`; each message stores
 `attachments` (JSON `[]` in old ones). Each member has a hidden private thread
 (`conversations.channel_id`) used for the real turn.
 
@@ -248,10 +249,15 @@ the renderer sends the Chat profile and the conversation has no folder selected:
 - The agent editor and the conversation header allow choosing a folder without
   opening Code; an external folder must be marked as trusted. Changing
   the conversation's folder is refused while any of its turns is active.
-- The conversation keeps the workspace it was created with: changing the persona's
+- A normal agent thread keeps the workspace it was created with: changing the persona's
   default workspace later does not change existing threads. Selecting the internal folder
   again does not move or delete files.
 - The conversation inherits `workspace_id` and `permission_mode` from the agent on creation.
+- A selected channel workspace (`agent_channels.workspace_id`) overrides each
+  member's workspace for hidden channel turns, run-scoped inbox replies and tasks
+  created in that channel. Clearing it restores each member's fixed workspace
+  (or internal folder). Turns bind the effective folder before starting; tasks
+  keep the workspace snapshot assigned when they were created.
 - The Code prompt receives the `# Agent profile` block (identity/instructions/
   memory) and the snapshot key includes `agent.id` + `prompt_version`.
 - In direct Agents conversations — including the main conversation used by
@@ -441,6 +447,10 @@ route-level, not an infinite retry.
   is active. `task_wait` does not enter the leader's catalog in that turn.
   `@name` mentions become hints for the leader; without a leader, the old routing
   (mentions or everyone) continues. Archiving/deleting the leader clears the field.
+- Optional channel workspace (`agent_channels.workspace_id`) is set in the channel
+  editor; a new folder must be explicitly trusted. It overrides the members'
+  individual folders only inside this channel. With no override, each member uses
+  its own fixed workspace; removing the override restores that behavior.
 - The `agent_channel_messages` schema stores `attachments` (JSON with
   `AttachmentInfo` metadata; additive column, old messages have `[]`).
 - The channel view mirrors the agents' standard chat (same column, messages,

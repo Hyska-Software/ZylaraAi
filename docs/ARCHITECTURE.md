@@ -125,7 +125,7 @@ agent_memories(id PK, agent_id, kind, content, source_conversation_id NULL, pinn
 agent_routines(id PK, agent_id, title, prompt, schedule_kind, interval_minutes, hour, minute, enabled,
                conversation_id NULL, next_run_at, last_run_at NULL, last_status NULL, last_error NULL,
                created_at, updated_at)
-agent_channels(id PK, name, kind, pinned, sort_order, created_at, updated_at)
+agent_channels(id PK, name, kind, workspace_id NULL, pinned, sort_order, created_at, updated_at)
 agent_channel_members(channel_id, agent_id, PK(channel_id, agent_id))
 agent_channel_messages(id PK, channel_id, role, agent_id NULL, content, created_at)
 messages(id PK, conversation_id, role, content, reasoning, status, tool_calls JSON,

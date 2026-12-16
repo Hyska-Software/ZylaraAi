@@ -266,6 +266,7 @@ CREATE TABLE IF NOT EXISTS agent_channels (
   kind        TEXT NOT NULL DEFAULT 'channel',
   dm_key      TEXT,
   leader_agent_id TEXT,
+  workspace_id TEXT,
   pinned      INTEGER NOT NULL DEFAULT 0,
   sort_order  INTEGER NOT NULL DEFAULT 0,
   created_at  INTEGER NOT NULL,
@@ -1522,6 +1523,16 @@ fn migrate_agent_channel_messages_schema(conn: &Connection) -> Result<()> {
         "agent_channel_messages",
         "attachments",
         "ALTER TABLE agent_channel_messages ADD COLUMN attachments TEXT NOT NULL DEFAULT '[]'",
+    )
+}
+
+/// Shared channels: optional channel-level workspace override.
+fn migrate_agent_channels_schema(conn: &Connection) -> Result<()> {
+    ensure_column(
+        conn,
+        "agent_channels",
+        "workspace_id",
+        "ALTER TABLE agent_channels ADD COLUMN workspace_id TEXT",
     )
 }
 
@@ -3379,8 +3390,9 @@ impl Db {
             "template_json",
             "ALTER TABLE agents ADD COLUMN template_json TEXT",
         )?;
-        // Canais: anexos por mensagem (coluna JSON aditiva).
+        // Canais: campos aditivos para anexos e workspace compartilhado.
         migrate_agent_channel_messages_schema(conn)?;
+        migrate_agent_channels_schema(conn)?;
         // Cache de prompt: colunas aditivas em `usage_log` (as tabelas novas são
         // criadas pelo próprio `SCHEMA` com `IF NOT EXISTS`).
         migrate_usage_log_schema(conn)?;
@@ -6714,7 +6726,7 @@ impl Db {
         let conn = self.conn.lock();
         let mut stmt = conn.prepare(
             "SELECT c.id, c.name, c.kind, c.created_at, c.updated_at, MAX(m.created_at), \
-             c.sort_order, c.leader_agent_id, c.pinned \
+             c.sort_order, c.leader_agent_id, c.pinned, c.workspace_id \
              FROM agent_channels c LEFT JOIN agent_channel_messages m ON m.channel_id = c.id \
              GROUP BY c.id ORDER BY c.pinned DESC, c.sort_order ASC, c.updated_at DESC, c.id",
         )?;
@@ -6729,6 +6741,7 @@ impl Db {
                 row.get::<_, i64>(6)?,
                 row.get::<_, Option<String>>(7)?,
                 row.get::<_, bool>(8)?,
+                row.get::<_, Option<String>>(9)?,
             ))
         })?;
         let base = rows.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -6745,6 +6758,7 @@ impl Db {
             sort_order,
             leader_agent_id,
             pinned,
+            workspace_id,
         ) in base
         {
             channels.push(AgentChannel {
@@ -6753,6 +6767,7 @@ impl Db {
                 name,
                 kind,
                 leader_agent_id,
+                workspace_id,
                 pinned,
                 sort_order,
                 created_at,
@@ -6768,6 +6783,32 @@ impl Db {
             .list_agent_channels()?
             .into_iter()
             .find(|channel| channel.id == id))
+    }
+
+    /// Resolve a member's workspace for channel work: channel override first,
+    /// then that agent's fixed workspace (or the internal folder).
+    pub fn resolve_agent_channel_workspace(
+        &self,
+        channel_id: &str,
+        agent_id: &str,
+    ) -> Result<Option<String>> {
+        let conn = self.conn.lock();
+        let selected: Option<(Option<String>, Option<String>)> = conn
+            .query_row(
+                "SELECT c.workspace_id, a.workspace_id FROM agent_channels c \
+                 JOIN agent_channel_members m ON m.channel_id = c.id AND m.agent_id = ?2 \
+                 JOIN agents a ON a.id = m.agent_id AND a.archived_at IS NULL \
+                 WHERE c.id = ?1 AND c.kind = 'channel'",
+                params![channel_id, agent_id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?;
+        let (channel_workspace, agent_workspace) = selected.ok_or_else(|| {
+            anyhow::anyhow!(
+                "AGENT_CHANNEL_MEMBER_INVALID: agent `{agent_id}` is not an active member of channel `{channel_id}`"
+            )
+        })?;
+        Ok(channel_workspace.or(agent_workspace))
     }
 
     pub fn reorder_agent_channels(&self, ids: &[String]) -> anyhow::Result<()> {
@@ -6790,6 +6831,16 @@ impl Db {
 
     pub fn create_agent_channel(&self, input: &AgentChannelInput, now: i64) -> Result<AgentChannel> {
         let conn = self.conn.lock();
+        if let Some(workspace_id) = input.workspace_id.as_deref() {
+            let exists: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM workspaces WHERE id = ?1",
+                [workspace_id],
+                |row| row.get(0),
+            )?;
+            if exists == 0 {
+                return Err(anyhow::anyhow!("workspace não encontrado: {workspace_id}"));
+            }
+        }
         for agent_id in &input.member_ids {
             let exists: i64 = conn.query_row(
                 "SELECT COUNT(*) FROM agents WHERE id = ?1 AND archived_at IS NULL",
@@ -6811,9 +6862,9 @@ impl Db {
         }
         let id = uuid::Uuid::new_v4().to_string();
         conn.execute(
-            "INSERT INTO agent_channels (id, name, leader_agent_id, created_at, updated_at) \
-             VALUES (?1, ?2, ?3, ?4, ?4)",
-            params![id, input.name, input.leader_agent_id, now],
+            "INSERT INTO agent_channels (id, name, leader_agent_id, workspace_id, created_at, updated_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
+            params![id, input.name, input.leader_agent_id, input.workspace_id, now],
         )?;
         for agent_id in &input.member_ids {
             conn.execute(
@@ -6833,6 +6884,16 @@ impl Db {
         now: i64,
     ) -> Result<AgentChannel> {
         let conn = self.conn.lock();
+        if let Some(workspace_id) = input.workspace_id.as_deref() {
+            let workspace_exists: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM workspaces WHERE id = ?1",
+                [workspace_id],
+                |row| row.get(0),
+            )?;
+            if workspace_exists == 0 {
+                return Err(anyhow::anyhow!("workspace não encontrado: {workspace_id}"));
+            }
+        }
         let exists: i64 = conn.query_row(
             "SELECT COUNT(*) FROM agent_channels WHERE id = ?1",
             [id],
@@ -6871,9 +6932,9 @@ impl Db {
             }
         }
         conn.execute(
-            "UPDATE agent_channels SET name = ?2, leader_agent_id = ?3, updated_at = ?4 \
+            "UPDATE agent_channels SET name = ?2, leader_agent_id = ?3, workspace_id = ?4, updated_at = ?5 \
              WHERE id = ?1",
-            params![id, input.name, input.leader_agent_id, now],
+            params![id, input.name, input.leader_agent_id, input.workspace_id, now],
         )?;
         conn.execute("DELETE FROM agent_channel_members WHERE channel_id = ?1", [id])?;
         for agent_id in &input.member_ids {
@@ -8907,8 +8968,8 @@ impl Db {
         Ok(())
     }
 
-    /// Remove o workspace. As sessões sobrevivem (ficam sem workspace) e as
-    /// regras de aprovação com escopo de workspace são apagadas junto.
+    /// Remove o workspace. Sessões e canais sobrevivem sem o workspace; regras
+    /// de aprovação com escopo de workspace são apagadas junto.
     /// Devolve `true` quando havia um workspace para remover.
     pub fn delete_workspace(&self, id: &str) -> anyhow::Result<bool> {
         let conn = self.conn.lock();
@@ -8918,6 +8979,12 @@ impl Db {
             [id],
         )
         .context("falha ao desvincular as sessões do workspace")?;
+        tx.execute(
+            "UPDATE agent_channels SET workspace_id = NULL, updated_at = ?2 \
+             WHERE workspace_id = ?1",
+            params![id, now_ms()],
+        )
+        .context("falha ao desvincular os canais do workspace")?;
         tx.execute(
             "DELETE FROM approval_rules WHERE scope = 'workspace' AND scope_id = ?1",
             [id],
@@ -10622,6 +10689,7 @@ mod tests {
         let channel = db.create_agent_channel(&crate::agents::AgentChannelInput {
             name: "Team".into(), member_ids: vec![leader.id.clone(), worker.id.clone()],
             leader_agent_id: Some(leader.id.clone()),
+            workspace_id: None,
         }, now_ms()).expect("channel");
         let (_, run) = db.append_agent_channel_post_with_run(&channel.id, "Review", &[], &leader.id, now_ms()).expect("post");
         let run = db.claim_channel_run(&run.id, run.version, now_ms()).expect("claim").expect("run");
@@ -10653,6 +10721,7 @@ mod tests {
         let channel = db.create_agent_channel(&crate::agents::AgentChannelInput {
             name: "Team".into(), member_ids: vec![leader.id.clone()],
             leader_agent_id: Some(leader.id.clone()),
+            workspace_id: None,
         }, 1000).expect("channel");
         let (_, run) = db.append_agent_channel_post_with_run(&channel.id, "Request", &[], &leader.id, 1000).expect("post");
         let claimed = db.claim_channel_run(&run.id, run.version, 1000).expect("claim").expect("run");
@@ -10673,6 +10742,7 @@ mod tests {
         let channel = db.create_agent_channel(&crate::agents::AgentChannelInput {
             name: "Team".into(), member_ids: vec![leader.id.clone(), worker.id.clone()],
             leader_agent_id: Some(leader.id.clone()),
+            workspace_id: None,
         }, now_ms()).expect("channel");
         let (_, run) = db.append_agent_channel_post_with_run(&channel.id, "Review", &[], &leader.id, now_ms()).expect("post");
         assert_eq!(db.list_runnable_agent_channel_runs(50).expect("runnable").len(), 1);
@@ -10719,6 +10789,7 @@ mod tests {
         let channel = db.create_agent_channel(&crate::agents::AgentChannelInput {
             name: "Team".into(), member_ids: vec![leader.id.clone(), peer.id.clone()],
             leader_agent_id: Some(leader.id.clone()),
+            workspace_id: None,
         }, now_ms()).expect("channel");
         let (_, run) = db.append_agent_channel_post_with_run(&channel.id, "Question", &[], &leader.id, now_ms()).expect("post");
         let run = db.claim_channel_run(&run.id, run.version, now_ms()).expect("claim").expect("claimed");
@@ -10752,6 +10823,7 @@ mod tests {
             name: "Team".into(),
             member_ids: vec![leader.id.clone()],
             leader_agent_id: Some(leader.id.clone()),
+            workspace_id: None,
         }, now_ms()).expect("channel");
         let (_, first) = db.append_agent_channel_post_with_run(&channel.id, "first", &[], &leader.id, now_ms()).expect("first");
         let (_, second) = db.append_agent_channel_post_with_run(&channel.id, "second", &[], &leader.id, now_ms()).expect("second");
@@ -11340,6 +11412,7 @@ mod tests {
                     name: "Lançamento".to_string(),
                     member_ids: vec![first.id.clone(), second.id.clone()],
                     leader_agent_id: None,
+                    workspace_id: None,
                 },
                 now_ms(),
             )
@@ -11394,6 +11467,7 @@ mod tests {
                     name: "Anexos".to_string(),
                     member_ids: vec![agent.id.clone()],
                     leader_agent_id: None,
+                    workspace_id: None,
                 },
                 now_ms(),
             )
@@ -11438,6 +11512,7 @@ mod tests {
                     name: "Lançamento".to_string(),
                     member_ids: vec![first.id.clone(), second.id.clone()],
                     leader_agent_id: Some(first.id.clone()),
+                    workspace_id: None,
                 },
                 now_ms(),
             )
@@ -11451,6 +11526,7 @@ mod tests {
                     name: "Lançamento".to_string(),
                     member_ids: vec![first.id.clone(), second.id.clone()],
                     leader_agent_id: Some(second.id.clone()),
+                    workspace_id: None,
                 },
                 now_ms(),
             )
@@ -11466,6 +11542,92 @@ mod tests {
                 .expect("reload")
                 .expect("channel")
                 .leader_agent_id,
+            None
+        );
+    }
+
+    #[test]
+    fn channel_workspace_overrides_members_and_falls_back_to_agent_defaults() {
+        let db = test_db();
+        let agent_workspace = db
+            .create_workspace("Ana folder", "C:/agents/ana")
+            .expect("agent workspace");
+        let channel_workspace = db
+            .create_workspace("Shared folder", "C:/projects/shared")
+            .expect("channel workspace");
+        let mut input = agent_input("Ana");
+        input.workspace_id = Some(agent_workspace.id.clone());
+        let ana = db.create_agent(&input).expect("agent");
+        let bia = db.create_agent(&agent_input("Bia")).expect("second agent");
+        let channel = db
+            .create_agent_channel(
+                &crate::agents::AgentChannelInput {
+                    name: "Equipe".to_string(),
+                    member_ids: vec![ana.id.clone(), bia.id.clone()],
+                    leader_agent_id: None,
+                    workspace_id: Some(channel_workspace.id.clone()),
+                },
+                now_ms(),
+            )
+            .expect("channel");
+
+        assert_eq!(channel.workspace_id.as_deref(), Some(channel_workspace.id.as_str()));
+        assert_eq!(
+            db.resolve_agent_channel_workspace(&channel.id, &ana.id)
+                .expect("Ana workspace")
+                .as_deref(),
+            Some(channel_workspace.id.as_str())
+        );
+        assert_eq!(
+            db.resolve_agent_channel_workspace(&channel.id, &bia.id)
+                .expect("Bia workspace")
+                .as_deref(),
+            Some(channel_workspace.id.as_str())
+        );
+
+        let inherited = db
+            .update_agent_channel(
+                &channel.id,
+                &crate::agents::AgentChannelInput {
+                    name: channel.name.clone(),
+                    member_ids: channel.member_ids.clone(),
+                    leader_agent_id: None,
+                    workspace_id: None,
+                },
+                now_ms(),
+            )
+            .expect("clear channel workspace");
+        assert_eq!(inherited.workspace_id, None);
+        assert_eq!(
+            db.resolve_agent_channel_workspace(&channel.id, &ana.id)
+                .expect("Ana default")
+                .as_deref(),
+            Some(agent_workspace.id.as_str())
+        );
+        assert_eq!(
+            db.resolve_agent_channel_workspace(&channel.id, &bia.id)
+                .expect("Bia internal folder"),
+            None
+        );
+
+        db.update_agent_channel(
+            &channel.id,
+            &crate::agents::AgentChannelInput {
+                name: channel.name,
+                member_ids: channel.member_ids,
+                leader_agent_id: None,
+                workspace_id: Some(channel_workspace.id.clone()),
+            },
+            now_ms(),
+        )
+        .expect("restore shared workspace");
+        db.delete_workspace(&channel_workspace.id)
+            .expect("remove shared workspace");
+        assert_eq!(
+            db.get_agent_channel(&channel.id)
+                .expect("reload channel")
+                .expect("channel")
+                .workspace_id,
             None
         );
     }
@@ -11493,11 +11655,41 @@ mod tests {
                     name: "Geral".to_string(),
                     member_ids: Vec::new(),
                     leader_agent_id: None,
+                    workspace_id: None,
                 },
                 now_ms(),
             )
             .expect("create");
         assert_eq!(channel.kind, "channel");
+        assert_eq!(channel.workspace_id, None);
+        let workspace = db
+            .create_workspace("Projeto", "C:/projects/legacy")
+            .expect("workspace");
+        let updated = db
+            .update_agent_channel(
+                &channel.id,
+                &crate::agents::AgentChannelInput {
+                    name: channel.name,
+                    member_ids: channel.member_ids,
+                    leader_agent_id: None,
+                    workspace_id: Some(workspace.id.clone()),
+                },
+                now_ms(),
+            )
+            .expect("persist workspace after migration");
+        assert_eq!(updated.workspace_id.as_deref(), Some(workspace.id.as_str()));
+        drop(db);
+
+        let reopened = Db::open(&path).expect("reopen migrated channel database");
+        assert_eq!(
+            reopened
+                .get_agent_channel(&channel.id)
+                .expect("get migrated channel")
+                .expect("channel")
+                .workspace_id
+                .as_deref(),
+            Some(workspace.id.as_str())
+        );
     }
 
     #[test]
@@ -11577,6 +11769,7 @@ mod tests {
                     name: "Geral".to_string(),
                     member_ids: vec![agent.id.clone()],
                     leader_agent_id: None,
+                    workspace_id: None,
                 },
                 now_ms(),
             )
@@ -11758,6 +11951,7 @@ mod tests {
                     name: "Entrega".to_string(),
                     member_ids: vec![first.id.clone(), second.id.clone()],
                     leader_agent_id: None,
+                    workspace_id: None,
                 },
                 now_ms(),
             )
@@ -14875,6 +15069,7 @@ mod tests {
                     name: "Canal".to_string(),
                     member_ids: vec![agent.id],
                     leader_agent_id: None,
+                    workspace_id: None,
                 },
                 now_ms(),
             )
@@ -14911,6 +15106,7 @@ mod tests {
             name: name.to_string(),
             member_ids: vec![agent.id.clone()],
             leader_agent_id: None,
+            workspace_id: None,
         };
         let first = db
             .create_agent_channel(&channel_input("Primeiro"), now_ms())
@@ -14961,6 +15157,7 @@ mod tests {
             name: name.to_string(),
             member_ids: vec![agent.id.clone()],
             leader_agent_id: None,
+            workspace_id: None,
         };
         let first = db
             .create_agent_channel(&channel_input("Primeiro"), now_ms())

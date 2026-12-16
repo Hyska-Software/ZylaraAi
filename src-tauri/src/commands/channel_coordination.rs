@@ -229,6 +229,14 @@ async fn run_leader(app: &AppHandle, claimed: &AgentChannelRun) -> anyhow::Resul
         &leader.id,
         &format!("#{} · {}", channel.name, leader.name),
     )?;
+    super::channels::bind_channel_agent_workspace(
+        &db,
+        &channel.id,
+        &leader.id,
+        &conversation.id,
+    )
+    .await
+    .map_err(anyhow::Error::msg)?;
     let mut run = claimed.clone();
     let (tokens, cost, turns) = db.channel_run_usage(&run.id)?;
     crate::agents::coordination::check_budget(tokens, cost, turns, run.created_at, now_ms())?;

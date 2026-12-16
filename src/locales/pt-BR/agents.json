@@ -969,6 +969,11 @@
     "noLeader": "Nenhum — todos respondem",
     "leaderListAria": "Líder do canal",
     "leaderHint": "O líder responde primeiro e pode delegar tarefas específicas aos demais membros. Sem líder, o canal responde como hoje (menções ou todos).",
+    "workspace": "Pasta do canal",
+    "workspaceDefault": "Usar a pasta padrão de cada agente",
+    "workspaceHint": "Quando selecionada, esta pasta substitui a de cada participante nas respostas e tarefas delegadas do canal.",
+    "workspaceUntrusted": "{{name}} (não confiável)",
+    "workspaceLoadError": "Não foi possível carregar as pastas: {{cause}}",
     "delete": "Excluir canal",
     "save": "Salvar canal",
     "create": "Criar canal"

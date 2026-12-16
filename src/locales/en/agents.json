@@ -969,6 +969,11 @@
     "noLeader": "None — everyone answers",
     "leaderListAria": "Channel leader",
     "leaderHint": "The leader answers first and can delegate specific tasks to the other members. Without a leader, the channel answers as before (mentions or everyone).",
+    "workspace": "Workspace for channel",
+    "workspaceDefault": "Use each agent’s default folder",
+    "workspaceHint": "When selected, this folder overrides each member’s folder for channel replies and delegated tasks.",
+    "workspaceUntrusted": "{{name}} (untrusted)",
+    "workspaceLoadError": "Could not load folders: {{cause}}",
     "delete": "Delete channel",
     "save": "Save channel",
     "create": "Create channel"

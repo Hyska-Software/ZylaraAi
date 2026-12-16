@@ -196,6 +196,7 @@
   "channels.errors.agentCancelledBeforeReply": "{agent} se canceló antes de responder.",
   "channels.errors.agentInterrupted": "{agent} se interrumpió.",
   "channels.errors.agentFailed": "{agent} falló: {error}",
+  "channels.errors.workspaceUnavailable": "{agent} no puede usar la carpeta del canal: {error}",
   "code.approvals.approvePlan": "¿Aprobar plan?",
   "code.approvals.callMcp": "Llamar a la herramienta MCP",
   "code.approvals.endedByAgent": "finalizado por el agente",

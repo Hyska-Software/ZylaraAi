@@ -928,6 +928,9 @@ pub struct AgentChannel {
     /// Agent that answers first and may delegate to other members.
     #[serde(default)]
     pub leader_agent_id: Option<String>,
+    /// Optional shared workspace overriding each member's agent default.
+    #[serde(default)]
+    pub workspace_id: Option<String>,
     /// Whether the channel is pinned above unpinned channels.
     #[serde(default)]
     pub pinned: bool,
@@ -948,6 +951,8 @@ pub struct AgentChannelInput {
     pub member_ids: Vec<String>,
     #[serde(default)]
     pub leader_agent_id: Option<String>,
+    #[serde(default)]
+    pub workspace_id: Option<String>,
 }
 
 impl AgentChannelInput {
@@ -972,6 +977,10 @@ impl AgentChannelInput {
         }
         self.leader_agent_id = self
             .leader_agent_id
+            .map(|id| id.trim().to_string())
+            .filter(|id| !id.is_empty());
+        self.workspace_id = self
+            .workspace_id
             .map(|id| id.trim().to_string())
             .filter(|id| !id.is_empty());
         if let Some(leader) = self.leader_agent_id.as_deref() {
@@ -2418,11 +2427,19 @@ mod tests {
 
     #[test]
     fn channel_input_requires_leader_membership() {
+        let legacy: AgentChannelInput = serde_json::from_value(serde_json::json!({
+            "name": "Geral",
+            "memberIds": ["agent-a"]
+        }))
+        .expect("legacy input without channel workspace");
+        assert_eq!(legacy.workspace_id, None);
+
         let member = "agent-a".to_string();
         let normalized = AgentChannelInput {
             name: "Geral".to_string(),
             member_ids: vec![member.clone()],
             leader_agent_id: Some(format!(" {member} ")),
+            workspace_id: Some(" ws-1 ".to_string()),
         }
         .normalize()
         .expect("leader member");
@@ -2430,11 +2447,13 @@ mod tests {
             normalized.leader_agent_id.as_deref(),
             Some(member.as_str())
         );
+        assert_eq!(normalized.workspace_id.as_deref(), Some("ws-1"));
 
         let rejected = AgentChannelInput {
             name: "Geral".to_string(),
             member_ids: vec![member.clone()],
             leader_agent_id: Some("agent-b".to_string()),
+            workspace_id: None,
         }
         .normalize()
         .expect_err("leader must belong to the channel");
@@ -2444,10 +2463,12 @@ mod tests {
             name: "Geral".to_string(),
             member_ids: vec![member],
             leader_agent_id: Some("   ".to_string()),
+            workspace_id: Some("   ".to_string()),
         }
         .normalize()
         .expect("empty leader");
         assert_eq!(cleared.leader_agent_id, None);
+        assert_eq!(cleared.workspace_id, None);
     }
 
     #[test]

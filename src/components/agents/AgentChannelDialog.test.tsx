@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  listWorkspaces: vi.fn(),
   createAgentChannel: vi.fn(),
   updateAgentChannel: vi.fn(),
   deleteAgentChannel: vi.fn(),
@@ -26,6 +27,15 @@ const channel: AgentChannel = {
   createdAt: 1,
   updatedAt: 1,
   lastMessageAt: null,
+};
+
+const workspace = {
+  id: 'workspace-1',
+  name: 'Projeto',
+  path: 'C:/Projeto',
+  trusted: true,
+  createdAt: 1,
+  updatedAt: 1,
 };
 
 function agent(id: string, name: string): Agent {
@@ -68,6 +78,7 @@ function agent(id: string, name: string): Agent {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.listWorkspaces.mockResolvedValue([workspace]);
   mocks.updateAgentChannel.mockImplementation(async (_id: string, input: Partial<AgentChannel>) => ({
     ...channel,
     ...input,
@@ -105,6 +116,57 @@ describe('AgentChannelDialog — leader', () => {
         name: 'Lançamento',
         memberIds: ['agent-1', 'agent-2'],
         leaderAgentId: 'agent-2',
+        workspaceId: null,
+      }),
+    );
+  });
+
+  it('salva o workspace escolhido para todo o canal', async () => {
+    render(
+      <AgentChannelDialog
+        channel={channel}
+        open
+        onOpenChange={() => {}}
+        onSaved={() => {}}
+      />,
+    );
+
+    await screen.findByRole('option', { name: 'Projeto' });
+    fireEvent.change(screen.getByLabelText('Pasta do canal'), {
+      target: { value: workspace.id },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar canal' }));
+
+    await waitFor(() =>
+      expect(mocks.updateAgentChannel).toHaveBeenCalledWith('channel-1', {
+        name: 'Lançamento',
+        memberIds: ['agent-1', 'agent-2'],
+        leaderAgentId: null,
+        workspaceId: workspace.id,
+      }),
+    );
+  });
+
+  it('limpa o workspace do canal e restaura os padrões dos agentes', async () => {
+    render(
+      <AgentChannelDialog
+        channel={{ ...channel, workspaceId: workspace.id }}
+        open
+        onOpenChange={() => {}}
+        onSaved={() => {}}
+      />,
+    );
+
+    await screen.findByRole('option', { name: 'Projeto' });
+    fireEvent.change(screen.getByLabelText('Pasta do canal'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar canal' }));
+
+    await waitFor(() =>
+      expect(mocks.updateAgentChannel).toHaveBeenCalledWith('channel-1', {
+        name: 'Lançamento',
+        memberIds: ['agent-1', 'agent-2'],
+        leaderAgentId: null,
+        workspaceId: null,
       }),
     );
   });
@@ -163,6 +225,7 @@ describe('AgentChannelDialog — leader', () => {
         name: 'Lançamento',
         memberIds: ['agent-1'],
         leaderAgentId: null,
+        workspaceId: null,
       }),
     );
   });
