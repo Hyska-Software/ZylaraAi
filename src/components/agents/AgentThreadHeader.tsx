@@ -11,7 +11,7 @@ import { TASK_TERMINAL_STATUSES, taskStatusMeta } from './agentTaskStatus';
 import { modelLabel } from './agentUtils';
 import { CodeContextMeterChip } from '@/components/code/CodeAgentWidgets';
 import { Slot } from '@/components/plugins/ui/Slot';
-import { Button, IconButton } from '@/components/ui';
+import { IconButton } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAppStore, useChatStore, useUiStore } from '@/lib/store';
 import type {
@@ -114,7 +114,7 @@ export function AgentThreadHeader({
         </p>
       </div>
       <AgentComputerControl conversationId={conversation.id} />
-      <AgentSubagentsDialog conversationId={conversation.id} />
+      <AgentSubagentsDialog conversationId={conversation.id} iconOnly />
       <Slot
         name="agent.header.actions"
         owner={{ agentId: agent.id, conversationId: conversation.id }}
@@ -146,16 +146,14 @@ export function AgentThreadHeader({
           <FolderKanban className="size-4" />
         </IconButton>
       ) : null}
-      <Button
-        size="sm"
-        variant="ghost"
-        aria-label={t('threadHeader.editAgent')}
+      <IconButton
+        label={t('threadHeader.editAgent')}
         title={t('threadHeader.editAgent')}
+        size="sm"
         onClick={() => openEditor({ mode: 'edit', agentId: agent.id })}
       >
-        <Pencil className="size-3.5 xl:mr-1.5" />
-        <span className="hidden xl:inline">{t('threadHeader.editAgent')}</span>
-      </Button>
+        <Pencil className="size-4" aria-hidden />
+      </IconButton>
     </header>
   );
 }

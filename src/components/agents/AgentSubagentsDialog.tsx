@@ -12,6 +12,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  IconButton,
   Spinner,
   type BadgeTone,
 } from '@/components/ui';
@@ -150,7 +151,10 @@ function SubagentCardView({
   );
 }
 
-export function AgentSubagentsDialog({ conversationId }: { conversationId: string }) {
+export function AgentSubagentsDialog({ conversationId, iconOnly = false }: {
+  conversationId: string;
+  iconOnly?: boolean;
+}) {
   const { t } = useTranslation('agents');
   const [open, setOpen] = useState(false);
   const [children, setChildren] = useState<Conversation[]>([]);
@@ -224,6 +228,10 @@ export function AgentSubagentsDialog({ conversationId }: { conversationId: strin
   );
 
   const refresh = () => setReloadToken((value) => value + 1);
+  const openDialog = () => {
+    setTarget(null);
+    setOpen(true);
+  };
 
   const openTranscript = (card: AgentSubagentCard) => {
     if (!card.conversationId) return;
@@ -246,18 +254,28 @@ export function AgentSubagentsDialog({ conversationId }: { conversationId: strin
 
   return (
     <>
-      <Button
-        size="sm"
-        variant="ghost"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => {
-          setTarget(null);
-          setOpen(true);
-        }}
-      >
-        <Bot aria-hidden className="mr-1 size-4" /> {t('tasks.subagents')}
-      </Button>
+      {iconOnly ? (
+        <IconButton
+          label={t('tasks.subagents')}
+          title={t('tasks.subagents')}
+          size="sm"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={openDialog}
+        >
+          <Bot aria-hidden className="size-4" />
+        </IconButton>
+      ) : (
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={openDialog}
+        >
+          <Bot aria-hidden className="mr-1 size-4" /> {t('tasks.subagents')}
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent
           size="xl"

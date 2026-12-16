@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   listActiveComputerSessions: vi.fn(),
@@ -121,6 +121,21 @@ describe('AgentThreadHeader', () => {
     const status = await screen.findByRole('group', { name: 'Computer use ativo' });
     expect(status.closest('header')).not.toBeNull();
     expect(screen.getByText('Irineu')).toBeTruthy();
+  });
+
+  it('mantém os controles da topbar somente com ícones e nomes acessíveis', async () => {
+    const { container } = render(
+      <AgentThreadHeader agent={agent} conversation={conversation} onBack={vi.fn()} />,
+    );
+    const header = container.querySelector('header');
+    expect(header).not.toBeNull();
+
+    const subagentsButton = within(header!).getByRole('button', { name: 'Subagentes' });
+    expect(subagentsButton.textContent).toBe('');
+    const editButton = within(header!).getByRole('button', { name: /edit agent|editar agente/i });
+    expect(editButton.textContent).toBe('');
+    const computerGroup = await screen.findByRole('group', { name: 'Computer use ativo' });
+    expect(within(computerGroup).getByRole('button').textContent).toBe('');
   });
 
   it('anima o avatar e mostra o chip Executando durante o turno', () => {

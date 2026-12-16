@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FolderOpen } from 'lucide-react';
 import { AgentWorkspacePicker } from './AgentWorkspacePicker';
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Label, NativeSelect } from '@/components/ui';
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, IconButton, Label, NativeSelect } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { Conversation, Workspace } from '@/lib/types';
 
@@ -43,9 +43,15 @@ export function AgentConversationWorkspace({ conversation, busy, onChanged }: {
 
   return (
     <>
-      <Button type="button" size="sm" variant="ghost" aria-label={t('conversationWorkspace.aria')} disabled={busy} onClick={() => void show()}>
-        <FolderOpen className="mr-1.5 size-4" aria-hidden /> {t('conversationWorkspace.button')}
-      </Button>
+      <IconButton
+        label={t('conversationWorkspace.aria')}
+        title={t('conversationWorkspace.aria')}
+        size="sm"
+        disabled={busy}
+        onClick={() => void show()}
+      >
+        <FolderOpen className="size-4" aria-hidden />
+      </IconButton>
       <Dialog open={open} onOpenChange={(next) => { if (!saving) setOpen(next); }}>
         <DialogContent size="md">
           <DialogHeader>

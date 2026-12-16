@@ -22,7 +22,10 @@ describe('AgentConversationWorkspace', () => {
   it('allows a trusted folder to be bound to this conversation', async () => {
     const onChanged = vi.fn();
     render(<AgentConversationWorkspace conversation={conversation} busy={false} onChanged={onChanged} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Pasta da conversa' }));
+    const button = screen.getByRole('button', { name: 'Pasta da conversa' });
+    expect(button.textContent).toBe('');
+    expect(button.getAttribute('title')).toBe('Pasta da conversa');
+    fireEvent.click(button);
     await screen.findByRole('option', { name: 'Projeto' });
     fireEvent.change(screen.getByLabelText('Pasta desta conversa'), { target: { value: workspace.id } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar pasta' }));

@@ -103,6 +103,13 @@ describe('AgentSubagentsDialog', () => {
     cleanup();
   });
 
+  it('renders an icon-only accessible trigger for the agent thread header', () => {
+    render(<AgentSubagentsDialog conversationId="parent-1" iconOnly />);
+    const button = screen.getByRole('button', { name: 'Subagentes' });
+    expect(button.textContent).toBe('');
+    expect(button.getAttribute('title')).toBe('Subagentes');
+  });
+
   it('opens with the modal header and empty state, and closes from the footer', async () => {
     render(<AgentSubagentsDialog conversationId="parent-1" />);
     fireEvent.click(screen.getByRole('button', { name: 'Subagentes' }));

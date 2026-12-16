@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { MonitorStop, Square } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Button } from '@/components/ui';
+import { IconButton } from '@/components/ui';
 import { useActiveComputerSessions } from '@/components/computer/useActiveComputerSessions';
 import { api } from '@/lib/api';
 
@@ -46,16 +46,16 @@ export function AgentComputerControl({ conversationId }: { conversationId: strin
         {t('computerControl.active')}
       </span>
       <span className="text-[11px] font-medium xl:hidden">{t('computerControl.activeShort')}</span>
-      <Button
+      <IconButton
+        label={t('computerControl.stopAria')}
+        title={t('computerControl.stop')}
         size="sm"
         variant="danger"
         disabled={busy}
         onClick={() => void stop()}
-        aria-label={t('computerControl.stopAria')}
       >
-        <Square className="mr-1 size-3" />
-        {t('computerControl.stop')}
-      </Button>
+        <Square aria-hidden className="size-3.5" />
+      </IconButton>
     </div>
   );
 }
