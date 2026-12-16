@@ -81,6 +81,17 @@ export interface CodeSessionControlsProps {
   goalIntent?: boolean;
   /** Alterna a intenção `/goal`; ausente ⇒ fallback do `GoalControls`. */
   onToggleGoalIntent?: () => void;
+  /**
+   * Agentes home: the thread does not exist yet. The permission chip edits the
+   * persona default (inherited by new threads) and the Plan toggle is staged on
+   * the draft, with no plan/tasks/jobs to show.
+   */
+  draft?: {
+    /** Persona default permission mode (what the next thread inherits). */
+    permissionMode: PermissionMode;
+    /** Applies the mode to the persona; `false` keeps the UI as it was. */
+    onChangePermissionMode: (mode: PermissionMode) => Promise<boolean>;
+  };
 }
 
 /**
@@ -97,6 +108,7 @@ export function CodeSessionControls({
   className,
   goalIntent,
   onToggleGoalIntent,
+  draft,
 }: CodeSessionControlsProps) {
   const { t } = useTranslation('code');
   const { t: tc } = useTranslation('composer');
@@ -112,9 +124,13 @@ export function CodeSessionControls({
   const [planBusy, setPlanBusy] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
 
-  // O modo real vem da sessão (snapshot) ou da linha da conversa; o fallback
-  // final é o padrão de fábrica do Code (Autônomo) enquanto nada carregou.
-  const permissionMode = session?.permissionMode ?? fallbackPermissionMode ?? 'autonomous';
+  // The effective mode comes from the session (snapshot) or the conversation
+  // row; the last fallback is the Code factory default (Autonomous) while
+  // nothing loaded. On the Agentes home there is no session: the persona
+  // default applies.
+  const permissionMode = draft
+    ? draft.permissionMode
+    : (session?.permissionMode ?? fallbackPermissionMode ?? 'autonomous');
   const planMode = effectivePlanMode(session);
   const staged = session?.pendingPlanMode ?? null;
   const plan = session?.plan ?? null;
@@ -138,6 +154,15 @@ export function CodeSessionControls({
     if (permissionBusy || mode === permissionMode) return;
     setPermissionBusy(true);
     try {
+      if (draft) {
+        const changed = await draft.onChangePermissionMode(mode);
+        if (changed && mode === 'autonomous') {
+          toast.warning(t(AUTONOMOUS_MODE_WARNING_TITLE_KEY), {
+            description: t(AUTONOMOUS_MODE_WARNING_KEY),
+          });
+        }
+        return;
+      }
       const changed = await setPermissionMode(conversationId, mode);
       if (changed && mode === 'autonomous') {
         toast.warning(t(AUTONOMOUS_MODE_WARNING_TITLE_KEY), {
@@ -215,6 +240,11 @@ export function CodeSessionControls({
           >
             {permissionDescription}
           </p>
+          {draft ? (
+            <p className="px-2 pb-1 text-[11px] leading-relaxed break-words text-foreground-subtle">
+              {tc('session.permissionDraftHint')}
+            </p>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -335,9 +365,11 @@ export function CodeSessionControls({
                 </p>
               )}
             </div>
-            <div className="border-t border-border pt-2">
-              <SubagentList conversationId={conversationId} />
-            </div>
+            {draft ? null : (
+              <div className="border-t border-border pt-2">
+                <SubagentList conversationId={conversationId} />
+              </div>
+            )}
           </div>
         </PopoverContent>
       </Popover>

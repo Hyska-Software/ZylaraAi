@@ -98,6 +98,11 @@
   "subagent": {
     "loading": "Carregando subagentes…",
     "empty": "Nenhum subagente nesta sessão.",
+    "description": "Acompanhe cada subagente delegado nesta sessão, com status, modelo e consumo.",
+    "transcriptDescription": "Transcript somente leitura do subagente selecionado.",
+    "refresh": "Atualizar",
+    "untitled": "Subagente sem descrição",
+    "openTranscriptAria": "Abrir transcript: {{description}}",
     "titleCount": "Subagentes · {{count}}",
     "alreadyOpen": "Este subagente já está aberto em uma aba.",
     "header": "Subagente · {{type}}",
@@ -110,6 +115,7 @@
     "footer": "Transcript somente leitura · o input e as ações de conversa não estão disponíveis",
     "jumpToEnd": "Ir para o fim do transcript",
     "status": {
+      "starting": "iniciando",
       "running": "em execução",
       "done": "concluído",
       "error": "falhou",

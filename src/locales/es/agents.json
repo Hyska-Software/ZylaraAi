@@ -98,6 +98,11 @@
   "subagent": {
     "loading": "Cargando subagentes…",
     "empty": "Ningún subagente en esta sesión.",
+    "description": "Sigue cada subagente delegado en esta sesión, con estado, modelo y consumo.",
+    "transcriptDescription": "Transcripción de solo lectura del subagente seleccionado.",
+    "refresh": "Actualizar",
+    "untitled": "Subagente sin descripción",
+    "openTranscriptAria": "Abrir transcripción: {{description}}",
     "titleCount": "Subagentes · {{count}}",
     "alreadyOpen": "Este subagente ya está abierto en una pestaña.",
     "header": "Subagente · {{type}}",
@@ -110,6 +115,7 @@
     "footer": "Transcripción de solo lectura · la entrada y las acciones de conversación no están disponibles",
     "jumpToEnd": "Ir al final de la transcripción",
     "status": {
+      "starting": "iniciando",
       "running": "en ejecución",
       "done": "completado",
       "error": "falló",

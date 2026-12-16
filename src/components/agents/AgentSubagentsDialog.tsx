@@ -1,57 +1,363 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bot } from 'lucide-react';
+import { Bot, ChevronLeft, ChevronRight, RefreshCw, TriangleAlert } from 'lucide-react';
+
 import { SubagentChatView } from '@/components/agent/SubagentChatView';
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Spinner,
+  type BadgeTone,
+} from '@/components/ui';
 import { api } from '@/lib/api';
-import type { Conversation } from '@/lib/types';
-import type { CodeSubagentTab } from '@/lib/store';
-import { subagentDescription, subagentTypeLabel } from './agentUtils';
+import { useChatStore, type CodeSubagentTab } from '@/lib/store';
+import type { ChatMessage, Conversation } from '@/lib/types';
+import { formatDuration, formatTokens } from '@/lib/utils';
+import { AgentDialogBody } from './AgentDialogBody';
+import { agentSubagentCards, type AgentSubagentCard } from './agentSubagentCards';
+import { relativeTime, subagentTypeLabel } from './agentUtils';
+
+const STATUS_META: Record<
+  AgentSubagentCard['status'],
+  { key: string; tone: BadgeTone; spinner: boolean }
+> = {
+  starting: { key: 'subagent.status.starting', tone: 'accent', spinner: true },
+  running: { key: 'subagent.status.running', tone: 'accent', spinner: true },
+  done: { key: 'subagent.status.done', tone: 'success', spinner: false },
+  error: { key: 'subagent.status.error', tone: 'danger', spinner: false },
+  cancelled: { key: 'subagent.status.cancelled', tone: 'warning', spinner: false },
+};
+
+function SubagentCardView({
+  card,
+  onOpen,
+}: {
+  card: AgentSubagentCard;
+  onOpen: (card: AgentSubagentCard) => void;
+}) {
+  const { t } = useTranslation('agents');
+  const status = STATUS_META[card.status];
+  const description = card.description.trim() || t('subagent.untitled');
+  const canOpen = Boolean(card.conversationId);
+  const model = card.modelId
+    ? card.providerId
+      ? `${card.providerId}/${card.modelId}`
+      : card.modelId
+    : null;
+  const started = relativeTime(card.startedAt);
+  const metrics: Array<{ key: string; node: ReactNode }> = [];
+  if (card.steps > 0) {
+    metrics.push({
+      key: 'steps',
+      node: t('presentation.subagent.steps', { count: card.steps }),
+    });
+  }
+  if (card.tokens != null) {
+    metrics.push({
+      key: 'tokens',
+      node: t('presentation.subagent.tokens', { tokens: formatTokens(card.tokens) }),
+    });
+  }
+  if (card.durationMs != null) {
+    metrics.push({ key: 'duration', node: formatDuration(card.durationMs) });
+  }
+  if (model) {
+    metrics.push({
+      key: 'model',
+      node: (
+        <code className="min-w-0 truncate font-mono text-[10.5px] text-foreground-subtle">
+          {model}
+        </code>
+      ),
+    });
+  }
+  if (card.effort) {
+    metrics.push({
+      key: 'effort',
+      node: t('presentation.subagent.effort', { effort: card.effort }),
+    });
+  }
+
+  return (
+    <button
+      type="button"
+      disabled={!canOpen}
+      onClick={() => {
+        if (canOpen) onOpen(card);
+      }}
+      aria-label={t('subagent.openTranscriptAria', { description })}
+      className="group w-full min-w-0 rounded-xl bg-surface p-3 text-left transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-default disabled:hover:bg-surface"
+    >
+      <span className="flex min-w-0 items-start gap-2.5">
+        <Bot aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">
+              {description}
+            </span>
+            <Badge tone="neutral" size="sm">
+              {subagentTypeLabel(card.subagentType)}
+            </Badge>
+            <Badge tone={status.tone} size="sm">
+              {status.spinner ? <Spinner size="xs" /> : null}
+              {t(status.key)}
+            </Badge>
+          </span>
+          {metrics.length > 0 || started ? (
+            <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] tabular-nums text-foreground-muted">
+              {metrics.map((metric, index) => (
+                <span key={metric.key} className="inline-flex min-w-0 items-center gap-2">
+                  {index > 0 ? (
+                    <span aria-hidden className="text-foreground-subtle">
+                      ·
+                    </span>
+                  ) : null}
+                  {metric.node}
+                </span>
+              ))}
+              {started ? (
+                <span className="ml-auto shrink-0 text-[10.5px] text-foreground-subtle">
+                  {started}
+                </span>
+              ) : null}
+            </span>
+          ) : null}
+          {card.error ? (
+            <span className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-danger-soft px-2 py-1.5 text-[11px] leading-relaxed text-danger">
+              <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              <span className="line-clamp-2 min-w-0 flex-1 break-words">{card.error}</span>
+            </span>
+          ) : card.text ? (
+            <span className="mt-1.5 line-clamp-2 break-words text-[11px] leading-relaxed text-foreground-subtle">
+              {card.text}
+            </span>
+          ) : null}
+        </span>
+        {canOpen ? (
+          <ChevronRight
+            aria-hidden
+            className="mt-0.5 size-4 shrink-0 text-foreground-subtle transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+          />
+        ) : null}
+      </span>
+    </button>
+  );
+}
 
 export function AgentSubagentsDialog({ conversationId }: { conversationId: string }) {
   const { t } = useTranslation('agents');
   const [open, setOpen] = useState(false);
   const [children, setChildren] = useState<Conversation[]>([]);
+  const [parentMessages, setParentMessages] = useState<ChatMessage[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
   const [target, setTarget] = useState<CodeSubagentTab | null>(null);
-  const [error, setError] = useState(false);
+  const live = useChatStore(
+    (state) => state.streamsByConversation[conversationId]?.subagents ?? null,
+  );
+  const storeMessages = useChatStore(
+    (state) => state.messagesByConversation[conversationId],
+  );
+
   useEffect(() => {
     if (!open) return;
-    let active = true;
-    void api.listSubagentConversations(conversationId).then((items) => {
-      if (active) { setChildren(items); setError(false); }
-    }).catch(() => { if (active) setError(true); });
-    return () => { active = false; };
-  }, [open, conversationId]);
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    void api
+      .listSubagentConversations(conversationId)
+      .then((items) => {
+        if (!cancelled) setChildren(Array.isArray(items) ? items : []);
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setChildren([]);
+          setError(caught instanceof Error ? caught.message : String(caught));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, conversationId, reloadToken]);
+
+  // Best-effort read of the parent transcript so the dialog can show the
+  // persisted task presentations even when the thread is not open anywhere.
+  useEffect(() => {
+    if (!open) return;
+    if (storeMessages !== undefined) {
+      setParentMessages(null);
+      return;
+    }
+    let cancelled = false;
+    setParentMessages(null);
+    void api
+      .getConversation(conversationId)
+      .then((detail) => {
+        if (!cancelled) setParentMessages(detail?.messages ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setParentMessages([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, conversationId, reloadToken, storeMessages]);
+
+  const cards = useMemo(
+    () =>
+      agentSubagentCards({
+        children,
+        live,
+        messages: storeMessages ?? parentMessages ?? undefined,
+      }),
+    [children, live, storeMessages, parentMessages],
+  );
+
+  const refresh = () => setReloadToken((value) => value + 1);
+
+  const openTranscript = (card: AgentSubagentCard) => {
+    if (!card.conversationId) return;
+    setTarget({
+      conversationId: card.conversationId,
+      taskCallId: card.taskCallId,
+      subagentType: card.subagentType,
+      description: card.description.trim() || t('subagent.untitled'),
+      providerId: card.providerId,
+      modelId: card.modelId,
+      effort: card.effort,
+      prompt: card.prompt,
+    });
+  };
+
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) setTarget(null);
+  };
+
   return (
     <>
-      <Button size="sm" variant="ghost" onClick={() => { setTarget(null); setOpen(true); }}>
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => {
+          setTarget(null);
+          setOpen(true);
+        }}
+      >
         <Bot aria-hidden className="mr-1 size-4" /> {t('tasks.subagents')}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="flex h-[75vh] max-w-4xl flex-col overflow-hidden">
-          <DialogHeader><DialogTitle>{t('tasks.subagents')}</DialogTitle></DialogHeader>
-          {target ? (
-            <div className="min-h-0 flex-1">
-              <Button size="sm" variant="ghost" onClick={() => setTarget(null)}>{t('channel.back')}</Button>
-              <SubagentChatView target={target} />
-            </div>
-          ) : error ? <p role="alert">{t('tasks.subagentsError')}</p> : children.length === 0 ? (
-            <p className="text-sm text-foreground-muted">{t('subagent.empty')}</p>
-          ) : (
-            <ul className="space-y-1 overflow-y-auto">
-              {children.map((child) => (
-                <li key={child.id}>
-                  <Button variant="ghost" className="w-full justify-start" onClick={() => setTarget({
-                    conversationId: child.id, taskCallId: child.subagentTaskCallId ?? '',
-                    subagentType: child.subagentType ?? 'general',
-                    description: subagentDescription(child.title), providerId: child.providerId, modelId: child.modelId,
-                  })}>
-                    {subagentTypeLabel(child.subagentType ?? 'general')} · {subagentDescription(child.title)}
+      <Dialog open={open} onOpenChange={handleOpenChange}>
+        <DialogContent
+          size="xl"
+          className={
+            target ? 'h-[min(78vh,46rem)]' : 'max-h-[min(80vh,calc(100dvh-2rem))]'
+          }
+        >
+          <DialogHeader className="pb-4 pr-12">
+            <DialogTitle className="flex min-w-0 items-center gap-2">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                <Bot aria-hidden className="size-4" />
+              </span>
+              <span className="min-w-0 flex-1 truncate">{t('tasks.subagents')}</span>
+              {!target && !loading && !error && cards.length > 0 ? (
+                <Badge tone="neutral" size="md">
+                  {cards.length}
+                </Badge>
+              ) : null}
+            </DialogTitle>
+            <DialogDescription>
+              {target ? t('subagent.transcriptDescription') : t('subagent.description')}
+            </DialogDescription>
+          </DialogHeader>
+
+          <AgentDialogBody
+            className={
+              target ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'space-y-2'
+            }
+          >
+            {target ? (
+              <>
+                <div className="shrink-0 pb-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="-ml-2"
+                    leftIcon={<ChevronLeft aria-hidden className="size-4" />}
+                    onClick={() => setTarget(null)}
+                  >
+                    {t('common:actions.back')}
                   </Button>
-                </li>
-              ))}
-            </ul>
-          )}
+                </div>
+                <div className="min-h-0 flex-1 overflow-hidden rounded-xl bg-surface">
+                  <SubagentChatView target={target} />
+                </div>
+              </>
+            ) : loading ? (
+              <div
+                role="status"
+                className="flex items-center justify-center gap-2 py-8 text-[12px] text-foreground-muted"
+              >
+                <Spinner size="sm" />
+                {t('subagent.loading')}
+              </div>
+            ) : error ? (
+              <div
+                role="alert"
+                className="rounded-xl bg-danger-soft px-3 py-2 text-[12px] text-danger"
+              >
+                <p>{t('tasks.subagentsError')}</p>
+                {error ? <p className="mt-1 text-[11px] opacity-80">{error}</p> : null}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="mt-1 px-0"
+                  leftIcon={<RefreshCw aria-hidden className="size-3.5" />}
+                  onClick={refresh}
+                >
+                  {t('common:actions.retry')}
+                </Button>
+              </div>
+            ) : cards.length === 0 ? (
+              <p className="rounded-xl border-dashed px-3 py-8 text-center text-[12px] text-foreground-muted">
+                {t('subagent.empty')}
+              </p>
+            ) : (
+              <ul className="space-y-2" aria-label={t('tasks.subagents')}>
+                {cards.map((card) => (
+                  <li key={`${card.conversationId ?? ''}:${card.taskCallId}`}>
+                    <SubagentCardView card={card} onOpen={openTranscript} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </AgentDialogBody>
+
+          <DialogFooter className="justify-between">
+            <Button
+              size="sm"
+              variant="ghost"
+              loading={loading}
+              leftIcon={<RefreshCw aria-hidden className="size-3.5" />}
+              onClick={refresh}
+            >
+              {t('subagent.refresh')}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+              {t('common:actions.close')}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>

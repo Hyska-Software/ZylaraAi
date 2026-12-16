@@ -23,6 +23,7 @@ export {
 export {
   useCodeStore,
   emptyCodeSession,
+  agentDraftSessionKey,
   applyCodeEvent,
   isCodeEvent,
   effectivePlanMode,

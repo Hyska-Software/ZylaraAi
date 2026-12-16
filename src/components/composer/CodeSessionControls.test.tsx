@@ -491,3 +491,95 @@ describe('CodeSessionControls — objetivo da sessão', () => {
     expect(planTasksIndex).toBeGreaterThan(goalIndex);
   });
 });
+
+describe('CodeSessionControls — rascunho da home do Agente', () => {
+  const draftKey = 'agent-draft:agent-1';
+
+  it('mostra a faixa completa com o modo padrão da persona, sem sessão no codeStore', () => {
+    const onChangePermissionMode = vi.fn(async () => true);
+    render(
+      <CodeSessionControls
+        conversationId={draftKey}
+        draft={{ permissionMode: 'read_only', onChangePermissionMode }}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Modo de permissão: Leitura' })).toBeTruthy();
+    expect(planToggle().getAttribute('aria-pressed')).toBe('false');
+    // The goal button and the plan/tasks popover are part of the same toolbar.
+    expect(screen.getByRole('button', { name: 'Criar objetivo com /goal' })).toBeTruthy();
+    expect(planTasksTrigger()).toBeTruthy();
+  });
+
+  it('edita a persona pelo chip de permissão e nunca grava na sessão', async () => {
+    const onChangePermissionMode = vi.fn(async () => true);
+    render(
+      <CodeSessionControls
+        conversationId={draftKey}
+        draft={{ permissionMode: 'read_only', onChangePermissionMode }}
+      />,
+    );
+
+    openPermissionMenu();
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Editar' }));
+
+    await waitFor(() => expect(onChangePermissionMode).toHaveBeenCalledWith('edit'));
+    expect(mocks.setPermissionMode).not.toHaveBeenCalled();
+  });
+
+  it('mantém o modo da persona quando a gravação falha', async () => {
+    const onChangePermissionMode = vi.fn(async () => false);
+    render(
+      <CodeSessionControls
+        conversationId={draftKey}
+        draft={{ permissionMode: 'read_only', onChangePermissionMode }}
+      />,
+    );
+
+    openPermissionMenu();
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Autônomo' }));
+
+    await waitFor(() => expect(onChangePermissionMode).toHaveBeenCalledWith('autonomous'));
+    expect(screen.getByRole('button', { name: 'Modo de permissão: Leitura' })).toBeTruthy();
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it('arma o Plano no rascunho sem escrever no backend', () => {
+    const onChangePermissionMode = vi.fn(async () => true);
+    render(
+      <CodeSessionControls
+        conversationId={draftKey}
+        draft={{ permissionMode: 'edit', onChangePermissionMode }}
+      />,
+    );
+
+    fireEvent.click(planToggle());
+
+    expect(planToggle().getAttribute('aria-pressed')).toBe('true');
+    expect(useCodeStore.getState().byConversation[draftKey]?.pendingPlanMode).toBe(true);
+    expect(mocks.setPlanMode).not.toHaveBeenCalled();
+
+    // A second click cancels the staged intent locally too.
+    fireEvent.click(planToggle());
+    expect(planToggle().getAttribute('aria-pressed')).toBe('false');
+    expect(mocks.setPlanMode).not.toHaveBeenCalled();
+  });
+
+  it('não consulta subagentes nem jobs de um rascunho', async () => {
+    const onChangePermissionMode = vi.fn(async () => true);
+    render(
+      <CodeSessionControls
+        conversationId={draftKey}
+        draft={{ permissionMode: 'edit', onChangePermissionMode }}
+      />,
+    );
+
+    fireEvent.click(planTasksTrigger());
+
+    expect(await screen.findByText('Nenhum plano nesta sessão.')).toBeTruthy();
+    expect(screen.getByText('Nenhuma tarefa registrada.')).toBeTruthy();
+    expect(screen.getByText('Nenhum trabalho em segundo plano.')).toBeTruthy();
+    expect(mocks.listSubagentConversations).not.toHaveBeenCalled();
+    expect(mocks.listJobs).not.toHaveBeenCalled();
+  });
+});

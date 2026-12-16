@@ -183,6 +183,8 @@
   "session": {
     "permissionAria": "Permission mode: {{mode}}",
     "permissionMenu": "Permission mode",
+    "permissionDraftHint": "Saved on the persona: the new thread inherits this mode.",
+    "permissionSaveError": "Could not change the agent permission mode.",
     "planAria": "Plan mode: {{state}}",
     "planStateOn": "enabled",
     "planStateOff": "disabled",

@@ -2442,6 +2442,62 @@ describe('chatStore — sessões separadas Chat/Code', () => {
     );
   });
 
+  it('a primeira mensagem na home do Agente aplica o Plano armado no rascunho', async () => {
+    useAgentStore.setState({
+      agentsById: { 'agent-1': agentRecord({ workspaceId: 'ws-1' }) },
+      orderedIds: ['agent-1'],
+      status: 'ready',
+    });
+    useUiStore.setState({ layoutMode: 'agent', activeAgentId: 'agent-1' });
+    useCodeStore.setState({
+      byConversation: {
+        'agent-draft:agent-1': {
+          ...emptyCodeSession('agent-draft:agent-1'),
+          pendingPlanMode: true,
+        },
+      },
+    });
+    const created = conversation({
+      id: 'agent-new',
+      mode: 'agent',
+      agentId: 'agent-1',
+      workspaceId: 'ws-1',
+    });
+    mocks.api.createConversation.mockResolvedValue(created);
+    mocks.api.setPlanMode.mockResolvedValue({
+      conversationId: 'agent-new',
+      permissionMode: 'edit',
+      planMode: true,
+      todos: [],
+      jobs: [],
+      approvals: [],
+    });
+    mocks.api.runTurn.mockImplementation(async (payload: TurnPayload) => {
+      const result = {
+        userMessage: userMessage({ conversationId: 'agent-new' }),
+        assistantMessage: assistantMessage({ conversationId: 'agent-new' }),
+        usage: null,
+        error: null,
+        conversation: created,
+      };
+      emitBus(payload, { type: 'done', result });
+      return result;
+    });
+
+    await useChatStore.getState().send('planeje antes de editar');
+    await vi.waitFor(() => expect(useChatStore.getState().streaming).toBeNull());
+
+    expect(mocks.api.createConversation).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(String),
+      expect.any(String),
+      'agent',
+      'agent-1',
+    );
+    expect(mocks.api.setPlanMode).toHaveBeenCalledWith('agent-new', true);
+    expect(useCodeStore.getState().byConversation['agent-draft:agent-1']).toBeUndefined();
+  });
+
   it('enterLayout restores the session without closing the current layout page', async () => {
     const chat = conversation({ id: 'chat-1', mode: 'chat' });
     const code = conversation({ id: 'code-1', mode: 'code' });

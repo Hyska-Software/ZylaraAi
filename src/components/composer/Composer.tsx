@@ -29,7 +29,9 @@ import {
   Tooltip,
 } from '@/components/ui';
 import { api } from '@/lib/api';
+import { inputFromAgent } from '@/lib/agentInput';
 import {
+  agentDraftSessionKey,
   agentSelectionForLayout,
   selectActiveMessages,
   selectAgent,
@@ -41,6 +43,7 @@ import {
   effectivePlanMode,
 } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import type { PermissionMode } from '@/lib/types';
 import { AttachmentChips } from './AttachmentChips';
 import {
   clipboardHasFiles,
@@ -179,13 +182,26 @@ export function Composer() {
       ? activeConversation
       : undefined;
   /**
+   * Agentes home: the composer prepares the first message of a thread that does
+   * not exist yet. The session controls stay in the toolbar — Plan mode is
+   * staged in the draft (adopted by the first send) and the permission chip
+   * edits the persona default, inherited by the new thread.
+   */
+  const agentDraft =
+    isAgentLayout && !codeSessionConversation && activeAgent?.workspaceId
+      ? {
+          key: agentDraftSessionKey(activeAgent.id),
+          permissionMode: activeAgent.permissionMode,
+        }
+      : null;
+  /** Alvo dos controles de sessão: a thread aberta ou o rascunho da home. */
+  const sessionControlsId = codeSessionConversation?.id ?? agentDraft?.key ?? null;
+  /**
    * Modo Plano da sessão do Code: controla o badge (pill) dentro do campo.
-   * Sem sessão de código não há badge (nem assinatura ao `codeStore`).
+   * Sem sessão de código (nem rascunho) não há badge.
    */
   const planModeActive = useCodeStore((state) =>
-    codeSessionConversation
-      ? effectivePlanMode(state.byConversation[codeSessionConversation.id])
-      : false,
+    sessionControlsId ? effectivePlanMode(state.byConversation[sessionControlsId]) : false,
   );
   const creatorModeActive = useCodeStore((state) =>
     activeConversationId && !isAgentLayout
@@ -720,6 +736,29 @@ export function Composer() {
     [canQueue, canSend, goalIntent, mentioned, pendingAttachments.length, resizeTextarea, value],
   );
 
+  /**
+   * Permission chip on the Agentes home: there is no thread to edit, so the
+   * change applies to the persona default — new threads inherit the mode (and
+   * the backend syncs the main conversation while it is still empty).
+   */
+  const changeAgentPermissionMode = useCallback(
+    async (mode: PermissionMode): Promise<boolean> => {
+      const agent = activeAgent;
+      if (!agent || agent.permissionMode === mode) return false;
+      try {
+        await useAgentStore.getState().update(agent.id, {
+          ...inputFromAgent(agent),
+          permissionMode: mode,
+        });
+        return true;
+      } catch (error) {
+        toast.error(t('session.permissionSaveError'), { description: describeError(error) });
+        return false;
+      }
+    },
+    [activeAgent, t],
+  );
+
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing) return;
 
@@ -937,8 +976,8 @@ export function Composer() {
                       </button>
                     </Tooltip>
                   ) : null}
-                  {codeSessionConversation ? (
-                    <PlanModeChip conversationId={codeSessionConversation.id} />
+                  {sessionControlsId ? (
+                    <PlanModeChip conversationId={sessionControlsId} />
                   ) : null}
                   {activeConversationId && !isAgentLayout ? (
                     <CreatorModeChip conversationId={activeConversationId} />
@@ -1085,11 +1124,19 @@ export function Composer() {
             <Paperclip className="size-4" />
           </IconButton>
 
-          {codeSessionConversation ? (
+          {sessionControlsId ? (
             <CodeSessionControls
-              conversationId={codeSessionConversation.id}
+              conversationId={sessionControlsId}
               goalIntent={goalIntent}
               onToggleGoalIntent={() => setGoalIntent((current) => !current)}
+              draft={
+                agentDraft
+                  ? {
+                      permissionMode: agentDraft.permissionMode,
+                      onChangePermissionMode: changeAgentPermissionMode,
+                    }
+                  : undefined
+              }
             />
           ) : isCodeLayout || isAgentLayout ? null : (
             <>

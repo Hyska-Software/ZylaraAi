@@ -328,3 +328,48 @@ describe('codeStore — ações do objetivo', () => {
     expect(session.goalStarting).toBe(true);
   });
 });
+
+describe('codeStore — rascunho da home do Agente', () => {
+  const draftKey = 'agent-draft:agent-1';
+
+  it('adota o Plano armado no rascunho na thread recém-criada', () => {
+    useCodeStore.setState({
+      byConversation: {
+        [draftKey]: { ...emptyCodeSession(draftKey), pendingPlanMode: true },
+      },
+    });
+
+    useCodeStore.getState().adoptDraftSession(draftKey, 'agent-thread');
+
+    const byConversation = useCodeStore.getState().byConversation;
+    expect(byConversation[draftKey]).toBeUndefined();
+    expect(byConversation['agent-thread']?.pendingPlanMode).toBe(true);
+    expect(effectivePlanMode(byConversation['agent-thread'])).toBe(true);
+  });
+
+  it('não cria sessão para a thread quando o rascunho não armou nada', () => {
+    useCodeStore.getState().adoptDraftSession(draftKey, 'agent-thread');
+
+    const byConversation = useCodeStore.getState().byConversation;
+    expect(byConversation['agent-thread']).toBeUndefined();
+    expect(byConversation[draftKey]).toBeUndefined();
+    expect(mocks.setPlanMode).not.toHaveBeenCalled();
+  });
+
+  it('mescla a intenção na sessão existente e descarta o rascunho', () => {
+    useCodeStore.setState({
+      byConversation: {
+        'agent-thread': emptyCodeSession('agent-thread'),
+        [draftKey]: { ...emptyCodeSession(draftKey), pendingPlanMode: false },
+      },
+    });
+
+    useCodeStore.getState().adoptDraftSession(draftKey, 'agent-thread');
+
+    const byConversation = useCodeStore.getState().byConversation;
+    expect(byConversation[draftKey]).toBeUndefined();
+    expect(byConversation['agent-thread']?.pendingPlanMode).toBe(false);
+    expect(effectivePlanMode(byConversation['agent-thread'])).toBe(false);
+    expect(mocks.setPlanMode).not.toHaveBeenCalled();
+  });
+});

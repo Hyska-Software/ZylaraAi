@@ -28,6 +28,14 @@ import type {
 } from '../types';
 
 /**
+ * Draft session key for the Agentes home: the composer configures the next
+ * thread before it exists. The first send adopts the intent onto the real id.
+ */
+export function agentDraftSessionKey(agentId: string): string {
+  return `agent-draft:${agentId}`;
+}
+
+/**
  * Estado de UI de uma sessão do harness de código (docs/goals/code-harness/
  * WORKBENCH.md §4–§7). Vive separado do `chatStore` porque é ortogonal ao
  * streaming: permissões, plano, tarefas, contexto, alterações, jobs e
@@ -410,6 +418,11 @@ interface CodeStoreState {
   load: (conversationId: string) => Promise<void>;
   refresh: (conversationId: string) => Promise<void>;
   reset: (conversationId?: string) => void;
+  /**
+   * Moves the Agentes home draft intent (Plan mode armed before the thread
+   * exists) onto the freshly created conversation.
+   */
+  adoptDraftSession: (draftKey: string, conversationId: string) => void;
   applyEvent: (conversationId: string, event: TurnEvent) => void;
   respondApproval: (
     conversationId: string,
@@ -558,6 +571,24 @@ export const useCodeStore = create<CodeStoreState>()((set, get) => ({
       const next = { ...state.byConversation };
       delete next[conversationId];
       return { byConversation: next };
+    });
+  },
+
+  adoptDraftSession: (draftKey, conversationId) => {
+    set((state) => {
+      const draft = state.byConversation[draftKey];
+      if (!draft) return state;
+      const byConversation = { ...state.byConversation };
+      delete byConversation[draftKey];
+      // Only the composer intent travels: permission, plan and tasks of the
+      // thread come from the authoritative backend snapshot.
+      if (draft.pendingPlanMode !== null) {
+        byConversation[conversationId] = {
+          ...(byConversation[conversationId] ?? emptyCodeSession(conversationId)),
+          pendingPlanMode: draft.pendingPlanMode,
+        };
+      }
+      return { byConversation };
     });
   },
 

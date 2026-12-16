@@ -36,7 +36,7 @@ import { useMessageQueueStore, compactMessageQueue, type MessageQueueItem } from
 import { useAgentSuggestionStore } from './agentSuggestionStore';
 import { useAgentStore } from './agentStore';
 import { useAppStore } from './appStore';
-import { effectivePlanMode, isCodeEvent, useCodeStore } from './codeStore';
+import { agentDraftSessionKey, effectivePlanMode, isCodeEvent, useCodeStore } from './codeStore';
 import { useCacheStore } from './cacheStore';
 import { useUiStore, type LayoutMode } from './uiStore';
 
@@ -1885,6 +1885,11 @@ export const useChatStore = create<ChatState>()((set, get) => {
           agentId,
         )
       : await api.createConversation(title, selection.providerId, selection.modelId, layout);
+    // The Agentes home arms Plan mode on a draft (the thread does not exist
+    // yet); adopt the intent now so `stagedPlanMode` can see it.
+    if (agentId) {
+      useCodeStore.getState().adoptDraftSession(agentDraftSessionKey(agentId), conversation.id);
+    }
     set((state) => ({
       conversations: [conversation, ...state.conversations].sort(compareConversationOrder),
       activeId: conversation.id,
@@ -2442,6 +2447,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
           streaming: state.streamsByConversation[conversation.id] ?? null,
           activeIdByLayout: { ...state.activeIdByLayout, [layout]: conversation.id },
         }));
+        // The new thread is born with the Plan mode staged on the Agentes home.
+        if (layout === 'agent' && agentId) {
+          useCodeStore.getState().adoptDraftSession(agentDraftSessionKey(agentId), conversation.id);
+        }
         if (layout === 'agent') void useAgentStore.getState().refresh();
         useUiStore.getState().setArtifacts([]);
         useUiStore.getState().closeArtifactPanel();

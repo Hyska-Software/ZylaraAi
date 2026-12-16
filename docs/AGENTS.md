@@ -80,7 +80,10 @@ starters, `capabilities_json`, `memory_enabled`, `workspace_id`,
   cache miss e nunca reutiliza o prompt de outra persona.
 - `workspace_id` é opcional; sem ele cada conversa usa uma pasta interna própria.
 - `permission_mode` é herdado pela conversa criada e pode ser trocado na sessão
-  pelo chip do Code.
+  pelo chip do Code. Na home do agente (sem thread ativa) os controles da sessão
+  também aparecem: o chip grava o padrão da persona e o modo Plano fica armado
+  num rascunho (`agent-draft:<id>`) adotado pela primeira thread criada
+  (`ensureConversation`/`startNewConversation`).
 - O seletor de modelo do composer do layout Agentes usa a rota da conversa
   ativa e mantém o raciocínio configurado na persona. Em uma conversa vazia,
   escolher um provedor/modelo atualiza a rota padrão da persona e sincroniza a
@@ -777,6 +780,8 @@ Testes específicos deste contrato:
 - `src/lib/__tests__/chatStore.test.ts` (reattach e notificações)
 - `src/components/agents/AgentPanel.test.tsx` (Tela/Navegador)
 - `src/components/agents/AgentHome.test.tsx` (conversa principal)
+- `src/components/composer/Composer.agent.test.tsx` (controles da sessão na
+  home do agente, rascunho do modo Plano e chip de permissão da persona)
 - `src/components/settings/AgentsTab.test.tsx` (concorrência, notificações, navegador e computer use)
 - `src/components/agents/AgentTaskBoardDialog.test.tsx`
 - `src/components/agents/AgentActivityDialog.test.tsx`

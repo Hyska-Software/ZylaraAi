@@ -98,6 +98,11 @@
   "subagent": {
     "loading": "Loading subagents…",
     "empty": "No subagent in this session.",
+    "description": "Track every subagent delegated in this session, with status, model and usage.",
+    "transcriptDescription": "Read-only transcript of the selected subagent.",
+    "refresh": "Refresh",
+    "untitled": "Subagent without a description",
+    "openTranscriptAria": "Open transcript: {{description}}",
     "titleCount": "Subagents · {{count}}",
     "alreadyOpen": "This subagent is already open in a tab.",
     "header": "Subagent · {{type}}",
@@ -110,6 +115,7 @@
     "footer": "Read-only transcript · input and conversation actions are unavailable",
     "jumpToEnd": "Jump to the end of the transcript",
     "status": {
+      "starting": "starting",
       "running": "running",
       "done": "done",
       "error": "failed",

@@ -183,6 +183,8 @@
   "session": {
     "permissionAria": "Modo de permiso: {{mode}}",
     "permissionMenu": "Modo de permiso",
+    "permissionDraftHint": "Se guarda en la persona: la nueva conversación hereda este modo.",
+    "permissionSaveError": "No se pudo cambiar el modo de permiso del agente.",
     "planAria": "Modo Plan: {{state}}",
     "planStateOn": "activado",
     "planStateOff": "desactivado",
