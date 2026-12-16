@@ -1,101 +1,122 @@
-# AGENTS.md — como trabalhar neste repositório
+# AGENTS.md — how to work in this repository
 
-> Leia `docs/ARCHITECTURE.md` (visão técnica), `docs/AGENTS.md` (layout Agentes: memória, workspace, fila, rotinas e canais), `docs/FILES.md` (arquivos, execução de código e skills), `docs/DESIGN.md` (UI/UX), `docs/GENUI.md` (UI generativa/interativa do agente), `docs/MODELS.md` (provedores/raciocínio) e `docs/PLUGINS.md` (plataforma de plugins, permissões, SDK, loja e lanes trusted/sandboxed) antes de implementar.
+> Read `docs/ARCHITECTURE.md` (technical overview), `docs/AGENTS.md` (Agents layout: memory, workspace, queue, routines and channels), `docs/FILES.md` (files, code execution and skills), `docs/DESIGN.md` (UI/UX), `docs/GENUI.md` (agent generative/interactive UI), `docs/MODELS.md` (providers/reasoning) and `docs/PLUGINS.md` (plugin platform, permissions, SDK, store and trusted/sandboxed lanes) before implementing.
 
-# COMENTARIOS E ANOTAÇÕES DEVEM SER SEMPRE EM INGLES, O CÓDIGO TAMBEM DEVE SER SEMPRE EM INGLES PARA CONSISTENCIA COM O PADRÃO DA INDUSTRIA
-
-## Comandos
+## Commands
 
 ```bash
-pnpm install                 # dependências do renderer
+pnpm install                 # renderer dependencies
 pnpm typecheck               # TypeScript (tsc --noEmit)
-pnpm test                    # Vitest (TDD do renderer)
-pnpm build                   # build do renderer (Vite)
-pnpm app:dev                 # Tauri dev (janela + HMR)
-pnpm app:build               # binário + instalador
-.\scripts\bump-version.ps1    # bump interativo local de versão (sem build)
-.\scripts\build-windows.ps1   # release só para Windows + instalador (local)
+pnpm test                    # Vitest (renderer TDD)
+pnpm build                   # renderer build (Vite)
+pnpm app:dev                 # Tauri dev (window + HMR)
+pnpm app:build               # binary + installer
+.\scripts\bump-version.ps1    # interactive local version bump (no build)
+.\scripts\build-windows.ps1   # Windows-only release + installer (local)
 cd src-tauri && cargo check  # backend
-cd src-tauri && cargo test --lib   # testes Rust (TDD)
-cd src-tauri && cargo build  # binário de debug
+cd src-tauri && cargo test --lib   # Rust tests (TDD)
+cd src-tauri && cargo build  # debug binary
 node scripts/build-catalog.mjs
-pnpm catalog:sync            # baixa docs Go/Zen + models.dev e regenera todos os provedores
+pnpm catalog:sync            # downloads Go/Zen docs + models.dev and regenerates all providers
 ```
 
-Observação: `cargo` usa um target dir compartilhado. Se aparecer `Blocking waiting for file lock`, aguarde a outra compilação terminar — **não** delete `src-tauri/target`.
+Note: `cargo` uses a shared target dir. If `Blocking waiting for file lock` shows up, wait for the other compilation to finish — **do not** delete `src-tauri/target`.
 
-## Estrutura & propriedade
+## Structure & ownership
 
-| Área | Arquivos | Dono |
+| Area | Files | Owner |
 | --- | --- | --- |
-| Contratos compartilhados | `src/lib/types.ts`, `src/lib/api.ts`, `src/lib/catalog.ts`, `src/lib/modelMenu.ts`, `src/lib/utils.ts`, `src/lib/store/**`, `src/lib/genui/**`, `data/catalog.json`, **`data/genui-contract.json`**, **`data/genui-fixtures.json`**, `scripts/**`, `src-tauri/src/{domain,catalog,events,state,http}.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/commands/{mod,turn,models}.rs`, **`src-tauri/src/oauth/**`**, **`src-tauri/src/commands/oauth.rs`**, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src/App.tsx` | Lead |
-| Provedores | `src-tauri/src/providers/**` | provider-dev |
+| Shared contracts | `src/lib/types.ts`, `src/lib/api.ts`, `src/lib/catalog.ts`, `src/lib/modelMenu.ts`, `src/lib/utils.ts`, `src/lib/store/**`, `src/lib/genui/**`, `data/catalog.json`, **`data/genui-contract.json`**, **`data/genui-fixtures.json`**, `scripts/**`, `src-tauri/src/{domain,catalog,events,state,http}.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/commands/{mod,turn,models}.rs`, **`src-tauri/src/oauth/**`**, **`src-tauri/src/commands/oauth.rs`**, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src/App.tsx` | Lead |
+| Providers | `src-tauri/src/providers/**` | provider-dev |
 | Harness/tools/docs | `src-tauri/src/harness/**`, `src-tauri/src/tools/**`, `src-tauri/src/policy/**`, `src-tauri/src/documents/**`, `src-tauri/src/jobs/**` | harness-dev |
-| Runtime do workspace (código) | `src-tauri/src/workspace/**`, `src-tauri/src/terminal/**`, `src-tauri/src/commands/{workspace,code,git,terminal}.rs` | code-runtime-dev |
-| Skills embutidas | `src-tauri/skills/**` | formats-dev |
-| Plataforma de plugins | `src-tauri/src/plugins/**`, `src-tauri/src/commands/plugins.rs`, `src/lib/plugins/**`, `src/components/plugins/**`, `packages/plugin-sdk/**`, `packages/create-zylara-plugin/**`, `plugins/fixtures/**`, `data/plugin-contract.json`, `data/plugin-manifest.schema.json`, `scripts/plugin/**` | Lead |
-| Persistência/config/commands | `src-tauri/src/db.rs`, `src-tauri/src/config.rs`, `src-tauri/src/commands/{conversations,settings,attachments,artifacts}.rs` | storage-dev |
-| UI núcleo | `src/components/layout/**`, `src/components/chat/**`, `src/components/composer/**` | ui-core |
+| Workspace runtime (code) | `src-tauri/src/workspace/**`, `src-tauri/src/terminal/**`, `src-tauri/src/commands/{workspace,code,git,terminal}.rs` | code-runtime-dev |
+| Embedded skills | `src-tauri/skills/**` | formats-dev |
+| Plugin platform | `src-tauri/src/plugins/**`, `src-tauri/src/commands/plugins.rs`, `src/lib/plugins/**`, `src/components/plugins/**`, `packages/plugin-sdk/**`, `packages/create-zylara-plugin/**`, `plugins/fixtures/**`, `data/plugin-contract.json`, `data/plugin-manifest.schema.json`, `scripts/plugin/**` | Lead |
+| Persistence/config/commands | `src-tauri/src/db.rs`, `src-tauri/src/config.rs`, `src-tauri/src/commands/{conversations,settings,attachments,artifacts}.rs` | storage-dev |
+| Core UI | `src/components/layout/**`, `src/components/chat/**`, `src/components/composer/**` | ui-core |
 | Code workbench | `src/components/code/**` | ui-code |
-| Cards do agente (harness) | `src/components/agent/**` | ui-agent |
-| Layout Agentes | `src/components/agents/**`, `src/lib/store/agentStore.ts`, `src/lib/store/agentQueueStore.ts`, `src-tauri/src/agents/**`, `src-tauri/src/commands/{agents,routines,channels}.rs`, `docs/AGENTS.md` | ui-agent + Lead |
-| UI sistemas | `src/components/ui/**`, `src/components/models/**`, `src/components/settings/**`, `src/components/artifacts/**`, `src/components/skills/**`, `src/components/genui/**`, `src/components/palette/**` | ui-systems |
-| Atualizações | `src-tauri/src/update/**`, `src-tauri/src/commands/update.rs`, `src/lib/store/updateStore.ts` | Lead |
+| Agent cards (harness) | `src/components/agent/**` | ui-agent |
+| Agents layout | `src/components/agents/**`, `src/lib/store/agentStore.ts`, `src/lib/store/agentQueueStore.ts`, `src-tauri/src/agents/**`, `src-tauri/src/commands/{agents,routines,channels}.rs`, `docs/AGENTS.md` | ui-agent + Lead |
+| UI systems | `src/components/ui/**`, `src/components/models/**`, `src/components/settings/**`, `src/components/artifacts/**`, `src/components/skills/**`, `src/components/genui/**`, `src/components/palette/**` | ui-systems |
+| Updates | `src-tauri/src/update/**`, `src-tauri/src/commands/update.rs`, `src/lib/store/updateStore.ts` | Lead |
 
-**Never edite arquivos de outra área.** Se precisar de uma mudança de contrato, envie uma mensagem ao Lead com a assinatura exata desejada.
+**Never edit files from another area.** If you need a contract change, send the Lead a message with the exact signature you want.
 
-> **UI generativa**: `data/genui-contract.json` é a fonte única (componentes, props, limites, regras de design, ações). Mudou o contrato? Atualize `data/genui-fixtures.json` e **as duas implementações** (`src/lib/genui` e `src-tauri/src/tools/genui`), depois rode `pnpm test` e `cargo test --lib` — o teste de paridade falha de propósito se divergirem. Não duplique listas de componentes/limites/regras em outros arquivos.
+> **Generative UI**: `data/genui-contract.json` is the single source of truth (components, props, limits, design rules, actions). Changed the contract? Update `data/genui-fixtures.json` and **both implementations** (`src/lib/genui` and `src-tauri/src/tools/genui`), then run `pnpm test` and `cargo test --lib` — the parity test fails on purpose if they diverge. Do not duplicate component/limit/rule lists in other files.
 
-## Skills Krypton — somente quando pedido
+## Krypton skills — only when requested
 
-As skills de fluxo **Krypton** (`krypton-planning`, `krypton-execution`, `krypton-vps-codex-app`) são **opt-in explícito**:
+The **Krypton** workflow skills (`krypton-planning`, `krypton-execution`, `krypton-vps-codex-app`) are **explicit opt-in**:
 
-- Use-as **apenas** quando o usuário pedir de forma explícita, por exemplo: "use a skill krypton-planning", "planeje no fluxo Krypton", "execute este plano com krypton-execution".
-- **Não** carregue/execute uma skill Krypton por iniciativa própria, por inferência ("a tarefa parece grande") ou porque a tarefa envolve planejamento/execução em várias etapas.
-- Em caso de dúvida sobre a intenção, **pergunte ao usuário** antes de carregar a skill; não presuma.
-- Sem pedido explícito, siga o fluxo normal deste `AGENTS.md` (leitura dos docs, TDD, verificação e entrega descritos abaixo).
-- Quando autorizado, carregue a skill com a ferramenta de skills e siga as instruções dela na íntegra, sem substituí-las por aproximações.
+- Use them **only** when the user explicitly asks, for example: "use the krypton-planning skill", "plan in the Krypton flow", "execute this plan with krypton-execution".
+- **Do not** load/run a Krypton skill on your own initiative, by inference ("the task looks big") or because the task involves multi-step planning/execution.
+- When in doubt about the intent, **ask the user** before loading the skill; do not assume.
+- Without an explicit request, follow this `AGENTS.md`'s normal flow (reading the docs, TDD, verification and delivery described below).
+- When authorized, load the skill with the skills tool and follow its instructions in full, without replacing them with approximations.
 
-> Não confundir com as **skills embutidas do produto** em `src-tauri/skills/**` (as skills que o próprio app carrega e executa em tempo de execução): aquelas são funcionalidade do app e não são afetadas por esta regra.
+> Do not confuse these with the **product's embedded skills** in `src-tauri/skills/**` (the skills the app itself loads and runs at runtime): those are app functionality and are not affected by this rule.
 
-## Testes (TDD)
+## Tests (TDD)
 
-- Toda funcionalidade nova entra com teste automatizado **antes/durante** a implementação.
-- Renderer: Vitest (`src/**/*.test.ts`, jsdom quando precisar de DOM); mock de `@/lib/api` para stores.
-- Backend: `#[cfg(test)]` nos módulos; fixtures reais em `src-tauri/src/documents/testdata/`.
-- Testes que dependem de Python/Node no PATH (execução de código e scripts das skills) devem **pular condicionalmente** quando o interpretador não existir, sem quebrar a suíte; helpers das skills usam somente a stdlib (sem pip).
-- Integrações com o gateway usam `#[ignore]` + `deepseek-v4.1-flash` (Go) com esforço máximo.
-- **Não** use automação de UI/navegador (screenshots, SendKeys, CDP) como critério de verificação.
+- Every new feature comes with an automated test **before/during** implementation.
+- Renderer: Vitest (`src/**/*.test.ts`, jsdom when DOM is needed); mock `@/lib/api` for stores.
+- Backend: `#[cfg(test)]` in modules; real fixtures in `src-tauri/src/documents/testdata/`.
+- Tests that depend on Python/Node on the PATH (code execution and skill scripts) must **skip conditionally** when the interpreter is missing, without breaking the suite; skill helpers use only the stdlib (no pip).
+- Gateway integrations use `#[ignore]` + `deepseek-v4.1-flash` (Go) with maximum effort.
+- **Do not** use UI/browser automation (screenshots, SendKeys, CDP) as a verification criterion.
 
-## Convenções
+## Conventions
 
 ### TypeScript/React
-- `strict` ligado; sem `any` implícito, sem `@ts-ignore`.
-- Import alias: `@/` → `src/`, `@data/` → `data/`.
-- Estilo: componentes funcionais, hooks no topo, sem classes; `cn()` para classes condicionais.
-- Cores/espaçamentos **somente** via tokens do Tailwind definidos em `src/styles/globals.css` (`bg-background`, `text-foreground-muted`, `border-border`, `bg-accent-soft`, …). Nada de hex solto.
-- Ícones: `lucide-react` (stroke 1.75–2), tamanho 16/18/20. Exceção: glifos **coloridos** de tipo de arquivo do workbench de Code (`src/lib/fileIconAssets.ts`, Material Icon Theme MIT, sem tint/`text-*`, renderizados por `FileIcon`) — mapa em `docs/FILE_ICONS.md`.
-- Texto da interface sempre via i18n (`src/locales/{en,pt-BR,es}`), nunca hardcoded; **inglês é o padrão** (procedimento em `docs/I18N.md`).
-- Acessibilidade obrigatória: `aria-label` em ícones-botão, foco visível, roles corretas.
+- `strict` enabled; no implicit `any`, no `@ts-ignore`.
+- Import aliases: `@/` → `src/`, `@data/` → `data/`.
+- Style: functional components, hooks at the top, no classes; `cn()` for conditional classes.
+- Colors/spacing **only** via Tailwind tokens defined in `src/styles/globals.css` (`bg-background`, `text-foreground-muted`, `border-border`, `bg-accent-soft`, …). No loose hex values.
+- Icons: `lucide-react` (stroke 1.75–2), size 16/18/20. Exception: **colored** file-type glyphs of the Code workbench (`src/lib/fileIconAssets.ts`, Material Icon Theme MIT, no tint/`text-*`, rendered by `FileIcon`) — map in `docs/FILE_ICONS.md`.
+- UI text always through i18n (`src/locales/{en,pt-BR,es}`), never hardcoded; **English is the default** (procedure in `docs/I18N.md`).
+- Accessibility is mandatory: `aria-label` on icon buttons, visible focus, correct roles.
 
 ### Rust
-- Erros de módulo: `anyhow::Result`; comandos Tauri retornam `Result<T, String>`.
-- Nada de `unwrap()`/`expect()` em caminho de dados do usuário (use `?` + contexto).
-- Async: tokio; HTTP: `reqwest` com o client compartilhado (`AppState::http`).
-- Serialização IPC sempre `#[serde(rename_all = "camelCase")]`.
-- Streaming: emita `ProviderEvent`/`TurnEvent` incrementalmente; nunca acumule tudo para emitir no fim.
-- Preserve as assinaturas públicas definidas nos arquivos de contrato; substitua apenas os `todo!()` e corpos internos.
+- Module errors: `anyhow::Result`; Tauri commands return `Result<T, String>`.
+- No `unwrap()`/`expect()` on user data paths (use `?` + context).
+- Async: tokio; HTTP: `reqwest` with the shared client (`AppState::http`).
+- IPC serialization always `#[serde(rename_all = "camelCase")]`.
+- Streaming: emit `ProviderEvent`/`TurnEvent` incrementally; never accumulate everything to emit at the end.
+- Preserve the public signatures defined in the contract files; replace only the `todo!()` and internal bodies.
 
-## Fluxo de trabalho
+## Workflow
 
-1. Leia os arquivos de contrato da sua área + `docs/`.
-2. Implemente em incrementos compiláveis; rode `cargo check` / `pnpm typecheck` com frequência.
-3. Ao terminar: rode a verificação da sua área, atualize a task compartilhada (`complete`) e envie ao Lead um resumo com: o que implementou, comandos rodados, riscos/pendências.
-4. Se bloquear por contrato/ambiguidade, mande mensagem ao Lead em vez de mudar arquivos de outros.
+1. Read the contract files for your area + `docs/`.
+2. Implement in compilable increments; run `cargo check` / `pnpm typecheck` often.
+3. When done: run your area's verification, update the shared task (`complete`) and send the Lead a summary with: what you implemented, commands run, risks/open items.
+4. If you are blocked by a contract/ambiguity, message the Lead instead of changing other people's files.
 
-## Critérios de pronto
+## Git contribution workflow (official repository vs fork)
 
-- `cargo check` sem erros (warnings são aceitáveis).
-- `pnpm typecheck` sem erros nos arquivos da sua área.
-- Sem `todo!()`/`unimplemented!()` restantes na sua área.
-- Funcionalidade real (sem mocks/fakes) usando as APIs descritas em `docs/`.
+The official repository is `Hyska-Software/ZylaraAi` (`https://github.com/Hyska-Software/ZylaraAi.git`). Before making Git changes, inspect `git status --short --branch`, `git branch --show-current`, and `git remote -v`. Classify the checkout from its remote URLs, not its folder name or branch name. If the remotes are ambiguous, ask the user rather than changing them.
+
+Do not discard, reset, stash, or overwrite existing work. Do not switch branches while the worktree is dirty unless the user's changes are safely preserved and the user requested the operation. An agent may edit and verify locally; only push a branch or open a pull request when the task explicitly asks for remote submission. Never merge a pull request or change repository permissions, branch rules, or release settings on the user's behalf.
+
+### When working in a fork
+
+- Keep `origin` pointing to the contributor's fork. If `upstream` is missing, add the official repository as `upstream`; if it already exists, inspect its URL and do not replace it automatically.
+- Fetch from `upstream` and base a new topic branch on `upstream/main`, using a focused name such as `feat/<topic>`, `fix/<topic>`, or `docs/<topic>`. Do not develop on `main`.
+- If remote submission is explicitly requested, push the topic branch only to `origin` and open a pull request with base `Hyska-Software/ZylaraAi:main`. Never push a contributor branch directly to the official repository.
+
+### When working in the official repository
+
+- Keep `origin` pointing to `Hyska-Software/ZylaraAi`. Fetch `origin` and create a focused topic branch from `origin/main`; do not commit or push directly to `main`.
+- If remote submission is explicitly requested and the agent has permission, push only the topic branch to `origin` and open a pull request targeting `main`. If it lacks permission, leave the work on the local topic branch and report that a maintainer must publish it. Never attempt to bypass branch protection.
+
+### Rules for every contribution
+
+- Community and agent changes go through pull requests, whether the checkout is a fork or the official repository. Run the checks required by the existing CI and report any skipped checks.
+- Do not change version files, create `v*` tags, publish or edit releases, or manually dispatch release workflows. The repository owner controls version bumps and releases.
+- Do not modify CI or release workflows as part of an ordinary contribution. Request explicit owner approval before proposing workflow changes.
+
+## Definition of done
+
+- `cargo check` with no errors (warnings are acceptable).
+- `pnpm typecheck` with no errors in your area's files.
+- No `todo!()`/`unimplemented!()` left in your area.
+- Real functionality (no mocks/fakes) using the APIs described in `docs/`.

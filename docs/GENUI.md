@@ -1,40 +1,40 @@
-# Zylara — UI generativa (interfaces que o agente cria no chat, no Code e nos Agentes)
+# Zylara — generative UI (interfaces the agent creates in chat, Code and Agents)
 
-> Documento normativo do sistema de **UI generativa/interativa** do Zylara.
-> Fonte única de verdade em código: **`data/genui-contract.json`** (componentes,
-> props, limites, ícones, regras de design e semântica das ações). Este doc
-> explica o contrato em linguagem de produto; se os dois divergirem, o contrato
-> vence e o doc precisa ser corrigido (`pnpm test` valida os exemplos daqui).
+> Normative document for Zylara's **generative/interactive UI** system.
+> Single source of truth in code: **`data/genui-contract.json`** (components,
+> props, limits, icons, design rules and action semantics). This doc
+> explains the contract in product language; if the two diverge, the contract
+> wins and the doc must be fixed (`pnpm test` validates the examples here).
 >
-> Consumidores do contrato: **system prompt** (`src-tauri/src/harness/prompt.rs`
-> no Chat e `src-tauri/src/harness/code/prompt.rs` no Code e nos Agentes),
-> **validador/ferramenta do agente** (`src-tauri/src/tools/genui`), **renderer**
-> (`src/lib/genui`, `src/components/genui`) e **fixtures de paridade**
+> Contract consumers: **system prompt** (`src-tauri/src/harness/prompt.rs`
+> in Chat and `src-tauri/src/harness/code/prompt.rs` in Code and Agents),
+> **agent validator/tool** (`src-tauri/src/tools/genui`), **renderer**
+> (`src/lib/genui`, `src/components/genui`) and **parity fixtures**
 > (`data/genui-fixtures.json`).
 
-## 1. O que é
+## 1. What it is
 
-Durante um turno, o agente pode emitir blocos cercados com a linguagem `ui`
-contendo **um objeto JSON declarativo**. A interface valida/normaliza o JSON e
-desenha somente componentes da whitelist — **nunca** `eval`, HTML ou JS
-arbitrário. É a forma de o agente entregar dados estruturados (métricas,
-comparações, tabelas, etapas) e **próximos passos clicáveis** (`actions`), em vez
-de despejar tudo em Markdown.
+During a turn, the agent can emit fenced blocks with the `ui` language
+containing **one declarative JSON object**. The interface validates/normalizes the JSON and
+renders only whitelisted components — **never** `eval`, HTML or arbitrary
+JS. It is how the agent delivers structured data (metrics,
+comparisons, tables, steps) and **clickable next steps** (`actions`), instead of
+dumping everything into Markdown.
 
-O mesmo contrato vale nos **três layouts**: no Chat, no Code e no Agentes (as
-threads e os canais do layout Agentes usam o perfil Code). O perfil `code`
-recebe a seção gerada do contrato no system prompt e a ferramenta `validate_ui`
-(sempre disponível; exceto no subagente read-only), com orientações específicas
-para não duplicar o fecho de arquivos/diff e para tratar decisões bloqueantes
-com `ask_user`.
+The same contract applies in the **three layouts**: Chat, Code and Agents (the
+threads and channels of the Agents layout use the Code profile). The `code` profile
+receives the generated contract section in the system prompt and the `validate_ui`
+tool (always available; except in the read-only subagent), with specific guidance
+to avoid duplicating the file/diff close-out and to handle blocking decisions
+with `ask_user`.
 
-O catálogo é o mesmo nos três layouts, mas **oito componentes são exclusivos
-do layout Agentes** (§5.6): `taskCard`, `taskBoard`, `handoffCard`,
-`agentMessage`, `routineCard`, `routineRuns`, `appCall` e `teamPulse`. O contrato
-declara `"surfaces": ["agent"]` neles; o `validate_ui` do Chat/Code e o renderer
-fora dos Agentes devolvem `ui.surface-unavailable` e degradam o bloco para
-código. Na prática, threads e canais dos Agentes usam o perfil Code, mas recebem
-um prompt com esses componentes e uma superfície `agent` na validação.
+The catalog is the same in the three layouts, but **eight components are exclusive
+to the Agents layout** (§5.6): `taskCard`, `taskBoard`, `handoffCard`,
+`agentMessage`, `routineCard`, `routineRuns`, `appCall` and `teamPulse`. The contract
+declares `"surfaces": ["agent"]` on them; `validate_ui` in Chat/Code and the renderer
+outside Agents return `ui.surface-unavailable` and degrade the block to
+code. In practice, Agents threads and channels use the Code profile, but receive
+a prompt with these components and an `agent` surface on validation.
 
 ````markdown
 ```ui
@@ -52,250 +52,249 @@ um prompt com esses componentes e uma superfície `agent` na validação.
 ```
 ````
 
-O bloco é renderizado inline no fluxo da mensagem, com espaço próprio
-(`my-3`), sem “card dentro de card” visual e com a mesma tipografia do chat.
-Para uma resposta que é só um diagrama Mermaid, emita um bloco `ui` com um
-único componente `diagram` (`source` e `kind` opcional) como raiz — sem `card`
-extra; o viewer já traz moldura, controles e exportação próprios.
+The block is rendered inline in the message flow, with its own space
+(`my-3`), with no visual “card inside card” and with the same typography as the chat.
+For a response that is only a Mermaid diagram, emit a `ui` block with a
+single `diagram` component (`source` and optional `kind`) as root — without an extra
+`card`; the viewer already provides its own frame, controls and export.
 
-## 2. Princípios de design
+## 2. Design principles
 
-1. **Conteúdo primeiro**: a interface serve ao dado; sem moldura supérflua.
-   Um `card` raiz com `title`; nada de UI decorativa.
-2. **Uma ideia por bloco**: 1 bloco `ui` por resposta é o padrão; 2 é o máximo.
-   Texto corrido continua em Markdown — UI generativa é para o que é
-   estruturado, comparável ou acionável.
-3. **Sem duplicação**: não repita no Markdown o que já está no bloco (e
-   vice-versa).
-4. **Tokens do design system**: o agente **não escolhe cores, fontes, raios ou
-   sombras**. O renderer usa `bg-surface-raised`, `text-foreground-muted`,
-   `border-border`, `accent`, etc. Props de estilo não existem no contrato.
-5. **Compacto e escaneável**: hierarquia clara (título → métricas → detalhe),
-   densidade controlada, números tabulares, rótulos curtos.
-6. **Interativo, mas seguro**: botões apenas **sugerem** (preenchem o composer)
-   ou **copiam**. Nenhuma ação envia mensagem sozinha, executa comando ou muda
-   estado do app.
-7. **Acessível por construção**: `image.alt`, rótulos de `tabs`/`actions`/`link`
-   são obrigatórios e verificados pelo validador; foco visível e teclado são do
-   design system.
-8. **Degradação graciosa**: JSON inválido ou componente fora da whitelist →
-   o bloco vira código com o diagnóstico exato; o resto da resposta continua
-   legível.
-9. **pt-BR**: títulos, rótulos e microcopy em português do Brasil, sentence
-   case, sem exclamações, sem emojis decorativos.
-10. **Determinismo**: o mesmo JSON produz a mesma árvore normalizada nos dois
-    lados (Rust e TypeScript) — garantido pelos fixtures de paridade.
-11. **Sem caixas de nota coloridas**: `callout` está **descontinuado** para
-    novas respostas (regra `ui.callout-style`). Notas, ressalvas e lembretes
-    são texto normal ou citação em Markdown; `callout` só aparece em mensagens
-    antigas (compatibilidade de renderização).
+1. **Content first**: the interface serves the data; no superfluous frame.
+   A root `card` with a `title`; no decorative UI.
+2. **One idea per block**: 1 `ui` block per response is the default; 2 is the maximum.
+   Flowing text stays in Markdown — generative UI is for what is
+   structured, comparable or actionable.
+3. **No duplication**: do not repeat in Markdown what is already in the block (and
+   vice versa).
+4. **Design system tokens**: the agent **does not choose colors, fonts, radii or
+   shadows**. The renderer uses `bg-surface-raised`, `text-foreground-muted`,
+   `border-border`, `accent`, etc. Style props do not exist in the contract.
+5. **Compact and scannable**: clear hierarchy (title → metrics → detail),
+   controlled density, tabular numbers, short labels.
+6. **Interactive, but safe**: buttons only **suggest** (fill the composer)
+   or **copy**. No action sends a message on its own, runs a command or changes
+   app state.
+7. **Accessible by construction**: `image.alt`, labels on `tabs`/`actions`/`link`
+   are mandatory and checked by the validator; visible focus and keyboard handling are
+   the design system's job.
+8. **Graceful degradation**: invalid JSON or a component outside the whitelist →
+   the block becomes code with the exact diagnosis; the rest of the response remains
+   readable.
+9. **pt-BR**: titles, labels and microcopy in Brazilian Portuguese, sentence
+   case, no exclamation marks, no decorative emojis.
+10. **Determinism**: the same JSON produces the same normalized tree on both
+    sides (Rust and TypeScript) — guaranteed by the parity fixtures.
+11. **No colored note boxes**: `callout` is **deprecated** for
+    new responses (rule `ui.callout-style`). Notes, caveats and reminders
+    are normal text or a blockquote in Markdown; `callout` only appears in old
+    messages (render compatibility).
 
-## 3. Quando usar (e quando não usar)
+## 3. When to use (and when not to)
 
-**Padrão**: use um bloco `ui` sempre que julgar viável e a resposta tiver dados
-ou estrutura que o contrato represente — o bloco substitui a tabela/lista
-equivalente. O Markdown fica para texto corrido, explicações e listas simples;
-não duplique o mesmo conteúdo nos dois formatos.
+**Default**: use a `ui` block whenever you judge it viable and the response has data
+or structure that the contract represents — the block replaces the equivalent
+table/list. Markdown is for flowing text, explanations and simple lists;
+do not duplicate the same content in both formats.
 
-| Situação | Use |
+| Situation | Use |
 | --- | --- |
-| Comparar métricas/indicadores | `card` + `grid` de `stat` (+ `chart`) |
-| Série numérica (mês a mês, categorias) | `chart` `bar`/`line`/`area`/`pie` |
-| Métrica única contra uma meta (SLA, cota, nota) | `gauge` |
-| Conversão por etapa (funil comercial, onboarding) | `funnel` |
-| Variação acumulada (receita, custos, saldo) | `waterfall` |
-| Matriz por linha e coluna (horário × região) | `heatmap` |
-| Correlação entre duas variáveis | `scatter` |
-| Perfil em várias dimensões (competências, atributos) | `radar` |
-| Série financeira OHLC (abertura, máxima, mínima, fechamento) | `candlestick` |
-| Hierarquia de ideias (mapa mental) | `mindmap` (radial ou árvore) ou `mindmapExplorer` (recolhível, com contorno e detalhes) |
-| Dados tabulares curtos | `table` (até 8 colunas) |
-| Cronograma/etapas | `timeline` ou `steps` |
-| Especificações curtas | `keyvalue` |
-| Feed de notícias/cards com imagem, status e fonte | `section` + `stack` row + `image` (`size: thumb`) + `source`, ou `newsFeed` com `items` (até 6) |
-| Vídeo, produto, evento, lugar ou perfil com miniatura e link | `videoCard`, `productCard`, `eventCard`, `mapCard` ou `entityCard` |
-| Prévia de link, galeria de imagens ou comparação de opções | `linkPreview`, `gallery` ou `comparison` (2–4 opções) |
-| Diff, comando executado, arquivos alterados ou resultado de testes | `codeDiff`, `terminal`, `fileChanges` ou `testRun` (layout Code e Agentes) |
-| Identidade e atividade de agente, com ações sugeridas | `agentCard` (container) + `actions`; `activityFeed` para o histórico |
-| Tarefa única, quadro de tarefas ou transferência entre agentes | `taskCard`, `taskBoard`, `handoffCard` (**somente Agentes**) |
-| Mensagem de canal/DM, equipe e filas | `agentMessage`, `teamPulse` (**somente Agentes**) |
-| Definição de rotina, histórico de execuções e resultado de app conectado | `routineCard`, `routineRuns`, `appCall` (**somente Agentes**) |
-| Ensino com pergunta e resposta, cartões ou passos | `quiz`, `flashcards` ou `walkthrough` (container) |
-| Explicação estruturada (objetivo, seções, termos, exemplo) | `lesson`, `glossary`, `examplePair` ou `prosCons` |
-| Mapa conceitual, fórmula, diagrama ou código comentado | `conceptMap`, `equation`, `diagram` (Mermaid com `kind`) ou `annotatedCode` |
-| Carrossel de opções visuais com paginação local | `carousel` (2–8 itens, sem reprodução automática) |
-| Nota/ressalva/lembrete no meio de um resultado | **Markdown normal** (texto ou `>` citação) — nunca `callout` |
-| Configuração/formulário de escolhas | `choices` (rádio/checkbox/segmentado + envio) |
-| Próximos passos concretos | `actions` (1–4 botões) |
-| Detalhe que pode ficar recolhido | `reveal` |
-| Alternar visões do mesmo assunto | `tabs` (2–4 abas) |
-| Texto corrido, explicação, lista simples, código | **Markdown normal** |
-| Entrega longa (documento, CSV, HTML) | ferramenta `create_file` (artefato) |
-| Resumo de verificação de um turno do Code (testes/lint/build) | `card` + `grid` de `stat`/`checklist` (+ `actions`) |
-| Comparar abordagens/bibliotecas antes de implementar | `table` ou `chart` + `actions` |
-| Decisão que bloqueia a implementação | `ask_user` (card de pergunta) — **não** `choices` |
-| Plano de implementação | `submit_plan` (Markdown no card de plano) — **nunca** `ui` dentro do plano |
-| Pergunta simples do usuário | só texto (sem UI) |
+| Compare metrics/indicators | `card` + `grid` of `stat` (+ `chart`) |
+| Numeric series (month over month, categories) | `chart` `bar`/`line`/`area`/`pie` |
+| Single metric against a target (SLA, quota, score) | `gauge` |
+| Stage-by-stage conversion (sales funnel, onboarding) | `funnel` |
+| Cumulative variation (revenue, costs, balance) | `waterfall` |
+| Matrix by row and column (time × region) | `heatmap` |
+| Correlation between two variables | `scatter` |
+| Multi-dimensional profile (skills, attributes) | `radar` |
+| OHLC financial series (open, high, low, close) | `candlestick` |
+| Hierarchy of ideas (mind map) | `mindmap` (radial or tree) or `mindmapExplorer` (collapsible, with outline and details) |
+| Short tabular data | `table` (up to 8 columns) |
+| Schedule/steps | `timeline` or `steps` |
+| Short specifications | `keyvalue` |
+| News feed/cards with image, status and source | `section` + `stack` row + `image` (`size: thumb`) + `source`, or `newsFeed` with `items` (up to 6) |
+| Video, product, event, place or profile with thumbnail and link | `videoCard`, `productCard`, `eventCard`, `mapCard` or `entityCard` |
+| Link preview, image gallery or option comparison | `linkPreview`, `gallery` or `comparison` (2–4 options) |
+| Diff, executed command, changed files or test results | `codeDiff`, `terminal`, `fileChanges` or `testRun` (Code and Agents layouts) |
+| Agent identity and activity, with suggested actions | `agentCard` (container) + `actions`; `activityFeed` for history |
+| Single task, task board or transfer between agents | `taskCard`, `taskBoard`, `handoffCard` (**Agents only**) |
+| Channel/DM message, team and queues | `agentMessage`, `teamPulse` (**Agents only**) |
+| Routine definition, run history and connected app result | `routineCard`, `routineRuns`, `appCall` (**Agents only**) |
+| Teaching with question and answer, cards or steps | `quiz`, `flashcards` or `walkthrough` (container) |
+| Structured explanation (objective, sections, terms, example) | `lesson`, `glossary`, `examplePair` or `prosCons` |
+| Concept map, formula, diagram or annotated code | `conceptMap`, `equation`, `diagram` (Mermaid with `kind`) or `annotatedCode` |
+| Carousel of visual options with local pagination | `carousel` (2–8 items, no autoplay) |
+| Note/caveat/reminder in the middle of a result | **Normal Markdown** (text or `>` blockquote) — never `callout` |
+| Configuration/choice form | `choices` (radio/checkbox/segmented + submit) |
+| Concrete next steps | `actions` (1–4 buttons) |
+| Detail that can stay collapsed | `reveal` |
+| Switch views of the same subject | `tabs` (2–4 tabs) |
+| Flowing text, explanation, simple list, code | **Normal Markdown** |
+| Long deliverable (document, CSV, HTML) | `create_file` tool (artifact) |
+| Verification summary of a Code turn (tests/lint/build) | `card` + `grid` of `stat`/`checklist` (+ `actions`) |
+| Compare approaches/libraries before implementing | `table` or `chart` + `actions` |
+| Decision blocking implementation | `ask_user` (question card) — **not** `choices` |
+| Implementation plan | `submit_plan` (Markdown in the plan card) — **never** `ui` inside the plan |
+| Simple user question | text only (no UI) |
 
-## 4. Estrutura e gramática de layout
+## 4. Structure and layout grammar
 
-- Raiz: `{ "version"?: 2, "components": [...] }`. Um array cru de componentes
-  também é aceito e normalizado. `version` ausente é válido.
-- Cada componente: `{ "type": string, "props"?: objeto, "children"?: array }`.
-- `children` **só** em containers: `card`, `stack`, `grid`, `tabs`, `reveal`,
-  `section` (e no legado descontinuado `callout`).
-- Profundidade máxima: **8** níveis (recomendado ≤ 6); máximo de **120**
-  componentes por bloco (recomendado ≤ 60).
-- Hierarquia recomendada: **1 `card` raiz** (título curto) → `grid` de
-  `stat`/`chart`/`table` → `actions` no fim. Notas/ressalvas vão em Markdown,
-  fora do bloco (nunca em caixa colorida).
-- `grid`: escolha `columns` e preencha as linhas (2/4 filhos para 2 colunas;
-  3 filhos para 3 colunas). Máximo 4 colunas.
-- `tabs`: cada painel é um componente (normalmente `stack`) com `props.label`
-  curto (≤ 40 recomendado; limite rígido 80). 2–4 abas com objetivos distintos.
-- Sem containers vazios; sem `divider` em excesso (máx. 2); sem cards
-  aninhados.
+- Root: `{ "version"?: 2, "components": [...] }`. A raw array of components
+  is also accepted and normalized. A missing `version` is valid.
+- Each component: `{ "type": string, "props"?: object, "children"?: array }`.
+- `children` **only** on containers: `card`, `stack`, `grid`, `tabs`, `reveal`,
+  `section` (and on the deprecated legacy `callout`).
+- Maximum depth: **8** levels (recommended ≤ 6); maximum of **120**
+  components per block (recommended ≤ 60).
+- Recommended hierarchy: **1 root `card`** (short title) → `grid` of
+  `stat`/`chart`/`table` → `actions` at the end. Notes/caveats go in Markdown,
+  outside the block (never in a colored box).
+- `grid`: choose `columns` and fill the rows (2/4 children for 2 columns;
+  3 children for 3 columns). Maximum 4 columns.
+- `tabs`: each panel is a component (usually `stack`) with a short `props.label`
+  (≤ 40 recommended; hard limit 80). 2–4 tabs with distinct purposes.
+- No empty containers; no excess `divider` (max 2); no nested cards.
 
-## 5. Catálogo de componentes
+## 5. Component catalog
 
-Os limites por componente combinam um **teto rígido** (excedeu → truncamento
-com aviso `ui.text-truncated`) e, quando existe regra correspondente em §6, um
-**limite recomendado** que gera aviso de design. Props desconhecidas são
-descartadas com aviso — use exatamente estes nomes.
+Per-component limits combine a **hard ceiling** (exceeded → truncation
+with a `ui.text-truncated` warning) and, when a corresponding rule exists in §6, a
+**recommended limit** that generates a design warning. Unknown props are
+dropped with a warning — use exactly these names.
 
-> **Visuais universais:** todos os componentes didáticos/interativos aceitam
-> `image?` (`imageSrc`), `alt?` e `svg?` opcional — o mesmo vale para itens de
-> `quiz`, `flashcards`, `carousel`, `glossary`, `conceptMap` e `lesson.sections`.
-> `svg` tem precedência sobre `image`. Fontes aceitas para `image`: `http(s)`,
-> `data:image/png|jpeg|webp|gif|svg+xml` e `asset://...` (recursos locais do
-> app). SVGs inline ou em data URI são sanitizados; nunca aceite caminhos
-> arbitrários do workspace. As interações são **locais**: revelar, virar, paginar
-> e avançar etapas nunca enviam um turno sozinhas.
+> **Universal visuals:** all didactic/interactive components accept
+> `image?` (`imageSrc`), `alt?` and optional `svg?` — the same applies to items in
+> `quiz`, `flashcards`, `carousel`, `glossary`, `conceptMap` and `lesson.sections`.
+> `svg` takes precedence over `image`. Accepted sources for `image`: `http(s)`,
+> `data:image/png|jpeg|webp|gif|svg+xml` and `asset://...` (local app
+> resources). Inline or data-URI SVGs are sanitized; never accept arbitrary
+> workspace paths. Interactions are **local**: revealing, flipping, paginating
+> and advancing steps never send a turn on their own.
 
 ### 5.1 Layout (containers)
 
-| Tipo | Props | Notas |
+| Type | Props | Notes |
 | --- | --- | --- |
-| `card` | `title?` (≤ 80), `subtitle?` (≤ 160), `footer?` (≤ 120), `variant?` (`default\|accent\|muted`), `icon?` | Agrupa uma unidade. Todo card de topo precisa de `title`. Nunca aninhe card em card. |
-| `stack` | `direction?` (`column\|row`), `gap?` (`none\|sm\|md\|lg`), `align?`, `justify?`, `wrap?`, `label?` | Empilha/alinhа filhos. `label?` identifica painéis em `tabs`/`walkthrough`. |
-| `grid` | `columns?` (1–4, padrão 2), `gap?` | Métricas/cartões lado a lado. Preencha as colunas. |
-| `tabs` | — (children = painéis) | Cada painel precisa de `props.label` curto. 2–4 abas (máx. 6). |
-| `reveal` | `title` (obrigatório), `open?` | Seção recolhível para metodologia/detalhe. |
-| `section` | `title?` (≤ 100), `eyebrow?` (≤ 40), `description?` (≤ 200), `icon?`, `divider?` | Cabeçalho de seção + conteúdo, **sem** moldura de card. Use para feeds, listas temáticas e blocos numerados. |
-| `agentCard` | `name` (obrigatório), `role?`, `description?`, `avatar?`, `alt?`, `model?`, `queue?`, `status?` (`idle\|running\|waiting\|error\|offline`), `href?` | Cartão de identidade do agente; aceita `children` (normalmente `actions`). |
-| `walkthrough` | `title?`, `stepLabel?`, `image?`, `alt?`, `svg?` | Passos navegáveis localmente; cada `children` é um painel com `label?`. Sem envio automático. |
-| `divider` | `label?` (≤ 40) | Máx. 2 por bloco. |
+| `card` | `title?` (≤ 80), `subtitle?` (≤ 160), `footer?` (≤ 120), `variant?` (`default\|accent\|muted`), `icon?` | Groups one unit. Every top-level card needs a `title`. Never nest a card inside a card. |
+| `stack` | `direction?` (`column\|row`), `gap?` (`none\|sm\|md\|lg`), `align?`, `justify?`, `wrap?`, `label?` | Stacks/aligns children. `label?` identifies panels in `tabs`/`walkthrough`. |
+| `grid` | `columns?` (1–4, default 2), `gap?` | Side-by-side metrics/cards. Fill the columns. |
+| `tabs` | — (children = panels) | Each panel needs a short `props.label`. 2–4 tabs (max 6). |
+| `reveal` | `title` (required), `open?` | Collapsible section for methodology/detail. |
+| `section` | `title?` (≤ 100), `eyebrow?` (≤ 40), `description?` (≤ 200), `icon?`, `divider?` | Section header + content, **without** a card frame. Use for feeds, themed lists and numbered blocks. |
+| `agentCard` | `name` (required), `role?`, `description?`, `avatar?`, `alt?`, `model?`, `queue?`, `status?` (`idle\|running\|waiting\|error\|offline`), `href?` | Agent identity card; accepts `children` (usually `actions`). |
+| `walkthrough` | `title?`, `stepLabel?`, `image?`, `alt?`, `svg?` | Locally navigable steps; each `children` entry is a panel with `label?`. No automatic submission. |
+| `divider` | `label?` (≤ 40) | Max 2 per block. |
 
-### 5.2 Dados
+### 5.2 Data
 
-| Tipo | Props | Notas |
+| Type | Props | Notes |
 | --- | --- | --- |
-| `table` | `columns` (2–10), `rows` (1–200), `caption?` | Cada linha com o mesmo nº de colunas. Até 8 colunas recomendadas. Larguras equilibradas por conteúdo com piso/teto por coluna; tabelas estreitas rolam horizontalmente. Para muitas linhas, entregue um CSV via `create_file`. |
-| `chart` | `type` (`bar\|line\|area\|pie`), `data` (2–60 `{label, value}`), `title?`, `suffix?` | Título recomendado (métrica + unidade). Pizza ≤ 7 fatias. Valor único vai em `stat`. |
-| `gauge` | `value` (obrigatório), `min?` (0), `max?` (100), `target?`, `suffix?`, `title?`, `caption?` | Métrica única contra uma meta; arco de 240° com marcador de `target`. |
-| `funnel` | `stages` (2–8 `{label, value}`), `suffix?`, `title?`, `caption?` | Conversão por etapa, relativa ao estágio anterior. |
-| `waterfall` | `items` (2–12 `{label, value, kind?}`, `kind` = `delta\|total`), `suffix?`, `title?`, `caption?` | Barras acumuladas com conectores; `total` recomeça do zero. |
-| `heatmap` | `columns` (2–10), `rows` (1–12 `{label, values}`), `suffix?`, `title?`, `caption?` | Matriz com escala sequencial e legenda mín./máx. |
-| `scatter` | `points` (2–40 `{x, y, label?}`), `xLabel?`, `yLabel?`, `title?`, `caption?` | Correlação entre duas variáveis; rótulos por ponto até 12 pontos. |
-| `radar` | `axes` (3–8 `{label, value}`), `max?`, `title?`, `caption?` | Perfil em várias dimensões com anéis de referência. |
-| `candlestick` | `items` (2–30 `{label, open, high, low, close}`), `suffix?`, `title?`, `caption?` | Série financeira OHLC; alta/baixa com cor e tabela acessível. |
-| `mindmap` | `nodes` (3–60 `{id, label, parent?, description?}`), `root?`, `layout?` (`radial\|tree`), `title?`, `caption?` | Uma raiz; `parent` liga os nós (duplicado/pai desconhecido/ciclo são normalizados). |
-| `stat` | `label` (≤ 32), `value` (≤ 20), `trend?` (`up\|down\|flat`), `hint?` (≤ 100) | Números tabulares; `hint` para a variação. |
-| `progress` | `value` (0–`max`), `max?` (padrão 100), `label?`, `suffix?` | Fração concluída. |
-| `timeline` | `items` (2–20 `{title, time?, description?, status?}`) | Status `done\|active\|pending\|error`; máx. 12 itens. |
-| `steps` | `items` (2–16 `{title, description?}`), `current?` | `current` é 1-based (0 = nenhum). Máx. 10 passos; `description` curto — traços/fórmulas longas vão em `table`/`code`. |
-| `checklist` | `items` (1–20 `{label, description?, status?, icon?}`) | Status `done\|active\|pending\|disabled\|error` com ícone + texto acessível. Ideal para simulações e capacidades. |
-| `keyvalue` | `items` (1–20 `{label, value}`) | Pares curtos; > 12 use `table`. |
-| `list` | `items` (1–40 strings ou `{text, description?, href?, icon?, status?}`), `ordered?` | Com `href` vira link externo; máx. 20 itens. |
-| `newsFeed` | `title?`, `items` (1–6 `{title, href, source?, publishedAt?, summary?, thumbnail?, alt?}`) | Miniaturas com `imageSrc`; cada `href` abre no navegador padrão. |
-| `comparison` | `title?`, `items` (2–4 `{name, price?, summary?, image?, alt?, highlights?, href?, recommended?, badge?}`) | `highlights` aceita até 4 textos curtos; uma opção pode ser `recommended`. |
-| `codeDiff` | `file` (obrigatório), `language?`, `additions?`, `deletions?`, `href?`, `lines` (1–40 `{kind, text, oldLine?, newLine?}`) | `kind` = `context\|add\|remove`; linhas adicionadas/removidas com contraste acessível. |
-| `terminal` | `command` (obrigatório), `output?`, `exitCode?` (0–255), `duration?`, `cwd?` | Botão copia o comando; nunca executa nada. |
+| `table` | `columns` (2–10), `rows` (1–200), `caption?` | Each row with the same number of columns. Up to 8 recommended columns. Widths balanced by content with a floor/ceiling per column; narrow tables scroll horizontally. For many rows, deliver a CSV via `create_file`. |
+| `chart` | `type` (`bar\|line\|area\|pie`), `data` (2–60 `{label, value}`), `title?`, `suffix?` | Title recommended (metric + unit). Pie ≤ 7 slices. A single value goes in `stat`. |
+| `gauge` | `value` (required), `min?` (0), `max?` (100), `target?`, `suffix?`, `title?`, `caption?` | Single metric against a target; 240° arc with a `target` marker. |
+| `funnel` | `stages` (2–8 `{label, value}`), `suffix?`, `title?`, `caption?` | Stage-by-stage conversion, relative to the previous stage. |
+| `waterfall` | `items` (2–12 `{label, value, kind?}`, `kind` = `delta\|total`), `suffix?`, `title?`, `caption?` | Cumulative bars with connectors; `total` restarts from zero. |
+| `heatmap` | `columns` (2–10), `rows` (1–12 `{label, values}`), `suffix?`, `title?`, `caption?` | Matrix with sequential scale and min/max legend. |
+| `scatter` | `points` (2–40 `{x, y, label?}`), `xLabel?`, `yLabel?`, `title?`, `caption?` | Correlation between two variables; per-point labels up to 12 points. |
+| `radar` | `axes` (3–8 `{label, value}`), `max?`, `title?`, `caption?` | Multi-dimensional profile with reference rings. |
+| `candlestick` | `items` (2–30 `{label, open, high, low, close}`), `suffix?`, `title?`, `caption?` | OHLC financial series; up/down with color and an accessible table. |
+| `mindmap` | `nodes` (3–60 `{id, label, parent?, description?}`), `root?`, `layout?` (`radial\|tree`), `title?`, `caption?` | One root; `parent` links nodes (duplicate/unknown parent/cycle are normalized). |
+| `stat` | `label` (≤ 32), `value` (≤ 20), `trend?` (`up\|down\|flat`), `hint?` (≤ 100) | Tabular numbers; `hint` for the variation. |
+| `progress` | `value` (0–`max`), `max?` (default 100), `label?`, `suffix?` | Completed fraction. |
+| `timeline` | `items` (2–20 `{title, time?, description?, status?}`) | Status `done\|active\|pending\|error`; max 12 items. |
+| `steps` | `items` (2–16 `{title, description?}`), `current?` | `current` is 1-based (0 = none). Max 10 steps; short `description` — long traces/formulas go in `table`/`code`. |
+| `checklist` | `items` (1–20 `{label, description?, status?, icon?}`) | Status `done\|active\|pending\|disabled\|error` with icon + accessible text. Ideal for simulations and capabilities. |
+| `keyvalue` | `items` (1–20 `{label, value}`) | Short pairs; > 12 use `table`. |
+| `list` | `items` (1–40 strings or `{text, description?, href?, icon?, status?}`), `ordered?` | With `href` it becomes an external link; max 20 items. |
+| `newsFeed` | `title?`, `items` (1–6 `{title, href, source?, publishedAt?, summary?, thumbnail?, alt?}`) | Thumbnails with `imageSrc`; each `href` opens in the default browser. |
+| `comparison` | `title?`, `items` (2–4 `{name, price?, summary?, image?, alt?, highlights?, href?, recommended?, badge?}`) | `highlights` accepts up to 4 short texts; one option can be `recommended`. |
+| `codeDiff` | `file` (required), `language?`, `additions?`, `deletions?`, `href?`, `lines` (1–40 `{kind, text, oldLine?, newLine?}`) | `kind` = `context\|add\|remove`; added/removed lines with accessible contrast. |
+| `terminal` | `command` (required), `output?`, `exitCode?` (0–255), `duration?`, `cwd?` | Button copies the command; never executes anything. |
 | `fileChanges` | `title?`, `summary?`, `href?`, `files` (1–30 `{path, status, additions?, deletions?}`) | `status` = `added\|modified\|deleted\|renamed\|untracked`. |
-| `testRun` | `passed` (obrigatório), `failed` (obrigatório), `skipped?`, `duration?`, `command?`, `href?`, `failures?` (1–10 `{name, message?, file?}`) | Resumo de testes com falhas em destaque. |
-| `activityFeed` | `title?`, `items` (1–12 `{actor, action, avatar?, alt?, target?, time?, href?, status?}`) | `status` = `done\|active\|pending\|error`; use para histórico de agentes e canais. |
-| `glossary` | `title?`, `items` (1–12 `{term, definition, href?, image?, alt?, svg?}`) | Lista de definições; cada item aceita visual próprio. |
-| `prosCons` | `title?`, `pros` (1–6), `cons` (1–6), `summary?`, `image?`, `alt?`, `svg?` | Duas colunas com texto de status, não só cor. |
-| `conceptMap` | `title?`, `nodes` (2–8 `{id, label, description?, level?}`), `edges` (1–10 `{from, to, label?}`), visuais por nó | Nós agrupados por `level` (0–3) + lista textual de relações acessível. |
-| `annotatedCode` | `code`, `language?`, `annotations` (1–12 `{line, note}`), `image?`, `alt?`, `svg?` | Notas por linha com botão de copiar; nunca executa o código. |
+| `testRun` | `passed` (required), `failed` (required), `skipped?`, `duration?`, `command?`, `href?`, `failures?` (1–10 `{name, message?, file?}`) | Test summary with failures highlighted. |
+| `activityFeed` | `title?`, `items` (1–12 `{actor, action, avatar?, alt?, target?, time?, href?, status?}`) | `status` = `done\|active\|pending\|error`; use for agent and channel history. |
+| `glossary` | `title?`, `items` (1–12 `{term, definition, href?, image?, alt?, svg?}`) | List of definitions; each item accepts its own visual. |
+| `prosCons` | `title?`, `pros` (1–6), `cons` (1–6), `summary?`, `image?`, `alt?`, `svg?` | Two columns with status text, not just color. |
+| `conceptMap` | `title?`, `nodes` (2–8 `{id, label, description?, level?}`), `edges` (1–10 `{from, to, label?}`), visuals per node | Nodes grouped by `level` (0–3) + accessible textual list of relationships. |
+| `annotatedCode` | `code`, `language?`, `annotations` (1–12 `{line, note}`), `image?`, `alt?`, `svg?` | Per-line notes with a copy button; never executes the code. |
 
-### 5.3 Conteúdo
+### 5.3 Content
 
-| Tipo | Props | Notas |
+| Type | Props | Notes |
 | --- | --- | --- |
-| `callout` | `variant?` (`info\|warning\|success\|danger`), `title?`, `text?` | **Descontinuado — não emitir.** Caixa colorida de nota; só renderiza mensagens antigas (regra `ui.callout-style`). |
-| `code` | `code`, `language?`, `title?` | Trecho curto; arquivos longos viram artefato. |
-| `quote` | `text` (≤ 600), `cite?` | Citação curta com atribuição — **sem moldura/borda** (regra de bordas uniformes). |
-| `text` | `text` (obrigatório, ≤ 1200), `variant?` (`body\|muted\|lead\|strong\|small`) | Parágrafo de texto puro (Markdown não é renderizado dentro de props). |
-| `badge` | `label` (≤ 24), `tone?`, `icon?` | Status/etiqueta curta. |
-| `image` | `src`, `alt` (obrigatório), `caption?`, `size?` (`full\|thumb\|avatar`), `aspect?` (`auto\|video\|square\|wide`) | `http(s)`, `data:image/png\|jpeg\|webp\|gif\|svg+xml` ou `asset://...`; SVG inline/data é sanitizado. Em `stack` row use `size: thumb`. |
-| `source` | `label` (≤ 80), `href` (http(s)), `title?` (≤ 120) | Chip de fonte/link externo (nome do site); abre no navegador padrão. |
-| `link` | `href`, `label` | Abre no navegador padrão. |
-| `videoCard` | `title`, `thumbnail`, `alt`, `href` (obrigatórios), `channel?`, `duration?`, `publishedAt?`, `badge?`, `aspect?` (`auto\|video\|square\|wide`) | Miniatura com botão de reprodução visual e link de visualização. |
-| `linkPreview` | `href`, `title` (obrigatórios), `description?`, `domain?`, `thumbnail?`, `alt?`, `kind?` (`article\|video\|product\|profile`) | Prévia rica de link; domínio deduzido de `href` quando ausente. |
-| `gallery` | `columns?` (1–4), `aspect?` (`square\|video\|wide`), `items` (1–8 `{src, alt, caption?, href?}`) | `src` usa `imageSrc`; `alt` obrigatório por imagem. |
-| `productCard` | `name`, `price`, `href` (obrigatórios), `image?`, `alt?`, `oldPrice?`, `merchant?`, `rating?` (0–5), `reviews?`, `badge?` | Estrelas são SVG; avaliação e preço em texto. |
-| `entityCard` | `name` (obrigatório), `avatar?`, `alt?`, `subtitle?`, `description?`, `href?`, `facts?` (1–6 `{label, value}`) | Pessoa, empresa ou lugar com fatos curtos. |
-| `eventCard` | `title`, `start` (obrigatórios), `end?`, `location?`, `description?`, `image?`, `alt?`, `href?`, `status?` (`scheduled\|ongoing\|past\|cancelled`) | Data e local com imagem de capa e status textual. |
-| `mapCard` | `label`, `href` (obrigatórios), `address?`, `latitude?`, `longitude?`, `image?`, `alt?`, `badge?` | Miniatura estática + link para abrir no mapa; coordenadas numéricas. |
-| `lesson` | `title`, `objective` (obrigatórios), `prerequisites?`, `sections` (1–8 `{title, summary?, duration?}`), `outcomes?`, `href?`, visuais | Objetivo, seções numeradas e resultados de aprendizagem. |
-| `examplePair` | `before`, `after` (obrigatórios), `beforeTitle?`, `afterTitle?`, `note?`, `direction?` (`to\|vs`), visuais | Dois painéis para exemplo resolvido ou entrada/saída. |
-| `equation` | `latex` (obrigatório), `caption?`, `display?`, visuais | KaTeX sanitizado; falha cai para o código LaTeX legível. |
-| `diagram` | `source` (obrigatório), `kind?` (`flowchart\|sequence\|class\|state\|er\|gantt\|mindmap\|timeline\|journey\|quadrant\|sankey\|xy\|block\|packet\|architecture\|git\|pie`), `title?`, `caption?`, visuais | Mermaid com `securityLevel: strict` + SVG sanitizado; `kind` precisa casar com o cabeçalho do `source` (regra `ui.diagram-kind`); falha cai para código. O viewer compartilhado tem zoom (roda e botões), pan por arraste, atalhos de teclado, modal expandido com fullscreen opcional e exportação do SVG sanitizado ou de PNG em 2x; `title` nomeia o canvas, o modal e o arquivo exportado. Pode ser emitido sozinho como único componente raiz do bloco. |
+| `callout` | `variant?` (`info\|warning\|success\|danger`), `title?`, `text?` | **Deprecated — do not emit.** Colored note box; only renders old messages (rule `ui.callout-style`). |
+| `code` | `code`, `language?`, `title?` | Short snippet; long files become an artifact. |
+| `quote` | `text` (≤ 600), `cite?` | Short quote with attribution — **no frame/border** (uniform borders rule). |
+| `text` | `text` (required, ≤ 1200), `variant?` (`body\|muted\|lead\|strong\|small`) | Plain text paragraph (Markdown is not rendered inside props). |
+| `badge` | `label` (≤ 24), `tone?`, `icon?` | Short status/label tag. |
+| `image` | `src`, `alt` (required), `caption?`, `size?` (`full\|thumb\|avatar`), `aspect?` (`auto\|video\|square\|wide`) | `http(s)`, `data:image/png\|jpeg\|webp\|gif\|svg+xml` or `asset://...`; inline/data SVG is sanitized. In a `stack` row use `size: thumb`. |
+| `source` | `label` (≤ 80), `href` (http(s)), `title?` (≤ 120) | Source/external link chip (site name); opens in the default browser. |
+| `link` | `href`, `label` | Opens in the default browser. |
+| `videoCard` | `title`, `thumbnail`, `alt`, `href` (required), `channel?`, `duration?`, `publishedAt?`, `badge?`, `aspect?` (`auto\|video\|square\|wide`) | Thumbnail with a visual play button and view link. |
+| `linkPreview` | `href`, `title` (required), `description?`, `domain?`, `thumbnail?`, `alt?`, `kind?` (`article\|video\|product\|profile`) | Rich link preview; domain inferred from `href` when missing. |
+| `gallery` | `columns?` (1–4), `aspect?` (`square\|video\|wide`), `items` (1–8 `{src, alt, caption?, href?}`) | `src` uses `imageSrc`; `alt` required per image. |
+| `productCard` | `name`, `price`, `href` (required), `image?`, `alt?`, `oldPrice?`, `merchant?`, `rating?` (0–5), `reviews?`, `badge?` | Stars are SVG; rating and price in text. |
+| `entityCard` | `name` (required), `avatar?`, `alt?`, `subtitle?`, `description?`, `href?`, `facts?` (1–6 `{label, value}`) | Person, company or place with short facts. |
+| `eventCard` | `title`, `start` (required), `end?`, `location?`, `description?`, `image?`, `alt?`, `href?`, `status?` (`scheduled\|ongoing\|past\|cancelled`) | Date and location with cover image and textual status. |
+| `mapCard` | `label`, `href` (required), `address?`, `latitude?`, `longitude?`, `image?`, `alt?`, `badge?` | Static thumbnail + link to open in maps; numeric coordinates. |
+| `lesson` | `title`, `objective` (required), `prerequisites?`, `sections` (1–8 `{title, summary?, duration?}`), `outcomes?`, `href?`, visuals | Objective, numbered sections and learning outcomes. |
+| `examplePair` | `before`, `after` (required), `beforeTitle?`, `afterTitle?`, `note?`, `direction?` (`to\|vs`), visuals | Two panels for a worked example or input/output. |
+| `equation` | `latex` (required), `caption?`, `display?`, visuals | Sanitized KaTeX; failure falls back to readable LaTeX code. |
+| `diagram` | `source` (required), `kind?` (`flowchart\|sequence\|class\|state\|er\|gantt\|mindmap\|timeline\|journey\|quadrant\|sankey\|xy\|block\|packet\|architecture\|git\|pie`), `title?`, `caption?`, visuals | Mermaid with `securityLevel: strict` + sanitized SVG; `kind` must match the `source` header (rule `ui.diagram-kind`); failure falls back to code. The shared viewer has zoom (wheel and buttons), drag pan, keyboard shortcuts, an expanded modal with optional fullscreen and export of the sanitized SVG or 2x PNG; `title` names the canvas, the modal and the exported file. It can be emitted alone as the block's single root component. |
 
-### 5.4 Interação
+### 5.4 Interaction
 
-| Tipo | Props | Notas |
+| Type | Props | Notes |
 | --- | --- | --- |
-| `actions` | `items` (1–4 `{label, prompt? **ou** copy?, tone? (`primary\|secondary\|ghost`), icon?}`), `align?` (`start\|end`) | Cada ação tem **exatamente um** de `prompt` ou `copy`. No máximo uma `primary`. Rótulo = verbo + objeto curto, sem ponto final. |
-| `choices` | `options` (2–12 `{label, description?, icon?}`), `mode?` (`single\|multiple`), `layout?` (`list\|segmented`), `label?` (≤ 80), `default?` (labels), `countLabel?` (≤ 60), `submitLabel?` (≤ 40), `submitPrefix?` (≤ 300) | Formulário de seleção com estado local (rádio, checkbox ou segmentado). Com `countLabel` mostra contador + barra de progresso sincronizados. O botão `submitLabel` preenche o composer com `submitPrefix + seleção` — nunca envia sozinho. |
-| `quiz` | `questions` (1–8 `{prompt, options: 2–4 textos, answer, explanation?, hint?}`), `title?`, `submitLabel?`, `submitPrefix?`, visuais | Revelação local da resposta e da explicação; `submitLabel` opcional preenche o composer com a pontuação. |
-| `flashcards` | `cards` (1–12 `{front, back}`), `title?`, visuais por cartão | Virada e navegação locais; sem envio automático. |
-| `carousel` | `items` (2–8 `{title, description?, href?, image?, alt?, svg?}`), `title?`, `loop?`, `image?`, `alt?`, `svg?` | Paginação local com botões e pontos; sem reprodução automática. Cada item aceita no máximo um link externo. |
-| `mindmapExplorer` | `nodes` (3–60 `{id, label, parent?, description?}`), `root?`, `layout?` (`radial\|tree`), `defaultDepth?` (1–4), `title?`, `caption?` | Mapa recolhível com visões Mapa/Contorno, expandir/recolher tudo e painel do tópico; tudo local, nunca envia turno. |
+| `actions` | `items` (1–4 {`label`, `prompt?` **or** `copy?`, `tone?` (`primary\|secondary\|ghost`), `icon?`}), `align?` (`start\|end`) | Each action must have **exactly one** of `prompt` or `copy`. At most one action can be `primary`. A label is a short verb + object, with no period. |
+| `choices` | `options` (2–12 {`label`, `description?`, `icon?`}), `mode?` (`single\|multiple`), `layout?` (`list\|segmented`), `label?` (≤ 80), `default?` (labels), `countLabel?` (≤ 60), `submitLabel?` (≤ 40), `submitPrefix?` (≤ 300) | Selection form with local state (radio, checkbox, or segmented). With `countLabel`, it shows a synchronized counter and progress bar. The `submitLabel` button fills the composer with `submitPrefix + selection` — it never submits on its own. |
+| `quiz` | `questions` (1–8 {`prompt`, `options`: 2–4 strings, `answer`, `explanation?`, `hint?`}), `title?`, `submitLabel?`, `submitPrefix?`, visuals | Reveals the answer and explanation locally; optional `submitLabel` fills the composer with the score. |
+| `flashcards` | `cards` (1–12 {`front`, `back`}), `title?`, per-card visuals | Local flipping and navigation; no automatic submission. |
+| `carousel` | `items` (2–8 {`title`, `description?`, `href?`, `image?`, `alt?`, `svg?`}), `title?`, `loop?`, `image?`, `alt?`, `svg?` | Local pagination with buttons and dots; no autoplay. Each item accepts at most one external link. |
+| `mindmapExplorer` | `nodes` (3–60 {`id`, `label`, `parent?`, `description?`}), `root?`, `layout?` (`radial\|tree`), `defaultDepth?` (1–4), `title?`, `caption?` | Collapsible map with Map/Outline views, expand/collapse all, and a topic panel; all interactions are local and never submit a turn. |
 
-Semântica:
+Semantics:
 
-- `prompt`: **preenche o composer** com o texto (evento `zylara:suggest`) para
-  o usuário revisar e enviar. Nunca envia sozinho; substitui o rascunho atual do
-  composer, como as sugestões da tela inicial.
-- `copy`: copia o texto para a área de transferência (toast discreto).
-- `choices`: a seleção é **local**; o envio monta
-  `submitPrefix + labels.join(', ')` e também preenche o composer (o usuário
-  revisa e envia). Toda `choices` precisa de `submitLabel` (regra
-  `ui.choices-submit`). Não há inputs de texto livres dentro da interface — o
-  composer continua sendo o único campo de texto.
-- `actions` deve encerrar a resposta com próximos passos reais (ex.: “Comparar
-  cenários”, “Gerar plano de margem”); não use quando não há próximo passo.
-- `icon?` (em `actions`, `choices`, `checklist`, `section`, `badge`, `card` e
-  `list`) aceita somente a whitelist do contrato (25 nomes): `arrow-right`,
+- `prompt`: **fills the composer** with the text (the `zylara:suggest` event) for
+  the user to review and send. It never submits on its own; it replaces the current
+  composer draft, like the welcome-screen suggestions.
+- `copy`: copies the text to the clipboard (with a discreet toast).
+- `choices`: selection is **local**; submitting builds
+  `submitPrefix + labels.join(', ')` and also fills the composer (the user
+  reviews and sends it). Every `choices` needs `submitLabel` (the
+  `ui.choices-submit` rule). The interface has no free-text inputs — the
+  composer remains the only text field.
+- `actions` should end the response with real next steps (e.g., “Compare
+  scenarios” or “Generate a margin plan”); do not use them when there is no next step.
+- `icon?` (in `actions`, `choices`, `checklist`, `section`, `badge`, `card` and
+  `list`) accepts only the contract whitelist (25 names): `arrow-right`,
   `atom`, `book-open`, `calendar`, `check`, `chevron-right`, `clock`, `copy`,
   `database`, `download`, `external-link`, `file-text`, `flame`, `globe`,
   `layers`, `lightbulb`, `list-checks`, `plus`, `refresh-cw`, `search`,
-  `settings`, `shield-check`, `sparkles`, `target`, `wrench`. Ícone fora da
-  lista é omitido com aviso `ui.icon-unknown`.
+  `settings`, `shield-check`, `sparkles`, `target`, `wrench`. An icon outside
+  this list is omitted with a `ui.icon-unknown` warning.
 
-### 5.6 Agentes (somente no layout de Agentes)
+### 5.6 Agents (Agents layout only)
 
-Estes tipos têm `"surfaces": ["agent"]` no contrato. Servem para o agente
-explicitar tarefas, delegações, rotinas, canais, equipe e ações de apps
-conectados via Composio. **Não** são aceitos no Chat nem no Code: o bloco
-degrada com `ui.surface-unavailable`. Nenhum deles executa ação, aprovação ou
-ferramenta — são resumos declarativos, com `actions` opcionais que apenas
-preenchem o composer.
+These types have `"surfaces": ["agent"]` in the contract. They let the agent
+describe tasks, delegations, routines, channels, teams, and actions in apps
+connected through Composio. They are **not** accepted in Chat or Code: the block
+falls back with `ui.surface-unavailable`. None of them runs an action, approval,
+or tool — they are declarative summaries, with optional `actions` that only
+fill the composer.
 
-| Tipo | Props | Notas |
+| Type | Props | Notes |
 | --- | --- | --- |
-| `taskCard` | `title?`, `taskId?`, `status` (obrigatório; estados de `AgentTaskStatus`), `owner?`, `priority?`, `brief?`, `acceptance?`, `due?` | Container: aceita `actions`/`choices` como filhos. |
-| `taskBoard` | `title?`, `items` (1–12 `{title, status, id?, owner?, note?}`) | Agrupa por status; use quando houver mais de uma tarefa. |
-| `handoffCard` | `from`, `to`, `task?`, `summary?`, `nextSteps?`, `status?` (`pending|accepted|done|declined`), `at?` | Resultado de `handoff_task`/delegação. |
-| `agentMessage` | `from`, `content`, `channel?`, `role?` (`agent|user|system`), `at?`, `mentions?` | Recorte de uma mensagem de canal ou DM. |
-| `routineCard` | `title`, `agent?`, `schedule` (`interval|daily|event`), `when?`, `trigger?` (`schedule|event|manual`), `enabled?`, `lastStatus` (`never|queued|ok|error|running`), `nextRun?`, `lastRun?`, `href?` | Saúde de uma rotina. |
-| `routineRuns` | `routine?`, `runs` (2–10 `{at, status, duration?, summary?}`; status `ok|error|queued|blocked|running|retry`) | Histórico recente de execuções. |
-| `appCall` | `app`, `tool?`, `status` (`pending|running|done|error|needs_connection|needs_approval`), `title?`, `summary?`, `details?` (≤ 8 `{label, value}`), `result?`, `href?` | Resumo de uma ação Composio; nunca inclua segredos. |
-| `teamPulse` | `focus?`, `agents` (2–8 `{name, role?, status?, queue?}`; status `idle|running|waiting|error|offline`) | Visão compacta da equipe e das filas. |
+| `taskCard` | `title?`, `taskId?`, `status` (required; `AgentTaskStatus` states), `owner?`, `priority?`, `brief?`, `acceptance?`, `due?` | Container: accepts `actions`/`choices` as children. |
+| `taskBoard` | `title?`, `items` (1–12 {`title`, `status`, `id?`, `owner?`, `note?`}) | Groups items by status; use when there is more than one task. |
+| `handoffCard` | `from`, `to`, `task?`, `summary?`, `nextSteps?`, `status?` (`pending\|accepted\|done\|declined`), `at?` | Result of `handoff_task`/delegation. |
+| `agentMessage` | `from`, `content`, `channel?`, `role?` (`agent\|user\|system`), `at?`, `mentions?` | Excerpt from a channel message or DM. |
+| `routineCard` | `title`, `agent?`, `schedule` (`interval\|daily\|event`), `when?`, `trigger?` (`schedule\|event\|manual`), `enabled?`, `lastStatus` (`never\|queued\|ok\|error\|running`), `nextRun?`, `lastRun?`, `href?` | Routine health. |
+| `routineRuns` | `routine?`, `runs` (2–10 {`at`, `status`, `duration?`, `summary?`}; status `ok\|error\|queued\|blocked\|running\|retry`) | Recent execution history. |
+| `appCall` | `app`, `tool?`, `status` (`pending\|running\|done\|error\|needs_connection\|needs_approval`), `title?`, `summary?`, `details?` (≤ 8 {`label`, `value`}), `result?`, `href?` | Summary of a Composio action; never include secrets. |
+| `teamPulse` | `focus?`, `agents` (2–8 {`name`, `role?`, `status?`, `queue?`}; status `idle\|running\|waiting\|error\|offline`) | Compact view of the team and its queues. |
 
-Exemplo canônico (válido somente com superfície `agent`; o mesmo JSON está em
+Canonical example (valid only on the `agent` surface; the same JSON is in
 `data/genui-example-agents.json`):
 
 <!-- surface: agent -->
@@ -345,241 +344,241 @@ Exemplo canônico (válido somente com superfície `agent`; o mesmo JSON está e
 }
 ```
 
-## 6. Regras de UI/UX (lint de design)
+## 6. UI/UX rules (design lint)
 
-Todas geram **aviso** (`warning`) com `code`, `path` e `hint` — não bloqueiam a
-renderização, mas o agente deve corrigi-las antes de emitir (a ferramenta
-`validate_ui` as devolve). Fonte: `data/genui-contract.json → rules`.
+Every rule emits a **warning** (`warning`) with `code`, `path`, and `hint`. Warnings
+do not block rendering, but the agent should fix them before emitting (the
+`validate_ui` tool returns them). Source: `data/genui-contract.json → rules`.
 
-### 6.1 Estrutura
+### 6.1 Structure
 
-| ID | Regra |
+| ID | Rule |
 | --- | --- |
-| `ui.root-count` | No máximo 4 componentes na raiz; com vários, agrupe em 1 `card`/`stack`. Um único `diagram` pode ser a raiz sozinha. |
-| `ui.card-title` | Todo `card` de topo precisa de `title`. |
-| `ui.card-nested` | Nunca aninhe `card` dentro de `card` (use `stack`/`divider`). |
-| `ui.cards-count` | No máximo 4 cards por bloco. |
-| `ui.grid-orphans` | Filhos do `grid` devem completar as colunas. |
-| `ui.grid-crowded` | No máximo 3 filhos por coluna. |
-| `ui.divider-count` | No máximo 2 divisores. |
-| `ui.empty-container` | Nada de containers vazios. |
-| `ui.callout-style` | **Nunca emita `callout`** (caixa colorida de nota): ressalvas vão em Markdown; status em `badge`. |
-| `ui.section-header` | Toda `section` precisa de `title` ou `eyebrow`. |
+| `ui.root-count` | At most 4 root components; when there are several, group them in one `card`/`stack`. A single `diagram` may be the only root. |
+| `ui.card-title` | Every top-level `card` needs a `title`. |
+| `ui.card-nested` | Never nest a `card` inside a `card` (use `stack`/`divider`). |
+| `ui.cards-count` | At most 4 cards per block. |
+| `ui.grid-orphans` | `grid` children must fill the columns. |
+| `ui.grid-crowded` | At most 3 children per column. |
+| `ui.divider-count` | At most 2 dividers. |
+| `ui.empty-container` | No empty containers. |
+| `ui.callout-style` | **Never emit `callout`** (a colored note box): put caveats in Markdown and status in a `badge`. |
+| `ui.section-header` | Every `section` needs a `title` or `eyebrow`. |
 
-> Máximo de blocos: a orientação de 1 bloco (máx. 2) por resposta vem de
-> `blocks.maxPerMessage` no contrato e é reforçada no system prompt — não é uma
-> regra de lint por bloco (o renderer vê um bloco por vez). Em desenvolvimento, o
-> harness loga quando o limite é excedido.
+> Block limit: the guidance to use 1 block (at most 2) per response comes from
+> `blocks.maxPerMessage` in the contract and is reinforced by the system prompt.
+> It is not a per-block lint rule (the renderer sees one block at a time). In
+> development, the harness logs when the limit is exceeded.
 
-### 6.2 Dados
+### 6.2 Data
 
-| ID | Regra |
+| ID | Rule |
 | --- | --- |
-| `ui.chart-title` | Toda visualização (`chart`, `gauge`, `funnel`, `waterfall`, `heatmap`, `scatter`, `radar`, `candlestick`) precisa de `title` com métrica e unidade. |
-| `ui.chart-points-min` | Mínimo de 2 pontos; valor único → `stat`. |
-| `ui.chart-pie-slices` | Pizza: no máximo 7 fatias (agrupe o resto em “Outros”). |
-| `ui.diagram-kind` | O `kind` do `diagram` deve casar com o tipo do Mermaid no `source` (ou ser omitido). |
-| `ui.mindmap-roots` | Todo mapa mental precisa de uma única raiz (defina `root` ou ligue todos os nós com `parent`). |
-| `ui.mindmap-depth` | No máximo 5 níveis; divida mapas maiores. |
-| `ui.table-columns` | No máximo 8 colunas visíveis. |
-| `ui.table-arity` | Toda linha com o mesmo número de células das colunas. |
+| `ui.chart-title` | Every visualization (`chart`, `gauge`, `funnel`, `waterfall`, `heatmap`, `scatter`, `radar`, `candlestick`) needs a `title` with a metric and unit. |
+| `ui.chart-points-min` | At least 2 points; a single value should use `stat`. |
+| `ui.chart-pie-slices` | Pie charts: at most 7 slices (group the rest under “Other”). |
+| `ui.diagram-kind` | The `diagram` `kind` must match the Mermaid type in `source` (or be omitted). |
+| `ui.mindmap-roots` | Every mind map needs one root (set `root` or connect all nodes with `parent`). |
+| `ui.mindmap-depth` | At most 5 levels; split larger maps. |
+| `ui.table-columns` | At most 8 visible columns. |
+| `ui.table-arity` | Every row must have the same number of cells as the columns. |
 | `ui.stat-long` | `label` ≤ 32, `value` ≤ 20, `hint` ≤ 100. |
-| `ui.list-long` | No máximo 20 itens; acima disso, divida ou use `table`. |
-| `ui.timeline-long` | No máximo 12 eventos. |
-| `ui.steps-long` | No máximo 10 passos. |
-| `ui.keyvalue-long` | No máximo 12 pares. |
-| `ui.tabs-count` | No máximo 6 abas (ideal 2–4). |
-| `ui.density` | No máximo ~60 componentes e 6 níveis por bloco. |
+| `ui.list-long` | At most 20 items; above that, split the list or use `table`. |
+| `ui.timeline-long` | At most 12 events. |
+| `ui.steps-long` | At most 10 steps. |
+| `ui.keyvalue-long` | At most 12 pairs. |
+| `ui.tabs-count` | At most 6 tabs (ideally 2–4). |
+| `ui.density` | At most about 60 components and 6 levels per block. |
 
 ### 6.3 Copy (pt-BR)
 
-| ID | Regra |
+| ID | Rule |
 | --- | --- |
-| `ui.markdown-in-props` | Props são texto puro: nada de `**negrito**`, `# título`, crases ou links Markdown dentro do bloco. |
-| `ui.emoji` | Sem emojis decorativos em títulos/rótulos. |
-| `ui.label-period` | Rótulos e botões sem ponto final. |
-| `ui.shouting` | Sem CAIXA ALTA em rótulos. |
+| `ui.markdown-in-props` | Props must be plain text: no `**bold**`, `# heading`, backticks, or Markdown links inside the block. |
+| `ui.emoji` | No decorative emoji in titles or labels. |
+| `ui.label-period` | Labels and buttons must not end with a period. |
+| `ui.shouting` | Do not use ALL CAPS in labels. |
 
-### 6.4 Interação
+### 6.4 Interaction
 
-| ID | Regra |
+| ID | Rule |
 | --- | --- |
-| `ui.action-primary` | No máximo uma ação `primary`. |
-| `ui.action-label-long` | Rótulo de ação ≤ 40 caracteres (verbo + objeto). |
-| `ui.duplicate-action` | Ações com rótulos distintos. |
-| `ui.choices-submit` | Toda `choices` precisa de `submitLabel` (seleção interativa tem que ter envio). |
+| `ui.action-primary` | At most one `primary` action. |
+| `ui.action-label-long` | Action label ≤ 40 characters (verb + object). |
+| `ui.duplicate-action` | Use distinct action labels. |
+| `ui.choices-submit` | Every `choices` needs `submitLabel` (interactive selections must have a submit action). |
 
-## 7. Acessibilidade (regras obrigatórias)
+## 7. Accessibility (required rules)
 
-- `image.src` + `image.alt` obrigatórios (texto alternativo descritivo).
-- Cada painel de `tabs` precisa de `props.label`.
-- `actions[*].label` e `link.label` obrigatórios.
-- Contraste, foco visível, alvos ≥ 32px, teclado e `prefers-reduced-motion` são
-  responsabilidade do renderer/design system — a interface não expõe props de
-  estilo justamente para não quebrar isso.
-- Nunca use cor como único indicador de significado; use `badge` com texto
-  (ou o próprio texto em Markdown).
-- O renderer marca grupos de ações com `role="group"` e rótulo acessível;
-  `choices` usa `radiogroup`/`group` com `aria-checked` por opção e painel
-  segmentado com foco visível; `checklist` anuncia o status por texto
-  (`sr-only`) além do ícone; gráficos têm `<title>`/`aria-label` e a família de
-  visualizações (`chart`, `gauge`, `funnel`, `waterfall`, `heatmap`, `scatter`,
-  `radar`, `candlestick`) repete os dados em uma tabela `sr-only`; imagens sem
-  `alt` são recusadas pelo validador.
-- `mindmap` expõe a árvore em uma lista `sr-only`; `mindmapExplorer` usa
-  `role="tree"`/`treeitem` com `aria-expanded`, `aria-selected`, botões com
-  rótulo acessível e painel de detalhes em `aria-live` — as interações
-  (recolher, expandir, trocar de visão, selecionar tópico) são locais.
-- `source` e itens de `list` com `href` são botões com `aria-label`
-  (“Abrir <site> em nova aba”) e nunca navegam dentro do webview.
-- Componentes didáticos usam papéis explícitos: `quiz` = `radiogroup` com
-  `aria-checked` e feedback em `aria-live`; `flashcards` = botão com
-  `aria-pressed` e verso anunciado; `carousel` = `region` com
-  `aria-roledescription="carousel"`, pontos rotulados e sem autoplay;
-  `walkthrough` = etapas com `aria-current="step"`.
-- Todo visual (`image`, `data:image/svg+xml`, `svg` inline) precisa de `alt`
-  descritivo. SVG é sanitizado antes da injeção; scripts, handlers e URLs
-  `javascript:` são removidos. `equation` expõe o LaTeX em `aria-label` e
-  `diagram` mantém o fallback em código quando o Mermaid falha.
+- `image.src` and `image.alt` are required (with descriptive alternative text).
+- Every `tabs` panel needs `props.label`.
+- `actions[*].label` and `link.label` are required.
+- Contrast, visible focus, targets ≥ 32px, keyboard support, and
+  `prefers-reduced-motion` are the renderer/design system's responsibility. The
+  interface exposes no style props, specifically to avoid breaking them.
+- Never use color as the only indicator of meaning; use a `badge` with text
+  (or the text itself in Markdown).
+- The renderer marks action groups with `role="group"` and an accessible label;
+  `choices` uses `radiogroup`/`group` with `aria-checked` per option and a
+  segmented panel with visible focus; `checklist` announces status as text
+  (`sr-only`) as well as with an icon. Charts have `<title>`/`aria-label`, and
+  the visualization family (`chart`, `gauge`, `funnel`, `waterfall`,
+  `heatmap`, `scatter`, `radar`, `candlestick`) repeats the data in an
+  `sr-only` table. The validator rejects images without `alt`.
+- `mindmap` exposes the tree in an `sr-only` list; `mindmapExplorer` uses
+  `role="tree"`/`treeitem` with `aria-expanded`, `aria-selected`, accessible
+  button labels, and an `aria-live` details panel. Its interactions (collapse,
+  expand, change view, select a topic) are local.
+- `source` and `list` items with `href` are buttons with an `aria-label`
+  (“Open <site> in a new tab”) and never navigate inside the webview.
+- Educational components use explicit roles: `quiz` = `radiogroup` with
+  `aria-checked` and feedback in `aria-live`; `flashcards` = button with
+  `aria-pressed` and an announced back side; `carousel` = `region` with
+  `aria-roledescription="carousel"`, labeled dots, and no autoplay;
+  `walkthrough` = steps with `aria-current="step"`.
+- Every visual (`image`, `data:image/svg+xml`, inline `svg`) needs descriptive
+  `alt` text. SVG is sanitized before injection; scripts, handlers, and
+  `javascript:` URLs are removed. `equation` exposes the LaTeX in `aria-label`,
+  and `diagram` falls back to code if Mermaid rendering fails.
 
-## 8. Limites: rígidos × recomendados
+## 8. Limits: hard vs. recommended
 
-| Item | Rígido (erro → bloco degrada) | Recomendado (aviso → lint) |
+| Item | Hard (error → block falls back) | Recommended (warning → lint) |
 | --- | --- | --- |
-| Fonte do bloco | 200.000 chars | — |
-| Componentes | 120 | 60 (`ui.density`) |
-| Profundidade | 8 | 6 (`ui.density`) |
-| Texto por prop | `maxChars` da prop (ex.: `quote.text` 1.000) | limites de §6 |
-| Arrays | `maxItems` da prop (ex.: `list.items` 40) | limites de §6 |
+| Block source | 200,000 chars | — |
+| Components | 120 | 60 (`ui.density`) |
+| Depth | 8 | 6 (`ui.density`) |
+| Text per prop | The prop's `maxChars` (e.g., `quote.text` 1,000) | `6 limits |
+| Arrays | The prop's `maxItems` (e.g., `list.items` 40) | `6 limits |
 | `table.columns` | 2–10 | 8 (`ui.table-columns`) |
-| `chart.data` | 1–60 pontos | 2+ (`ui.chart-points-min`), pizza ≤ 7 |
-| `gauge` | `value` numérico | `min` < `max`, título com unidade (`ui.chart-title`) |
-| `funnel.stages` | 2–8 | conversão calculada a partir do estágio anterior |
+| `chart.data` | 1–60 points | 2+ (`ui.chart-points-min`), pie ≤ 7 |
+| `gauge` | Numeric `value` | `min` < `max`; title with unit (`ui.chart-title`) |
+| `funnel.stages` | 2–8 | Conversion calculated from the previous stage |
 | `waterfall.items` | 2–12 | `kind` = `delta`/`total` |
-| `heatmap` | `columns` 2–10, `rows` 1–12 | colunas sem valor ficam vazias |
-| `scatter.points` | 2–40 | rótulos por ponto até 12 pontos |
-| `radar.axes` | 3–8 | `max` opcional (padrão: maior valor arredondado) |
-| `candlestick.items` | 2–30 | `open`/`high`/`low`/`close` em todo item |
-| `diagram.kind` | enum do contrato | precisa casar com o `source` (`ui.diagram-kind`) |
-| `mindmap.nodes` | 3–60 | uma raiz; ≤ 5 níveis (`ui.mindmap-depth`) |
-| `mindmapExplorer.defaultDepth` | 1–4 | ramos abertos ao montar |
-| `actions.items` | 1–4 | uma `primary`, rótulo ≤ 40 |
-| `choices.options` | 2–12 | `submitLabel` obrigatório (`ui.choices-submit`) |
-| `checklist.items` | 1–20 | status padronizados |
-| `text.text` | 1.200 chars | evite parágrafos longos dentro da UI |
-| `tabs` (rótulo do painel) | 80 chars | 40 (`props.label` curto) |
-| Props desconhecidas | descartadas | aviso `ui.unknown-prop` |
-| Componentes exclusivos dos Agentes | erro `ui.surface-unavailable` fora do layout Agentes | catálogo filtrado no prompt da superfície |
-| JSON inválido | erro `ui.invalid-json` | — |
+| `heatmap` | `columns` 2–10, `rows` 1–12 | Columns without values are left blank |
+| `scatter.points` | 2–40 | Point labels for up to 12 points |
+| `radar.axes` | 3–8 | `max` optional (default: highest value, rounded) |
+| `candlestick.items` | 2–30 | Every item has `open`/`high`/`low`/`close` |
+| `diagram.kind` | Contract enum | Must match `source` (`ui.diagram-kind`) |
+| `mindmap.nodes` | 3–60 | One root; ≤ 5 levels (`ui.mindmap-depth`) |
+| `mindmapExplorer.defaultDepth` | 1–4 | Branches open on mount |
+| `actions.items` | 1–4 | One `primary`; label ≤ 40 |
+| `choices.options` | 2–12 | `submitLabel` required (`ui.choices-submit`) |
+| `checklist.items` | 1–20 | Use standardized statuses |
+| `text.text` | 1,200 chars | Avoid long paragraphs inside the UI |
+| `tabs` (panel label) | 80 chars | 40 (`props.label` should be short) |
+| Unknown props | Discarded | `ui.unknown-prop` warning |
+| Components exclusive to Agents | `ui.surface-unavailable` error outside the Agents layout | The prompt filters the catalog by surface |
+| Invalid JSON | `ui.invalid-json` error | — |
 
-Texto acima do limite rígido é **truncado** com aviso (`ui.text-truncated`);
-valores numéricos fora do intervalo são **ajustados** (`ui.clamped`); formas
-legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando há
-**erro** — avisos renderizam com a árvore normalizada.
+Text over a hard limit is **truncated** with a `ui.text-truncated` warning;
+numeric values outside the allowed range are **clamped** (`ui.clamped`); legacy
+shapes are **normalized** (`ui.legacy-shape`). A block only falls back when
+there is an **error** — warnings render with the normalized tree.
 
-## 9. Diagnósticos
+## 9. Diagnostics
 
-### 9.1 Erros (bloco degrada para código)
+### 9.1 Errors (block falls back to code)
 
-| Código | Causa típica |
+| Code | Typical cause |
 | --- | --- |
-| `ui.invalid-json` | JSON malformado/vazio, vírgula sobrando, comentário. |
-| `ui.source-too-large` | Bloco maior que 200.000 caracteres. |
-| `ui.invalid-root` | Raiz sem `components` (array). |
+| `ui.invalid-json` | Malformed or empty JSON, a trailing comma, or a comment. |
+| `ui.source-too-large` | The block is larger than 200,000 characters. |
+| `ui.invalid-root` | Root is missing `components` (array). |
 | `ui.empty` | `components: []`. |
-| `ui.invalid-component` | Item da lista não é objeto. |
-| `ui.missing-type` | Componente sem `type` string. |
-| `ui.unknown-type` | Tipo fora da whitelist (ex.: `iframe`). |
-| `ui.surface-unavailable` | Componente exclusivo dos Agentes emitido no Chat/Code (ou componente universal fora da superfície declarada). |
-| `ui.invalid-props` | `props` não é objeto. |
-| `ui.invalid-children` | `children` não é lista. |
-| `ui.children-not-allowed` | `children` em componente folha. |
-| `ui.missing-prop` | Prop obrigatória ausente/vazia. |
-| `ui.prop-type` | Tipo/valor inválido (ex.: `enum` desconhecido sem default). |
-| `ui.invalid-url` | URL fora de `http(s)`/`data:image/...`. |
-| `ui.array-size` | Array abaixo do mínimo (ex.: `table.columns` com 1). |
-| `ui.too-deep` / `ui.too-many-nodes` | Limites de §8. |
-| `ui.action-invalid` | Ação sem exatamente um de `prompt`/`copy`. |
-| `ui.tabs-empty` / `ui.tabs-label` | `tabs` sem painéis ou painel sem `label`. |
+| `ui.invalid-component` | A list item is not an object. |
+| `ui.missing-type` | A component has no string `type`. |
+| `ui.unknown-type` | Type is outside the whitelist (e.g., `iframe`). |
+| `ui.surface-unavailable` | An Agents-only component is emitted in Chat/Code (or a universal component is emitted outside its declared surface). |
+| `ui.invalid-props` | `props` is not an object. |
+| `ui.invalid-children` | `children` is not an array. |
+| `ui.children-not-allowed` | A leaf component has `children`. |
+| `ui.missing-prop` | A required prop is missing or empty. |
+| `ui.prop-type` | Invalid type/value (e.g., an unknown `enum` without a default). |
+| `ui.invalid-url` | URL is outside `http(s)`/`data:image/...`. |
+| `ui.array-size` | Array is below the minimum (e.g., `table.columns` has 1 item). |
+| `ui.too-deep` / `ui.too-many-nodes` | Exceeds the limits in `8. |
+| `ui.action-invalid` | An action does not have exactly one of `prompt`/`copy`. |
+| `ui.tabs-empty` / `ui.tabs-label` | `tabs` has no panels or a panel is missing `label`. |
 
-### 9.2 Avisos (renderiza normalizado)
+### 9.2 Warnings (renders normalized)
 
 `ui.version-mismatch`, `ui.unknown-prop`, `ui.coerced`,
 `ui.enum-default`, `ui.text-truncated`, `ui.array-truncated`, `ui.clamped`,
-`ui.icon-unknown`, `ui.legacy-shape` + todos os `ui.*` de §6.
+`ui.icon-unknown`, `ui.legacy-shape`, plus all `ui.*` rules in `6.
 
-## 10. Como a criação correta é garantida
+## 10. How correct output is ensured
 
-1. **Contrato único** (`data/genui-contract.json`): prompt, validador Rust,
-   renderer TS e fixtures leem o mesmo arquivo. Não existe lista de tipos ou
-   regra duplicada à mão.
-2. **Prompt gerado do contrato**: os system prompts do Chat e do Code montam o
-   catálogo, as regras e os limites a partir do JSON — impossível o prompt
-   documentar algo que o validador recusa (testes em `harness/prompt.rs` e
-   `harness/code/prompt.rs` verificam cada tipo e cada regra).
-3. **Autovalidação durante a execução** — ferramenta `validate_ui(block)`: o
-   agente envia o JSON candidato e recebe `{ ok, errors, warnings, normalized }`
-   com `code`, `path`, mensagem e dica. O fluxo é rascunhar → validar → corrigir
-   → emitir: o bloco só deve ser emitido depois de `ok: true`. A orientação do
-   prompt é usar **idealmente até 2 validações** por resposta — não há contador
-   imposto pelo harness. O campo `normalized` pode ser usado como JSON final.
-   A ferramenta está disponível nos dois perfis (no Code, exceto no subagente
-   read-only).
-4. **Normalização determinística antes da validação**: coerções seguras e
-   formas legadas são resolvidas igualmente nos dois lados, então um bloco
-   aceitável não degrada por detalhe cosmético.
-5. **Validação dupla**: o **renderer revalida tudo** antes de desenhar — essa é
-   a garantia do usuário: JSON inválido vira código + diagnóstico visível, nunca
-   uma tela quebrada. Em builds de desenvolvimento o harness também loga os
-   diagnósticos do texto final no stderr (em release esse log não existe e a
-   mensagem não é bloqueada nem alterada).
-6. **Paridade Rust↔TS por fixtures** (`data/genui-fixtures.json`): o mesmo
-   corpus roda em `cargo test` e `pnpm test`. Para **todos os casos válidos** a
-   árvore normalizada inteira é comparada (deep equal) além dos códigos de
-   erro/aviso (multiconjunto, repetições contam); casos com erro comparam os
-   códigos e garantem que nenhum spec é produzido. `path`/mensagens individuais
-   não são comparados. Qualquer divergência falha o CI.
-7. **Testes de interface**: renderer jsdom cobre render dos componentes, ações
-   (`prompt`/`copy`), degradação e contratos de acessibilidade (grupo de ações,
-   `aria-current` de `steps`, status textual de `timeline`); exemplos do
-   prompt/`docs/GENUI.md` são validados por teste (se um exemplo do doc ficar
-   inválido, o teste falha). O transcript do layout Code também tem teste
-   próprio de render do bloco `ui` e da linha `Validou a interface`.
-8. **Feedback no desenvolvimento**: o renderer **não** mostra avisos de design na
-   interface — em DEV eles vão apenas para o **console do DevTools** (com
-   `code`/`path`/mensagem), e o usuário vê a árvore normalizada. O harness loga
-   blocos inválidos em `debug_assertions`. Em produção vale a validação do
-   renderer descrita no item 5.
-9. **Acessibilidade estrutural**: `alt`, `label` e `title` obrigatórios são
-   erros do validador, não recomendações.
-10. **Isolamento visual**: `GenUIBlock` usa o escopo `.zylara-genui` e os estilos
-    de elemento do Markdown ficam em `@layer components` (utilitários Tailwind
-    vencem). Assim, margens de `p`, *padding*/marcadores de listas e bordas de
-    `details` do Markdown **não vazam** para a UI generativa — o alinhamento e
-    o espaçamento são sempre os do design system.
+1. **Single contract** (`data/genui-contract.json`): the prompt, Rust validator,
+   TS renderer, and fixtures read the same file. No component list or rule is
+   duplicated by hand.
+2. **Prompt generated from the contract**: Chat and Code system prompts build
+   the catalog, rules, and limits from the JSON. The prompt cannot document
+   something the validator rejects (tests in `harness/prompt.rs` and
+   `harness/code/prompt.rs` check every type and rule).
+3. **Self-validation during execution** — the `validate_ui(block)` tool: the
+   agent submits candidate JSON and receives `{ ok, errors, warnings, normalized }`
+   with `code`, `path`, message, and hint. The workflow is draft → validate →
+   fix → emit: emit the block only after `ok: true`. The prompt recommends
+   **ideally no more than 2 validations** per response — the harness does not
+   enforce a count. The `normalized` field can be used as the final JSON.
+   The tool is available in both profiles (except to read-only Code subagents).
+4. **Deterministic normalization before validation**: safe coercions and legacy
+   shapes are resolved identically on both sides, so acceptable blocks do not
+   fall back because of cosmetic differences.
+5. **Double validation**: the **renderer revalidates everything** before
+   rendering. This protects users: invalid JSON falls back to code with a visible
+   diagnostic, never a broken screen. In development builds, the harness also
+   logs diagnostics from the final text to stderr (there is no such release log,
+   and the message is neither blocked nor altered).
+6. **Rust↔TS parity through fixtures** (`data/genui-fixtures.json`): the same
+   corpus runs in `cargo test` and `pnpm test`. For **all valid cases**, the
+   entire normalized tree is compared (deep equal), along with error/warning
+   codes (as a multiset, so duplicates count). Error cases compare codes and
+   ensure no spec is produced. Individual `path` values and messages are not
+   compared. Any divergence fails CI.
+7. **UI tests**: renderer jsdom covers component rendering, actions
+   (`prompt`/`copy`), fallback behavior, and accessibility contracts (action
+   groups, `aria-current` on `steps`, textual `timeline` status). Prompt and
+   `docs/GENUI.md` examples are validated by a test; an invalid doc example
+   fails the test. The Code transcript also has a dedicated test for rendering
+   the `ui` block and the “Validou a interface” line.
+8. **Development feedback**: the renderer does **not** show design warnings in
+   the interface. In DEV, they appear only in the **DevTools console** (with
+   `code`/`path`/message), while the user sees the normalized tree. The harness
+   logs invalid blocks under `debug_assertions`. In production, the renderer
+   validation in item 5 applies.
+9. **Structural accessibility**: required `alt`, `label`, and `title` fields
+   are validator errors, not recommendations.
+10. **Visual isolation**: `GenUIBlock` uses the `.zylara-genui` scope, and
+    Markdown element styles live in `@layer components` (Tailwind utilities
+    take precedence). This prevents Markdown margins on `p`, list padding/markers,
+    and `details` borders from leaking into generative UI; alignment and spacing
+    always follow the design system.
 
-## 11. Checklist do agente antes de emitir
+## 11. Agent checklist before emitting
 
-- [ ] A UI é realmente melhor que Markdown? (dados estruturados/acionáveis)
-- [ ] 1 bloco (no máximo 2), sem repetir o texto do Markdown.
-- [ ] Raiz com **um** `card`/`stack`; `card` de topo com `title`; sem card
-      aninhado, sem container vazio.
-- [ ] `grid` com colunas preenchidas; `table` com linhas alinhadas.
-- [ ] `chart` com `title` e unidade (`suffix`), ≥ 2 pontos.
-- [ ] `actions` no máximo 4, rótulos verbo + objeto, uma `primary`, terminando a
-      resposta com próximos passos reais.
-- [ ] Textos curtos e em pt-BR; sem Markdown/HTML dentro de props; sem emojis
-      decorativos; sem ponto final em rótulos.
-- [ ] Todos os textos cabem nos limites recomendados (§6).
-- [ ] URLs `http(s)`; `image` com `alt`.
-- [ ] No **Code**: o bloco complementa o fecho de arquivos/diff (não repete), não
-      vai dentro do plano e decisões bloqueantes usam `ask_user`.
-- [ ] JSON sem comentários/vírgula sobrando; validado com `validate_ui` e
-      emitido só depois de `ok: true` (idealmente até 2 validações por resposta).
+- [ ] Is UI better than Markdown? (structured/actionable data)
+- [ ] Use 1 block (at most 2); do not repeat the Markdown text.
+- [ ] One root `card`/`stack`; top-level `card` has a `title`; no nested cards
+      or empty containers.
+- [ ] `grid` columns are filled; `table` rows align.
+- [ ] `chart` has a `title` and unit (`suffix`), with at least 2 points.
+- [ ] At most 4 `actions`; verb + object labels; one `primary`; end the response
+      with real next steps.
+- [ ] Keep text short and in pt-BR; no Markdown/HTML in props, decorative emoji,
+      or periods in labels.
+- [ ] All text fits the recommended limits (`6).
+- [ ] URLs use `http(s)`; `image` has `alt`.
+- [ ] In **Code**: the block complements the file/diff close-out (does not
+      duplicate it), does not go inside the plan, and blocking decisions use
+      `ask_user`.
+- [ ] JSON has no comments or trailing commas; validate with `validate_ui` and
+      emit only after `ok: true` (ideally no more than 2 validations per response).
 
-## 12. Exemplos
+## 12. Examples
 
-### 12.1 Bom — métricas + gráfico + próximos passos
+### 12.1 Good — metrics + chart + next steps
 
 ```ui
 {
@@ -626,7 +625,7 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-### 12.2 Bom — abas, detalhe recolhível e especificações
+### 12.2 Good — tabs, collapsible details, and specifications
 
 ```ui
 {
@@ -662,7 +661,7 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-### 12.3 Bom — tabela com ação de copiar
+### 12.3 Good — table with a copy action
 
 ```ui
 {
@@ -689,7 +688,7 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-### 12.4 Bom — feed de notícias com miniaturas, status e fontes
+### 12.4 Good — news feed with thumbnails, status, and sources
 
 ```ui
 {
@@ -737,7 +736,7 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-### 12.5 Bom — laboratório interativo (choices + checklist)
+### 12.5 Good — interactive lab (choices + checklist)
 
 ```ui
 {
@@ -801,7 +800,7 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-### 12.6 Bom — verificação de turno no layout Code
+### 12.6 Good — turn close-out in the Code layout
 
 ```ui
 {
@@ -838,7 +837,7 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-### 12.7 Bom — mídia, notícias e local (Chat, Code e Agentes)
+### 12.7 Good — media, news, and places (Chat, Code, and Agents)
 
 ```ui
 {
@@ -880,7 +879,7 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-### 12.8 Bom — comando, testes e arquivos no layout Code
+### 12.8 Good — command, tests, and files in the Code layout
 
 ```ui
 {
@@ -903,7 +902,7 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-### 12.9 Bom — quiz e carrossel com imagens
+### 12.9 Good — quiz and image carousel
 
 ```ui
 {
@@ -944,7 +943,7 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-### 12.10 Bom — passo a passo com fórmula e código anotado
+### 12.10 Good — worked steps with a formula and annotated code
 
 ```ui
 {
@@ -980,7 +979,7 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-### 12.11 Bom — painel de gráficos e diagrama
+### 12.11 Good — chart dashboard and diagram
 
 ```ui
 {
@@ -1019,7 +1018,7 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-### 12.12 Bom — mapa mental e explorador interativo
+### 12.12 Good — mind map and interactive explorer
 
 ```ui
 {
@@ -1060,7 +1059,7 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-### 12.13 Ruim (não emitir)
+### 12.13 Bad (do not emit)
 
 ```json
 {
@@ -1076,34 +1075,34 @@ legadas são **normalizadas** (`ui.legacy-shape`). O bloco só degrada quando h�
 }
 ```
 
-Problemas: Markdown no título; card vazio e card sem título na raiz; grid de 4
-colunas com 1 filho; dois botões inválidos (um sem `prompt`/`copy`, outro com
-os dois) e com duas `primary`; rótulo com ponto final. Caixas de nota
-(`callout`) também são proibidas (`ui.callout-style`). Como há um erro
-estrutural (`ui.action-invalid`), o validador para aí e o lint de design não
-roda. Corrigidos os erros, o lint apontaria `ui.markdown-in-props`,
-`ui.empty-container`, `ui.card-title`, `ui.grid-orphans`, `ui.action-primary`
-e `ui.label-period`.
+Problems: Markdown in the title; an empty card and a root card with no title; a
+four-column grid with one child; two invalid buttons (one without `prompt`/`copy`,
+the other with both) and two `primary` actions; and a label ending in a period.
+Note boxes (`callout`) are also forbidden (`ui.callout-style`). Because there is a
+structural error (`ui.action-invalid`), the validator stops there and the design
+lint does not run. After those errors are fixed, the lint would report
+`ui.markdown-in-props`, `ui.empty-container`, `ui.card-title`,
+`ui.grid-orphans`, `ui.action-primary`, and `ui.label-period`.
 
-## 13. Versionamento e manutenção
+## 13. Versioning and maintenance
 
-1. Alterações de componente/limite/regra acontecem **primeiro** em
-   `data/genui-contract.json`.
-2. Atualize `data/genui-fixtures.json` (novos casos + `normalized` esperado) e
-   as duas implementações (`src/lib/genui` e `src-tauri/src/tools/genui`).
-3. Rode `pnpm typecheck`, `pnpm test`, `cd src-tauri && cargo test --lib`.
-   O teste de paridade falha de propósito se os lados divergirem.
-4. Atualize este documento e rode os testes: os exemplos ```ui daqui são
-   validados automaticamente.
-5. Mudança de texto no prompt do Chat ou do Code/Agentes também exige bump de
-   `harness::prompt::PROMPT_VERSION` (Chat) e
-   `harness::code::prompt::PROMPT_VERSION` (Code/Agentes); o snapshot congelado
-   por sessão é reconstruído na próxima mensagem.
-6. Componente novo com `surfaces` requer: caso de paridade com `"surface"`
-   explícito, case no switch de `GenUIRenderer`, componente TS em
-   `src/components/genui/components/` e tradução em `genui.json` (en/pt-BR/es).
-   Os prompts filtram o catálogo por superfície; o `validate_ui` recebe a
-   superfície resolvida pelo backend (não é argumento do modelo).
-7. Mudança incompatível (remover componente/prop, mudar semântica de ação):
-   incrementar `version` no contrato, aceitar leitura da versão anterior por um
-   ciclo (`ui.version-mismatch`) e registrar em `docs/ARCHITECTURE.md`.
+1. Change components, limits, and rules **first** in `data/genui-contract.json`.
+2. Update `data/genui-fixtures.json` (new cases and expected `normalized` output)
+   and both implementations (`src/lib/genui` and `src-tauri/src/tools/genui`).
+3. Run `pnpm typecheck`, `pnpm test`, and `cd src-tauri && cargo test --lib`.
+   The parity test intentionally fails if the implementations diverge.
+4. Update this document and run the tests: its `ui` examples are validated
+   automatically.
+5. Changes to the Chat or Code/Agents prompt text also require a bump to
+   `harness::prompt::PROMPT_VERSION` (Chat) and
+   `harness::code::prompt::PROMPT_VERSION` (Code/Agents); the per-session
+   frozen snapshot is rebuilt in the next message.
+6. A new component with `surfaces` requires an explicit `"surface"` parity case,
+   a case in the `GenUIRenderer` switch, a TS component in
+   `src/components/genui/components/`, and a translation in `genui.json`
+   (en/pt-BR/es). Prompts filter the catalog by surface; `validate_ui` receives
+   the surface resolved by the backend (it is not a model argument).
+7. A breaking change (removing a component/prop or changing action semantics):
+   increment the contract `version`, accept reads of the previous version for
+   one cycle (`ui.version-mismatch`), and record the change in
+   `docs/ARCHITECTURE.md`.

@@ -1,110 +1,109 @@
 # Plugin security model
 
-## Fronteiras
+## Boundaries
 
-- **Declarative**: só manifesto; nada executa no host.
-- **Sandboxed**: iframe `sandbox="allow-scripts"` sem `allow-same-origin`,
-  `allow-popups`, `allow-forms` ou `allow-top-navigation`. Origem separada via
-  protocolo `zplugin`; CSP por resposta; sem listagem de diretório; assets só da
-  versão ativa.
-- **Trusted**: JavaScript na webview principal, por definição com privilégios do
-  app. Exige `pluginAllowTrusted`, permissão `unsafe.renderer` e consentimento
-  extra. Não é um sandbox; a assinatura identifica o publisher, não prova
-  segurança.
+- **Declarative**: manifest only; nothing executes in the host.
+- **Sandboxed**: iframe `sandbox="allow-scripts"` without `allow-same-origin`,
+  `allow-popups`, `allow-forms` or `allow-top-navigation`. Separate origin via
+  the `zplugin` protocol; per-response CSP; no directory listing; assets only from
+  the active version.
+- **Trusted**: JavaScript in the main webview, by definition with the app's
+  privileges. Requires `pluginAllowTrusted`, the `unsafe.renderer` permission and
+  extra consent. It is not a sandbox; the signature identifies the publisher, it
+  does not prove security.
 
-Nenhum `invoke` genérico é exposto. O iframe só fala com `plugin_rpc`, que
-verifica grants persistidos no Rust e audita cada capacidade.
+No generic `invoke` is exposed. The iframe only talks to `plugin_rpc`, which
+checks grants persisted in Rust and audits each capability.
 
-## Pacotes
+## Packages
 
-- ZIP sem symlink, `..`, caminho absoluto, ADS (`:`), nomes reservados do
-  Windows, colisão case-insensitive ou entradas especiais.
-- Limites de pacote/arquivos/bytes descompactados/prompt/KV/rede/RPC/tool
-  definidos no contrato; razão de compressão (100:1) e tamanho por arquivo
-  (20 MiB) são checados **antes** de inflar, então um ZIP bomb falha sem pico de
-  memória.
-- Extração em staging e troca atômica com a versão viva (`.old` guardada até o
-  DB confirmar); rollback em falha.
-- Assinatura Ed25519 sobre o digest canônico dos arquivos (não os bytes do ZIP);
-  rollback re-verifica a assinatura da versão anterior e o boot compara o digest
-  dos pacotes ativos com o hash registrado.
-- Publisher/registry keys pinadas; a chave do **registry** é pinada pela URL
-  (troca de `keyId` recusada com `PLUGIN_REGISTRY_KEY_CHANGED`); chave revogada
-  bloqueia. Rotação de publisher exige consentimento digitado e revoga a chave
-  anterior após instalar.
-- Consentimento fail-closed: sem lista explícita de permissões o plugin instala
-  desabilitado com zero grants; `fs.*:*`, `ui.slot:*` e `ui.override:*` não são
-  grants válidos.
+- ZIP without symlinks, `..`, absolute paths, ADS (`:`), Windows reserved names,
+  case-insensitive collisions or special entries.
+- Package/file/uncompressed-bytes/prompt/KV/network/RPC/tool limits defined in
+  the contract; compression ratio (100:1) and per-file size (20 MiB) are checked
+  **before** inflating, so a ZIP bomb fails without a memory spike.
+- Extraction in staging and atomic swap with the live version (`.old` kept until
+  the DB confirms); rollback on failure.
+- Ed25519 signature over the canonical digest of the files (not the ZIP bytes);
+  rollback re-verifies the previous version's signature and boot compares the
+  digest of active packages against the recorded hash.
+- Pinned publisher/registry keys; the **registry** key is pinned by URL
+  (`keyId` change rejected with `PLUGIN_REGISTRY_KEY_CHANGED`); a revoked key
+  blocks. Publisher rotation requires typed consent and revokes the previous key
+  after installing.
+- Fail-closed consent: without an explicit permission list the plugin installs
+  disabled with zero grants; `fs.*:*`, `ui.slot:*` and `ui.override:*` are not
+  valid grants.
 
-## Rede
+## Network
 
-`net.request` exige grant `net:<host>` (host exato; `net:*.dominio.com` libera a
-família de subdomínios declarada), HTTPS (HTTP só em developer mode),
-bloqueia localhost/loopback/privado/link-local/metadata, resolve DNS e revalida
-cada redirect (máx. 3), aplica timeout, limita corpo e remove `set-cookie`,
-`authorization` e `www-authenticate` da resposta. Credenciais só entram via
-`secretRef` mediado; o valor nunca volta ao plugin.
+`net.request` requires a `net:<host>` grant (exact host; `net:*.domain.com` unlocks the
+declared subdomain family), HTTPS (HTTP only in developer mode),
+blocks localhost/loopback/private/link-local/metadata, resolves DNS and revalidates
+each redirect (max 3), applies a timeout, limits the body and strips `set-cookie`,
+`authorization` and `www-authenticate` from the response. Credentials only enter via
+mediated `secretRef`; the value never returns to the plugin.
 
-## Arquivos
+## Files
 
-`fs.read/write/list` exigem globs `fs.read:<glob>`/`fs.write:<glob>`, rejeitam
-caminhos relativos, canonicalizam o caminho (symlink/`..`) e só então comparam
-com o glob. Leitura 10 MiB, escrita 2 MiB, listagem 500 entradas.
+`fs.read/write/list` require globs `fs.read:<glob>`/`fs.write:<glob>`, reject
+relative paths, canonicalize the path (symlink/`..`) and only then compare
+it with the glob. Read 10 MiB, write 2 MiB, listing 500 entries.
 
-## Segredos
+## Secrets
 
-`secrets.json` guarda `plugin:<id>:<chave>`. O renderer nunca recebe o valor;
-`secrets.has/names` só expõem existência/nomes. `secrets.use` injeta o segredo
-em um header de `net.request`; `secrets.read` é trusted-only, devolve o valor
-apenas para plugins trusted com a permissão concedida e passa pela auditoria
-normal (`plugin_audit`, digest dos params — nunca o valor).
+`secrets.json` stores `plugin:<id>:<key>`. The renderer never receives the value;
+`secrets.has/names` only expose existence/names. `secrets.use` injects the secret
+into a `net.request` header; `secrets.read` is trusted-only, returns the value
+only to trusted plugins with the granted permission and goes through normal
+auditing (`plugin_audit`, params digest — never the value).
 
-## Permissões reservadas
+## Reserved permissions
 
-`reservedPermissions` lista capacidades publicadas no contrato que este host
-**não** implementa (`process.spawn`, `dialog`). Um manifesto que as declare é
-recusado com `PLUGIN_PERMISSION_RESERVED`, em vez de receber uma permissão sem
-API. O renderer também só aplica contribuições cuja permissão está concedida
-(`pluginHasPermission`), então revogar uma permissão desliga a superfície.
+`reservedPermissions` lists capabilities published in the contract that this host
+**does not** implement (`process.spawn`, `dialog`). A manifest that declares them is
+rejected with `PLUGIN_PERMISSION_RESERVED`, instead of receiving a permission without an
+API. The renderer also only applies contributions whose permission is granted
+(`pluginHasPermission`), so revoking a permission turns off the surface.
 
-## Superfícies novas
+## New surfaces
 
-- `ui.sidebar` (abas de conteúdo na sidebar) e `ui.genui` (componentes de UI
-  generativa) são low/medium: nunca executam código no host sem sandbox ou lane
-  trusted.
-- `agent.modes` pode injetar instruções e alterar o catálogo de tools do turno;
-  um modo com `writes: "blocked"` esconde tools mutadoras no catálogo **e** no
-  prompt. O estado do modo vive no backend (`code_events`), nunca no payload do
-  renderer.
-- `agent.templates` só pode **restringir** capabilities (deny-only); criar o
-  agente continua sendo um ato explícito no editor.
-- `providers` não aceita credenciais declarativas: headers `authorization`,
-  `cookie` e `host` são recusados no manifesto; a chave entra pelo formulário
-  normal e fica em `secrets.json`.
-- `chat.write` é mediado por `chat.draft` (o backend emite o texto e o host o
-  aplica no composer); o plugin nunca escreve no DOM.
+- `ui.sidebar` (content tabs in the sidebar) and `ui.genui` (generative UI
+  components) are low/medium: they never execute code in the host without a sandbox or
+  trusted lane.
+- `agent.modes` can inject instructions and change the turn's tool catalog;
+  a mode with `writes: "blocked"` hides mutating tools in the catalog **and** in the
+  prompt. Mode state lives in the backend (`code_events`), never in the renderer
+  payload.
+- `agent.templates` can only **restrict** capabilities (deny-only); creating the
+  agent remains an explicit act in the editor.
+- `providers` does not accept declarative credentials: headers `authorization`,
+  `cookie` and `host` are rejected in the manifest; the key enters through the
+  normal form and stays in `secrets.json`.
+- `chat.write` is mediated by `chat.draft` (the backend emits the text and the host
+  applies it to the composer); the plugin never writes to the DOM.
 
-## Safe mode e crash loop
+## Safe mode and crash loop
 
-Antes de carregar contribuições, o manager grava `plugin-boot.json`. O renderer
-chama `plugin_runtime_ready` depois de montar o host; se o marcador sobrevive, o
-próximo boot entra em safe mode. `--safe-mode`/`--disable-plugins` também
-desligam terceiros. Safe mode nunca apaga plugins, dados ou segredos.
+Before loading contributions, the manager writes `plugin-boot.json`. The renderer
+calls `plugin_runtime_ready` after mounting the host; if the marker survives, the
+next boot enters safe mode. `--safe-mode`/`--disable-plugins` also turn off third-party.
+Safe mode never erases plugins, data or secrets.
 
-## Auditoria
+## Audit
 
-Toda capacidade privilegiada gera `plugin_audit` (decisão + digest dos params) e
-chamadas de tool geram `plugin_tool_calls`. Logs passam por limite por plugin e
-são redigidos quando contêm segredos conhecidos.
+Every privileged capability generates `plugin_audit` (decision + params digest) and
+tool calls generate `plugin_tool_calls`. Logs go through a per-plugin limit and
+are redacted when they contain known secrets.
 
-Desinstalar apaga logs, settings e KV do plugin, mas **preserva `plugin_audit`**:
-ela guarda só decisão + digest (nunca valores), e é a trilha necessária para
-explicar o que o plugin fez enquanto esteve instalado.
+Uninstalling erases the plugin's logs, settings and KV, but **preserves `plugin_audit`**:
+it stores only decision + digest (never values), and is the trail needed to
+explain what the plugin did while it was installed.
 
-## Versões revogadas
+## Revoked versions
 
-O registry assinado pode revogar uma versão (`revoked[]`). A revogação é
-persistida em `plugin_revocations` no primeiro refresh que a vê, mesmo quando o
-plugin não está instalado; com isso `set_enabled` e `rollback` respondem
-`PLUGIN_REVOKED` e a versão não volta por ação do usuário. Atualizar para uma
-versão não revogada continua normal.
+The signed registry can revoke a version (`revoked[]`). The revocation is
+persisted in `plugin_revocations` on the first refresh that sees it, even when the
+plugin is not installed; as a result `set_enabled` and `rollback` respond
+`PLUGIN_REVOKED` and the version cannot come back by user action. Updating to a
+non-revoked version continues normally.

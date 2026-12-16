@@ -1,178 +1,177 @@
 # Zylara
 
-Chat desktop de IA construído com **Tauri 2 + React 19 + Tailwind CSS 4**, usando **OpenCode Go**, **OpenCode Zen**, **OpenAI** (plano ChatGPT via "Sign in with ChatGPT" ou API key) e **Anthropic** (API oficial, API key) como provedores.
+AI desktop chat built with **Tauri 2 + React 19 + Tailwind CSS 4**, using **OpenCode Go**, **OpenCode Zen**, **OpenAI** (ChatGPT plan via "Sign in with ChatGPT" or API key) and **Anthropic** (official API, API key) as providers.
 
-![status](https://img.shields.io/badge/status-conclu%C3%ADdo-6446fb)
+![status](https://img.shields.io/badge/status-complete-6446fb)
 
-## Funcionalidades
+## Features
 
-- **Conversas com streaming** em tempo real, com espaço de pensamento que mostra os passos do agente (raciocínio, buscas, páginas lidas e arquivos criados) numa timeline colapsável.
-- **Escolha de modelo e modo de pensamento** por modelo (esforço, orçamento de tokens ou desligado), com catálogo de 160+ modelos dos provedores OpenCode, OpenAI e Anthropic.
-- **Login com o plano ChatGPT**: "Continuar com ChatGPT" (OAuth oficial, Sign in with ChatGPT) usa o plano da sua conta para requisições elegíveis — sem API key; a lista de modelos é a da sua conta, com selo "Plano ChatGPT" e link para gerenciar o uso. A API key da OpenAI continua disponível como alternativa.
-- **Análise de documentos**: PDF, DOCX, XLSX/CSV, PPTX, texto/código e imagens (visão).
-- **Busca na web** com citações de fontes: chips na mensagem (até 8) e lista completa no painel lateral de fontes, com leitura de páginas.
-- **Criação de arquivos** (artefatos) com cards compactos no chat, lista completa no painel lateral e "Salvar como…" nativo — Markdown, HTML, SVG, CSV, JSON e código.
-- **Execução de código (opt-in)**: o agente escreve e roda scripts Python/Node num workspace isolado (timeout, limites e cancelamento) e entrega os arquivos gerados como artefatos — PDF, DOCX, XLSX, PPTX, imagens, áudio/vídeo e ZIP.
-- **Biblioteca de artefatos para o agente**: o modelo pesquisa a biblioteca **do usuário (todas as conversas, inclusive os arquivos enviados pela página Biblioteca)** — nome, título da conversa e conteúdo textual, sem acentos — e lê qualquer arquivo como contexto em turnos seguintes, com extração de texto de PDF/DOCX/XLSX/PPTX, metadados/estrutura de imagem, ZIP e mídia, e paginação; a timeline mostra a pesquisa e a leitura, e cada resultado informa a conversa de origem.
-- **Página Biblioteca**: item na sidebar acima de Skills que mostra **todos os seus arquivos** (criados pelo agente em qualquer conversa e enviados por você) em grade ou lista, com busca, filtros (favoritos, imagens, documentos, código, mídia), ordenação, miniaturas de imagem, prévia por tipo, favoritar, renomear, "Salvar como…", abrir e excluir. Os arquivos enviados ficam disponíveis ao agente como contexto.
-- **Skills locais**: instruções em Markdown (`SKILL.md`) com scripts prontos (stdlib) que orientam o agente na geração de cada formato; dá para adicionar skills próprias na pasta de dados.
-- **Detecção de skills de outros agentes**: lê automaticamente os repositórios padrão — `~/.agents/skills`, `~/.codex/skills`/`CODEX_HOME`, `~/.claude/skills` e `~/.config/opencode/skills`/XDG — somente leitura, com a origem na UI e opção de desativar.
-- **Gerenciamento de skills**: item na barra lateral abre o painel para ver, ativar/desativar e excluir skills (o item pode ser escondido em Configurações → Ferramentas).
-- **UI generativa no chat**: o modelo escreve componentes (cards, tabelas, gráficos, timelines, tabs…) renderizados com segurança.
-- **Artefatos em painel lateral** com modos **lista** (todos os artefatos gerados, em cards compactos) e **prévia** por tipo: PDF (pdf.js, páginas/zoom), DOCX (HTML sandbox), XLSX (abas + grade), PPTX (slides), **imagens** (PNG/JPEG/GIF/WebP/AVIF/BMP/ICO com zoom/pan/transparência e TIFF convertido), **áudio/vídeo** com player nativo, **ZIP** com listagem de entradas, **Markdown renderizado**, **JSON em árvore**, **CSV/TSV** com delimitador detectado, **código com syntax highlight** em 30+ linguagens e **hexdump** para binários. Acima de 4 artefatos numa resposta, o chat mostra os primeiros e um botão **+ Ver todos** que abre a lista.
-- **Histórico local** (SQLite), busca, fixar, renomear, exportar.
-- **UI/UX** inspirada no ChatGPT: sidebar, composer flutuante, paleta de comandos, temas claro/escuro, atalhos.
+- **Streaming conversations** in real time, with a thinking space that shows the agent's steps (reasoning, searches, pages read and files created) in a collapsible timeline.
+- **Model and thinking mode selection** per model (effort, token budget or off), with a catalog of 160+ models from the OpenCode, OpenAI and Anthropic providers.
+- **ChatGPT plan login**: "Continue with ChatGPT" (official OAuth, Sign in with ChatGPT) uses your account's plan for eligible requests — no API key; the model list is your account's, with a "ChatGPT plan" badge and a link to manage usage. The OpenAI API key remains available as an alternative.
+- **Document analysis**: PDF, DOCX, XLSX/CSV, PPTX, text/code and images (vision).
+- **Web search** with source citations: chips in the message (up to 8) and the full list in the sources side panel, with page reading.
+- **File creation** (artifacts) with compact cards in the chat, a full list in the side panel and native "Save as…" — Markdown, HTML, SVG, CSV, JSON and code.
+- **Code execution (opt-in)**: the agent writes and runs Python/Node scripts in an isolated workspace (timeout, limits and cancellation) and delivers the generated files as artifacts — PDF, DOCX, XLSX, PPTX, images, audio/video and ZIP.
+- **Artifact library for the agent**: the model searches the **user's library (all conversations, including files uploaded through the Library page)** — name, conversation title and textual content, without accents — and reads any file as context in later turns, with text extraction from PDF/DOCX/XLSX/PPTX, image metadata/structure, ZIP and media, and pagination; the timeline shows the search and the read, and each result reports the source conversation.
+- **Library page**: sidebar item above Skills that shows **all your files** (created by the agent in any conversation and uploaded by you) in grid or list view, with search, filters (favorites, images, documents, code, media), sorting, image thumbnails, preview by type, favorite, rename, "Save as…", open and delete. Uploaded files are available to the agent as context.
+- **Local skills**: Markdown instructions (`SKILL.md`) with ready-made scripts (stdlib) that guide the agent when generating each format; you can add your own skills in the data folder.
+- **Detection of skills from other agents**: automatically reads the default repositories — `~/.agents/skills`, `~/.codex/skills`/`CODEX_HOME`, `~/.claude/skills` and `~/.config/opencode/skills`/XDG — read-only, with the origin shown in the UI and an option to disable it.
+- **Skills management**: sidebar item opens the panel to view, enable/disable and delete skills (the item can be hidden in Settings → Tools).
+- **Generative UI in the chat**: the model writes components (cards, tables, charts, timelines, tabs…) that are rendered safely.
+- **Artifacts in a side panel** with **list** (all generated artifacts, in compact cards) and **preview** modes by type: PDF (pdf.js, pages/zoom), DOCX (sandboxed HTML), XLSX (sheets + grid), PPTX (slides), **images** (PNG/JPEG/GIF/WebP/AVIF/BMP/ICO with zoom/pan/transparency and converted TIFF), **audio/video** with the native player, **ZIP** with entry listing, **rendered Markdown**, **JSON as a tree**, **CSV/TSV** with detected delimiter, **code with syntax highlighting** in 30+ languages and **hexdump** for binaries. Above 4 artifacts in one response, the chat shows the first ones and a **+ View all** button that opens the list.
+- **Local history** (SQLite), search, pin, rename, export.
+- **UI/UX** inspired by ChatGPT: sidebar, floating composer, command palette, light/dark themes, shortcuts.
 
 ## Screenshots
 
-| Boas-vindas | Seletor de modelo |
+| Welcome | Model picker |
 | --- | --- |
-| ![Boas-vindas](docs/screenshots/01-welcome.png) | ![Seletor de modelo](docs/screenshots/02-model-picker.png) |
+| ![Welcome](docs/screenshots/01-welcome.png) | ![Model picker](docs/screenshots/02-model-picker.png) |
 
-| Busca na web com citações | Raciocínio + markdown |
+| Web search with citations | Reasoning + markdown |
 | --- | --- |
-| ![Busca na web](docs/screenshots/03-web-search.png) | ![Raciocínio](docs/screenshots/04-reasoning.png) |
+| ![Web search](docs/screenshots/03-web-search.png) | ![Reasoning](docs/screenshots/04-reasoning.png) |
 
-## Requisitos
+## Requirements
 
-- Node.js 20+ e pnpm
-- Rust (toolchain MSVC no Windows)
+- Node.js 20+ and pnpm
+- Rust (MSVC toolchain on Windows)
 - WebView2 (Windows 10/11)
-- Uma API key do [OpenCode Console](https://opencode.ai/console) (Go ou Zen). A chave existente do OpenCode CLI é detectada automaticamente.
-- Para OpenAI: uma conta ChatGPT elegível (botão **Continuar com ChatGPT** em Configurações → Provedores, sem API key) **ou** uma API key `sk-…` da plataforma.
-- Para Anthropic: uma API key `sk-ant-…` do [Claude Console](https://platform.claude.com/settings/keys) (a API oficial é pay-as-you-go; não usa assinatura). A variável `ANTHROPIC_API_KEY` também é detectada.
-- **Opcional**: Python 3.9+ (e/ou Node) para execução de código. Os helpers das skills usam somente a stdlib; pacotes como `python-docx`, `openpyxl` e `Pillow` melhoram o resultado quando instalados (a tela Configurações → Ferramentas mostra o ambiente detectado).
+- An API key from the [OpenCode Console](https://opencode.ai/console) (Go or Zen). The existing OpenCode CLI key is detected automatically.
+- For OpenAI: an eligible ChatGPT account (the **Continue with ChatGPT** button in Settings → Providers, no API key) **or** an `sk-…` platform API key.
+- For Anthropic: an `sk-ant-…` API key from the [Claude Console](https://platform.claude.com/settings/keys) (the official API is pay-as-you-go; it does not use a subscription). The `ANTHROPIC_API_KEY` environment variable is also detected.
+- **Optional**: Python 3.9+ (and/or Node) for code execution. Skill helpers use only the stdlib; packages such as `python-docx`, `openpyxl` and `Pillow` improve the result when installed (the Settings → Tools screen shows the detected environment).
 
-## Desenvolvimento
+## Development
 
 ```bash
 pnpm install
-pnpm app:dev        # Tauri + Vite com HMR
+pnpm app:dev        # Tauri + Vite with HMR
 ```
 
-Versão local (interativo, sem build) — todas as plataformas usam a mesma
-versão:
+Local version (interactive, no build) — all platforms use the same version:
 
 ```powershell
-.\scripts\bump-version.ps1          # menu patch/minor/major/personalizada
-.\scripts\bump-version.ps1 -Minor   # atalho
+.\scripts\bump-version.ps1          # patch/minor/major/custom menu
+.\scripts\bump-version.ps1 -Minor   # shortcut
 ```
 
-Atualiza `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`,
-`src/lib/appVersion.ts` e `src-tauri/Cargo.lock`. O equivalente cross-platform é
-`pnpm version:set 0.2.0`.
+Updates `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`,
+`src/lib/appVersion.ts` and `src-tauri/Cargo.lock`. The cross-platform equivalent
+is `pnpm version:set 0.2.0`.
 
-Vetores e ícones da marca (a partir de `assets/Zylara_Logo.svg`):
+Brand vectors and icons (from `assets/Zylara_Logo.svg`):
 
 ```bash
 pnpm brand
 ```
 
-Regera `public/brand/*.svg`, o master `app-icon.png`, `src-tauri/icons` com fundo
-transparente no Windows/Linux e o `icon.icns` do macOS com o tile grafite-claro.
-Também reescreve as camadas tipadas do símbolo usadas pelo tema ativo em
-`src/components/chat/brandMarkArt.ts` (`node scripts/build-brand.mjs --skip-icons`
-regera só os vetores e esse módulo).
+Regenerates `public/brand/*.svg`, the `app-icon.png` master, `src-tauri/icons`
+with a transparent background on Windows/Linux and the macOS `icon.icns` with the
+light-graphite tile. It also rewrites the typed layers of the symbol used by the
+active theme in `src/components/chat/brandMarkArt.ts`
+(`node scripts/build-brand.mjs --skip-icons` regenerates only the vectors and that module).
 
-Build de produção e instalador (script único, sempre com a build mais recente):
+Production build and installer (single script, always with the latest build):
 
 ```bash
-pnpm installer                 # detecta a plataforma atual
-pnpm installer --dry-run       # valida versão, git e assets sem compilar
+pnpm installer                 # detects the current platform
+pnpm installer --dry-run       # validates version, git and assets without compiling
 ```
 
-No Windows, `.\scripts\build-windows.ps1` faz o release só para Windows (como o
-job `windows` do CI): instala do lockfile, exige árvore limpa e gera o
-instalador em `release/<versão>/windows-<arch>/`. Os testes são pulados por
-padrão; use `-RunTests` para rodar a suíte completa, `-AllowDirty` para uma
-árvore não commitada e `-DryRun` para validar sem compilar.
+On Windows, `.\scripts\build-windows.ps1` performs the Windows-only release (like the
+CI `windows` job): installs from the lockfile, requires a clean tree and generates the
+installer in `release/<version>/windows-<arch>/`. Tests are skipped by
+default; use `-RunTests` to run the full suite, `-AllowDirty` for an
+uncommitted tree and `-DryRun` to validate without compiling.
 
-Saída em `release/<versão>/`: `Zylara-Setup-<versão>-windows-x64.exe` no
-Windows; `.dmg` no macOS; `.deb`/`.rpm`/`.AppImage` no Linux, com
-`SHA256SUMS.txt` e `release.json`. Linux x64 e macOS arm64 recebem também
-`Zylara-install-<versão>-linux-x64.sh`/`Zylara-install-<versão>-macos-arm64.sh`,
-que instalam por usuário em `~/.local/opt/zylara/Zylara.AppImage` e
-`~/Applications/Zylara.app`. O instalador do Windows tem UI própria
-(dark), escopo por usuário ou para todos, atalhos, atualização, desinstalação e
-remoção opcional dos dados. A instalação leva também o desinstalador
-(`Uninstall Zylara.exe`, mesma UI, inglês por padrão) para dentro da pasta do
-app, com entrada em Aplicativos e recursos e atalho no Menu Iniciar; macOS e
-Linux usam os formatos nativos (ou o script gerenciado). Detalhes, flags e
-assinatura: [`docs/INSTALLER.md`](docs/INSTALLER.md).
+Output in `release/<version>/`: `Zylara-Setup-<version>-windows-x64.exe` on
+Windows; `.dmg` on macOS; `.deb`/`.rpm`/`.AppImage` on Linux, with
+`SHA256SUMS.txt` and `release.json`. Linux x64 and macOS arm64 also get
+`Zylara-install-<version>-linux-x64.sh`/`Zylara-install-<version>-macos-arm64.sh`,
+which install per user into `~/.local/opt/zylara/Zylara.AppImage` and
+`~/Applications/Zylara.app`. The Windows installer has its own UI
+(dark), per-user or all-users scope, shortcuts, update, uninstall and
+optional data removal. The installation also brings the uninstaller
+(`Uninstall Zylara.exe`, same UI, English by default) into the app folder,
+with an entry in Apps and features and a Start Menu shortcut; macOS and
+Linux use the native formats (or the managed script). Details, flags and
+signing: [`docs/INSTALLER.md`](docs/INSTALLER.md).
 
-Release de produção: um push na `main` com uma versão nova no `package.json`
-dispara `.github/workflows/installer.yml` automaticamente. O workflow compila
-Windows/macOS/Linux, cria a tag `v<versão>` e publica a release. Push sem bump
-de versão não compila nada (a mesma versão é ignorada); uma versão menor falha.
-Também é possível rodar manualmente em **Actions → Release** (input `draft`,
-útil para republicar a mesma versão).
+Production release: a push to `main` with a new version in `package.json`
+triggers `.github/workflows/installer.yml` automatically. The workflow builds
+Windows/macOS/Linux, creates the `v<version>` tag and publishes the release. A push
+without a version bump compiles nothing (the same version is ignored); a lower version fails.
+It can also be run manually in **Actions → Release** (input `draft`,
+useful for republishing the same version).
 
-O app instalado consulta automaticamente essas releases (ao abrir e a cada hora
-enquanto estiver aberto) e mostra um aviso na barra de título quando há uma
-versão estável mais nova. O download é verificado por SHA-256 e a instalação usa o instalador da
-plataforma, sempre com confirmação — no Windows, o app fecha e o wizard do
-Zylara abre para concluir a instalação. No Linux
-x64/macOS arm64, uma instalação feita pelo script gerenciado mostra **Instalar e
-reiniciar** depois do download verificado; o app fecha, substitui o próprio
-payload e reabre. Fechar o app, reiniciar ou baixar sem clicar não instala.
-Instalações manuais continuam abrindo o DMG/pacote. A
-verificação manual fica em **Configurações → Sobre → Atualizações**. Detalhes:
+The installed app automatically checks those releases (on open and every hour
+while it is open) and shows a notice in the title bar when there is a newer
+stable version. The download is verified by SHA-256 and the installation uses the
+platform installer, always with confirmation — on Windows, the app closes and the
+Zylara wizard opens to complete the installation. On Linux
+x64/macOS arm64, an installation made by the managed script shows **Install and
+restart** after the verified download; the app closes, replaces its own
+payload and reopens. Closing the app, restarting or downloading without clicking does not install.
+Manual installations keep opening the DMG/package. The
+manual check lives in **Settings → About → Updates**. Details:
 [`docs/INSTALLER.md`](docs/INSTALLER.md) §9.
 
-Somente o executável (sem instalador):
+Executable only (no installer):
 
 ```bash
 pnpm tauri build --no-bundle   # src-tauri/target/release/zylara.exe
 ```
 
-## Testes
+## Tests
 
-O projeto é verificado por testes automatizados (TDD), sem automação de UI:
+The project is verified by automated tests (TDD), with no UI automation:
 
 ```bash
-pnpm test                                     # Vitest: utils, catálogo, UI generativa, store do chat, timeline, previews de artefatos
-cd src-tauri && cargo test --lib              # Rust: providers, harness, tools, documents, db, comandos
+pnpm test                                     # Vitest: utils, catalog, generative UI, chat store, timeline, artifact previews
+cd src-tauri && cargo test --lib              # Rust: providers, harness, tools, documents, db, commands
 ```
 
-Testes de integração que chamam o gateway real ficam marcados como `#[ignore]` e usam
-`deepseek-v4.1-flash` (OpenCode Go) com esforço máximo:
+Integration tests that call the real gateway are marked `#[ignore]` and use
+`deepseek-v4.1-flash` (OpenCode Go) with maximum effort:
 
 ```bash
 cd src-tauri
 cargo test --lib providers::smoke -- --ignored --nocapture --test-threads=1
-# Exige ANTHROPIC_API_KEY no ambiente; sem a chave o teste dá skip sem tocar a rede:
+# Requires ANTHROPIC_API_KEY in the environment; without the key the test skips without touching the network:
 cargo test --lib providers::smoke::anthropic_direct -- --ignored --nocapture
 cargo test --lib tools::web_search::tests::live -- --ignored --nocapture
 cargo test --lib tools::fetch_url::tests::live -- --ignored --nocapture
 ```
 
-## Contribuindo
+## Contributing
 
-Contribuições são bem-vindas por pull request. Leia o [guia de contribuição](CONTRIBUTING.md) antes de começar. Para reportar uma vulnerabilidade com segurança, siga a [política de segurança](SECURITY.md) e não publique detalhes exploráveis em uma issue.
+Contributions are welcome via pull request. Read the [contribution guide](CONTRIBUTING.md) before starting. To report a vulnerability safely, follow the [security policy](SECURITY.md) and do not publish exploitable details in an issue.
 
-## Estrutura
+## Structure
 
 ```
-data/catalog.json        catálogo de modelos (gerado)
-scripts/                 geração do catálogo e sondagens dos provedores
-assets/                  logo oficial (`Zylara_Logo.svg`) e masters do ícone (`app-icon.svg`/`app-icon.png`); `pnpm brand` regenera vetores e src-tauri/icons
-public/brand/            vetores da marca usados na UI, no favicon e no instalador
-src/                     renderer React (componentes, stores, genui)
-src-tauri/src/           core Rust (providers, harness, tools, documents, db)
-src-tauri/skills/        skills embutidas (SKILL.md + scripts stdlib)
-docs/                    arquitetura, design, modelos, arquivos/código e screenshots
+data/catalog.json        model catalog (generated)
+scripts/                 catalog generation and provider probes
+assets/                  official logo (`Zylara_Logo.svg`) and icon masters (`app-icon.svg`/`app-icon.png`); `pnpm brand` regenerates vectors and src-tauri/icons
+public/brand/            brand vectors used in the UI, favicon and installer
+src/                     React renderer (components, stores, genui)
+src-tauri/src/           Rust core (providers, harness, tools, documents, db)
+src-tauri/skills/        embedded skills (SKILL.md + stdlib scripts)
+docs/                    architecture, design, models, files/code and screenshots
 ```
 
-Documentação: [Arquitetura](docs/ARCHITECTURE.md) · [Instalador](docs/INSTALLER.md) · [Arquivos, código e skills](docs/FILES.md) · [Design](docs/DESIGN.md) · [Modelos & Provedores](docs/MODELS.md).
+Documentation: [Architecture](docs/ARCHITECTURE.md) · [Installer](docs/INSTALLER.md) · [Files, code and skills](docs/FILES.md) · [Design](docs/DESIGN.md) · [Models & Providers](docs/MODELS.md).
 
-## Privacidade
+## Privacy
 
-Conversas, anexos e artefatos ficam apenas na sua máquina. As API keys são armazenadas localmente (`secrets.json` no app-data) e nunca são expostas ao renderer. Requisições vão direto para o provedor escolhido (gateway do OpenCode, API da OpenAI ou API da Anthropic); nada passa por um servidor do Zylara.
+Conversations, attachments and artifacts stay only on your machine. API keys are stored locally (`secrets.json` in the app-data) and are never exposed to the renderer. Requests go straight to the chosen provider (OpenCode gateway, OpenAI API or Anthropic API); nothing passes through a Zylara server.
 
-## Natureza do projeto
+## Project nature
 
-O Zylara é um projeto de código aberto (open source), mantido sem fins lucrativos. Essa declaração descreve a finalidade do projeto e não restringe os direitos concedidos pela licença MIT.
+Zylara is an open-source project, maintained on a non-profit basis. This statement describes the project's purpose and does not restrict the rights granted by the MIT license.
 
-## Licença
+## License
 
 MIT ([LICENSE](LICENSE)).

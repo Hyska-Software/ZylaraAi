@@ -1,10 +1,10 @@
-# Temas personalizados
+# Custom themes
 
-O Zylara instala temas a partir de um pacote `.zip` local. Um tema é **declarativo**: ele fornece paletas (claro/escuro), raios, fontes e papel de parede opcionais. Não há CSS nem JavaScript arbitrário no pacote.
+Zylara installs themes from a local `.zip` package. A theme is **declarative**: it provides palettes (light/dark), radii, fonts and optional wallpaper. There is no arbitrary CSS or JavaScript in the package.
 
-O tema embutido **Zylara** (`themeId: "zylara"`) é o padrão e não pode ser removido. O app também traz sete temas prontos, com variantes clara e escura: **Aurora** (`aurora`), **Cursor** (`cursor`, inspirado no Cursor IDE e no VS Code Dark/Light Modern), **Ember** (`ember`), **Grove** (`grove`), **Nebula** (`nebula`, inspirado no Aura Theme), **Nocturne** (`nocturne`, inspirado no Dracula/Alucard) e **Phosphor** (`phosphor`, inspirado em TUI/terminal: fósforo verde, interface monoespaçada e cantos retos). Eles são embarcados no binário (manifestos em `src-tauri/themes/*.json`, incluídos via `include_str!`), não ficam em `<app-data>/themes` e não podem ser reinstalados/removidos. O modo Claro/Escuro/Sistema é independente do tema: cada pacote fornece as duas paletas.
+The built-in **Zylara** theme (`themeId: "zylara"`) is the default and cannot be removed. The app also ships seven ready-made themes, with light and dark variants: **Aurora** (`aurora`), **Cursor** (`cursor`, inspired by Cursor IDE and VS Code Dark/Light Modern), **Ember** (`ember`), **Grove** (`grove`), **Nebula** (`nebula`, inspired by Aura Theme), **Nocturne** (`nocturne`, inspired by Dracula/Alucard) and **Phosphor** (`phosphor`, inspired by TUI/terminal: green phosphor, monospaced interface and square corners). They are embedded in the binary (manifests in `src-tauri/themes/*.json`, included via `include_str!`), do not live in `<app-data>/themes` and cannot be reinstalled/removed. The Light/Dark/System mode is independent of the theme: each package provides both palettes.
 
-## Onde os temas ficam
+## Where themes live
 
 ```
 <app-data>/themes/<id>/
@@ -13,16 +13,16 @@ O tema embutido **Zylara** (`themeId: "zylara"`) é o padrão e não pode ser re
   images/...
 ```
 
-O id vem do manifesto. Reinstalar o mesmo id substitui a pasta atomicamente. A pasta pode ser aberta em **Configurações → Temas → Abrir pasta de temas**; use **Recarregar temas** depois de copiar uma pasta manualmente.
+The id comes from the manifest. Reinstalling the same id atomically replaces the folder. The folder can be opened in **Settings → Themes → Open themes folder**; use **Reload themes** after copying a folder manually.
 
-## Pacote
+## Package
 
-- ZIP de até 24 MB, com até 256 arquivos.
-- `theme.json` na raiz **ou** dentro de uma única pasta de primeiro nível (`meu-tema/theme.json`).
-- Somente os arquivos referenciados pelo manifesto são extraídos (`fonts` e `wallpaper`).
-- Nomes de arquivo usam `/`, sem `..`, sem caminho absoluto e sem `\`.
+- ZIP up to 24 MB, with up to 256 files.
+- `theme.json` at the root **or** inside a single first-level folder (`meu-tema/theme.json`).
+- Only files referenced by the manifest are extracted (`fonts` and `wallpaper`).
+- File names use `/`, no `..`, no absolute path and no `\`.
 
-## Manifesto
+## Manifest
 
 ```json
 {
@@ -99,47 +99,47 @@ O id vem do manifesto. Reinstalar o mesmo id substitui a pasta atomicamente. A p
 
 ### Tokens
 
-As chaves são nomes de custom properties CSS **sem** `--`; valores são aplicados em `<html>`.
+The keys are CSS custom property names **without** `--`; values are applied to `<html>`.
 
-Obrigatórios nos dois modos (todos cores):
+Required in both modes (all colors):
 
-| Grupo | Tokens |
+| Group | Tokens |
 |---|---|
-| Superfícies | `background`, `surface`, `surface-raised`, `surface-hover`, `surface-active` |
-| Texto | `foreground`, `foreground-muted`, `foreground-subtle` |
-| Bordas | `border`, `border-strong` |
-| Marca | `accent`, `accent-hover`, `accent-foreground`, `accent-soft` |
-| Estados | `success`, `success-soft`, `warning`, `warning-soft`, `danger`, `danger-soft` |
-| Chat/código/terminal | `user-bubble`, `code-bg`, `terminal-selection` |
+| Surfaces | `background`, `surface`, `surface-raised`, `surface-hover`, `surface-active` |
+| Text | `foreground`, `foreground-muted`, `foreground-subtle` |
+| Borders | `border`, `border-strong` |
+| Brand | `accent`, `accent-hover`, `accent-foreground`, `accent-soft` |
+| States | `success`, `success-soft`, `warning`, `warning-soft`, `danger`, `danger-soft` |
+| Chat/code/terminal | `user-bubble`, `code-bg`, `terminal-selection` |
 
-As cores de borda (`border`, `border-strong`) **não desenham molduras**: o app não usa contorno fechado em nenhum elemento. Elas alimentam divisores de 1px (`divide-*`, `border-b`, `hr`, `Separator`), barras de rolagem, o trilho do slider e o grid do calendário. A separação entre blocos vem do contraste de superfície, então `background`, `surface`, `surface-raised` e `surface-hover` precisam ser visivelmente distintas entre si nos dois modos — um tema com superfícies iguais deixa os blocos sem contorno visível.
+The border colors (`border`, `border-strong`) **do not draw frames**: the app does not use closed outlines on any element. They feed 1px dividers (`divide-*`, `border-b`, `hr`, `Separator`), scrollbars, the slider track and the calendar grid. Separation between blocks comes from surface contrast, so `background`, `surface`, `surface-raised` and `surface-hover` must be visibly distinct from each other in both modes — a theme with equal surfaces leaves blocks without a visible outline.
 
-O símbolo do app (titlebar, boas-vindas, splash, avatar do assistente e Sobre) acompanha a marca do tema: o corpo usa `accent`, os recortes do focinho/orelhas/pata usam `background` e o olho usa `foreground`. O tema embutido Zylara mantém a arte oficial, e o tile, o favicon e os ícones do sistema nunca são recoloridos.
+The app symbol (titlebar, welcome, splash, assistant avatar and About) follows the theme brand: the body uses `accent`, the muzzle/ears/paw cutouts use `background` and the eye uses `foreground`. The built-in Zylara theme keeps the official art, and the tile, favicon and system icons are never recolored.
 
-Opcionais:
+Optional:
 
-- Cores: `accent-ring`, `context-system`, `context-tools`, `context-messages`, `assistant-bubble`, `terminal-ansi-{black,red,green,yellow,blue,magenta,cyan,white}` e `terminal-ansi-bright-{black,red,green,yellow,blue,magenta,cyan,white}`.
-- `ui-font` (palavra-chave `sans` ou `mono`): troca a família da interface. `mono` põe o **JetBrains Mono** já embutido no app em toda a UI (é o que o tema **Phosphor** usa para o visual de terminal); `sans` mantém a Inter. O valor vira o atributo `<html data-ui-font>` e alimenta `--theme-ui-font`; nenhum CSS é injetado e só os valores declarados são aceitos.
-- Raios (comprimentos `px`, `rem` ou `em`): `radius-xs`, `radius-sm`, `radius-md`, `radius-lg`, `radius-xl`, `radius-2xl`, `radius-3xl`. O app os consome via `--theme-radius-*`, o que permite trocar o arredondamento sem rebuildar o CSS.
-- O interruptor **Configurações → Temas → Bordas arredondadas** desliga todos os raios da interface, inclusive os definidos pelo tema; ao religá-lo, os raios do tema voltam sem reiniciar o app. A preferência fica em `settings.json` como `borderRadiusEnabled`.
+- Colors: `accent-ring`, `context-system`, `context-tools`, `context-messages`, `assistant-bubble`, `terminal-ansi-{black,red,green,yellow,blue,magenta,cyan,white}` and `terminal-ansi-bright-{black,red,green,yellow,blue,magenta,cyan,white}`.
+- `ui-font` (keyword `sans` or `mono`): switches the interface family. `mono` sets the **JetBrains Mono** already embedded in the app across the whole UI (this is what the **Phosphor** theme uses for the terminal look); `sans` keeps Inter. The value becomes the `<html data-ui-font>` attribute and feeds `--theme-ui-font`; no CSS is injected and only declared values are accepted.
+- Radii (`px`, `rem` or `em` lengths): `radius-xs`, `radius-sm`, `radius-md`, `radius-lg`, `radius-xl`, `radius-2xl`, `radius-3xl`. The app consumes them via `--theme-radius-*`, which allows changing the rounding without rebuilding the CSS.
+- The **Settings → Themes → Rounded borders** switch turns off all radii in the interface, including those defined by the theme; turning it back on restores the theme's radii without restarting the app. The preference lives in `settings.json` as `borderRadiusEnabled`.
 
-O interruptor **Configurações → Temas → Animar durante a resposta** remove por completo o indicador de execução do composer: com ele desligado, o input fica igual ao estado parado, sem órbita nem borda colorida. A preferência fica em `settings.json` como `chatExecutionAnimationEnabled` (padrão `true`).
+The **Settings → Themes → Animate while responding** switch completely removes the composer's running indicator: with it off, the input looks like the idle state, with no orbit or colored border. The preference lives in `settings.json` as `chatExecutionAnimationEnabled` (default `true`).
 
-Formatos de cor aceitos: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `transparent` e funções `rgb()`, `rgba()`, `hsl()`, `hsla()`, `oklch()`, `oklab()`, `lab()`, `lch()`, `color(...)`.
+Accepted color formats: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `transparent` and `rgb()`, `rgba()`, `hsl()`, `hsla()`, `oklch()`, `oklab()`, `lab()`, `lch()`, `color(...)` functions.
 
-Tokens ausentes e opcionais preservam o valor embutido correspondente ao modo ativo.
+Missing and optional tokens keep the built-in value corresponding to the active mode.
 
-### Fontes
+### Fonts
 
-`fonts.sans` e `fonts.mono` são opcionais e apontam para arquivos `woff2`, `woff`, `ttf` ou `otf` (até 4 MB cada). A fonte é registrada com um nome interno do tema e usada pela interface; se o arquivo falhar, o tema mantém a fonte padrão. O terminal integrado mantém o **JetBrains Mono** embutido como padrão e só troca de família quando o usuário escolhe outra em Configurações → Terminal.
+`fonts.sans` and `fonts.mono` are optional and point to `woff2`, `woff`, `ttf` or `otf` files (up to 4 MB each). The font is registered under an internal theme name and used by the interface; if the file fails, the theme keeps the default font. The integrated terminal keeps the embedded **JetBrains Mono** as default and only changes family when the user chooses another one in Settings → Terminal.
 
-### Papel de parede
+### Wallpaper
 
-`wallpaper.light` e `wallpaper.dark` são opcionais e aceitam `png`, `jpg`/`jpeg`, `webp` ou `gif` (até 8 MB e 8192 px por lado). A imagem é aplicada ao `body` como fundo fixo. As superfícies do app são opacas por padrão: para o papel de parede aparecer, use cores de superfície com alfa (`background`, `surface`, `surface-raised`, …, por exemplo `#0b1624cc`).
+`wallpaper.light` and `wallpaper.dark` are optional and accept `png`, `jpg`/`jpeg`, `webp` or `gif` (up to 8 MB and 8192 px per side). The image is applied to the `body` as a fixed background. The app surfaces are opaque by default: for the wallpaper to show, use surface colors with alpha (`background`, `surface`, `surface-raised`, …, for example `#0b1624cc`).
 
-## Desenvolvendo um tema
+## Developing a theme
 
-### Estrutura inicial
+### Initial structure
 
 ```
 meu-tema/
@@ -148,37 +148,37 @@ meu-tema/
   images/       (opcional)
 ```
 
-O `theme.json` pode ficar na raiz do ZIP ou dentro de uma única pasta de primeiro nível. O nome da pasta em `<app-data>/themes/` **precisa ser exatamente o `id`** do manifesto.
+`theme.json` can be at the ZIP root or inside a single first-level folder. The folder name in `<app-data>/themes/` **must be exactly the manifest's `id`**.
 
-### Ponto de partida
+### Starting point
 
-Copie o manifesto completo do exemplo acima. O mínimo necessário é:
+Copy the full manifest from the example above. The minimum required is:
 
 - `schemaVersion: 1`
-- `id` estável (minúsculo, `[a-z0-9._-]`, diferente de `zylara`, `aurora`, `cursor`, `ember`, `grove`, `nebula`, `nocturne` e `phosphor`)
+- stable `id` (lowercase, `[a-z0-9._-]`, different from `zylara`, `aurora`, `cursor`, `ember`, `grove`, `nebula`, `nocturne` and `phosphor`)
 - `name`
-- `tokens.light` e `tokens.dark` com **todos os 23 tokens obrigatórios**
+- `tokens.light` and `tokens.dark` with **all 23 required tokens**
 
-`version` assume `1.0.0` quando omitido; `author`, `description`, `fonts` e `wallpaper` são opcionais. Mantenha o mesmo `id` entre versões: reinstalar substitui o tema atomicamente.
+`version` defaults to `1.0.0` when omitted; `author`, `description`, `fonts` and `wallpaper` are optional. Keep the same `id` across versions: reinstalling replaces the theme atomically.
 
-### Ordem de trabalho recomendada
+### Recommended work order
 
-1. Monte primeiro a paleta **claro** com todos os tokens obrigatórios.
-2. Derive a paleta **escura** e confira contraste de `foreground*` sobre `background`/`surface*`, de `accent-foreground` sobre `accent` e dos estados.
-3. Ajuste opcionais de contexto e do terminal (`terminal-ansi-*`) se quiser que o terminal combine com o tema.
-4. Ajuste os raios (`radius-xs`…`radius-3xl`) com valores `px`, `rem` ou `em`.
-5. Adicione fontes em `fonts.sans`/`fonts.mono`; prefira WOFF2 (variável para todos os pesos) e no máximo 4 MB por arquivo.
-6. Adicione wallpaper claro/escuro (até 8 MB, 8192 px por lado). Para ele aparecer, use `background`/`surface*` com alfa (`#rrggbbaa`).
+1. Build the **light** palette first with all required tokens.
+2. Derive the **dark** palette and check contrast of `foreground*` over `background`/`surface*`, of `accent-foreground` over `accent` and of the states.
+3. Adjust optional context and terminal tokens (`terminal-ansi-*`) if you want the terminal to match the theme.
+4. Adjust the radii (`radius-xs`…`radius-3xl`) with `px`, `rem` or `em` values.
+5. Add fonts in `fonts.sans`/`fonts.mono`; prefer WOFF2 (variable for all weights) and at most 4 MB per file.
+6. Add light/dark wallpaper (up to 8 MB, 8192 px per side). For it to show, use `background`/`surface*` with alpha (`#rrggbbaa`).
 
-### Iteração local
+### Local iteration
 
-1. Abra **Configurações → Temas → Abrir pasta de temas**.
-2. Crie `<app-data>/themes/<id>/theme.json` e os assets referenciados.
-3. Clique em **Recarregar temas**. Se o tema não aparecer, o manifesto é inválido, o `id` não bate com a pasta ou um asset/arquivo tem problema.
-4. Para ver a mensagem de validação exata, instale o ZIP pelo botão **Instalar tema…**: os erros do backend aparecem no toast.
-5. Alterou arquivos? **Recarregar temas** reaplica o tema ativo.
+1. Open **Settings → Themes → Open themes folder**.
+2. Create `<app-data>/themes/<id>/theme.json` and the referenced assets.
+3. Click **Reload themes**. If the theme does not appear, the manifest is invalid, the `id` does not match the folder or an asset/file has a problem.
+4. To see the exact validation message, install the ZIP through the **Install theme…** button: backend errors appear in the toast.
+5. Changed files? **Reload themes** reapplies the active theme.
 
-### Empacotamento
+### Packaging
 
 Windows (PowerShell):
 
@@ -193,39 +193,39 @@ cd meu-tema
 zip -r ../meu-tema.zip .
 ```
 
-O ZIP precisa ter `theme.json` na raiz **ou** uma única pasta contendo `theme.json` na raiz do ZIP. Evite incluir uma pasta pai com arquivos soltos.
+The ZIP must have `theme.json` at the root **or** a single folder containing `theme.json` at the ZIP root. Avoid including a parent folder with loose files.
 
-### Checklist antes de publicar
+### Checklist before publishing
 
-- [ ] O ZIP instala sem erro e o card aparece em Temas.
-- [ ] **Usar** altera superfícies, texto, accent, raios e a cor do símbolo do app.
-- [ ] Claro, Escuro e Sistema mostram as duas paletas corretamente.
-- [ ] Fontes e wallpaper aparecem quando configurados; sem eles, o tema continua legível.
-- [ ] Reiniciar o app mantém o tema ativo.
-- [ ] Reinstalar o mesmo `id` atualiza o tema.
-- [ ] Remover o tema ativo volta para o Zylara.
-- [ ] Um ZIP inválido é rejeitado com mensagem.
-- [ ] O terminal (se personalizado) continua legível.
+- [ ] The ZIP installs without error and the card appears in Themes.
+- [ ] **Use** changes surfaces, text, accent, radii and the app symbol color.
+- [ ] Light, Dark and System show both palettes correctly.
+- [ ] Fonts and wallpaper appear when configured; without them, the theme remains readable.
+- [ ] Restarting the app keeps the active theme.
+- [ ] Reinstalling the same `id` updates the theme.
+- [ ] Removing the active theme returns to Zylara.
+- [ ] An invalid ZIP is rejected with a message.
+- [ ] The terminal (if customized) remains readable.
 
-### Limitações de projeto
+### Design limitations
 
-Não há CSS, JavaScript ou HTML no pacote. Tudo que o tema consegue alterar está na lista de tokens, nas fontes e no wallpaper. Para um efeito que não existe na lista, é preciso primeiro adicionar o token ao app.
+There is no CSS, JavaScript or HTML in the package. Everything the theme can change is in the token list, fonts and wallpaper. For an effect that is not in the list, the token must first be added to the app.
 
-## Limites e segurança
+## Limits and security
 
-- ZIP: 24 MB, 256 entradas, manifesto de 256 KB.
-- Só arquivos referenciados são extraídos; extensões e assinaturas (magic bytes) são validadas. Imagens também têm dimensões verificadas.
-- Links simbólicos, caminhos com `..`, caminhos absolutos, separadores `\` e nomes duplicados são rejeitados.
-- Nenhum CSS, JavaScript, HTML ou expressão é executado. O renderer aplica somente tokens validados e data URLs de assets validados.
-- Reinstalar o mesmo `id` substitui o tema (atualização). Remover o tema ativo volta para o Zylara. Os ids `zylara`, `aurora`, `cursor`, `ember`, `grove`, `nebula`, `nocturne` e `phosphor` são reservados para os temas embutidos e não podem ser instalados nem removidos.
+- ZIP: 24 MB, 256 entries, 256 KB manifest.
+- Only referenced files are extracted; extensions and signatures (magic bytes) are validated. Images also have their dimensions checked.
+- Symbolic links, paths with `..`, absolute paths, `\` separators and duplicate names are rejected.
+- No CSS, JavaScript, HTML or expression is executed. The renderer applies only validated tokens and data URLs of validated assets.
+- Reinstalling the same `id` replaces the theme (update). Removing the active theme returns to Zylara. The ids `zylara`, `aurora`, `cursor`, `ember`, `grove`, `nebula`, `nocturne` and `phosphor` are reserved for the built-in themes and cannot be installed or removed.
 
-## Instalando e testando
+## Installing and testing
 
-1. Gere o ZIP com `theme.json` na raiz (ou em uma pasta única).
-2. **Configurações → Temas → Instalar tema…** e selecione o arquivo.
-3. Clique em **Usar** no card do tema.
-4. Alterne Claro/Escuro/Sistema para conferir as duas paletas.
-5. Reinicie o app e confirme que o tema continua ativo.
-6. Remova o tema ativo para validar o retorno ao Zylara.
+1. Generate the ZIP with `theme.json` at the root (or in a single folder).
+2. **Settings → Themes → Install theme…** and select the file.
+3. Click **Use** on the theme card.
+4. Toggle Light/Dark/System to check both palettes.
+5. Restart the app and confirm the theme stays active.
+6. Remove the active theme to validate the return to Zylara.
 
-O tema ativo é persistido em `settings.json` como `themeId`.
+The active theme is persisted in `settings.json` as `themeId`.

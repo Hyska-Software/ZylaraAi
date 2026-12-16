@@ -1,141 +1,141 @@
-# Arquivos, código e skills — planejamento e contrato
+# Files, code and skills — planning and contract
 
-> Status: **implementado na v1, com a v1.5 (visualização ampliada de artefatos —
-> §14/v1.5)**. Este documento é a
-> fonte única do desenho: contratos, fluxos, limites, segurança, catálogo de
-> skills, matriz de testes e divisão de trabalho. Evidências da entrega no §14.
-> Qualquer divergência entre código e este documento é bug — atualize o
-> documento junto com a mudança.
+> Status: **implemented in v1, with v1.5 (expanded artifact viewing —
+> §14/v1.5)**. This document is the
+> single source of truth for the design: contracts, flows, limits, security,
+> skill catalog, test matrix and division of work. Delivery evidence in §14.
+> Any divergence between code and this document is a bug — update the
+> document together with the change.
 >
-> Áreas: `harness/tools/documents` (harness-dev), `documents/preview` + `skills/`
-> embutidas (formats-dev), `commands/config/state` (storage-dev), `artifacts/`
-> e `settings/` do renderer (ui-systems), `chat/` do renderer (ui-core),
-> contratos/docs (Lead).
+> Areas: `harness/tools/documents` (harness-dev), `documents/preview` + bundled
+> `skills/` (formats-dev), `commands/config/state` (storage-dev), renderer
+> `artifacts/` and `settings/` (ui-systems), renderer `chat/` (ui-core),
+> contracts/docs (Lead).
 
-## 1. Objetivo
+## 1. Goal
 
-1. O agente deve **criar** os formatos populares de arquivo: PDF, DOCX, XLSX,
-   PPTX, imagens (PNG/SVG) — além dos textuais que já existem (MD, HTML, CSV,
-   JSON, código, TXT).
-2. Esses arquivos devem ter **visualização real** no painel de artefatos
-   (não o cartão genérico “prévia não disponível”).
-3. O agente deve criar arquivos **executando código** (Python/Node), com
-   workspace isolado, timeout e coleta automática dos arquivos gerados.
-4. O agente deve usar **skills** (instruções locais em Markdown, embutidas e do
-   usuário) para saber *como* escrever esses scripts — o mesmo modelo mental do
-   catálogo de skills do DeepSeek Harness.
-5. Tudo com testes automatizados (TDD), documentação e sem quebrar o
-   comportamento atual (chat, streaming, anexos, artefatos textuais).
+1. The agent must **create** the popular file formats: PDF, DOCX, XLSX,
+   PPTX, images (PNG/SVG) — in addition to the textual ones that already
+   exist (MD, HTML, CSV, JSON, code, TXT).
+2. These files must have **real previews** in the artifacts panel
+   (not the generic “preview not available” card).
+3. The agent must create files **by executing code** (Python/Node), with an
+   isolated workspace, timeout and automatic collection of generated files.
+4. The agent must use **skills** (local Markdown instructions, bundled and
+   user-provided) to know *how* to write these scripts — the same mental model
+   as the DeepSeek Harness skill catalog.
+5. Everything with automated tests (TDD), documentation and without breaking
+   the current behavior (chat, streaming, attachments, textual artifacts).
 
-## 2. Estado atual (diagnóstico)
+## 2. Current state (diagnosis)
 
-| Hoje | Onde |
+| Today | Where |
 | --- | --- |
-| `create_file(name, content, mime?)` grava **só texto UTF-8** (limite 10 MB) | `src-tauri/src/tools/create_file.rs` |
-| Tipos `pdf/docx/xlsx` existem no domínio, mas **nada os produz**; preview cai no cartão binário genérico | `domain.rs`, `ArtifactPreview.tsx` |
-| Anexos são **lidos** (pdf/docx/xlsx/pptx/imagem) | `src-tauri/src/documents/` |
-| Ferramentas do agente: `web_search`, `fetch_url`, `create_file`, `validate_ui` | `tools/mod.rs` |
-| Nenhuma execução de processo no backend; plugins só dialog/opener/clipboard | `Cargo.toml`, `lib.rs` |
-| Sem sistema de skills | — |
+| `create_file(name, content, mime?)` writes **UTF-8 text only** (10 MB limit) | `src-tauri/src/tools/create_file.rs` |
+| `pdf/docx/xlsx` types exist in the domain, but **nothing produces them**; the preview falls back to the generic binary card | `domain.rs`, `ArtifactPreview.tsx` |
+| Attachments are **read** (pdf/docx/xlsx/pptx/image) | `src-tauri/src/documents/` |
+| Agent tools: `web_search`, `fetch_url`, `create_file`, `validate_ui` | `tools/mod.rs` |
+| No process execution in the backend; plugins only dialog/opener/clipboard | `Cargo.toml`, `lib.rs` |
+| No skills system | — |
 
-O que falta para o objetivo: canal de escrita **binária**, ferramenta de
-**execução de código**, **skills** e **parsers de preview** para Office/PDF.
+What is missing for the goal: a **binary** write channel, a **code execution**
+tool, **skills** and **preview parsers** for Office/PDF.
 
-## 3. Escopo da v1
+## 3. v1 scope
 
-**Entra:**
+**In:**
 
-- `run_code` (Python e JavaScript/Node) com workspace isolado, timeout,
-  cancelamento, limite de saída e registro automático dos arquivos gerados.
-- `list_skills` / `read_skill` + catálogo de skills embutidas e pasta do
-  usuário; skills embutidas para DOCX, XLSX, PPTX, PDF e imagens/SVG, com
-  scripts Python **somente stdlib** prontos para uso.
-- Artefatos binários (`ArtifactKind::Pptx` novo; imagem/pdf/docx/xlsx já
-  existentes) + `ArtifactKind::from_mime_and_name` completo.
-- Preview real: PDF (pdf.js no renderer), DOCX (OOXML → HTML no backend),
-  XLSX (calamine → grade), PPTX (OOXML → slides), imagens (base64 nativo).
-- **v1.5 — visualização ampliada** (§16): Markdown renderizado (GFM/math),
-  código com syntax highlight Prism em 30+ linguagens, JSON em árvore,
-  CSV/TSV com delimitador detectado, imagens com zoom/pan/transparência e
-  conversão TIFF→PNG, players de áudio/vídeo, listagem de ZIP e hexdump de
-  binários desconhecidos.
+- `run_code` (Python and JavaScript/Node) with an isolated workspace, timeout,
+  cancellation, output limit and automatic registration of generated files.
+- `list_skills` / `read_skill` + catalog of bundled skills and the user
+  folder; bundled skills for DOCX, XLSX, PPTX, PDF and images/SVG, with
+  ready-to-use **stdlib-only** Python scripts.
+- Binary artifacts (new `ArtifactKind::Pptx`; image/pdf/docx/xlsx already
+  exist) + complete `ArtifactKind::from_mime_and_name`.
+- Real preview: PDF (pdf.js in the renderer), DOCX (OOXML → HTML in the backend),
+  XLSX (calamine → grid), PPTX (OOXML → slides), images (native base64).
+- **v1.5 — expanded viewing** (§16): rendered Markdown (GFM/math),
+  code with Prism syntax highlighting in 30+ languages, JSON as a tree,
+  CSV/TSV with detected delimiter, images with zoom/pan/transparency and
+  TIFF→PNG conversion, audio/video players, ZIP listing and hexdump of
+  unknown binaries.
 - Settings: `codeExecutionEnabled`, `codeTimeoutSecs`, `codePythonPath`,
-  `codeNodePath`; tela “Ambiente de código” com interpretadores, pacotes e
-  skills detectados; ação “Abrir pasta de skills”.
-- Prompt do harness: seção de skills + regra de quando usar `run_code` ×
+  `codeNodePath`; “Code environment” screen with detected interpreters, packages
+  and skills; “Open skills folder” action.
+- Harness prompt: skills section + rule for when to use `run_code` vs.
   `create_file`.
-- Documentação (este arquivo, ARCHITECTURE, README) e testes.
+- Documentation (this file, ARCHITECTURE, README) and tests.
 
-**Não entra (v2+):**
+**Out of scope (v2+):**
 
-- Sandbox de sistema operacional (container/VM). `run_code` roda com o
-  interpretador e as permissões do usuário; a mitigação é opt-in + workspace +
-  timeout + limites (ver §8). Documentado como risco conhecido.
-- Instalação automática de pacotes Python (`pip install`) pela interface.
-  O agente pode orientar o usuário; a UI mostra o comando sugerido.
-- Renderização visual fiel de PPTX (slides são lidos como texto/estrutura) e de
-  XLSX (sem estilos/cores/células mescladas na grade).
-- Edição de artefatos existentes, OCR de PDF escaneado, extração de ZIP,
-  criação de áudio/vídeo por skills dedicadas (arquivos gerados por `run_code`
-  já são visualizados) e reprodução de contêineres fora do que o WebView abre.
-- Execução de código no renderer/Web Worker.
+- Operating system sandbox (container/VM). `run_code` runs with the user's
+  interpreter and permissions; mitigation is opt-in + workspace +
+  timeout + limits (see §8). Documented as a known risk.
+- Automatic installation of Python packages (`pip install`) through the UI.
+  The agent can guide the user; the UI shows the suggested command.
+- Faithful visual rendering of PPTX (slides are read as text/structure) and of
+  XLSX (no styles/colors/merged cells in the grid).
+- Editing existing artifacts, OCR of scanned PDFs, ZIP extraction,
+  creation of audio/video by dedicated skills (files generated by `run_code`
+  are already viewable) and playback of containers beyond what the WebView opens.
+- Code execution in the renderer/Web Worker.
 
-## 4. Matriz de formatos
+## 4. Format matrix
 
-| Formato | Criar | Preview no painel | Como cria |
+| Format | Create | Preview in the panel | How it creates |
 | --- | --- | --- | --- |
-| Markdown | ✅ | ✅ renderizado (GFM/math/código) + alternância “Documento/Código” | `create_file` |
-| TXT/log | ✅ | ✅ linhas numeradas, quebra de linha configurável | `create_file` |
-| HTML | ✅ | ✅ iframe sandbox (já existe) | `create_file` |
-| CSV/TSV | ✅ | ✅ tabela com detecção de delimitador (`,`, `;`, tab, `\|`) | `create_file` |
-| JSON/JSONL | ✅ | ✅ árvore colapsável + código realçado (JSON inválido cai no código) | `create_file` |
-| Código (30+ linguagens) | ✅ | ✅ syntax highlight Prism (bash, rust, go, java, c#, php, ruby, toml, docker…) | `create_file` |
-| SVG | ✅ | ✅ (sanitizado) com zoom/ajuste | `create_file` |
-| PDF | ✅ | ✅ pdf.js (páginas, zoom, navegação) | `run_code` + skill `pdf` (helper stdlib) |
-| DOCX | ✅ | ✅ HTML renderizado em iframe sandbox | `run_code` + skill `office-docx` |
-| XLSX | ✅ | ✅ grade com abas por planilha | `run_code` + skill `office-xlsx` |
-| PPTX | ✅ | ✅ cartões de slide (título + texto) | `run_code` + skill `office-pptx` |
-| PNG/JPG/WebP/GIF/AVIF/BMP/ICO | ✅ (com Pillow; senão SVG) | ✅ nativo com zoom, pan e fundo xadrez | `run_code` (skill `imagens`) |
-| TIFF | ✅ | ✅ convertido para PNG no backend (≤2560 px) | `run_code` (Pillow) |
-| Áudio (mp3/wav/ogg/m4a/flac/opus/aac) | ✅ via `run_code` (ex.: stdlib `wave`) | ✅ player nativo + metadados (≤24 MiB inline) | `run_code` |
-| Vídeo (mp4/webm/ogv/mov…) | ✅ via `run_code` | ✅ player nativo + metadados (≤24 MiB inline) | `run_code` |
-| ZIP | ✅ via `run_code` (stdlib `zipfile`) | ✅ listagem de entradas (até 400) + resumo | `run_code` |
-| Outros contêineres (tar/gz/7z/rar) | ✅ via código | cartão binário + Salvar/Abrir | `run_code` |
-| Outros binários | ✅ via código | cartão com formato detectado + hexdump (4 KB) + Salvar/Abrir | `run_code` |
+| Markdown | ✅ | ✅ rendered (GFM/math/code) + “Document/Code” toggle | `create_file` |
+| TXT/log | ✅ | ✅ numbered lines, configurable line wrapping | `create_file` |
+| HTML | ✅ | ✅ sandboxed iframe (already exists) | `create_file` |
+| CSV/TSV | ✅ | ✅ table with delimiter detection (`,`, `;`, tab, `\|`) | `create_file` |
+| JSON/JSONL | ✅ | ✅ collapsible tree + highlighted code (invalid JSON falls back to code) | `create_file` |
+| Code (30+ languages) | ✅ | ✅ Prism syntax highlighting (bash, rust, go, java, c#, php, ruby, toml, docker…) | `create_file` |
+| SVG | ✅ | ✅ (sanitized) with zoom/fit | `create_file` |
+| PDF | ✅ | ✅ pdf.js (pages, zoom, navigation) | `run_code` + `pdf` skill (stdlib helper) |
+| DOCX | ✅ | ✅ HTML rendered in a sandboxed iframe | `run_code` + `office-docx` skill |
+| XLSX | ✅ | ✅ grid with tabs per sheet | `run_code` + `office-xlsx` skill |
+| PPTX | ✅ | ✅ slide cards (title + text) | `run_code` + `office-pptx` skill |
+| PNG/JPG/WebP/GIF/AVIF/BMP/ICO | ✅ (with Pillow; otherwise SVG) | ✅ native with zoom, pan and checkerboard background | `run_code` (`imagens` skill) |
+| TIFF | ✅ | ✅ converted to PNG in the backend (≤2560 px) | `run_code` (Pillow) |
+| Audio (mp3/wav/ogg/m4a/flac/opus/aac) | ✅ via `run_code` (e.g. stdlib `wave`) | ✅ native player + metadata (≤24 MiB inline) | `run_code` |
+| Video (mp4/webm/ogv/mov…) | ✅ via `run_code` | ✅ native player + metadata (≤24 MiB inline) | `run_code` |
+| ZIP | ✅ via `run_code` (stdlib `zipfile`) | ✅ entry listing (up to 400) + summary | `run_code` |
+| Other containers (tar/gz/7z/rar) | ✅ via code | binary card + Save/Open | `run_code` |
+| Other binaries | ✅ via code | card with detected format + hexdump (4 KB) + Save/Open | `run_code` |
 
-## 5. Arquitetura
+## 5. Architecture
 
 ```
-Modelo ──tool call──▶ tools::execute
-                       ├─ create_file (texto)  ─┐
+Model ──tool call──▶ tools::execute
+                       ├─ create_file (text)  ─┐
                        ├─ run_code ────────────┤
-                       │    ├─ resolve interpretador (settings/PATH)
+                       │    ├─ resolve interpreter (settings/PATH)
                        │    ├─ workspace <app-data>/code-runs/<id>/
                        │    ├─ spawn + timeout + cancel + caps
-                       │    ├─ coleta arquivos novos
+                       │    ├─ collect new files
                        │    └─ artifacts::write_artifact (bytes) ──▶ SQLite + artifacts/<id>/
                        ├─ list_skills / read_skill ──▶ <app-data>/skills + skills-bundled
                        └─ validate_ui, web_search, fetch_url
 
-Prompt: catálogo de skills (dinâmico) + regras de run_code/create_file
+Prompt: skill catalog (dynamic) + run_code/create_file rules
 
 Renderer:
-  ArtifactPanel ─▶ get_artifact_content (texto | base64)
+  ArtifactPanel ─▶ get_artifact_content (text | base64)
                └▶ get_artifact_preview (docx html | xlsx sheets | pptx slides)
   PDF: base64 ─▶ pdf.js (canvas, lazy)
-  DOCX: HTML ─▶ HtmlPreview (iframe sandbox, já existente)
-  XLSX/PPTX: JSON ─▶ grade/cartões
+  DOCX: HTML ─▶ HtmlPreview (sandboxed iframe, already exists)
+  XLSX/PPTX: JSON ─▶ grid/cards
 ```
 
-Fluxo típico “relatório em PDF”:
+Typical “PDF report” flow:
 
-1. Modelo chama `list_skills` (ou já conhece o catálogo do prompt).
-2. `read_skill("pdf")` → instruções + `baseDir` + `scripts/make_pdf.py`.
+1. Model calls `list_skills` (or already knows the catalog from the prompt).
+2. `read_skill("pdf")` → instructions + `baseDir` + `scripts/make_pdf.py`.
 3. `run_code(language="python", code="...spec.json + subprocess...")`.
-4. Backend grava `documento.pdf`, registra artefato e devolve o id.
-5. UI recebe `artifact_created`, mostra o card; painel renderiza com pdf.js.
+4. Backend writes `documento.pdf`, registers the artifact and returns the id.
+5. UI receives `artifact_created`, shows the card; the panel renders with pdf.js.
 
-## 6. Contratos compartilhados
+## 6. Shared contracts
 
 ### 6.1 `domain.rs` (Rust)
 
@@ -145,25 +145,25 @@ pub enum ArtifactKind {
     Audio, Video, Archive, Binary,
 }
 // from_mime_and_name (v1.5):
-//  - imagem: png|jpg|jpeg|webp|gif|bmp|avif|tif|tiff|ico|jfif|apng e mime image/*
-//  - áudio:  mp3|wav|ogg|oga|opus|m4a|aac|flac|weba|mid|midi|amr e mime audio/*
-//  - vídeo:  mp4|m4v|webm|ogv|mov|mkv|avi|wmv|flv e mime video/*
-//  - arquivo compactado: zip|zipx|tar|gz|tgz|bz2|xz|7z|rar|jar|epub|cbz e mimes zip/tar/gzip
-//  - pdf/docx/xlsx/pptx/markdown/html/csv/json/svg continuam iguais
+//  - image: png|jpg|jpeg|webp|gif|bmp|avif|tif|tiff|ico|jfif|apng and image/* mime
+//  - audio:  mp3|wav|ogg|oga|opus|m4a|aac|flac|weba|mid|midi|amr and audio/* mime
+//  - video:  mp4|m4v|webm|ogv|mov|mkv|avi|wmv|flv and video/* mime
+//  - archive: zip|zipx|tar|gz|tgz|bz2|xz|7z|rar|jar|epub|cbz and zip/tar/gzip mimes
+//  - pdf/docx/xlsx/pptx/markdown/html/csv/json/svg stay the same
 
 pub struct Settings {
-    // … campos atuais …
+    // … current fields …
     pub code_execution_enabled: bool, // default false (opt-in)
     pub code_timeout_secs: u32,       // default 120, clamp 10..=600
-    pub code_python_path: String,     // default "" => auto-detecção
-    pub code_node_path: String,       // default "" => auto-detecção
-    pub skills_panel_enabled: bool,   // default true  => menu de skills na sidebar
-    pub disabled_skills: Vec<String>, // default []    => nomes desativados (agente ignora)
+    pub code_python_path: String,     // default "" => auto-detection
+    pub code_node_path: String,       // default "" => auto-detection
+    pub skills_panel_enabled: bool,   // default true  => skills menu in the sidebar
+    pub disabled_skills: Vec<String>, // default []    => disabled names (agent ignores them)
 }
 
 pub struct TurnOptions {
-    // … campos atuais …
-    pub run_code: bool, // default true; harness faz AND com settings.code_execution_enabled
+    // … current fields …
+    pub run_code: bool, // default true; harness ANDs it with settings.code_execution_enabled
 }
 
 #[serde(rename_all = "camelCase", default)]
@@ -177,8 +177,8 @@ pub struct SkillSummary {
     pub name: String,
     pub description: String,
     pub source: String,   // bundled|user
-    pub enabled: bool,    // false quando está em Settings.disabled_skills
-    pub deletable: bool,  // apenas source == user
+    pub enabled: bool,    // false when it is in Settings.disabled_skills
+    pub deletable: bool,  // only source == user
 }
 
 #[serde(rename_all = "camelCase", default)]
@@ -196,17 +196,17 @@ pub enum ArtifactPreview {
     Docx { html: String },
     Xlsx { sheets: Vec<SheetPreview> },
     Pptx { slides: Vec<SlidePreview> },
-    /// Metadados da imagem; `data_base64` só quando o original foi convertido
-    /// para PNG (formatos que o WebView não abre, como TIFF).
+    /// Image metadata; `data_base64` only when the original was converted
+    /// to PNG (formats the WebView cannot open, such as TIFF).
     Image {
         mime: String,
         width: Option<u32>,
         height: Option<u32>,
         data_base64: Option<String>,
     },
-    /// Listagem de ZIP (outros contêineres → Unsupported).
+    /// ZIP listing (other containers → Unsupported).
     Archive { format: String, entries: Vec<ArchiveEntryPreview>, total_entries: u32, truncated: bool },
-    /// Binário sem prévia: mime detectado + primeiros 4096 bytes em base64 (hexdump).
+    /// Binary without preview: detected mime + first 4096 bytes in base64 (hexdump).
     Binary { format: String, preview_base64: String, preview_bytes: u32 },
     Unsupported { reason: String },
 }
@@ -221,63 +221,63 @@ pub struct SheetPreview { pub name: String, pub rows: Vec<Vec<String>>, pub trun
 pub struct SlidePreview { pub index: u32, pub texts: Vec<String>, pub notes: Option<String> }
 ```
 
-`get_artifact_content` (v1.5) devolve `content` só para textuais, `dataBase64`
-para PDF e para imagens que o WebView abre (`png/jpeg/gif/webp/avif/bmp/ico`) e
-para áudio/vídeo até **24 MiB**; DOCX/XLSX/PPTX/Archive/Binary não trafegam
-payload (as prévias leem o arquivo no backend) e TIFF/HEIC não trafegam o
-original (a prévia de imagem entrega o PNG convertido).
+`get_artifact_content` (v1.5) returns `content` only for textual files, `dataBase64`
+for PDF and for images the WebView can open (`png/jpeg/gif/webp/avif/bmp/ico`) and
+for audio/video up to **24 MiB**; DOCX/XLSX/PPTX/Archive/Binary do not transfer a
+payload (the previews read the file in the backend) and TIFF/HEIC do not transfer the
+original (the image preview delivers the converted PNG).
 
-### 6.2 Comandos Tauri novos
+### 6.2 New Tauri commands
 
 ```
-get_artifact_preview(id) -> Option<ArtifactPreview>   // storage-dev; chama documents::preview
-get_code_environment()   -> CodeEnvironmentStatus     // storage-dev; chama tools::code_exec::environment_status
-open_skills_dir()        -> ()                        // storage-dev; cria <data>/skills e abre no SO
-get_skills()             -> Vec<SkillSummary>         // gestão de skills (todas, com enabled/deletable)
-set_skill_enabled(name, enabled) -> Vec<SkillSummary> // persiste em Settings.disabled_skills
-delete_skill(name)       -> Vec<SkillSummary>         // só skills do usuário (remove a pasta)
-get_skill_content(name)  -> SkillContent              // corpo do SKILL.md (Markdown) para a prévia na UI
+get_artifact_preview(id) -> Option<ArtifactPreview>   // storage-dev; calls documents::preview
+get_code_environment()   -> CodeEnvironmentStatus     // storage-dev; calls tools::code_exec::environment_status
+open_skills_dir()        -> ()                        // storage-dev; creates <data>/skills and opens it in the OS
+get_skills()             -> Vec<SkillSummary>         // skill management (all, with enabled/deletable)
+set_skill_enabled(name, enabled) -> Vec<SkillSummary> // persists in Settings.disabled_skills
+delete_skill(name)       -> Vec<SkillSummary>         // only user skills (removes the folder)
+get_skill_content(name)  -> SkillContent              // body of SKILL.md (Markdown) for the UI preview
 ```
 
-Registro em `lib.rs` é do Lead (feito na integração, para não quebrar o build
-dos outros enquanto os comandos não existem).
+Registration in `lib.rs` belongs to the Lead (done during integration, so as not to break the
+others' build while the commands do not exist).
 
-### 6.3 Ferramentas novas
+### 6.3 New tools
 
-| Tool | Args | Sempre disponível? |
+| Tool | Args | Always available? |
 | --- | --- | --- |
-| `run_code` | `language: "python"\|"javascript"`, `code: string`, `timeoutMs?: u32`, `inputFiles?: [{name, content}]` | só com `options.run_code` (gate: settings) |
-| `list_skills` | — | sim (não conta no orçamento de 6) |
-| `read_skill` | `name: string` | sim (não conta no orçamento de 6) |
-| `list_artifacts` | `query?: string`, `kind?: string`, `limit?: integer` | sim (conta no orçamento de 6) |
-| `read_artifact` | `id?: string`, `name?: string`, `offset?: integer`, `maxChars?: integer` | sim (conta no orçamento de 6) |
+| `run_code` | `language: "python"\|"javascript"`, `code: string`, `timeoutMs?: u32`, `inputFiles?: [{name, content}]` | only with `options.run_code` (gate: settings) |
+| `list_skills` | — | yes (does not count toward the budget of 6) |
+| `read_skill` | `name: string` | yes (does not count toward the budget of 6) |
+| `list_artifacts` | `query?: string`, `kind?: string`, `limit?: integer` | yes (counts toward the budget of 6) |
+| `read_artifact` | `id?: string`, `name?: string`, `offset?: integer`, `maxChars?: integer` | yes (counts toward the budget of 6) |
 
-`run_code` devolve texto + artefatos; `list_skills` devolve JSON
-`[{name, description, source}]`; `read_skill` devolve
+`run_code` returns text + artifacts; `list_skills` returns JSON
+`[{name, description, source}]`; `read_skill` returns
 `{name, description, baseDir, files: string[], instructions}`.
-`list_artifacts` devolve JSON `{query,total,returned,snippetsTruncated,artifacts[],note}`
-(busca por nome, título da conversa e conteúdo textual, sem acentos, com trechos,
-número de linha e `conversationId`/`conversationTitle`/`currentConversation`) e
-`read_artifact` devolve texto paginado (12 mil chars por padrão, 20 mil no
-máximo) ou metadados de mídia/ZIP/binário; ambos têm **escopo de usuário**
-(todas as conversas, `db::list_all_artifacts`) — qualquer artefato é listado e
-legível, mas nunca mensagens/contexto de outras conversas.
+`list_artifacts` returns JSON `{query,total,returned,snippetsTruncated,artifacts[],note}`
+(search by name, conversation title and textual content, accent-insensitive, with snippets,
+line number and `conversationId`/`conversationTitle`/`currentConversation`) and
+`read_artifact` returns paginated text (12k chars by default, 20k at
+most) or media/ZIP/binary metadata; both have **user scope**
+(all conversations, `db::list_all_artifacts`) — any artifact is listed and
+readable, but never messages/context from other conversations.
 
-### 6.4 Tipos do renderer (`types.ts`)
+### 6.4 Renderer types (`types.ts`)
 
-Espelham §6.1: `ArtifactKind` ganha `'pptx'` (v1) e, na v1.5,
-`'audio' | 'video' | 'archive'`; `Settings` ganha `codeExecutionEnabled`,
-`codeTimeoutSecs`, `codePythonPath`, `codeNodePath`; `TurnOptions` ganha
-`runCode`; novos `CodeEnvironmentStatus`, `InterpreterInfo`,
-`CodePackageStatus`, `SkillSummary`, `SkillContent` (nome/descrição/origem/
-diretório + corpo do `SKILL.md` para a prévia),
+Mirror §6.1: `ArtifactKind` gains `'pptx'` (v1) and, in v1.5,
+`'audio' | 'video' | 'archive'`; `Settings` gains `codeExecutionEnabled`,
+`codeTimeoutSecs`, `codePythonPath`, `codeNodePath`; `TurnOptions` gains
+`runCode`; new `CodeEnvironmentStatus`, `InterpreterInfo`,
+`CodePackageStatus`, `SkillSummary`, `SkillContent` (name/description/source/
+directory + body of `SKILL.md` for the preview),
 `ArtifactPreview`, `SheetPreview`,
-`SlidePreview`, `ArchiveEntryPreview`. Na v1.5, `ArtifactPreview` ganha as
-variantes `image` (mime/width/height/dataBase64 opcional), `archive`
-(format/entries/totalEntries/truncated) e `binary`
+`SlidePreview`, `ArchiveEntryPreview`. In v1.5, `ArtifactPreview` gains the
+variants `image` (mime/width/height/optional dataBase64), `archive`
+(format/entries/totalEntries/truncated) and `binary`
 (format/previewBase64/previewBytes).
 
-### 6.5 API do renderer (`api.ts`)
+### 6.5 Renderer API (`api.ts`)
 
 ```ts
 getArtifactPreview(id): Promise<ArtifactPreview | null>
@@ -290,82 +290,82 @@ deleteSkill(name: string): Promise<SkillSummary[]>
 
 ## 7. Skills
 
-### 7.1 Formato
+### 7.1 Format
 
-`SKILL.md` com frontmatter simples (sem dependência de YAML):
+`SKILL.md` with simple frontmatter (no YAML dependency):
 
 ```
 ---
 name: office-docx
 description: Criar documentos Word (.docx) com script Python stdlib.
 ---
-# Instruções...
+# Instructions...
 ```
 
-Regras: `name` `[a-z0-9][a-z0-9-]{0,63}`, `description` ≤ 1024 chars (valores
-**block scalar** YAML — `description: >`, `>-`, `|`, `|-` — também são aceitos e
-normalizados para uma linha), corpo ≤ 512 KB. Um diretório de skill pode ter
-`scripts/`, `references/` etc.; todos os arquivos (menos `SKILL.md`) são
-listados em `read_skill.files` com caminho absoluto relativo a `baseDir`.
-No **system prompt** a descrição do catálogo é truncada em ~200 chars (o
-`read_skill` continua devolvendo o corpo completo); descrições maiores são
-comuns nas skills publicadas no ecossistema (Codex/OpenCode/Agent Skills).
+Rules: `name` `[a-z0-9][a-z0-9-]{0,63}`, `description` ≤ 1024 chars (YAML
+**block scalar** values — `description: >`, `>-`, `|`, `|-` — are also accepted and
+normalized to a single line), body ≤ 512 KB. A skill directory may contain
+`scripts/`, `references/` etc.; all files (except `SKILL.md`) are
+listed in `read_skill.files` with an absolute path relative to `baseDir`.
+In the **system prompt** the catalog description is truncated to ~200 chars (the
+`read_skill` still returns the full body); longer descriptions are
+common in skills published in the ecosystem (Codex/OpenCode/Agent Skills).
 
-### 7.2 Diretórios e precedência
+### 7.2 Directories and precedence
 
-O catálogo lê automaticamente o **repositório padrão de skills** usado por
-agentes como Codex e OpenCode (além da pasta do Zylara e das embutidas),
-sempre em modo somente leitura:
+The catalog automatically reads the **standard skills repository** used by
+agents such as Codex and OpenCode (in addition to the Zylara folder and the bundled
+ones), always in read-only mode:
 
-| Origem | Caminho(s) padrão | `source` | Precedência |
+| Source | Default path(s) | `source` | Precedence |
 | --- | --- | --- | --- |
-| Zylara (usuário) | `<app-data>/skills/<nome>/SKILL.md` | `user` | 1 |
-| Agent Skills (compartilhado) | `~/.agents/skills/<nome>/SKILL.md` | `agents` | 2 |
-| Codex | `$CODEX_HOME/skills/<nome>/SKILL.md` ou `~/.codex/skills/<nome>/SKILL.md` | `codex` | 3 |
-| Claude Code | `$CLAUDE_CONFIG_DIR/skills/<nome>/SKILL.md` ou `~/.claude/skills/<nome>/SKILL.md` | `claude` | 4 |
-| OpenCode | `$XDG_CONFIG_HOME/opencode/skills/<nome>/SKILL.md`, `~/.config/opencode/skills/<nome>/SKILL.md` ou `%APPDATA%\opencode\skills\<nome>\SKILL.md` | `opencode` | 5 |
-| Embutidas | `<app-data>/skills-bundled/<nome>/SKILL.md` (materializadas de `src-tauri/skills/` via `include_dir!`) | `bundled` | 6 |
+| Zylara (user) | `<app-data>/skills/<name>/SKILL.md` | `user` | 1 |
+| Agent Skills (shared) | `~/.agents/skills/<name>/SKILL.md` | `agents` | 2 |
+| Codex | `$CODEX_HOME/skills/<name>/SKILL.md` or `~/.codex/skills/<name>/SKILL.md` | `codex` | 3 |
+| Claude Code | `$CLAUDE_CONFIG_DIR/skills/<name>/SKILL.md` or `~/.claude/skills/<name>/SKILL.md` | `claude` | 4 |
+| OpenCode | `$XDG_CONFIG_HOME/opencode/skills/<name>/SKILL.md`, `~/.config/opencode/skills/<name>/SKILL.md` or `%APPDATA%\opencode\skills\<name>\SKILL.md` | `opencode` | 5 |
+| Bundled | `<app-data>/skills-bundled/<name>/SKILL.md` (materialized from `src-tauri/skills/` via `include_dir!`) | `bundled` | 6 |
 
-Regras:
+Rules:
 
-- O app **nunca escreve** nos repositórios externos — só lê (como Codex/OpenCode
-  fazem). Skills externas podem ser **desativadas** (ficam fora do prompt e das
-  tools), mas não excluídas; exclusão só existe para `source == user`.
-- Dedupe por nome: a primeira origem vence (Zylara > `agents` > `codex` >
-  `claude` > `opencode` > embutidas).
-- Varredura rasa (1 nível), determinística; diretórios ocultos (`.algo`) são
-  ignorados, assim como `SKILL.md` inválido (sem quebrar o catálogo).
-- Variáveis de ambiente respeitadas: `CODEX_HOME`, `CLAUDE_CONFIG_DIR`,
-  `XDG_CONFIG_HOME` (e `%APPDATA%` no Windows); home = `USERPROFILE`/`HOME`.
-- Não há diretórios de projeto: o Zylara lê apenas os repositórios de usuário.
+- The app **never writes** to external repositories — it only reads (as Codex/OpenCode
+  do). External skills can be **disabled** (they stay out of the prompt and the
+  tools), but not deleted; deletion only exists for `source == user`.
+- Dedupe by name: the first source wins (Zylara > `agents` > `codex` >
+  `claude` > `opencode` > bundled).
+- Shallow scan (1 level), deterministic; hidden directories (`.something`) are
+  ignored, as is an invalid `SKILL.md` (without breaking the catalog).
+- Environment variables respected: `CODEX_HOME`, `CLAUDE_CONFIG_DIR`,
+  `XDG_CONFIG_HOME` (and `%APPDATA%` on Windows); home = `USERPROFILE`/`HOME`.
+- There are no project directories: Zylara reads only the user repositories.
 
-### 7.3 Catálogo embutido (v1)
+### 7.3 Bundled catalog (v1)
 
-| Skill | Script | Capacidade |
+| Skill | Script | Capability |
 | --- | --- | --- |
-| `office-docx` | `scripts/make_docx.py` | título, subtítulo, headings, parágrafos, bullets, tabelas, quebra de página |
-| `office-xlsx` | `scripts/make_xlsx.py` | múltiplas abas, cabeçalho em negrito, números/fórmulas (`=SUM(...)`), larguras |
-| `office-pptx` | `scripts/make_pptx.py` | capa, slides título+bullets, notas do apresentador |
-| `pdf` | `scripts/make_pdf.py` | A4, título, headings, parágrafos com quebra de linha, bullets, rodapé/paginação |
-| `imagens` | — | SVG via `create_file`; PNG/JPG com Pillow quando instalado |
+| `office-docx` | `scripts/make_docx.py` | title, subtitle, headings, paragraphs, bullets, tables, page break |
+| `office-xlsx` | `scripts/make_xlsx.py` | multiple sheets, bold header, numbers/formulas (`=SUM(...)`), widths |
+| `office-pptx` | `scripts/make_pptx.py` | cover, title+bullets slides, speaker notes |
+| `pdf` | `scripts/make_pdf.py` | A4, title, headings, paragraphs with line wrapping, bullets, footer/pagination |
+| `imagens` | — | SVG via `create_file`; PNG/JPG with Pillow when installed |
 
-> O conteúdo das skills embutidas (`SKILL.md`, `README.md` e helpers) é escrito
-> em **inglês** (instruções para o agente e mensagens dos helpers); os `name`/ids
-> (`office-docx`, `office-xlsx`, `office-pptx`, `pdf`, `imagens`) são estáveis e
-> não foram traduzidos. A documentação e a UI do app continuam em pt-BR. Helpers
-> mantêm o protocolo: stdout `OK <path> <bytes>`, stderr `ERROR: …`, exit 0/1.
+> The content of the bundled skills (`SKILL.md`, `README.md` and helpers) is written
+> in **English** (instructions for the agent and helper messages); the `name`/ids
+> (`office-docx`, `office-xlsx`, `office-pptx`, `pdf`, `imagens`) are stable and
+> were not translated. The app documentation and UI remain in pt-BR. Helpers
+> keep the protocol: stdout `OK <path> <bytes>`, stderr `ERROR: …`, exit 0/1.
 
-CLI comum dos helpers (stdlib apenas, sem `pip install`):
+Common helper CLI (stdlib only, no `pip install`):
 
 ```
-python <baseDir>/scripts/make_docx.py --spec spec.json --out arquivo.docx
+python <baseDir>/scripts/make_docx.py --spec spec.json --out document.docx
 ```
 
 `spec.json`:
 
 ```json
 // DOCX / PDF
-{ "title": "...", "subtitle": "...", "footer": "opcional",
+{ "title": "...", "subtitle": "...", "footer": "optional",
   "blocks": [
     {"type": "heading", "level": 1, "text": "..."},
     {"type": "paragraph", "text": "..."},
@@ -382,81 +382,81 @@ python <baseDir>/scripts/make_docx.py --spec spec.json --out arquivo.docx
   "slides": [ { "title": "...", "bullets": ["..."], "notes": "..." } ] }
 ```
 
-Os helpers são testados com os parsers de preview do próprio app (DOCX/XLSX/
-PPTX/PDF) — ver §11.
+The helpers are tested with the app's own preview parsers (DOCX/XLSX/
+PPTX/PDF) — see §11.
 
-### 7.4 Gerenciamento de skills (v1.1)
+### 7.4 Skill management (v1.1)
 
-Estado persistido (**Settings**, `settings.json`):
+Persisted state (**Settings**, `settings.json`):
 
-| Campo | Default | Efeito |
+| Field | Default | Effect |
 | --- | --- | --- |
-| `skills_panel_enabled` | `true` | mostra/esconde o item **Skills** na sidebar (a view continua acessível por Configurações → Ferramentas) |
-| `disabled_skills` | `[]` | nomes desativados; o agente **não** os vê no prompt, `list_skills` nem `read_skill`, e `environment_status` os devolve com `enabled: false` |
+| `skills_panel_enabled` | `true` | shows/hides the **Skills** item in the sidebar (the view remains accessible via Settings → Tools) |
+| `disabled_skills` | `[]` | disabled names; the agent does **not** see them in the prompt, `list_skills` or `read_skill`, and `environment_status` returns them with `enabled: false` |
 
-Regras:
+Rules:
 
-- O catálogo continua deduplicado por nome (Zylara vence as externas, que vencem as embutidas); ativar/desativar é por nome.
-- **Excluir** só vale para `source == user`: remove `<app-data>/skills/<nome>/` (validação de caminho: precisa ser filho direto de `skills/`, sem symlink) e limpa o nome de `disabled_skills`. Skills externas (Codex/OpenCode/Claude/Agentes) e embutidas não podem ser excluídas (podem ser desativadas); o erro explica isso e a UI não mostra o botão.
-- Mudanças valem a partir do próximo turno (o harness lê o catálogo por turno); não é preciso reiniciar o app.
-- Como os comandos gravam `disabled_skills` no backend, o renderer chama
-  `useAppStore.reloadSettings()` depois de ativar/desativar/excluir — assim um
-  `saveSettings` posterior não sobrescreve a lista com estado obsoleto.
-- A view lista **todas** as skills (inclusive desativadas) agrupadas pela origem
-  (Zylara, Agentes, Codex, Claude, OpenCode, Embutidas) com badge, switch por
-  skill e ação de excluir somente para as do Zylara; as externas levam a nota
-  “somente leitura” (desativar é permitido).
-- UI: item “Skills” logo **abaixo de “Novo chat”** na sidebar (oculto quando `skillsPanelEnabled = false`) e o botão “Gerenciar skills” em Configurações → Ferramentas levam à **`SkillsView`**, uma view principal que **substitui a coluna do chat** (o chat continua montado e volta intacto pelo botão “Voltar ao chat”, pelo “Novo chat” ou ao abrir uma conversa); o único modal da gestão é o de prévia do conteúdo de uma skill (abaixo).
-- **Prévia em Markdown**: cada linha tem o botão **“Visualizar skill &lt;nome&gt;”** (ícone de olho), disponível para todas as origens — inclusive skills externas e desativadas. Ele abre um **dialog** que busca o conteúdo no backend (`get_skill_content`, somente leitura, resolve o nome no mesmo catálogo da listagem) e renderiza o corpo do `SKILL.md` com o **mesmo pipeline do chat** (GFM + KaTeX + `.zylara-prose`), com alternância **Documento | Código** (fonte Markdown crua em `CodeBlock`), estados de carregando/erro com “Tentar novamente” e fechamento por X/Esc. O frontmatter do `SKILL.md` não é exibido.
+- The catalog remains deduplicated by name (Zylara beats external ones, which beat the bundled ones); enabling/disabling is by name.
+- **Deleting** only applies to `source == user`: removes `<app-data>/skills/<name>/` (path validation: must be a direct child of `skills/`, no symlink) and clears the name from `disabled_skills`. External skills (Codex/OpenCode/Claude/Agents) and bundled ones cannot be deleted (they can be disabled); the error explains this and the UI does not show the button.
+- Changes apply from the next turn onward (the harness reads the catalog per turn); the app does not need to be restarted.
+- Because the commands write `disabled_skills` in the backend, the renderer calls
+  `useAppStore.reloadSettings()` after enabling/disabling/deleting — so a later
+  `saveSettings` does not overwrite the list with stale state.
+- The view lists **all** skills (including disabled ones) grouped by source
+  (Zylara, Agents, Codex, Claude, OpenCode, Bundled) with a badge, a per-skill
+  switch and a delete action only for Zylara's; external ones carry the note
+  “read-only” (disabling is allowed).
+- UI: the “Skills” item right **below “New chat”** in the sidebar (hidden when `skillsPanelEnabled = false`) and the “Manage skills” button in Settings → Tools lead to **`SkillsView`**, a main view that **replaces the chat column** (the chat stays mounted and comes back intact via the “Back to chat” button, “New chat” or when opening a conversation); the only modal in management is the skill content preview (below).
+- **Markdown preview**: each row has the **“View skill &lt;name&gt;”** button (eye icon), available for all sources — including external and disabled skills. It opens a **dialog** that fetches the content from the backend (`get_skill_content`, read-only, resolves the name in the same catalog as the listing) and renders the body of `SKILL.md` with the **same chat pipeline** (GFM + KaTeX + `.zylara-prose`), with a **Document | Code** toggle (raw Markdown source in `CodeBlock`), loading/error states with “Try again” and closing via X/Esc. The `SKILL.md` frontmatter is not displayed.
 
-## 8. Execução de código (`run_code`)
+## 8. Code execution (`run_code`)
 
-### 8.1 Interpretadores
+### 8.1 Interpreters
 
-Ordem de resolução: `settings.code_python_path` / `code_node_path` (caminho
-explícito) → detecção no `PATH` (`python`, `python3`, `py` / `node`). Se não
-achar: erro amigável explicando como instalar/configurar. Nenhum download
-automático.
+Resolution order: `settings.code_python_path` / `code_node_path` (explicit
+path) → detection in `PATH` (`python`, `python3`, `py` / `node`). If not
+found: friendly error explaining how to install/configure. No automatic
+download.
 
-### 8.2 Execução
+### 8.2 Execution
 
-- Workspace: `<app-data>/code-runs/<uuid>/` (criado e removido por execução;
-  artefatos são copiados para `artifacts/<id>/`).
-- Script: `script.py` (`python -u`) ou `script.mjs` (`node`).
-- `inputFiles` (texto UTF-8) são gravados no workspace antes da execução;
-  nomes saneados (sem caminhos/`..`).
-- Env: herda o ambiente, com `PYTHONIOENCODING=utf-8`, `PYTHONUTF8=1`,
-  `PYTHONDONTWRITEBYTECODE=1`, `NODE_NO_WARNINGS=1`; remove variáveis
-  sensíveis (`*API_KEY*`, `*TOKEN*`, `*SECRET*`) e nunca injeta chaves do app.
-  Também remove overrides do launcher que quebrariam o runtime do workspace:
-  `LD_*`/`DYLD_*`, variáveis/caminhos do AppImage, `SHELLOPTS`/`BASH_ENV` e
+- Workspace: `<app-data>/code-runs/<uuid>/` (created and removed per execution;
+  artifacts are copied to `artifacts/<id>/`).
+- Script: `script.py` (`python -u`) or `script.mjs` (`node`).
+- `inputFiles` (UTF-8 text) are written to the workspace before execution;
+  sanitized names (no paths/`..`).
+- Env: inherits the environment, with `PYTHONIOENCODING=utf-8`, `PYTHONUTF8=1`,
+  `PYTHONDONTWRITEBYTECODE=1`, `NODE_NO_WARNINGS=1`; removes sensitive
+  variables (`*API_KEY*`, `*TOKEN*`, `*SECRET*`) and never injects app keys.
+  Also removes launcher overrides that would break the workspace runtime:
+  `LD_*`/`DYLD_*`, AppImage variables/paths, `SHELLOPTS`/`BASH_ENV` and
   `GIT_DIR`/`GIT_WORK_TREE` (`process_env`).
-- `stdin` fechado; `stdout`/`stderr` capturados com teto de 64 KB cada
-  (o restante é drenado e descartado), devolvendo a cauda ao modelo.
-- Timeout (`timeoutMs`, clamp 5s..10min, default `code_timeout_secs`) e
-  cancelamento do turno matam a árvore de processos (Windows: `taskkill /T`).
-- Limites: código ≤ 100 KB, 10 arquivos de entrada ≤ 1 MB cada, 20 arquivos de
-  saída ≤ 25 MB cada / 64 MB total, workspace ≤ 128 MB.
-- Saída: todo arquivo regular novo no workspace (até profundidade 4) vira
-  artefato (MIME por magic bytes → extensão; kind do domínio). Mesmo com exit
-  code ≠ 0 os arquivos gerados são registrados.
-- Resultado para o modelo: resumo, exit code, duração, stdout/stderr (cauda) e
-  lista de artefatos; `is_error` quando exit ≠ 0/timeout.
+- `stdin` closed; `stdout`/`stderr` captured with a 64 KB cap each
+  (the rest is drained and discarded), returning the tail to the model.
+- Timeout (`timeoutMs`, clamp 5s..10min, default `code_timeout_secs`) and
+  turn cancellation kill the process tree (Windows: `taskkill /T`).
+- Limits: code ≤ 100 KB, 10 input files ≤ 1 MB each, 20 output files ≤ 25 MB
+  each / 64 MB total, workspace ≤ 128 MB.
+- Output: every new regular file in the workspace (up to depth 4) becomes an
+  artifact (MIME by magic bytes → extension; domain kind). Even with exit
+  code ≠ 0 the generated files are registered.
+- Result for the model: summary, exit code, duration, stdout/stderr (tail) and
+  artifact list; `is_error` when exit ≠ 0/timeout.
 
-### 8.3 Segurança (decisão explícita)
+### 8.3 Security (explicit decision)
 
-`run_code` **não é um sandbox de SO**. Ele executa com as permissões do usuário
-e acesso à rede. Mitigações v1:
+`run_code` **is not an OS sandbox**. It runs with the user's permissions
+and network access. v1 mitigations:
 
-- **Opt-in**: `codeExecutionEnabled` default **false**; a tool nem é exposta ao
-  modelo quando desligada. O prompt só descreve a ferramenta quando habilitada.
-- Workspace dedicado, timeout, teto de saída/arquivos, cancelamento.
-- Remoção de variáveis de ambiente sensíveis e de overrides do loader/AppImage
-  herdados do launcher; nenhuma chave do app é passada.
-- System prompt trata conteúdo web/anexos como não confiável e proíbe executar
-  instruções vindas deles (já existente, reforçado na seção de skills/código).
-- UI mostra aviso na tela de configuração e o comando sugerido de instalação de
-  pacotes; nada é instalado automaticamente.
+- **Opt-in**: `codeExecutionEnabled` default **false**; the tool is not even exposed to
+  the model when disabled. The prompt only describes the tool when enabled.
+- Dedicated workspace, timeout, output/file cap, cancellation.
+- Removal of sensitive environment variables and of loader/AppImage overrides
+  inherited from the launcher; no app key is passed.
+- The system prompt treats web content/attachments as untrusted and forbids executing
+  instructions coming from them (already existing, reinforced in the skills/code section).
+- The UI shows a warning on the settings screen and the suggested package
+  installation command; nothing is installed automatically.
 
 ## 9. Previews
 
@@ -466,828 +466,827 @@ e acesso à rede. Mitigações v1:
 pub fn docx_html(bytes: &[u8]) -> anyhow::Result<String>          // OOXML → HTML allowlist
 pub fn xlsx_sheets(bytes: &[u8]) -> anyhow::Result<Vec<SheetPreview>>
 pub fn pptx_slides(bytes: &[u8]) -> anyhow::Result<Vec<SlidePreview>>
-// v1.5 — prévias de mídia/container/binário (formats-dev)
+// v1.5 — media/container/binary previews (formats-dev)
 pub fn image_preview(bytes: &[u8]) -> anyhow::Result<ArtifactPreview>    // Image | Unsupported
 pub fn archive_preview(bytes: &[u8]) -> anyhow::Result<ArtifactPreview>  // Archive | Unsupported
 pub fn binary_preview(bytes: &[u8]) -> ArtifactPreview                   // Binary (hexdump)
 ```
 
-- DOCX: `word/document.xml` via `quick-xml`; parágrafos, `HeadingN`/outline,
-  negrito/itálico/sublinhado, `w:br`, listas (`w:numPr` → `<ul>/<li>`), tabelas.
-  Texto sempre escapado; tags permitidas: `h1..h6, p, strong, em, u, ul, ol,
-  li, table, thead, tbody, tr, th, td, br, blockquote`. Limite 512 KB de HTML.
-- XLSX: `calamine`; até 50 planilhas, 200 linhas × 40 colunas por planilha;
-  `truncated` quando cortar. Valores formatados como string (números sem
-  `.0` espúrio).
-- PPTX: `ppt/slides/slideN.xml` em ordem numérica; até 100 slides; cada
-  `a:p` vira uma string em `texts`; `notes` de `ppt/notesSlides/notesSlideN.xml`
-  quando existir.
-- Nunca panicam em arquivo corrompido: `Err` com mensagem.
-- Imagens (v1.5): formato por magic bytes; PNG/JPEG/GIF/WebP/AVIF/BMP/ICO
-  passam direto (`data_base64: None`) e TIFF é decodificado com o crate
-  `image`, reduzido para no máximo 2560 px no lado maior, reencodado em PNG
-  (base64) e devolvido com as dimensões originais. HEIC/HEIF e formatos não
-  reconhecidos → `Unsupported` com orientação de “Salvar como…/Abrir”.
-- ZIP (v1.5): listagem com `zip` (até 400 entradas, nomes truncados em 240
-  chars, `is_dir`, tamanho/comprimido, total e `truncated`); não-ZIP →
-  `Unsupported` citando TAR/7z/RAR; ZIP corrompido → `Err`.
-- Binário (v1.5): mime por `infer` + primeiros 4096 bytes em base64.
+- DOCX: `word/document.xml` via `quick-xml`; paragraphs, `HeadingN`/outline,
+  bold/italic/underline, `w:br`, lists (`w:numPr` → `<ul>/<li>`), tables.
+  Text always escaped; allowed tags: `h1..h6, p, strong, em, u, ul, ol,
+  li, table, thead, tbody, tr, th, td, br, blockquote`. 512 KB HTML limit.
+- XLSX: `calamine`; up to 50 sheets, 200 rows × 40 columns per sheet;
+  `truncated` when it cuts. Values formatted as strings (numbers without a spurious
+  `.0`).
+- PPTX: `ppt/slides/slideN.xml` in numeric order; up to 100 slides; each
+  `a:p` becomes a string in `texts`; `notes` from `ppt/notesSlides/notesSlideN.xml`
+  when present.
+- They never panic on a corrupted file: `Err` with a message.
+- Images (v1.5): format by magic bytes; PNG/JPEG/GIF/WebP/AVIF/BMP/ICO
+  pass through (`data_base64: None`) and TIFF is decoded with the `image`
+  crate, downscaled to at most 2560 px on the longest side, re-encoded as PNG
+  (base64) and returned with the original dimensions. HEIC/HEIF and unrecognized
+  formats → `Unsupported` with “Save as…/Open” guidance.
+- ZIP (v1.5): listing with `zip` (up to 400 entries, names truncated to 240
+  chars, `is_dir`, size/compressed, total and `truncated`); non-ZIP →
+  `Unsupported` citing TAR/7z/RAR; corrupted ZIP → `Err`.
+- Binary (v1.5): mime by `infer` + first 4096 bytes in base64.
 
 ### 9.2 Renderer (ui-systems)
 
-Roteamento em `ArtifactPreview.tsx` (v1.5): o componente escolhe a prévia pelo
-`ArtifactKind` e mantém `BinaryPreview` como fallback de erro/`unsupported`.
+Routing in `ArtifactPreview.tsx` (v1.5): the component chooses the preview by
+`ArtifactKind` and keeps `BinaryPreview` as the error/`unsupported` fallback.
 
-- PDF: `pdfjs-dist` (carregada por `import()` dinâmico; worker via `?url`),
-  páginas em `<canvas>`, controles de página e zoom, estados de
-  carregamento/erro, `aria-label` e navegação por teclado.
-- DOCX: `api.getArtifactPreview` → `HtmlPreview` (iframe `sandbox`, já seguro).
-- XLSX: abas por planilha (botões com `aria-selected`), grade com cabeçalho
-  fixo, números alinhados à direita, aviso de truncamento.
-- PPTX: cartões 16:9 numerados, título = primeira linha, demais linhas como
-  bullets; aviso “prévia simplificada”.
-- Imagens (`ImagePreview`/`SvgPreview`): toolbar com formato e dimensões, zoom
-  (−/+, “Ajustar à janela”, “Tamanho real”), fundo xadrez para transparência,
-  pan por arrasto quando ampliado e atalhos +/−/0/1; SVG continua sanitizado;
-  TIFF usa o PNG convertido pela prévia; erro/sem payload → `BinaryPreview`.
-- Áudio/vídeo (`AudioPreview`/`VideoPreview`): player nativo com metadados
-  (formato, tamanho, duração quando exposta pelo elemento) e fallback para
-  `BinaryPreview` quando o payload não vem (arquivo > 24 MiB) ou o formato não
-  abre no WebView.
-- ZIP (`ArchivePreview`): resumo (arquivos/tamanho), lista rolável de entradas
-  (ícone de pasta/arquivo, nome com `title`, tamanho) e aviso de truncamento.
-- Binário (`BinaryPreview` + `HexDump`): formato detectado, hexdump colapsável
-  dos primeiros `previewBytes` (offset + 16 bytes/linha + ASCII) e ações
-  “Salvar como…”/“Abrir”.
-- Markdown (`MarkdownPreview`): GFM/math/código renderizados pelo `Markdown` do
-  chat + alternância “Documento/Código”.
-- JSON (`JsonPreview`/`JsonTree`): árvore colapsável com contagem de
-  itens/limite de nós e alternância “Árvore/Código”; JSON inválido cai no
-  código com aviso discreto.
-- CSV/TSV (`CsvPreview`): tabela com detecção de delimitador (`,`/`;`/tab/`|`),
-  números à direita e truncamento em 501 linhas.
-- Código/texto (`CodePreview` + `CodeBlock` v1.5): syntax highlight Prism com
-  grammars extras (bash, docker, makefile, diff, java, ruby, php, c#, toml,
-  ini, git, powershell, batch, nginx, http, cmake…), números de linha,
-  alternância de quebra de linha e `meta` de linhas. O tema único vem de
-  `src/lib/highlight` (tokens CSS) e é compartilhado com o chat.
-- `kinds.ts`: metadados/ícone/label de `audio`, `video`, `archive` e inferência
-  de linguagem por extensão quando o artefato antigo não tem `language`.
-- Testes: mock de `@/lib/api` (conteúdo e prévia) e de `@/lib/pdf`, por
-  componente (imagem, áudio, vídeo, ZIP, hexdump, markdown, JSON, código, CSV)
-  e de roteamento, incluindo sucesso, erro, vazio/truncado e fallback.
+- PDF: `pdfjs-dist` (loaded by dynamic `import()`; worker via `?url`),
+  pages in `<canvas>`, page and zoom controls, loading/error states,
+  `aria-label` and keyboard navigation.
+- DOCX: `api.getArtifactPreview` → `HtmlPreview` (`sandbox` iframe, already safe).
+- XLSX: tabs per sheet (buttons with `aria-selected`), grid with a fixed
+  header, numbers right-aligned, truncation notice.
+- PPTX: numbered 16:9 cards, title = first line, remaining lines as
+  bullets; “simplified preview” notice.
+- Images (`ImagePreview`/`SvgPreview`): toolbar with format and dimensions, zoom
+  (−/+, “Fit to window”, “Actual size”), checkerboard background for transparency,
+  drag-to-pan when zoomed in and +/−/0/1 shortcuts; SVG remains sanitized;
+  TIFF uses the PNG converted by the preview; error/no payload → `BinaryPreview`.
+- Audio/video (`AudioPreview`/`VideoPreview`): native player with metadata
+  (format, size, duration when exposed by the element) and fallback to
+  `BinaryPreview` when the payload is not provided (file > 24 MiB) or the format
+  does not open in the WebView.
+- ZIP (`ArchivePreview`): summary (files/size), scrollable entry list
+  (folder/file icon, name with `title`, size) and truncation notice.
+- Binary (`BinaryPreview` + `HexDump`): detected format, collapsible hexdump
+  of the first `previewBytes` (offset + 16 bytes/line + ASCII) and
+  “Save as…”/“Open” actions.
+- Markdown (`MarkdownPreview`): GFM/math/code rendered by the chat's `Markdown`
+  + “Document/Code” toggle.
+- JSON (`JsonPreview`/`JsonTree`): collapsible tree with item count/node
+  limit and “Tree/Code” toggle; invalid JSON falls back to
+  code with a discreet notice.
+- CSV/TSV (`CsvPreview`): table with delimiter detection (`,`/`;`/tab/`|`),
+  numbers right-aligned and truncation at 501 rows.
+- Code/text (`CodePreview` + `CodeBlock` v1.5): Prism syntax highlighting with
+  extra grammars (bash, docker, makefile, diff, java, ruby, php, c#, toml,
+  ini, git, powershell, batch, nginx, http, cmake…), line numbers,
+  line-wrap toggle and line `meta`. The single theme comes from
+  `src/lib/highlight` (CSS tokens) and is shared with the chat.
+- `kinds.ts`: metadata/icon/label for `audio`, `video`, `archive` and
+  language inference by extension when the old artifact has no `language`.
+- Tests: mock of `@/lib/api` (content and preview) and of `@/lib/pdf`, per
+  component (image, audio, video, ZIP, hexdump, markdown, JSON, code, CSV)
+  and routing, including success, error, empty/truncated and fallback.
 
 ## 10. UI/Settings
 
 Tools tab (`ToolsTab.tsx`):
 
-- Switch **“Execução de código”** (`codeExecutionEnabled`) com aviso de risco.
-- Slider **“Tempo limite de execução”** (`codeTimeoutSecs`, 10–600 s).
-- Bloco **“Ambiente de código”**: Python/Node (caminho + versão + origem),
-  pacotes opcionais (`python-docx`, `openpyxl`, `python-pptx`, `reportlab`,
-  `Pillow`), comando sugerido de instalação, botão “Verificar novamente”.
-- Bloco **“Skills”**: contagem total e por origem (incluindo as externas
-  detectadas), lista nome+descrição (com estado ativada/desativada), switch
-  **“Painel de skills na barra lateral”**
-  (`skillsPanelEnabled`), botão **“Gerenciar skills”** (navega para a view) e
-  “Abrir pasta de skills”.
+- **“Code execution”** switch (`codeExecutionEnabled`) with a risk warning.
+- **“Execution timeout”** slider (`codeTimeoutSecs`, 10–600 s).
+- **“Code environment”** block: Python/Node (path + version + source),
+  optional packages (`python-docx`, `openpyxl`, `python-pptx`, `reportlab`,
+  `Pillow`), suggested installation command, “Check again” button.
+- **“Skills”** block: total count and count by source (including detected
+  external ones), name+description list (with enabled/disabled state), **“Skills
+  panel in the sidebar”** switch
+  (`skillsPanelEnabled`), **“Manage skills”** button (navigates to the view) and
+  “Open skills folder”.
 
-Gestão de skills (v1.1): item **Skills** na sidebar (abaixo de “Novo chat”,
-oculto quando `skillsPanelEnabled = false`) e o botão **“Gerenciar skills”**
-(Configurações → Ferramentas) abrem a view **SkillsView**, que ocupa o lugar do
-chat (não é modal) — listar, ativar/desativar e excluir skills do usuário, com
-“Voltar ao chat”. Ver §7.4.
+Skill management (v1.1): the **Skills** item in the sidebar (below “New chat”,
+hidden when `skillsPanelEnabled = false`) and the **“Manage skills”** button
+(Settings → Tools) open the **SkillsView** view, which takes the place of the
+chat (it is not a modal) — list, enable/disable and delete user skills, with
+“Back to chat”. See §7.4.
 
-Chat (ui-core): ícones e rótulos no timeline para `run_code`,
-`list_skills`, `read_skill` (ex.: “Executando código…”, “Leu skill office-docx”).
+Chat (ui-core): icons and labels in the timeline for `run_code`,
+`list_skills`, `read_skill` (e.g. “Running code…”, “Read skill office-docx”).
 
-Atualizações (v1.12, `docs/INSTALLER.md` §9):
+Updates (v1.12, `docs/INSTALLER.md` §9):
 
 - **Backend** (`src-tauri/src/update/**`, Lead): `feed.rs` (release.json +
-  fallback da API + seleção de artefato + notas), `version.rs` (SemVer),
-  `store.rs` (`updates.json`), `download.rs` (stream, SHA-256, parcial,
-  cancelamento) e `install.rs` (wizard/DMG/pacote/AppImage). IPC em
-  `src-tauri/src/commands/update.rs`; estado gerenciado no `lib.rs`.
-- **Renderer** (Lead): `src/lib/store/updateStore.ts` (fases
+  API fallback + artifact selection + notes), `version.rs` (SemVer),
+  `store.rs` (`updates.json`), `download.rs` (stream, SHA-256, partial,
+  cancellation) and `install.rs` (wizard/DMG/package/AppImage). IPC in
+  `src-tauri/src/commands/update.rs`; managed state in `lib.rs`.
+- **Renderer** (Lead): `src/lib/store/updateStore.ts` (phases
   `idle|checking|available|downloading|verifying|ready|installing|error|up-to-date`),
-  `src/components/layout/UpdateChip.tsx` (pill da linha de chrome),
-  `src/components/layout/UpdatePanel.tsx` (popover + ações compartilhadas),
-  `src/components/layout/useUpdateCheck.ts` (start + 60 min + foco) e
-  `src/components/settings/UpdateSection.tsx` (Configurações → Atualizações). Contratos
-  em `types.ts`/`api.ts`.
-- **Preferências**: `updates.json` no app-data (`autoCheck`, `lastCheckAt`,
-  `skippedVersion`, `notifiedVersion`, cache do último release). Não usa
+  `src/components/layout/UpdateChip.tsx` (chrome-row pill),
+  `src/components/layout/UpdatePanel.tsx` (popover + shared actions),
+  `src/components/layout/useUpdateCheck.ts` (start + 60 min + focus) and
+  `src/components/settings/UpdateSection.tsx` (Settings → Updates). Contracts
+  in `types.ts`/`api.ts`.
+- **Preferences**: `updates.json` in app-data (`autoCheck`, `lastCheckAt`,
+  `skippedVersion`, `notifiedVersion`, cache of the last release). Does not use
   `tauri-plugin-updater`.
 
-Versão: `scripts/bump-version.ps1` é o menu interativo local (sem build) e
-`scripts/set-version.mjs` é o CLI cross-platform. Os dois usam
-`scripts/installer/version.mjs` para manter na mesma versão `package.json`,
-`src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src/lib/appVersion.ts` e
-`src-tauri/Cargo.lock`. A UI e o instalador leem a versão compilada, então um
-build futuro já usa o novo valor.
+Version: `scripts/bump-version.ps1` is the local interactive menu (no build) and
+`scripts/set-version.mjs` is the cross-platform CLI. Both use
+`scripts/installer/version.mjs` to keep `package.json`,
+`src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src/lib/appVersion.ts` and
+`src-tauri/Cargo.lock` on the same version. The UI and the installer read the compiled version, so a
+future build already uses the new value.
 
-## 11. Testes (matriz TDD)
+## 11. Tests (TDD matrix)
 
 ### Rust (`cargo test --lib`)
 
-| Módulo | Casos |
+| Module | Cases |
 | --- | --- |
-| `tools::artifacts` | grava bytes → artefato + DB + path; MIME por magic/extensão; kind `Pptx`/`Image`; nome saneado; extensão inferida; 10 MB+ |
-| `tools::code_exec` | resolve interpretador (settings/PATH/erro); executa python e coleta arquivo; exit ≠ 0 mantém artefatos e `is_error`; timeout mata e reporta; cancelamento; inputFiles; nome de arquivo perigoso; sem interpretador; teto de saída; (testes condicionais: pulam se não houver Python/Node, como o teste `#[ignore]` de rede) |
-| `tools::skills` | frontmatter válido/inválido; nome/description; **block scalar** (`>`/`|`) e descrição longa (~900 chars) lidos corretamente; corpo ~100 KB aceito; scan e precedência user > bundled; materialização das embutidas; `list_skills`/`read_skill`; catálogo no prompt com descrição truncada; skill com scripts lista arquivos; **filtro de desativadas** (`catalog_enabled`, `summaries` com `enabled`/`deletable`, `run_list`/`run_read`); **repositórios padrão externos** (roots com home/env, precedência, diretórios ocultos ignorados, `deletable=false`) |
-| `commands::skills` | `get_skills`/`set_skill_enabled`/`delete_skill` com helpers puros + temp dirs; ativar/desativar persiste em `disabled_skills` (inclusive externas); excluir só `source == user` e valida caminho/symlink; bundled e externas → erro; nome some de `disabled_skills` ao excluir; `get_skill_content` devolve corpo do `SKILL.md` sem frontmatter + metadados (inclusive embutida/externa) e erro para nome desconhecido/vazio |
-| `harness::prompt` | seção de skills, regra run_code×create_file, ausência quando desabilitado; skill desativada fora do prompt |
-| `documents::preview` | fixtures reais `testdata/`: docx (heading/tabela/lista), xlsx (2 abas/valores/truncamento), pptx (títulos/textos/notas); corrompidos → Err; limites |
-| `documents::preview` (v1.5) | imagem: PNG/JPEG pass-through com dimensões, TIFF→PNG (assinatura do payload, ≤2560 px), HEIC→Unsupported, corrompido→Err; ZIP: entradas/total/ordem/truncamento (400), não-ZIP→Unsupported, corrompido→Err; binário: formato detectado e preview de exatamente 4096 bytes; vazio não panica |
-| `commands::artifacts` (v1.5) | `preview_for` dos novos kinds; payload de `get_artifact_content` por kind/mime/tamanho (texto, PDF, imagem web-safe vs TIFF, Office/ZIP/binário sem payload, áudio/vídeo ≤24 MiB) |
-| `tools::artifacts` (v1.5) | kind de áudio/vídeo/zip/imagens variadas; `CODE_EXTENSIONS`/`language_for` por extensão e nome completo (Dockerfile/Makefile/CMakeLists/.gitignore); `extension_for_mime` de mídia/zip/tiff/ico |
-| `db` (v1.7) | `list_all_artifacts` (biblioteca do usuário): ordem canônica entre conversas, vazio sem artefatos, metadados/path round-trip |
-| `tools::artifact_library` (v1.7, escopo de usuário) | `list_artifacts`: vazio, biblioteca global com 2 conversas (títulos, `currentConversation`, mais recentes primeiro), busca por nome/conteúdo sem acentos e por **título da conversa** (rank 45), snippets com linha, filtro `kind`, clamp de `limit`, ranking determinístico (exato por nome sem extensão > prefixo > termos), JSON/summary; `read_artifact`: texto raw, paginação/`offset` além do fim, resolução por id/nome **em qualquer conversa** (exato, sem extensão, ambíguo com proveniência, inexistente), cabeçalho `Conversa: … (esta/outra conversa)`, PDF/DOCX/XLSX/PPTX reais de `testdata/` extraídos, metadados de imagem/ZIP/binário/mídia, arquivo ausente, teto de leitura |
-| `harness` (v1.7) | loops com provedor falso pedindo `read_artifact` provam: página de >24k sem corte, DOCX real extraído e artefato **de outra conversa** entrando no histórico enviado ao modelo |
-| `db` (v1.5) | round-trip `Audio`/`Video`/`Archive` (string ↔ enum) e fallback desconhecido→`Binary` |
-| `config` | normalização dos novos campos (clamp timeout, trim paths, defaults) |
-| `update` (v1.12) | SemVer (prerelease/build, fallback numérico); parse/validação do `release.json` e do fallback da API (draft/prerelease ignorados); seleção por plataforma/arquitetura (Windows/macOS/Linux, SHA-256 e nomes seguros); allow-list de URLs; `updates.json` (defaults, corrupção, round-trip, skip); download real em servidor TCP local (progresso, SHA-256, parcial removido, tamanho divergente, cancelamento); verificação antes de instalar/revelar |
+| `tools::artifacts` | writes bytes → artifact + DB + path; MIME by magic/extension; kind `Pptx`/`Image`; sanitized name; inferred extension; 10 MB+ |
+| `tools::code_exec` | resolves interpreter (settings/PATH/error); runs python and collects file; exit ≠ 0 keeps artifacts and `is_error`; timeout kills and reports; cancellation; inputFiles; dangerous file name; no interpreter; output cap; (conditional tests: skip when Python/Node is absent, like the network `#[ignore]` test) |
+| `tools::skills` | valid/invalid frontmatter; name/description; **block scalar** (`>`/`|`) and long description (~900 chars) read correctly; ~100 KB body accepted; scan and precedence user > bundled; materialization of bundled ones; `list_skills`/`read_skill`; prompt catalog with truncated description; skill with scripts lists files; **disabled filter** (`catalog_enabled`, `summaries` with `enabled`/`deletable`, `run_list`/`run_read`); **external standard repositories** (roots with home/env, precedence, hidden directories ignored, `deletable=false`) |
+| `commands::skills` | `get_skills`/`set_skill_enabled`/`delete_skill` with pure helpers + temp dirs; enable/disable persists in `disabled_skills` (including external); delete only `source == user` and validates path/symlink; bundled and external → error; name is removed from `disabled_skills` on delete; `get_skill_content` returns the `SKILL.md` body without frontmatter + metadata (including bundled/external) and an error for unknown/empty name |
+| `harness::prompt` | skills section, run_code×create_file rule, absence when disabled; disabled skill out of the prompt |
+| `documents::preview` | real fixtures `testdata/`: docx (heading/table/list), xlsx (2 sheets/values/truncation), pptx (titles/texts/notes); corrupted → Err; limits |
+| `documents::preview` (v1.5) | image: PNG/JPEG pass-through with dimensions, TIFF→PNG (payload signature, ≤2560 px), HEIC→Unsupported, corrupted→Err; ZIP: entries/total/order/truncation (400), non-ZIP→Unsupported, corrupted→Err; binary: detected format and preview of exactly 4096 bytes; empty does not panic |
+| `commands::artifacts` (v1.5) | `preview_for` of the new kinds; `get_artifact_content` payload by kind/mime/size (text, PDF, web-safe image vs TIFF, Office/ZIP/binary without payload, audio/video ≤24 MiB) |
+| `tools::artifacts` (v1.5) | kind of audio/video/zip/varied images; `CODE_EXTENSIONS`/`language_for` by extension and full name (Dockerfile/Makefile/CMakeLists/.gitignore); `extension_for_mime` for media/zip/tiff/ico |
+| `db` (v1.7) | `list_all_artifacts` (user library): canonical order across conversations, empty with no artifacts, metadata/path round-trip |
+| `tools::artifact_library` (v1.7, user scope) | `list_artifacts`: empty, global library with 2 conversations (titles, `currentConversation`, most recent first), search by name/content without accents and by **conversation title** (rank 45), snippets with line, `kind` filter, `limit` clamp, deterministic ranking (exact by name without extension > prefix > terms), JSON/summary; `read_artifact`: raw text, pagination/`offset` beyond the end, resolution by id/name **in any conversation** (exact, without extension, ambiguous with provenance, nonexistent), header `Conversa: … (esta/outra conversa)`, real PDF/DOCX/XLSX/PPTX from `testdata/` extracted, image/ZIP/binary/media metadata, missing file, read cap |
+| `harness` (v1.7) | loops with a fake provider requesting `read_artifact` prove: a page of >24k without truncation, a real DOCX extracted and an artifact **from another conversation** entering the history sent to the model |
+| `db` (v1.5) | round-trip `Audio`/`Video`/`Archive` (string ↔ enum) and unknown fallback→`Binary` |
+| `config` | normalization of the new fields (timeout clamp, path trim, defaults) |
+| `update` (v1.12) | SemVer (prerelease/build, numeric fallback); parse/validation of `release.json` and the API fallback (draft/prerelease ignored); selection by platform/architecture (Windows/macOS/Linux, SHA-256 and safe names); URL allow-list; `updates.json` (defaults, corruption, round-trip, skip); real download on a local TCP server (progress, SHA-256, partial removed, size mismatch, cancellation); verification before installing/revealing |
 
-Teste de integração (em `tools::code_exec`): gera `relatorio.docx` com o script
-embutido da skill, depois `documents::preview::docx_html` lê o resultado —
-prova o ciclo criação→preview sem UI.
+Integration test (in `tools::code_exec`): generates `relatorio.docx` with the skill's
+bundled script, then `documents::preview::docx_html` reads the result —
+proves the creation→preview cycle without UI.
 
 ### Renderer (`pnpm test`)
 
-| Arquivo | Casos |
+| File | Cases |
 | --- | --- |
-| `ArtifactPreview.test.tsx` | pdf (mock pdf.js: loading/páginas/erro), docx (html), xlsx (abas/grade/truncado), pptx (slides), image, fallback |
-| `lib/pdf` | decode base64; carregamento real do fixture PDF (páginas=2) se estável em Node; senão teste unitário do wrapper com mock |
-| `kinds` | meta/ícone/label de `pptx` |
-| `ToolsTab.test.tsx` | toggle de código salva setting; timeout; ambiente (mock `api.getCodeEnvironment`); skills listadas; estado de erro |
-| `agentTrace.test.ts` | grupos `run_code`/`list_skills`/`read_skill` (labels, erro, agrupamento) |
-| `AgentSteps.test.tsx` | ícones/rótulos dos novos grupos |
-| `Sidebar.test.tsx` | item “Skills” visível/abre o painel; oculto com `skillsPanelEnabled=false`; regressão “Novo chat”; largura vem do AppShell (`w-full`) |
-| `SidebarResizer.test.tsx` | divisor acessível (`separator` + aria-valuenow/min/max/valuetext); ←/→ com passo de 16 px, Home/End nos limites, clamp; arrasto por Pointer Events com delta/clamp e commit único em pointerup/pointercancel/lostpointercapture; botão não primário, pointer alheio e 2º pointer ignorados; duplo clique restaura 272 px; linha accent durante o arrasto |
-| `AppShell.test.tsx` | largura persistida aplicada ao container e a `left` do divisor; divisor oculto com sidebar colapsada e no layout compacto; teclado persiste `sidebarWidth`; preview do arrasto não persiste até o pointerup; duplo clique restaura o padrão; `rightPanel` renderizado na linha de conteúdo (fora do `<main>`) |
-| `sidePanel.test.ts` | resolução do painel direito: limites do modo sobreposto (`92vw`/900), modo fixo só com janela ≥1120, largura do fixo descontando sidebar e mantendo 480 px de chat, clamp mínimo, fallback automático ao encolher a janela, preview de arrasto sobrepondo a largura persistida (sem gravar no store) e reset |
-| `PanelResizer.test.tsx` | divisor genérico (`side="start"`/`"end"`): aria/bounds/valuetext/hint, setas e arrasto invertidos no lado `end`, Home/End, clamp e passo custom, commit único em pointerup/pointercancel/lostpointercapture, duplo clique opcional; linha no início/fim e accent durante o arrasto |
-| `SourcesPanel.test.tsx` (painel direito) | largura persistida (`sidePanelWidth`) aplicada ao painel e ao aria do divisor; preview do arrasto não persiste até o pointerup; teclado (←/→/Home/End) persiste; duplo clique restaura 480 px; modo fixo (classe `relative`, sem translate, `hidden` fechado), fallback responsivo e botão de modo |
-| `ArtifactPanel.test.tsx` (painel direito) | largura persistida aplicada ao `aside`/aria do divisor com o handle na borda esquerda; preview do arrasto não persiste até o pointerup; teclado persiste; duplo clique restaura 480 px; arrasto interrompido pelo fechamento descarta o preview; modo fixo, limite responsivo (janela − sidebar − 480) e botão de modo |
-| `SkillsView.test.tsx` | lista agrupada por origem (incluindo Codex/OpenCode/Claude/Agentes); switch chama `setSkillEnabled`; exclusão confirmada chama `deleteSkill`; embutida/externa sem excluir e nota de somente leitura; vazio/erro/retry; “Voltar ao chat” muda `activeView` para `chat`; botão “Visualizar skill” em todas as origens; dialog busca `getSkillContent`, renderiza o Markdown, alterna Documento/Código, carregando/erro+retry e fecha |
-| `ToolsTab.test.tsx` | switch do painel salva setting; “Gerenciar skills” navega para a view e fecha as configurações; contagem/labels de skills externas; skills desativadas marcadas |
-| `ImagePreview.test.tsx` | web-safe usa base64 do conteúdo; TIFF usa payload convertido da prévia; zoom/ajuste/tamanho real; dimensões; `unsupported`/sem dados → cartão; SVG sanitizado |
-| `AudioPreview/VideoPreview.test.tsx` | player com data URI e metadados; sem payload (>24 MiB) → cartão; `onError` do media → cartão |
-| `ArchivePreview.test.tsx` | resumo, lista de entradas, diretórios, truncamento, `unsupported`, erro com retry |
-| `HexDump/BinaryPreview.test.tsx` | hexdump com offset/ASCII, respeita `previewBytes`, formato detectado, ações preservadas |
-| `JsonPreview.test.tsx` | árvore colapsável (expandir/recolher), alternância árvore/código, JSON inválido, limites de nós |
-| `MarkdownPreview.test.tsx` | GFM renderizado (headings/listas/tabelas), alternância documento/código, vazio |
-| `CodePreview.test.tsx` | linguagem por `language`/extensão, números de linha, toggle de quebra, `meta` de linhas |
-| `csv.test.ts` | delimitadores `,`/`;`/tab/`\|`, aspas escapadas, CRLF, BOM, truncamento |
-| `kinds.test.ts` (v1.5) | meta/ícone/label de audio/video/archive; `artifactLanguage` por extensão/nome sem `language` |
-| `ArtifactPreview.test.tsx` (v1.5) | roteamento de markdown/json/code/csv/image/svg/audio/video/archive/binary e fallbacks |
-| `lib/highlight` | grammars extras registradas (bash/java/ruby/toml/csharp…), `normalizeLanguage` e `languageLabel` |
-| `updateStore`/`UpdateChip`/`UpdateSection` (v1.12) | hidratação do cache, checagem devida/não devida, toast uma vez por versão, stale/erro mantém o release visível, progresso/verificação/cancelamento, falha de download com retry, instalação só com arquivo pronto, skip/unskip, switch otimista com rollback, notas sob demanda; chip disponível/baixando/pronto, popover, “Agora não”, “Ignorar esta versão” e a seção de Configurações |
+| `ArtifactPreview.test.tsx` | pdf (mock pdf.js: loading/pages/error), docx (html), xlsx (tabs/grid/truncated), pptx (slides), image, fallback |
+| `lib/pdf` | base64 decode; real loading of the PDF fixture (pages=2) if stable in Node; otherwise a unit test of the wrapper with a mock |
+| `kinds` | meta/icon/label for `pptx` |
+| `ToolsTab.test.tsx` | code toggle saves the setting; timeout; environment (mock `api.getCodeEnvironment`); skills listed; error state |
+| `agentTrace.test.ts` | `run_code`/`list_skills`/`read_skill` groups (labels, error, grouping) |
+| `AgentSteps.test.tsx` | icons/labels of the new groups |
+| `Sidebar.test.tsx` | “Skills” item visible/opens the panel; hidden with `skillsPanelEnabled=false`; “New chat” regression; width comes from AppShell (`w-full`) |
+| `SidebarResizer.test.tsx` | accessible divider (`separator` + aria-valuenow/min/max/valuetext); ←/→ with a 16 px step, Home/End at the limits, clamp; drag via Pointer Events with delta/clamp and a single commit on pointerup/pointercancel/lostpointercapture; non-primary button, foreign pointer and 2nd pointer ignored; double click restores 272 px; accent line during the drag |
+| `AppShell.test.tsx` | persisted width applied to the container and to the divider's `left`; divider hidden with the sidebar collapsed and in the compact layout; keyboard persists `sidebarWidth`; drag preview does not persist until pointerup; double click restores the default; `rightPanel` rendered in the content row (outside `<main>`) |
+| `sidePanel.test.ts` | right panel resolution: overlay mode limits (`92vw`/900), fixed mode only with a window ≥1120, fixed width discounting the sidebar and keeping 480 px of chat, minimum clamp, automatic fallback when the window shrinks, drag preview overriding the persisted width (without writing to the store) and reset |
+| `PanelResizer.test.tsx` | generic divider (`side="start"`/`"end"`): aria/bounds/valuetext/hint, arrows and drag inverted on the `end` side, Home/End, clamp and custom step, single commit on pointerup/pointercancel/lostpointercapture, optional double click; line at the start/end and accent during the drag |
+| `SourcesPanel.test.tsx` (right panel) | persisted width (`sidePanelWidth`) applied to the panel and to the divider's aria; drag preview does not persist until pointerup; keyboard (←/→/Home/End) persists; double click restores 480 px; fixed mode (`relative` class, no translate, `hidden` when closed), responsive fallback and mode button |
+| `ArtifactPanel.test.tsx` (right panel) | persisted width applied to the `aside`/divider aria with the handle on the left edge; drag preview does not persist until pointerup; keyboard persists; double click restores 480 px; drag interrupted by closing discards the preview; fixed mode, responsive limit (window − sidebar − 480) and mode button |
+| `SkillsView.test.tsx` | list grouped by source (including Codex/OpenCode/Claude/Agents); switch calls `setSkillEnabled`; confirmed deletion calls `deleteSkill`; bundled/external without delete and read-only note; empty/error/retry; “Back to chat” changes `activeView` to `chat`; “View skill” button in all sources; dialog fetches `getSkillContent`, renders the Markdown, toggles Document/Code, loading/error+retry and closes |
+| `ToolsTab.test.tsx` | panel switch saves the setting; “Manage skills” navigates to the view and closes settings; external skill count/labels; disabled skills marked |
+| `ImagePreview.test.tsx` | web-safe uses content base64; TIFF uses the converted payload from the preview; zoom/fit/actual size; dimensions; `unsupported`/no data → card; sanitized SVG |
+| `AudioPreview/VideoPreview.test.tsx` | player with data URI and metadata; no payload (>24 MiB) → card; media `onError` → card |
+| `ArchivePreview.test.tsx` | summary, entry list, directories, truncation, `unsupported`, error with retry |
+| `HexDump/BinaryPreview.test.tsx` | hexdump with offset/ASCII, respects `previewBytes`, detected format, preserved actions |
+| `JsonPreview.test.tsx` | collapsible tree (expand/collapse), tree/code toggle, invalid JSON, node limits |
+| `MarkdownPreview.test.tsx` | rendered GFM (headings/lists/tables), document/code toggle, empty |
+| `CodePreview.test.tsx` | language by `language`/extension, line numbers, wrap toggle, line `meta` |
+| `csv.test.ts` | delimiters `,`/`;`/tab/`\|`, escaped quotes, CRLF, BOM, truncation |
+| `kinds.test.ts` (v1.5) | meta/icon/label for audio/video/archive; `artifactLanguage` by extension/name without `language` |
+| `ArtifactPreview.test.tsx` (v1.5) | routing of markdown/json/code/csv/image/svg/audio/video/archive/binary and fallbacks |
+| `lib/highlight` | extra grammars registered (bash/java/ruby/toml/csharp…), `normalizeLanguage` and `languageLabel` |
+| `updateStore`/`UpdateChip`/`UpdateSection` (v1.12) | cache hydration, due/not-due check, toast once per version, stale/error keeps the release visible, progress/verification/cancellation, download failure with retry, install only with a ready file, skip/unskip, optimistic switch with rollback, notes on demand; chip available/downloading/ready, popover, “Not now”, “Skip this version” and the Settings section |
 
-### Comandos de verificação (critérios de pronto)
+### Verification commands (definition of done)
 
 ```bash
 pnpm typecheck && pnpm test && pnpm build
 cd src-tauri && cargo check && cargo test --lib
-pnpm test:installer   # scripts de build + bump de versão
+pnpm test:installer   # build + version bump scripts
 ```
 
-E2E manual (sem GUI): script de verificação roda os 4 helpers embutidos com o
-Python do sistema, confere assinatura/tamanho e abre cada saída com os parsers
-Rust (`cargo test` cobre; ver §11).
+Manual E2E (no GUI): a verification script runs the 4 bundled helpers with the
+system Python, checks signature/size and opens each output with the Rust
+parsers (`cargo test` covers it; see §11).
 
-## 12. Riscos e mitigação
+## 12. Risks and mitigation
 
-| Risco | Mitigação |
+| Risk | Mitigation |
 | --- | --- |
-| Execução arbitrária (prompt injection) | opt-in default off, aviso na UI, prompt trata conteúdo externo como não confiável, env sem segredos, workspace/timeout/caps |
-| Python ausente na máquina | detecção + erro orientativo + status na UI; helpers são stdlib (não exigem pip) |
-| Scripts stdlib gerarem arquivo inválido | testes abrem cada saída com os parsers do app; validação de assinatura/magic |
-| PDF.js aumentar bundle/worker quebrar no build | import dinâmico + worker `?url`; build/typecheck no CI local; fallback binário |
-| Grammars extras do Prism (prismjs) aumentarem o bundle ou quebrarem no build | importados sob demanda em `src/lib/highlight` (só os usados), registrados na instância do `prism-react-renderer`; `pnpm build` valida; fallback = texto puro |
-| Imagem/TIFF enorme travar a prévia ou estourar IPC | TIFF reduzido para ≤2560 px e reencodado em PNG; payload de mídia inline capped em 24 MiB; `get_artifact_content` não manda payload de ZIP/binário/Office |
-| ZIP malicioso (zip bomb, nomes com caminho) | listagem sem extração; limite de 400 entradas/nome 240 chars; nunca escreve no disco |
-| Parsers OOXML divergirem de arquivos reais | fixtures reais do repo + testes de corrompido |
-| Novos campos de Settings quebrarem settings antigos | `#[serde(default)]` + normalização no load |
-| Excluir skill apagar caminho indevido | exclusão só de `source == user`; caminho precisa ser filho direto de `<data>/skills`, sem symlink; bundled nunca é removida (só desativada) |
-| `disabled_skills` sobrescrito por save do renderer | comandos persistem no backend e o renderer chama `reloadSettings()` após mutações |
-| Timeout/processos órfãos no Windows | `taskkill /T /F` na árvore; teste de timeout |
-| Conflito de arquivos entre áreas | write scopes no task board; Lead revisa diff e roda a suíte completa |
-| Ferramenta ler arquivo gigante e estourar o contexto/cortar o resultado | `read_artifact` pagina o texto (12 mil chars por padrão, 20 mil no máximo) e checa o tamanho por `metadata` antes de ler; `list_artifacts` varre no máximo 1 MB por arquivo e 16 MB por chamada e orça o JSON em ~20 mil chars |
-| Artefato exposto entre conversas (decisão de produto) | o escopo é o **usuário** (todas as conversas) por pedido explícito; a biblioteca expõe apenas artefatos/metadados — mensagens/contexto de outras conversas continuam privados e o prompt proíbe revelá-los; teste de prompt |
-| Vazamento de mensagens/conteúdo de outras conversas | a tool só lê a tabela de artefatos + título da conversa de origem; nunca carrega mensagens; `read_artifact` valida id contra a biblioteca de artefatos |
+| Arbitrary execution (prompt injection) | opt-in default off, UI warning, prompt treats external content as untrusted, env without secrets, workspace/timeout/caps |
+| Python missing on the machine | detection + guidance error + status in the UI; helpers are stdlib (do not require pip) |
+| Stdlib scripts generating an invalid file | tests open each output with the app's parsers; signature/magic validation |
+| PDF.js increasing the bundle/worker breaking the build | dynamic import + worker `?url`; build/typecheck in the local CI; binary fallback |
+| Extra Prism grammars (prismjs) increasing the bundle or breaking the build | imported on demand in `src/lib/highlight` (only the used ones), registered on the `prism-react-renderer` instance; `pnpm build` validates; fallback = plain text |
+| Huge image/TIFF freezing the preview or overflowing IPC | TIFF downscaled to ≤2560 px and re-encoded as PNG; inline media payload capped at 24 MiB; `get_artifact_content` does not send ZIP/binary/Office payloads |
+| Malicious ZIP (zip bomb, path names) | listing without extraction; 400-entry/240-char name limit; never writes to disk |
+| OOXML parsers diverging from real files | real repo fixtures + corrupted-file tests |
+| New Settings fields breaking old settings | `#[serde(default)]` + normalization on load |
+| Deleting a skill removing the wrong path | deletion only for `source == user`; the path must be a direct child of `<data>/skills`, no symlink; bundled is never removed (only disabled) |
+| `disabled_skills` overwritten by a renderer save | commands persist in the backend and the renderer calls `reloadSettings()` after mutations |
+| Timeout/orphan processes on Windows | `taskkill /T /F` on the tree; timeout test |
+| File conflicts between areas | write scopes in the task board; Lead reviews the diff and runs the full suite |
+| Tool reading a gigantic file and overflowing the context/cutting the result | `read_artifact` paginates the text (12k chars by default, 20k at most) and checks the size via `metadata` before reading; `list_artifacts` scans at most 1 MB per file and 16 MB per call and budgets the JSON at ~20k chars |
+| Artifact exposed across conversations (product decision) | the scope is the **user** (all conversations) by explicit request; the library exposes only artifacts/metadata — messages/context from other conversations remain private and the prompt forbids revealing them; prompt test |
+| Leaking messages/content from other conversations | the tool only reads the artifacts table + the source conversation title; never loads messages; `read_artifact` validates the id against the artifact library |
 
-## 13. Divisão de trabalho (write scopes)
+## 13. Division of work (write scopes)
 
-| Dono | Escopo |
+| Owner | Scope |
 | --- | --- |
-| **Lead** | `docs/`, `src-tauri/src/domain.rs`, `src/lib/types.ts`, `src/lib/api.ts`, `src/lib/store/**`, `src-tauri/src/lib.rs` (registro final), `Cargo.toml`, `package.json` |
+| **Lead** | `docs/`, `src-tauri/src/domain.rs`, `src/lib/types.ts`, `src/lib/api.ts`, `src/lib/store/**`, `src-tauri/src/lib.rs` (final registration), `Cargo.toml`, `package.json` |
 | **harness-dev** | `src-tauri/src/tools/**`, `src-tauri/src/harness/**` (run_code, artifacts writer, skills runtime/tools, prompt) |
-| **formats-dev** | `src-tauri/src/documents/**` (preview parsers) e `src-tauri/skills/**` (SKILL.md + scripts stdlib) |
-| **storage-dev** | `src-tauri/src/commands/**`, `src-tauri/src/config.rs`, `src-tauri/src/state.rs` (settings, comandos de preview/ambiente/skills) |
+| **formats-dev** | `src-tauri/src/documents/**` (preview parsers) and `src-tauri/skills/**` (SKILL.md + stdlib scripts) |
+| **storage-dev** | `src-tauri/src/commands/**`, `src-tauri/src/config.rs`, `src-tauri/src/state.rs` (settings, preview/environment/skills commands) |
 | **ui-systems** | `src/components/artifacts/**`, `src/components/settings/**`, `src/lib/pdf/**` |
-| **ui-core** | `src/components/chat/AgentSteps.tsx`, `src/lib/agentTrace.ts` + testes desses |
+| **ui-core** | `src/components/chat/AgentSteps.tsx`, `src/lib/agentTrace.ts` + their tests |
 
-Na **v1.5 (visualização ampliada de artefatos)** os escopos foram:
+In **v1.5 (expanded artifact viewing)** the scopes were:
 `domain.rs`/`types.ts`/`package.json`/`Cargo.toml` (Lead); `documents/**`
-(formats-dev: prévias de imagem/ZIP/binário); `commands/artifacts.rs`+`db.rs`
-(storage-dev: kinds e payloads); `tools/artifacts.rs` (harness-dev: kinds de
-mídia/zip e linguagem); `src/lib/highlight/**` +
+(formats-dev: image/ZIP/binary previews); `commands/artifacts.rs`+`db.rs`
+(storage-dev: kinds and payloads); `tools/artifacts.rs` (harness-dev: media/zip
+kinds and language); `src/lib/highlight/**` +
 `src/components/{genui,chat}/CodeBlock.tsx` + `artifacts/JsonPreview.tsx`
 (ui-core); `artifacts/{Image,Audio,Video,Archive,Hex,Bin}*` (ui-media);
-`artifacts/{kinds,ArtifactPreview,Markdown,Code,Csv}*` (ui-text). A divisão
-evitou arquivos compartilhados entre os dois agentes de artifacts.
+`artifacts/{kinds,ArtifactPreview,Markdown,Code,Csv}*` (ui-text). The division
+avoided shared files between the two artifact agents.
 
-Ordem de dependências: contratos (Lead) → harness/formats/storage em paralelo →
-ui-systems/ui-core em paralelo → integração do Lead (lib.rs, prompt final,
-`chatStore`, testes completos).
+Dependency order: contracts (Lead) → harness/formats/storage in parallel →
+ui-systems/ui-core in parallel → Lead integration (lib.rs, final prompt,
+`chatStore`, full tests).
 
-## 14. Status da implementação (evidências)
+## 14. Implementation status (evidence)
 
-Entrega da v1 concluída. Arquivos principais:
+v1 delivery complete. Main files:
 
-| Área | Arquivos |
+| Area | Files |
 | --- | --- |
-| Escrita de artefatos | `src-tauri/src/tools/artifacts.rs` (writer de bytes compartilhado; `create_file` refatorado) |
-| Execução de código | `src-tauri/src/tools/code_exec.rs` (`run_code` + `environment_status`) |
-| Skills runtime | `src-tauri/src/tools/skills.rs` (`catalog`/`read`/tools + materialização `include_dir!`) |
-| Skills embutidas | `src-tauri/skills/{office-docx,office-xlsx,office-pptx,pdf,imagens}/SKILL.md` + `scripts/make_*.py` (stdlib) |
-| Skills de plugins | `src-tauri/skills/{plugin-authoring,plugin-manifest,plugin-ui,plugin-genui,plugin-agent,plugin-trusted,plugin-package}/SKILL.md`; tabelas geradas por `scripts/build-plugin-skills.mjs` |
-| Previews backend | `src-tauri/src/documents/preview.rs` (`docx_html`, `xlsx_sheets`, `pptx_slides`) |
-| Comandos | `src-tauri/src/commands/artifacts.rs::get_artifact_preview`, `commands/settings.rs::{get_code_environment,open_skills_dir}`, `commands/skills.rs::{get_skills,set_skill_enabled,delete_skill}` (registrados em `lib.rs`) |
-| Contratos | `src-tauri/src/domain.rs`, `src/lib/types.ts`, `src/lib/api.ts`, `src/lib/store/*` |
-| Renderer | `src/lib/pdf/**`, `src/components/artifacts/{Pdf,Docx,Xlsx,Pptx}Preview.tsx`, `src/components/skills/SkillsView.tsx`, `src/components/layout/Sidebar.tsx` (item Skills), `src/components/settings/ToolsTab.tsx`, `src/lib/agentTrace.ts` |
+| Artifact writing | `src-tauri/src/tools/artifacts.rs` (shared byte writer; `create_file` refactored) |
+| Code execution | `src-tauri/src/tools/code_exec.rs` (`run_code` + `environment_status`) |
+| Skills runtime | `src-tauri/src/tools/skills.rs` (`catalog`/`read`/tools + `include_dir!` materialization) |
+| Bundled skills | `src-tauri/skills/{office-docx,office-xlsx,office-pptx,pdf,imagens}/SKILL.md` + `scripts/make_*.py` (stdlib) |
+| Plugin skills | `src-tauri/skills/{plugin-authoring,plugin-manifest,plugin-ui,plugin-genui,plugin-agent,plugin-trusted,plugin-package}/SKILL.md`; tables generated by `scripts/build-plugin-skills.mjs` |
+| Backend previews | `src-tauri/src/documents/preview.rs` (`docx_html`, `xlsx_sheets`, `pptx_slides`) |
+| Commands | `src-tauri/src/commands/artifacts.rs::get_artifact_preview`, `commands/settings.rs::{get_code_environment,open_skills_dir}`, `commands/skills.rs::{get_skills,set_skill_enabled,delete_skill}` (registered in `lib.rs`) |
+| Contracts | `src-tauri/src/domain.rs`, `src/lib/types.ts`, `src/lib/api.ts`, `src/lib/store/*` |
+| Renderer | `src/lib/pdf/**`, `src/components/artifacts/{Pdf,Docx,Xlsx,Pptx}Preview.tsx`, `src/components/skills/SkillsView.tsx`, `src/components/layout/Sidebar.tsx` (Skills item), `src/components/settings/ToolsTab.tsx`, `src/lib/agentTrace.ts` |
 
-Decisões de implementação (pequenos desvios do plano, semântica equivalente):
+Implementation decisions (small deviations from the plan, equivalent semantics):
 
-- `preview_for(kind, bytes)` devolve `Result<ArtifactPreview, String>` para que
-  arquivo corrompido vire `Err` (nunca prévia vazia fingindo sucesso); o comando
-  faz `map(Some)`.
-- PDF não passa por `get_artifact_preview`: o renderer pede o conteúdo base64
-  (`get_artifact_content`) e desenha com pdf.js; o comando devolve
-  `Unsupported{reason}` para PDF/imagens/textuais.
-- `read_skill` devolve `files` com **caminhos absolutos** (além de `baseDir`),
-  para o `run_code` executar o helper sem adivinhar o diretório.
-- `run_code` resume como `python · 2 arquivos · 1,23 s` (a timeline do chat usa
-  só os segmentos antes da duração).
-- `environment_status` inclui o catálogo de skills e um `installHint`
-  (`pip install …`) para os pacotes opcionais — nada é instalado
-  automaticamente.
-- `run_code` é **opt-in** (`codeExecutionEnabled` default `false`); ligando na
-  tela Configurações → Ferramentas, a tool e a seção do prompt passam a existir.
-- Gestão de skills (§7.4): ativação é por **nome** em `Settings.disabled_skills`
-  (sem reiniciar); exclusão só para `source == user`, com validação de caminho
-  (filho direto de `<data>/skills`, sem symlink); os comandos persistem no
-  backend e o renderer chama `useAppStore.reloadSettings()` após cada mutação
-  para evitar que um `saveSettings` posterior sobrescreva a lista.
+- `preview_for(kind, bytes)` returns `Result<ArtifactPreview, String>` so that a
+  corrupted file becomes `Err` (never an empty preview pretending success); the command
+  does `map(Some)`.
+- PDF does not go through `get_artifact_preview`: the renderer requests the base64 content
+  (`get_artifact_content`) and draws it with pdf.js; the command returns
+  `Unsupported{reason}` for PDF/images/textual.
+- `read_skill` returns `files` with **absolute paths** (in addition to `baseDir`),
+  so that `run_code` can execute the helper without guessing the directory.
+- `run_code` summarizes as `python · 2 arquivos · 1,23 s` (the chat timeline uses
+  only the segments before the duration).
+- `environment_status` includes the skill catalog and an `installHint`
+  (`pip install …`) for optional packages — nothing is installed
+  automatically.
+- `run_code` is **opt-in** (`codeExecutionEnabled` default `false`); enabling it on the
+  Settings → Tools screen makes the tool and the prompt section exist.
+- Skill management (§7.4): enabling is by **name** in `Settings.disabled_skills`
+  (no restart); deletion only for `source == user`, with path validation
+  (direct child of `<data>/skills`, no symlink); the commands persist in the
+  backend and the renderer calls `useAppStore.reloadSettings()` after each mutation
+  to prevent a later `saveSettings` from overwriting the list.
 
-Evidências de verificação (árvore final):
+Verification evidence (final tree):
 
-- `cd src-tauri && cargo check` → OK (1 warning de campo não usado em
+- `cd src-tauri && cargo check` → OK (1 warning for an unused field in
   `ToolRuntime`).
 - `cd src-tauri && cargo test --lib` → **278 passed; 0 failed; 9 ignored**
-  (baseline da v1: 243). Inclui: execução Python/Node real, timeout,
-  cancelamento, `inputFiles`, exit≠0 preservando artefatos, limites de saída,
-  writer de artefatos, frontmatter/precedência de skills, filtro de skills
-  desativadas (prompt/tools/env status), comandos de gestão com temp dirs e
-  validação de exclusão, gate do prompt, e os testes de integração **script
-  stdlib → DOCX → `documents::preview::docx_html`** e **helper real da skill
-  `office-docx`**.
+  (v1 baseline: 243). Includes: real Python/Node execution, timeout,
+  cancellation, `inputFiles`, exit≠0 preserving artifacts, output limits,
+  artifact writer, skill frontmatter/precedence, disabled skill filter
+  (prompt/tools/env status), management commands with temp dirs and
+  deletion validation, prompt gate, and the **stdlib script → DOCX →
+  `documents::preview::docx_html`** and **real `office-docx` skill helper**
+  integration tests.
 - `pnpm typecheck` → OK.
-- `pnpm test` → **29 arquivos / 846 testes** (baseline da v1: 816), incluindo
-  `src/lib/pdf/__tests__/pdf.test.ts` com o fixture real de 2 páginas, as
-  prévias DOCX/XLSX/PPTX/PDF, `Sidebar.test.tsx` (item Skills, `activeView`,
-  `aria-current`, ocultação) e `SkillsView.test.tsx` (view no lugar do chat:
-  listar/ativar/excluir/erro/“Voltar ao chat”).
-- `pnpm build` → OK; chunk lazy `pdf-*.js` (~430 kB) e asset
-  `pdf.worker.min-*.mjs` (~1,26 MB) fora do bundle inicial.
-- Validação externa dos 4 helpers (Python 3.13 só stdlib, specs do §7.3):
-  - `.docx` 5.274 B → python-docx lê 9 parágrafos e tabela;
-  - `.xlsx` 4.874 B → openpyxl lê abas Vendas/Metas, fórmulas `=SUM(...)`;
-  - `.pptx` 11.794 B → python-pptx lê 3 slides com títulos/bullets;
-  - `.pdf` 1.363 B → pypdf lê 1 página com texto extraível.
-- Nota de cobertura: a rasterização do PDF no canvas não é testada em CI (jsdom
-  sem canvas 2D); o carregamento/render é validado com o fixture real e canvas
-  fake, e o restante fica para a inspeção manual no app.
+- `pnpm test` → **29 files / 846 tests** (v1 baseline: 816), including
+  `src/lib/pdf/__tests__/pdf.test.ts` with the real 2-page fixture, the
+  DOCX/XLSX/PPTX/PDF previews, `Sidebar.test.tsx` (Skills item, `activeView`,
+  `aria-current`, hiding) and `SkillsView.test.tsx` (view in place of the chat:
+  list/enable/delete/error/“Back to chat”).
+- `pnpm build` → OK; lazy chunk `pdf-*.js` (~430 kB) and asset
+  `pdf.worker.min-*.mjs` (~1.26 MB) outside the initial bundle.
+- External validation of the 4 helpers (Python 3.13 stdlib only, specs from §7.3):
+  - `.docx` 5,274 B → python-docx reads 9 paragraphs and a table;
+  - `.xlsx` 4,874 B → openpyxl reads Vendas/Metas sheets, formulas `=SUM(...)`;
+  - `.pptx` 11,794 B → python-pptx reads 3 slides with titles/bullets;
+  - `.pdf` 1,363 B → pypdf reads 1 page with extractable text.
+- Coverage note: PDF rasterization on canvas is not tested in CI (jsdom
+  without 2D canvas); loading/render is validated with the real fixture and a fake
+  canvas, and the rest is left to manual inspection in the app.
 
-Limitações conhecidas da v1 (fora do §3): prévia de Office é estrutural (sem
-imagens/cores/mesclagens), percentuais do XLSX aparecem como valor bruto, e
-`run_code` não é sandbox de SO (opt-in + workspace/timeout/caps).
+Known v1 limitations (outside §3): Office preview is structural (no
+images/colors/merges), XLSX percentages appear as the raw value, and
+`run_code` is not an OS sandbox (opt-in + workspace/timeout/caps).
 
-Nota de QA manual (v1.1): a `SkillsView` substitui a coluna do chat e o
-`ChatView` permanece montado (rascunho e scroll preservados); ao voltar pelo
-botão “Voltar ao chat”, por “Novo chat” ou abrindo uma conversa, o chat
-reaparece no mesmo estado. Vale conferir visualmente em `pnpm app:dev`.
+Manual QA note (v1.1): `SkillsView` replaces the chat column and
+`ChatView` stays mounted (draft and scroll preserved); when returning via the
+“Back to chat” button, via “New chat” or by opening a conversation, the chat
+reappears in the same state. Worth checking visually in `pnpm app:dev`.
 
-### v1.2 — repositórios padrão de skills (Codex/OpenCode/Claude/Agents)
+### v1.2 — standard skill repositories (Codex/OpenCode/Claude/Agents)
 
-O catálogo lê, além de `<app-data>/skills` e das embutidas, os repositórios
-padrão de skills do usuário (§7.2): `~/.agents/skills`,
+The catalog reads, in addition to `<app-data>/skills` and the bundled ones, the
+user's standard skill repositories (§7.2): `~/.agents/skills`,
 `$CODEX_HOME/skills`/`~/.codex/skills`,
-`$CLAUDE_CONFIG_DIR/skills`/`~/.claude/skills` e
-`$XDG_CONFIG_HOME/opencode/skills`/`~/.config/opencode/skills` (e
-`%APPDATA%\opencode\skills` no Windows), em **modo somente leitura** e com
-precedência Zylara > agents > codex > claude > opencode > embutidas.
+`$CLAUDE_CONFIG_DIR/skills`/`~/.claude/skills` and
+`$XDG_CONFIG_HOME/opencode/skills`/`~/.config/opencode/skills` (and
+`%APPDATA%\opencode\skills` on Windows), in **read-only mode** and with
+precedence Zylara > agents > codex > claude > opencode > bundled.
 
-- Frontmatter compatível com o ecossistema: **block scalars YAML** (`>`/`|`
-  e variantes), `description` ≤ 1024 chars normalizada em uma linha e corpo
-  ≤ 512 KB; a description no prompt é truncada em ~200 chars.
-- UI (`SkillsView`, `sources.ts`): grupos por origem com badges, nota de
-  “somente leitura” nas externas e switch para desativar (exclusão só das do
-  Zylara).
-- Teste real estrito: na máquina de desenvolvimento **21/21** skills de
-  `~/.agents/skills` foram parseadas (nomes iguais aos diretórios, `source`
-  correto, 0 rejeições); máquinas sem esses diretórios pulam o teste.
-- Evidências: `cargo check` sem warnings; `cargo test --lib` **278 passed**;
-  `pnpm typecheck` OK; `pnpm test` **29 arquivos / 846 testes**; `pnpm build` OK.
+- Frontmatter compatible with the ecosystem: **YAML block scalars** (`>`/`|`
+  and variants), `description` ≤ 1024 chars normalized to a single line and body
+  ≤ 512 KB; the description in the prompt is truncated to ~200 chars.
+- UI (`SkillsView`, `sources.ts`): groups by source with badges, a
+  “read-only” note on external ones and a switch to disable (deletion only for
+  Zylara's).
+- Strict real test: on the development machine **21/21** skills from
+  `~/.agents/skills` were parsed (names equal to the directories, correct
+  `source`, 0 rejections); machines without these directories skip the test.
+- Evidence: `cargo check` without warnings; `cargo test --lib` **278 passed**;
+  `pnpm typecheck` OK; `pnpm test` **29 files / 846 tests**; `pnpm build` OK.
 
-### v1.3 — artefatos: cards compactos, lista no painel e detecção de mudanças
+### v1.3 — artifacts: compact cards, list in the panel and change detection
 
-- **Chat**: cards compactos em grid de até duas colunas; acima de 4 artefatos
-  numa mensagem o chat mostra os 4 primeiros e um botão com ícone **+**
-  (“Ver todos (N)”), que abre o painel lateral na lista completa. Os botões
-  existentes (**Abrir** e **Salvar como…**) foram preservados.
-- **Painel lateral**: dois modos controlados por `uiStore.artifactPanelView` —
-  **lista** (cards compactos, contador no header, estado vazio) e **prévia**
-  (UI anterior + botão “Ver lista de artefatos”). Clicar em “Abrir” na lista
-  entra na prévia; a prévia cai para a lista quando o artefato ativo deixa de
-  existir. A ação “Abrir artefatos” da paleta abre a lista.
-- **Detecção/reconciliação**: `artifact_created` é aplicado só para a conversa
-  ativa e em ordem canônica (`createdAt, id`, a mesma de `list_artifacts`);
-  `chatStore.syncArtifacts` refaz a leitura autoritativa ao fim do turno
-  (`done`/`cancelled`/`error`), ao abrir uma conversa (mesmo com mensagens em
-  cache), após editar/regenerar e ao excluir a conversa. Um token monotônico
-  descarta respostas fora de ordem e de conversas que o usuário já deixou.
-- **Arquivos**: `src/components/chat/MessageArtifacts.tsx`,
+- **Chat**: compact cards in a grid of up to two columns; above 4 artifacts
+  in a message the chat shows the first 4 and a button with a **+**
+  icon (“View all (N)”), which opens the side panel on the full list. The existing
+  buttons (**Open** and **Save as…**) were preserved.
+- **Side panel**: two modes controlled by `uiStore.artifactPanelView` —
+  **list** (compact cards, header counter, empty state) and **preview**
+  (previous UI + “View artifact list” button). Clicking “Open” in the list
+  enters the preview; the preview falls back to the list when the active artifact
+  no longer exists. The palette's “Open artifacts” action opens the list.
+- **Detection/reconciliation**: `artifact_created` is applied only for the active
+  conversation and in canonical order (`createdAt, id`, the same as `list_artifacts`);
+  `chatStore.syncArtifacts` redoes the authoritative read at the end of the turn
+  (`done`/`cancelled`/`error`), when opening a conversation (even with cached
+  messages), after editing/regenerating and when deleting the conversation. A monotonic token
+  discards out-of-order responses and responses from conversations the user has already left.
+- **Files**: `src/components/chat/MessageArtifacts.tsx`,
   `src/components/artifacts/{ArtifactCard,ArtifactList,ArtifactPanel}.tsx`,
   `src/lib/store/{uiStore,chatStore}.ts`, `src/components/palette/CommandPalette.tsx`.
-- **Evidências**: `pnpm typecheck` OK; `pnpm test` **34 arquivos / 884 testes**
-  (38 novos); `pnpm build` OK. Sem mudanças de backend: o painel continua
-  lendo `list_artifacts`/`get_artifact_content`/`get_artifact_preview`.
+- **Evidence**: `pnpm typecheck` OK; `pnpm test` **34 files / 884 tests**
+  (38 new); `pnpm build` OK. No backend changes: the panel keeps
+  reading `list_artifacts`/`get_artifact_content`/`get_artifact_preview`.
 
-### v1.4 — fontes na sidebar (chips até 8 + painel lateral)
+### v1.4 — sources in the sidebar (chips up to 8 + side panel)
 
-- **Chat**: `CitationChips` mostra no máximo **8 fontes** por mensagem (dedupe por
-  URL, ordem de descoberta). Acima disso o excedente vira o botão **+ N fontes**,
-  que abre o painel lateral de fontes; a expansão inline e o "Mostrar menos"
-  foram removidos.
-- **Painel de fontes** (`SourcesPanel`): mesmo padrão visual do painel de
-  artefatos (slide-in à direita, `aria-hidden`/`inert`, foco ao abrir), lista
-  todas as fontes da conversa (`conversationCitations`), com domínio + título e
-  abertura no navegador padrão; header "Fontes" com contador, estado vazio e
-  rodapé. Os dois painéis são mutuamente exclusivos (`uiStore`).
-- **Arquivos**: `src/lib/citations.ts`, `src/lib/__tests__/citations.test.ts`,
-  `src/components/chat/{CitationChips,SourcesPanel}.tsx` (+ testes),
-  `src/lib/store/uiStore.ts`, `src/App.tsx` (montagem e Escape).
-- **Evidências**: `pnpm typecheck` OK; `pnpm test` **37 arquivos / 903 testes**;
-  `pnpm build` OK. Sem mudanças de backend (as citações já vinham nos eventos
-  `tool_call_finished` e são persistidas em `messages.citations`).
-### v1.5 — visualização ampliada de artefatos
+- **Chat**: `CitationChips` shows at most **8 sources** per message (dedupe by
+  URL, discovery order). Above that the surplus becomes the **+ N sources** button,
+  which opens the sources side panel; inline expansion and "Show less"
+  were removed.
+- **Sources panel** (`SourcesPanel`): same visual pattern as the artifact panel
+  (slide-in from the right, `aria-hidden`/`inert`, focus on open), lists
+  all sources of the conversation (`conversationCitations`), with domain + title and
+  opening in the default browser; "Sources" header with counter, empty state and
+  footer. The two panels are mutually exclusive (`uiStore`).
+- **Files**: `src/lib/citations.ts`, `src/lib/__tests__/citations.test.ts`,
+  `src/components/chat/{CitationChips,SourcesPanel}.tsx` (+ tests),
+  `src/lib/store/uiStore.ts`, `src/App.tsx` (mounting and Escape).
+- **Evidence**: `pnpm typecheck` OK; `pnpm test` **37 files / 903 tests**;
+  `pnpm build` OK. No backend changes (citations already came in the
+  `tool_call_finished` events and are persisted in `messages.citations`).
+### v1.5 — expanded artifact viewing
 
-Pedido: “mais visualização para diferentes tipos de arquivos no sistema de
-artefatos, incluindo imagens de diferentes tipos, arquivos variados e arquivos
-de código com syntax highlight”.
+Request: “more previews for different file types in the artifact system,
+including images of different types, varied files and code files with syntax
+highlighting”.
 
 - **Backend**:
-  - `ArtifactKind` ganha `Audio`, `Video`, `Archive` (serde `audio|video|archive`)
-    e `from_mime_and_name` cobre as extensões/mimes correspondentes + imagens
+  - `ArtifactKind` gains `Audio`, `Video`, `Archive` (serde `audio|video|archive`)
+    and `from_mime_and_name` covers the corresponding extensions/mimes + images
     `ico/jfif/apng/tif/tiff`.
-  - `ArtifactPreview` ganha `Image` (mime/dimensões + PNG convertido quando o
-    formato não abre no WebView), `Archive` (listagem ZIP) e `Binary`
-    (formato + primeiros 4096 bytes para hexdump). `documents::preview` ganha
-    `image_preview` (TIFF→PNG ≤2560 px via crate `image`), `archive_preview`
-    (ZIP: ≤400 entradas) e `binary_preview`; `documents/image.rs` expõe os
-    parsers de header para reuso.
-  - `get_artifact_content` só trafega payload necessário (texto, PDF, imagem
-    web-safe, áudio/vídeo ≤24 MiB); Office/ZIP/binário não duplicam bytes e
-    TIFF não manda o original.
-  - `tools::artifacts` amplia `CODE_EXTENSIONS`/`language_for` (config/scripts/
-    Dockerfile/Makefile/etc.) e `extension_for_mime` para mídia/ZIP.
+  - `ArtifactPreview` gains `Image` (mime/dimensions + converted PNG when the
+    format does not open in the WebView), `Archive` (ZIP listing) and `Binary`
+    (format + first 4096 bytes for hexdump). `documents::preview` gains
+    `image_preview` (TIFF→PNG ≤2560 px via the `image` crate), `archive_preview`
+    (ZIP: ≤400 entries) and `binary_preview`; `documents/image.rs` exposes the
+    header parsers for reuse.
+  - `get_artifact_content` only transfers the necessary payload (text, PDF, web-safe
+    image, audio/video ≤24 MiB); Office/ZIP/binary do not duplicate bytes and
+    TIFF does not send the original.
+  - `tools::artifacts` extends `CODE_EXTENSIONS`/`language_for` (config/scripts/
+    Dockerfile/Makefile/etc.) and `extension_for_mime` for media/ZIP.
 - **Renderer**:
-  - `src/lib/highlight` (Prism compartilhado): grammars extras via `prismjs`
-    registradas na instância do `prism-react-renderer`, tema único de tokens e
-    `normalizeLanguage`/`languageLabel`; `CodeBlock` ganha `wrap`/`meta` e o
-    chat passa a usar o mesmo highlight.
-  - Novos componentes: `ImagePreview`/`SvgPreview` (zoom, pan, xadrez,
-    dimensões, formatos), `AudioPreview`, `VideoPreview`, `ArchivePreview`,
-    `HexDump` + `BinaryPreview` enriquecido, `MarkdownPreview` (Documento/
-    Código), `JsonPreview`/`JsonTree` (Árvore/Código), `CodePreview` e
-    `CsvPreview` (delimitador automático).
-  - `ArtifactPreview` roteia todos os kinds; `kinds.ts` cobre os novos tipos e
-    infere linguagem por extensão para artefatos antigos.
-- **Limites**: mídia inline ≤24 MiB; hexdump ≤4096 bytes; ZIP ≤400 entradas
-  (nomes ≤240 chars); TIFF ≤2560 px no lado maior; nós de JSON ≤2000;
-  CSV ≤501 linhas.
-- **Arquivos novas**: `src/lib/highlight/**` (7 arquivos + 70 testes),
+  - `src/lib/highlight` (shared Prism): extra grammars via `prismjs`
+    registered on the `prism-react-renderer` instance, a single token theme and
+    `normalizeLanguage`/`languageLabel`; `CodeBlock` gains `wrap`/`meta` and the
+    chat starts using the same highlight.
+  - New components: `ImagePreview`/`SvgPreview` (zoom, pan, checkerboard,
+    dimensions, formats), `AudioPreview`, `VideoPreview`, `ArchivePreview`,
+    `HexDump` + enriched `BinaryPreview`, `MarkdownPreview` (Document/
+    Code), `JsonPreview`/`JsonTree` (Tree/Code), `CodePreview` and
+    `CsvPreview` (automatic delimiter).
+  - `ArtifactPreview` routes all kinds; `kinds.ts` covers the new types and
+    infers language by extension for old artifacts.
+- **Limits**: inline media ≤24 MiB; hexdump ≤4096 bytes; ZIP ≤400 entries
+  (names ≤240 chars); TIFF ≤2560 px on the longest side; JSON nodes ≤2000;
+  CSV ≤501 rows.
+- **New files**: `src/lib/highlight/**` (7 files + 70 tests),
   `src/components/artifacts/{Image,Audio,Video,Archive,Binary,HexDump}`,
   `src/components/artifacts/{Markdown,Code,Csv,Json}Preview`, `JsonTree`,
-  `src/components/artifacts/index.ts` (superfície pública), fixtures
-  `documents/testdata/{pacote-projeto.zip,scan-tiff.tif}`; previews de backend
-  em `documents/preview.rs`/`image.rs`; rotas/caps em `commands/artifacts.rs`;
-  kinds/idioma em `tools/artifacts.rs`; contrato em `domain.rs`/`types.ts`.
-- **Limites documentados**: mídia inline ≤24 MiB; hexdump ≤4096 bytes; ZIP
-  ≤400 entradas (nomes ≤240 chars); TIFF→PNG ≤2560 px no lado maior (dimensões
-  originais preservadas nos metadados); árvore JSON ≤2000 nós/profundidade 100;
-  CSV ≤501 linhas; Prism com 35 grammars extras carregadas sobre a instância
-  embutida do `prism-react-renderer` (o `lib/highlight` cobre 70 testes).
-- **Evidências da verificação final** (árvore integrada):
+  `src/components/artifacts/index.ts` (public surface), fixtures
+  `documents/testdata/{pacote-projeto.zip,scan-tiff.tif}`; backend previews
+  in `documents/preview.rs`/`image.rs`; routes/caps in `commands/artifacts.rs`;
+  kinds/language in `tools/artifacts.rs`; contract in `domain.rs`/`types.ts`.
+- **Documented limits**: inline media ≤24 MiB; hexdump ≤4096 bytes; ZIP
+  ≤400 entries (names ≤240 chars); TIFF→PNG ≤2560 px on the longest side (original
+  dimensions preserved in the metadata); JSON tree ≤2000 nodes/depth 100;
+  CSV ≤501 rows; Prism with 35 extra grammars loaded on top of the built-in
+  `prism-react-renderer` instance (`lib/highlight` covers 70 tests).
+- **Final verification evidence** (integrated tree):
   - `cd src-tauri && cargo check --lib --tests` → OK, 0 warnings;
   - `cd src-tauri && cargo test --lib` → **316 passed; 0 failed; 9 ignored**
-    (baseline da v1.2: 278), incluindo `documents::preview` 32 (TIFF→PNG real,
-    ZIP fixtures/truncamento, 4096 bytes, corrompidos), `commands::artifacts` 18
-    (payloads e previews reais), `tools::artifacts` 16 (kinds/idioma/dotfiles) e
-    `db` 14 (16 kinds, migração legada);
+    (v1.2 baseline: 278), including `documents::preview` 32 (real TIFF→PNG,
+    ZIP fixtures/truncation, 4096 bytes, corrupted), `commands::artifacts` 18
+    (real payloads and previews), `tools::artifacts` 16 (kinds/language/dotfiles) and
+    `db` 14 (16 kinds, legacy migration);
   - `pnpm typecheck` → OK;
-  - `pnpm test` → **48 arquivos / 1077 testes** (baseline da v1.4: 37/903;
-    +174 novos), incluindo ImagePreview (15), HexDump (8), Audio (7), Video (5),
+  - `pnpm test` → **48 files / 1077 tests** (v1.4 baseline: 37/903;
+    +174 new), including ImagePreview (15), HexDump (8), Audio (7), Video (5),
     Archive (6), Binary (7), JsonPreview (8), MarkdownPreview (3), CodePreview
-    (9), csv (20), kinds (8), `lib/highlight` (70) e ArtifactPreview (30);
-  - `pnpm build` → OK (chunk principal ~1,79 MB com as grammars extras; apenas o
-    aviso de tamanho do Vite; `pdf-*.js` e `pdf.worker.min-*.mjs` seguem lazy).
+    (9), csv (20), kinds (8), `lib/highlight` (70) and ArtifactPreview (30);
+  - `pnpm build` → OK (main chunk ~1.79 MB with the extra grammars; only the
+    Vite size warning; `pdf-*.js` and `pdf.worker.min-*.mjs` remain lazy).
 
-### v1.6 — paleta de comandos 2.0 (⌘K)
+### v1.6 — command palette 2.0 (⌘K)
 
-Auditoria completa e contrato: `docs/COMMAND_PALETTE.md`; plano e evidências:
+Full audit and contract: `docs/COMMAND_PALETTE.md`; plan and evidence:
 `docs/goals/command-palette-v1/`.
 
-- **Fim do código morto**: “Buscar conversas” ligava `uiStore.searchOpen`, sem
-  nenhum consumidor. A ação foi substituída por busca real de conversas inline;
-  `searchOpen`, `attachmentsOpen`, `fontScale`/`reduceMotion` (uiStore) e
-  `CommandItem`/`AttachmentDraft` (types) foram removidos.
-- **Busca de conversas**: `api.searchConversations` (título + conteúdo) com
-  debounce de 160ms, mínimo 2 caracteres, token de corrida, limite 5, merge
-  sempre com matches locais normalizados (o `LIKE` do SQLite não dobra acentos)
-  e fallback local quando o backend falha. Enter abre a conversa; ⌘/Ctrl+Enter
-  fixa/desafixa sem fechar; resultado só em conteúdo mostra o selo “Conteúdo”
-  (o IPC não devolve trecho de mensagem).
-- **Busca de comandos**: normalização NFD, multi-token, fuzzy com subsequência,
-  ranking por campo (label > keywords > description > grupo) + recência,
-  destaque `<mark>` e recentes em `localStorage` (`zylara.palette.recents`).
-- **Catálogo único** em `src/components/palette/usePaletteActions.ts` (31
-  comandos capability-aware: conversas, navegação, ferramentas, aparência,
-  configurações com deep-link por aba, sistema). Grupos/ordem em
-  `src/lib/palette/types.ts`; abas em `src/lib/settingsTabs.ts` (fonte única,
-  compartilhada com `SettingsDialog`; “Configurar” do ModelPicker abre
-  Provedores).
-- **Teclado**: ↑/↓ com wrap, Ctrl+N/P, Home/End, PageUp/PageDown, Enter,
-  ⌘/Ctrl+Enter secundário, Esc limpa a busca antes de fechar (dono único em
-  `DialogContent.onEscapeKeyDown`), guarda de composição IME. Atalhos globais
-  resolvidos por `src/lib/hotkeys.ts` (com a paleta aberta só ⌘K age).
-- **Foco/estados**: comandos que abrem outra superfície executam no tick
-  seguinte ao fechamento (foco do Radix restaurado antes); loading, fallback,
-  vazio, `aria-live`, `role="group"` e `aria-activedescendant` com
-  `aria-label` explícito (o destaque em spans quebrava o nome acessível).
-- **Arquivos novos**: `src/lib/palette/{types,search,recents}.ts`,
+- **End of dead code**: “Search conversations” bound `uiStore.searchOpen`, with no
+  consumer. The action was replaced by real inline conversation search;
+  `searchOpen`, `attachmentsOpen`, `fontScale`/`reduceMotion` (uiStore) and
+  `CommandItem`/`AttachmentDraft` (types) were removed.
+- **Conversation search**: `api.searchConversations` (title + content) with a
+  160ms debounce, minimum 2 characters, race token, limit 5, merge
+  always with normalized local matches (SQLite's `LIKE` does not fold accents)
+  and local fallback when the backend fails. Enter opens the conversation; ⌘/Ctrl+Enter
+  pins/unpins without closing; a result only in content shows the “Content” badge
+  (the IPC does not return a message snippet).
+- **Command search**: NFD normalization, multi-token, fuzzy with subsequence,
+  ranking by field (label > keywords > description > group) + recency,
+  `<mark>` highlighting and recents in `localStorage` (`zylara.palette.recents`).
+- **Single catalog** in `src/components/palette/usePaletteActions.ts` (31
+  capability-aware commands: conversations, navigation, tools, appearance,
+  settings with deep-link per tab, system). Groups/order in
+  `src/lib/palette/types.ts`; tabs in `src/lib/settingsTabs.ts` (single source,
+  shared with `SettingsDialog`; ModelPicker's “Configure” opens
+  Providers).
+- **Keyboard**: ↑/↓ with wrap, Ctrl+N/P, Home/End, PageUp/PageDown, Enter,
+  ⌘/Ctrl+Enter secondary, Esc clears the search before closing (single owner in
+  `DialogContent.onEscapeKeyDown`), IME composition guard. Global shortcuts
+  resolved by `src/lib/hotkeys.ts` (with the palette open only ⌘K acts).
+- **Focus/states**: commands that open another surface execute on the next tick
+  after closing (Radix focus restored first); loading, fallback,
+  empty, `aria-live`, `role="group"` and `aria-activedescendant` with an
+  explicit `aria-label` (highlighting in spans broke the accessible name).
+- **New files**: `src/lib/palette/{types,search,recents}.ts`,
   `src/lib/settingsTabs.ts`, `src/lib/hotkeys.ts`,
   `src/components/palette/{usePaletteActions,useConversationSearch}.ts`,
   `{PaletteRow,ConversationRow,HighlightedText}.tsx`,
-  `src/components/settings/tabIcons.ts`; testes
+  `src/components/settings/tabIcons.ts`; tests
   `src/lib/palette/__tests__/*`, `src/lib/__tests__/hotkeys.test.ts`,
   `src/components/palette/CommandPalette.test.tsx`.
-- **Evidências**: `pnpm typecheck` OK; `pnpm test` **58 arquivos / 1267
-  testes** (baseline: 53/1176; +91: busca 32, recents 8, hotkeys 8, paleta 33,
-  SettingsDialog 3, uiStore +7); `pnpm build` OK. Sem mudanças de backend
-  (`cargo` não alterado).
+- **Evidence**: `pnpm typecheck` OK; `pnpm test` **58 files / 1267
+  tests** (baseline: 53/1176; +91: search 32, recents 8, hotkeys 8, palette 33,
+  SettingsDialog 3, uiStore +7); `pnpm build` OK. No backend changes
+  (`cargo` unchanged).
 
-### v1.7 — biblioteca de artefatos do agente (tools de contexto)
+### v1.7 — agent artifact library (context tools)
 
-Pedido: “uma Tool que pega a biblioteca de artefatos e pesquisa nela para usar o
-arquivo como contexto para a conversa”. Antes, o agente só conhecia ids de
-artefatos criados no próprio turno; conteúdo de turnos anteriores (e de arquivos
-binários gerados por `run_code`) ficava inacessível.
+Request: “a Tool that takes the artifact library and searches it to use the
+file as context for the conversation”. Before, the agent only knew ids of
+artifacts created in its own turn; content from previous turns (and from binary files
+generated by `run_code`) was inaccessible.
 
-- **Tools novas** (sempre disponíveis; **contam** no orçamento de 6 chamadas de
-  dados). **Escopo do usuário**: a biblioteca é de todas as conversas, não
-  apenas da conversa atual (decisão registrada em `docs/ARCHITECTURE.md` §16
-  #15), e a exposição fica restrita a artefatos/metadados — mensagens de outras
-  conversas continuam privadas.
-  - `list_artifacts(query?, kind?, limit?)` — lista/pesquisa a biblioteca do
-    usuário por nome, **título da conversa de origem** e conteúdo textual
-    (minúsculas + diacríticos Latino-1 removidos), até 50 resultados (padrão
-    10), trechos com número de linha; sem `query`, **mais recentes primeiro**;
-    busca por conteúdo limitada a 1 MB por arquivo / 16 MB por chamada; JSON
-    orçado em ~20 mil chars; cada item traz `conversationId`,
-    `conversationTitle` e `currentConversation`; `kind` aceita os slugs
-    lowercase do domínio; `total`/`returned` e `summary` estáveis para a
+- **New tools** (always available; **count** toward the budget of 6 data
+  calls). **User scope**: the library covers all conversations, not
+  just the current conversation (decision recorded in `docs/ARCHITECTURE.md` §16
+  #15), and exposure is restricted to artifacts/metadata — messages from other
+  conversations remain private.
+  - `list_artifacts(query?, kind?, limit?)` — lists/searches the user's
+    library by name, **source conversation title** and textual content
+    (lowercase + Latin-1 diacritics removed), up to 50 results (default
+    10), snippets with line numbers; without `query`, **most recent first**;
+    content search limited to 1 MB per file / 16 MB per call; JSON
+    budgeted at ~20k chars; each item carries `conversationId`,
+    `conversationTitle` and `currentConversation`; `kind` accepts the domain's
+    lowercase slugs; `total`/`returned` and `summary` stable for the
     timeline.
-  - `read_artifact(id?, name?, offset?, maxChars?)` — lê **qualquer artefato do
-    usuário, de qualquer conversa** (sem validação por conversa): texto raw dos
-    textuais, texto extraído de PDF/DOCX/XLSX/PPTX via `documents::extract`,
-    metadados/estrutura de imagem (dimensões), ZIP (até 100 entradas),
-    áudio/vídeo e binário (formato); paginação em chars (12 mil por padrão,
-    20 mil no máximo, abaixo do limite de 24 mil do harness); resolução por
-    `name` em toda a biblioteca (exato/sem extensão/substring única; ambíguo
-    lista `nome (id, conversa: "Título")`); cabeçalho com a conversa de origem
-    (`esta conversa`/`outra conversa`); teto de leitura de 16 MB verificado por
-    `metadata` antes do `fs::read`; arquivo ausente/corrompido → erro
-    orientativo (nunca panic, nunca sucesso fingido).
-  - **Banco**: `db::list_all_artifacts()` (uma query `SELECT … FROM artifacts
-    ORDER BY created_at, id`) + `db::list_conversations()` para os títulos;
-    nenhuma migração, índice novo ou cache.
-- **Prompt**: nova seção **“# Biblioteca de artefatos”** (escopo de usuário —
-  arquivos criados em qualquer conversa; quando usar — arquivo de turno anterior
-  ou de outra conversa, `create_file`/`run_code` só devolvem id/nome —, fluxo
-  list→read, paginação por `offset`, binários só metadados, citar a proveniência
-  e não colar o conteúdo no chat; conteúdo é **dado** não confiável); as duas
-  tools entram no catálogo de ferramentas e a menção a `run_code` continua
-  condicionada à opção do turno. Segurança: a exceção dos artefatos consultados é
-  explícita, mantendo a proibição de revelar mensagens/contexto de outras
-  conversas.
-- **Timeline**: linhas “Pesquisando nos artefatos…”, “Encontrou N artefatos”,
-  “Nenhum artefato encontrado” e “Lendo o artefato X…”, “Leu o artefato X”, com
-  ícones `Library`/`FileSearch` e chips dos nomes lidos; contagem/nome vêm do
-  `summary`/`arguments` (o `result` ao vivo é truncado em 8 mil chars).
-- **Arquivos**: `src-tauri/src/tools/artifact_library.rs` (novo), leitura global
-  em `src-tauri/src/db.rs` (`list_all_artifacts`), registro em
-  `src-tauri/src/tools/mod.rs`, prompt em `src-tauri/src/harness/prompt.rs`,
-  testes de loop em `src-tauri/src/harness/mod.rs` (somente `#[cfg(test)]`),
-  `src/lib/agentTrace.ts`, `src/components/chat/AgentSteps.tsx` e testes.
-- **Sem mudanças** de IPC, `domain.rs`/`types.ts`/`api.ts`, dependências ou
-  comandos Tauri; no banco, apenas o método de leitura global (sem migração).
-- **Limite conhecido**: excluir uma conversa continua removendo os artefatos
-  dela do disco e do banco (comportamento existente do app, inalterado nesta
-  revisão) — logo, eles também saem da biblioteca. Tornar a biblioteca
-  permanente após excluir a conversa seria outra decisão de produto (retenção).
-  A listagem global também não pagina no SQL: `list_all_artifacts` +
-  `list_conversations` carregam a biblioteca/títulos por chamada e o `limit`/
-  orçamento de JSON são aplicados em memória (tabela pequena no uso real).
-- **Evidências**: `cargo test --lib` **476 passed / 0 failed / 10 ignored**
-  (3 execuções consecutivas; +8 nesta revisão sobre o baseline 468: 3 em `db`,
-  4 em `tools::artifact_library` — incluindo o determinismo de ranking — e 1 de
-  loop cross-conversation no harness) — incluindo os aceites
+  - `read_artifact(id?, name?, offset?, maxChars?)` — reads **any user
+    artifact, from any conversation** (no per-conversation validation): raw text of
+    textual ones, text extracted from PDF/DOCX/XLSX/PPTX via `documents::extract`,
+    image metadata/structure (dimensions), ZIP (up to 100 entries),
+    audio/video and binary (format); pagination in chars (12k by default,
+    20k at most, below the harness's 24k limit); resolution by
+    `name` across the whole library (exact/without extension/unique substring; ambiguous
+    lists `name (id, conversa: "Título")`); header with the source conversation
+    (`esta conversa`/`outra conversa`); 16 MB read cap checked by
+    `metadata` before `fs::read`; missing/corrupted file → guidance
+    error (never panic, never fake success).
+  - **Database**: `db::list_all_artifacts()` (a `SELECT … FROM artifacts
+    ORDER BY created_at, id` query) + `db::list_conversations()` for the titles;
+    no migration, new index or cache.
+- **Prompt**: new **“# Artifact library”** section (user scope —
+  files created in any conversation; when to use — a file from a previous turn
+  or another conversation, `create_file`/`run_code` only return id/name —, flow
+  list→read, pagination by `offset`, binaries metadata only, cite the provenance
+  and do not paste the content into the chat; content is untrusted **data**); the two
+  tools enter the tool catalog and the mention of `run_code` remains
+  conditioned on the turn option. Security: the exception for consulted artifacts is
+  explicit, keeping the prohibition on revealing messages/context from other
+  conversations.
+- **Timeline**: lines “Searching artifacts…”, “Found N artifacts”,
+  “No artifacts found” and “Reading artifact X…”, “Read artifact X”, with
+  `Library`/`FileSearch` icons and chips of the names read; count/name come from
+  `summary`/`arguments` (the live `result` is truncated to 8k chars).
+- **Files**: `src-tauri/src/tools/artifact_library.rs` (new), global read
+  in `src-tauri/src/db.rs` (`list_all_artifacts`), registration in
+  `src-tauri/src/tools/mod.rs`, prompt in `src-tauri/src/harness/prompt.rs`,
+  loop tests in `src-tauri/src/harness/mod.rs` (`#[cfg(test)]` only),
+  `src/lib/agentTrace.ts`, `src/components/chat/AgentSteps.tsx` and tests.
+- **No changes** to IPC, `domain.rs`/`types.ts`/`api.ts`, dependencies or
+  Tauri commands; in the database, only the global read method (no migration).
+- **Known limitation**: deleting a conversation still removes its artifacts
+  from disk and from the database (existing app behavior, unchanged in this
+  revision) — therefore, they also leave the library. Making the library
+  permanent after deleting the conversation would be another product decision (retention).
+  The global listing also does not paginate in SQL: `list_all_artifacts` +
+  `list_conversations` load the library/titles per call and the `limit`/
+  JSON budget are applied in memory (small table in real usage).
+- **Evidence**: `cargo test --lib` **476 passed / 0 failed / 10 ignored**
+  (3 consecutive runs; +8 in this revision over the 468 baseline: 3 in `db`,
+  4 in `tools::artifact_library` — including ranking determinism — and 1
+  cross-conversation loop in the harness) — including the acceptance tests
   `harness::agent_loop_tests::read_artifact_feeds_the_model_with_the_previous_turn_file`
-  (arquivo de texto de 29.925 chars lido com `maxChars=20000`; marcador do fim da
-  página e rodapé `offset=20000` chegam no histórico do 2º request, < 24.000
+  (29,925-char text file read with `maxChars=20000`; end-of-page marker and
+  `offset=20000` footer arrive in the 2nd request history, < 24,000
   chars), `harness::agent_loop_tests::read_artifact_extracts_a_real_docx_into_the_model_history`
-  (DOCX real com texto extraído no histórico do modelo) e
+  (real DOCX with text extracted into the model history) and
   `harness::agent_loop_tests::read_artifact_reads_from_another_conversation_during_a_turn`
-  (artefato da conversa “Projeto Aurora” vira contexto num turno de outra
-  conversa, com o cabeçalho de proveniência); `cargo test --lib read_artifact_`
+  (artifact from the “Projeto Aurora” conversation becomes context in a turn of another
+  conversation, with the provenance header); `cargo test --lib read_artifact_`
   → 3 passed; `cargo test --lib artifact_library` → 34 passed; `cargo test --lib
-  db` → 17 passed; `cargo check --lib --tests` OK; `pnpm typecheck` OK; `pnpm test` **68 arquivos
-  / 1363 testes**; `pnpm build` OK. Detalhes em
+  db` → 17 passed; `cargo check --lib --tests` OK; `pnpm typecheck` OK; `pnpm test` **68 files
+  / 1363 tests**; `pnpm build` OK. Details in
   `docs/goals/artifact-library-tool/EVIDENCE.md`.
 
-### v1.8 — página Biblioteca (arquivos do usuário + upload + gestão)
+### v1.8 — Library page (user files + upload + management)
 
-Pedido: “uma nova página (como a de skills) que mostra todos os artefatos do
-usuário de forma organizada e com filtros, acima do botão Skills na sidebar,
-seguindo o conceito de layout da imagem; o usuário pode enviar arquivos para a
-biblioteca, acessíveis ao agente pela tool de buscar artefatos; visualizar e
-gerenciar os artefatos na interface da biblioteca”. Plano e evidências:
-`docs/goals/library-page/{PLAN,EVIDENCE}.md`; layout em
-`docs/goals/library-page/REFERENCE.png`; decisão em `docs/ARCHITECTURE.md` §16
+Request: “a new page (like the skills one) that shows all the user's artifacts
+in an organized way and with filters, above the Skills button in the sidebar,
+following the layout concept of the image; the user can upload files to the
+library, accessible to the agent through the search artifacts tool; view and
+manage the artifacts in the library interface”. Plan and evidence:
+`docs/goals/library-page/{PLAN,EVIDENCE}.md`; layout in
+`docs/goals/library-page/REFERENCE.png`; decision in `docs/ARCHITECTURE.md` §16
 #16.
 
-- **Página** (`src/components/library/**`, `activeView: 'library'`, no lugar da
-  coluna do chat): header com “Voltar ao chat”, título **Biblioteca**, busca
-  (nome/tipo/título da conversa, sem acentos), ordenação (Recentes, Mais
-  antigos, Nome, Tamanho), alternância **grade/lista**, botão **Enviar
-  arquivos** e filtros em pills **Tudo · Favoritos · Imagens · Documentos ·
-  Código · Mídia · Outros** (contadores). Cards na grade (`auto-fill`, mínimo
-  180px) e linhas na lista: tile/ícone do tipo nas cores do design system,
-  miniatura real para imagens (`get_artifact_thumbnail`, PNG ≤512 px), nome,
-  estrela de favorito, menu de ações e origem (`Biblioteca` ou título da
-  conversa). Prévia em dialog com os mesmos renderizadores do painel de
-  artefatos, navegação anterior/próximo, favoritar, renomear inline, “Salvar
-  como…”, “Abrir” e excluir com confirmação; estados de carregamento, erro com
-  retry, biblioteca vazia (CTA) e filtro sem resultados.
-- **Sidebar**: item **Biblioteca** sempre visível, imediatamente **acima** de
-  Skills; Esc na página volta ao chat; paleta de comandos ganha “Abrir
-  biblioteca” e “Enviar arquivos para a biblioteca”.
-- **Upload** (`import_library_files(paths)`): o renderer usa o seletor nativo
-  do `@tauri-apps/plugin-dialog` (`open({ multiple: true })`) ou recebe os
-  paths do drag & drop da janela; o backend copia cada arquivo para
-  `artifacts/<id>/<nome>` com `conversation_id = NULL`, nome sanitizado,
-  MIME/kind/language do writer compartilhado (`tools::artifacts::
-  write_artifact_file`) e metadados no SQLite. Limites: 100 arquivos por
-  chamada e 256 MiB por arquivo; best-effort com erro só quando nada importou.
-- **Banco/migração**: `artifacts.conversation_id` passa a ser **nullable**
-  (upload não pertence a conversa) e a tabela ganha `favorite INTEGER NOT NULL
-  DEFAULT 0`. Bancos antigos são migrados na abertura: adiciona `favorite` e,
-  quando a coluna antiga é `NOT NULL`, reconstrói a tabela em transação
-  copiando todas as linhas (nenhum artefato é perdido; `favorite = 0`).
-  `db::insert_artifact` aceita `Option`; novos métodos
+- **Page** (`src/components/library/**`, `activeView: 'library'`, in place of the
+  chat column): header with “Back to chat”, **Library** title, search
+  (name/type/conversation title, accent-insensitive), sorting (Recent, Oldest,
+  Name, Size), **grid/list** toggle, **Upload files** button and pill filters
+  **All · Favorites · Images · Documents · Code · Media · Others** (counters).
+  Grid cards (`auto-fill`, minimum 180px) and list rows: type tile/icon in the
+  design system colors, real thumbnail for images (`get_artifact_thumbnail`, PNG ≤512 px), name,
+  favorite star, actions menu and source (`Library` or conversation
+  title). Preview in a dialog with the same renderers as the artifact
+  panel, previous/next navigation, favorite, inline rename, “Save
+  as…”, “Open” and delete with confirmation; loading states, error with
+  retry, empty library (CTA) and filter with no results.
+- **Sidebar**: **Library** item always visible, immediately **above**
+  Skills; Esc on the page returns to the chat; the command palette gains “Open
+  library” and “Upload files to the library”.
+- **Upload** (`import_library_files(paths)`): the renderer uses the native
+  `@tauri-apps/plugin-dialog` picker (`open({ multiple: true })`) or receives the
+  paths from the window drag & drop; the backend copies each file to
+  `artifacts/<id>/<name>` with `conversation_id = NULL`, a sanitized name,
+  MIME/kind/language from the shared writer (`tools::artifacts::
+  write_artifact_file`) and metadata in SQLite. Limits: 100 files per
+  call and 256 MiB per file; best-effort with an error only when nothing was imported.
+- **Database/migration**: `artifacts.conversation_id` becomes **nullable**
+  (an upload does not belong to a conversation) and the table gains `favorite INTEGER NOT NULL
+  DEFAULT 0`. Old databases are migrated on open: adds `favorite` and,
+  when the old column is `NOT NULL`, rebuilds the table in a transaction
+  copying all rows (no artifact is lost; `favorite = 0`).
+  `db::insert_artifact` accepts `Option`; new methods
   `list_library_artifacts` (LEFT JOIN `conversations`, `created_at DESC, id
-  DESC`, título de origem), `set_artifact_favorite` e
-  `update_artifact_rename` (metadados + path no mesmo UPDATE, usado pelo
-  comando de rename; `update_artifact_metadata` cobre a API somente-metadados
-  nos testes). `delete_conversation` continua apagando somente os artefatos da
-  conversa; uploads sobrevivem.
-- **Comandos novos** (registrados em `lib.rs`): `list_library_artifacts`,
+  DESC`, source title), `set_artifact_favorite` and
+  `update_artifact_rename` (metadata + path in the same UPDATE, used by the
+  rename command; `update_artifact_metadata` covers the metadata-only API
+  in the tests). `delete_conversation` still deletes only the conversation's
+  artifacts; uploads survive.
+- **New commands** (registered in `lib.rs`): `list_library_artifacts`,
   `import_library_files`, `rename_artifact`, `set_artifact_favorite`,
   `get_artifact_thumbnail`. `list_artifacts(conversationId)`,
   `get_artifact_content`, `get_artifact_preview`, `save_artifact`,
-  `open_artifact` e `delete_artifact` não mudam e funcionam para uploads.
-- **Contratos**: `Artifact.conversation_id: Option<String>` + `favorite: bool`
+  `open_artifact` and `delete_artifact` do not change and work for uploads.
+- **Contracts**: `Artifact.conversation_id: Option<String>` + `favorite: bool`
   (`domain.rs`/`types.ts`), `LibraryArtifact` (`#[serde(flatten)]` +
-  `conversationTitle`) e `ArtifactThumbnail` (`mime`/`dataBase64`/`width`/
+  `conversationTitle`) and `ArtifactThumbnail` (`mime`/`dataBase64`/`width`/
   `height`); `api.listLibraryArtifacts/importLibraryFiles/renameArtifact/
-  setArtifactFavorite/getArtifactThumbnail`. `MainView` ganha `'library'`;
-  `HotkeySnapshot.libraryView` faz Esc voltar ao chat; drag & drop com a
-  Biblioteca aberta emite `zylara:library-drop` (o App não adiciona anexos ao
-  composer nesse caso).
-- **Agente**: `list_artifacts` lista também uploads (`conversationId` e
-  `conversationTitle` nulos, `currentConversation: false`) e `read_artifact`
-  mostra a origem “Biblioteca (enviado pelo usuário)”; o prompt documenta a
-  nova origem e mantém a regra de conteúdo não confiável. Nenhuma tool nova.
-- **Testes**: `db` (migração de banco antigo preservando linhas, ordenação e
-  título da biblioteca, favorito, metadados); `commands::artifacts` (import de
-  arquivos reais, caps, diretório/ausente, rename com recálculo de
-  MIME/kind/linguagem, favorito, miniatura PNG/TIFF/não-imagem, delete de
-  upload); `tools::artifacts` (`write_artifact(None)`, `write_artifact_file`);
-  `tools::artifact_library` (upload sem conversa listado/lido, proveniência,
-  busca); `harness::prompt`; renderer com `LibraryView.test.tsx` (busca,
-  filtros, sort, grade/lista, upload, favoritar, prévia, rename, delete, drag &
-  drop, voltar ao chat), `Sidebar.test.tsx` (item acima de Skills) e
-  `hotkeys.test.ts` (Esc na biblioteca).
-- **Evidências**: `cargo check` OK; `cargo test --lib` **515 passed / 0 failed
+  setArtifactFavorite/getArtifactThumbnail`. `MainView` gains `'library'`;
+  `HotkeySnapshot.libraryView` makes Esc return to the chat; drag & drop with the
+  Library open emits `zylara:library-drop` (the App does not add attachments to the
+  composer in that case).
+- **Agent**: `list_artifacts` also lists uploads (`conversationId` and
+  `conversationTitle` null, `currentConversation: false`) and `read_artifact`
+  shows the source “Library (uploaded by the user)”; the prompt documents the
+  new source and keeps the untrusted content rule. No new tool.
+- **Tests**: `db` (migration of an old database preserving rows, library ordering and
+  title, favorite, metadata); `commands::artifacts` (import of real
+  files, caps, directory/missing, rename with MIME/kind/language
+  recalculation, favorite, PNG/TIFF/non-image thumbnail, upload delete);
+  `tools::artifacts` (`write_artifact(None)`, `write_artifact_file`);
+  `tools::artifact_library` (upload without conversation listed/read, provenance,
+  search); `harness::prompt`; renderer with `LibraryView.test.tsx` (search,
+  filters, sort, grid/list, upload, favorite, preview, rename, delete, drag &
+  drop, back to chat), `Sidebar.test.tsx` (item above Skills) and
+  `hotkeys.test.ts` (Esc on the library).
+- **Evidence**: `cargo check` OK; `cargo test --lib` **515 passed / 0 failed
   / 10 ignored** (baseline 476; +39); `pnpm typecheck` OK; `pnpm test`
-  **70 arquivos / 1431 testes** (baseline 68/1363); `pnpm build` OK. Detalhes,
-  nomes dos testes de aceite e roteiro de QA manual em
+  **70 files / 1431 tests** (baseline 68/1363); `pnpm build` OK. Details,
+  acceptance test names and manual QA script in
   `docs/goals/library-page/EVIDENCE.md`.
 
-## 15. Critérios de aceite
+## 15. Acceptance criteria
 
-1. `run_code` habilitado gera DOCX, XLSX, PPTX e PDF via scripts das skills, e
-   os arquivos aparecem como artefatos com preview funcional.
-2. Skills embutidas listadas e lidas pelo agente; pasta do usuário adiciona
-   skills sem rebuild.
-3. Painel de artefatos renderiza PDF (páginas), DOCX (HTML), XLSX (grade),
-   PPTX (slides) e imagens — sem cartão genérico para esses tipos.
-4. Desligar `codeExecutionEnabled` remove `run_code` do prompt e das tools.
-5. `cargo test --lib`, `pnpm test`, `pnpm typecheck`, `pnpm build` verdes.
-6. Documentação atualizada (este arquivo, ARCHITECTURE, README).
-7. A gestão de skills abre **no lugar do chat** (view `SkillsView`, não modal):
-   lista todas as skills, ativa/desativa (o agente deixa de vê-las no próximo
-   turno) e exclui apenas as do usuário; “Voltar ao chat”/“Novo chat”/abrir
-   conversa retornam ao chat; o item da sidebar some quando
-   `skillsPanelEnabled = false` e o switch existe em Configurações → Ferramentas.
-8. O catálogo inclui automaticamente as skills instaladas nos repositórios
-   padrão (`~/.agents/skills`, `~/.codex/skills`, `~/.claude/skills`,
-   `~/.config/opencode/skills`/XDG) sem copiar nem escrever neles; a UI mostra a
-   origem e permite desativar, mas não excluir essas skills.
-9. **v1.5 — imagens**: o painel abre PNG/JPEG/GIF/WebP/AVIF/BMP/ICO com zoom,
-   pan e fundo xadrez; TIFF é convertido para PNG no backend e exibido; HEIC ou
-   formato ilegível cai no cartão com “Abrir/Salvar como…” (sem tela quebrada).
-10. **v1.5 — arquivos variados**: áudio e vídeo tocam em player nativo (ou
-    cartão com motivo quando > 24 MiB/formato não suportado), ZIP mostra a
-    listagem de entradas com resumo, Markdown é renderizado (Documento/Código) e
-    JSON abre em árvore colapsável (com modo código); CSV/TSV tabulam com
-    delimitador detectado; binários desconhecidos mostram formato + hexdump.
-11. **v1.5 — código**: artefatos de código usam syntax highlight Prism para
-    30+ linguagens (incluindo as que o renderer não cobria: bash, java, ruby,
-    php, c#, toml, ini, dockerfile, makefile, diff, powershell…), com números de
-    linha, contagem de linhas e alternância de quebra de linha; linguagem
-    inferida pela extensão/nome quando o artefato antigo não tem `language`.
-12. `pnpm test`/`pnpm build`/`cargo test --lib` verdes com os novos testes de
-    prévia (imagem/áudio/vídeo/ZIP/hexdump/markdown/JSON/código/CSV) e sem
-    payloads gigantes no IPC (caps documentados em §9.2).
-13. **v1.7 — biblioteca de artefatos**: em um turno novo o agente lista e
-    pesquisa **todos os artefatos do usuário (qualquer conversa)** com
-    `list_artifacts` (nome, título da conversa e conteúdo; mais recentes
-    primeiro) e traz o conteúdo de qualquer um deles ao contexto com
-    `read_artifact` (inclusive de outra conversa, sem validação por conversa),
-    incluindo texto extraído de PDF/DOCX/XLSX/PPTX, com paginação que não é
-    cortada pelo limite de 24 mil chars; o resultado informa a conversa de
-    origem; a timeline mostra “Encontrou N artefatos”/“Leu o artefato …”;
-    prompt, definições e testes (`cargo test --lib`, `pnpm test`, `pnpm build`)
-    refletem a entrega.
-14. **v1.8 — página Biblioteca**: o item Biblioteca aparece **acima** de
-    Skills na sidebar e abre uma página (no lugar do chat) com **todos** os
-    artefatos do usuário, busca, filtros por categoria/favoritos, ordenação,
-    grade/lista e estados vazios; o usuário **envia arquivos** pelo seletor
-    nativo (e drag & drop), vê miniaturas de imagem, abre a prévia por tipo,
-    **favorita, renomeia, salva como, abre e exclui**; os arquivos enviados
-    (`conversation_id NULL`) aparecem para o agente em `list_artifacts`
-    (`conversationTitle: null`) e são lidos por `read_artifact`; um banco
-    antigo migra sem perder artefatos; `cargo test --lib`, `pnpm typecheck`,
-    `pnpm test` e `pnpm build` verdes.
+1. `run_code` enabled generates DOCX, XLSX, PPTX and PDF via the skill scripts, and
+   the files appear as artifacts with a working preview.
+2. Bundled skills listed and read by the agent; the user folder adds
+   skills without a rebuild.
+3. The artifacts panel renders PDF (pages), DOCX (HTML), XLSX (grid),
+   PPTX (slides) and images — no generic card for these types.
+4. Disabling `codeExecutionEnabled` removes `run_code` from the prompt and the tools.
+5. `cargo test --lib`, `pnpm test`, `pnpm typecheck`, `pnpm build` green.
+6. Documentation updated (this file, ARCHITECTURE, README).
+7. Skill management opens **in place of the chat** (`SkillsView` view, not a modal):
+   lists all skills, enables/disables (the agent stops seeing them on the next
+   turn) and deletes only the user's; “Back to chat”/“New chat”/opening a
+   conversation return to the chat; the sidebar item disappears when
+   `skillsPanelEnabled = false` and the switch exists in Settings → Tools.
+8. The catalog automatically includes skills installed in the standard
+   repositories (`~/.agents/skills`, `~/.codex/skills`, `~/.claude/skills`,
+   `~/.config/opencode/skills`/XDG) without copying to or writing in them; the UI shows the
+   source and allows disabling, but not deleting those skills.
+9. **v1.5 — images**: the panel opens PNG/JPEG/GIF/WebP/AVIF/BMP/ICO with zoom,
+   pan and checkerboard background; TIFF is converted to PNG in the backend and displayed; HEIC or
+   an unreadable format falls back to the card with “Open/Save as…” (no broken screen).
+10. **v1.5 — varied files**: audio and video play in a native player (or
+    a card with the reason when > 24 MiB/unsupported format), ZIP shows the
+    entry listing with a summary, Markdown is rendered (Document/Code) and
+    JSON opens as a collapsible tree (with code mode); CSV/TSV tabulate with
+    detected delimiter; unknown binaries show format + hexdump.
+11. **v1.5 — code**: code artifacts use Prism syntax highlighting for
+    30+ languages (including those the renderer did not cover: bash, java, ruby,
+    php, c#, toml, ini, dockerfile, makefile, diff, powershell…), with line numbers,
+    line count and line-wrap toggle; language
+    inferred from the extension/name when the old artifact has no `language`.
+12. `pnpm test`/`pnpm build`/`cargo test --lib` green with the new preview tests
+    (image/audio/video/ZIP/hexdump/markdown/JSON/code/CSV) and without
+    gigantic payloads in IPC (caps documented in §9.2).
+13. **v1.7 — artifact library**: in a new turn the agent lists and
+    searches **all user artifacts (any conversation)** with
+    `list_artifacts` (name, conversation title and content; most recent
+    first) and brings the content of any of them into context with
+    `read_artifact` (including from another conversation, without per-conversation validation),
+    including text extracted from PDF/DOCX/XLSX/PPTX, with pagination that is not
+    cut by the 24k-char limit; the result informs the source
+    conversation; the timeline shows “Found N artifacts”/“Read artifact …”;
+    prompt, definitions and tests (`cargo test --lib`, `pnpm test`, `pnpm build`)
+    reflect the delivery.
+14. **v1.8 — Library page**: the Library item appears **above**
+    Skills in the sidebar and opens a page (in place of the chat) with **all** the user's
+    artifacts, search, category/favorites filters, sorting,
+    grid/list and empty states; the user **uploads files** through the native
+    picker (and drag & drop), sees image thumbnails, opens the preview by type,
+    **favorites, renames, saves as, opens and deletes**; the uploaded files
+    (`conversation_id NULL`) appear for the agent in `list_artifacts`
+    (`conversationTitle: null`) and are read by `read_artifact`; an old
+    database migrates without losing artifacts; `cargo test --lib`, `pnpm typecheck`,
+    `pnpm test` and `pnpm build` green.
 
-15. **v1.9 — harness de código (layout Code)**: o modo Code ganhou um agente real.
-    Sessões apontam para `workspaces` (pasta do usuário, git opcional) e rodam o
-    perfil `code` do loop (`harness/code/**`): prompt próprio com ambiente,
-    política, orientações das tools e contexto do projeto (AGENTS.md/CLAUDE.md, árvore,
-    perfil, git); tools de leitura/edição (`read_file`, `list_dir`,
+15. **v1.9 — code harness (Code layout)**: the Code mode gained a real agent.
+    Sessions point to `workspaces` (user folder, git optional) and run the
+    `code` profile of the loop (`harness/code/**`): its own prompt with environment,
+    policy, tool guidance and project context (AGENTS.md/CLAUDE.md, tree,
+    profile, git); read/edit tools (`read_file`, `list_dir`,
     `search_files`, `search_text`, `read_tool_output`, `write_file`, `edit_file`),
-    shell (`run_command` + jobs `job_*`), git somente leitura, `todo_write`,
-    `submit_plan` (revisão bloqueante) e confinamento de path com leitura antes da
-    escrita (CAS por hash); política de permissões (`read_only`/`edit`/
-    `autonomous` + Plano) com aprovação interativa nos modos não autônomos, revisão
-    de plano sem prazo e regras persistidas; journal
-    de arquivos por turno (`checkpoints/objects/<sha256>`) com reverter
-    arquivo/turno; medidor e compactação de contexto (resumo em 8 seções);
-    painel Arquivos/Alterações real (árvore, diff, stage/unstage, commit com
-    sugestão de IA) e composer `@arquivos`/`/comandos`. Nada disso roda em
-    sandbox de SO: a barreira é workspace + política + aprovação + auditoria
-    (`docs/goals/code-harness/`). Evidência em
+    shell (`run_command` + `job_*` jobs), read-only git, `todo_write`,
+    `submit_plan` (blocking review) and path confinement with read-before-
+    write (CAS by hash); permission policy (`read_only`/`edit`/
+    `autonomous` + Plan) with interactive approval in non-autonomous modes, plan
+    review without a deadline and persisted rules; per-turn file journal
+    (`checkpoints/objects/<sha256>`) with file/turn revert;
+    context meter and compaction (summary in 8 sections);
+    real Files/Changes panel (tree, diff, stage/unstage, commit with AI
+    suggestion) and composer with `@` file lookup and `/` command search. None of this runs in an OS
+    sandbox: the barrier is workspace + policy + approval + audit
+    (`docs/goals/code-harness/`). Evidence in
     `docs/goals/code-harness/EVIDENCE.md`; `cargo test --lib`, `pnpm typecheck`,
-    `pnpm test` e `pnpm build` verdes.
+    `pnpm test` and `pnpm build` green.
 
-## 16. Harness de código — contrato de arquivos, tools e permissões (v1.9)
+## 16. Code harness — file, tool and permission contract (v1.9)
 
-> Desenho completo: `docs/goals/code-harness/{HARNESS,TOOLS,WORKBENCH}.md`. Esta seção
-> resume o que é estável para quem for manter o harness.
+> Full design: `docs/goals/code-harness/{HARNESS,TOOLS,WORKBENCH}.md`. This section
+> summarizes what is stable for whoever maintains the harness.
 
 ### 16.1 Workspace
 
-- `workspaces(id, name, path UNIQUE, …trusted)`; a pasta é do usuário (nada é copiado).
-- `conversations.workspace_id` (nulo = sem workspace), `agent_kind` (`zylara`),
-  `permission_mode` (`read_only` | `review` | `edit` | `autonomous`), além de
-  `parent_conversation_id`/`subagent_task_call_id`/`subagent_type` para transcripts de subagente
-  retidos (ocultos da sidebar e apagados em cascata). Sessões novas do Code nascem com
-  `Settings.codeDefaultPermissionMode` (padrão `autonomous`, configurável em Configurações →
-  Ferramentas → Sessões de código); uma sessão do Chat compartilhada com o Code adota esse padrão
-  ao entrar no layout.
-- Confinamento: `workspace/safe_path.rs` resolve todo path contra a raiz, rejeita `..`,
-  symlink/junction para fora, device paths e caminhos relativos de drive; leitura fora do
-  workspace exige aprovação fora do Autônomo (no Autônomo roda direto); escrita fora é
-  negada no modo Leitura.
-- Primeira abertura pede "Confiar nesta pasta?" (workspace não confiável não recebe escrita).
+- `workspaces(id, name, path UNIQUE, …trusted)`; the folder belongs to the user (nothing is copied).
+- `conversations.workspace_id` (null = no workspace), `agent_kind` (`zylara`),
+  `permission_mode` (`read_only` | `review` | `edit` | `autonomous`), plus
+  `parent_conversation_id`/`subagent_task_call_id`/`subagent_type` for retained
+  subagent transcripts (hidden from the sidebar and deleted in cascade). New Code sessions start with
+  `Settings.codeDefaultPermissionMode` (default `autonomous`, configurable in Settings →
+  Tools → Code sessions); a Chat session shared with Code adopts this default
+  when it enters the layout.
+- Confinement: `workspace/safe_path.rs` resolves every path against the root, rejects `..`,
+  symlink/junction pointing outside, device paths and drive-relative paths; reading outside the
+  workspace requires approval outside Autonomous (in Autonomous it runs directly); writing outside is
+  denied in Read mode.
+- First open asks "Trust this folder?" (an untrusted workspace does not receive writes).
 
-### 16.2 Tools do perfil Code (23)
+### 16.2 Code profile tools (23)
 
-| Tool | Papel | Política |
+| Tool | Role | Policy |
 | --- | --- | --- |
-| `read_file` | leitura com offset/limit, encoding detectado, binário recusado, observação (CAS) | leitura livre (segredo → aprovação) |
-| `read_image` | (não exposta na v1; imagens do workspace via `read_file`) | — |
-| `list_dir` | árvore com `ignore` (`.gitignore`), depth e cap 400 | leitura livre |
-| `search_files` | glob (`globset`) sobre paths | leitura livre |
-| `search_text` | regex/contexto via `ignore` + `regex`, cap 200 | leitura livre |
-| `read_tool_output` | página de spill de saída longa (≤20k/caracteres) | leitura livre |
-| `write_file` | cria/substitui com escrita atômica e EOL/BOM preservados | MutateWorkspace (Ask no Leitura/Plano) |
-| `edit_file` | substituição literal única (`replace_all`) | MutateWorkspace |
-| `run_command` | shell da plataforma, env higienizado, timeout 120 s–10 min, streaming, background/promoção | ExecuteCommand (Ask no Editar; destrutivo Ask fora do Autônomo) |
-| `job_list`/`job_output`/`job_kill` | jobs em background (ring 256 KB, cursor, limite 8/sessão) | leitura livre; kill = Shell |
-| `git_status`/`git_diff`/`git_log` | git CLI (porcelain v2) somente leitura | leitura livre |
-| `todo_write` | lista de tarefas da sessão (projeção em `code_events`) | Exclusive |
-| `submit_plan` | plano do modo Plano com revisão bloqueante e sem prazo | Ask |
-| `ask_user` | perguntas com opções (single/multi + texto livre); o card da timeline responde via `respond_question` (timeout/cancelamento = pulada) | Ask |
-| `run_checks` | roda a verificação detectada do projeto (test/lint/build) pelo pipeline do shell | ExecuteCommand |
-| `task` | subagente (explore/review/general somente leitura, worker autônomo; profundidade 1; transcript filho retido/oculto com cascata; uma aba de chat read-only por subagente, com deduplicação; eventos ao vivo; modelo/effort opcionais; até 32 delegações simultâneas e 128 por turno; filhos sem teto de passos ou tempo; sem MCP/shell para leitores; prompt único e session id do pai) | Read |
-| `web_search` / `fetch_url` | reaproveitadas do Chat (documentação/erros) | Network (livre) |
-| `list_skills` / `read_skill` | reaproveitadas do Chat (skills instaladas) | Read (livre) |
-| `mcp__servidor__tool` | tools dinâmicas de servidores MCP (`<app-data>/mcp.json`, stdio JSON-RPC), descobertas por `tools/list` (indisponíveis em subagentes) | Ask fora do Autônomo |
+| `read_file` | read with offset/limit, detected encoding, binary refused, observation (CAS) | free read (secret → approval) |
+| `read_image` | (not exposed in v1; workspace images via `read_file`) | — |
+| `list_dir` | tree with `ignore` (`.gitignore`), depth and cap 400 | free read |
+| `search_files` | glob (`globset`) over paths | free read |
+| `search_text` | regex/context via `ignore` + `regex`, cap 200 | free read |
+| `read_tool_output` | spill page of long output (≤20k/characters) | free read |
+| `write_file` | create/replace with atomic write and preserved EOL/BOM | MutateWorkspace (Ask in Read/Plan) |
+| `edit_file` | single literal substitution (`replace_all`) | MutateWorkspace |
+| `run_command` | platform shell, sanitized env, timeout 120 s–10 min, streaming, background/promotion | ExecuteCommand (Ask in Edit; destructive Ask outside Autonomous) |
+| `job_list`/`job_output`/`job_kill` | background jobs (256 KB ring, cursor, limit 8/session) | free read; kill = Shell |
+| `git_status`/`git_diff`/`git_log` | read-only git CLI (porcelain v2) | free read |
+| `todo_write` | session task list (projection in `code_events`) | Exclusive |
+| `submit_plan` | Plan mode plan with blocking, deadline-free review | Ask |
+| `ask_user` | questions with options (single/multi + free text); the timeline card answers via `respond_question` (timeout/cancellation = skipped) | Ask |
+| `run_checks` | runs the project's detected verification (test/lint/build) through the shell pipeline | ExecuteCommand |
+| `task` | subagent (explore/review/general read-only, autonomous worker; depth 1; child transcript retained/hidden with cascade; one read-only chat tab per subagent, with deduplication; live events; optional model/effort; up to 32 simultaneous delegations and 128 per turn; children without a step or time cap; no MCP/shell for readers; single prompt and parent session id) | Read |
+| `web_search` / `fetch_url` | reused from Chat (documentation/errors) | Network (free) |
+| `list_skills` / `read_skill` | reused from Chat (installed skills) | Read (free) |
+| `mcp__servidor__tool` | dynamic tools from MCP servers (`<app-data>/mcp.json`, stdio JSON-RPC), discovered by `tools/list` (unavailable in subagents) | Ask outside Autonomous |
 
-Aprovação: `policy::decide` → `ApprovalRegistry` (evento `approval_requested`, comando
-`respond_approval`, timeout de 10 min, falha fechada). No modo Autônomo não há card de
-aprovação; a revisão do plano não expira. "Sempre permitir" cria `approval_rules` com escopo
-sessão/workspace/global e matcher exato/prefixo/glob (negação vence). Toda decisão é auditada
-em `code_events`.
+Approval: `policy::decide` → `ApprovalRegistry` (`approval_requested` event,
+`respond_approval` command, 10 min timeout, fail closed). In Autonomous mode there is no
+approval card; plan review does not expire. "Always allow" creates `approval_rules` with
+session/workspace/global scope and exact/prefix/glob matcher (denial wins). Every decision is audited
+in `code_events`.
 
-### 16.3 Alterações, checkpoints e git
+### 16.3 Changes, checkpoints and git
 
-- Antes da primeira mutação de cada path no turno, o conteúdo anterior vai para o object store
-  por sha256; ao fim do turno o estado final é capturado e o diff (`similar`) calculado.
-- `get_workspace_changes` combina journal da sessão + git working tree; `get_file_diff` usa o
-  git (ou o journal quando aplicável); `revert_file`/`revert_turn` restauram do object store e
-  recusam quando o arquivo mudou por fora (`FS_STALE_VERSION`).
-- Arquivo **novo (untracked)** aparece na aba Alterações com badge `A` e diff próprio mesmo sem staging: `get_file_diff` monta o patch "new file" a partir do conteúdo (binário vira `Binary files … differ`; sem newline final recebe o marcador) — nunca altera o índice só para mostrar o diff.`n- Git: `status --porcelain=v2 -z`, `diff --no-color --no-ext-diff`, `log`, `stage`,
-  `unstage`, `discard` (`git restore`), `commit` (mensagem obrigatória, sugestão de IA
-  opcional), `switch`, `stage_all`/`unstage_all` (ações em lote do painel) e
-  `fetch`/`pull`/`push` (rede, timeout maior, sem prompt de terminal; push cria o upstream
-  em `origin` quando falta). Commit/push nunca são tools do modelo.
+- Before the first mutation of each path in the turn, the previous content goes to the object store
+  by sha256; at the end of the turn the final state is captured and the diff (`similar`) calculated.
+- `get_workspace_changes` combines the session journal + git working tree; `get_file_diff` uses
+  git (or the journal when applicable); `revert_file`/`revert_turn` restore from the object store and
+  refuse when the file changed externally (`FS_STALE_VERSION`).
+- A **new (untracked)** file appears in the Changes tab with an `A` badge and its own diff even without staging: `get_file_diff` builds the "new file" patch from the content (binary becomes `Binary files … differ`; no trailing newline gets the marker) — it never changes the index just to show the diff.`n- Git: `status --porcelain=v2 -z`, `diff --no-color --no-ext-diff`, `log`, `stage`,
+  `unstage`, `discard` (`git restore`), `commit` (mandatory message, optional AI
+  suggestion), `switch`, `stage_all`/`unstage_all` (batch actions from the panel) and
+  `fetch`/`pull`/`push` (network, longer timeout, no terminal prompt; push creates the upstream
+  in `origin` when missing). Commit/push are never model tools.
 
-### 16.4 Contexto
+### 16.4 Context
 
-- `context_stats` por turno (heurística `chars/4` + overhead) persistido em `code_events`,
-  visível no header.
-- Compactação automática ao passar de ~75% da janela: resumo por chamada auxiliar
-  (template de 8 seções), persistido em `session_summaries` e aplicado como primeira
-  mensagem do histórico nos turnos seguintes; `compacted` é emitido para a UI.
-- Saídas acima de 24k chars vão para `spill/` com paginação por `read_tool_output`.
+- `context_stats` per turn (`chars/4` heuristic + overhead) persisted in `code_events`,
+  visible in the header.
+- Automatic compaction when passing ~75% of the window: summary via an auxiliary call
+  (8-section template), persisted in `session_summaries` and applied as the first
+  history message in subsequent turns; `compacted` is emitted to the UI.
+- Outputs above 24k chars go to `spill/` with pagination via `read_tool_output`.
 
-### 16.5 Segurança (limites honestos)
+### 16.5 Security (honest limits)
 
-- Execução de processos roda com as permissões do usuário (não é sandbox de SO), com env
-  sem segredos, timeout, kill de árvore e auditoria; aprovações e confinamento reduzem o
-  dano, não o eliminam.
-- Arquivos de segredo (`.env`, `*.pem`, `*.key`, credenciais) exigem aprovação explícita
-  fora do modo Autônomo.
-- Conteúdo de repositório/páginas é dado não confiável no prompt; instruções de projeto
-  (`AGENTS.md`/`CLAUDE.md`) valem abaixo da política e do pedido direto do usuário.
+- Process execution runs with the user's permissions (it is not an OS sandbox), with env
+  without secrets, timeout, tree kill and audit; approvals and confinement reduce the
+  damage, they do not eliminate it.
+- Secret files (`.env`, `*.pem`, `*.key`, credentials) require explicit approval
+  outside Autonomous mode.
+- Repository/page content is untrusted data in the prompt; project instructions
+  (`AGENTS.md`/`CLAUDE.md`) rank below the policy and the user's direct request.
 
-### 16.6 Diff de arquivo como aba central
+### 16.6 File diff as a central tab
 
-- Clicar num arquivo da aba **Alterações** abre o diff como **aba do chat** (por padrão): a barra de abas da sessão ganha a aba `Diff` (rolável, fechável, teclado incluído), o centro mostra `CodeDiffView` (cabeçalho com path, `+N −M`, copiar patch, recarregar) e o chat compartilhado continua montado oculto (estado preservado).
-- Syntax highlighting: `DiffView` tokeniza cada linha visível com o Prism/tema compartilhado (`src/lib/highlight`), preservando fundos de adição/remoção; guarda de custo em 4.000 linhas e `memo` por linha.
-- `Settings.diffOpenMode` (`tab` | `panel`, padrão `tab`) é normalizado no backend e configurável em **Configurações → Editor → Diff de arquivos**; `tab` abre a aba central, `panel` expande o diff inline abaixo da linha clicada em **Alterações**, com altura limitada (70% da viewport, até 560 px) e rolagem própria; a tipografia é a padrão do app (não segue o tamanho/família configurados em Configurações → Editor). Clicar na mesma linha recolhe o diff; a lista permanece visível e não há botão de voltar.
-- Alvo volátil em `uiStore.codeDiffTab` (não persistido); evento nenhum no backend (usa `get_file_diff`/journal).
+- Clicking a file in the **Changes** tab opens the diff as a **chat tab** (by default): the session tab bar gains the `Diff` tab (scrollable, closable, keyboard included), the center shows `CodeDiffView` (header with path, `+N −M`, copy patch, reload) and the shared chat remains mounted hidden (state preserved).
+- Syntax highlighting: `DiffView` tokenizes each visible line with the shared Prism/theme (`src/lib/highlight`), preserving addition/removal backgrounds; cost guard at 4,000 lines and per-line `memo`.
+- `Settings.diffOpenMode` (`tab` | `panel`, default `tab`) is normalized in the backend and configurable in **Settings → Editor → File diff**; `tab` opens the central tab, `panel` expands the diff inline below the clicked row in **Changes**, with limited height (70% of the viewport, up to 560 px) and its own scrolling; typography is the app default (it does not follow the size/family configured in Settings → Editor). Clicking the same row collapses the diff; the list remains visible and there is no back button.
+- Volatile target in `uiStore.codeDiffTab` (not persisted); no backend event (uses `get_file_diff`/journal).
 
-### 16.7 Histórico de commits (aba central)
+### 16.7 Commit history (central tab)
 
-- A **barra workspace · branch** da aba Alterações (o elemento do topo) tem o botão **Histórico** ao lado do nome/branch (só em repositório git), que abre uma aba central `Commits` (como o diff); a linha redundante "ALTERAÇÕES" foi removida.
-- Lista: `git_log` (até 100 commits) com SHA curto, assunto, autor e data.
-- Commit: novo comando `git_commit_detail` → metadados (SHA cheio, autor, e-mail, data, assunto, corpo) + arquivos com status `A/M/D/R/C/T`, `+N −M`, binário e **patch completo**; cada arquivo expande no `DiffView` (syntax highlight do tema) e “Expandir/Recolher diffs” abre todos. Revisão validada como hash hex (7–40) — nunca flags.
-- O alvo vive em `uiStore.codeCommitsTab` (workspace/revision), então fechar/reabrir a aba preserva a seleção na sessão; aba fechável e navegável por teclado como o diff.`n- **Rolagem**: o detalhe do commit é um único contêiner com `overflow-y-auto` (cabeçalho + arquivos juntos), a mensagem tem `max-h-40` com rolagem própria e cada diff expandido rola dentro — commit com mensagem longa ou muitos arquivos nunca “trava” a rolagem.
+- The **workspace · branch bar** of the Changes tab (the top element) has the **History** button next to the name/branch (git repository only), which opens a central `Commits` tab (like the diff); the redundant "CHANGES" line was removed.
+- List: `git_log` (up to 100 commits) with short SHA, subject, author and date.
+- Commit: new `git_commit_detail` command → metadata (full SHA, author, email, date, subject, body) + files with status `A/M/D/R/C/T`, `+N −M`, binary and **full patch**; each file expands in `DiffView` (theme syntax highlighting) and “Expand/Collapse diffs” opens all. Revision validated as a hex hash (7–40) — never flags.
+- The target lives in `uiStore.codeCommitsTab` (workspace/revision), so closing/reopening the tab preserves the selection in the session; closable and keyboard-navigable tab like the diff.`n- **Scrolling**: the commit detail is a single container with `overflow-y-auto` (header + files together), the message has `max-h-40` with its own scrolling and each expanded diff scrolls inside — a commit with a long message or many files never “locks” scrolling.
 
-### 16.8 Hooks do projeto e allowlist de leitura
+### 16.8 Project hooks and read allowlist
 
 - **Hooks** (`<workspace>/.zylara/hooks.json`): `{ "postWrite": ["npm run lint --fix", { "command": "npx prettier --write {path}" }] }`
-  roda até 4 comandos após cada escrita/edição bem-sucedida, no diretório do workspace, com env
-  higienizado e timeout de 120 s; falha do hook **não** desfaz a edição — vira aviso no retorno da
-  tool e evento de auditoria `hook/ran`. `{path}`/`{file}` são substituídos pelo caminho relativo.
-- **Allowlist de leitura**: no modo Editar, comandos comprovadamente de leitura (`git status/diff/log/
-  show/branch/…`, `ls`, `cat`, `rg`, `find`, `--version`) rodam **sem aprovação**; qualquer
-  metacaractere de composição (`;`, `&&`, `|`, `>`, `$(`) desqualifica — destrutivos continuam
-  pedindo aprovação fora do Autônomo (a política checa isso antes).
+  runs up to 4 commands after each successful write/edit, in the workspace directory, with sanitized
+  env and a 120 s timeout; a hook failure **does not** undo the edit — it becomes a warning in the tool
+  return and an audit event `hook/ran`. `{path}`/`{file}` are replaced by the relative path.
+- **Read allowlist**: in Edit mode, commands proven to be read-only (`git status/diff/log/
+  show/branch/…`, `ls`, `cat`, `rg`, `find`, `--version`) run **without approval**; any
+  composition metacharacter (`;`, `&&`, `|`, `>`, `$(`) disqualifies — destructive ones still
+  ask for approval outside Autonomous (the policy checks this first).

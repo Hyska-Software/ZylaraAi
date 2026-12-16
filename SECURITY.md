@@ -1,15 +1,15 @@
-# Política de segurança
+# Security policy
 
-A segurança é especialmente importante porque o Zylara pode executar código local sob solicitação explícita do usuário e oferece plugins com diferentes níveis de confiança.
+Security is especially important because Zylara can execute local code at the user's explicit request and offers plugins with different trust levels.
 
-## Como reportar uma vulnerabilidade
+## How to report a vulnerability
 
-Use o canal privado **Report a vulnerability** do GitHub: [criar um aviso de segurança privado](https://github.com/Hyska-Software/ZylaraAi/security/advisories/new). Não publique detalhes exploráveis em issues, pull requests, discussões ou redes sociais antes de coordenar a divulgação com o mantenedor.
+Use GitHub's private **Report a vulnerability** channel: [create a private security advisory](https://github.com/Hyska-Software/ZylaraAi/security/advisories/new). Do not publish exploitable details in issues, pull requests, discussions or social media before coordinating disclosure with the maintainer.
 
-Se a opção de reporte privado não estiver disponível, entre em contato com o proprietário do repositório por uma mensagem privada no GitHub. Não envie tokens, API keys, credenciais, bancos de dados locais ou dados pessoais; descreva apenas as informações necessárias para reproduzir e avaliar o problema com segurança.
+If the private reporting option is not available, contact the repository owner through a private message on GitHub. Do not send tokens, API keys, credentials, local databases or personal data; describe only the information needed to reproduce and assess the problem safely.
 
-Inclua, quando possível, a versão do app, o sistema operacional, o impacto observado e passos mínimos de reprodução. Não há SLA de resposta nem programa de recompensa por bugs. Correções para versões antigas são avaliadas caso a caso; não há garantia de backport.
+Include, when possible, the app version, the operating system, the observed impact and minimal reproduction steps. There is no response SLA or bug bounty program. Fixes for older versions are evaluated case by case; there is no guarantee of backporting.
 
-## Configuração do repositório
+## Repository configuration
 
-O proprietário deve habilitar **Private vulnerability reporting** nas configurações de segurança do repositório para que o canal privado acima esteja disponível.
+The owner must enable **Private vulnerability reporting** in the repository's security settings for the private channel above to be available.

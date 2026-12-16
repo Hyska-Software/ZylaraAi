@@ -1,27 +1,27 @@
-# Contribuindo com o Zylara
+# Contributing to Zylara
 
-Obrigado por querer melhorar o Zylara. Issues e pull requests são bem-vindos em português ou inglês. Como o app combina React/TypeScript, Tauri/Rust, contratos compartilhados e plugins, mudanças pequenas e acompanhadas dos testes adequados são mais fáceis de revisar.
+Thank you for wanting to improve Zylara. Issues and pull requests are welcome in Portuguese or English. Because the app combines React/TypeScript, Tauri/Rust, shared contracts and plugins, small changes accompanied by the right tests are easier to review.
 
-## Antes de começar
+## Before you start
 
-- Para correções pequenas, abra uma issue ou procure uma existente antes de começar. Para mudanças maiores ou de comportamento, alinhe a proposta com o mantenedor em uma issue.
-- Para vulnerabilidades, não abra uma issue pública: siga [`SECURITY.md`](SECURITY.md).
-- Não inclua API keys, tokens, credenciais, dados pessoais, bancos locais, arquivos de configuração do usuário ou logs sem sanitização em issues e pull requests.
-- Não é necessário assinar um CLA. Envie apenas contribuições que você tem o direito de submeter; as contribuições aceitas são distribuídas sob os termos MIT do projeto.
+- For small fixes, open an issue or look for an existing one before starting. For larger or behavioral changes, align the proposal with the maintainer in an issue.
+- For vulnerabilities, do not open a public issue: follow [`SECURITY.md`](SECURITY.md).
+- Do not include API keys, tokens, credentials, personal data, local databases, user configuration files or unsanitized logs in issues and pull requests.
+- You do not need to sign a CLA. Only submit contributions you have the right to submit; accepted contributions are distributed under the project's MIT terms.
 
-## Fluxo de contribuição
+## Contribution flow
 
-1. Faça um fork e crie uma branch baseada em `main`. Sugestões de prefixo: `feat/`, `fix/`, `docs/` ou `refactor/`. Não há formato obrigatório para mensagens de commit.
-2. Mantenha cada pull request focado em uma mudança e explique o problema que ela resolve. Evite misturar refatorações sem relação.
-3. Rode os testes e verificações relevantes descritos abaixo. Informe no PR o que foi executado e o que não foi possível executar.
-4. Abra o pull request contra `main`, preencha o template e vincule a issue relacionada, se houver. O CI existente roda automaticamente; um maintainer revisa e decide sobre o merge.
-5. Colaboradores externos devem trabalhar por forks. Não é necessário nem esperado receber permissão de escrita no repositório.
+1. Fork the repository and create a branch based on `main`. Suggested prefixes: `feat/`, `fix/`, `docs/` or `refactor/`. There is no mandatory commit message format.
+2. Keep each pull request focused on one change and explain the problem it solves. Avoid mixing in unrelated refactors.
+3. Run the relevant tests and checks described below. Report in the PR what was run and what could not be run.
+4. Open the pull request against `main`, fill in the template and link the related issue, if any. The existing CI runs automatically; a maintainer reviews and decides on the merge.
+5. External contributors should work through forks. Write permission on the repository is neither required nor expected.
 
-Não há convenção obrigatória de commits ou promessa de que toda solicitação será aceita. Mudanças de escopo amplo, contratos compartilhados e comportamento de segurança devem ser discutidos antes da implementação.
+There is no mandatory commit convention or promise that every request will be accepted. Broad-scope changes, shared contracts and security behavior must be discussed before implementation.
 
-## Desenvolvimento e verificações
+## Development and checks
 
-Pré-requisitos e configuração local estão descritos no [`README.md`](README.md). Para reproduzir os gates atuais do CI:
+Prerequisites and local setup are described in [`README.md`](README.md). To reproduce the current CI gates:
 
 ```bash
 pnpm install --frozen-lockfile
@@ -32,7 +32,7 @@ pnpm test
 pnpm test:scripts
 ```
 
-No backend, com as dependências nativas do Tauri instaladas para sua plataforma:
+On the backend, with the native Tauri dependencies installed for your platform:
 
 ```bash
 cd src-tauri
@@ -40,34 +40,34 @@ cargo test --lib plugins::
 cargo check --lib
 ```
 
-O workflow `Checks` exige as verificações do renderer e do backend. O workflow `Plugin package review` roda apenas para PRs que alteram pacotes `*.zplugin`; ele não é um gate global para todos os PRs. A build de instaladores não faz parte dos checks de cada PR.
+The `Checks` workflow requires the renderer and backend checks. The `Plugin package review` workflow runs only for PRs that change `*.zplugin` packages; it is not a global gate for every PR. The installer build is not part of each PR's checks.
 
-## Convenções importantes do projeto
+## Important project conventions
 
-- Código e comentários novos devem ser escritos em inglês. Textos exibidos na interface devem usar i18n e manter as traduções em `src/locales/en`, `src/locales/pt-BR` e `src/locales/es`.
-- Para mudanças de UI, preserve acessibilidade e os padrões de `docs/DESIGN.md`.
-- Para mudanças na UI generativa, `data/genui-contract.json` é a fonte única: atualize também `data/genui-fixtures.json` e as implementações TypeScript e Rust. Consulte `docs/GENUI.md` e rode os testes correspondentes; divergências de paridade são intencionaismente detectadas.
-- Para mudanças em plugins, `data/plugin-contract.json` e `data/plugin-manifest.schema.json` são contratos centrais. Regere os espelhos com `pnpm plugin:contract`, valide com `pnpm plugin:check` e revise permissões e superfícies de execução em `docs/PLUGINS.md`. Plugins trusted têm privilégios mais amplos e exigem análise explícita do mantenedor.
-- Para alterações de provedores/modelos, consulte `docs/MODELS.md`; para arquivos, execução de código e skills, consulte `docs/FILES.md`.
-- Não inclua artefatos locais de build, dumps, logs ou arquivos do ambiente pessoal, salvo quando a mudança exigir explicitamente um fixture versionado.
+- New code and comments must be written in English. Texts displayed in the UI must use i18n and keep translations in `src/locales/en`, `src/locales/pt-BR` and `src/locales/es`.
+- For UI changes, preserve accessibility and the patterns in `docs/DESIGN.md`.
+- For generative UI changes, `data/genui-contract.json` is the single source: also update `data/genui-fixtures.json` and the TypeScript and Rust implementations. See `docs/GENUI.md` and run the corresponding tests; parity divergences are intentionally detected.
+- For plugin changes, `data/plugin-contract.json` and `data/plugin-manifest.schema.json` are central contracts. Regenerate the mirrors with `pnpm plugin:contract`, validate with `pnpm plugin:check` and review permissions and execution surfaces in `docs/PLUGINS.md`. Trusted plugins have broader privileges and require explicit maintainer review.
+- For provider/model changes, see `docs/MODELS.md`; for files, code execution and skills, see `docs/FILES.md`.
+- Do not include local build artifacts, dumps, logs or personal environment files, unless the change explicitly requires a versioned fixture.
 
-## Releases e controle do repositório
+## Releases and repository control
 
-Releases são responsabilidade exclusiva do proprietário do repositório. PRs de contribuição não devem:
+Releases are the sole responsibility of the repository owner. Contribution PRs must not:
 
-- alterar a versão em `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src/lib/appVersion.ts` ou `src-tauri/Cargo.lock`;
-- criar tags `v*`, publicar/editar releases ou alterar workflows de release/CI sem aprovação explícita do proprietário.
+- change the version in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src/lib/appVersion.ts` or `src-tauri/Cargo.lock`;
+- create `v*` tags, publish/edit releases or change release/CI workflows without the owner's explicit approval.
 
-O workflow atual publica automaticamente quando uma nova versão chega à `main`; ele também pode ser iniciado manualmente. Tags `v*` também acionam a publicação da imagem de computer use. Depois de aceitar uma contribuição, o proprietário decide se e quando atualiza a versão (por exemplo, com `pnpm version:set <versão>`) e inicia a release. Não inclua um bump de versão no PR normal.
+The current workflow publishes automatically when a new version lands on `main`; it can also be started manually. `v*` tags also trigger publishing of the computer use image. After accepting a contribution, the owner decides whether and when to bump the version (for example, with `pnpm version:set <version>`) and start the release. Do not include a version bump in a normal PR.
 
-### Configuração inicial no GitHub (proprietário)
+### Initial GitHub setup (owner)
 
-1. Em **Settings → Branches → Add branch protection rule**, aplique a regra à branch `main`.
-2. Ative **Require a pull request before merging**, exija uma aprovação e dispense aprovações antigas quando novos commits forem enviados.
-3. Ative **Require status checks to pass before merging** e selecione `Checks / renderer` e `Checks / backend`. Exija que a branch esteja atualizada com `main` antes do merge. Não exija `Plugin package review` globalmente: esse workflow só roda quando um PR altera `*.zplugin`.
-4. Bloqueie force-push e exclusão de `main`. Se a opção **Restrict who can push to matching branches** estiver disponível, limite-a às contas sob seu controle.
-5. Decida se a regra também deve ser aplicada aos administradores. Se **Include administrators** estiver ativado, um bump de release feito por você também precisará passar pela regra (incluindo aprovação de outra conta autorizada). Se estiver desativado, todos os administradores podem ignorar a proteção; mantenha essa permissão apenas com contas sob seu controle.
-6. Em **Settings → Collaborators and teams**, mantenha permissões `write`, `maintain` e `admin` apenas para contas de confiança sob seu controle. Qualquer conta com permissão de escrita pode iniciar manualmente o workflow `Release`; contas externas devem contribuir por forks.
-7. Em **Settings → Code security and analysis**, habilite **Private vulnerability reporting** para ativar o canal indicado em [`SECURITY.md`](SECURITY.md).
+1. In **Settings → Branches → Add branch protection rule**, apply the rule to the `main` branch.
+2. Enable **Require a pull request before merging**, require one approval and dismiss stale approvals when new commits are pushed.
+3. Enable **Require status checks to pass before merging** and select `Checks / renderer` and `Checks / backend`. Require the branch to be up to date with `main` before merging. Do not require `Plugin package review` globally: that workflow only runs when a PR changes `*.zplugin`.
+4. Block force-push and deletion of `main`. If the **Restrict who can push to matching branches** option is available, limit it to accounts under your control.
+5. Decide whether the rule should also apply to administrators. If **Include administrators** is enabled, a release bump you make will also need to pass the rule (including approval from another authorized account). If disabled, all administrators can bypass the protection; keep that permission only with accounts under your control.
+6. In **Settings → Collaborators and teams**, keep `write`, `maintain` and `admin` permissions only for trusted accounts under your control. Any account with write permission can manually start the `Release` workflow; external accounts should contribute through forks.
+7. In **Settings → Code security and analysis**, enable **Private vulnerability reporting** to activate the channel described in [`SECURITY.md`](SECURITY.md).
 
-As regras de branch, permissões e segurança são configurações do GitHub; este repositório não as consegue impor por arquivos locais. Os workflows existentes não são alterados por este guia.
+Branch rules, permissions and security are GitHub settings; this repository cannot enforce them through local files. The existing workflows are not changed by this guide.

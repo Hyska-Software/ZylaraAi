@@ -1,299 +1,298 @@
-# Computer use — contrato
+# Computer use — contract
 
-> Estado: backend local Windows + Docker gráfico. Aprovação por ação com
-> screenshot, auditoria durável, rate limit, banner de controle e screenshot
-> enviado a modelos com visão. Sem automação de mouse/teclado sem consentimento.
+> Status: local Windows backend + graphical Docker. Per-action approval with
+> screenshot, durable audit, rate limit, control banner and screenshot
+> sent to vision models. No mouse/keyboard automation without consent.
 
 ## Capabilities
 
 `AgentCapabilities`:
 
-- `computerUse` — screenshot + clique/teclado;
-- `screenCapture` — somente leitura (screenshot/window list/UI tree);
-- `browserUse` — navegador Chromium/Edge isolado por conversa, controlado por CDP;
-- `dockerExecution` — necessária para override de imagem Docker por agente.
+- `computerUse` — screenshot + click/keyboard;
+- `screenCapture` — read-only (screenshot/window list/UI tree);
+- `browserUse` — Chromium/Edge browser isolated per conversation, controlled by CDP;
+- `dockerExecution` — required for per-agent Docker image override.
 
-Todas começam `false` e só removem acesso. As tools só entram no catálogo do
-turno quando a capability correspondente está ligada.
+All start as `false` and only remove access. The tools only enter the turn
+catalog when the corresponding capability is on.
 
-## Tools (perfil Code)
+## Tools (Code profile)
 
-| Tool | Aprovação | Efeito |
+| Tool | Approval | Effect |
 | --- | --- | --- |
-| `computer_screenshot` | não (leitura) | PNG em `<app-data>/computer/<conversa>/`, dimensões e imagem para modelos com visão |
-| `computer_windows` | não (leitura) | lista id/título/app das janelas |
-| `computer_ui_tree` | não (leitura) | árvore de acessibilidade (nome/tipo/bounds/id) |
-| `computer_click` | fora do Autônomo | move + clique esquerdo/direito/meio |
-| `computer_type` | fora do Autônomo | digita no foco; aprovação mostra só o tamanho |
-| `computer_key` | fora do Autônomo | combinação de teclas |
-| `computer_focus` | fora do Autônomo | foca uma janela por id |
-| `browser_open` | fora do Autônomo | abre http(s) no navegador padrão (local) ou Chromium (Docker); a página é operada pelas tools acima |
+| `computer_screenshot` | no (read) | PNG in `<app-data>/computer/<conversation>/`, dimensions and image for vision models |
+| `computer_windows` | no (read) | lists id/title/app of the windows |
+| `computer_ui_tree` | no (read) | accessibility tree (name/type/bounds/id) |
+| `computer_click` | outside Autonomous | move + left/right/middle click |
+| `computer_type` | outside Autonomous | types into focus; approval shows only the length |
+| `computer_key` | outside Autonomous | key combination |
+| `computer_focus` | outside Autonomous | focuses a window by id |
+| `browser_open` | outside Autonomous | opens http(s) in the default browser (local) or Chromium (Docker); the page is operated by the tools above |
 
-`RiskClass::Computer` gera `Ask` fora do modo Autônomo; no Autônomo a ação roda
-direto. O card usa
-`ApprovalDetail::ComputerAction` com ação, alvo, coordenadas/URL, tamanho do
-texto (nunca o texto) e screenshot do alvo via
-`computer_screenshot_preview`. As opções são **Permitir uma vez** e **Negar**;
-não há grant persistente. Sem canal de aprovação a tool falha fechada
+`RiskClass::Computer` produces `Ask` outside Autonomous mode; in Autonomous the
+action runs directly. The card uses
+`ApprovalDetail::ComputerAction` with action, target, coordinates/URL, text
+length (never the text) and target screenshot via
+`computer_screenshot_preview`. The options are **Allow once** and **Deny**;
+there is no persistent grant. Without an approval channel the tool fails closed
 (`APPROVAL_UNAVAILABLE`).
 
-## Auditoria e limites
+## Audit and limits
 
-- `computer_sessions` e `computer_actions` registram backend, conversa, agente,
-  turno, tool, alvo (coordenadas/URL/tamanho), decisão, resultado e erro.
-- Nunca gravam texto digitado, bytes de screenshot ou segredo; a prévia lê o
-  arquivo em `<app-data>/computer` e o renderer só recebe um data URL validado.
-- `computer_max_actions_per_turn` (default 20) e
-  `computer_max_actions_per_hour` (default 120) falham antes da aprovação com
+- `computer_sessions` and `computer_actions` record backend, conversation, agent,
+  turn, tool, target (coordinates/URL/length), decision, result and error.
+- They never record typed text, screenshot bytes or secrets; the preview reads the
+  file in `<app-data>/computer` and the renderer only receives a validated data URL.
+- `computer_max_actions_per_turn` (default 20) and
+  `computer_max_actions_per_hour` (default 120) fail before approval with
   `COMPUTER_RATE_LIMIT`.
-- A primeira ação abre a sessão; o fim do turno (`done`/erro/cancelamento)
-  encerra a sessão. Comandos: `list_computer_actions`,
+- The first action opens the session; the end of the turn (`done`/error/cancellation)
+  closes the session. Commands: `list_computer_actions`,
   `list_computer_sessions`, `list_active_computer_sessions`,
   `stop_computer_session`, `stop_all_computer_sessions`.
-- Enquanto há sessão ativa, o header da thread do agente mostra o aviso
-  compacto e **Parar** para aquela conversa. Fora dele (outros layouts ou
-  sessões em outras threads), `ComputerControlBanner` continua como fail-safe,
-  mostrando agente/thread/backend e **Parar tudo** (encerra as sessões e os
-  turnos).
+- While there is an active session, the agent thread header shows the compact
+  notice and **Stop** for that conversation. Outside it (other layouts or
+  sessions in other threads), `ComputerControlBanner` remains as a fail-safe,
+  showing agent/thread/backend and **Stop all** (closes the sessions and the
+  turns).
 
 ## Backends
 
 ### Local (Windows)
 
 - Screenshot via `System.Drawing`/`System.Windows.Forms` (virtual screen).
-- Input via `user32` `SetCursorPos`/`mouse_event` e `SendKeys`.
-- Janelas via `Get-Process`; foco via `WScript.Shell.AppActivate`.
+- Input via `user32` `SetCursorPos`/`mouse_event` and `SendKeys`.
+- Windows via `Get-Process`; focus via `WScript.Shell.AppActivate`.
 - UI tree via UI Automation (`UIAutomationClient`).
-- Requer um workspace confiável no runtime (pasta escolhida pelo usuário ou
-  pasta interna criada pelo aplicativo por conversa).
+- Requires a trusted workspace at runtime (a folder chosen by the user or an
+  internal folder created by the application per conversation).
 
 ### Docker
 
-- Imagem padrão publicada em `ghcr.io/hyska-software/zylara-computer:latest`
-  (workflow `computer-image.yml`); também funciona uma imagem local de
-  `docker/computer/` (Xvfb + openbox + Chromium + xdotool + scrot + RFB).
-  O app oferece **Baixar imagem** em Configurações → Agentes → Desktop privado e
-  no erro do painel Tela; não faz pull automático.
-- Motor parado não é erro de imagem: antes de baixar/validar a imagem e antes do
-  `docker run` do desktop, o backend confere o engine e, se o Docker Desktop
-  estiver instalado, abre o app e espera até 120 s pelo daemon (`workspace::docker`).
-  A UI também expõe **Iniciar Docker** com o código `DOCKER_DAEMON_UNAVAILABLE`.
-- Container `<computerDockerContainer>-<conversationId>` iniciado no primeiro
-  screenshot, com `--cap-drop ALL`, `no-new-privileges`, limites e
+- Default image published at `ghcr.io/hyska-software/zylara-computer:latest`
+  (workflow `computer-image.yml`); a local image from
+  `docker/computer/` also works (Xvfb + openbox + Chromium + xdotool + scrot + RFB).
+  The app offers **Download image** in Settings → Agents → Private desktop and
+  in the Screen panel error; it does not pull automatically.
+- A stopped engine is not an image error: before downloading/validating the image and before
+  the desktop's `docker run`, the backend checks the engine and, if Docker Desktop
+  is installed, opens the app and waits up to 120 s for the daemon (`workspace::docker`).
+  The UI also exposes **Start Docker** with the code `DOCKER_DAEMON_UNAVAILABLE`.
+- Container `<computerDockerContainer>-<conversationId>` started on the first
+  screenshot, with `--cap-drop ALL`, `no-new-privileges`, limits and
   `--network none`.
-- Visualização e controle usam RFB integrado ao painel. Dois servidores escutam
-  apenas no loopback do container: um é somente leitura e outro aceita entrada.
-  Uma ponte WebSocket em loopback, com token aleatório de uso único, encaminha
-  os bytes via `docker exec`/`socat`. Nenhuma porta gráfica do container é
-  publicada no host e o fluxo também funciona com rede Docker desligada.
-- O agente executa `scrot`/`xdotool`/`wmctrl` via `docker exec`.
+- Viewing and control use RFB integrated into the panel. Two servers listen
+  only on the container loopback: one is read-only and the other accepts input.
+  A WebSocket bridge on loopback, with a random single-use token, forwards
+  the bytes via `docker exec`/`socat`. No graphical port of the container is
+  published on the host and the flow also works with the Docker network disabled.
+- The agent runs `scrot`/`xdotool`/`wmctrl` via `docker exec`.
 
-## Imagens para o modelo
+## Images for the model
 
-- `computer_screenshot` devolve até 2 imagens por turno em `ToolOutcome.images`.
-- O harness redimensiona para 1280 px e grava JPEG em
-  `<app-data>/tool-images/<uuid>.jpg`; o DB guarda **somente caminho/metadados**.
-- Modelos com visão recebem a imagem no resultado da tool (Anthropic:
-  `tool_result` com blocos `image`; Responses: `function_call_output` com
-  `input_image`; Google: `inlineData`; Chat Completions: mensagem `user`
-  rotulada após o resultado). Modelos sem visão recebem só o texto/UI tree.
-- A imagem entra no orçamento de contexto e não é congelada no prompt.
+- `computer_screenshot` returns up to 2 images per turn in `ToolOutcome.images`.
+- The harness resizes to 1280 px and saves JPEG in
+  `<app-data>/tool-images/<uuid>.jpg`; the DB stores **only path/metadata**.
+- Vision models receive the image in the tool result (Anthropic:
+  `tool_result` with `image` blocks; Responses: `function_call_output` with
+  `input_image`; Google: `inlineData`; Chat Completions: a `user` message
+  labeled after the result). Non-vision models receive only the text/UI tree.
+- The image enters the context budget and is not frozen in the prompt.
 
-### Navegador CDP
+### CDP browser
 
-`browser_open` abre uma sessão **local** de Chromium/Edge em modo **headless**
-(perfil isolado por conversa, porta CDP aleatória em loopback). O navegador não
-abre nenhuma janela do sistema: a página é desenhada pelo screencast CDP dentro
-da aba **Navegador** do painel do agente, que também fornece abas, barra de
-endereço e o controle humano. As tools de página são:
+`browser_open` opens a **local** Chromium/Edge session in **headless** mode
+(profile isolated per conversation, random CDP port on loopback). The browser does not
+open any system window: the page is drawn by the CDP screencast inside
+the agent panel **Browser** tab, which also provides tabs, address bar
+and human control. The page tools are:
 
-| Tool | Aprovação | Efeito |
+| Tool | Approval | Effect |
 | --- | --- | --- |
-| `browser_open` / `browser_navigate` | fora do Autônomo | navega no navegador controlado |
-| `browser_snapshot` | não | URL/título, árvore de acessibilidade com refs `e1…` e screenshot |
-| `browser_click` / `browser_type` / `browser_press` | fora do Autônomo | interage por ref/tecla; o card de `type` mostra só o tamanho |
-| `browser_extract` | não | texto visível da página (script fixo, limite de 30k chars) |
-| `browser_tabs` | não | lista abas |
-| `browser_wait` | não | espera 50–5000 ms |
-| `browser_download` | fora do Autônomo | clica no ref e espera o arquivo na pasta de downloads |
+| `browser_open` / `browser_navigate` | outside Autonomous | navigates in the controlled browser |
+| `browser_snapshot` | no | URL/title, accessibility tree with `e1…` refs and screenshot |
+| `browser_click` / `browser_type` / `browser_press` | outside Autonomous | interacts by ref/key; the `type` card shows only the length |
+| `browser_extract` | no | visible page text (fixed script, 30k chars limit) |
+| `browser_tabs` | no | lists tabs |
+| `browser_wait` | no | waits 50–5000 ms |
+| `browser_download` | outside Autonomous | clicks the ref and waits for the file in the downloads folder |
 
-Segurança do navegador:
+Browser security:
 
-- apenas `http`/`https`; bloqueia `file://`, `chrome://`, `devtools://` e
+- only `http`/`https`; blocks `file://`, `chrome://`, `devtools://` and
   `javascript:`;
-- perfil e downloads fora do perfil pessoal do usuário;
-- sem `Runtime.evaluate` controlado pelo modelo (apenas scripts fixos);
-- página nunca compartilha origem com o WebView do app;
-- Docker gráfico continua sendo operado por screenshot/xdotool nesta fase.
-- As tools de desktop/navegador são do **perfil Code**: o agente precisa ter um
-  workspace no runtime para receber o catálogo e o canal de aprovação. Quando
-  não há pasta vinculada, o aplicativo cria uma pasta interna por conversa;
-  isso não dispensa capabilities, políticas ou aprovação para ações.
+- profile and downloads outside the user's personal profile;
+- no model-controlled `Runtime.evaluate` (fixed scripts only);
+- the page never shares an origin with the app WebView;
+- graphical Docker continues to be operated by screenshot/xdotool in this phase.
+- The desktop/browser tools belong to the **Code profile**: the agent needs to have a
+  workspace at runtime to receive the catalog and the approval channel. When
+  there is no linked folder, the application creates an internal folder per conversation;
+  this does not waive capabilities, policies or approval for actions.
 
-- O painel e `browser_open` resolvem a mesma pasta de downloads da conversa:
-  `<workspace>/downloads`, inclusive quando o workspace é interno. A troca de
-  pasta atualiza a sessão existente antes de confirmar a alteração. Se o destino
-  não puder ser confirmado, a sessão é encerrada e a troca não é salva, pois
-  uma resposta perdida pode ter aplicado a alteração mesmo após um erro.
+- The panel and `browser_open` resolve the same conversation downloads folder:
+  `<workspace>/downloads`, including when the workspace is internal. Changing the
+  folder updates the existing session before confirming the change. If the destination
+  cannot be confirmed, the session is closed and the change is not saved, since
+  a lost response may have applied the change even after an error.
 
-## Painel do agente (sidebar direita)
+## Agent panel (right sidebar)
 
-O layout Agentes ganhou um painel dockable/overlay com abas **Tela**,
-**Rotinas**, **Navegador** e **Dados** (`AgentPanel`). O painel de ferramentas do
-workspace (`CodePanel`) continua separado: as duas superfícies alternam no mesmo
+The Agents layout gained a dockable/overlay panel with **Screen**,
+**Routines**, **Browser** and **Data** tabs (`AgentPanel`). The workspace tools panel
+(`CodePanel`) remains separate: the two surfaces alternate in the same
 dock.
 
-- **Tela** usa fluxo RFB no desktop privado e captura local contínua no Windows;
-  `computer_preview` continua disponível para captura inicial e fallback.
-  Os controles da interface permitem assumir, devolver e expandir a visualização.
-  No Windows o usuário interage diretamente com o computador físico, não com a
-  imagem espelhada.
-- **Rotinas** lista/cria/executa e mostra `agent_routine_runs`.
-- **Navegador** usa screencast CDP e encaminha eventos de mouse e teclado pelo
-  painel quando o usuário assume; o backend valida o controle antes de cada input.
-  Teclas e botões potencialmente pressionados são mantidos em memória por aba,
-  inclusive quando a resposta CDP se perde. Ao devolver o controle, o backend
-  aguarda os eventos de soltura sob o bloqueio da conversa; se falharem, o
-  controle permanece com o usuário. Fechar uma aba pelo painel também exige a
-  limpeza prévia. O registro não é persistido nem guarda o campo de texto CDP.
-  Cada tomada de controle tem uma geração emitida pelo backend; eventos de
-  teclado, mouse, inserção de texto, navegação, gestão de abas e pedidos de
-  devolução usam a geração que
-  tinham ao entrar na fila. Após devolver e assumir novamente, eventos antigos
-  são recusados, inclusive se chegarem atrasados pelo IPC. Se o processo do
-  navegador for reaberto durante a mesma posse, a geração também muda.
-- **Dados** mostra identidade/modelo/capabilities, uso, memória, tarefas, fila e
-  auditoria.
+- **Screen** uses the RFB stream on the private desktop and continuous local capture on Windows;
+  `computer_preview` remains available for initial capture and fallback.
+  The interface controls allow taking over, handing back and expanding the view.
+  On Windows the user interacts directly with the physical computer, not with the
+  mirrored image.
+- **Routines** lists/creates/runs and shows `agent_routine_runs`.
+- **Browser** uses the CDP screencast and forwards mouse and keyboard events through the
+  panel when the user takes over; the backend validates control before every input.
+  Potentially pressed keys and buttons are kept in memory per tab,
+  including when the CDP response is lost. When handing back control, the backend
+  waits for the release events under the conversation lock; if they fail,
+  control remains with the user. Closing a tab from the panel also requires the
+  prior cleanup. The record is not persisted nor does it store the CDP text field.
+  Each control takeover has a generation emitted by the backend; keyboard,
+  mouse, text insertion, navigation, tab management and hand-back requests use the
+  generation they had when they entered the queue. After handing back and taking over
+  again, old events are refused, including if they arrive late over IPC. If the browser
+  process is reopened during the same possession, the generation also changes.
+- **Data** shows identity/model/capabilities, usage, memory, tasks, queue and
+  audit.
 
-Ambiente por agente (`agents.computer_environment`):
+Environment per agent (`agents.computer_environment`):
 
 ```text
 auto | private_desktop | this_computer | browser | off
 ```
 
-`auto` segue `executionEnvironment`; `private_desktop` força Docker;
-`this_computer` força Windows local; `browser` remove as tools de desktop;
-`off` remove computador e navegador. “Desktop na nuvem” aparece desabilitado como
-**Em breve** (local-first).
+`auto` follows `executionEnvironment`; `private_desktop` forces Docker;
+`this_computer` forces local Windows; `browser` removes the desktop tools;
+`off` removes computer and browser. “Cloud desktop” appears disabled as
+**Coming soon** (local-first).
 
-## Auditoria antes da ação (gateway)
+## Audit before the action (gateway)
 
-Toda tool de computador/navegador passa por `tools::code::computer::run`, que:
+Every computer/browser tool goes through `tools::code::computer::run`, which:
 
-1. aplica capability, ambiente, pausa e rate limit;
-2. grava uma linha `pending` em `computer_actions` **antes** de executar;
-3. executa a ação;
-4. fecha a linha com `result`, decisão, erro, duração e `ended_at`.
+1. applies capability, environment, pause and rate limit;
+2. writes a `pending` row in `computer_actions` **before** executing;
+3. executes the action;
+4. closes the row with `result`, decision, error, duration and `ended_at`.
 
-Se o processo morrer no meio, o boot marca `pending` como `interrupted`. A linha
-também guarda `policy_rule` (`computer.risk`) e `initiator` (`human`/`goal_round`).
-Nunca grava texto digitado, clipboard ou bytes de screenshot.
+If the process dies midway, boot marks `pending` as `interrupted`. The row
+also stores `policy_rule` (`computer.risk`) and `initiator` (`human`/`goal_round`).
+It never records typed text, clipboard or screenshot bytes.
 
-## Isolamento do desktop gráfico
+## Graphical desktop isolation
 
-O container Docker é **por conversa**:
+The Docker container is **per conversation**:
 
 ```text
 <computerDockerContainer>-<conversationId>
 ```
 
-Dois agentes/threads nunca compartilham o mesmo Xvfb, clipboard ou Chromium. Cada
-container tem label `zylara.owner=zylara`, não publica portas gráficas no host e é
-removido no Stop da sessão, no cleanup de boot e no `docker_cleanup`.
+Two agents/threads never share the same Xvfb, clipboard or Chromium. Each
+container has the label `zylara.owner=zylara`, does not publish graphical ports on the host and is
+removed on session Stop, boot cleanup and `docker_cleanup`.
 
-## Actions de desktop
+## Desktop actions
 
-Além de screenshot/click/type/key/focus/windows/UI tree:
+Besides screenshot/click/type/key/focus/windows/UI tree:
 
-- `computer_drag` — arrastar entre coordenadas;
-- `computer_scroll` — roda do mouse em uma coordenada;
-- `computer_move` — mover ponteiro sem clicar;
-- `computer_wait` — espera 50–5000 ms;
-- `computer_clipboard` — read/write com aprovação; write mostra só o tamanho.
+- `computer_drag` — drag between coordinates;
+- `computer_scroll` — mouse wheel at a coordinate;
+- `computer_move` — move the pointer without clicking;
+- `computer_wait` — waits 50–5000 ms;
+- `computer_clipboard` — read/write with approval; write shows only the length.
 
-`computer_clipboard` e `computer_drag`/`scroll`/`move` também passam pela denylist
-de título e pela política de apps.
+`computer_clipboard` and `computer_drag`/`scroll`/`move` also go through the title
+denylist and the app policy.
 
-## Política de apps e hosts
+## App and host policy
 
 Settings:
 
-- `computerAllowedApps` / `computerBlockedApps` — allow/deny por processo ou
-  título; denylist vence e é aplicada antes de qualquer input.
-- `browserAllowedDomains` / `browserBlockedDomains` — hosts/sufixos; denylist
-  vence. Allowlist vazia libera hosts públicos.
-- `browserAllowPrivateHosts` — localhost/RFC1918; default ligado para dev local.
-- metadata de nuvem (`169.254.169.254`, `metadata.google.internal`) é sempre
-  bloqueada.
-- `computerAllowUnattendedBrowser` — permite browser em rotinas/tarefas sem card
-  de aprovação; desktop continua fail-closed.
+- `computerAllowedApps` / `computerBlockedApps` — allow/deny by process or
+  title; the denylist wins and is applied before any input.
+- `browserAllowedDomains` / `browserBlockedDomains` — hosts/suffixes; the denylist
+  wins. An empty allowlist frees public hosts.
+- `browserAllowPrivateHosts` — localhost/RFC1918; default on for local dev.
+- cloud metadata (`169.254.169.254`, `metadata.google.internal`) is always
+  blocked.
+- `computerAllowUnattendedBrowser` — allows the browser in routines/tasks without an approval
+  card; the desktop remains fail-closed.
 
-## Takeover interativo no painel
+## Interactive takeover in the panel
 
-O painel Navegador, quando “Assumir o controle” está ativo:
+The Browser panel, when “Take over control” is active:
 
-- ponteiro, roda e teclas são encaminhados ao CDP após conversão do letterbox;
-- o agente fica pausado no backend e só volta com “Devolver ao agente”;
-- eventos usam `Input.dispatchMouseEvent` e `Input.dispatchKeyEvent`, não
-  `element.click()`/`value=`. A interação por IME e a fidelidade de alguns atalhos
-  dependem do WebView e ainda precisam de validação específica.
+- pointer, wheel and keys are forwarded to CDP after letterbox conversion;
+- the agent is paused in the backend and only returns with “Hand back to agent”;
+- events use `Input.dispatchMouseEvent` and `Input.dispatchKeyEvent`, not
+  `element.click()`/`value=`. IME interaction and the fidelity of some shortcuts
+  depend on the WebView and still need specific validation.
 
-A troca de controle é serializada por conversa e identifica o alvo (desktop ou
-navegador), impedindo que um takeover de uma superfície autorize entrada na outra.
-A posse do desktop físico também bloqueia automação local e de navegador de
-outras conversas, pois todas compartilham o mesmo Windows.
+The control switch is serialized per conversation and identifies the target (desktop or
+browser), preventing a takeover of one surface from authorizing input on the other.
+Physical desktop possession also blocks local and browser automation from
+other conversations, since they all share the same Windows.
 
-Para pedir ajuda em login, CAPTCHA ou outro bloqueio, o agente pode usar
-`ask_user` com o campo `header` igual a `computer_desktop` ou `computer_browser`
-e oferecer uma opção de conclusão. No layout Agentes, o card abre a aba
-correspondente; isso **não** concede controle nem responde à pergunta. O usuário
-deve assumir e devolver o controle no painel e depois responder ao card. Nesses
-pedidos, o campo de texto livre fica desabilitado para evitar envio acidental de
-credenciais pela resposta estruturada.
-A solicitação bloqueia novas
-ações e cancela uma aprovação pendente; a transferência só é confirmada depois
-da ação em curso terminar. A liberação invalida o canal interativo. Com a conexão
-perdida ou após reiniciar, o agente não retoma automaticamente: o usuário deve
-assumir e devolver o controle explicitamente. Após a devolução, a primeira ação
-do agente deve observar o ambiente com `computer_screenshot` ou `browser_snapshot`.
-As transferências são auditadas sem
-registrar teclas, texto, clipboard ou frames.
+To ask for help with login, CAPTCHA or another blocker, the agent can use
+`ask_user` with the `header` field equal to `computer_desktop` or `computer_browser`
+and offer a completion option. In the Agents layout, the card opens the corresponding
+tab; this **does not** grant control nor answer the question. The user
+must take over and hand back control in the panel and then answer the card. In these
+requests, the free text field is disabled to avoid accidental sending of
+credentials through the structured answer.
+The request blocks new
+actions and cancels a pending approval; the transfer is only confirmed after
+the action in progress finishes. Release invalidates the interactive channel. With the connection
+lost or after restarting, the agent does not resume automatically: the user must
+take over and hand back control explicitly. After handing back, the agent's first action
+must observe the environment with `computer_screenshot` or `browser_snapshot`.
+Transfers are audited without
+recording keys, text, clipboard or frames.
 
-## Limites de segurança
+## Security limits
 
-- 4.000 caracteres por `computer_type`; 80 por combinação de tecla.
-- Aprovação por ação; não há grant automático persistente nesta versão.
-- Denylist conservadora de títulos (gerenciadores de senha, bancos, UAC,
-  “senha”, “credential”): input/foco falha fechado
-  (`COMPUTER_SENSITIVE_WINDOW`). A lista é heurística e não substitui a revisão
-  humana da aprovação.
-- O navegador CDP é um processo local com perfil isolado por conversa; a política
-  de hosts não deve ser confundida com um firewall completo de rede.
-- macOS/Linux local ainda não implementados.
+- 4,000 characters per `computer_type`; 80 per key combination.
+- Per-action approval; there is no persistent automatic grant in this version.
+- Conservative title denylist (password managers, banks, UAC,
+  “password”, “credential”): input/focus fails closed
+  (`COMPUTER_SENSITIVE_WINDOW`). The list is heuristic and does not replace
+  human review of the approval.
+- The CDP browser is a local process with a profile isolated per conversation; the host
+  policy must not be mistaken for a complete network firewall.
+- Local macOS/Linux not yet implemented.
 
-## Testes
+## Tests
 
-- `computer::tests` (backend por settings, escape de SendKeys).
+- `computer::tests` (backend by settings, SendKeys escaping).
 - `policy::tests::computer_control_asks_outside_autonomous_and_is_allowed_inside_it`.
 - `db::tests::computer_audit_records_actions_without_text_and_counts_limits`.
 - `harness::tests::tool_screenshots_are_persisted_as_paths_and_replayed_only_for_vision_models`.
-- `providers::*::tests` (blocos de imagem por protocolo).
-- `computer::browser::tests` (URL http/https, perfil sanitizado, refs CDP,
-  allow/deny de hosts/private/metadata e transferência com servidor CDP
-  simulado, incluindo respostas perdidas e concorrência).
-- `computer::tests::graphical_container_is_isolated_per_conversation` e
+- `providers::*::tests` (image blocks per protocol).
+- `computer::browser::tests` (http/https URL, sanitized profile, CDP refs,
+  host/private/metadata allow/deny and transfer with a simulated CDP server,
+  including lost responses and concurrency).
+- `computer::tests::graphical_container_is_isolated_per_conversation` and
   `screenshot_retention_removes_old_files_and_empty_dirs`.
 - `db::tests::computer_audit_pending_action_is_finished_or_interrupted`.
-- Integração real CDP (ignorada por padrão):
+- Real CDP integration (ignored by default):
   `cargo test --lib local_cdp_browser_navigates_snapshots_and_types -- --ignored`.
-- Integração real (ignorada por padrão):
+- Real integration (ignored by default):
   `cargo test --lib docker_graphical_backend_screenshot_and_click -- --ignored`
-  após `docker build -t zylara/computer:test docker/computer`. O teste sobe o
-  container, captura 1440×900, clica e remove o container.
-- Ponte RFB e transferência real do backend (ignorado por padrão):
+  after `docker build -t zylara/computer:test docker/computer`. The test starts the
+  container, captures 1440×900, clicks and removes the container.
+- RFB bridge and real backend transfer (ignored by default):
   `cargo test --lib rfb_input_is_cleared_on_disconnect_and_control_revocation -- --ignored --nocapture`.
-  Com a mesma imagem local e a rede do container desligada, o teste envia tecla
-  e botão por RFB, retém temporariamente a limpeza no container descartável e
-  verifica que a ferramenta do agente falha fechada até a devolução concluir.
-  Ele também verifica a observação obrigatória e a invalidação da conexão antiga;
-  não cobre a interface Tauri/noVNC de ponta a ponta.
+  With the same local image and the container network disabled, the test sends a key
+  and a button over RFB, temporarily withholds the cleanup in the disposable container and
+  verifies that the agent tool fails closed until the hand-back completes.
+  It also verifies the mandatory observation and the invalidation of the old connection;
+  it does not cover the Tauri/noVNC interface end to end.

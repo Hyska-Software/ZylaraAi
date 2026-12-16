@@ -1,213 +1,217 @@
-# GitHub — pull requests e issues no Zylara
+# GitHub — pull requests and issues in Zylara
 
-Superfície majoritariamente de leitura + ações explícitas sobre o repositório do
-workspace ativo. Este documento é o contrato dos módulos que referenciam
-`docs/GITHUB.md` no código: `src-tauri/src/github/**`,
-`src-tauri/src/commands/github.rs` e `src/components/code/github/**`.
+A mostly read-only surface plus explicit actions on the active workspace
+repository. This document is the contract for the modules that reference
+`docs/GITHUB.md` in the code: `src-tauri/src/github/**`,
+`src-tauri/src/commands/github.rs` and `src/components/code/github/**`.
 
-## 1. Escopo
+## 1. Scope
 
-- A lista de pull requests e issues, o detalhe de cada item e as ações do dia a dia
-  (merge, revisão, comentários, labels, assignees, reviewers, draft/ready,
+- The list of pull requests and issues, the detail of each item and day-to-day
+  actions (merge, review, comments, labels, assignees, reviewers, draft/ready,
   update branch, checkout).
-- O repositório é sempre o do workspace ativo, resolvido a partir do remote
-  `git`; não existe seletor de repositório.
-- O token nunca chega ao renderer: o backend resolve, usa e descarta.
+- The repository is always the active workspace's, resolved from the `git`
+  remote; there is no repository selector.
+- The token never reaches the renderer: the backend resolves it, uses it and
+  discards it.
 
-Fora de escopo por enquanto: auto-merge, review comments inline, timeline do PR
-(a timeline de issues está coberta na seção 6), notificações em background e
-re-execução de checks.
+Out of scope for now: auto-merge, inline review comments, PR timeline (the
+issue timeline is covered in section 6), background notifications and
+re-running checks.
 
-## 2. Credenciais e repositório
+## 2. Credentials and repository
 
-`resolve_token` (`commands/github.rs`) usa, nesta ordem:
+`resolve_token` (`commands/github.rs`) uses, in this order:
 
-1. `secrets.json` (token salvo pelo diálogo de conexão);
-2. variável de ambiente (`GITHUB_TOKEN`/`GH_TOKEN`);
+1. `secrets.json` (token saved by the connection dialog);
+2. environment variable (`GITHUB_TOKEN`/`GH_TOKEN`);
 3. `gh auth token`.
 
-O probe do `gh` é cacheado por 60 s (`GH_CLI_CACHE_TTL`) e nunca é executado
-quando há uma fonte barata — abrir um menu não deve spawnar processo nem abrir
-console no Windows.
+The `gh` probe is cached for 60 s (`GH_CLI_CACHE_TTL`) and never runs when
+there is a cheap source — opening a menu must not spawn a process or open a
+console on Windows.
 
-`resolve_repo` lê o remote do workspace (`workspace::git::remote_url`) e aceita
-HTTPS, SSH (`ssh://` e `git@host:owner/repo`) e GHES em qualquer hostname fora
-da lista de forges conhecidos (`remote.rs`). `github.com` usa `api.github.com` e
-GraphQL; qualquer outro host usa `https://{host}/api/v3` e **não** tem GraphQL
-(`GitHubRepoRef::graphql_available`).
+`resolve_repo` reads the workspace remote (`workspace::git::remote_url`) and
+accepts HTTPS, SSH (`ssh://` and `git@host:owner/repo`) and GHES on any
+hostname outside the known forge list (`remote.rs`). `github.com` uses
+`api.github.com` and GraphQL; any other host uses `https://{host}/api/v3` and
+does **not** have GraphQL (`GitHubRepoRef::graphql_available`).
 
-## 3. Comandos IPC
+## 3. IPC commands
 
-Todos devolvem `Result<T, String>` com mensagem localizada (`github.errors.*`).
-Nomes em `snake_case` no Rust, argumentos `camelCase` no renderer (`api.ts`).
+All return `Result<T, String>` with a localized message (`github.errors.*`).
+Names in `snake_case` in Rust, `camelCase` arguments in the renderer (`api.ts`).
 
-| Grupo | Comandos |
+| Group | Commands |
 | --- | --- |
-| Conta | `github_account`, `github_set_token`, `github_clear_token` |
-| Conexão | `github_connection` |
-| Listas | `github_list_pull_requests`, `github_list_issues` |
-| Detalhes | `github_pull_request`, `github_pull_request_files`, `github_pull_request_commits`, `github_issue`, `github_issue_timeline` |
-| Metadados | `github_labels`, `github_assignable_users`, `github_milestones`, `github_branches` |
+| Account | `github_account`, `github_set_token`, `github_clear_token` |
+| Connection | `github_connection` |
+| Lists | `github_list_pull_requests`, `github_list_issues` |
+| Details | `github_pull_request`, `github_pull_request_files`, `github_pull_request_commits`, `github_issue`, `github_issue_timeline` |
+| Metadata | `github_labels`, `github_assignable_users`, `github_milestones`, `github_branches` |
 | PR | `github_create_pull_request`, `github_update_pull_request`, `github_merge_pull_request`, `github_request_reviewers`, `github_mark_pull_request_ready`, `github_convert_pull_request_to_draft`, `github_update_pull_request_branch`, `github_submit_review`, `github_checkout_pull_request` |
 | Issue | `github_create_issue`, `github_update_issue`, `github_set_issue_locked` |
-| Comuns | `github_add_comment`, `github_update_comment`, `github_delete_comment`, `github_set_labels`, `github_set_assignees` |
+| Common | `github_add_comment`, `github_update_comment`, `github_delete_comment`, `github_set_labels`, `github_set_assignees` |
 
-## 4. Listas
+## 4. Lists
 
-`filters::pull_requests`/`filters::issues` produzem um `ListRequest` com path,
-query ordenada, página e `search`.
+`filters::pull_requests`/`filters::issues` produce a `ListRequest` with path,
+sorted query, page and `search`.
 
-- Caso simples: `/repos/{owner}/{repo}/pulls` ou `/issues`.
-- Qualquer combinação de `search`, `label`, `author`, `assignee`, `stateReason`
-  (issues) e `reviewRequested` (PRs) usa `/search/issues` com qualificadores
+- Simple case: `/repos/{owner}/{repo}/pulls` or `/issues`.
+- Any combination of `search`, `label`, `author`, `assignee`, `stateReason`
+  (issues) and `reviewRequested` (PRs) uses `/search/issues` with qualifiers
   (`is:pr`/`is:issue`, `state:`, `label:"…"`, `author:`, `assignee:`,
   `review-requested:`, `reason:"…"`, `head:`, `base:`, `milestone:"…"`).
-- `stateReason` (`completed`/`not_planned`) sempre consulta o caminho de search
-  com `state:closed` + `reason:completed` ou `reason:"not planned"`, mesmo que o
-  filtro de estado esteja em `all`.
-- `head` no REST leva `owner:`; no search vai apenas a branch.
-- `state` desconhecido cai em `open`; `per_page` é limitado a 100 e `page` a 1000.
-- O envelope de resposta é lido com o header `Link` (`hasNext`).
+- `stateReason` (`completed`/`not_planned`) always queries the search path with
+  `state:closed` + `reason:completed` or `reason:"not planned"`, even when the
+  state filter is set to `all`.
+- `head` in REST carries `owner:`; in search only the branch goes.
+- An unknown `state` falls back to `open`; `per_page` is capped at 100 and
+  `page` at 1000.
+- The response envelope is read from the `Link` header (`hasNext`).
 
-Limitação conhecida: linhas vindas do `/search/issues` não têm refs nem
-estatísticas de diff (`headRef`/`baseRef` vazios, `additions`/`deletions` 0).
+Known limitation: rows coming from `/search/issues` have no refs or diff
+statistics (`headRef`/`baseRef` empty, `additions`/`deletions` 0).
 
-## 5. Detalhe do pull request
+## 5. Pull request detail
 
-`github_pull_request` agrega, em paralelo quando possível:
+`github_pull_request` aggregates, in parallel when possible:
 
-- `GET /pulls/{n}` → `GitHubPullRequestDetail.summary` + corpo + mergeabilidade;
-- `GET /commits/{sha}/check-runs` e `GET /commits/{sha}/status` →
-  `checks` (contadores), `checkRuns` (nome, status, conclusão, links) e
-  `statuses` (contextos legados);
+- `GET /pulls/{n}` → `GitHubPullRequestDetail.summary` + body + mergeability;
+- `GET /commits/{sha}/check-runs` and `GET /commits/{sha}/status` →
+  `checks` (counters), `checkRuns` (name, status, conclusion, links) and
+  `statuses` (legacy contexts);
 - `GET /pulls/{n}/reviews` → `reviews` + `reviewDecision`;
 - `GET /issues/{n}/comments` → `comments`.
 
-Coleções de reviews/comentários são paginadas até 10 páginas (100 por página).
-Falha nas chamadas de checks é silenciosa: o PR continua abrindo com `state: "none"`.
+Review/comment collections are paginated up to 10 pages (100 per page).
+A failure in the check calls is silent: the PR still opens with `state: "none"`.
 
-### 5.1 `reviewDecision` (heurística REST)
+### 5.1 `reviewDecision` (REST heuristic)
 
-Calculado em `map::review_decision`, não é o `reviewDecision` do GraphQL:
+Computed in `map::review_decision`, it is not the GraphQL `reviewDecision`:
 
-1. a última review não-`COMMENTED`/`PENDING` de cada autor vence (`DISMISSED`
-   limpa uma aprovação anterior);
-2. qualquer `CHANGES_REQUESTED` → `changes_requested`;
-3. senão, qualquer `APPROVED` → `approved`;
-4. senão, se há reviewers pendentes → `review_required`;
-5. senão `null`.
+1. the last non-`COMMENTED`/`PENDING` review from each author wins (`DISMISSED`
+   clears a previous approval);
+2. any `CHANGES_REQUESTED` → `changes_requested`;
+3. otherwise, any `APPROVED` → `approved`;
+4. otherwise, if there are pending reviewers → `review_required`;
+5. otherwise `null`.
 
-`approvedCount`/`changesRequestedCount` acompanham o detalhe. Regras de branch
-protection continuam sendo do GitHub no momento do merge.
+`approvedCount`/`changesRequestedCount` come with the detail. Branch protection
+rules remain GitHub's at merge time.
 
 ### 5.2 Checks
 
-`checkRuns` mapeia `WireCheckRun` (inclui `detailsUrl`/`htmlUrl` e timestamps);
-`statuses` mapeia `WireCombinedStatus.statuses`. O renderer deriva o estado de
-cada linha: `success|neutral|skipped` → ok, conclusão ausente → em andamento,
-qualquer outra → falha.
+`checkRuns` maps `WireCheckRun` (includes `detailsUrl`/`htmlUrl` and timestamps);
+`statuses` maps `WireCombinedStatus.statuses`. The renderer derives each row's
+state: `success|neutral|skipped` → ok, missing conclusion → in progress,
+anything else → failure.
 
 ## 6. Issues
 
-`github_issue` devolve `GitHubIssueDetail` (summary, corpo, `locked`, `closedAt`,
-milestone e comentários paginados até 10 páginas). `github_issue_timeline`
-agrega `GET /issues/{n}/timeline` em até 5 páginas (100 eventos cada):
+`github_issue` returns `GitHubIssueDetail` (summary, body, `locked`, `closedAt`,
+milestone and comments paginated up to 10 pages). `github_issue_timeline`
+aggregates `GET /issues/{n}/timeline` over up to 5 pages (100 events each):
 
-- `map::issue_timeline` normaliza `labeled`/`unlabeled`, `assigned`/`unassigned`,
+- `map::issue_timeline` normalizes `labeled`/`unlabeled`, `assigned`/`unassigned`,
   `milestoned`/`demilestoned`, `closed`/`reopened`, `renamed`, `referenced`,
-  `cross-referenced`, `locked`/`unlocked` e `pinned`/`unpinned`;
-- `commented` é descartado (a conversa já renderiza os comentários) e eventos
-  desconhecidos são ignorados, então um evento novo do GitHub não quebra a aba;
-- `cross-referenced` preenche `reference` e alimenta `linkedPulls` (deduplicado
-  por número, com `sameRepository` decidindo entre aba interna e navegador);
-- `truncated` avisa quando o limite de páginas cortou eventos.
+  `cross-referenced`, `locked`/`unlocked` and `pinned`/`unpinned`;
+- `commented` is discarded (the conversation already renders the comments) and
+  unknown events are ignored, so a new GitHub event does not break the tab;
+- `cross-referenced` fills `reference` and feeds `linkedPulls` (deduplicated by
+  number, with `sameRepository` deciding between internal tab and browser);
+- `truncated` signals when the page limit cut off events.
 
-Ações específicas:
+Specific actions:
 
-- **Lock/unlock**: `github_set_issue_locked` usa `POST`/`DELETE
-  /issues/{n}/lock` (204; `post_ok` ignora o corpo). A UI mostra o item pelo
-  estado `locked` do detalhe.
-- **Milestone**: picker no cabeçalho via `github_update_issue` com
-  `milestone`/`clearMilestone`; o diálogo de criação também envia `milestone`
-  para `github_create_issue`.
-- **Filtros da lista**: `assignee` (atribuídas a mim), `sort`
-  (`created`/`updated`/`comments`) e `stateReason`; o motivo força
-  `/search/issues` com `state:closed` + `reason:completed` ou
+- **Lock/unlock**: `github_set_issue_locked` uses `POST`/`DELETE
+  /issues/{n}/lock` (204; `post_ok` ignores the body). The UI shows the item
+  from the detail's `locked` state.
+- **Milestone**: picker in the header via `github_update_issue` with
+  `milestone`/`clearMilestone`; the creation dialog also sends `milestone`
+  to `github_create_issue`.
+- **List filters**: `assignee` (assigned to me), `sort`
+  (`created`/`updated`/`comments`) and `stateReason`; the reason forces
+  `/search/issues` with `state:closed` + `reason:completed` or
   `reason:"not planned"`.
 
-## 7. Mutações e regras
+## 7. Mutations and rules
 
-- **Merge**: `PUT /pulls/{n}/merge` com método, `sha` (proteção contra head
-  movido) e `deleteBranch`; a branch só é apagada quando o head pertence ao
-  repositório. O resultado traz `branchDeleted: true|false|null` para o toast.
-- **Reviewers**: o backend calcula o delta (add/remove) contra o PR atual.
-- **Draft/ready**: somente GraphQL (`markPullRequestReadyForReview`,
-  `convertPullRequestToDraft`) e somente em `github.com`; em GHES a ação é
-  escondida no renderer e rejeitada por `github.errors.graphqlUnavailable`.
-- **Update branch**: `PUT /pulls/{n}/update-branch` com `expectedHeadSha`
-  opcional; a resposta pode ser 202/204, então o cliente usa `put_ok` (só o
-  status importa). Indisponível para a API é reportado como conflito/validação.
-- **Checkout**: `fetch refs/pull/{n}/head` + branch local `pr-{n}`
-  (`workspace::git::fetch_pull_request`). O renderer dispara
-  `zylara:code-workspace-refresh` para o CodePanel recarregar árvore e branch.
-- **Comentários**: qualquer usuário autenticado; edição/exclusão só do autor é
-  validada pelo GitHub.
+- **Merge**: `PUT /pulls/{n}/merge` with method, `sha` (protection against a
+  moved head) and `deleteBranch`; the branch is only deleted when the head
+  belongs to the repository. The result carries `branchDeleted: true|false|null`
+  for the toast.
+- **Reviewers**: the backend computes the delta (add/remove) against the current PR.
+- **Draft/ready**: GraphQL only (`markPullRequestReadyForReview`,
+  `convertPullRequestToDraft`) and only on `github.com`; on GHES the action is
+  hidden in the renderer and rejected by `github.errors.graphqlUnavailable`.
+- **Update branch**: `PUT /pulls/{n}/update-branch` with optional
+  `expectedHeadSha`; the response may be 202/204, so the client uses `put_ok`
+  (only the status matters). Unavailable for the API is reported as
+  conflict/validation.
+- **Checkout**: `fetch refs/pull/{n}/head` + local branch `pr-{n}`
+  (`workspace::git::fetch_pull_request`). The renderer fires
+  `zylara:code-workspace-refresh` so the CodePanel reloads the tree and branch.
+- **Comments**: any authenticated user; author-only edit/delete is validated
+  by GitHub.
 
-## 8. Cache do renderer (`githubStore`)
+## 8. Renderer cache (`githubStore`)
 
-| Cache | Chave | Invalidação |
+| Cache | Key | Invalidation |
 | --- | --- | --- |
 | `connections` | `workspaceId` | `loadConnection(refresh)` |
-| `pullRequests` / `issues` | `gitHubListKey(workspaceId, filter)` | `invalidateLists(workspaceId)` após mutação |
+| `pullRequests` / `issues` | `gitHubListKey(workspaceId, filter)` | `invalidateLists(workspaceId)` after mutation |
 | `pullRequestDetails` / `pullRequestFiles` / `pullRequestCommits` | `gitHubItemKey(workspaceId, number)` | `load*({ refresh: true })` |
-| `issueDetails` / `issueTimelines` | idem | `loadIssue`/`loadIssueTimeline({ refresh: true })` |
+| `issueDetails` / `issueTimelines` | same | `loadIssue`/`loadIssueTimeline({ refresh: true })` |
 | `metas` | `workspaceId` | `loadMeta({ refresh: true })` |
 | `labels` | `workspaceId` | `loadLabels({ refresh: true })` |
-| `account` | — | TTL de 60 s (`GITHUB_ACCOUNT_TTL_MS`) |
+| `account` | — | 60 s TTL (`GITHUB_ACCOUNT_TTL_MS`) |
 
-`connect`/`disconnect` zera os caches e incrementa `cacheEpoch` (os efeitos dos
-views dependem dele para recarregar). O detalhe é atualizado silenciosamente
-quando a janela ganha foco (`useGitHubFocusRefresh`, mínimo de 30 s) e a
-mergeabilidade (`mergeable: null`) é reconsultada até 3 vezes.
+`connect`/`disconnect` clears the caches and increments `cacheEpoch` (view
+effects depend on it to reload). The detail is refreshed silently when the
+window gains focus (`useGitHubFocusRefresh`, minimum of 30 s) and mergeability
+(`mergeable: null`) is re-queried up to 3 times.
 
 ## 9. UI
 
-- `GitHubPullRequestsView`: abas centrais da lista (`openCodePullRequests`),
-  filtros de estado/busca/meus/review pedida/label/ordenação, paginação,
-  refresh, criação.
-- `GitHubPullRequestView`: seções Conversa/Arquivos/Commits/Checks, merge box,
-  labels/assignees/reviewers, ações (abrir no GitHub, checkout, update branch,
-  ready/draft, editar, fechar/reabrir) e revisão.
-- `GitHubIssuesView`: filtros de estado/busca/autor/atribuído/label/milestone/
-  motivo do fechamento/ordenação, paginação, criação com milestone.
-- `GitHubIssueView`: seções Conversa/Atividade, PRs vinculados, lock/unlock,
-  labels/assignees/milestone, edição, fechamento com motivo e comentários.
-- `GitHubShared`: estados de erro/vazio/loading, badges, pickers, diálogo de
-  conexão e hooks compartilhados.
+- `GitHubPullRequestsView`: central list tabs (`openCodePullRequests`),
+  state/search/mine/review requested/label/sort filters, pagination, refresh,
+  creation.
+- `GitHubPullRequestView`: Conversation/Files/Commits/Checks sections, merge box,
+  labels/assignees/reviewers, actions (open on GitHub, checkout, update branch,
+  ready/draft, edit, close/reopen) and review.
+- `GitHubIssuesView`: state/search/author/assignee/label/milestone/close
+  reason/sort filters, pagination, creation with milestone.
+- `GitHubIssueView`: Conversation/Activity sections, linked PRs, lock/unlock,
+  labels/assignees/milestone, editing, closing with reason and comments.
+- `GitHubShared`: error/empty/loading states, badges, pickers, connection
+  dialog and shared hooks.
 
-Toda cópia vem de `code:github.*` em `src/locales/{en,pt-BR,es}`.
+All copy comes from `code:github.*` in `src/locales/{en,pt-BR,es}`.
 
-## 10. Erros e limites
+## 10. Errors and limits
 
-`GitHubError` classifica `network`, `timeout`, `unauthorized`, `forbidden`,
-`rateLimited` (com reset em ms), `notFound`, `conflict`, `validation`, `server`
-e `unsupported`; a mensagem já sai localizada do backend. Leituras têm timeout de
-30 s e mutações de 60 s. O renderer não faz polling agressivo: refresh de foco é
-limitado a 30 s e a sondagem de mergeabilidade para em 3 tentativas.
+`GitHubError` classifies `network`, `timeout`, `unauthorized`, `forbidden`,
+`rateLimited` (with reset in ms), `notFound`, `conflict`, `validation`, `server`
+and `unsupported`; the message already comes localized from the backend. Reads
+time out at 30 s and mutations at 60 s. The renderer does not poll aggressively:
+focus refresh is limited to 30 s and the mergeability probe stops after 3 attempts.
 
-## 11. Como estender
+## 11. How to extend
 
-Ao adicionar um comando:
+When adding a command:
 
-1. tipo de domínio em `src-tauri/src/domain.rs` (`#[serde(rename_all = "camelCase")]`);
-2. wire shape em `src-tauri/src/github/wire.rs` (campos `#[serde(default)]`);
-3. mapeamento puro + teste em `src-tauri/src/github/map.rs`;
-4. comando em `src-tauri/src/commands/github.rs` e registro em `src-tauri/src/lib.rs`;
-5. binding em `src/lib/api.ts` e tipo em `src/lib/types.ts`;
-6. loader no `githubStore` (com `refresh` e invalidação) quando for leitura;
-7. UI em `src/components/code/github` + chaves em `src/locales/{en,pt-BR,es}`;
+1. domain type in `src-tauri/src/domain.rs` (`#[serde(rename_all = "camelCase")]`);
+2. wire shape in `src-tauri/src/github/wire.rs` (fields `#[serde(default)]`);
+3. pure mapping + test in `src-tauri/src/github/map.rs`;
+4. command in `src-tauri/src/commands/github.rs` and registration in `src-tauri/src/lib.rs`;
+5. binding in `src/lib/api.ts` and type in `src/lib/types.ts`;
+6. loader in `githubStore` (with `refresh` and invalidation) when it is a read;
+7. UI in `src/components/code/github` + keys in `src/locales/{en,pt-BR,es}`;
 8. `cargo test --lib github`, `npm run typecheck`, `npx vitest run src/components/code/github`, `node scripts/check-i18n.mjs`.
 
-Regras: nunca logar o token, nunca montar URL com input do usuário sem clamp,
-sempre devolver mensagens localizadas e manter mutações como gesto explícito do
-usuário (o modelo não chama comandos GitHub).
+Rules: never log the token, never build a URL from user input without clamping,
+always return localized messages and keep mutations as an explicit user gesture
+(the model does not call GitHub commands).

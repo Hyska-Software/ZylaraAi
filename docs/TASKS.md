@@ -1,28 +1,28 @@
-# Tarefas delegadas — contrato
+# Delegated tasks — contract
 
-> Estado: schema, máquina de estados, tools, scheduler em background, múltiplos
-> turnos com orçamento, cancelamento real, lease heartbeat, handoff imediato,
-> retomada e quadro kanban global. Tarefas são trabalho durável com dono,
-> orçamento e thread própria.
+> State: schema, state machine, tools, background scheduler, multiple
+> turns with budget, real cancellation, lease heartbeat, immediate handoff,
+> resume and global kanban board. Tasks are durable work with an owner,
+> budget and their own thread.
 
-## Modelo
+## Model
 
 `agent_tasks`:
 
 - `owner_agent_id`, `created_by_agent_id`, `created_by_user`;
-- `channel_id`, `parent_task_id` (profundidade máxima 2);
+- `channel_id`, `parent_task_id` (maximum depth 2);
 - `title`, `brief`, `acceptance`;
 - `status`: `queued | accepted | running | waiting_input | waiting_approval |
   review | handoff_pending | done | cancelled | failed | declined`;
 - `max_turns`, `max_tokens`, `max_cost`, `deadline_at`;
-- `conversation_id` (thread oculta), `origin_conversation_id` (quem delegou),
+- `conversation_id` (hidden thread), `origin_conversation_id` (who delegated),
   `result`, `result_artifact_ids`;
 - `lease_until`, `handoff_count`, `version`.
 
-`agent_task_events` registra cada transição (from/to, ator, payload JSON) para
-auditoria. `conversations.task_id` liga a thread à tarefa.
+`agent_task_events` records every transition (from/to, actor, JSON payload) for
+auditing. `conversations.task_id` links the thread to the task.
 
-## Transições
+## Transitions
 
 - `queued → accepted | running | declined | cancelled | failed`
 - `accepted → running | review | done | declined | handoff_pending | cancelled |
@@ -34,100 +34,100 @@ auditoria. `conversations.task_id` liga a thread à tarefa.
 - `review → queued | running | accepted | done | handoff_pending | failed |
   cancelled`
 - `handoff_pending → accepted | running | queued | declined | cancelled |
-  failed` (linhas legadas; novas transferências já entram `accepted`)
+  failed` (legacy rows; new transfers already enter `accepted`)
 
-`version`/`lease_until` evitam dois runners na mesma tarefa. O claim usa CAS;
-o lease expira em 30 min, o runner renova a cada 5 min e o sweep recupera
-`running` com lease vencido. `queued`/`accepted` com deadline vencido viram
+`version`/`lease_until` prevent two runners on the same task. The claim uses CAS;
+the lease expires after 30 min, the runner renews it every 5 min and the sweep recovers
+`running` with an expired lease. `queued`/`accepted` with an expired deadline become
 `failed` (`AGENT_TASK_DEADLINE`).
 
 ## Tools
 
-Criação/transferência (capability `delegation`): `delegate_task`,
+Creation/transfer (capability `delegation`): `delegate_task`,
 `handoff_task`, `send_message`.
-Dono (sempre disponíveis): `task_list`, `task_get`, `task_wait`, `task_cancel`,
+Owner (always available): `task_list`, `task_get`, `task_wait`, `task_cancel`,
 `accept_task`, `decline_task`, `update_task`, `finish_task`.
 
-- `delegate_task` — cria tarefa para outro agente; rejeita auto-delegação,
-  herda canal (inclusive de uma thread de tarefa) e tarefa-pai. Um líder de
-  canal pode usar a tool mesmo com a capability `delegation` desligada; os
-  demais membros continuam exigindo a capability.
-- `task_list` / `task_get` — escopados ao dono/criador/canal do chamador.
-- `task_wait` — espera até 300 s por um estado estável (`done`, `failed`,
+- `delegate_task` — creates a task for another agent; rejects self-delegation,
+  inherits the channel (including from a task thread) and the parent task. A channel
+  leader can use the tool even with the `delegation` capability off; other
+  members still require the capability.
+- `task_list` / `task_get` — scoped to the caller's owner/creator/channel.
+- `task_wait` — waits up to 300 s for a stable state (`done`, `failed`,
   `cancelled`, `declined`, `review`, `waiting_input`, `waiting_approval`);
-  devolve `waitTimedOut` sem alterar a tarefa.
-- `task_cancel` — dono ou criador encerra uma tarefa não terminal; a transição
-  é auditada em `agent_task_events`. O turno em execução observa o novo status
-  no próximo passo (cancelamento cooperativo); o comando de UI continua sendo o
-  caminho para interromper imediatamente.
-- `accept_task` / `decline_task` — aceite/recusa pelo dono.
-- `handoff_task` — transfere imediatamente (máx. 3), zera `conversation_id` e
-  exige que o destino seja membro do canal; recusa no primeiro turno é possível.
-- `update_task` — progresso (`running`, `waiting_input`, `waiting_approval`,
+  returns `waitTimedOut` without changing the task.
+- `task_cancel` — owner or creator ends a non-terminal task; the transition
+  is audited in `agent_task_events`. The running turn observes the new status
+  on the next step (cooperative cancellation); the UI command remains the
+  path to stop immediately.
+- `accept_task` / `decline_task` — accept/decline by the owner.
+- `handoff_task` — transfers immediately (max 3), clears `conversation_id` and
+  requires the target to be a channel member; declining on the first turn is possible.
+- `update_task` — progress (`running`, `waiting_input`, `waiting_approval`,
   `review`).
-- `finish_task` — resultado + artefatos validados; só o dono.
-- `send_message` — publica no canal se o agente for membro (16k chars).
+- `finish_task` — validated result + artifacts; owner only.
+- `send_message` — posts to the channel if the agent is a member (16k chars).
 
-Limites:
+Limits:
 
-- 3 tarefas abertas por agente;
-- profundidade de delegação 2;
-- 3 handoffs por tarefa;
-- orçamento por tarefa (turnos/tokens/custo), deadline e limite diário local
-  por agente;
-- tarefas fora de um run rodam com `approvals: None`/`questions: None`.
-  Tarefas coordenadas usam os registros interativos de aprovação e perguntas.
-  A resposta a `waiting_input` é gravada antes de reenfileirar a tarefa.
+- 3 open tasks per agent;
+- delegation depth 2;
+- 3 handoffs per task;
+- per-task budget (turns/tokens/cost), deadline and local daily limit
+  per agent;
+- tasks outside a run execute with `approvals: None`/`questions: None`.
+  Coordinated tasks use the interactive approval and question records.
+  The answer to `waiting_input` is recorded before re-enqueueing the task.
 
 ## Runner
 
 `commands/tasks.rs`:
 
-- tick a cada 5 s em paralelo; faz sweep de deadline/lease e não espera uma
-  tarefa terminar para pegar as próximas;
-- pega `queued`/`accepted` e adquire um slot do `ConcurrencyGovernor` por turno;
-- `claim` CAS + heartbeat de lease por dono; nunca reutiliza a thread de outro
-  dono (handoff cria thread nova);
-- cria/reusa a thread da tarefa (`mode=agent`, `task_id`);
-- roda até `max_turns` (16 passos por turno), checando deadline/custo/tokens
-  antes de cada continuação; `TurnResult.error` vira falha, não sucesso;
-- para em `waiting_input`/`waiting_approval`/`review`; `resume_agent_task`
-  devolve para `queued`;
-- `run_agent_task_now` inicia em background e retorna sem bloquear;
-- `cancel_agent_task` cancela o turno/conversa antes de mudar o status e o
-  runner não escreve transição terminal depois do cancelamento;
-- terminais entregam uma mensagem `system` em `origin_conversation_id`
-  (resultado como dados, não instrução) e publicam no canal quando aplicável;
-  quando o dono conclui pela tool `finish_task`, o runner observa o `done` e
-  publica o resultado no canal mesmo sem transicionar a tarefa de novo;
-- cada turno de tarefa persiste `turn_events` e emite `zylara:turn-event`, então
-  abrir a thread da tarefa durante a execução mostra streaming/passos em vez de
-  um transcript vazio;
-- tarefas criadas a partir da thread de um líder de canal ficam retidas enquanto
-  o turno do líder está ativo; o reply dele é publicado primeiro e o próximo
-  tick do scheduler inicia as tarefas;
-- emite `zylara:agent-task-updated` (com `originConversationId`) no claim, em
-  cada transição relevante e no fim.
+- ticks every 5 s in parallel; sweeps deadline/lease and does not wait for a
+  task to finish before picking up the next ones;
+- picks up `queued`/`accepted` and acquires a `ConcurrencyGovernor` slot per turn;
+- CAS `claim` + lease heartbeat per owner; never reuses another owner's
+  thread (handoff creates a new thread);
+- creates/reuses the task thread (`mode=agent`, `task_id`);
+- runs up to `max_turns` (16 steps per turn), checking deadline/cost/tokens
+  before each continuation; `TurnResult.error` becomes a failure, not success;
+- stops at `waiting_input`/`waiting_approval`/`review`; `resume_agent_task`
+  returns it to `queued`;
+- `run_agent_task_now` starts in the background and returns without blocking;
+- `cancel_agent_task` cancels the turn/conversation before changing the status and the
+  runner does not write a terminal transition after cancellation;
+- terminals deliver a `system` message at `origin_conversation_id`
+  (result as data, not instruction) and post to the channel when applicable;
+  when the owner finishes via the `finish_task` tool, the runner observes `done` and
+  posts the result to the channel even without transitioning the task again;
+- each task turn persists `turn_events` and emits `zylara:turn-event`, so
+  opening the task thread during execution shows streaming/steps instead of
+  an empty transcript;
+- tasks created from a channel leader's thread are held while
+  the leader's turn is active; its reply is posted first and the next
+  scheduler tick starts the tasks;
+- emits `zylara:agent-task-updated` (with `originConversationId`) on claim, on
+  each relevant transition and at the end.
 
 ## UI
 
-- Menu do agente → **Tarefas** (`AgentTasksDialog`): lista, cria, executa agora,
-  retoma, cancela e mostra orçamento/resultado/deadline.
-- Botão **Quadro de tarefas** no topo da sidebar (`AgentTaskBoardDialog`):
-  colunas Em fila / Em andamento / Aguardando / Revisão / Concluídas /
-  Encerradas, cards com dono/orçamento/status, abrir thread, retomar,
-  reatribuir e cancelar. O quadro mostra apenas tarefas com atividade nas
-  últimas 24h e cada coluna rola independentemente quando passa de duas
-  tarefas.
-- Diálogo **Atividade** lista turnos do renderer e turnos de fundo registrados
-  no backend, aprovações/perguntas pendentes e tarefas aguardando o usuário.
-- Canal: mensagens de tarefa usam o mesmo histórico; o resultado é publicado
-  como mensagem do agente e emite `zylara:agent-channel-updated`.
-- Eventos atualizam o renderer via `zylara:agent-task-updated`.
+- Agent menu → **Tasks** (`AgentTasksDialog`): lists, creates, runs now,
+  resumes, cancels and shows budget/result/deadline.
+- **Task board** button at the top of the sidebar (`AgentTaskBoardDialog`):
+  columns Queued / In progress / Waiting / Review / Completed /
+  Closed, cards with owner/budget/status, open thread, resume,
+  reassign and cancel. The board shows only tasks with activity in the
+  last 24h and each column scrolls independently when it has more than two
+  tasks.
+- **Activity** dialog lists renderer turns and background turns recorded
+  in the backend, pending approvals/questions and tasks waiting for the user.
+- Channel: task messages use the same history; the result is posted
+  as an agent message and emits `zylara:agent-channel-updated`.
+- Events update the renderer via `zylara:agent-task-updated`.
 
-## Limitações atuais
+## Current limitations
 
-- O quadro é global (sidebar), não embutido por canal.
-- Aprovações de tarefa em background dependem do card/notificação; não há
-  reassign automático por falha.
-- O scheduler só roda com o app aberto (local-first).
+- The board is global (sidebar), not embedded per channel.
+- Background task approvals rely on the card/notification; there is no
+  automatic reassignment on failure.
+- The scheduler only runs while the app is open (local-first).

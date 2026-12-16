@@ -1,56 +1,56 @@
-# Ícones de marca dos modelos — integração LobeHub Icons
+# Model brand icons — LobeHub Icons integration
 
-> Status: **implementado e verificado** (2026-10-24). Fonte visual:
-> [icons.lobehub.com](https://icons.lobehub.com) (projeto
-> [lobehub/lobe-icons](https://github.com/lobehub/lobe-icons), licença MIT).
-> Este documento registra a análise da biblioteca, a decisão de integração, o
-> mapeamento família → marca e como mantê-lo.
+> Status: **implemented and verified** (2026-10-24). Visual source:
+> [icons.lobehub.com](https://icons.lobehub.com) (project
+> [lobehub/lobe-icons](https://github.com/lobehub/lobe-icons), MIT license).
+> This document records the library analysis, the integration decision, the
+> family → brand mapping and how to maintain it.
 
-## 1. Objetivo
+## 1. Goal
 
-Substituir as iniciais genéricas dos avatares de modelo ("DS", "GL", "DE") por
-**o ícone oficial de cada marca** no pill do composer, no popover do
-seletor, no dialog de modelos, na bolha de detalhes e no dialog de modelo
-bloqueado — mantendo a linguagem visual calma do Zylara (tokens, superfícies
-neutras) e a legibilidade nos temas claro e escuro.
+Replace the generic initials of model avatars ("DS", "GL", "DE") with
+**each brand's official icon** in the composer pill, the selector popover, the
+models dialog, the details bubble and the blocked model dialog — keeping Zylara's
+calm visual language (tokens, neutral surfaces) and readability in the light and
+dark themes.
 
-## 2. Análise da biblioteca
+## 2. Library analysis
 
-A LobeHub publica a coleção em dois pacotes npm distintos:
+LobeHub publishes the collection in two distinct npm packages:
 
-| Pacote | Versão analisada | Conteúdo | Tamanho | Dependências |
+| Package | Analyzed version | Content | Size | Dependencies |
 | --- | --- | --- | --- | --- |
-| `@lobehub/icons` | 6.9.0 | 353 marcas como componentes React (354 pastas em `es/`; uma é a infraestrutura `hooks`); cada pasta `es/<Marca>/` expõe `Mono`, `Color`, `Avatar`, `Combine`, `Text`, `Brand`, `BrandColor`, `BrandMono`, `modelConfig`, `providerConfig`… | ~9,8 MB (unpacked) | runtime: `es-toolkit`, `lucide-react`, `polished`; **peer: `@lobehub/ui` ^6** (kit de UI inteiro), `react` ^19 |
-| `@lobehub/icons-static-svg` | 1.98.0 | 978 arquivos SVG planos em `icons/` (`<marca>.svg` mono com `fill="currentColor"`, `<marca>-color.svg`, `<marca>-text.svg`, variantes `brand`) | ~800 KB (packed) / ~2,4 MB (unpacked) | nenhuma |
+| `@lobehub/icons` | 6.9.0 | 353 brands as React components (354 folders in `es/`; one is the `hooks` infrastructure); each `es/<Brand>/` folder exposes `Mono`, `Color`, `Avatar`, `Combine`, `Text`, `Brand`, `BrandColor`, `BrandMono`, `modelConfig`, `providerConfig`… | ~9.8 MB (unpacked) | runtime: `es-toolkit`, `lucide-react`, `polished`; **peer: `@lobehub/ui` ^6** (full UI kit), `react` ^19 |
+| `@lobehub/icons-static-svg` | 1.98.0 | 978 flat SVG files in `icons/` (`<brand>.svg` mono with `fill="currentColor"`, `<brand>-color.svg`, `<brand>-text.svg`, `brand` variants) | ~800 KB (packed) / ~2.4 MB (unpacked) | none |
 
-Detalhes que pesaram na decisão:
+Details that weighed on the decision:
 
-1. **O pacote React só importa `@lobehub/ui` nas variantes `Avatar`, `Combine`,
-   `Brand`, `Text` e nos helpers `ModelIcon`/`ProviderIcon`** (via
-   `features/IconAvatar` e `features/IconCombine`). Os componentes `Mono` e
-   `Color` de cada marca são SVG puro. Ainda assim, o peer `@lobehub/ui` é
-   declarado no `package.json`, e o pnpm 10 o auto-instalaria (kit completo,
-   antd-like) só para compilar — custo desnecessário para renderizar glifos.
-2. A biblioteca tem **uma tabela oficial de resolução modelo → marca** em
-   `src/features/modelConfig.ts` (`modelMappings`), com regex por linha de
-   modelo (`modelMappings` é a fonte de verdade usada pelo `ModelIcon` do
-   LobeChat). É essa tabela que fundamenta o nosso mapeamento por família (§4).
-3. As variantes **mono** são as recomendadas para UI temática: `fill="currentColor"`,
-   então o glifo herda `text-*` do tema (claro/escuro) e convive com os tiles
-   de token que o app já usa. As variantes `color` têm cores fixas — várias
-   ficariam ilegíveis no tema escuro (OpenAI/Grok são `#000`, Qwen é `#082dff`).
-4. Para um app Tauri offline, importar 16 SVGs via Vite `?raw` é melhor que
-   carregar 978 arquivos, um catálogo de componentes de 9,8 MB ou CDN.
+1. **The React package only imports `@lobehub/ui` in the `Avatar`, `Combine`,
+   `Brand`, `Text` variants and in the `ModelIcon`/`ProviderIcon` helpers** (via
+   `features/IconAvatar` and `features/IconCombine`). Each brand's `Mono` and
+   `Color` components are pure SVG. Even so, the `@lobehub/ui` peer is
+   declared in `package.json`, and pnpm 10 would auto-install it (full kit,
+   antd-like) just to compile — unnecessary cost to render glyphs.
+2. The library has **an official model → brand resolution table** in
+   `src/features/modelConfig.ts` (`modelMappings`), with regex per model line
+   (`modelMappings` is the source of truth used by LobeChat's `ModelIcon`). It is this
+   table that grounds our family mapping (§4).
+3. The **mono** variants are the recommended ones for themed UI: `fill="currentColor"`,
+   so the glyph inherits the theme's `text-*` (light/dark) and coexists with the
+   token tiles the app already uses. The `color` variants have fixed colors — several
+   would be illegible in the dark theme (OpenAI/Grok are `#000`, Qwen is `#082dff`).
+4. For an offline Tauri app, importing 16 SVGs via Vite `?raw` is better than
+   loading 978 files, a 9.8 MB component catalog or a CDN.
 
-### Decisão
+### Decision
 
-- Dependência: **`@lobehub/icons-static-svg@1.98.0`** (pin exato — os nomes de
-  arquivo são o contrato; atualizações exigem revisão do mapa e dos testes).
-- Renderização: SVGs **mono** inline (`?raw` + `dangerouslySetInnerHTML` de
-  constante interna, nunca de input do usuário), tingidos por `currentColor`.
-- Sem CDN, sem React components da LobeHub, sem `@lobehub/ui`.
+- Dependency: **`@lobehub/icons-static-svg@1.98.0`** (exact pin — the file
+  names are the contract; updates require reviewing the map and the tests).
+- Rendering: **mono** inline SVGs (`?raw` + `dangerouslySetInnerHTML` of an
+  internal constant, never of user input), tinted via `currentColor`.
+- No CDN, no LobeHub React components, no `@lobehub/ui`.
 
-## 3. Arquitetura
+## 3. Architecture
 
 ```
 data/catalog.json  (family por modelo)
@@ -70,23 +70,23 @@ src/components/models/FamilyAvatar.tsx ── tile circular com tokens + glifo
         └─ ModelPickerDialog (bloqueado) ── 32 px
 ```
 
-- **`src/lib/modelIcons.ts`** (puro, sem JSX/assets): chaves, rótulos,
-  normalização (`trim`, minúsculas, `_`/espaço → `-`), aliases de fornecedor e
-  fallback de iniciais. Testável sem DOM.
-- **`src/lib/modelIconAssets.ts`**: importa os 16 SVGs mono com `?raw`. Só as
-  marcas usadas entram no bundle (tree-shaking por import explícito).
-- **`FamilyAvatar`**: mantém a API pública anterior (`FamilyAvatarProps`,
-  `FamilyAvatar`, `familyAvatarVisual`) e o tile circular com os tokens de cor
-  por família; quando há marca, o interior do tile passa a ser o glifo (~58% do
-  tamanho, herdando `currentColor`); quando não há, continuam as iniciais.
-- Nenhuma mudança de contrato IPC, backend ou `data/catalog.json`: o ícone é
-  derivado no renderer a partir de `ModelInfo.family`.
+- **`src/lib/modelIcons.ts`** (pure, no JSX/assets): keys, labels,
+  normalization (`trim`, lowercase, `_`/space → `-`), vendor aliases and
+  initials fallback. Testable without DOM.
+- **`src/lib/modelIconAssets.ts`**: imports the 16 mono SVGs with `?raw`. Only the
+  used brands enter the bundle (tree-shaking by explicit import).
+- **`FamilyAvatar`**: keeps the previous public API (`FamilyAvatarProps`,
+  `FamilyAvatar`, `familyAvatarVisual`) and the circular tile with the color tokens
+  per family; when a brand exists, the inside of the tile becomes the glyph (~58% of the
+  size, inheriting `currentColor`); when there is none, the initials remain.
+- No change to the IPC contract, backend or `data/catalog.json`: the icon is
+  derived in the renderer from `ModelInfo.family`.
 
-### Cores
+### Colors
 
-O tile reutiliza os tokens que já existiam para cada família (sem hex solto):
+The tile reuses the tokens that already existed for each family (no loose hex):
 
-| Marca | Tile |
+| Brand | Tile |
 | --- | --- |
 | Claude | `bg-warning-soft text-warning` |
 | DeepSeek | `bg-surface-active text-accent` |
@@ -106,17 +106,17 @@ O tile reutiliza os tokens que já existiam para cada família (sem hex solto):
 | StepFun | `bg-success-soft text-success` |
 | fallback | `bg-surface-hover text-foreground-muted` |
 
-## 4. Mapeamento família → marca
+## 4. Family → brand mapping
 
-Espelha o `modelMappings` oficial da LobeHub v6.9.0, normalizado para as
-famílias do nosso catálogo (`.research/catalog-raw.json` → `data/catalog.json`):
+Mirrors LobeHub's official `modelMappings` v6.9.0, normalized to our catalog's
+families (`.research/catalog-raw.json` → `data/catalog.json`):
 
-| Família no catálogo | Ícone LobeHub | Arquivo | Evidência no `modelConfig.ts` da LobeHub |
+| Family in catalog | LobeHub icon | File | Evidence in LobeHub's `modelConfig.ts` |
 | --- | --- | --- | --- |
 | `claude` | Claude | `claude.svg` | `claude` |
 | `deepseek` | DeepSeek | `deepseek.svg` | `deepseek` |
 | `gemini` | Gemini | `gemini.svg` | `gemini` |
-| `glm` | **Z.ai (ZAI)** | `zai.svg` | `^glm-5`, `/glm-5`, `-glm-5` — casam **antes** do ChatGLM |
+| `glm` | **Z.ai (ZAI)** | `zai.svg` | `^glm-5`, `/glm-5`, `-glm-5` — match **before** ChatGLM |
 | `gpt` | OpenAI | `openai.svg` | `^gpt-`, `/gpt-`, `openai` |
 | `grok` | Grok | `grok.svg` | `^grok-`, `/grok-` |
 | `hy` | Hunyuan | `hunyuan.svg` | `hunyuan`, `hy3`, `hy4` |
@@ -125,83 +125,83 @@ famílias do nosso catálogo (`.research/catalog-raw.json` → `data/catalog.jso
 | `mimo` | Xiaomi MiMo | `xiaomimimo.svg` | `^mimo-`, `/mimo-` |
 | `minimax` | Minimax | `minimax.svg` | `minimax`, `abab` |
 | `mistral` | Mistral | `mistral.svg` | `mistral`, `codestral`, `devstral`, … |
-| `muse` | **Meta** | `meta.svg` | `(^|/)muse-(spark|wonder)($|-)` (modelos Muse são da Meta) |
+| `muse` | **Meta** | `meta.svg` | `(^|/)muse-(spark|wonder)($|-)` (Muse models belong to Meta) |
 | `nemotron` | NVIDIA | `nvidia.svg` | `nemotron`, `nemoretriever`, `neva-`, `nv-` |
 | `qwen` | Qwen | `qwen.svg` | `qwen`, `qwq`, `qvq`, `wanx`, `tongyi` |
 | `step` | StepFun | `stepfun.svg` | `step` |
-| `default` | **sem marca** | — | Beam/Omen/Big Pickle/Flint não existem na coleção → fallback |
+| `default` | **no brand** | — | Beam/Omen/Big Pickle/Flint do not exist in the collection → fallback |
 
-Aliases aceitos pelo resolver (para sobreviver a mudanças de catálogo):
+Aliases accepted by the resolver (to survive catalog changes):
 `anthropic→claude`, `google→gemini`, `openai/codex→openai`, `xai→grok`,
 `zhipu/chatglm/glmv/glm-v→zai`, `hunyuan→hunyuan`, `moonshot→kimi`, `meta/metaai→meta`,
-`nvidia→nvidia`, `stepfun→stepfun`, `xiaomi-mimo→xiaomimimo`. São decisões de
-produto: apontam para a marca principal da família no app (ex.: `anthropic` e
-`claude` mostram o mesmo glifo), não replicam a distinção fornecedor × modelo
-da tabela oficial quando ela não aparece no catálogo.
+`nvidia→nvidia`, `stepfun→stepfun`, `xiaomi-mimo→xiaomimimo`. They are
+product decisions: they point to the family's main brand in the app (e.g. `anthropic` and
+`claude` show the same glyph), they do not replicate the vendor × model distinction
+of the official table when it does not appear in the catalog.
 
-### Limitações conhecidas
+### Known limitations
 
-- A resolução é **por família**, não por id de modelo. Hoje isso acerta todos
-  os 120 modelos do catálogo. Se entrarem modelos de submarcas que a LobeHub
-  distingue (ex.: GLM antigo → ChatGLM, `gemini-*-image` → Nano Banana,
-  `gpt-*-codex` → variante Codex), será preciso evoluir para resolução por
-  id/nome (como o `ModelIcon` da LobeHub faz com regex) antes de exibir o
-  glifo — a família sozinha passaria a ser ambígua.
-- `default` (Beam/Omen/Big Pickle/Flint) fica no fallback de iniciais; se a
-  LobeHub publicar uma marca para eles, basta seguir §5.
+- Resolution is **by family**, not by model id. Today this gets all
+  the catalog's 120 models right. If models from sub-brands that LobeHub
+  distinguishes enter (e.g. old GLM → ChatGLM, `gemini-*-image` → Nano Banana,
+  `gpt-*-codex` → Codex variant), resolution by id/name will need to evolve
+  (as LobeHub's `ModelIcon` does with regex) before displaying the
+  glyph — the family alone would become ambiguous.
+- `default` (Beam/Omen/Big Pickle/Flint) stays on the initials fallback; if
+  LobeHub publishes a brand for them, just follow §5.
 
 ### Fallback
 
-Famílias sem marca oficial (`default` e futuras) mantêm o avatar neutro com
-**iniciais do nome do modelo** (ex.: "Beam Free" → `BF`, "Big Pickle" → `BP`),
-não da família — assim o tile continua identificando o modelo. É o equivalente
-ao `DefaultAvatar` da LobeHub, adaptado à linguagem do app.
+Families without an official brand (`default` and future ones) keep the neutral avatar with
+**initials from the model name** (e.g. "Beam Free" → `BF`, "Big Pickle" → `BP`),
+not from the family — so the tile keeps identifying the model. It is the equivalent
+of LobeHub's `DefaultAvatar`, adapted to the app's language.
 
-## 5. Como adicionar/atualizar uma marca
+## 5. How to add/update a brand
 
-1. Confira o nome do arquivo em
-   `node_modules/@lobehub/icons-static-svg/icons/` (ex.: `nova.svg`) e se ele é
+1. Check the file name in
+   `node_modules/@lobehub/icons-static-svg/icons/` (e.g. `nova.svg`) and whether it is
    mono (`fill="currentColor"`).
-2. `src/lib/modelIcons.ts`: adicione a chave em `ModelIconKey`,
-   `MODEL_ICON_LABELS` e no mapa de aliases.
-3. `src/lib/modelIconAssets.ts`: importe o SVG com `?raw` e registre em
+2. `src/lib/modelIcons.ts`: add the key to `ModelIconKey`,
+   `MODEL_ICON_LABELS` and the alias map.
+3. `src/lib/modelIconAssets.ts`: import the SVG with `?raw` and register it in
    `MODEL_ICON_SVG`.
-4. `src/components/models/FamilyAvatar.tsx`: adicione o tile de token da marca
-   em `BRAND_VISUALS`.
-5. Atualize `src/lib/__tests__/modelIcons.test.ts` (spec + títulos oficiais) e
-   `docs/DESIGN.md` §7/§8 se o comportamento visual mudar.
+4. `src/components/models/FamilyAvatar.tsx`: add the brand's token tile
+   in `BRAND_VISUALS`.
+5. Update `src/lib/__tests__/modelIcons.test.ts` (spec + official titles) and
+   `docs/DESIGN.md` §7/§8 if the visual behavior changes.
 6. `pnpm test && pnpm typecheck`.
 
-Ao subir a versão do pacote, revise os nomes de arquivo e os títulos (os testes
-de integridade quebram de propósito se um asset sumir ou deixar de ser mono).
+When bumping the package version, review the file names and titles (the integrity
+tests break on purpose if an asset disappears or stops being mono).
 
-## 6. Testes
+## 6. Tests
 
-- `src/lib/__tests__/modelIcons.test.ts` (28 testes): cobertura de todas as
-  famílias do catálogo, aliases, normalização, fallback de iniciais, regressões
-  de prototype (`constructor` etc.) e integridade dos 16 SVGs (24×24,
-  `currentColor`, sem `fill` hex).
-- `src/components/models/FamilyAvatar.test.tsx` (66 testes): cada família
-  renderiza o `<title>` oficial da marca; fallback sem SVG; `aria-hidden`;
-  tamanhos; `className`/`title`; tokens por marca.
-- `src/lib/__tests__/modelIcons.edge.test.ts` (71 testes) e
-  `src/components/models/FamilyAvatar.edge.test.tsx` (56 testes): verificação
-  independente (spec hardcoded a partir da fonte oficial, inputs hostis,
-  pior caso visual, smoke em `ModelRow`).
+- `src/lib/__tests__/modelIcons.test.ts` (28 tests): coverage of all
+  catalog families, aliases, normalization, initials fallback, prototype
+  regressions (`constructor` etc.) and integrity of the 16 SVGs (24×24,
+  `currentColor`, no hex `fill`).
+- `src/components/models/FamilyAvatar.test.tsx` (66 tests): each family
+  renders the brand's official `<title>`; fallback without SVG; `aria-hidden`;
+  sizes; `className`/`title`; tokens per brand.
+- `src/lib/__tests__/modelIcons.edge.test.ts` (71 tests) and
+  `src/components/models/FamilyAvatar.edge.test.tsx` (56 tests): independent
+  verification (spec hardcoded from the official source, hostile inputs,
+  worst-case visual, smoke in `ModelRow`).
 
-### Verificação final (2026-10-24)
+### Final verification (2026-10-24)
 
-| Comando | Resultado |
+| Command | Result |
 | --- | --- |
-| `pnpm test` | **23 arquivos / 757 testes** verdes |
-| `pnpm typecheck` | sem erros |
-| `pnpm build` | build do renderer OK (SVGs entram no bundle principal; sem CDN, sem `@lobehub/ui`) |
+| `pnpm test` | **23 files / 757 tests** green |
+| `pnpm typecheck` | no errors |
+| `pnpm build` | renderer build OK (SVGs enter the main bundle; no CDN, no `@lobehub/ui`) |
 
-## 7. Licença e atribuição
+## 7. License and attribution
 
-Os SVGs são distribuídos por **LobeHub** sob licença **MIT**
-(`@lobehub/icons-static-svg`, projeto `lobehub/lobe-icons`). O uso neste app é
-via dependência npm declarada em `package.json` (versão pinada), sem cópia
-manual de arquivos; o aviso de copyright original permanece no pacote
-instalado. Ao adicionar novos ícones manualmente fora do pacote, inclua o
-aviso MIT do projeto.
+The SVGs are distributed by **LobeHub** under the **MIT** license
+(`@lobehub/icons-static-svg`, project `lobehub/lobe-icons`). Use in this app is
+via the npm dependency declared in `package.json` (pinned version), without manual
+copying of files; the original copyright notice remains in the installed
+package. When adding new icons manually outside the package, include the project's
+MIT notice.

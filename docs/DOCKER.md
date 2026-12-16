@@ -1,39 +1,39 @@
-# Docker de execução — contrato
+# Execution Docker — contract
 
-> Estado: execução local/Docker para `run_command`/`run_checks`/jobs, `run_code`
-> e terminal interativo; hardening de container, imagem gráfica separada,
-> override de imagem por agente e comandos de status/validação/cleanup.
+> Status: local/Docker execution for `run_command`/`run_checks`/jobs, `run_code`
+> and the interactive terminal; container hardening, separate graphical image,
+> per-agent image override and status/validation/cleanup commands.
 
 ## Settings
 
-- `executionEnvironment`: `local` (default) ou `docker`;
-- `dockerImage`: imagem dos comandos (default `node:22-bookworm`);
-- `dockerNetwork`: rede do container (default `false`);
+- `executionEnvironment`: `local` (default) or `docker`;
+- `dockerImage`: command image (default `node:22-bookworm`);
+- `dockerNetwork`: container network (default `false`);
 - `dockerMemoryMb` (256–16384, default 2048), `dockerCpus` (0.25–16, default 2)
-  e `dockerPidsLimit` (32–4096, default 256);
-- `dockerReadOnlyRoot` (default `true`; `/workspace` e `/tmp` continuam
-  graváveis);
-- `computerDockerImage` / `computerDockerContainer`: computer use gráfico. O
-  default é a imagem publicada `ghcr.io/hyska-software/zylara-computer:latest`
-  (publicada pelo workflow `computer-image.yml`). O app não faz pull
-  automático: a UI oferece **Baixar imagem** em Configurações → Agentes e
-  no estado de erro do painel Tela. Também aceita uma imagem local construída
-  com `docker build -t zylara/computer:latest docker/computer`. O nome
-  configurado é um **prefixo**; cada conversa usa
-  `<nome>-<conversationId>`, sem porta gráfica publicada; a interface usa uma
-  ponte local de uso único por `docker exec`;
+  and `dockerPidsLimit` (32–4096, default 256);
+- `dockerReadOnlyRoot` (default `true`; `/workspace` and `/tmp` stay
+  writable);
+- `computerDockerImage` / `computerDockerContainer`: graphical computer use. The
+  default is the published image `ghcr.io/hyska-software/zylara-computer:latest`
+  (published by the `computer-image.yml` workflow). The app does not pull
+  automatically: the UI offers **Download image** in Settings → Agents and
+  in the Screen panel error state. It also accepts a local image built
+  with `docker build -t zylara/computer:latest docker/computer`. The configured
+  name is a **prefix**; each conversation uses
+  `<name>-<conversationId>`, with no published graphical port; the interface uses a
+  one-off local bridge per `docker exec`;
 - `browserAllowedDomains` / `browserBlockedDomains` /
-  `browserAllowPrivateHosts`: política de hosts do navegador;
-- `computerAllowedApps` / `computerBlockedApps`: allow/deny de apps desktop;
-- `computerAllowUnattendedBrowser`: navegador em rotinas sem card (desktop
-  continua fail-closed);
-- limites de concorrência/orçamento em `maxConcurrentTurns`,
+  `browserAllowPrivateHosts`: browser host policy;
+- `computerAllowedApps` / `computerBlockedApps`: desktop app allow/deny;
+- `computerAllowUnattendedBrowser`: browser in routines without a card (desktop
+  stays fail-closed);
+- concurrency/budget limits in `maxConcurrentTurns`,
   `maxConcurrentTurnsPerAgent`, `maxQueueLengthPerThread`,
   `agentDailyCostLimitUsd`.
 
-## Comandos (`run_command`/`run_checks`/jobs)
+## Commands (`run_command`/`run_checks`/jobs)
 
-Quando `executionEnvironment=docker`, `workspace::exec::docker_shell_for` monta:
+When `executionEnvironment=docker`, `workspace::exec::docker_shell_for` builds:
 
 ```text
 docker run --rm --init -i
@@ -52,90 +52,90 @@ docker run --rm --init -i
   <image> sh -lc <command>
 ```
 
-Nunca monta home, `/`, socket do Docker ou credenciais. O output continua
-passando por timeout/cancelamento/spill do runner.
+It never mounts the home directory, `/`, the Docker socket or credentials. The output still
+goes through the runner's timeout/cancellation/spill.
 
-## `run_code` em Docker
+## `run_code` in Docker
 
-- O workspace temporário de `run_code` é montado em `/workspace`; o script roda
-  com `python -u` ou `node` dentro da imagem.
-- O container recebe `--network none`, `--cap-drop ALL`,
-  `no-new-privileges`, limites de CPU/memória/pids, rootfs read-only (quando
-  configurado) e `--tmpfs /tmp`.
-- Timeout/cancelamento forçam `docker rm -f` do container além de matar o CLI.
-- Artefatos continuam sendo coletados do workspace mesmo em falha/timeout.
-- Integração real (ignorada por padrão):
+- The temporary `run_code` workspace is mounted at `/workspace`; the script runs
+  with `python -u` or `node` inside the image.
+- The container receives `--network none`, `--cap-drop ALL`,
+  `no-new-privileges`, CPU/memory/pids limits, read-only rootfs (when
+  configured) and `--tmpfs /tmp`.
+- Timeout/cancellation force `docker rm -f` on the container in addition to killing the CLI.
+- Artifacts are still collected from the workspace even on failure/timeout.
+- Real integration (ignored by default):
   `cargo test --lib docker_mode_runs_node_and_collects_artifacts -- --ignored`
-  com a imagem `node:24-bookworm-slim` presente.
+  with the `node:24-bookworm-slim` image present.
 
-## Terminal do painel em Docker
+## Panel terminal in Docker
 
-- `open_terminal` lê `Settings`; no modo Docker o PTY roda
-  `docker run --rm -it` com o workspace da conversa (ou o workspace aberto pelo menu da
-  sidebar, sem sessão) em `/workspace`.
-- O shell tenta `bash` e cai para `sh`; variáveis sensíveis do app não entram no
+- `open_terminal` reads `Settings`; in Docker mode the PTY runs
+  `docker run --rm -it` with the conversation workspace (or the workspace opened from the
+  sidebar menu, with no session) at `/workspace`.
+- The shell tries `bash` and falls back to `sh`; sensitive app variables do not enter the
   container.
-- Fechar/encerrar a aba mata o processo e remove o container (`docker rm -f`).
-- Não há noVNC nem portas publicadas para o terminal.
+- Closing/ending the tab kills the process and removes the container (`docker rm -f`).
+- There is no noVNC and no published ports for the terminal.
 
-## Perfil por agente
+## Per-agent profile
 
-- `agents.docker_image` (opcional, ≤200 chars) só é aplicado quando
+- `agents.docker_image` (optional, ≤200 chars) is only applied when
   `AgentCapabilities.dockerExecution=true`.
-- O harness troca `executionEnvironment` para `docker` e usa a imagem do agente
-  no turno; sem imagem explícita, herda o setting global.
-- A UI do editor do agente desabilita o campo sem a capability.
+- The harness switches `executionEnvironment` to `docker` and uses the agent image
+  for the turn; without an explicit image, it inherits the global setting.
+- The agent editor UI disables the field without the capability.
 
-## Imagens
+## Images
 
-- Comandos/terminal: `docker/agent` (Node 22 + Python 3 + git/rg/jq +
-  build-essential) ou qualquer imagem com `sh`/`bash`; a imagem precisa existir
-  no daemon.
-- `run_code`: Python precisa de uma imagem com `python`; JavaScript, `node`.
-- Computer use: `ghcr.io/hyska-software/zylara-computer:latest` (publicada
-  pelo workflow `.github/workflows/computer-image.yml`, multi-arquitetura) ou
+- Commands/terminal: `docker/agent` (Node 22 + Python 3 + git/rg/jq +
+  build-essential) or any image with `sh`/`bash`; the image must exist
+  in the daemon.
+- `run_code`: Python needs an image with `python`; JavaScript, `node`.
+- Computer use: `ghcr.io/hyska-software/zylara-computer:latest` (published
+  by the `.github/workflows/computer-image.yml` workflow, multi-architecture) or
   `docker/computer/Dockerfile` (Xvfb + openbox + Chromium + xdotool + scrot +
-  RFB) para build local. O pacote do GHCR precisa estar público para o pull
-  anônimo; imagens privadas exigem `docker login ghcr.io`.
-- Produção: pinar `image@sha256:...`; o validador mostra id/arquitetura e roda um
-  smoke test com `--entrypoint /bin/sh` (a imagem gráfica inicia o desktop no
-  entrypoint e não termina sozinha).
+  RFB) for a local build. The GHCR package must be public for anonymous
+  pulls; private images require `docker login ghcr.io`.
+- Production: pin `image@sha256:...`; the validator shows id/architecture and runs a
+  smoke test with `--entrypoint /bin/sh` (the graphical image starts the desktop in the
+  entrypoint and does not exit on its own).
 
-## Comandos Tauri
+## Tauri commands
 
-- `docker_status` — daemon, versão, imagens;
-- `docker_pull_image` — pull explícito com timeout; antes do pull o backend
-  garante o engine (abre o Docker Desktop e espera até 120 s) e devolve
+- `docker_status` — daemon, version, images;
+- `docker_pull_image` — explicit pull with timeout; before pulling, the backend
+  ensures the engine (opens Docker Desktop and waits up to 120 s) and returns
   `DOCKER_DAEMON_UNAVAILABLE`/`DOCKER_DAEMON_START_TIMEOUT`/
-  `DOCKER_DAEMON_LAUNCH_FAILED` quando o problema é o daemon, não a imagem;
-- `docker_start_daemon` — ação explícita da UI para abrir o Docker Desktop e
-  aguardar o engine (`{ running, started, serverVersion }`);
-- `docker_validate_image` — inspect + smoke run (mesma checagem de daemon). O
-  smoke roda com `--entrypoint /bin/sh` e procura o marcador `zylara-smoke-ok`
-  no stdout: a imagem gráfica não termina sozinha, então `docker run <imagem> sh
-  -lc true` ficaria bloqueado até o timeout de 60 s;
-- `docker_cleanup` — remove containers com label `zylara.owner=zylara`.
-- No boot, o app encerra sessões de computer use órfãs e remove containers
-  Zylara deixados pelo processo anterior. A limpeza não roda periodicamente para
-  não matar terminais/`run_code` legítimos em execução.
+  `DOCKER_DAEMON_LAUNCH_FAILED` when the problem is the daemon, not the image;
+- `docker_start_daemon` — explicit UI action to open Docker Desktop and
+  wait for the engine (`{ running, started, serverVersion }`);
+- `docker_validate_image` — inspect + smoke run (same daemon check). The
+  smoke runs with `--entrypoint /bin/sh` and looks for the `zylara-smoke-ok` marker
+  in stdout: the graphical image does not exit on its own, so `docker run <imagem> sh
+  -lc true` would be blocked until the 60 s timeout;
+- `docker_cleanup` — removes containers with the `zylara.owner=zylara` label.
+- On boot, the app terminates orphaned computer use sessions and removes Zylara
+  containers left by the previous process. Cleanup does not run periodically, so
+  it does not kill legitimate terminals/`run_code` in progress.
 
-## Testes
+## Tests
 
 - `workspace::exec::tests::docker_shell_mounts_the_workspace_and_disables_network_by_default`
-  cobre mount/workdir/rede/hardening/flags.
-- `config::tests::execution_environment_and_docker_image_are_normalized` cobre
-  memória/CPU/pids.
+  covers mount/workdir/network/hardening/flags.
+- `config::tests::execution_environment_and_docker_image_are_normalized` covers
+  memory/CPU/pids.
 - `terminal::tests::docker_terminal_uses_hardened_container_flags`.
-- Integração real com daemon é condicional ao ambiente (não roda na suíte
-  padrão); `run_code` Docker tem teste `#[ignore]`.
+- Real integration with the daemon is environment-conditional (it does not run in the
+  default suite); Docker `run_code` has an `#[ignore]` test.
 
-## Limitações atuais
+## Current limitations
 
-- Perfil por workspace e `.devcontainer`/compose ainda não implementados.
-- `--read-only` pode exigir imagem compatível (caches em `/tmp`/workspace).
-- Windows usa Docker Desktop (containers Linux); não há suporte a containers
-  Windows. O auto-start do engine só cobre o Docker Desktop (Windows/macOS): no
-  Linux o app apenas detecta e orienta a iniciar o daemon.
-- Não há pull automático: o download da imagem gráfica é explícito na UI
-  (Configurações → Agentes ou erro do painel Tela). O que existe é auto-start do
-  engine nessas ações explícitas, nunca no boot.
+- Per-workspace profile and `.devcontainer`/compose are not implemented yet.
+- `--read-only` may require a compatible image (caches in `/tmp`/workspace).
+- Windows uses Docker Desktop (Linux containers); there is no support for
+  Windows containers. Engine auto-start only covers Docker Desktop (Windows/macOS): on
+  Linux the app only detects and guides the user to start the daemon.
+- There is no automatic pull: downloading the graphical image is explicit in the UI
+  (Settings → Agents or the Screen panel error). What exists is engine auto-start
+  on those explicit actions, never at boot.

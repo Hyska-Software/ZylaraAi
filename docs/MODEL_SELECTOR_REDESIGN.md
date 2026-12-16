@@ -1,110 +1,110 @@
-# Seletor de modelos — plano de redesign (UI/UX)
+# Model selector — redesign plan (UI/UX)
 
-> Status: **implementado e verificado** (2026-10-24). Documento de trabalho; o
-> resultado final está incorporado em `docs/DESIGN.md` §7 e §8.
+> Status: **implemented and verified** (2026-10-24). Working document; the
+> final result is incorporated into `docs/DESIGN.md` §7 and §8.
 >
-> **Atualização v1.6 (2026-10-26):** terceiro provedor **OpenAI (ChatGPT)**.
-> Onde este documento diz "Go/Zen" / "dois provedores", leia "Go/Zen/OpenAI":
-> as abas do dialog e o switcher do pill ganham `OpenAI (ChatGPT)`, a busca
-> global cobre os três, favoritos passam a ser por par `providerId:modelId`
-> (ids legados continuam válidos), modelos só-da-conta recebem badge
-> `estimated`, e com o plano ChatGPT ativo o preço por token vira "Incluído no
-> seu plano ChatGPT" + "Gerenciar uso". Conta não conectada mostra CTA
-> "Conectar conta ChatGPT" (Configurações → Provedores).
+> **v1.6 update (2026-10-26):** third provider **OpenAI (ChatGPT)**.
+> Where this document says "Go/Zen" / "two providers", read "Go/Zen/OpenAI":
+> the dialog tabs and the pill switcher gain `OpenAI (ChatGPT)`, the global
+> search covers all three, favorites become per `providerId:modelId` pair
+> (legacy ids remain valid), account-only models get the `estimated` badge,
+> and with the ChatGPT plan active the price per token becomes "Included in
+> your ChatGPT plan" + "Manage usage". A disconnected account shows the CTA
+> "Connect ChatGPT account" (Settings → Providers).
 
-## 1. Objetivo e escopo
+## 1. Goal and scope
 
-Refazer por completo o **seletor de modelos** do Zylara — o pill compacto do
-composer (o titlebar não monta mais o pill) e o dialog completo ("Ver todos os
-modelos…") — elevando
-qualidade de UI/UX, consistência, acessibilidade e desempenho, **sem mudar o
-fluxo de uso atual**:
+Completely redo Zylara's **model selector** — the composer's compact pill
+(the titlebar no longer mounts the pill) and the full dialog ("View all
+models…") — raising
+UI/UX quality, consistency, accessibility and performance, **without changing
+the current usage flow**:
 
-1. pill em duas partes: modelo e modo de pensamento;
-2. dropdown em duas etapas: escolher modelo → escolher modo de pensamento;
-3. "Ver todos os modelos…" no rodapé abre o dialog avançado;
-4. dialog: buscar, alternar provedor, ver detalhes, escolher modo de pensamento
-   e confirmar com "Usar este modelo".
+1. pill in two parts: model and thinking mode;
+2. dropdown in two steps: choose model → choose thinking mode;
+3. "View all models…" in the footer opens the advanced dialog;
+4. dialog: search, switch provider, view details, choose thinking mode
+   and confirm with "Use this model".
 
-Decisões confirmadas com o usuário:
+Decisions confirmed with the user:
 
-- **Escopo:** pill + dialog completo. Configurações › Modelo e contexto fica como está.
-- **Provedores:** o dropdown do pill passa a alternar Go/Zen (passo opcional;
-  o fluxo principal continua igual).
-- **Detalhes no pill:** bolha flutuante ao lado do popover, como uma tooltip —
-  aparece no hover/teclado, não empurra o layout e mantém o seletor compacto.
+- **Scope:** pill + full dialog. Settings › Model and context stays as is.
+- **Providers:** the pill dropdown now switches Go/Zen (optional step;
+  the main flow stays the same).
+- **Details in the pill:** floating bubble next to the popover, like a tooltip —
+  appears on hover/keyboard, does not push the layout and keeps the selector compact.
 
-Fora de escopo: backend, catálogo gerado, aba de Configurações, novos atalhos
-globais, virtualização (o catálogo tem ≤ 82 modelos por provedor; a lista é
-leve e agrupar/filtrar em memória é suficiente).
+Out of scope: backend, generated catalog, Settings tab, new global
+shortcuts, virtualization (the catalog has ≤ 82 models per provider; the list is
+light and grouping/filtering in memory is enough).
 
-## 2. Diagnóstico do estado atual
+## 2. Diagnosis of the current state
 
-Problemas encontrados na auditoria do código atual (`ModelPill.tsx`,
+Problems found in the audit of the current code (`ModelPill.tsx`,
 `ModelPickerDialog.tsx`, `modelMenu.ts`):
 
 ### Pill / dropdown
 
-| # | Problema | Impacto |
+| # | Problem | Impact |
 | --- | --- | --- |
-| 1 | Sem busca na lista (38 modelos no Go, 82 no Zen) | rolagem longa; difícil achar modelo |
-| 2 | Largura do dropdown alterna (`w-64` ↔ `w-[35rem]`) conforme hover | salto de layout, sensação de instabilidade |
-| 3 | Detalhes só em hover/focus de item; teclado não explora o painel | conteúdo inacessível/instável |
-| 4 | Radix `DropdownMenu` (role=menu) usado como lista com busca/estado | semântica errada; impossível digitar para filtrar |
-| 5 | Sem troca de provedor no pill | obriga abrir o dialog para usar Zen |
-| 6 | Sem favoritar no dropdown | ação só existe no dialog |
-| 7 | Rótulo "Sem controle" para modelos sem raciocínio | jargão e ruído visual |
-| 8 | Sem estado vazio/limpar busca; sem dicas de teclado | usuário perdido |
-| 9 | Itens do menu sem descrição do modo de pensamento | esforço sem significado |
+| 1 | No search in the list (38 models in Go, 82 in Zen) | long scrolling; hard to find a model |
+| 2 | Dropdown width toggles (`w-64` ↔ `w-[35rem]`) on hover | layout jump, feeling of instability |
+| 3 | Details only on item hover/focus; keyboard does not explore the panel | inaccessible/unstable content |
+| 4 | Radix `DropdownMenu` (role=menu) used as a list with search/state | wrong semantics; impossible to type to filter |
+| 5 | No provider switch in the pill | forces opening the dialog to use Zen |
+| 6 | No favoriting in the dropdown | the action only exists in the dialog |
+| 7 | "No control" label for models without reasoning | jargon and visual noise |
+| 8 | No empty state/clear search; no keyboard hints | lost user |
+| 9 | Menu items without a thinking mode description | effort without meaning |
 
 ### Dialog
 
-| # | Problema | Impacto |
+| # | Problem | Impact |
 | --- | --- | --- |
-| 10 | Grupos exibem a família crua ("DEFAULT") e ordenam "Outros" no topo | bug visível, hierarquia errada |
-| 11 | Busca só no provedor ativo | usuário não acha modelo do outro provedor |
-| 12 | Painel de detalhes cortado no rodapé (ThinkingSelector clipado) | bug de layout |
-| 13 | Estado sincronizado no render (`wasOpen`) | frágil; reset implícito |
-| 14 | Sem filtros (favoritos, visão, raciocínio, grátis) | 82 modelos sem recorte |
-| 15 | Sem favoritar acessível por teclado; estrela sempre visível em todas as linhas | ruído |
-| 16 | Contagem, dot e badge "Chave OK" redundantes no header | poluição |
-| 17 | Sem dicas de teclado, duplo-clique/Enter, sem atalho para configurar chave | fluxo lento |
-| 18 | Detalhe sem "conhecimento até"/status; labels/formatação inconsistentes (1.0M × 1M) | informação incompleta |
-| 19 | Abrir/fechar re-monta sem reset limpo; foco inicial ambíguo | acessibilidade |
+| 10 | Groups show the raw family ("DEFAULT") and sort "Others" to the top | visible bug, wrong hierarchy |
+| 11 | Search only in the active provider | the user cannot find a model from the other provider |
+| 12 | Details panel clipped at the footer (ThinkingSelector clipped) | layout bug |
+| 13 | State synced during render (`wasOpen`) | fragile; implicit reset |
+| 14 | No filters (favorites, vision, reasoning, free) | 82 models with no narrowing |
+| 15 | No keyboard-accessible favoriting; star always visible on every row | noise |
+| 16 | Count, dot and "Key OK" badge redundant in the header | clutter |
+| 17 | No keyboard hints, double-click/Enter, no shortcut to configure a key | slow flow |
+| 18 | Detail without "knowledge up to"/status; inconsistent labels/formatting (1.0M × 1M) | incomplete information |
+| 19 | Open/close remounts without a clean reset; ambiguous initial focus | accessibility |
 
-### Camada de dados/helpers
+### Data/helpers layer
 
-- `modelMenu.ts` só é usado pelo pill; duplica labels de protocolo/modalidade e
-  detalhes; `buildModelMenu` não suporta busca, filtros, provedor ou
-  disponibilidade.
-- `formatContextWindow` arredonda mal (1048576 → "1.0M"), `formatPrice` mostra
-  "grátis / grátis".
-- `groupByFamily` ordena "default" alfabeticamente antes das famílias reais.
+- `modelMenu.ts` is only used by the pill; it duplicates protocol/modality
+  labels and details; `buildModelMenu` does not support search, filters, provider or
+  availability.
+- `formatContextWindow` rounds badly (1048576 → "1.0M"), `formatPrice` shows
+  "free / free".
+- `groupByFamily` sorts "default" alphabetically before the real families.
 
-## 3. Direção de design
+## 3. Design direction
 
-Mantém a linguagem do Zylara (`docs/DESIGN.md`): superfícies neutras, borda 1px,
-sombras suaves, accent só em seleção/foco, movimento 150–260ms, pt-BR, tokens
-apenas. O seletor deve parecer **parte do produto** — não um componente de
-terceiros.
+Keeps Zylara's language (`docs/DESIGN.md`): neutral surfaces, 1px border,
+soft shadows, accent only on selection/focus, 150–260ms motion, pt-BR, tokens
+only. The selector must feel like **part of the product** — not a third-party
+component.
 
-Princípios específicos:
+Specific principles:
 
-- **Escolha rápida, profundidade sob demanda.** O pill resolve o caso comum em
-  dois cliques; o dialog resolve o caso avançado (busca global, filtros,
-  comparação de capacidades, provedor).
-- **Nada se move sem motivo.** Larguras e alturas estáveis; detalhes aparecem
-  sempre no mesmo lugar; listas não "pulam" ao filtrar.
-- **Uma única gramática de interação.** Ambos os modos usam o mesmo padrão de
-  combobox/listbox: buscar → navegar com setas → Enter confirma; Esc sai.
-- **Densidade calma.** Linhas de 40–46px, separadores por grupo (não por linha),
-  hierarquia por peso e cor de texto, não por caixas.
-- **Estado sempre visível.** Selecionado (check), destacado (hover/teclado),
-  favorito (estrela), indisponível (motivo), sem chave (aviso + atalho).
+- **Fast choice, depth on demand.** The pill solves the common case in
+  two clicks; the dialog solves the advanced case (global search, filters,
+  capability comparison, provider).
+- **Nothing moves without a reason.** Stable widths and heights; details appear
+  always in the same place; lists do not "jump" when filtering.
+- **A single interaction grammar.** Both modes use the same combobox/listbox
+  pattern: search → navigate with arrows → Enter confirms; Esc exits.
+- **Calm density.** 40–46px rows, separators per group (not per row),
+  hierarchy by weight and text color, not by boxes.
+- **State always visible.** Selected (check), highlighted (hover/keyboard),
+  favorite (star), unavailable (reason), no key (notice + shortcut).
 
-## 4. Fluxos preservados (e melhorados)
+## 4. Preserved flows (and improvements)
 
-### 4.1 Pill — etapa 1 (modelos)
+### 4.1 Pill — step 1 (models)
 
 ```
 [avatar Modelo ▾] | [✦ Alto ▾]
@@ -125,24 +125,24 @@ Princípios específicos:
 └──────────────────────────────┘
 ```
 
-- O popover é compacto (~22rem); a lista ocupa a largura toda.
-- Os detalhes do modelo são uma **bolha flutuante** ao lado do popover
-  (tooltip-like), alinhada à linha ativa: aparece no hover ou na navegação por
-  teclado, some ao sair/fechar e nunca empurra o layout.
-- Abre com foco na busca e o modelo atual destacado (sem bolha até interagir).
-- Digitar filtra **os dois provedores** (os chips de provedor dão lugar ao
-  rótulo "Go + Zen" enquanto há busca).
-- ↑/↓ navega, Enter escolhe, Esc fecha.
-- Clicar/Enter em um modelo aplica a seleção e **troca para a etapa 2** quando o
-  modelo tem controle de raciocínio; senão fecha.
-- "Ver todos os modelos…" no rodapé abre o dialog completo (fluxo atual).
+- The popover is compact (~22rem); the list takes the full width.
+- The model details are a **floating bubble** next to the popover
+  (tooltip-like), aligned with the active row: it appears on hover or keyboard
+  navigation, disappears on leave/close and never pushes the layout.
+- Opens with focus on the search and the current model highlighted (no bubble until interaction).
+- Typing filters **both providers** (the provider chips give way to the
+  "Go + Zen" label while there is a search).
+- ↑/↓ navigates, Enter selects, Esc closes.
+- Clicking/Enter on a model applies the selection and **switches to step 2** when the
+  model has reasoning control; otherwise it closes.
+- "View all models…" in the footer opens the full dialog (current flow).
 
-### 4.2 Pill — etapa 2 (modo de pensamento)
+### 4.2 Pill — step 2 (thinking mode)
 
-O menu de pensamento é **compacto e dimensionado pelo conteúdo**: não herda a
-largura de duas colunas da etapa de modelos. Largura ~15–19rem (`w-auto` com
-`min-w`/`max-w`), altura automática limitada pela viewport; a lista só rola se o
-modelo tiver muitas opções (esforços + orçamento).
+The thinking menu is **compact and sized by its content**: it does not inherit the
+two-column width of the model step. Width ~15–19rem (`w-auto` with
+`min-w`/`max-w`), automatic height limited by the viewport; the list only scrolls if the
+model has many options (efforts + budget).
 
 ```
 ┌──────────────────────────────────┐
@@ -157,13 +157,13 @@ modelo tiver muitas opções (esforços + orçamento).
 └──────────────────────────────────┘
 ```
 
-- Lista com rótulo **e descrição** de cada modo (off/esforço/orçamento).
-- "Desligado" só aparece quando o modelo permite desligar; modelos
-  *thinking-only* mostram a nota "Este modelo sempre pensa".
-- Aplicar fecha o dropdown. O botão "←" volta para a lista de modelos sem fechar.
-- O segmento ✦ do pill abre direto esta etapa (fluxo atual).
+- List with a **label and description** for each mode (off/effort/budget).
+- "Off" only appears when the model allows turning it off; *thinking-only*
+  models show the note "This model always thinks".
+- Applying closes the dropdown. The "←" button returns to the model list without closing.
+- The pill's ✦ segment opens this step directly (current flow).
 
-### 4.3 Dialog completo
+### 4.3 Full dialog
 
 ```
 ┌───────────────────────────────────────────────────────────────────┐
@@ -189,32 +189,31 @@ modelo tiver muitas opções (esforços + orçamento).
 └───────────────────────────────────────────────────────────────────┘
 ```
 
-- 760×580px, `max-w/ max-h` para janelas pequenas (mín. da janela: 900×620).
-- Busca **global** (Go + Zen); com busca ativa, os resultados são agrupados por
-  provedor + família e a linha mostra o provedor.
-- Filtros rápidos: Favoritos, Visão, Raciocínio, Grátis (`aria-pressed`).
-- Abas de provedor com dot de chave + tooltip; contagem única no header.
-- Clique = prévia no painel; duplo-clique/Enter/"Usar este modelo" = confirma.
-- Setas navegam e atualizam a prévia; detalhes estáveis, rodapé fixo, sem corte.
-- Chave ausente: aviso no painel + "Configurar" abre Configurações › Provedores.
-- Indisponíveis aparecem desabilitados com motivo (tooltip/aria).
-- Reset de estado a cada abertura (conteúdo remontado pelo Radix Dialog).
+- 760×580px, `max-w/ max-h` for small windows (min. window: 900×620).
+- **Global** search (Go + Zen); with an active search, results are grouped by
+  provider + family and the row shows the provider.
+- Quick filters: Favorites, Vision, Reasoning, Free (`aria-pressed`).
+- Provider tabs with a key dot + tooltip; single count in the header.
+- Click = preview in the panel; double-click/Enter/"Use this model" = confirms.
+- Arrows navigate and update the preview; stable details, fixed footer, no clipping.
+- Missing key: notice in the panel + "Configure" opens Settings › Providers.
+- Unavailable models appear disabled with a reason (tooltip/aria).
+- State reset on every open (content remounted by Radix Dialog).
+## 5. Architecture
 
-## 5. Arquitetura
+### 5.1 Pure layer — `src/lib/modelMenu.ts` (contract)
 
-### 5.1 Camada pura — `src/lib/modelMenu.ts` (contrato)
-
-Uma única fonte de verdade para busca, agrupamento, filtros, opções de
-pensamento, rótulos e detalhes. Sem JSX; 100% testável.
+A single source of truth for search, grouping, filters, thinking options,
+labels and details. No JSX; 100% testable.
 
 ```ts
 modelKey(providerId, modelId): string            // "opencode-go:glm-5.3-flash"
 parseModelKey(key): { providerId, modelId } | null
 
-familyLabel(family): string                      // 'default'/'' → 'Outros'
+familyLabel(family): string                      // 'default'/'' → 'Others'
 modelFilterOptions(): { value, label, title }[]  // favorites|vision|reasoning|free
 modelMatchesFilters(model, filters, favorites): boolean
-normalizeSearch(value): string                   // minúsculas, sem acentos
+normalizeSearch(value): string                   // lowercase, no accents
 modelMatchesQuery(model, provider, query): boolean
 
 interface ModelListEntry { providerId; providerName; model; favorite }
@@ -228,8 +227,8 @@ firstSelectable(groups, preferredKey?): ModelListEntry | null
 interface ThinkingOption { id; kind: 'off'|'effort'|'budget'; label; description; effort?; budget?; current }
 thinkingOptions(model, selection): ThinkingOption[]
 thinkingSelectionFor(option): ReasoningSelection
-effortSegmentLabel(model, selection): string     // rótulo curto do pill
-thinkingHeadline(model, selection): string       // resumo na etapa 2
+effortSegmentLabel(model, selection): string     // short pill label
+thinkingHeadline(model, selection): string       // summary in step 2
 reasoningForModel(model, previous): ReasoningSelection | null
 
 interface ModelDetail { id; name; providerName; description; badges; lines; statusNote }
@@ -238,32 +237,32 @@ keyStatusFor(keys, providerId): ProviderKeyStatus | undefined
 keyStatusLabel(key?): string
 ```
 
-Ajustes em `src/lib/catalog.ts` (contrato do Lead, uso compartilhado):
-`formatContextWindow` (1048576 → "1M"), `formatPrice` (0/0 → "Grátis") e
-`groupByFamily` passa a aceitar rótulo/ordem de "Outros" no fim — mantendo a
-assinatura pública atual.
+Changes in `src/lib/catalog.ts` (Lead contract, shared use):
+`formatContextWindow` (1048576 → "1M"), `formatPrice` (0/0 → "Free") and
+`groupByFamily` now accepts a label/order for "Others" at the end — keeping the
+current public signature.
 
-### 5.2 Primitivo de UI — `src/components/ui/popover.tsx`
+### 5.2 UI primitive — `src/components/ui/popover.tsx`
 
-Wrapper Radix Popover no mesmo padrão de `dropdown-menu.tsx`/`dialog.tsx`:
-`Popover`, `PopoverTrigger`, `PopoverAnchor`, `PopoverContent` (z-65, borda,
-`bg-surface-raised`, `shadow-xl`, animação 150–180ms, `motion-reduce`), exportado
-em `src/components/ui/index.ts`.
+Radix Popover wrapper following the same pattern as `dropdown-menu.tsx`/`dialog.tsx`:
+`Popover`, `PopoverTrigger`, `PopoverAnchor`, `PopoverContent` (z-65, border,
+`bg-surface-raised`, `shadow-xl`, 150–180ms animation, `motion-reduce`), exported
+in `src/components/ui/index.ts`.
 
-### 5.3 Componentes compartilhados — `src/components/models/`
+### 5.3 Shared components — `src/components/models/`
 
-| Arquivo | Responsabilidade |
+| File | Responsibility |
 | --- | --- |
-| `ModelSearchField.tsx` | input de busca com ícone, limpar, `role=combobox`, ARIA de listbox |
-| `ModelRow.tsx` | linha (avatar, nome, badges, meta, check, estrela) compact/dialog |
-| `ModelList.tsx` | grupos, headers sticky, listbox, estado vazio, scroll |
-| `ModelDetailPanel.tsx` | cabeçalho, badges, descrição, especificações, avisos, favoritar, slot de pensamento/rodapé |
-| `ThinkingOptions.tsx` | listbox de modos de pensamento com descrições, teclado, voltar |
-| `ModelPill.tsx` | trigger + Popover em duas etapas (reescrito) |
-| `ModelPickerDialog.tsx` | dialog completo (reescrito) |
-| `index.ts` | superfície pública (inalterada para consumidores externos) |
+| `ModelSearchField.tsx` | search input with icon, clear, `role=combobox`, listbox ARIA |
+| `ModelRow.tsx` | row (avatar, name, badges, meta, check, star) compact/dialog |
+| `ModelList.tsx` | groups, sticky headers, listbox, empty state, scroll |
+| `ModelDetailPanel.tsx` | header, badges, description, specifications, notices, favorite, thinking/footer slot |
+| `ThinkingOptions.tsx` | thinking mode listbox with descriptions, keyboard, back |
+| `ModelPill.tsx` | trigger + two-step Popover (rewritten) |
+| `ModelPickerDialog.tsx` | full dialog (rewritten) |
+| `index.ts` | public surface (unchanged for external consumers) |
 
-Contratos principais:
+Main contracts:
 
 ```ts
 ModelRow:        { entry, id, active, selected, disabled?, variant?, showProvider?,
@@ -277,153 +276,153 @@ ModelDetailPanel:{ entry, favorite, onFavoriteToggle, variant?,
 ThinkingOptions: { model, value, activeId, onActiveChange, onSelect, listId, onBack }
 ```
 
-### 5.4 Consumidores inalterados
+### 5.4 Unchanged consumers
 
-`Composer` continua usando `<ModelPill onClick={() => setModelPickerOpen(true)} />`
-e `CommandPalette`/`App` seguem abrindo o dialog completo. O `TitleBar` deixou de
-montar o pill (o seletor de modelo e pensamento vive só no composer). Nenhuma
-mudança de store/IPC é necessária.
+`Composer` keeps using `<ModelPill onClick={() => setModelPickerOpen(true)} />`
+and `CommandPalette`/`App` keep opening the full dialog. `TitleBar` no longer
+mounts the pill (the model and thinking selector lives only in the composer). No
+store/IPC change is required.
 
-## 6. Acessibilidade
+## 6. Accessibility
 
-- Combobox + listbox com `aria-activedescendant`, `aria-expanded`,
-  `aria-controls`, `aria-autocomplete="list"`; opções com `role="option"`,
-  `aria-selected` (selecionado) e `aria-disabled` (indisponível).
-- Grupos com `role="group"` + `aria-label`; cabeçalhos `aria-hidden`.
-- Favoritar: `aria-pressed` + `aria-label` completo; estrela da linha fora da
-  ordem de tabulação (`tabIndex=-1`), com alternativa por teclado no painel de
-  detalhes.
-- Popover: `role="dialog"` + `aria-label`; foco inicial na busca; Esc fecha e
-  devolve o foco ao trigger; Tab não fica preso.
-- Dialog: Radix Dialog (título/descrição, focus trap, restauração de foco),
-  `autoFocus` na busca; Esc limpa a busca antes de fechar.
-- Modos de pensamento: `role="listbox"`/`option` com descrição ligada via
-  `aria-describedby`; setas/Home/End/Enter.
-- Alvos ≥ 32px, foco visível (anel `accent`), contraste AA, texto em pt-BR.
-- `prefers-reduced-motion`/`reduceMotion`: sem transformações; apenas fade.
+- Combobox + listbox with `aria-activedescendant`, `aria-expanded`,
+  `aria-controls`, `aria-autocomplete="list"`; options with `role="option"`,
+  `aria-selected` (selected) and `aria-disabled` (unavailable).
+- Groups with `role="group"` + `aria-label`; headers `aria-hidden`.
+- Favoriting: `aria-pressed` + full `aria-label`; row star outside the
+  tab order (`tabIndex=-1`), with a keyboard alternative in the details
+  panel.
+- Popover: `role="dialog"` + `aria-label`; initial focus on the search; Esc closes and
+  returns focus to the trigger; Tab is not trapped.
+- Dialog: Radix Dialog (title/description, focus trap, focus restoration),
+  `autoFocus` on the search; Esc clears the search before closing.
+- Thinking modes: `role="listbox"`/`option` with description linked via
+  `aria-describedby`; arrows/Home/End/Enter.
+- Targets ≥ 32px, visible focus (`accent` ring), AA contrast, pt-BR text.
+- `prefers-reduced-motion`/`reduceMotion`: no transformations; fade only.
 
-## 7. Estados e microcopy
+## 7. States and microcopy
 
-| Estado | Pill | Dialog |
+| State | Pill | Dialog |
 | --- | --- | --- |
-| Vazio (sem resultados) | "Nenhum modelo encontrado" + "Limpar busca" | idem + "Limpar filtros" |
-| Sem raciocínio | segmento ✦ desabilitado "Padrão" (tooltip) | "Este modelo não expõe controle de raciocínio" |
-| Thinking-only | nota "Este modelo sempre pensa" | idem |
-| Sem chave | — | aviso warning + "Configurar" |
-| Indisponível | oculto | linha desabilitada + motivo |
-| Em uso | check na linha | badge "Em uso" + CTA desabilitado? não: CTA ativo (idempotente) |
-| Preview | — | badge "Prévia" no painel? não: seleção visual na linha |
+| Empty (no results) | "No models found" + "Clear search" | same + "Clear filters" |
+| No reasoning | ✦ segment disabled "Default" (tooltip) | "This model does not expose reasoning control" |
+| Thinking-only | note "This model always thinks" | same |
+| No key | — | warning notice + "Configure" |
+| Unavailable | hidden | disabled row + reason |
+| In use | check on the row | "In use" badge + CTA disabled? no: CTA active (idempotent) |
+| Preview | — | "Preview" badge in the panel? no: visual selection on the row |
 
-Microcopy nova: "Buscar modelos…", "Limpar busca", "Filtros", "Todos os
-provedores", "Pensamento", "Usar este modelo", "Configurar", "Chave ausente",
-"Este modelo sempre pensa", "Nenhum modelo encontrado".
+New microcopy: "Search models…", "Clear search", "Filters", "All
+providers", "Thinking", "Use this model", "Configure", "Key missing",
+"This model always thinks", "No models found".
 
-## 8. Plano de testes (TDD)
+## 8. Test plan (TDD)
 
-- `src/lib/__tests__/modelMenu.test.ts` (reescrito): chaves, busca sem acentos
-  multi-token, filtros, grupos (favoritos primeiro, "Outros" no fim), busca
-  global por provedor, opções de pensamento (off/esforço/orçamento/thinking-only),
-  `reasoningForModel`, detalhes e status.
-- `src/lib/__tests__/catalog.test.ts`: formatação corrigida.
-- `src/components/models/ModelPill.test.tsx` (reescrito): estado fechado, busca,
-  provedor, detalhes estáveis, duas etapas, voltar, atalho do pensamento,
-  favoritar, "Ver todos os modelos…", teclado, modelo sem raciocínio.
-- `src/components/models/ModelPickerDialog.test.tsx` (novo): abertura/reset,
-  busca global, filtros, abas de provedor, prévia, commit por botão/duplo-clique/
-  Enter, indisponível, aviso de chave, Esc.
-- `*.edge.test.tsx` (verificação independente): nomes longos, catálogo grande,
-  buscas hostis, fluxo só-teclado, grupos vazios.
+- `src/lib/__tests__/modelMenu.test.ts` (rewritten): keys, accent-insensitive
+  multi-token search, filters, groups (favorites first, "Others" at the end), global
+  search by provider, thinking options (off/effort/budget/thinking-only),
+  `reasoningForModel`, details and status.
+- `src/lib/__tests__/catalog.test.ts`: corrected formatting.
+- `src/components/models/ModelPill.test.tsx` (rewritten): closed state, search,
+  provider, stable details, two steps, back, thinking shortcut,
+  favoriting, "View all models…", keyboard, model without reasoning.
+- `src/components/models/ModelPickerDialog.test.tsx` (new): open/reset,
+  global search, filters, provider tabs, preview, commit via button/double-click/
+  Enter, unavailable, key notice, Esc.
+- `*.edge.test.tsx` (independent verification): long names, large catalog,
+  hostile searches, keyboard-only flow, empty groups.
 
-## 9. Divisão de trabalho (escopos disjuntos)
+## 9. Work division (disjoint scopes)
 
-| Dono | Arquivos |
+| Owner | Files |
 | --- | --- |
-| Lead | `src/lib/modelMenu.ts`, `src/lib/catalog.ts`, testes de `src/lib`, `src/components/models/{ModelSearchField,ModelRow,ModelList,ModelDetailPanel,ThinkingOptions}.tsx`, `src/components/ui/popover.tsx`, `src/components/ui/index.ts`, `docs/**` |
+| Lead | `src/lib/modelMenu.ts`, `src/lib/catalog.ts`, `src/lib` tests, `src/components/models/{ModelSearchField,ModelRow,ModelList,ModelDetailPanel,ThinkingOptions}.tsx`, `src/components/ui/popover.tsx`, `src/components/ui/index.ts`, `docs/**` |
 | ui-pill | `src/components/models/ModelPill.tsx`, `ModelPill.test.tsx` |
 | ui-dialog | `src/components/models/ModelPickerDialog.tsx`, `ModelPickerDialog.test.tsx` |
-| verifier | novos `src/components/models/*.edge.test.tsx`; revisão sem editar produção |
+| verifier | new `src/components/models/*.edge.test.tsx`; review without editing production |
 
-Dependências: ui-pill/ui-dialog dependem dos helpers + componentes
-compartilhados; verifier depende dos dois. Integração, docs e verificação final
-são do Lead.
+Dependencies: ui-pill/ui-dialog depend on the helpers + shared
+components; verifier depends on both. Integration, docs and final verification
+belong to the Lead.
 
-## 10. Critérios de aceite
+## 10. Acceptance criteria
 
-- Fluxo atual preservado (pill em duas etapas, "Ver todos os modelos…", dialog
-  com confirmação).
-- `pnpm typecheck` e `pnpm test` verdes; `pnpm build` verde.
-- Nenhum `any` implícito, nenhum hex solto, nenhum `@ts-ignore`.
-- ARIA/teclado conforme §6; nenhuma regressão em Configurações (que reusa
+- Current flow preserved (two-step pill, "View all models…", dialog
+  with confirmation).
+- `pnpm typecheck` and `pnpm test` green; `pnpm build` green.
+- No implicit `any`, no loose hex, no `@ts-ignore`.
+- ARIA/keyboard as in §6; no regression in Settings (which reuses
   `CapabilityBadges`/`ThinkingSelector`).
-- Detector mecânico do Impeccable rodado uma vez ao final, sem achados
-  bloqueantes.
-- `docs/DESIGN.md` §7/§8/§11/§12 atualizados com o novo seletor.
+- Impeccable mechanical detector run once at the end, with no blocking
+  findings.
+- `docs/DESIGN.md` §7/§8/§11/§12 updated with the new selector.
 
-## 11. Resultado da implementação
+## 11. Implementation result
 
-- **Camada pura** (`src/lib/modelMenu.ts`): chaves provider:modelo, busca global
-  normalizada multi-token, filtros, agrupamento (favoritos → famílias, "Outros"
-  no fim), opções de pensamento com descrições, detalhes/status e chave de
-  provedor.
-- **Componentes compartilhados**: `ModelSearchField`, `ModelRow`, `ModelList`,
-  `ModelDetailPanel`, `ThinkingOptions` + primitivo `ui/popover.tsx` (com escape
-  de Tab corrigido: o FocusScope do Radix não prende mais o foco).
-- **Pill**: popover compacto (22rem) em duas etapas, busca global, troca Go/Zen,
-  favoritos e **bolha flutuante de detalhes** (hover/teclado, tolerância 120ms);
-  etapa de pensamento compacta (15–19rem), dimensionada pelo conteúdo.
-- **Dialog**: 760×580, busca global, filtros de capacidade, abas de provedor com
-  tabpanel, prévia sincronizada com o destaque (Enter e CTA concordam), chave
-  ausente com atalho para Configurações, dicas de teclado e reset por abertura.
-- **Correções pós-revisão independente**: Tab preso (A1), destaque≠prévia no
-  dialog (A2), orçamento só-budget exibido≠enviado (B1), tabs sem tabpanel (B2)
-  e ajustes de acessibilidade/alvos (C1–C8).
-- **Verificação final**: `pnpm typecheck`, `pnpm test` (204 testes, 9 arquivos),
-  `pnpm build` e detector mecânico do Impeccable (`[]`, sem achados).
-  Posicionamento da bolha é validado visualmente em `pnpm app:dev` (jsdom não
-  tem layout).
+- **Pure layer** (`src/lib/modelMenu.ts`): provider:model keys, normalized
+  multi-token global search, filters, grouping (favorites → families, "Others"
+  at the end), thinking options with descriptions, details/status and provider
+  key.
+- **Shared components**: `ModelSearchField`, `ModelRow`, `ModelList`,
+  `ModelDetailPanel`, `ThinkingOptions` + `ui/popover.tsx` primitive (with fixed
+  Tab escape: the Radix FocusScope no longer traps focus).
+- **Pill**: compact popover (22rem) in two steps, global search, Go/Zen switch,
+  favorites and a **floating details bubble** (hover/keyboard, 120ms tolerance);
+  compact thinking step (15–19rem), sized by content.
+- **Dialog**: 760×580, global search, capability filters, provider tabs with
+  tabpanel, preview synced with the highlight (Enter and CTA agree), missing
+  key with a shortcut to Settings, keyboard hints and reset per open.
+- **Post-independent-review fixes**: trapped Tab (A1), highlight≠preview in the
+  dialog (A2), budget-only budget shown≠sent (B1), tabs without tabpanel (B2)
+  and accessibility/target adjustments (C1–C8).
+- **Final verification**: `pnpm typecheck`, `pnpm test` (204 tests, 9 files),
+  `pnpm build` and Impeccable mechanical detector (`[]`, no findings).
+  Bubble positioning is validated visually in `pnpm app:dev` (jsdom has no
+  layout).
 
-## 12. Bloqueio de modelo (requisito posterior)
+## 12. Model locking (later requirement)
 
-Depois do primeiro envio o modelo da conversa fica travado: trocar no meio
-misturaria respostas de modelos diferentes e invalidaria o replay de
-`provider_state`. O modo de pensamento continua ajustável (mesmo modelo).
+After the first send the conversation model becomes locked: switching mid-way
+would mix answers from different models and invalidate the `provider_state`
+replay. The thinking mode remains adjustable (same model).
 
-Contrato:
-- `selectModelLocked(state)` (`src/lib/store/chatStore.ts`): bloqueado com
-  streaming ativo ou quando a conversa ativa tem mensagens / `messageCount > 0`.
-- `useAppStore.setActiveSelection(selection)`: alinha a seleção à conversa sem
-  alterar os padrões persistidos (usado ao abrir conversa e no "Novo chat").
-- Ao abrir uma conversa iniciada, a seleção é sincronizada com o
-  `conversation.providerId/modelId` (o backend já mantém esse par atualizado a
-  cada turno).
-- Defesa em profundidade: `send`/`regenerate` no `chatStore` usam o modelo da
-  conversa quando ela está bloqueada, mesmo que alguma superfície altere a
-  seleção global.
-- "Novo chat" deixando uma conversa iniciada volta ao modelo padrão configurado.
+Contract:
+- `selectModelLocked(state)` (`src/lib/store/chatStore.ts`): locked with
+  active streaming or when the active conversation has messages / `messageCount > 0`.
+- `useAppStore.setActiveSelection(selection)`: aligns the selection with the
+  conversation without changing the persisted defaults (used when opening a
+  conversation and in "New chat").
+- When opening a started conversation, the selection is synced with
+  `conversation.providerId/modelId` (the backend already keeps that pair updated on
+  every turn).
+- Defense in depth: `send`/`regenerate` in `chatStore` use the conversation
+  model when it is locked, even if some surface changes the global
+  selection.
+- "New chat" leaving a started conversation returns to the configured default model.
 
-Superfícies:
-- `ModelPill`: segmento do modelo com cadeado (`aria-disabled`, não `disabled`),
-  clique explica e não abre; ✦ segue funcional.
-- `ModelPickerDialog`: estado compacto "Modelo bloqueado nesta conversa" com o
-  modelo em uso, sem lista/CTA.
-- Command palette: "Trocar modelo" vira ação explicativa quando bloqueado.
-- Configurações › Modelo e contexto: altera apenas os padrões (novas conversas),
-  nunca a conversa em andamento.
+Surfaces:
+- `ModelPill`: model segment with a padlock (`aria-disabled`, not `disabled`),
+  click explains and does not open; ✦ remains functional.
+- `ModelPickerDialog`: compact "Model locked in this conversation" state with the
+  model in use, no list/CTA.
+- Command palette: "Change model" becomes an explanatory action when locked.
+- Settings › Model and context: changes only the defaults (new conversations),
+  never the ongoing conversation.
 
-### 12.1 Atualização: troca no meio da conversa no layout Code (2026-10-30)
+### 12.1 Update: mid-conversation switching in the Code layout (2026-10-30)
 
-O bloqueio passou a ser **por layout** (ver `docs/goals/code-model-switch/`):
+Locking is now **per layout** (see `docs/goals/code-model-switch/`):
 
-- **Chat**: mantém o comportamento acima (modelo travado após o primeiro envio).
-- **Code**: sessões do Code (nativas ou `codeLinked`) liberam modelo e provedor
-  entre turnos. A escolha é persistida na sessão via `set_conversation_model`
-  sem tocar no modelo padrão; o próximo turno e as rodadas do objetivo usam o
-  par novo, e as respostas antigas são relidas pelo fallback neutro.
-- **Streaming**: continua bloqueado nos dois layouts, com copy própria
-  ("Aguarde a resposta atual terminar").
-- **UI**: `ModelPill`/`ModelPickerDialog`/paleta consultam
-  `modelLockReason(state, layoutMode)` (não mais um booleano global) e commitam
-  por `chatStore.chooseModel(...)`; o transcript ganha o divisor “Modelo
-  alterado para …”. `ModelTab` usa `selectActiveConversationStarted` para nunca
-  alterar uma sessão iniciada (em nenhum layout).
-
+- **Chat**: keeps the behavior above (model locked after the first send).
+- **Code**: Code sessions (native or `codeLinked`) release model and provider
+  between turns. The choice is persisted in the session via `set_conversation_model`
+  without touching the default model; the next turn and the goal rounds use the
+  new pair, and older answers are re-read through the neutral fallback.
+- **Streaming**: remains locked in both layouts, with its own copy
+  ("Wait for the current answer to finish").
+- **UI**: `ModelPill`/`ModelPickerDialog`/palette consult
+  `modelLockReason(state, layoutMode)` (no longer a global boolean) and commit
+  via `chatStore.chooseModel(...)`; the transcript gains the divider "Model
+  changed to …". `ModelTab` uses `selectActiveConversationStarted` to never
+  change a started session (in any layout).

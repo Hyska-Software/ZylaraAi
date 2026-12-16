@@ -1,355 +1,353 @@
-# Markdown no chat — auditoria, contrato e plano
+# Markdown in chat — audit, contract and plan
 
-> Status: **concluído e verificado** (checklist e registro em §7/§9).
-> Extensão: **Markdown no Thinking (raciocínio do modelo)** — contrato em §10,
-> plano em `docs/goals/thinking-markdown/PLAN.md`.
-> Donos: `ui-core` (renderer `src/components/chat/**` + CSS), `harness-dev`
-> (prompt do agente em `src-tauri/src/harness/prompt.rs`), Lead (docs, deps,
-> revisão final e verificação independente via `verifier`). Referências:
+> Status: **completed and verified** (checklist and record in §7/§9).
+> Extension: **Markdown in Thinking (model reasoning)** — contract in §10,
+> plan in `docs/goals/thinking-markdown/PLAN.md`.
+> Owners: `ui-core` (renderer `src/components/chat/**` + CSS), `harness-dev`
+> (agent prompt in `src-tauri/src/harness/prompt.rs`), Lead (docs, deps,
+> final review and independent verification via `verifier`). References:
 > `docs/ARCHITECTURE.md`, `docs/DESIGN.md` §6.3, `docs/GENUI.md`.
 
-## 1. Objetivo
+## 1. Goal
 
-O chat do Zylara deve renderizar **tudo o que Markdown/GFM oferece** de forma
-correta, segura, acessível e consistente com o design system — e o agente deve
-ser **instruído a usar esses recursos corretamente**.
+Zylara's chat must render **everything Markdown/GFM offers** correctly, safely,
+accessibly and consistently with the design system — and the agent must be
+**instructed to use these features correctly**.
 
-## 2. Auditoria do estado atual
+## 2. Audit of the current state
 
-Pipeline hoje (`src/components/chat/Markdown.tsx`):
+Pipeline today (`src/components/chat/Markdown.tsx`):
 
 - `react-markdown@10` + `remark-gfm@4` + `remark-math@6` + `rehype-katex@7`.
-- Componentes custom: `<pre>` removido (deixa os cards fluírem), `<code>`
-  (Prism/copy ou fences delegadas `ui`, `mermaid`, `chart`, `html`, `svg`),
-  `<a>` (abre no navegador via plugin opener), `<table>` (wrapper com scroll),
+- Custom components: `<pre>` removed (lets the cards flow), `<code>`
+  (Prism/copy or delegated fences `ui`, `mermaid`, `chart`, `html`, `svg`),
+  `<a>` (opens in the browser via the opener plugin), `<table>` (wrapper with scroll),
   `<img>` (`loading="lazy"`).
-- Estilos em `.zylara-prose` (`src/styles/globals.css`) + CSS do KaTeX.
-- `MermaidBlock` lazy com `securityLevel: 'strict'` + sanitização de SVG; o viewer compartilhado oferece zoom (roda ancorada no cursor e botões), pan por arraste, atalhos de teclado e modal expandido com fullscreen opcional — os mesmos controles para o fence `mermaid` e para o bloco GenUI `diagram` em todos os layouts. Exporta o SVG sanitizado ou um PNG em 2x com o título do diagrama como nome de arquivo.
-- Testes: **nenhum** dedicado a Markdown/CodeBlock (418 testes existentes).
+- Styles in `.zylara-prose` (`src/styles/globals.css`) + KaTeX CSS.
+- Lazy `MermaidBlock` with `securityLevel: 'strict'` + SVG sanitization; the shared viewer offers zoom (wheel anchored at the cursor and buttons), drag-to-pan, keyboard shortcuts and an expanded modal with optional fullscreen — the same controls for the `mermaid` fence and for the GenUI `diagram` block in every layout. Exports the sanitized SVG or a 2x PNG with the diagram title as the file name.
+- Tests: **none** dedicated to Markdown/CodeBlock (418 existing tests).
 
-### Lacunas encontradas
+### Gaps found
 
-| # | Recurso | Hoje | Problema |
+| # | Feature | Today | Problem |
 | --- | --- | --- | --- |
-| 1 | HTML cru (CommonMark) | aparece como texto literal (`<br>`, `<kbd>`, `<details>` viram `&lt;br&gt;`) | `rehype-raw` ausente; HTML vaza como texto feio |
-| 2 | Títulos h5/h6 | renderizam sem estilo (CSS só cobre h1–h4) | hierarquia inconsistente |
-| 3 | Task lists GFM | `<input type=checkbox disabled>` sem estilo; marcador de lista duplicado | quebra o ritmo visual |
-| 4 | Notas de rodapé GFM | parse ok, render sem estilo; `<h2 class="sr-only">Footnotes</h2>` fica **visível** (a classe vem de string gerada, o Tailwind não a emite) | seção crua + rótulo a11y em inglês |
-| 5 | Alertas GitHub (`> [!NOTE]`…) | viram citação com `[!NOTE]` literal | recurso comum em respostas de LLM |
-| 6 | Tabelas | alinhamento via `style` inline funciona; wrapper com scroll existe | `caption`/tabelas largas e `nowrap` precisam de revisão + testes |
-| 7 | Ênfase extra | `<del>`, `<mark>`, `<kbd>`, `<sup>/<sub>`, `<abbr>`, `<details>/<summary>` sem estilo | aparência crua |
-| 8 | Imagens | `loading="lazy"`; sem fallback | imagem quebrada fica como ícone quebrado; `src` vazio/seguro sem tratamento |
-| 9 | Links | externos http(s) abrem no navegador; `mailto:`/`tel:`/âncoras internas caem no `target=_blank` sem handler; URL insegura vira `href=""` | navegação quebrada/inconsistente |
-| 10 | `<pre>` de HTML cru | o unwrap incondicional perde o bloco quando não há `<code>` filho | HTML legítimo perde formatação |
-| 11 | KaTeX | CSS importado, render ok | erro de LaTeX sem estilo `.katex-error`; sem teste |
-| 12 | Streaming | caret via pseudo-elemento no último filho | em tabela/código/genui o caret aparece solto após o bloco |
-| 13 | Testes | nenhum | sem rede de proteção para regressões |
-| 14 | Prompt do agente | ensina Markdown básico + mermaid + fences `ui`; não documenta GFM completo (tarefas, notas, alertas, alinhamento), math, fences `chart`/`html`/`svg` nem o subconjunto seguro de HTML | modelo subutiliza o renderer |
-| 15 | Docs | `DESIGN.md`/`ARCHITECTURE.md` dizem "Markdown completo" sem detalhar | contrato implícito |
+| 1 | Raw HTML (CommonMark) | shows up as literal text (`<br>`, `<kbd>`, `<details>` become `&lt;br&gt;`) | `rehype-raw` missing; HTML leaks as ugly text |
+| 2 | h5/h6 headings | render unstyled (CSS only covers h1–h4) | inconsistent hierarchy |
+| 3 | GFM task lists | `<input type=checkbox disabled>` unstyled; duplicated list marker | breaks the visual rhythm |
+| 4 | GFM footnotes | parse ok, render unstyled; `<h2 class="sr-only">Footnotes</h2>` stays **visible** (the class comes from a generated string, Tailwind does not emit it) | raw section + a11y label in English |
+| 5 | GitHub alerts (`> [!NOTE]`…) | become a blockquote with a literal `[!NOTE]` | common feature in LLM responses |
+| 6 | Tables | alignment via inline `style` works; scroll wrapper exists | `caption`/wide tables and `nowrap` need review + tests |
+| 7 | Extra emphasis | `<del>`, `<mark>`, `<kbd>`, `<sup>/<sub>`, `<abbr>`, `<details>/<summary>` unstyled | raw appearance |
+| 8 | Images | `loading="lazy"`; no fallback | broken image stays as a broken icon; empty/unsafe `src` unhandled |
+| 9 | Links | external http(s) open in the browser; `mailto:`/`tel:`/internal anchors fall into `target=_blank` without a handler; unsafe URL becomes `href=""` | broken/inconsistent navigation |
+| 10 | `<pre>` of raw HTML | the unconditional unwrap drops the block when there is no `<code>` child | legitimate HTML loses formatting |
+| 11 | KaTeX | CSS imported, render ok | LaTeX error without `.katex-error` styling; no test |
+| 12 | Streaming | caret via pseudo-element on the last child | in table/code/genui the caret appears loose after the block |
+| 13 | Tests | none | no safety net for regressions |
+| 14 | Agent prompt | teaches basic Markdown + mermaid + `ui` fences; does not document full GFM (tasks, footnotes, alerts, alignment), math, `chart`/`html`/`svg` fences or the safe HTML subset | model underuses the renderer |
+| 15 | Docs | `DESIGN.md`/`ARCHITECTURE.md` say "full Markdown" without detail | implicit contract |
 
-## 3. Decisões de design
+## 3. Design decisions
 
-1. **HTML cru sanitizado (allowlist).** `rehype-raw` parseia o HTML; um plugin
-   rehype próprio (`rehypeSafeHtml`) roda **antes** do KaTeX e:
-   - allowlist de tags inofensivas (`a`, `abbr`, `b`, `br`, `code`, `del`,
+1. **Sanitized raw HTML (allowlist).** `rehype-raw` parses the HTML; a custom
+   rehype plugin (`rehypeSafeHtml`) runs **before** KaTeX and:
+   - allowlist of harmless tags (`a`, `abbr`, `b`, `br`, `code`, `del`,
      `details`, `div`, `em`, `h1–h6`, `hr`, `i`, `img`, `ins`, `kbd`, `li`,
      `mark`, `ol`, `p`, `pre`, `s`, `section`, `small`, `span`, `strong`,
      `sub`, `summary`, `sup`, `table/tbody/td/tfoot/th/thead/tr/caption`,
      `u`, `ul`, `var`, `wbr`…);
-   - **remove a subárvore** de tags perigosas (`script`, `style`, `iframe`,
+   - **removes the subtree** of dangerous tags (`script`, `style`, `iframe`,
      `object`, `embed`, `link`, `meta`, `base`, `form`, `button`, `input`
-     fora de checkbox de task list, `svg`, `math` cru, `video`, `audio`,
+     outside task list checkboxes, `svg`, raw `math`, `video`, `audio`,
      `template`, `canvas`, `dialog`, `marquee`…);
-   - descarta `on*`, `style` (exceto `text-align` em `th/td`), `class` fora de
-     allowlist, `data-*` arbitrário, `target`, `srcset`; URLs só `http(s)`,
-     `mailto:` e `#âncora` (imagens: só `http(s)`);
-   - tags desconhecidas são **desembrulhadas** (mantêm o texto, perdem attrs).
-   - Segurança por construção: React nunca usa `innerHTML` aqui; URL transform
-     padrão do react-markdown continua ativo como defesa em profundidade.
-2. **Notas de rodapé** usam o suporte nativo do `remark-gfm`; CSS próprio,
-   refs/backrefs navegam por âncora e o rótulo oculto vira "Notas" (pt-BR).
-3. **Alertas GitHub** (`NOTE`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`) viram
-   um bloco neutro com ícone Lucide + rótulo pt-BR (`Nota`, `Dica`,
-   `Importante`, `Atenção`, `Cuidado`), **sem caixa, fundo colorido ou borda**.
-   Regra de produto: blocos de conteúdo não usam moldura nem borda assimétrica
-   (ver `docs/DESIGN.md` §15); o destaque é só tipográfico.
-4. **Quebra de linha simples continua softbreak** (CommonMark). Nada de
-   transformar toda quebra em `<br>` — listas/parágrafos do modelo quebrariam.
-5. **Isolamento do prose × GenUI**: os estilos de elemento do Markdown ficam em
-   `@layer components` e os blocos `ui` são renderizados dentro de
-   `.zylara-genui` com resets escopados (`p`, `ol`/`ul`/`li`, headings,
-   `details`, `blockquote`, tabela). Assim utilitários Tailwind da UI
-   generativa sempre vencem e margens/padding/bordas do Markdown não vazam para
-   os componentes (`docs/GENUI.md` §10).
-6. **Tabelas responsivas**: Markdown e GenUI compartilham `tableColumnLayout`
-   (`src/lib/tableLayout.ts`). Cada tabela recebe um `<colgroup>` com larguras
-   derivadas do conteúdo (peso limitado, piso por coluna e teto por coluna) e
-   `table-layout: fixed`; o wrapper rola horizontalmente abaixo da largura
-   mínima `--zylara-table-min-col`. `colspan` de HTML cru é expandido em colunas
-   lógicas; o alinhamento GFM e a legenda continuam intactos.
-7. **Mensagem do usuário** continua texto puro (bolha com edição/cópia) —
-   fora de escopo.
-8. **Preview de artefato Markdown** (`ArtifactPreview`) continua modo
-   texto/código — fora de escopo do chat.
-9. **Sem sintaxes não-Markdown**: emoji shortcode, MDX, frontmatter,
+   - discards `on*`, `style` (except `text-align` on `th/td`), `class` outside
+     the allowlist, arbitrary `data-*`, `target`, `srcset`; URLs only `http(s)`,
+     `mailto:` and `#anchor` (images: only `http(s)`);
+   - unknown tags are **unwrapped** (keep the text, lose the attrs).
+   - Security by construction: React never uses `innerHTML` here; the default
+     URL transform of react-markdown remains active as defense in depth.
+2. **Footnotes** use `remark-gfm`'s native support; custom CSS,
+   refs/backrefs navigate by anchor and the hidden label becomes "Notes" (pt-BR).
+3. **GitHub alerts** (`NOTE`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`) become
+   a neutral block with a Lucide icon + localized label (`Note`, `Tip`,
+   `Important`, `Warning`, `Caution`), **without a box, colored background or border**.
+   Product rule: content blocks use no frame or asymmetric border
+   (see `docs/DESIGN.md` §15); the emphasis is purely typographic.
+4. **A single line break remains a softbreak** (CommonMark). No turning every break into `<br>` — the model's lists/paragraphs would break.
+5. **Prose × GenUI isolation**: Markdown element styles live in
+   `@layer components` and `ui` blocks render inside
+   `.zylara-genui` with scoped resets (`p`, `ol`/`ul`/`li`, headings,
+   `details`, `blockquote`, table). This way generative UI Tailwind utilities
+   always win and Markdown margins/padding/borders do not leak into
+   the components (`docs/GENUI.md` §10).
+6. **Responsive tables**: Markdown and GenUI share `tableColumnLayout`
+   (`src/lib/tableLayout.ts`). Each table gets a `<colgroup>` with
+   content-derived widths (capped weight, per-column floor and per-column
+   ceiling) and `table-layout: fixed`; the wrapper scrolls horizontally below
+   the minimum width `--zylara-table-min-col`. Raw HTML `colspan` is expanded
+   into logical columns; GFM alignment and the caption stay intact.
+7. **User message** remains plain text (bubble with edit/copy) — out of scope.
+8. **Markdown artifact preview** (`ArtifactPreview`) remains text/code mode —
+   out of chat scope.
+9. **No non-Markdown syntaxes**: emoji shortcode, MDX, frontmatter,
    definition lists, wiki links.
-10. **Fences especiais inalteradas** (`ui`, `mermaid`, `chart`, `html`, `svg`)
-    e sem duplicar catálogo/limites da UI generativa (fonte única:
+10. **Special fences unchanged** (`ui`, `mermaid`, `chart`, `html`, `svg`)
+    and without duplicating the generative UI catalog/limits (single source:
     `data/genui-contract.json`).
-11. **Dólar escapado em math (`\$`).** O `remark-math`/micromark não trata `\$`
-   como escape: o `$` logo após a barra fecha o span de math, trunca a fórmula
-   e o texto seguinte vira math (cascata). O renderer faz um round-trip:
-   `protectEscapedDollars` troca todo `\$` por um sentinela (U+E000) **antes**
-   do parse e `remarkRestoreMathDollars` restaura por tipo de nó mdast —
-   `math`/`inlineMath` → `\$` (inclusive em `node.data.hChildren`, cache do
-   `mdast-util-math`), `text` → `$`, `code`/`inlineCode`/`html` → `\$`,
-   links/imagens/definições → `$`. Ver `src/components/chat/markdown/mathDollars.ts`.
+11. **Escaped dollar in math (`\$`).** `remark-math`/micromark does not treat
+    `\$` as an escape: the `$` right after the backslash closes the math span,
+    truncates the formula and the following text becomes math (cascade). The
+    renderer does a round-trip: `protectEscapedDollars` swaps every `\$` for a
+    sentinel (U+E000) **before** parsing and `remarkRestoreMathDollars`
+    restores by mdast node type — `math`/`inlineMath` → `\$` (including in
+    `node.data.hChildren`, the `mdast-util-math` cache), `text` → `$`,
+    `code`/`inlineCode`/`html` → `\$`, links/images/definitions → `$`.
+    See `src/components/chat/markdown/mathDollars.ts`.
 
-## 4. Contrato de sintaxe suportada (fonte para prompt, docs e testes)
+## 4. Supported syntax contract (source for prompt, docs and tests)
 
-**Blocos:** parágrafos; títulos ATX e setext (`#`…`######`); citações aninhadas;
-alertas GitHub (5 tipos); listas não ordenadas/ordenadas (com `start`) e
-aninhadas (tight/loose); task lists (`- [ ]` / `- [x]`); código cercado e
-indentado; tabelas GFM com alinhamento (`:---`, `:---:`, `---:`); régua
-horizontal; notas de rodapé; HTML cru **do subconjunto seguro**.
+**Blocks:** paragraphs; ATX and setext headings (`#`…`######`); nested
+blockquotes; GitHub alerts (5 types); unordered/ordered lists (with `start`) and
+nested lists (tight/loose); task lists (`- [ ]` / `- [x]`); fenced and
+indented code; GFM tables with alignment (`:---`, `:---:`, `---:`); horizontal
+rule; footnotes; raw HTML **from the safe subset**.
 
-**Inline:** ênfase `*`/`_`, forte `**`/`__`, riscado `~~`, código inline,
-links inline/de referência/autolinks GFM (`www.`, `https://`, e-mail),
-imagens, quebra dura (2 espaços ou `\` no fim da linha), entidades/escapes,
-HTML inline seguro, referências de nota de rodapé, math inline `$…$` (com
-cifrão escapado `\$` dentro da fórmula, ex.: `$\delta(q, \$, \$)$`).
+**Inline:** emphasis `*`/`_`, strong `**`/`__`, strikethrough `~~`, inline code,
+inline/reference links/GFM autolinks (`www.`, `https://`, e-mail),
+images, hard break (2 spaces or `\` at the end of the line), entities/escapes,
+safe inline HTML, footnote references, inline math `$…$` (with an escaped
+dollar sign `\$` inside the formula, e.g. `$\delta(q, \$, \$)$`).
 
-**Extensões do app:** math display `$$…$$` (KaTeX); fences `ui` (UI generativa,
-contrato v2), `mermaid` (diagrama), `chart` (JSON → SVG), `html`/`svg` (preview
-em iframe sandbox); código com header de linguagem + botão copiar (Prism);
-links externos e `mailto:` abertos no navegador/app padrão; âncoras internas
-(notas) com scroll; imagens externas com fallback.
+**App extensions:** display math `$$…$$` (KaTeX); `ui` fences (generative UI,
+contract v2), `mermaid` (diagram), `chart` (JSON → SVG), `html`/`svg` (preview
+in a sandboxed iframe); code with a language header + copy button (Prism);
+external links and `mailto:` opened in the browser/default app; internal anchors
+(footnotes) with scroll; external images with fallback.
 
-## 5. Plano de implementação
+## 5. Implementation plan
 
-| Fase | Entrega | Área |
+| Phase | Deliverable | Area |
 | --- | --- | --- |
-| F0 | `rehype-raw@7` + `@types/hast` instalados; contrato congelado neste doc | Lead |
-| F1 | Renderer: títulos h5/h6, task lists, notas de rodapé, alertas, `del/mark/kbd/sup/sub/abbr/details`, tabelas (alinhamento/caption), imagens com fallback, links (`mailto:`, âncoras, URLs inseguras), `<pre>` de HTML cru, `.katex-error`, caret de streaming; CSS `.zylara-prose` completo | ui-core |
-| F2 | Sanitizador `rehypeSafeHtml` + testes de segurança (XSS/atributos/URLs) | ui-core |
-| F3 | Prompt do sistema: seção de formatação Markdown (contrato §4 + regras de uso) e testes Rust | harness-dev |
-| F4 | Docs (`DESIGN.md` §6.3, `ARCHITECTURE.md` pipeline) + este status | Lead |
-| F5 | Verificação independente (matriz abaixo), `pnpm typecheck`, `pnpm test`, `pnpm build`, `cargo test --lib` | verifier + Lead |
-| F6 | Correção de `\$` em math (sentinela + restauração por nó), orientação do agente e re-verificação | ui-core + harness-dev + verifier |
+| F0 | `rehype-raw@7` + `@types/hast` installed; contract frozen in this doc | Lead |
+| F1 | Renderer: h5/h6 headings, task lists, footnotes, alerts, `del/mark/kbd/sup/sub/abbr/details`, tables (alignment/caption), images with fallback, links (`mailto:`, anchors, unsafe URLs), `<pre>` of raw HTML, `.katex-error`, streaming caret; complete `.zylara-prose` CSS | ui-core |
+| F2 | `rehypeSafeHtml` sanitizer + security tests (XSS/attributes/URLs) | ui-core |
+| F3 | System prompt: Markdown formatting section (contract §4 + usage rules) and Rust tests | harness-dev |
+| F4 | Docs (`DESIGN.md` §6.3, `ARCHITECTURE.md` pipeline) + this status | Lead |
+| F5 | Independent verification (matrix below), `pnpm typecheck`, `pnpm test`, `pnpm build`, `cargo test --lib` | verifier + Lead |
+| F6 | Fix for `\$` in math (sentinel + per-node restoration), agent guidance and re-verification | ui-core + harness-dev + verifier |
 
-## 6. Matriz de testes e verificações
+## 6. Test and verification matrix
 
 **`src/components/chat/Markdown.test.tsx`** (render + DOM):
-títulos; ênfase/forte/riscado; inline code; listas (aninhadas, `start`);
-task lists (tight e loose, item com múltiplos parágrafos; checkbox disabled +
-checked + rótulos pt-BR); tabela (wrapper com scroll, alinhamento inline,
-header, `colgroup` equilibrado nas variantes default/thinking, `colspan` de HTML
-cru); citação + alertas (5 tipos, rótulo
-pt-BR, marcador removido, `[!FOO]` continua citação); links (externo abre via
-mocked opener, `mailto:`, âncora não abre navegador); imagens (alt, lazy,
-fallback em erro); código cercado (header + copiar, fences delegadas
-`ui/mermaid/chart/html/svg` continuam renderizando); código indentado e sem
-info string; quebra dura; autolinks GFM; math inline/display (incluindo
-`\$` dentro de math: `$\$$`, `\Gamma` com `\$`, `\delta(q, \$, \$)`,
-célula de tabela com `\$`, cascata do parágrafo do FOLLOW, prosa `custa \$5`,
-`\$` literal em inline code/fence, sem vazamento de sentinela); notas de rodapé
-(seção, ref, backref, rótulo oculto pt-BR); HTML seguro (`kbd`, `mark`, `sup`,
-`br`, `details/summary`) renderizado; `<pre>` de HTML cru preservado.
+headings; emphasis/strong/strikethrough; inline code; lists (nested, `start`);
+task lists (tight and loose, item with multiple paragraphs; checkbox disabled +
+checked + localized labels); table (scroll wrapper, inline alignment,
+header, balanced `colgroup` in the default/thinking variants, raw HTML
+`colspan`); blockquote + alerts (5 types, localized
+label, marker removed, `[!FOO]` remains a blockquote); links (external opens via
+mocked opener, `mailto:`, anchor does not open the browser); images (alt, lazy,
+fallback on error); fenced code (header + copy, delegated fences
+`ui/mermaid/chart/html/svg` keep rendering); indented code and without an
+info string; hard break; GFM autolinks; inline/display math (including
+`\$` inside math: `$\$$`, `\Gamma` with `\$`, `\delta(q, \$, \$)`,
+table cell with `\$`, FOLLOW paragraph cascade, prose `custa \$5`,
+literal `\$` in inline code/fence, no sentinel leakage); footnotes
+(section, ref, backref, hidden localized label); safe HTML (`kbd`, `mark`, `sup`,
+`br`, `details/summary`) rendered; `<pre>` of raw HTML preserved.
 
-**`src/lib/tableLayout.test.ts`** (compartilhado com GenUI): soma das larguras,
-piso/teto por coluna, coluna longa sem monopolizar a tabela, fallback para
-tabela vazia e contagem explícita de colunas.
+**`src/lib/tableLayout.test.ts`** (shared with GenUI): sum of widths,
+per-column floor/ceiling, long column without monopolizing the table, fallback for an
+empty table and explicit column count.
 
-**`src/components/chat/Markdown.security.test.tsx`** (vetores):
+**`src/components/chat/Markdown.security.test.tsx`** (vectors):
 `<script>`, `<style>`, `<iframe>`, `<object>`, `<embed>`, `<svg onload>`,
 `<img onerror>`, `<a href="javascript:">`, `data:text/html`, `vbscript:`,
-`<div style="position:fixed">`, `class`/`id` maliciosos, `<form>`,
-`<input>` arbitrário, `<meta http-equiv>`, comentários HTML, entidades.
+`<div style="position:fixed">`, malicious `class`/`id`, `<form>`,
+arbitrary `<input>`, `<meta http-equiv>`, HTML comments, entities.
 
 **Prompt (Rust):** `prompt_documents_markdown_formatting`,
 `prompt_documents_special_fences`, `prompt_documents_safe_html_rules`,
-`prompt_documents_math_dollar_escape` (orientação de `\$` dentro/fora de math),
-`prompt_does_not_duplicate_genui_contract` (garantir que segue derivado do
-contrato) + testes existentes.
+`prompt_documents_math_dollar_escape` (guidance on `\$` inside/outside math),
+`prompt_does_not_duplicate_genui_contract` (ensure it remains derived from the
+contract) + existing tests.
 
-**Comandos de verificação:**
+**Verification commands:**
 `pnpm typecheck` · `pnpm test` · `pnpm build` · `cd src-tauri && cargo test --lib`
-· revisão de diff pelo Lead.
+· Lead diff review.
 
-## 7. Critérios de aceitação
+## 7. Acceptance criteria
 
-- [x] Todos os itens do §4 renderizam corretamente e sem HTML inseguro.
-- [x] `pnpm typecheck` limpo, `pnpm test` verde (sem regressões nos 418 atuais;
-      suíte final com 23 arquivos/766 testes, incluindo a linha paralela de
-      genui/icons; o recorte do chat Markdown tem 97 testes).
-- [x] `pnpm build` ok; `cargo test --lib` verde (160 testes).
-- [x] Sem `any`/`@ts-ignore`, sem `dangerouslySetInnerHTML` novo, pt-BR na UI,
-      cores/espaçamento só por tokens, acessibilidade mantida.
-- [x] Prompt do agente documenta o contrato §4 e não duplica o contrato genui.
-- [x] `docs/DESIGN.md` e `docs/ARCHITECTURE.md` atualizados.
-- [x] Verificação independente executada (matriz + 3.696 vetores de segurança,
-      0 falhas de segurança; 1 limitação conhecida documentada em §8.1).
+- [x] Every item in §4 renders correctly and without unsafe HTML.
+- [x] `pnpm typecheck` clean, `pnpm test` green (no regressions in the current 418;
+      final suite with 23 files/766 tests, including the parallel genui/icons
+      line; the Markdown chat slice has 97 tests).
+- [x] `pnpm build` ok; `cargo test --lib` green (160 tests).
+- [x] No `any`/`@ts-ignore`, no new `dangerouslySetInnerHTML`, pt-BR UI copy,
+      colors/spacing only via tokens, accessibility preserved.
+- [x] Agent prompt documents the §4 contract and does not duplicate the genui contract.
+- [x] `docs/DESIGN.md` and `docs/ARCHITECTURE.md` updated.
+- [x] Independent verification executed (matrix + 3,696 security vectors,
+      0 security failures; 1 known limitation documented in §8.1).
 
-## 8. Riscos e mitigação
+## 8. Risks and mitigation
 
-| Risco | Mitigação |
+| Risk | Mitigation |
 | --- | --- |
-| Sanitizador deixar passar XSS | allowlist + testes por vetor + revisão do Lead; React sem `innerHTML` |
-| `rehype-raw` aumenta bundle (parse5) | aceitável em app desktop; `pnpm build` mede |
-| KaTeX/Mermaid em jsdom | testes focam no DOM estático; mermaid já é lazy e testado fora do Markdown |
-| Falso positivo em testes de escaping | asserções sobre `textContent`/`querySelector`, não snapshots |
-| Duplicação de listas de linguagens/fences | reutilizar helpers existentes (`normalizeLanguage`, `DELEGATED_LANGUAGES`) |
+| Sanitizer letting XSS through | allowlist + per-vector tests + Lead review; React without `innerHTML` |
+| `rehype-raw` increases bundle (parse5) | acceptable in a desktop app; `pnpm build` measures it |
+| KaTeX/Mermaid in jsdom | tests focus on static DOM; mermaid is already lazy and tested outside Markdown |
+| False positive in escaping tests | assertions on `textContent`/`querySelector`, not snapshots |
+| Duplication of language/fence lists | reuse existing helpers (`normalizeLanguage`, `DELEGATED_LANGUAGES`) |
 
-### 8.1 Limitações conhecidas (aceitas, baixo impacto)
+### 8.1 Known limitations (accepted, low impact)
 
-- `> \[!NOTE]` com o marcador **escapado** ainda é detectado como alerta: a
-  detecção acontece no componente (texto já desescapado pelo parser). Caso raro
-  e cosmético; um alerta de verdade usa o marcador sem escape.
-- HTML `<noscript>` com blocos internos: o parser (`rehype-raw`/parse5) pode
-  promover o conteúdo de fallback a parágrafos comuns; o conteúdo continua
-  passando pelo sanitizador (sem `script`/`on*`/iframe/URL perigosa), então é
-  cosmético, sem XSS.
-- Ids das notas de rodapé (`user-content-fn-*`, `footnote-label`) se repetem
-  entre mensagens da mesma conversa. A navegação por âncora é escopada à
-  mensagem (`.zylara-prose`), mas o documento acumula ids duplicados —
-  melhoria futura de acessibilidade, não bloqueia o chat.
-- Links e imagens com URL relativa são descartados (só `http(s)`, `mailto:` e
-  `#âncora`): decisão de segurança, não bug.
-- O preview de **artefatos** Markdown (painel lateral) continua em modo
-  texto/código — fora do escopo do chat.
-- O caractere de uso privado `U+E000` é usado como sentinela interna do
-  round-trip de `\$`; se ele aparecer literalmente no texto do modelo, é
-  restaurado como `$` (impraticável na prática).
+- `> \[!NOTE]` with the **escaped** marker is still detected as an alert:
+  detection happens in the component (text already unescaped by the parser). Rare
+  and cosmetic case; a real alert uses the unescaped marker.
+- `<noscript>` HTML with inner blocks: the parser (`rehype-raw`/parse5) may
+  promote the fallback content to regular paragraphs; the content keeps
+  going through the sanitizer (no `script`/`on*`/iframe/dangerous URL), so it is
+  cosmetic, with no XSS.
+- Footnote ids (`user-content-fn-*`, `footnote-label`) repeat
+  across messages in the same conversation. Anchor navigation is scoped to the
+  message (`.zylara-prose`), but the document accumulates duplicate ids —
+  a future accessibility improvement, it does not block chat.
+- Links and images with a relative URL are discarded (only `http(s)`, `mailto:` and
+  `#anchor`): a security decision, not a bug.
+- The **artifact** preview of Markdown (side panel) remains in
+  text/code mode — out of chat scope.
+- The private-use character `U+E000` is used as the internal sentinel of the
+  `\$` round-trip; if it appears literally in the model's text, it is
+  restored as `$` (impractical in practice).
 
-## 9. Registro de execução
+## 9. Execution record
 
-**Status final: concluído e verificado.**
+**Final status: completed and verified.**
 
-### Entregas
+### Deliverables
 
-- **Renderer** (`ui-core`): pipeline `[rehypeRaw, rehypeSafeHtml, rehypeKatex]`;
-  sanitizador allowlist próprio (`src/components/chat/markdown/rehypeSafeHtml.ts`);
-  alertas GitHub (`GitHubAlert.tsx`), links (`MarkdownLink.tsx`, http(s)/mailto
-  via opener, âncoras com scroll escopado, URL insegura vira texto), imagens
-  (`MarkdownImage.tsx`, lazy + fallback acessível), notas de rodapé localizadas,
-  task lists tight **e loose**, tabelas com caption/wrapper, HTML cru seguro,
-  `<pre>` preservado, caret de streaming por classe; CSS `.zylara-prose`
-  completo (h5/h6, alertas, footnotes, task lists, `details`, `.katex-error`) e
-  `external.ts` com `mailto:`.
-- **Prompt** (`harness-dev`): seção `# Markdown formatting` (texto em inglês) gerada à mão a partir
-  do contrato §4 (blocos, inline, math, fences especiais, regras de uso),
-  fronteira explícita tabela Markdown × bloco `ui`, HTML seguro permitido e
-  proibições; testes Rust de contrato (`prompt_documents_markdown_formatting`,
+- **Renderer** (`ui-core`): `[rehypeRaw, rehypeSafeHtml, rehypeKatex]` pipeline;
+  custom allowlist sanitizer (`src/components/chat/markdown/rehypeSafeHtml.ts`);
+  GitHub alerts (`GitHubAlert.tsx`), links (`MarkdownLink.tsx`, http(s)/mailto
+  via opener, anchors with scoped scroll, unsafe URL becomes text), images
+  (`MarkdownImage.tsx`, lazy + accessible fallback), localized footnotes,
+  tight **and** loose task lists, tables with caption/wrapper, safe raw HTML,
+  `<pre>` preserved, class-based streaming caret; complete `.zylara-prose` CSS
+  (h5/h6, alerts, footnotes, task lists, `details`, `.katex-error`) and
+  `external.ts` with `mailto:`.
+- **Prompt** (`harness-dev`): `# Markdown formatting` section (English text)
+  hand-written from the §4 contract (blocks, inline, math, special fences, usage
+  rules), explicit Markdown table × `ui` block boundary, allowed safe HTML and
+  prohibitions; contract Rust tests (`prompt_documents_markdown_formatting`,
   `prompt_documents_special_fences`, `prompt_documents_safe_html_rules`,
   `prompt_does_not_duplicate_genui_contract`).
-- **Docs/deps** (Lead): `rehype-raw@7` + `@types/hast`, este contrato,
-  `DESIGN.md` §6.3 e `ARCHITECTURE.md` §2/§8.1/§13/§15.
-- **Correções pós-verificação**: task list loose passou a aceitar o checkbox em
-  qualquer ancestral `li.task-list-item` (regressão coberta); classe morta
-  `zylara-task-item` removida; texto do sandbox `html`/`svg` no prompt
-  corrigido ("sandbox isolado do app, sem acesso ao IPC").
-- **Rodada 2 — `\$` em math** (`ui-core` + `harness-dev` + Lead): novo
-  `src/components/chat/markdown/mathDollars.ts` (sentinela + restauração por
-  nó), integração no `Markdown.tsx` (`useMemo` + plugin), `@types/mdast` (dev),
-  orientação de `\$` no prompt do agente e +9 testes de regressão no chat. Ver
-  detalhes abaixo.
+- **Docs/deps** (Lead): `rehype-raw@7` + `@types/hast`, this contract,
+  `DESIGN.md` §6.3 and `ARCHITECTURE.md` §2/§8.1/§13/§15.
+- **Post-verification fixes**: loose task list now accepts the checkbox in
+  any `li.task-list-item` ancestor (regression covered); dead
+  `zylara-task-item` class removed; `html`/`svg` sandbox text in the prompt
+  corrected ("sandbox isolated from the app, without IPC access").
+- **Round 2 — `\$` in math** (`ui-core` + `harness-dev` + Lead): new
+  `src/components/chat/markdown/mathDollars.ts` (sentinel + per-node
+  restoration), integration in `Markdown.tsx` (`useMemo` + plugin), `@types/mdast` (dev),
+  `\$` guidance in the agent prompt and +9 regression tests in chat. See
+  details below.
 
-### Verificação final (Lead, após as correções)
+### Final verification (Lead, after the fixes)
 
-| Comando | Resultado |
+| Command | Result |
 | --- | --- |
-| `pnpm typecheck` | 0 erros |
-| `pnpm test` | **19 arquivos / 496 testes verdes** (418 anteriores + 78 novos) |
-| `pnpm build` | OK; CSS gerado contém `.zylara-alert*`, `.zylara-footnotes`, `.zylara-task-checkbox`, `.zylara-prose--streaming`, `.sr-only`, `.katex-error` e h5/h6 |
-| `cd src-tauri && cargo test --lib` | **154 passed / 0 failed / 8 ignored** (20 de prompt) |
-| Harness independente (`verifier`, re-executado após os fixes) | matriz **223 checks / 1 falha conhecida** (marcador escapado, §8.1); segurança **3.696 checks / 0 falhas** |
+| `pnpm typecheck` | 0 errors |
+| `pnpm test` | **19 files / 496 tests green** (418 previous + 78 new) |
+| `pnpm build` | OK; generated CSS contains `.zylara-alert*`, `.zylara-footnotes`, `.zylara-task-checkbox`, `.zylara-prose--streaming`, `.sr-only`, `.katex-error` and h5/h6 |
+| `cd src-tauri && cargo test --lib` | **154 passed / 0 failed / 8 ignored** (20 from prompt) |
+| Independent harness (`verifier`, re-run after the fixes) | matrix **223 checks / 1 known failure** (escaped marker, §8.1); security **3,696 checks / 0 failures** |
 
-Achados da verificação independente: 1 médio (task list loose) e 4 baixos; o
-médio e um baixo (texto do prompt) foram corrigidos, os demais são limitações
-documentadas em §8.1. Nenhum bloqueador e nenhuma falha de segurança.
+Independent verification findings: 1 medium (loose task list) and 4 low; the
+medium and one low (prompt text) were fixed, the rest are limitations
+documented in §8.1. No blockers and no security failures.
 
-### Rodada 2 — correção de `\$` em math (imagens do usuário)
+### Round 2 — `\$` math fix (user images)
 
-**Sintoma reportado:** fórmulas com cifrão escapado (ex.: marcador de fundo de
-pilha) apareciam como source cru em vermelho (`.katex-error`) e o texto seguinte
-virava math em cascata (negrito quebrado).
+**Reported symptom:** formulas with an escaped dollar sign (e.g. a stack-trace
+marker) appeared as raw source in red (`.katex-error`) and the following text
+turned into math in a cascade (broken bold).
 
-**Causa-raiz:** `micromark-extension-math`/`remark-math` **não** trata `\$` como
-escape — o `$` logo após a barra fecha o span de math. A mensagem real do
-usuário tinha **18 `.katex-error`**.
+**Root cause:** `micromark-extension-math`/`remark-math` does **not** treat `\$`
+as an escape — the `$` right after the backslash closes the math span. The user's
+real message had **18 `.katex-error`**.
 
-**Correção:** round-trip com sentinela (`mathDollars.ts`) — protege `\$` antes do
-parse e restaura por tipo de nó mdast (`math`/`inlineMath` → `\$`, inclusive no
-cache `node.data.hChildren` do `mdast-util-math`; `text` → `$`; código/HTML →
-`\$`; links/imagens/definições → `$`). O prompt passou a ensinar
-`\$` dentro/fora de math (`prompt_documents_math_dollar_escape`).
+**Fix:** sentinel round-trip (`mathDollars.ts`) — protects `\$` before
+parsing and restores by mdast node type (`math`/`inlineMath` → `\$`, including
+in the `node.data.hChildren` cache of `mdast-util-math`; `text` → `$`; code/HTML →
+`\$`; links/images/definitions → `$`). The prompt now teaches
+`\$` inside/outside math (`prompt_documents_math_dollar_escape`).
 
-**Verificação independente (`verifier`, task-9): APROVADO, 0 falhas.**
+**Independent verification (`verifier`, task-9): APPROVED, 0 failures.**
 
-| Evidência | Resultado |
+| Evidence | Result |
 | --- | --- |
-| Fixture real (8.073 chars) | **18 → 0** `.katex-error`; 115 annotations MathML corretas (`\Gamma...`, `(q,\ accb\$,\ S\$)`, `\delta(q,\$,\$)=...`) |
-| Sentinela U+E000 | ausente de textContent, innerHTML, atributos e annotations |
-| Casos adversariais próprios (22) | **197 checks / 0 falhas** (só math, vários `\$`, prosa, code/fence literal, `\\$`, display multilinha, math em tabela/lista/heading, spans múltiplos, math sem fechamento, URL/alt/HTML) |
-| Segurança | **3.696 checks / 0 falhas** + 14 checks combinando sentinela com XSS |
-| Regressões | matriz funcional **223 checks / 0 falhas** (task list loose, alertas, footnotes, fences genui, HTML, tabelas, caret) |
-| Comandos | `pnpm typecheck` 0; `pnpm test` 23 arquivos/**766**; `pnpm build` OK; `cargo test --lib` **160** passed |
+| Real fixture (8,073 chars) | **18 → 0** `.katex-error`; 115 correct MathML annotations (`\Gamma...`, `(q,\ accb\$,\ S\$)`, `\delta(q,\$,\$)=...`) |
+| U+E000 sentinel | absent from textContent, innerHTML, attributes and annotations |
+| Own adversarial cases (22) | **197 checks / 0 failures** (math only, several `\$`, prose, literal code/fence, `\\$`, multiline display, math in table/list/heading, multiple spans, unclosed math, URL/alt/HTML) |
+| Security | **3,696 checks / 0 failures** + 14 checks combining the sentinel with XSS |
+| Regressions | functional matrix **223 checks / 0 failures** (loose task list, alerts, footnotes, genui fences, HTML, tables, caret) |
+| Commands | `pnpm typecheck` 0; `pnpm test` 23 files/**766**; `pnpm build` OK; `cargo test --lib` **160** passed |
 
-**Follow-up opcional:** `$$...$$` na mesma linha é tratado como math inline pelo
-`remark-math` (sem erro, só não vira bloco display); se o time quiser display
-garantido, orientar no prompt a colocar os delimitadores em linhas próprias.
+**Optional follow-up:** `$$...$$` on the same line is treated as inline math by
+`remark-math` (no error, it just does not become a display block); if the team
+wants guaranteed display, instruct in the prompt to put the delimiters on their own lines.
 
-### Follow-ups sugeridos (não bloqueiam)
+### Suggested follow-ups (non-blocking)
 
-- Ids de notas de rodapé únicos por mensagem (a11y/HTML válido).
-- Detecção de alertas GitHub no parser (mdast) para tratar `> \[!NOTE]` literal.
-- Habilitar o renderer de Markdown no preview de artefatos Markdown (fora do
-  escopo do chat).
+- Footnote ids unique per message (a11y/valid HTML).
+- GitHub alert detection in the parser (mdast) to handle a literal `> \[!NOTE]`.
+- Enable the Markdown renderer in the Markdown artifact preview (out of chat
+  scope).
 
-## 10. Thinking do modelo (variante compacta)
+## 10. Model thinking (compact variant)
 
-> Requisito: **suporte completo a Markdown para os campos de Thinking do modelo
-> no chat**, aplicado nos layouts **Chat** e **Code**, mantendo as diferenças de
-> cada layout. Plano e registro em `docs/goals/thinking-markdown/PLAN.md`.
+> Requirement: **full Markdown support for the model's Thinking fields
+> in chat**, applied in the **Chat** and **Code** layouts, keeping the differences of
+> each layout. Plan and record in `docs/goals/thinking-markdown/PLAN.md`.
 
-O Thinking é o rastro de raciocínio visível do modelo: `ChatMessage.reasoning`
-(total) e `ChatMessage.trace[].reasoning` (por passo do loop de agentes), exibidos
-na timeline recolhível "Thinking/Pensou" (`AgentSteps`). Ele usa o **mesmo
-contrato de sintaxe desta §4** — não há dialeto reduzido no Thinking.
+Thinking is the model's visible reasoning trace: `ChatMessage.reasoning`
+(total) and `ChatMessage.trace[].reasoning` (per agent-loop step), displayed
+in the collapsible "Thinking/Thought" timeline (`AgentSteps`). It uses the **same
+syntax contract as §4** — there is no reduced dialect in Thinking.
 
-- **Renderer**: `src/components/chat/Markdown.tsx` aceita
-  `variant?: 'default' | 'thinking'`. As duas variantes compartilham plugins
-  (`remark-gfm`, `remark-math`, `rehype-raw`, `rehypeSafeHtml`, `rehype-katex`) e
-  overrides de componentes; a variante `thinking` só aplica o modificador
-  `.zylara-prose--thinking` (13px, `foreground-muted`, ritmo vertical compacto,
-  títulos escalados, tabelas/listas/notas menores — somente tokens).
-- **Modelo da timeline**: `buildAgentTrace` devolve **uma entrada de raciocínio
-  por passo** com o Markdown **bruto** (apenas `trim` nas pontas); não divide por
-  linha em branco nem remove marcadores de lista. Mensagens legadas (sem `trace`)
-  viram um bloco único de raciocínio + os grupos de tools.
-- **Detalhe sob demanda**: cada bloco de raciocínio é uma linha recolhível própria
-  (`Pensou` + chevron), **fechada por padrão** como as linhas de tool. Expandir
-  renderiza o Markdown daquele passo; recolher volta ao resumo, sem perder o
-  conteúdo do turno.
-- **Segurança**: o raciocínio passa pelo mesmo sanitizador e pela mesma allowlist
-  de URLs (`http(s)`, `mailto:`, `#âncora`); nunca há `innerHTML`. Nenhuma
-  superfície nova de XSS: os vetores de §6 valem para as duas variantes.
-- **Streaming**: a timeline externa abre durante o turno; a linha de raciocínio
-  continua recolhida por padrão (spinner no header) e, quando expandida, o último
-  bloco recebe o caret (`zylara-prose--streaming`) enquanto a fase é `reasoning`;
-  fence ainda não fechada renderiza como card de código parcial. Com a resposta
-  pronta a timeline recolhe (ou permanece recolhida, com a opção **Raciocínio
-  recolhido por padrão**).
-- **Diferenças de layout preservadas**: Chat mostra tools de web/skills/artefatos
-  como resumos agrupados (domínios, páginas, chips de arquivo) e o header agregado
-  **"Pensou por Xs"**; Code mostra uma linha por chamada do harness (`ToolCallRow`:
-  verbo + alvo + status/exit/duração + diff/saída) e o header agregado
-  **"Trabalhou por Xs"** (o tempo do turno inclui as ferramentas). Shimmer,
-  contador, auto-recolher, composer variant, welcome e chrome do Code não mudam.
-- **Testes**: `Markdown.test.tsx` (variante thinking + streaming + className),
-  `Markdown.security.test.tsx` (mesmos vetores nas duas variantes),
-  `src/lib/__tests__/agentTrace.test.ts` (Markdown bruto por passo),
-  `AgentSteps.test.tsx` (renderização, diferenças Chat × Code, XSS inerte) e
-  `src/components/code/CodeTranscriptThinking.test.tsx` (transcript real do
-  layout Code).
-
+- **Renderer**: `src/components/chat/Markdown.tsx` accepts
+  `variant?: 'default' | 'thinking'`. Both variants share plugins
+  (`remark-gfm`, `remark-math`, `rehype-raw`, `rehypeSafeHtml`, `rehype-katex`) and
+  component overrides; the `thinking` variant only applies the
+  `.zylara-prose--thinking` modifier (13px, `foreground-muted`, compact vertical
+  rhythm, scaled headings, smaller tables/lists/footnotes — tokens only).
+- **Timeline model**: `buildAgentTrace` returns **one reasoning entry
+  per step** with the **raw** Markdown (only `trim` at the edges); it does not split
+  by blank line or remove list markers. Legacy messages (without `trace`)
+  become a single reasoning block + the tool groups.
+- **Detail on demand**: each reasoning block is its own collapsible row
+  (`Thought` + chevron), **closed by default** like the tool rows. Expanding
+  renders that step's Markdown; collapsing returns to the summary, without losing
+  the turn content.
+- **Security**: reasoning goes through the same sanitizer and the same URL
+  allowlist (`http(s)`, `mailto:`, `#anchor`); there is never `innerHTML`. No
+  new XSS surface: the §6 vectors apply to both variants.
+- **Streaming**: the outer timeline opens during the turn; the reasoning row
+  stays collapsed by default (spinner in the header) and, when expanded, the last
+  block gets the caret (`zylara-prose--streaming`) while the phase is `reasoning`;
+  a not-yet-closed fence renders as a partial code card. Once the answer is
+  ready the timeline collapses (or stays collapsed, with the **Reasoning
+  collapsed by default** option).
+- **Preserved layout differences**: Chat shows web/skills/artifact tools
+  as grouped summaries (domains, pages, file chips) and the aggregate header
+  **"Thought for Xs"**; Code shows one row per harness call (`ToolCallRow`:
+  verb + target + status/exit/duration + diff/output) and the aggregate header
+  **"Worked for Xs"** (turn time includes the tools). Shimmer, counter,
+  auto-collapse, composer variant, welcome and Code chrome do not change.
+- **Tests**: `Markdown.test.tsx` (thinking variant + streaming + className),
+  `Markdown.security.test.tsx` (same vectors in both variants),
+  `src/lib/__tests__/agentTrace.test.ts` (raw Markdown per step),
+  `AgentSteps.test.tsx` (rendering, Chat × Code differences, inert XSS) and
+  `src/components/code/CodeTranscriptThinking.test.tsx` (real Code layout
+  transcript).

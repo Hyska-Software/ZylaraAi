@@ -1,29 +1,29 @@
-# Zylara — Arquitetura
+# Zylara — Architecture
 
-Zylara é um aplicativo desktop de conversação com LLMs, construído em **Tauri 2 + React 19 + Tailwind CSS 4**. O objetivo é reproduzir a experiência dos chats de IA modernos (ChatGPT/Claude) — streaming com raciocínio visível, ferramentas, anexos, artefatos e UI generativa — usando **OpenCode Go**, **OpenCode Zen**, **OpenAI** (plano ChatGPT via "Sign in with ChatGPT" ou API key) e **Anthropic** (API oficial, API key) como provedores.
+Zylara is a desktop application for conversing with LLMs, built on **Tauri 2 + React 19 + Tailwind CSS 4**. The goal is to reproduce the experience of modern AI chats (ChatGPT/Claude) — streaming with visible reasoning, tools, attachments, artifacts and generative UI — using **OpenCode Go**, **OpenCode Zen**, **OpenAI** (ChatGPT plan via "Sign in with ChatGPT" or API key) and **Anthropic** (official API, API key) as providers.
 
-## 1. Princípios
+## 1. Principles
 
-1. **Local-first**: conversas, anexos e artefatos ficam no disco do usuário (SQLite + arquivos no app-data). Nenhum servidor próprio.
-2. **Um único ponto de verdade para modelos**: o catálogo embutido (`data/catalog.json`) descreve protocolo de wire, capacidades de raciocínio, visão, limites e preço de cada modelo. É gerado/atualizado no build a partir da documentação oficial + models.dev, com sondagens reais contra o gateway quando disponíveis.
-3. **Protocolo neutro**: o harness não conhece OpenAI/Anthropic/Google; ele fala com uma camada de provedores que traduz um modelo neutro de conversa para 4 protocolos de wire.
-4. **Segurança por construção**: a UI generativa é declarativa (JSON com whitelist de componentes), nunca `eval`. HTML/SVG do agente roda em `<iframe sandbox>`.
-5. **Plugins com fronteira explícita**: código de terceiro só roda em iframe `zplugin` isolado; a lane **trusted** é opt-in, assinada/conhecida, e recebe um bridge estreito — nunca `invoke` genérico. Detalhes em `docs/PLUGINS.md`.
-6. **Degradação graciosa**: se um protocolo não é suportado pelo modelo, tenta o próximo; se um parâmetro de raciocínio falha, reenvia sem ele; se a rede cai, a mensagem parcial é preservada.
+1. **Local-first**: conversations, attachments and artifacts live on the user's disk (SQLite + files in app-data). No server of our own.
+2. **A single source of truth for models**: the embedded catalog (`data/catalog.json`) describes each model's wire protocol, reasoning capabilities, vision, limits and price. It is generated/updated at build time from the official documentation + models.dev, with real probes against the gateway when available.
+3. **Neutral protocol**: the harness does not know about OpenAI/Anthropic/Google; it talks to a provider layer that translates a neutral conversation model into 4 wire protocols.
+4. **Secure by construction**: generative UI is declarative (JSON with a component whitelist), never `eval`. Agent HTML/SVG runs in an `<iframe sandbox>`.
+5. **Plugins with an explicit boundary**: third-party code only runs in an isolated `zplugin` iframe; the **trusted** lane is opt-in, signed/known, and receives a narrow bridge — never a generic `invoke`. Details in `docs/PLUGINS.md`.
+6. **Graceful degradation**: if a protocol is not supported by the model, it tries the next one; if a reasoning parameter fails, it resends without it; if the network drops, the partial message is preserved.
 
 ## 2. Stack
 
-| Camada | Tecnologia |
+| Layer | Technology |
 | --- | --- |
-| Shell desktop | Tauri 2 (Rust), janela frameless com titlebar própria |
+| Desktop shell | Tauri 2 (Rust), frameless window with its own titlebar |
 | UI | React 19, TypeScript 7, Vite 8, Tailwind CSS 4, Radix UI, lucide-react, motion, sonner |
-| Markdown | react-markdown + remark-gfm (tabelas, task lists, notas de rodapé, autolinks, riscado) + remark-math/rehype-katex, `rehype-raw` com sanitizador allowlist próprio (HTML cru seguro), Prism para código, Mermaid (lazy) — contrato em `docs/MARKDOWN.md` |
-| Estado | Zustand (app, chat, ui) |
-| Backend | Rust: tokio + reqwest (rustls) + rusqlite (SQLite embutido) + scraper/zip/quick-xml/calamine/pdf-extract |
-| Streaming | SSE lido no Rust, reemitido ao renderer via `tauri::ipc::Channel` |
-| Persistência | SQLite (`zylara.db`) + arquivos em `attachments/` e `artifacts/` |
+| Markdown | react-markdown + remark-gfm (tables, task lists, footnotes, autolinks, strikethrough) + remark-math/rehype-katex, `rehype-raw` with its own allowlist sanitizer (safe raw HTML), Prism for code, Mermaid (lazy) — contract in `docs/MARKDOWN.md` |
+| State | Zustand (app, chat, ui) |
+| Backend | Rust: tokio + reqwest (rustls) + rusqlite (embedded SQLite) + scraper/zip/quick-xml/calamine/pdf-extract |
+| Streaming | SSE read in Rust, re-emitted to the renderer via `tauri::ipc::Channel` |
+| Persistence | SQLite (`zylara.db`) + files in `attachments/` and `artifacts/` |
 
-## 3. Visão de processos
+## 3. Process view
 
 ```
 ┌──────────────────────── WebView (React) ────────────────────────┐
@@ -43,85 +43,71 @@ Zylara é um aplicativo desktop de conversação com LLMs, construído em **Taur
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-O renderer tem três layouts (`uiStore.layoutMode`): **Chat** (sidebar de conversas, Biblioteca,
-Skills, painéis de artefatos/fontes), **Code** (sidebar de workspaces/sessões, cabeçalho/abas de
-agente, painel Arquivos/Alterações/commit; sem Biblioteca) e **Agentes** (sidebar de personas,
-canais e threads; home/thread do agente com memória, workspace opcional, fila e rotinas). Os três
-compartilham a mesma instância de `ChatView` e a mesma banda de chrome de 40px cada
-(o app não tem title bar dedicada; o seletor de layout vive no rodapé das sidebars). Instalações novas abrem no Code; nos launches seguintes a escolha persistida em `uiStore.layoutMode` prevalece. **As sessões são
-separadas por layout** (`conversations.mode`): uma sessão do Chat nunca aparece no Code/Agentes e
-vice-versa; uma sessão do Chat pode ser marcada como compartilhada com o Code (`code_linked`). O
-contrato do layout Agentes (memória, capabilities, workspace, fila, rotinas, canais e portabilidade)
-está em **`docs/AGENTS.md`**.
+The renderer has three layouts (`uiStore.layoutMode`): **Chat** (conversation sidebar, Library, Skills, artifact/source panels), **Code** (workspace/session sidebar, agent header/tabs, Files/Changes/commit panel; no Library) and **Agents** (persona, channel and thread sidebar; agent home/thread with memory, optional workspace, queue and routines). All three share the same `ChatView` instance and the same 40px chrome band (the app has no dedicated title bar; the layout selector lives in the sidebar footer). New installations open in Code; on subsequent launches the choice persisted in `uiStore.layoutMode` prevails. **Sessions are separated by layout** (`conversations.mode`): a Chat session never appears in Code/Agents and vice versa; a Chat session can be marked as shared with Code (`code_linked`). The Agents layout contract (memory, capabilities, workspace, queue, routines, channels and portability) is in **`docs/AGENTS.md`**.
 
-O **harness de código** é real neste app (v1.9): sessões do Code apontam para um `workspaces`
-(pasta do usuário, git opcional), rodam o perfil `Code` do mesmo loop de agente (prompt próprio,
-tools de FS/shell/git/plano, política de permissões com aprovação, journal reversível, jobs e
-compactação de contexto) e fecham em revisão de diff + commit no painel. Contrato/desenho:
-**`docs/goals/code-harness/`** (`PLAN.md`, `HARNESS.md`, `TOOLS.md`, `WORKBENCH.md`,
-`EVIDENCE.md`) e pesquisa em `docs/research/`.
+The **code harness** is real in this app (v1.9): Code sessions point to a `workspaces` entry (user folder, git optional), run the `Code` profile of the same agent loop (own prompt, FS/shell/git/plan tools, permission policy with approval, reversible journal, jobs and context compaction) and close with diff review + commit in the panel. Contract/design: **`docs/goals/code-harness/`** (`PLAN.md`, `HARNESS.md`, `TOOLS.md`, `WORKBENCH.md`, `EVIDENCE.md`) and research in `docs/research/`.
 
-## 4. Fluxo de um turno
+## 4. Flow of a turn
 
 ```
 UI: send()
-  ├─ cria conversa (se necessário) e mensagens otimistas
+  ├─ creates conversation (if needed) and optimistic messages
   ├─ api.runTurn(payload, onEvent)  ──invoke──▶  commands::turn::run_turn
-  │                                                ├─ registra CancellationToken
+  │                                                ├─ registers CancellationToken
   │                                                ├─ harness::run_turn
-  │                                                │   1. persiste user message
-  │                                                │   2. monta histórico + anexos
+  │                                                │   1. persists user message
+  │                                                │   2. assembles history + attachments
   │                                                │   3. loop:
   │                                                │      provider.stream_completion
   │                                                │        └─ reasoning/text/tool_* events
-  │                                                │      executa tools → anexa resultados
-  │                                                │      repete até resposta final
-  │                                                │   4. persiste assistant message + usage
-  │                                                └─ retorna TurnResult
-  └─ eventos chegam por Channel e atualizam o estado incrementalmente
+  │                                                │      runs tools → attaches results
+  │                                                │      repeats until final answer
+  │                                                │   4. persists assistant message + usage
+  │                                                └─ returns TurnResult
+  └─ events arrive via Channel and update state incrementally
 ```
 
-Eventos (`TurnEvent`): `accepted`, `turn_started`, `step_started`, `reasoning_delta`, `reasoning_done`,
-`text_delta`, `tool_call_started`, `tool_call_args`, `tool_call_finished` (com
+Events (`TurnEvent`): `accepted`, `turn_started`, `step_started`, `reasoning_delta`, `reasoning_done`,
+`text_delta`, `tool_call_started`, `tool_call_args`, `tool_call_finished` (with
 `presentation`), `artifact_created`, `usage`, `message_updated`, `title_updated`, `done`,
-`cancelled`, `error` e os eventos do harness de código: `approval_requested/resolved`,
+`cancelled`, `error` and the code harness events: `approval_requested/resolved`,
 `tool_progress`, `file_changed`, `workspace_changes`, `todos_updated`, `plan_updated`,
-`goal_updated` (estado do objetivo persistente), `context_stats`, `cache_stats`, `compacted`,
+`goal_updated` (persistent goal state), `context_stats`, `cache_stats`, `compacted`,
 `job_updated`, `profile_changed`.
 
-**Admissão e paralelismo.** `run_turn` tem **uma** barreira por conversa
-(`state::TurnRegistry::register_turn_if_idle` responde `TURN_BUSY`): não existe
-slot global nem mutex por workspace para turnos interativos, então N conversas
-podem rodar ao mesmo tempo no mesmo projeto — inclusive várias threads da mesma
-persona. O evento `accepted` (journal em `turn_events`) prova que o turno foi
-registrado antes de persistir a mensagem; `queued` sobrou apenas para repositórios
-antigos e para as execuções não assistidas, que continuam passando pelo
-`ConcurrencyGovernor`. O diretório compartilhado é protegido **por operação**
-(`workspace/access.rs`): o lock da raiz cobre ler → validar → gravar → journal de
-`write_file`/`edit_file`, a reversão do journal e as mutações de Git, e cada
-conversa observa as próprias versões de arquivo — duas sessões no mesmo arquivo
-resultam em um vencedor e um `FS_STALE_VERSION`, nunca em sobrescrita silenciosa.
+**Admission and parallelism.** `run_turn` has **one** barrier per conversation
+(`state::TurnRegistry::register_turn_if_idle` replies `TURN_BUSY`): there is no
+global slot or per-workspace mutex for interactive turns, so N conversations
+can run at the same time in the same project — including several threads of the
+same persona. The `accepted` event (journal in `turn_events`) proves the turn was
+registered before persisting the message; `queued` is left only for legacy
+repositories and for unattended executions, which still go through the
+`ConcurrencyGovernor`. The shared directory is protected **per operation**
+(`workspace/access.rs`): the root lock covers read → validate → write → journal for
+`write_file`/`edit_file`, journal reversal and Git mutations, and each
+conversation observes its own file versions — two sessions on the same file
+result in one winner and one `FS_STALE_VERSION`, never a silent overwrite.
 
-**Perfis de turno.** `TurnPayload.profile` (`chat` | `code`, default `chat`) seleciona o perfil do
-mesmo loop: prompt, catálogo de tools, política e orçamentos. O perfil `code` é aceito em sessão
-do Code (nativa ou `code_linked`) e em threads de agente. Threads de agente usam o runtime Code
-mesmo quando o pedido chega como Chat e, a cada passo, passam por: compactação de contexto (se
-necessário), política/aprovação por tool, journal de arquivos e emissão de eventos de sessão.
-No layout Code e nas conversas do layout Agentes, o par `provider_id`/`model_id` é uma
-**propriedade da sessão** e pode ser trocado entre turnos (comando `set_conversation_model`). Em
-conversas de agente iniciadas, a rota muda somente na conversa; threads novas usam o modelo padrão
-da persona. Cada resposta persiste o modelo que a produziu e mensagens assistant de outra rota
-entram no histórico seguinte pelo fallback neutro (`render::frozen_replay_mode`), nunca pelo
-replay bruto do `provider_state`.
+**Turn profiles.** `TurnPayload.profile` (`chat` | `code`, default `chat`) selects the profile of the
+same loop: prompt, tool catalog, policy and budgets. The `code` profile is accepted in a Code
+session (native or `code_linked`) and in agent threads. Agent threads use the Code runtime
+even when the request arrives as Chat and, at every step, go through: context compaction (if
+needed), policy/approval per tool, file journal and session event emission.
+In the Code layout and in Agents layout conversations, the `provider_id`/`model_id` pair is a
+**property of the session** and can be changed between turns (command `set_conversation_model`). In
+started agent conversations, the route changes only in the conversation; new threads use the persona's
+default model. Each response persists the model that produced it, and assistant messages from another
+route enter the next history through the neutral fallback (`render::frozen_replay_mode`), never through the
+raw replay of `provider_state`.
 
-**Objetivo (Goal).** Além do perfil, o turno tem `TurnPayload.turnKind` (`user` default |
-`goal_round`) e `TurnPayload.goalRequest` (fluxo `/goal`: intenção de criação no turno humano,
-injetada no runtime context como `## Goal request`). Uma rodada de objetivo é um turno normal com
-prompt de continuação, `origin` próprio na mensagem do usuário e fecho em `goal/round` +
-`goal/state`; o contrato completo (estado, eventos, comandos, driver de rodadas e UI) está em
+**Goal.** Besides the profile, the turn has `TurnPayload.turnKind` (`user` default |
+`goal_round`) and `TurnPayload.goalRequest` (`/goal` flow: creation intent in the human turn,
+injected into the runtime context as `## Goal request`). A goal round is a normal turn with a
+continuation prompt, its own `origin` in the user message and closure in `goal/round` +
+`goal/state`; the full contract (state, events, commands, round driver and UI) is in
 `docs/goals/code-goals/PLAN.md`.
 
-## 5. Modelo de dados
+## 5. Data model
 
 ### SQLite (`%APPDATA%/app.zylara.chat/zylara.db`)
 
@@ -130,7 +116,7 @@ conversations(id PK, title, created_at, updated_at, pinned, provider_id, model_i
               mode, code_linked, workspace_id NULL, agent_kind, permission_mode,
               parent_conversation_id NULL, subagent_task_call_id NULL, subagent_type NULL,
               agent_id NULL, channel_id NULL)
--- agentes (v1.14, docs/AGENTS.md)
+-- agents (v1.14, docs/AGENTS.md)
 agents(id PK, name, role, description, emoji, department, pinned, sort_order, provider_id, model_id,
        fallback_provider_id NULL, fallback_model_id NULL, reasoning_json, instructions,
        prompt_version, starters_json, capabilities_json, memory_enabled, workspace_id NULL,
@@ -145,18 +131,18 @@ agent_channel_messages(id PK, channel_id, role, agent_id NULL, content, created_
 messages(id PK, conversation_id, role, content, reasoning, status, tool_calls JSON,
          citations JSON, attachments JSON, model_id, provider_id, usage JSON,
          provider_state JSON, created_at, seq, trace JSON, origin)
--- `origin` (`user` default | `goal_round`) é aditivo (v1.11, docs/goals/code-goals):
--- rodadas automáticas do objetivo não se disfarçam de mensagem do usuário na UI.
+-- `origin` (`user` default | `goal_round`) is additive (v1.11, docs/goals/code-goals):
+-- automatic goal rounds do not disguise themselves as a user message in the UI.
 attachments(id PK, name, mime_type, size, kind, text, page_count, width, height, file_path, created_at)
 artifacts(id PK, conversation_id NULL, message_id, name, mime_type, kind, language, size,
          created_at, path, favorite)
 usage_log(id, conversation_id, message_id, provider_id, model_id, tokens..., cache_read_tokens, cache_write_tokens, uncached_input_tokens, cache_hit_percent, cache_epoch, prefix_hash, break_reason, protocol, cost, created_at)
--- cache de prompt (v1.10, docs/goals/prompt-cache/PLAN.md)
+-- prompt cache (v1.10, docs/goals/prompt-cache/PLAN.md)
 prompt_snapshots(conversation_id, snapshot_key, provider_id, model_id, profile, workspace_id,
                  prompt_version, system_text, tools_json, stable_hash, tools_hash, created_at,
                  invalidated_at)
 surface_items(id PK, conversation_id, after_message_id, after_step, seq, kind, digest, text,
-              created_at)  -- contexto volátil na cauda; UNIQUE(conversation_id, digest)
+              created_at)  -- volatile context at the tail; UNIQUE(conversation_id, digest)
 render_decisions(message_id, kind, digest, payload JSON, created_at)
 cache_state(conversation_id PK, provider_id, model_id, protocol, epoch, prefix_hash,
             prefix_segments JSON, prompt_snapshot_hash, cache_read, cache_write, uncached,
@@ -166,11 +152,11 @@ cache_samples(id PK, conversation_id, turn_id, step, provider_id, model_id, prot
               prefix_hash, input_total, cache_read, cache_write, uncached, hit_percent,
               ceiling_percent, prefix_tokens_est, delta_tokens_est, eligible, excluded_reason,
               state, break_reason, break_detail, raw_usage JSON, created_at)
--- harness de código (v1.9, docs/goals/code-harness/HARNESS.md §11)
+-- code harness (v1.9, docs/goals/code-harness/HARNESS.md §11)
 workspaces(id PK, name, path UNIQUE, created_at, updated_at, last_opened_at, pinned, trusted)
 code_events(id PK, conversation_id, turn_id NULL, seq, kind, payload JSON, created_at)
--- kinds do objetivo (v1.11): goal/state, goal/deleted, goal/round-started, goal/round
--- projeção única `harness::code::goal` (fold do último goal/state; tombstone em goal/deleted)
+-- goal kinds (v1.11): goal/state, goal/deleted, goal/round-started, goal/round
+-- single projection `harness::code::goal` (fold of the last goal/state; tombstone in goal/deleted)
 file_journal(id PK, conversation_id, turn_id, path, change_kind, before_hash, after_hash,
              added, removed, created_at)
 session_summaries(id PK, conversation_id, from_seq, to_seq, content, tokens, created_at)
@@ -178,72 +164,72 @@ approval_rules(id PK, scope, scope_id NULL, tool, matcher, pattern, decision, cr
 meta(key PK, value)
 ```
 
-`artifacts.conversation_id` é **nulo** para arquivos enviados pelo usuário
-direto à página **Biblioteca** (sem conversa); artefatos criados pelo agente
-continuam sempre associados a uma conversa. `favorite` é uma marcação do
-usuário na Biblioteca e não influencia o agente. Bancos antigos são migrados na
-abertura (a coluna passa a aceitar `NULL` e ganha `favorite`, preservando as
-linhas existentes) — ver `docs/FILES.md` §14 (v1.8).
+`artifacts.conversation_id` is **null** for files sent by the user
+directly to the **Library** page (no conversation); artifacts created by the agent
+remain always associated with a conversation. `favorite` is a user mark in the
+Library and does not influence the agent. Old databases are migrated on
+open (the column starts accepting `NULL` and gains `favorite`, preserving the
+existing rows) — see `docs/FILES.md` §14 (v1.8).
 
-`conversations.mode` (`chat` | `code`) guarda o layout de origem da sessão e é
-imutável após a criação; `code_linked` marca uma sessão do Chat que foi
-adicionada ao Code (compartilhada — aparece nos dois layouts e é a mesma
-conversa). Bancos antigos ganham as duas colunas na abertura via migração
-aditiva, com `mode='chat'` e `code_linked=0` (logo o Code começa vazio para
-quem já usava o app). O renderer filtra as listas por layout em
+`conversations.mode` (`chat` | `code`) stores the session's origin layout and is
+immutable after creation; `code_linked` marks a Chat session that was
+added to Code (shared — it appears in both layouts and is the same
+conversation). Old databases gain both columns on open via an additive
+migration, with `mode='chat'` and `code_linked=0` (so Code starts empty for
+anyone already using the app). The renderer filters the lists by layout in
 `src/lib/conversations.ts`; `list_conversations`/`search_conversations`
-continuam devolvendo todas as sessões com os dois campos. O par
-`provider_id`/`model_id` da conversa é o modelo **atual** da sessão: o harness o
-atualiza no início de cada turno e, no layout Code, `set_conversation_model`
-permite trocá-lo entre turnos (o Chat mantém o modelo travado após o primeiro
-envio).
+still return all sessions with both fields. The conversation's
+`provider_id`/`model_id` pair is the session's **current** model: the harness
+updates it at the start of each turn and, in the Code layout, `set_conversation_model`
+allows changing it between turns (Chat keeps the model locked after the first
+send).
 
-`provider_state` guarda o replay do turno do agente no formato **v2** (JSON opaco, só no backend — não trafega no IPC): `{"version":2,"steps":[{"state":<payload bruto do passo ou null>,"text":"<texto do passo>","toolCallIds":["id1", …]}]}`. Há um passo por resposta do provedor — um por passo com ferramentas e um para a resposta final (a resposta final forçada é o último) — e `toolCallIds` referencia `tool_calls` em ordem cronológica. No turno seguinte o harness reconstrói o turno multi-step no histórico (um assistant por passo + os tool results daquele passo), exatamente como o loop em memória faz, para que o provedor aceite os outputs das ferramentas. Bancos antigos (payload bruto de um único passo) continuam funcionando: o estado só é replayado quando a mensagem não tem tool calls e o modelo/provedor conferem; caso contrário é descartado e o histórico cai no fallback neutro (texto + tool calls + tool results).
+`provider_state` stores the agent turn replay in **v2** format (opaque JSON, backend only — it does not travel over IPC): `{"version":2,"steps":[{"state":<raw step payload or null>,"text":"<step text>","toolCallIds":["id1", …]}]}`. There is one step per provider response — one per step with tools and one for the final response (the forced final response is the last) — and `toolCallIds` references `tool_calls` in chronological order. On the next turn the harness rebuilds the multi-step turn in history (one assistant per step + the tool results of that step), exactly as the in-memory loop does, so the provider accepts the tool outputs. Old databases (raw single-step payload) keep working: the state is only replayed when the message has no tool calls and the model/provider match; otherwise it is discarded and the history falls back to the neutral fallback (text + tool calls + tool results).
 
-`trace` guarda o traço do loop de agentes usado pelo espaço de pensamento do chat: uma entrada por passo com o `reasoning` visível daquele passo, a narração intermediária (`text` — só nos passos que pediram tools; a resposta final continua só em `content`), a duração do request do passo (`durationMs`) e a quantidade de tool calls que ele pediu (as chamadas em si continuam em `tool_calls`, na ordem cronológica). Nos layouts Code e Agentes o `text` separa o transcript por resposta em linhas de execução compactas — inclusive quando não há `text`, caso do primeiro turno; no Chat ele é ignorado e o bloco de pensamento continua único. Bancos antigos recebem a coluna automaticamente na abertura (migração aditiva) e traces antigos decodificam com os campos novos vazios.
+`trace` stores the agent loop trace used by the chat's thinking space: one entry per step with that step's visible `reasoning`, the intermediate narration (`text` — only in steps that requested tools; the final response remains only in `content`), the step request duration (`durationMs`) and the number of tool calls it requested (the calls themselves remain in `tool_calls`, in chronological order). In the Code and Agents layouts, `text` separates the transcript per response into compact execution lines — including when there is no `text`, as in the first turn; in Chat it is ignored and the thinking block remains single. Old databases receive the column automatically on open (additive migration) and old traces decode with the new fields empty.
 
-### Arquivos
+### Files
 
 ```
 <app-data>/
-  settings.json        # preferências (sem segredos)
-  secrets.json         # API keys (nunca enviadas ao renderer)
+  settings.json        # preferences (no secrets)
+  secrets.json         # API keys (never sent to the renderer)
   attachments/<id>.<ext>
   artifacts/<id>/<nome>
-  agent-workspaces/<sha256 da conversa>/  # pasta interna de agente sem workspace escolhido
-  checkpoints/objects/<sha256>   # journal do harness de código (conteúdo por hash)
-  spill/<conversa>/<id>.txt      # saída completa de tool acima do limite inline
+  agent-workspaces/<sha256 da conversa>/  # agent internal folder with no chosen workspace
+  checkpoints/objects/<sha256>   # code harness journal (content by hash)
+  spill/<conversa>/<id>.txt      # full tool output above the inline limit
   zylara.db
 ```
 
-`workspaces.path` aponta para uma pasta real do usuário (nada é copiado para o app-data);
-`conversations.workspace_id` é nulo em sessões sem workspace, e `conversations.agent_kind`
-(`zylara` ou `acp:<registry-id>`) identifica o motor da sessão; agentes externos via ACP são
-suportados em `src-tauri/src/acp/**` (§7).
-`conversations.permission_mode` (`read_only` | `review` | `edit` | `autonomous`) é o modo de
-permissões da sessão de código; o Chat ignora os modos. Cada sessão guarda o próprio modo (o
-chip do composer troca por sessão) e as **novas sessões do Code** nascem com
-`Settings.codeDefaultPermissionMode` — padrão **Autônomo**, configurável em
-Configurações → Ferramentas → Sessões de código — inclusive quando uma sessão do Chat é
-compartilhada com o Code. `code_events` é o log append-only dos fatos da sessão (permissões, plano,
-tarefas, contexto, aprovações, alterações, reversões, turno encerrado); `file_journal` guarda as
-capturas por turno (hash antes/depois) que dão o diff e o "reverter turno/arquivo";
-`session_summaries` guarda os resumos de compactação; `approval_rules` guarda as regras
-"sempre permitir/negar".
+`workspaces.path` points to a real user folder (nothing is copied into app-data);
+`conversations.workspace_id` is null in sessions without a workspace, and `conversations.agent_kind`
+(`zylara` or `acp:<registry-id>`) identifies the session engine; external agents via ACP are
+supported in `src-tauri/src/acp/**` (§7).
+`conversations.permission_mode` (`read_only` | `review` | `edit` | `autonomous`) is the
+permission mode of the code session; Chat ignores the modes. Each session stores its own mode (the
+composer chip switches per session) and **new Code sessions** start with
+`Settings.codeDefaultPermissionMode` — default **Autonomous**, configurable in
+Settings → Tools → Code sessions — including when a Chat session is
+shared with Code. `code_events` is the append-only log of session facts (permissions, plan,
+tasks, context, approvals, changes, reversions, turn ended); `file_journal` stores the
+per-turn captures (before/after hash) that provide the diff and "revert turn/file";
+`session_summaries` stores the compaction summaries; `approval_rules` stores the
+"always allow/deny" rules.
 
-## 6. Catálogo de modelos
+## 6. Model catalog
 
-`scripts/build-catalog.mjs` gera `data/catalog.json` combinando:
+`scripts/build-catalog.mjs` generates `data/catalog.json` by combining:
 
-1. **Tabelas oficiais** de [OpenCode Go](https://opencode.ai/v2/docs/console/go) e [Zen](https://opencode.ai/v2/docs/console/models/) — ids e nomes (a tabela Go atual é de preços, sem coluna de endpoint);
-2. **Listas públicas `GET /v1/models`** de [Go](https://opencode.ai/inference/go/v1/models) e [Zen](https://opencode.ai/inference/v1/models) — disponibilidade autoritativa, protocolo de wire e metadados ao vivo, sem credencial; entradas não-chat (embeddings, imagem, vídeo, realtime, decision) ficam fora do seletor;
-3. **models.dev** — `reasoning_options`, visão/anexos, limites de contexto, preço, família (Go/Zen/OpenAI/**Anthropic**);
-4. **Docs oficiais da Anthropic** ([platform.claude.com](https://platform.claude.com/docs/en/api/overview)) — modelo Claude do provedor direto (IDs dateless, limites, preços) e o header obrigatório `anthropic-version`, que entra no catálogo como header estático;
-5. **Sondagens reais** (`scripts/probe-models.mjs`) — quais protocolos o gateway aceita para cada modelo (há modelos multi-protocolo); artefato local opcional, ausente em CI;
-6. **Heurísticas por família** para modelos novos que ainda não estão no models.dev;
-7. **Atualização no build** — `scripts/sync-catalog.mjs` roda antes de `pnpm build`, `pnpm build:fast` (usado pelo `beforeBuildCommand` do Tauri) e `pnpm app:build`: baixa as fontes públicas (docs Go/Zen, listas vivas dos gateways e models.dev), regrava `.research/` e regenera todos os provedores possíveis. Falhas de rede mantêm o catálogo commitado; `--strict` falha o build. Entradas de Go/Zen já presentes são preservadas; OpenAI/Anthropic também mesclam `GET /v1/models` da conta em runtime.
+1. **Official tables** from [OpenCode Go](https://opencode.ai/v2/docs/console/go) and [Zen](https://opencode.ai/v2/docs/console/models/) — ids and names (the current Go table is pricing-only, with no endpoint column);
+2. **Public `GET /v1/models` lists** from [Go](https://opencode.ai/inference/go/v1/models) and [Zen](https://opencode.ai/inference/v1/models) — authoritative availability, wire protocol and live metadata, without credentials; non-chat entries (embeddings, image, video, realtime, decision) stay out of the selector;
+3. **models.dev** — `reasoning_options`, vision/attachments, context limits, price, family (Go/Zen/OpenAI/**Anthropic**);
+4. **Official Anthropic docs** ([platform.claude.com](https://platform.claude.com/docs/en/api/overview)) — direct provider Claude model (dateless IDs, limits, prices) and the mandatory `anthropic-version` header, which enters the catalog as a static header;
+5. **Real probes** (`scripts/probe-models.mjs`) — which protocols the gateway accepts for each model (there are multi-protocol models); optional local artifact, absent in CI;
+6. **Per-family heuristics** for new models not yet in models.dev;
+7. **Build-time update** — `scripts/sync-catalog.mjs` runs before `pnpm build`, `pnpm build:fast` (used by Tauri's `beforeBuildCommand`) and `pnpm app:build`: it downloads the public sources (Go/Zen docs, live gateway lists and models.dev), rewrites `.research/` and regenerates every possible provider. Network failures keep the committed catalog; `--strict` fails the build. Go/Zen entries already present are preserved; OpenAI/Anthropic also merge the account's `GET /v1/models` at runtime.
 
-Formato (resumo):
+Format (summary):
 
 ```json
 { "id": "glm-5.3-flash", "protocols": ["openai-chat"],
@@ -252,474 +238,473 @@ Formato (resumo):
   "modalities": { "input": ["text","image"], "output": ["text"] }, "status": "stable" }
 ```
 
-O frontend importa o catálogo estaticamente (render instantâneo) e o backend o embute com `include_str!`; ambos leem o mesmo arquivo.
+The frontend imports the catalog statically (instant render) and the backend embeds it with `include_str!`; both read the same file.
 
-## 7. Provedores (4 protocolos HTTP + transporte ACP)
+## 7. Providers (4 HTTP protocols + ACP transport)
 
-| Provedor | Base URL | Protocolos | Autenticação |
+| Provider | Base URL | Protocols | Authentication |
 | --- | --- | --- | --- |
 | OpenCode Go | `https://opencode.ai/inference/go` | openai-chat, openai-responses, anthropic, google | API key |
-| OpenCode Zen | `https://opencode.ai/inference` | idem | API key |
-| OpenAI | `https://api.openai.com/v1` | openai-responses | OAuth ChatGPT (plano) ou API key |
+| OpenCode Zen | `https://opencode.ai/inference` | same | API key |
+| OpenAI | `https://api.openai.com/v1` | openai-responses | OAuth ChatGPT (plan) or API key |
 | Anthropic | `https://api.anthropic.com/v1` | anthropic | API key `sk-ant-…` (pay-as-you-go) |
 
-### Agentes ACP (Agent Client Protocol)
+### ACP agents (Agent Client Protocol)
 
-Além dos quatro protocolos HTTP, `ProviderInfo.transport = "acp"` identifica um agente externo
-instalado do [ACP Registry](https://agentclientprotocol.com/get-started/registry) (ou adicionado
-manualmente) que roda como subprocesso e fala JSON-RPC over stdio. O módulo `src-tauri/src/acp/**`
-busca o catálogo oficial, verifica sha256/arquivos, guarda o agente e a sessão em SQLite e traduz
-`session/update` para os mesmos `ProviderEvent` dos adaptadores HTTP — o harness, os eventos e a
-UI permanecem idênticos. Modelos vêm de `configOptions` (`category: "model"`) e são mesclados em
-`catalogView.catalog.providers[].models`, alimentando o **mesmo** seletor (`ModelPill`/
-`ModelPickerDialog`). Auth e ferramentas pertencem ao agente; Zylara apenas observa o estado e
-responde `session/request_permission` com o fluxo de aprovação existente. IDs: `acp__<registry-id>`.
-A janela de contexto **não** vem das opções `category: "model"` (o protocolo só expõe
-`value`/`name`/`description`): a fonte autoritativa é `usage_update.size`, que a RFD
-[Session Context Size](https://agentclientprotocol.com/rfds/session-usage) define como o limite
-efetivo atual da sessão. Na ausência dela, usa-se a opção `model_config`/`context_size`
-([RFD](https://agentclientprotocol.com/rfds/model-config-category), formatos `200k`/`1m`, `id` na
-v1 e `configId` na v2), depois o catálogo embutido pelo id do modelo e, só como último recurso,
-128K estimado. `usage_update.used` calibra o medidor de contexto; o valor reportado é persistido
-por agente e um `AcpContextWindow` recarrega o catálogo da UI.
-Um turno ACP é **um** `session/prompt` (o agente conduz as próprias ferramentas; o harness não
-reenvia a mensagem nem reexecuta tool calls), `initialize` v1 anuncia `clientCapabilities` de
-fs/terminal/elicitation conforme o trust do agente e o fim do turno v2 vem de `state_update`
-(`idle`). Variáveis de ambiente de agentes ficam em `secrets.json` (`acp.<provider>:<NAME>`,
-comando `acp_set_env_secret`), nunca no SQLite/renderer. Detalhes, segurança e fases:
+Besides the four HTTP protocols, `ProviderInfo.transport = "acp"` identifies an external agent
+installed from the [ACP Registry](https://agentclientprotocol.com/get-started/registry) (or added
+manually) that runs as a subprocess and speaks JSON-RPC over stdio. The `src-tauri/src/acp/**` module
+fetches the official catalog, verifies sha256/files, stores the agent and the session in SQLite and translates
+`session/update` into the same `ProviderEvent`s as the HTTP adapters — the harness, events and
+UI remain identical. Models come from `configOptions` (`category: "model"`) and are merged into
+`catalogView.catalog.providers[].models`, feeding the **same** selector (`ModelPill`/
+`ModelPickerDialog`). Auth and tools belong to the agent; Zylara only observes state and
+answers `session/request_permission` with the existing approval flow. IDs: `acp__<registry-id>`.
+The context window does **not** come from the `category: "model"` options (the protocol only exposes
+`value`/`name`/`description`): the authoritative source is `usage_update.size`, which the
+[Session Context Size](https://agentclientprotocol.com/rfds/session-usage) RFD defines as the session's
+current effective limit. In its absence, the `model_config`/`context_size` option is used
+([RFD](https://agentclientprotocol.com/rfds/model-config-category), formats `200k`/`1m`, `id` in
+v1 and `configId` in v2), then the embedded catalog by model id and, only as a last resort,
+an estimated 128K. `usage_update.used` calibrates the context meter; the reported value is persisted
+per agent and an `AcpContextWindow` reloads the UI catalog.
+An ACP turn is **one** `session/prompt` (the agent drives its own tools; the harness does not
+resend the message or re-execute tool calls), `initialize` v1 announces `clientCapabilities` for
+fs/terminal/elicitation according to the agent's trust and the end of the v2 turn comes from `state_update`
+(`idle`). Agent environment variables live in `secrets.json` (`acp.<provider>:<NAME>`,
+command `acp_set_env_secret`), never in SQLite/the renderer. Details, security and phases:
 `docs/goals/acp-providers/PLAN.md`.
 
-Os endpoints de cada protocolo vêm do mapa `endpoints` do catálogo (não há
-caminhos fixos no código dos adaptadores; o Google usa o placeholder `{model}` e
-o sufixo `:streamGenerateContent?alt=sse`). `x-opencode-session` só é enviado a
-provedores OpenCode. Headers estáticos do provedor (ex.: `anthropic-version`)
-vêm de `ProviderInfo.headers` e são enviados em toda requisição (inferência,
-listagem de modelos e validação).
+Each protocol's endpoints come from the catalog's `endpoints` map (there are no
+fixed paths in the adapter code; Google uses the `{model}` placeholder and
+the `:streamGenerateContent?alt=sse` suffix). `x-opencode-session` is only sent to
+OpenCode providers. Static provider headers (e.g. `anthropic-version`)
+come from `ProviderInfo.headers` and are sent on every request (inference,
+model listing and validation).
 
-| Protocolo | Endpoint (base OpenCode) | Modelos típicos |
+| Protocol | Endpoint (OpenCode base) | Typical models |
 | --- | --- | --- |
 | `openai-chat` | `/openai/v1/chat/completions` | GLM, DeepSeek, Kimi (chat), Qwen, MiMo, LongCat, Step |
 | `openai-responses` | `/openai/v1/responses` (OpenAI: `/responses`) | GPT, Grok, Muse, OpenAI `gpt-*` |
-| `anthropic` | `/anthropic/v1/messages` (Anthropic direto: `/messages`) | Claude, MiniMax, Kimi K3/K3.1, Qwen (alguns) |
+| `anthropic` | `/anthropic/v1/messages` (Anthropic direct: `/messages`) | Claude, MiniMax, Kimi K3/K3.1, Qwen (some) |
 | `google` | `/google/v1beta/models/{model}` | Gemini |
 
-Cabeçalhos: `Authorization: Bearer <key>`, `x-opencode-session: <session>` (só
-OpenCode), `User-Agent: Zylara/<versão>` e os headers estáticos do catálogo
+Headers: `Authorization: Bearer <key>`, `x-opencode-session: <session>` (OpenCode
+only), `User-Agent: Zylara/<versão>` and the catalog's static headers
 (`ProviderInfo.headers`).
 
-### Autenticação OpenAI (plano ChatGPT)
+### OpenAI authentication (ChatGPT plan)
 
-`src-tauri/src/oauth/**` implementa o fluxo oficial "Sign in with ChatGPT —
-ChatGPT plan usage" para apps open-source/locais: PKCE S256 + `state` + `nonce`,
-registro dinâmico (`dynamic_agent_client`) com `ext_agent_host_id` persistido,
-callback loopback em `127.0.0.1` (porta efêmera), troca de code, validação do ID
-token por JWKS, refresh rotativo single-flight e revogação no sign-out (mantendo
-o mapping conta/`client_id`). Tokens ficam no backend (`secrets.json` v2, 0600,
-escrita atômica sob um único writer); o renderer recebe apenas
-`ProviderAuthStatus` (e-mail, ids mascarados, escopos, expiração). A lista de
-modelos é específica da conta (`/v1/models`), cacheada em `models-cache.json` e
-mesclada ao catálogo no `CatalogView`; o harness resolve modelos pela visão
-mesclada. Perfis de request: `chatgpt-plan` (store:false/stream:true, sem
-`max_output_tokens`/`temperature`, `instructions` + function tools) e `standard`
-(API key). Detalhes/limites: `docs/MODELS.md`.
+`src-tauri/src/oauth/**` implements the official "Sign in with ChatGPT —
+ChatGPT plan usage" flow for open-source/local apps: PKCE S256 + `state` + `nonce`,
+dynamic registration (`dynamic_agent_client`) with persisted `ext_agent_host_id`,
+loopback callback on `127.0.0.1` (ephemeral port), code exchange, ID
+token validation via JWKS, single-flight rotating refresh and revocation on sign-out (keeping
+the account/`client_id` mapping). Tokens stay in the backend (`secrets.json` v2, 0600,
+atomic write under a single writer); the renderer receives only
+`ProviderAuthStatus` (email, masked ids, scopes, expiration). The model
+list is account-specific (`/v1/models`), cached in `models-cache.json` and
+merged into the catalog in `CatalogView`; the harness resolves models through the merged
+view. Request profiles: `chatgpt-plan` (store:false/stream:true, without
+`max_output_tokens`/`temperature`, `instructions` + function tools) and `standard`
+(API key). Details/limits: `docs/MODELS.md`.
 
-### Autenticação Anthropic (API key)
+### Anthropic authentication (API key)
 
-O provedor `anthropic` usa a API oficial (`https://api.anthropic.com/v1`), o
-mesmo adaptador `anthropic` e o perfil `standard`. A credencial é a API key do
-Claude Console (`ANTHROPIC_API_KEY` ou chave salva em Configurações →
-Provedores), enviada como `Authorization: Bearer <key>` (formato documentado
-atual; `x-api-key` é o fallback legado da Anthropic e não é usado). O header
-obrigatório `anthropic-version` vem de `ProviderInfo.headers` no catálogo
-(`{"anthropic-version": "2026-10-21"}`), então inferência, listagem de modelos
-(`GET /v1/models`, com paginação `after_id`/`has_more`/`last_id`) e "Testar
-conexão" enviam exatamente o mesmo contrato sem código específico de provedor.
+The `anthropic` provider uses the official API (`https://api.anthropic.com/v1`), the
+same `anthropic` adapter and the `standard` profile. The credential is the Claude Console
+API key (`ANTHROPIC_API_KEY` or a key saved in Settings →
+Providers), sent as `Authorization: Bearer <key>` (currently documented
+format; `x-api-key` is Anthropic's legacy fallback and is not used). The mandatory
+`anthropic-version` header comes from `ProviderInfo.headers` in the catalog
+(`{"anthropic-version": "2026-10-21"}`), so inference, model listing
+(`GET /v1/models`, with `after_id`/`has_more`/`last_id` pagination) and "Test
+connection" send exactly the same contract without provider-specific code.
 
-Não há OAuth/assinatura: a Anthropic não oferece um programa público de login
-para apps de terceiros (o OAuth do Claude Code é interno e proibido para
-terceiros sem aprovação). Cobrança é por token na conta do usuário; a lista de
-modelos da conta é mesclada ao seed do catálogo e modelos novos aparecem como
-`estimated` com as capacidades lidas de `/v1/models` (`max_input_tokens`,
-`max_tokens`, `capabilities.effort`/`thinking`/`image_input`). Detalhes:
-`docs/MODELS.md` e `docs/goals/anthropic-api-provider/PLAN.md`.
+There is no OAuth/subscription: Anthropic does not offer a public login program
+for third-party apps (Claude Code's OAuth is internal and forbidden to
+third parties without approval). Billing is per token on the user's account; the account's
+model list is merged into the catalog seed and new models appear as
+`estimated` with capabilities read from `/v1/models` (`max_input_tokens`,
+`max_tokens`, `capabilities.effort`/`thinking`/`image_input`). Details:
+`docs/MODELS.md` and `docs/goals/anthropic-api-provider/PLAN.md`.
 
-### Mapeamento de "modo de pensamento"
+### "Thinking mode" mapping
 
-O usuário escolhe `off | esforço | orçamento` conforme as capacidades do modelo. O adaptador traduz:
+The user chooses `off | effort | budget` according to the model's capabilities. The adapter translates:
 
-| Protocolo | Desligar | Esforço | Orçamento |
+| Protocol | Off | Effort | Budget |
 | --- | --- | --- | --- |
 | openai-chat | `thinking: {type:"disabled"}` | `reasoning_effort` | — |
 | openai-responses | `reasoning.effort = "none"` | `reasoning: {effort, summary:"detailed"}` | — |
 | anthropic | `thinking: {type:"disabled"}` | `thinking:{type:"adaptive"} + output_config:{effort}` | `thinking:{type:"enabled",budget_tokens}` |
 | google | `thinkingConfig:{thinkingBudget:0}` | `thinkingConfig:{thinkingLevel}` | `thinkingConfig:{thinkingBudget}` |
 
-Fatos descobertos por sondagem (ver `docs/MODELS.md`):
-* Claude 5.x recusa `thinking.enabled`; exige `adaptive` + `output_config.effort`.
-* GLM 5.x é *thinking-only*: desligar retorna 400 → o adaptador reenvia sem o parâmetro e sinaliza na UI.
-* Kimi expõe reasoning apenas via protocolo Anthropic; MiniMax idem.
-* GPT/Grok/Muse só mostram raciocínio com `summary` explícito.
+Facts discovered by probing (see `docs/MODELS.md`):
+* Claude 5.x refuses `thinking.enabled`; it requires `adaptive` + `output_config.effort`.
+* GLM 5.x is *thinking-only*: turning it off returns 400 → the adapter resends without the parameter and signals it in the UI.
+* Kimi exposes reasoning only via the Anthropic protocol; MiniMax likewise.
+* GPT/Grok/Muse only show reasoning with an explicit `summary`.
 
-### Fallback de protocolo
+### Protocol fallback
 
-`providers::stream_completion` percorre `model.protocols` em ordem. Se o gateway responder `ModelProtocolUnsupported`, tenta o próximo. Erros de parâmetro de raciocínio são reenviados uma vez sem o parâmetro (auto-healing).
+`providers::stream_completion` walks `model.protocols` in order. If the gateway replies `ModelProtocolUnsupported`, it tries the next one. Reasoning parameter errors are resent once without the parameter (auto-healing).
 
-### Retry, timeouts e stream truncado
+### Retry, timeouts and truncated stream
 
-`ProviderError` classifica a falha (transitória, refresh de auth ou permanente) e cada
-`CompletionRequest` carrega `StreamTimeouts` (headers, primeiro evento, idle e total),
-construído pelas settings `provider*`. `providers::sse` impõe os deadlines e cada adapter
-exige o sinal terminal do protocolo (`finish_reason`/`[DONE]`, `response.completed`,
-`message_stop`, `finishReason`); EOF antes disso vira `StreamInterrupted`, nunca uma resposta
-truncada salva como completa.
+`ProviderError` classifies the failure (transient, auth refresh or permanent) and each
+`CompletionRequest` carries `StreamTimeouts` (headers, first event, idle and total),
+built from the `provider*` settings. `providers::sse` enforces the deadlines and each adapter
+requires the protocol's terminal signal (`finish_reason`/`[DONE]`, `response.completed`,
+`message_stop`, `finishReason`); EOF before that becomes `StreamInterrupted`, never a truncated
+response saved as complete.
 
-O retry vive no harness (`run_step_with_retry`): só repete quando o attempt não emitiu texto,
-reasoning nem tool calls; 401 com bearer renova a credencial uma vez fora do orçamento de
-retries; `Retry-After` é honrado até o teto configurado. Cada espera emite
-`TurnEvent::Retrying` (fase `retrying` na UI) e cancelamento vence o sleep. Falhas terminais
-são persistidas em `messages.error` (`MessageError`: mensagem, código, dica, `retryable`,
-`attempts`, `retryAfterMs`), então o banner e o botão de retry sobrevivem a reloads; falhas
-antes do primeiro request (credencial/modelo/protocolo) também persistem usuário + bolha de
-erro para turnos novos.
+Retry lives in the harness (`run_step_with_retry`): it only repeats when the attempt emitted no text,
+reasoning or tool calls; 401 with bearer renews the credential once outside the retry
+budget; `Retry-After` is honored up to the configured ceiling. Each wait emits
+`TurnEvent::Retrying` (`retrying` phase in the UI) and cancellation wins over the sleep. Terminal
+failures are persisted in `messages.error` (`MessageError`: message, code, hint, `retryable`,
+`attempts`, `retryAfterMs`), so the banner and retry button survive reloads; failures
+before the first request (credential/model/protocol) also persist user + error
+bubble for new turns.
 
-### Turnos retomáveis (continuar do passo exato)
+### Resumable turns (continue from the exact step)
 
-Um turno que termina sem concluir (erro do provedor, rota sem credencial, Stop, app fechado
-ou gate de completion) guarda um **ponto de retomada** na própria mensagem assistant:
-`messages.resume_state` (`ResumeState`: `step`, motivo, `TurnOptions` e seleção de raciocínio
-do turno). O resto do estado já vive na linha — conteúdo, raciocínio, `trace`, tool calls com
-resultados, citações, usage e o envelope de replay por passo (`provider_state` v2) — então o
-ponto só carrega o metadado do loop. Ele é reescrito a cada passo (`ResumeCheckpoint`), limpo
-quando o turno conclui e invalidado quando a conversa recebe uma mensagem nova
-(`clear_resume_states`); no boot, `recover_interrupted_messages` mantém o ponto e só troca o
-motivo para `app_closed`.
+A turn that ends without completing (provider error, route without credential, Stop, app closed
+or completion gate) stores a **resume point** in the assistant message itself:
+`messages.resume_state` (`ResumeState`: `step`, reason, `TurnOptions` and the turn's reasoning
+selection). The rest of the state already lives in the row — content, reasoning, `trace`, tool calls with
+results, citations, usage and the per-step replay envelope (`provider_state` v2) — so the
+point only carries the loop metadata. It is rewritten at each step (`ResumeCheckpoint`), cleared
+when the turn completes and invalidated when the conversation receives a new message
+(`clear_resume_states`); on boot, `recover_interrupted_messages` keeps the point and only changes the
+reason to `app_closed`.
 
-`run_turn` aceita `resumeAssistantMessageId`: em vez de criar usuário + bolha, recarrega a
-mesma linha (status volta a `streaming`), semeia o loop com o estado persistido, devolve ao
-modelo a cauda já produzida (`resume_history_tail`: um assistant por passo + resultados das
-tools; replay bruto só quando provedor/modelo continuam os mesmos) e continua em `step + 1`.
-O `turn_started` anuncia os **mesmos ids**, então o renderer mantém o mesmo transcript e os
-mesmos cards, e o botão **Continuar** (`chatStore.resumeMessage`) só dispara esse turno —
-`regenerate` continua existindo como ação separada, que descarta a resposta anterior.
-
+`run_turn` accepts `resumeAssistantMessageId`: instead of creating user + bubble, it reloads the
+same row (status returns to `streaming`), seeds the loop with the persisted state, returns the
+already-produced tail to the model (`resume_history_tail`: one assistant per step + tool
+results; raw replay only when provider/model remain the same) and continues at `step + 1`.
+`turn_started` announces the **same ids**, so the renderer keeps the same transcript and the
+same cards, and the **Continue** button (`chatStore.resumeMessage`) only triggers that turn —
+`regenerate` still exists as a separate action, which discards the previous response.
 ## 8. Harness
 
-`harness::run_turn` executa:
+`harness::run_turn` executes:
 
-1. Carrega conversa e histórico, injeta anexos (texto extraído + imagens quando o modelo suporta).
-2. Monta o system prompt (`harness/prompt.rs`, instruções em inglês): identidade, idioma (regra de resposta em pt-BR), regras de ferramentas, **guia de formatação Markdown/GFM** (ver §8.1), formato de **UI generativa**, formato de artefatos e citações.
-3. Loop de até `max_steps`:
-   - chama `providers::stream_completion` e reemite eventos;
-   - acumula texto, reasoning e tool calls;
-   - se houver tool calls: executa `tools::execute` em paralelo (máx. 4), emite `tool_call_finished`, adiciona resultados ao histórico e repete;
-   - se não houver: finaliza.
-   Cada passo alimenta `ChatMessage.trace` (`reasoning` do passo, narração intermediária `text`, duração do request `durationMs` e número de tool calls), o que permite reconstruir a timeline de pensamento e o transcript separado por resposta dos layouts Code/Agentes depois de reabrir a conversa (DESIGN §6.3).
-4. Persiste mensagem final + `provider_state` (envelope **v2** com o replay de cada passo do loop — ver §5) + usage; gera título automático (primeiro turno) com o próprio modelo (requisição curta, não-streaming) ou heurística local.
-5. Cancelamento: `CancellationToken` interrompe o stream; mensagem parcial é salva com status `cancelled`.
+1. Loads the conversation and history, injects attachments (extracted text + images when the model supports them).
+2. Assembles the system prompt (`harness/prompt.rs`, instructions in English): identity, language (pt-BR response rule), tool rules, **Markdown/GFM formatting guide** (see §8.1), **generative UI** format, artifact format and citations.
+3. Loop up to `max_steps`:
+   - calls `providers::stream_completion` and re-emits events;
+   - accumulates text, reasoning and tool calls;
+   - if there are tool calls: runs `tools::execute` in parallel (max. 4), emits `tool_call_finished`, adds the results to history and repeats;
+   - if not: finishes.
+   Each step feeds `ChatMessage.trace` (step `reasoning`, intermediate narration `text`, request duration `durationMs` and number of tool calls), which allows rebuilding the thinking timeline and the per-response transcript of the Code/Agents layouts after reopening the conversation (DESIGN §6.3).
+4. Persists the final message + `provider_state` (**v2** envelope with the replay of each loop step — see §5) + usage; generates an automatic title (first turn) with the model itself (short, non-streaming request) or a local heuristic.
+5. Cancellation: `CancellationToken` interrupts the stream; the partial message is saved with status `cancelled`.
 
-### Ferramentas
+### Tools
 
-| Tool | Descrição | Saída para o modelo |
+| Tool | Description | Output to the model |
 | --- | --- | --- |
-| `web_search` | busca no DuckDuckGo (HTML/lite) + fallback Bing; retorna até 8 resultados com título, URL e snippet | JSON compacto + citações para a UI |
-| `fetch_url` | GET + extração de conteúdo legível (scraper), limite de ~120k chars, respeita `text/html` | texto com metadados e URL final |
-| `create_file` | cria artefato (md, html, csv, json, código, svg) no disco e registra no DB | confirmação + id do artefato |
-| `run_code` | executa um script Python/Node num workspace isolado (`code-runs/`), com timeout, limites e cancelamento; os arquivos gerados viram artefatos | resumo + exit code + cauda de stdout/stderr + ids dos artefatos |
-| `list_skills` / `read_skill` | lista as skills locais (embutidas + usuário) e carrega instruções/scripts de uma skill | JSON com descrição, `baseDir` e arquivos |
-| `list_artifacts` | lista/pesquisa a biblioteca de artefatos **do usuário (todas as conversas)** por nome, título da conversa e conteúdo textual (sem acentos), com filtro de tipo, limite, trechos com número de linha e a conversa de origem de cada arquivo | JSON compacto (id, nome, tipo, tamanho, data, `conversationTitle`/`currentConversation` e trechos) |
-| `read_artifact` | carrega o conteúdo de **qualquer artefato do usuário (de qualquer conversa)** como contexto: texto raw, texto extraído de PDF/DOCX/XLSX/PPTX, metadados/estrutura de imagem/ZIP/mídia/binário; paginação por caracteres e conversa de origem no cabeçalho | texto com cabeçalho, faixa e próximo `offset` |
-| `validate_ui` | valida um bloco ` ```ui ` (JSON declarativo) contra o contrato: normaliza, valida e roda o lint de design; disponível no Chat e no Code (exceto no subagente read-only) | `{ ok, errors, warnings, normalized }` |
+| `web_search` | DuckDuckGo search (HTML/lite) + Bing fallback; returns up to 8 results with title, URL and snippet | compact JSON + citations for the UI |
+| `fetch_url` | GET + readable content extraction (scraper), ~120k chars limit, respects `text/html` | text with metadata and final URL |
+| `create_file` | creates an artifact (md, html, csv, json, code, svg) on disk and records it in the DB | confirmation + artifact id |
+| `run_code` | runs a Python/Node script in an isolated workspace (`code-runs/`), with timeout, limits and cancellation; generated files become artifacts | summary + exit code + stdout/stderr tail + artifact ids |
+| `list_skills` / `read_skill` | lists local skills (embedded + user) and loads a skill's instructions/scripts | JSON with description, `baseDir` and files |
+| `list_artifacts` | lists/searches the **user's artifact library (all conversations)** by name, conversation title and textual content (without accents), with type filter, limit, snippets with line numbers and the origin conversation of each file | compact JSON (id, name, type, size, date, `conversationTitle`/`currentConversation` and snippets) |
+| `read_artifact` | loads the content of **any user artifact (from any conversation)** as context: raw text, text extracted from PDF/DOCX/XLSX/PPTX, metadata/structure of image/ZIP/media/binary; pagination by characters and origin conversation in the header | text with header, range and next `offset` |
+| `validate_ui` | validates a ` ```ui ` block (declarative JSON) against the contract: normalizes, validates and runs the design lint; available in Chat and Code (except in the read-only subagent) | `{ ok, errors, warnings, normalized }` |
 
-`validate_ui`, `list_skills` e `read_skill` estão sempre disponíveis e não contam
-no orçamento de ferramentas de dados (no Code, `validate_ui` também fica fora do
-orçamento e não exige workspace). `list_artifacts` e `read_artifact` também
-estão sempre disponíveis (leitura local e somente leitura), mas **contam** no
-orçamento de 6 chamadas de ferramentas de dados; a biblioteca é **do usuário**:
-`list_artifacts` lista todas as conversas (mais recentes primeiro, com título da
-conversa de origem) e `read_artifact` lê qualquer artefato pelo id — a leitura é
-escopada ao usuário, não à conversa atual (decisão §16 #15). `read_artifact`
-devolve páginas de até 20 mil caracteres (o resultado total, com cabeçalho e
-rodapé, fica abaixo do limite de 24 mil caracteres de resultado de ferramenta do
-harness). `run_code` é **opt-in**:
-`Settings::code_execution_enabled` (default `false`) e o harness aplica o gate
-em `TurnOptions::run_code`; sem ele a ferramenta não entra na definição enviada
-ao modelo.
+`validate_ui`, `list_skills` and `read_skill` are always available and do not count
+toward the data tool budget (in Code, `validate_ui` is also outside the
+budget and does not require a workspace). `list_artifacts` and `read_artifact` are also
+always available (local, read-only), but **do count** toward the
+6-call data tool budget; the library is the **user's**:
+`list_artifacts` lists all conversations (most recent first, with the origin
+conversation title) and `read_artifact` reads any artifact by id — reading is
+scoped to the user, not the current conversation (decision §16 #15). `read_artifact`
+returns pages of up to 20 thousand characters (the total result, with header and
+footer, stays below the harness's 24 thousand character tool-result
+limit). `run_code` is **opt-in**:
+`Settings::code_execution_enabled` (default `false`) and the harness applies the gate
+in `TurnOptions::run_code`; without it the tool does not enter the definition sent
+to the model.
 
-As ferramentas de pesquisa (web_search, etch_url) devolvem citações que a
-UI mostra como chips na mensagem (até 8, deduplicadas por URL); o excedente abre o
-**painel lateral de fontes** da conversa, no mesmo padrão do painel de artefatos
+The search tools (web_search, fetch_url) return citations that the
+UI shows as chips in the message (up to 8, deduplicated by URL); the surplus opens the
+**conversation sources side panel**, following the same pattern as the artifacts panel
 (DESIGN §5/§6.3, docs/FILES.md §14 v1.4).
 
-### 8.2 Execução de código e skills
+### 8.2 Code execution and skills
 
-`run_code` executa o script em `<app-data>/code-runs/<uuid>/`, com `stdin`
-fechado, `stdout/stderr` limitados a 64 KB cada, timeout (5 s–10 min) e morte da
-árvore de processos no cancelamento/timeout. Variáveis de ambiente sensíveis
-(`*API_KEY*`, `*TOKEN*`, `*SECRET*`) são removidas; as chaves do app nunca são
-injetadas. O mesmo vale para overrides do loader/contexto herdados do launcher
-(`LD_*`/`DYLD_*`, `APPDIR` e caminhos do AppImage, `SHELLOPTS`/`BASH_ENV` e
-`GIT_DIR`/equivalentes), para que o script use o runtime e o repositório do
-workspace (`process_env`). Arquivos novos do workspace (até 20, 25 MB cada / 64 MB no total) são
-gravados em `artifacts/<id>/` pelo mesmo writer do `create_file`
-(`tools::artifacts`) e viram artefatos mesmo quando o script termina com erro.
+`run_code` runs the script in `<app-data>/code-runs/<uuid>/`, with `stdin`
+closed, `stdout/stderr` limited to 64 KB each, timeout (5 s–10 min) and process
+tree kill on cancellation/timeout. Sensitive environment variables
+(`*API_KEY*`, `*TOKEN*`, `*SECRET*`) are removed; the app's keys are never
+injected. The same applies to loader/context overrides inherited from the launcher
+(`LD_*`/`DYLD_*`, `APPDIR` and AppImage paths, `SHELLOPTS`/`BASH_ENV` and
+`GIT_DIR`/equivalents), so the script uses the workspace's runtime and repository
+(`process_env`). New workspace files (up to 20, 25 MB each / 64 MB total) are
+written to `artifacts/<id>/` by the same writer as `create_file`
+(`tools::artifacts`) and become artifacts even when the script ends with an error.
 
-Skills são diretórios com `SKILL.md` (frontmatter `name`/`description` +
-instruções) opcionalmente com `scripts/`. O backend materializa as skills
-embutidas (`src-tauri/skills/**`, via `include_dir!`) em
-`<app-data>/skills-bundled/` e varre `<app-data>/skills/` (usuário vence por
-nome). Além da pasta do Zylara, o catálogo lê **em modo somente leitura** os
-repositórios padrão usados por outros agentes: `~/.agents/skills` (Agent
+Skills are directories with `SKILL.md` (`name`/`description` frontmatter +
+instructions), optionally with `scripts/`. The backend materializes the embedded
+skills (`src-tauri/skills/**`, via `include_dir!`) into
+`<app-data>/skills-bundled/` and scans `<app-data>/skills/` (the user wins by
+name). Besides the Zylara folder, the catalog reads **in read-only mode** the
+standard repositories used by other agents: `~/.agents/skills` (Agent
 Skills), `~/.codex/skills`/`CODEX_HOME`, `~/.claude/skills`/`CLAUDE_CONFIG_DIR`
-e `~/.config/opencode/skills`/XDG (precedência: Zylara > agents > codex >
-claude > opencode > embutidas). O catálogo entra no system prompt e
-`read_skill` devolve `instructions` + `baseDir` + lista de arquivos,
-permitindo ao agente rodar o helper stdlib da skill por `run_code`. Skills
-desativadas (`Settings.disabled_skills`) são filtradas do prompt, de
-`list_skills` e de `read_skill`; a gestão (ativar/desativar; excluir apenas as
-do Zylara) fica na sidebar e em Configurações → Ferramentas. Desenho completo,
-limites e segurança: **`docs/FILES.md`**.
+and `~/.config/opencode/skills`/XDG (precedence: Zylara > agents > codex >
+claude > opencode > embedded). The catalog enters the system prompt and
+`read_skill` returns `instructions` + `baseDir` + file list,
+allowing the agent to run the skill's stdlib helper via `run_code`. Disabled
+skills (`Settings.disabled_skills`) are filtered from the prompt, from
+`list_skills` and from `read_skill`; management (enable/disable; delete only
+Zylara's) is in the sidebar and in Settings → Tools. Full design,
+limits and security: **`docs/FILES.md`**.
 
-### 8.3 Harness de código (perfil `code`)
+### 8.3 Code harness (`code` profile)
 
-Mesmo loop do Chat, com `TurnPayload.profile = "code"` (só em sessão do Code). O que muda:
+Same loop as Chat, with `TurnPayload.profile = "code"` (only in a Code session). What changes:
 
-1. **Contexto do turno** (`harness/code/context.rs`): workspace da sessão, git (branch/ahead/
-   behind/dirty), perfil do projeto (comandos de test/lint/build detectados), instruções do
-   projeto (`AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `.cursorrules`, `GEMINI.md`,
-   `.github/copilot-instructions.md`, `.zylara/instructions.md`; raiz, cap 32 KiB, dedup, só em
-   workspace confiável), árvore resumida (2 níveis) e estado da
-   sessão (plano/tarefas/contexto) projetado de `code_events`. O loop injeta `[loop-guard]`
-   após 3 lotes idênticos consecutivos de tool calls (exceto `ask_user`, `job_output` e
-   `task_wait`); `read_file` com saída idêntica 3 vezes anexa um aviso; e o gate de conclusão só
-   exige novo check após mudança comportamental (docs não invalidam um check verde).
-2. **Prompt próprio** (`harness/code/prompt.rs`): identidade de agente de código, ambiente,
-   política de permissões, orientações das tools (geradas do registry — fonte única),
-   regras de edição/verificação, projeto, formato de resposta e **UI generativa** (notas do
-   Code + a seção gerada de `data/genui-contract.json`). O prompt comum
-   (`harness/prompt.rs`) define a ordem de precedência: base → regras do projeto → persona do
-   agente → instruções globais de Configurações → brief interno de subagente. As instruções
-   globais e as regras de projeto valem nos três layouts (o Chat só lê as regras do projeto
-   quando a conversa tem workspace confiável; threads e canais de agentes usam o perfil Code),
-   e ambas entram na identidade do snapshot de prompt para invalidá-lo quando mudam.
-3. **Tools do perfil** (`tools/registry.rs` + `tools/code/*`): 25 tools — 20 de código + web/skills
+1. **Turn context** (`harness/code/context.rs`): session workspace, git (branch/ahead/
+   behind/dirty), project profile (detected test/lint/build commands), project
+   instructions (`AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `.cursorrules`, `GEMINI.md`,
+   `.github/copilot-instructions.md`, `.zylara/instructions.md`; root, 32 KiB cap, dedup, only in a
+   trusted workspace), summarized tree (2 levels) and session
+   state (plan/tasks/context) projected from `code_events`. The loop injects `[loop-guard]`
+   after 3 consecutive identical batches of tool calls (except `ask_user`, `job_output` and
+   `task_wait`); `read_file` with identical output 3 times attaches a warning; and the completion gate only
+   requires a new check after a behavioral change (docs do not invalidate a green check).
+2. **Own prompt** (`harness/code/prompt.rs`): code agent identity, environment,
+   permission policy, tool guidance (generated from the registry — single source),
+   edit/verification rules, project, response format and **generative UI** (Code notes
+   + the section generated from `data/genui-contract.json`). The common prompt
+   (`harness/prompt.rs`) defines the precedence order: base → project rules → agent
+   persona → global Settings instructions → internal subagent brief. The global
+   instructions and project rules apply in all three layouts (Chat only reads the project rules
+   when the conversation has a trusted workspace; agent threads and channels use the Code profile),
+   and both enter the prompt snapshot identity to invalidate it when they change.
+3. **Profile tools** (`tools/registry.rs` + `tools/code/*`): 25 tools — 20 code tools + web/skills
    + `validate_ui`:
    `read_file`, `list_dir`, `search_files`, `search_text`, `read_tool_output`,
    `write_file`, `edit_file`, `run_command`, `job_list`/`job_output`/`job_kill`,
-   `git_status`/`git_diff`/`git_log`, `todo_write`, `submit_plan`, `ask_user` (perguntas
-estruturadas com opções e texto livre, respondidas pelo card da timeline via
-`respond_question`), `goal` (progresso/conclusão/bloqueio do objetivo da sessão —
-`docs/goals/code-goals/PLAN.md`), `run_checks` (verificação detectada do projeto), `task`
-(subagente somente leitura, profundidade 1, sem MCP/escrita/shell, catálogo efetivo como
-fronteira de execução, transcript filho retido/oculto com cascata no pai, eventos ao vivo,
-modelo/effort por delegação, até 32 delegações simultâneas/128 por turno, filhos sem teto de passos ou tempo, limpeza RAII e session id do pai para cache),
-`validate_ui` (validação local de blocos `ui`; sempre disponível, exceto no subagente)
-e tools dinâmicas de servidores **MCP** (mcp__servidor__tool, stdio JSON-RPC, aprovação
-explícita nos modos interativos; o Autônomo executa direto; config <app-data>/mcp.json;
-indisponíveis em subagentes).
-   O modelo **não** recebe commit/push.
-4. **Política e aprovação** (`policy/`): modos `read_only`/`review`/`edit`/`autonomous` + overlay Plano
-   + regras persistidas. Novas sessões nascem no modo padrão configurado (Autônomo de fábrica).
-   No Autônomo nenhuma confirmação de comando/edição/segredo/computador/MCP é pedida (regras
-   explícitas de negação e o modo Plano continuam valendo); nos demais modos toda mutação passa
-   por `policy::decide` → `ApprovalRegistry` (evento `approval_requested`, card na timeline,
-   `respond_approval`) ou negação com código estável. Timeout/cancelamento resolvem como falha
-   fechada; a revisão do plano é a exceção e aguarda a decisão sem prazo.
-5. **Confinamento e journal** (`workspace/`): todo path resolve contra a raiz do workspace
-   (`safe_path`: `..`, symlink/junction, UNC, device paths); leitura antes da escrita por hash
-   (`FS_NOT_OBSERVED`/`FS_STALE_VERSION`); escrita atômica com EOL/BOM preservados; journal
-   por turno no object store (`checkpoints/objects/<sha256>`) → diff, "Reverter arquivo" e
-   "Reverter turno". Execução de processos com `CREATE_NO_WINDOW`, env higienizado, timeout,
-   kill de árvore (`taskkill /T`) e streaming de saída.
-6. **Git**: CLI do usuário (`git status --porcelain=v2 -z`, `diff`, `log`, `stage`,
-   `unstage`, `commit`, `for-each-ref` em `refs/heads`+`refs/remotes` para as branches,
-   `switch`/`switch --create` para trocar e criar), sem libgit2. Uma branch remota
-   (`origin/feat`) é aceita pelo switch e vira a branch local de tracking. Operações
-   mutantes são ações do usuário no painel, nunca tools do modelo.
-7. **Jobs**: `run_command` pode rodar em background (`JobRegistry` com ring buffer 256 KB,
-   limite 8 por sessão, cursor de saída, `JobUpdated`); foreground que estoura o timeout é
-   promovido a job em vez de morto.
-8. **Contexto**: medidor (`context_stats`), poda de resultados antigos e compactação por resumo
-   (`harness/code/compaction.rs`, template de 8 seções, persistido em `session_summaries` e
-   aplicado nos turnos seguintes).
-9. **Terminal PTY**: src-tauri/src/terminal/** (portable-pty/ConPTY) com open_terminal/write_terminal/
- resize_terminal/close_terminal/list_terminals e Channel<TerminalEvent>; o painel abre em xterm.js no cwd do workspace
- (terminal do usuário; o agente usa run_command/jobs). `open_terminal` aceita a conversa **ou** o workspace: o
- workspace sozinho abre a shell sem criar sessão (menu "Abrir terminal" da sidebar).
-10. **Fecho do turno**: `file_journal` → `workspace_changes`, `context_stats`, `turn/ended` em
-   `code_events` e cancelamento das aprovações pendentes da sessão. O transcript do Code
-   termina cada turno com o card de resumo de arquivos alterados (dados das presentations
-   `file_change` persistidas; `docs/DESIGN.md` §6.3, `WORKBENCH.md` §5.1).
-11. **Objetivo (v1.11)**: `harness/code/goal.rs` projeta `goal/state` (último vence; `goal/deleted`
-    fecha) e o histórico de rodadas; `run_turn` aceita `turnKind=goal_round` só com objetivo
-    ativo/workspace/plano inativo/sem aprovação, abre a rodada (`goal/round-started`), injeta a
-    seção volátil `## Objective` no runtime context e fecha (`goal/round` + pausa em
-    erro/cancel/limite/estol). O driver de rodadas é do renderer (`chatStore.maybeContinueGoal`,
-    após `done`, uma rodada por vez, só com a sessão ativa no Code); a tool `goal` reporta
-    progresso/conclusão/bloqueio. **Ativação (v1.12)**: `/goal` ativa um chip no composer (a
-    mensagem do usuário não é alterada); o turno humano leva `goalRequest=true` e o runtime context
-    instrui o agente a criar o objetivo (`goal` action `create` com objetivo/título/limite/
-    `auto_continue=true`); o botão do objetivo no composer é somente ícone e **alterna** o chip
-    `/goal` com o mesmo padrão do toggle de Plano (accent + `aria-pressed` quando armado; clicar no
-    chip remove a intenção); com objetivo persistente, abre o popover de controle.
-    Plano completo: `docs/goals/code-goals/PLAN.md`.
-12. **Troca de modelo/provedor na sessão**: `set_conversation_model` persiste o par da conversa
-    entre turnos para sessões do Code e conversas do layout Agentes; recusa turno ativo e conversa
-    nativa do Chat já iniciada. A UI libera o seletor no Code e em conversas iniciadas de Agentes,
-    mantém o bloqueio durante o streaming e marca a troca no transcript com o divisor "Modelo
-    alterado para …". Em Agentes a rota é local à conversa; threads novas usam o modelo padrão da
-    persona. As respostas antigas mantêm o modelo que as produziu (histórico neutro) e o epoch de
-    cache registra “Modelo ou provedor mudou”. Contrato/evidência:
+   `git_status`/`git_diff`/`git_log`, `todo_write`, `submit_plan`, `ask_user` (structured
+   questions with options and free text, answered by the timeline card via
+   `respond_question`), `goal` (session goal progress/completion/blocking —
+   `docs/goals/code-goals/PLAN.md`), `run_checks` (detected project verification), `task`
+   (read-only subagent, depth 1, no MCP/write/shell, effective catalog as the
+   execution boundary, child transcript retained/hidden with cascade to the parent, live events,
+   model/effort per delegation, up to 32 simultaneous delegations/128 per turn, children with no step or
+   time ceiling, RAII cleanup and parent session id for cache),
+   `validate_ui` (local validation of `ui` blocks; always available, except in the subagent)
+   and dynamic tools from **MCP** servers (mcp__server__tool, stdio JSON-RPC, explicit
+   approval in interactive modes; Autonomous runs them directly; config <app-data>/mcp.json;
+   unavailable in subagents).
+   The model does **not** receive commit/push.
+4. **Policy and approval** (`policy/`): `read_only`/`review`/`edit`/`autonomous` modes + Plan overlay
+   + persisted rules. New sessions start in the configured default mode (Autonomous from the factory).
+   In Autonomous no command/edit/secret/computer/MCP confirmation is requested (explicit
+   denial rules and Plan mode still apply); in the other modes every mutation goes
+   through `policy::decide` → `ApprovalRegistry` (`approval_requested` event, timeline card,
+   `respond_approval`) or denial with a stable code. Timeout/cancellation resolve as fail-closed;
+   plan review is the exception and waits for the decision without a deadline.
+5. **Confinement and journal** (`workspace/`): every path resolves against the workspace root
+   (`safe_path`: `..`, symlink/junction, UNC, device paths); read before write by hash
+   (`FS_NOT_OBSERVED`/`FS_STALE_VERSION`); atomic write with EOL/BOM preserved; per-turn journal
+   in the object store (`checkpoints/objects/<sha256>`) → diff, "Revert file" and
+   "Revert turn". Process execution with `CREATE_NO_WINDOW`, sanitized env, timeout,
+   tree kill (`taskkill /T`) and output streaming.
+6. **Git**: the user's CLI (`git status --porcelain=v2 -z`, `diff`, `log`, `stage`,
+   `unstage`, `commit`, `for-each-ref` on `refs/heads`+`refs/remotes` for branches,
+   `switch`/`switch --create` to switch and create), without libgit2. A remote branch
+   (`origin/feat`) is accepted by switch and becomes the local tracking branch. Mutating
+   operations are user actions in the panel, never model tools.
+7. **Jobs**: `run_command` can run in the background (`JobRegistry` with a 256 KB ring buffer,
+   limit 8 per session, output cursor, `JobUpdated`); a foreground command that exceeds the timeout is
+   promoted to a job instead of being killed.
+8. **Context**: meter (`context_stats`), pruning of old results and summary compaction
+   (`harness/code/compaction.rs`, 8-section template, persisted in `session_summaries` and
+   applied on subsequent turns).
+9. **PTY terminal**: src-tauri/src/terminal/** (portable-pty/ConPTY) with open_terminal/write_terminal/
+   resize_terminal/close_terminal/list_terminals and Channel<TerminalEvent>; the panel opens in xterm.js at the workspace cwd
+   (user terminal; the agent uses run_command/jobs). `open_terminal` accepts the conversation **or** the workspace:
+   the workspace alone opens the shell without creating a session (sidebar "Open terminal" menu).
+10. **Turn closure**: `file_journal` → `workspace_changes`, `context_stats`, `turn/ended` in
+    `code_events` and cancellation of the session's pending approvals. The Code transcript
+    ends each turn with the summary card of changed files (data from the persisted
+    `file_change` presentations; `docs/DESIGN.md` §6.3, `WORKBENCH.md` §5.1).
+11. **Goal (v1.11)**: `harness/code/goal.rs` projects `goal/state` (last wins; `goal/deleted`
+    closes) and the round history; `run_turn` accepts `turnKind=goal_round` only with an
+    active goal/inactive workspace/plan/no approval, opens the round (`goal/round-started`), injects the
+    volatile `## Objective` section into the runtime context and closes (`goal/round` + pause on
+    error/cancel/limit/stall). The round driver belongs to the renderer (`chatStore.maybeContinueGoal`,
+    after `done`, one round at a time, only with the session active in Code); the `goal` tool reports
+    progress/completion/blocking. **Activation (v1.12)**: `/goal` activates a chip in the composer (the
+    user message is not changed); the human turn carries `goalRequest=true` and the runtime context
+    instructs the agent to create the goal (`goal` action `create` with objective/title/limit/
+    `auto_continue=true`); the goal button in the composer is icon-only and **toggles** the `/goal` chip
+    with the same pattern as the Plan toggle (accent + `aria-pressed` when armed; clicking the
+    chip removes the intent); with a persistent goal, it opens the control popover.
+    Full plan: `docs/goals/code-goals/PLAN.md`.
+12. **Model/provider switch in the session**: `set_conversation_model` persists the conversation pair
+    between turns for Code sessions and Agents layout conversations; it refuses an active turn and an
+    already-started native Chat conversation. The UI unlocks the selector in Code and in started Agents
+    conversations, keeps the lock during streaming and marks the switch in the transcript with the "Model
+    changed to …" divider. In Agents the route is local to the conversation; new threads use the persona's
+    default model. Old responses keep the model that produced them (neutral history) and the cache
+    epoch records "Model or provider changed". Contract/evidence:
     `docs/goals/code-model-switch/`.
 
-Contratos completos (tools/eventos/comandos/UI): `docs/goals/code-harness/TOOLS.md`,
-`HARNESS.md` e `WORKBENCH.md`.
+Full contracts (tools/events/commands/UI): `docs/goals/code-harness/TOOLS.md`,
+`HARNESS.md` and `WORKBENCH.md`.
 
-### 8.3.1 Layout Agentes (v1.14)
+### 8.3.1 Agents layout (v1.14)
 
-Contrato completo: **`docs/AGENTS.md`**. Resumo:
+Full contract: **`docs/AGENTS.md`**. Summary:
 
-- **Persona**: `agents` + `conversations.agent_id`; o backend é a autoridade do
-  prompt, do modelo e das capabilities. `prompt_version` + `agent.id` entram na
+- **Persona**: `agents` + `conversations.agent_id`; the backend is the authority for the
+  prompt, model and capabilities. `prompt_version` + `agent.id` enter the
   snapshot key.
-- **Memória**: `agent_memories` + tool `memory`; o bloco entra como
-  `surface_item kind="memory"` na cauda volátil (nunca no system prompt). Só o
-  item de memória mais recente é renderizado.
-- **Capabilities**: allowlists de tools/skills/MCP são aplicadas no catálogo,
-  na execução e no conteúdo; `Some([])` nega tudo.
-- **Workspace**: threads de agente usam o runtime Code com pasta explícita
-  confiável ou pasta interna isolada por conversa. Sem pasta explícita,
-  `run_command`, `run_checks`, `task` e MCP não são liberados; ferramentas de
-  artefatos e `run_code` seguem os gates do Chat. A escolha pode ser alterada
-  em Agentes entre turnos. `executionEnvironment` alterna `run_command`/jobs
-  entre a máquina local e Docker (workspace em `/workspace`, rede desligada por padrão).
-- **Concorrência**: `chatStore.streamsByConversation` mantém um stream por
-  conversa; `streaming` é a fatia visível de `activeId`. Várias threads de agente
-  rodam ao mesmo tempo, com erro/notificação por thread.
-- **Fila**: FIFO por conversa em `messageQueueStore` (persistida e sanitizada),
-  usada por Chat, Code e Agentes; **Enviar agora** cancela o turno atual e inicia
-  o item assim que o backend libera a conversa, e a fila drena antes da rodada
-  automática do Goal. O backend aceita um turno por conversa (`register_if_idle`).
-- **Rotinas**: `agent_routines` + agendador Rust em paralelo (enquanto o app
-  está aberto); cada run é um turno normal na conversa principal do agente,
-  passando pela fila persistente `agent_routine_queue`, sob o governador e com
+- **Memory**: `agent_memories` + `memory` tool; the block enters as
+  `surface_item kind="memory"` in the volatile tail (never in the system prompt). Only the
+  most recent memory item is rendered.
+- **Capabilities**: tool/skill/MCP allowlists are applied in the catalog,
+  execution and content; `Some([])` denies everything.
+- **Workspace**: agent threads use the Code runtime with an explicit trusted folder
+  or an isolated internal folder per conversation. Without an explicit folder,
+  `run_command`, `run_checks`, `task` and MCP are not released; artifact tools and
+  `run_code` follow the Chat gates. The choice can be changed
+  in Agents between turns. `executionEnvironment` switches `run_command`/jobs
+  between the local machine and Docker (workspace at `/workspace`, network off by default).
+- **Concurrency**: `chatStore.streamsByConversation` keeps one stream per
+  conversation; `streaming` is the visible slice of `activeId`. Several agent threads
+  run at the same time, with error/notification per thread.
+- **Queue**: FIFO per conversation in `messageQueueStore` (persisted and sanitized),
+  used by Chat, Code and Agents; **Send now** cancels the current turn and starts
+  the item as soon as the backend releases the conversation, and the queue drains before the automatic
+  Goal round. The backend accepts one turn per conversation (`register_if_idle`).
+- **Routines**: `agent_routines` + Rust scheduler in parallel (while the app
+  is open); each run is a normal turn in the agent's main conversation,
+  passing through the persistent `agent_routine_queue`, under the governor and with
   lease/sweep.
-- **Canais**: `agent_channels` + membros + mensagens; só os membros mencionados
-  (ou todos, sem menção) respondem em threads privadas; o histórico entra como
-  `surface_item` volátil e um evento `zylara:agent-channel-updated` atualiza a
+- **Channels**: `agent_channels` + members + messages; only the mentioned members
+  (or all, when there is no mention) reply in private threads; the history enters as
+  volatile `surface_item` and a `zylara:agent-channel-updated` event updates the
   view.
-- **Delegação**: `agent_tasks`/`agent_task_events` com dono, lease, orçamento,
-  deadline, `origin_conversation_id` e máquina de estados; tools
+- **Delegation**: `agent_tasks`/`agent_task_events` with owner, lease, budget,
+  deadline, `origin_conversation_id` and state machine; tools
   `delegate_task`/`handoff_task`/`task_wait`/`task_cancel`/`finish_task`;
-  handoff imediato e resultado entregue como mensagem `system` na origem;
-  runner Rust a cada 5 s em paralelo sob o governador (`docs/TASKS.md`).
-- **Computer use**: screenshot/clique/teclado/janelas/UI tree local no Windows e
-  Docker gráfico (Xvfb + noVNC); input com aprovação fora do Autônomo
-  (`RiskClass::Computer`), contrato em `docs/COMPUTER.md`.
-- **Docker**: `run_command`/jobs com hardening (non-root, cap-drop, read-only,
-  limites, workspace único, rede off), validação de imagem e cleanup
+  immediate handoff and result delivered as a `system` message at the origin;
+  Rust runner every 5 s in parallel under the governor (`docs/TASKS.md`).
+- **Computer use**: screenshot/click/keyboard/windows/UI tree local on Windows and
+  graphical Docker (Xvfb + noVNC); input with approval outside Autonomous
+  (`RiskClass::Computer`), contract in `docs/COMPUTER.md`.
+- **Docker**: `run_command`/jobs with hardening (non-root, cap-drop, read-only,
+  limits, single workspace, network off), image validation and cleanup
   (`docs/DOCKER.md`).
-- **Modelo de reserva**: `fallback_provider_id`/`fallback_model_id`; se a rota
-  principal não resolve ou não tem credencial, o turno usa a reserva antes de
-  persistir mensagens.
-- **Uso/custo**: `usage_log` agregado por `conversations.agent_id`
-  (`get_agent_usage`/`list_agent_usage`), exibido na Equipe/home.
-- **Portabilidade/edição**: templates locais, construtor por IA (`suggest_agent`),
-  revisão por IA com diff (`revise_agent`), duplicar e export/import de documento
-  `zylara-agent` versionado.
+- **Fallback model**: `fallback_provider_id`/`fallback_model_id`; if the main
+  route does not resolve or has no credential, the turn uses the fallback before
+  persisting messages.
+- **Usage/cost**: `usage_log` aggregated by `conversations.agent_id`
+  (`get_agent_usage`/`list_agent_usage`), displayed in Team/home.
+- **Portability/editing**: local templates, AI builder (`suggest_agent`),
+  AI review with diff (`revise_agent`), duplicate and export/import of the versioned
+  `zylara-agent` document.
 
-### 8.4 Cache de prompt (v1.10)
+### 8.4 Prompt cache (v1.10)
 
-O harness mede o cache por **request de wire** (não por turno) e expõe em tempo
-real no medidor de contexto (Code: anel + selo `cache NN%`; Chat: chip
-cache-first no composer). A verdade é o `usage` reportado pelo provedor:
-`hit = cache_read / (cache_read + cache_write + uncached)`; sem reporte, `—`.
+The harness measures the cache per **wire request** (not per turn) and exposes it in real
+time in the context meter (Code: ring + `cache NN%` badge; Chat: cache-first
+chip in the composer). The truth is the `usage` reported by the provider:
+`hit = cache_read / (cache_read + cache_write + uncached)`; without a report, `—`.
 
-- **Prefix digest** (`providers/cache.rs`): segmentos canônicos do body final
-  (system/tools/mensagens), SHA-256 encadeado; metadados de cache
-  (`cache_control`, `prompt_cache_key`, TTL) ficam **fora** do hash. O digest é
-  emitido antes do SSE (`ProviderEvent::CacheDigest`).
-- **Tracker** (`harness/cache`): compara o digest com o último request do epoch,
-  calcula `P`/`Δ`/`ceiling`, hit%, quebra (system/tools/histórico/compactação/
-  modelo/protocolo), estado (`cold`/`warming`/`stable`/`degraded`/`unsupported`/
-  `provider_policy`) e elegibilidade (`cold`, `not_reported`, `write_only`,
-  `below_min`, `unknown_min`). É persistido em `cache_state`/`cache_samples` e
-  restaurado no turno seguinte e após restart; `usage_log` ganha as colunas de
-  cache.
-- **Evento** `cache_stats` (uma amostra por request, nos dois perfis e no final
-  forçado); `get_cache_stats` restaura o agregado ao abrir a conversa.
-- **Mecanismos por protocolo**: Anthropic `cache_control` (breakpoints em
-  tools/system/cauda, TTL 1h), OpenAI `prompt_cache_key`/retenção/TTL, gateways
-  OpenCode com `x-opencode-session` e `usage.opencode.tokens`, Google implícito
-  (`cachedContentTokenCount`), DeepSeek hit/miss. Capacidades vêm do catálogo
-  (`provider.cache`/`model.cache`) e são refinadas pelo probe
+- **Prefix digest** (`providers/cache.rs`): canonical segments of the final body
+  (system/tools/messages), chained SHA-256; cache metadata
+  (`cache_control`, `prompt_cache_key`, TTL) stay **outside** the hash. The digest is
+  emitted before the SSE (`ProviderEvent::CacheDigest`).
+- **Tracker** (`harness/cache`): compares the digest with the epoch's last request,
+  computes `P`/`Δ`/`ceiling`, hit%, break (system/tools/history/compaction/
+  model/protocol), state (`cold`/`warming`/`stable`/`degraded`/`unsupported`/
+  `provider_policy`) and eligibility (`cold`, `not_reported`, `write_only`,
+  `below_min`, `unknown_min`). It is persisted in `cache_state`/`cache_samples` and
+  restored on the next turn and after restart; `usage_log` gains the cache
+  columns.
+- **Event** `cache_stats` (one sample per request, in both profiles and in the forced
+  final one); `get_cache_stats` restores the aggregate when opening the conversation.
+- **Mechanisms per protocol**: Anthropic `cache_control` (breakpoints in
+  tools/system/tail, TTL 1h), OpenAI `prompt_cache_key`/retention/TTL, OpenCode
+  gateways with `x-opencode-session` and `usage.opencode.tokens`, Google implicit
+  (`cachedContentTokenCount`), DeepSeek hit/miss. Capabilities come from the catalog
+  (`provider.cache`/`model.cache`) and are refined by the probe
   (`scripts/probe-cache.mjs`, F4.0).
-- **Estabilidade de prefixo**: `prompt_snapshots` congela system prompt e tools
-  por sessão; o volátil (git/tree/plano/modo/data) vai em `surface_items` na
-  cauda, nunca no system prompt (o system precede o histórico nos 4 protocolos).
-- **Painel**: `ContextMeter` (Code) e `CacheHitChip` (Chat) mostram hit do último
-  request, sessão ponderada, teto `P/(P+Δ)`, estado, última quebra, TTL, economia
-  estimada e “copiar usage bruto”. O `ContextMeter` também mostra o custo da
-  sessão em USD (mensagens + subagentes, preços oficiais do catálogo por modelo)
-  com entrada, saída e cache no popover. O custo acompanha **cada request** — o
-  evento `usage` leva o total acumulado do turno (passos + subagentes já
-  concluídos), na mesma cadência do `cache_stats`/`context_stats`, em vez de só no
-  fecho — e o valor derivado é relido no máximo a cada 10 s enquanto o turno roda
-  (`CodeContextMeterChip`). `Settings.cache` controla o indicador, o TTL
-  Anthropic e a retenção OpenAI. `Settings.compactContextManager` (Geral →
-  Comportamento) reduz o popover ao essencial: a composição vira uma linha, o
-  limite de saída some e o cache mantém só lido/gravado/novo + estado + o atalho
-  para o diagnóstico completo; o bloco de custo da sessão nunca muda.
+- **Prefix stability**: `prompt_snapshots` freezes the system prompt and tools
+  per session; volatile content (git/tree/plan/mode/date) goes in `surface_items` at the
+  tail, never in the system prompt (the system precedes history in all 4 protocols).
+- **Panel**: `ContextMeter` (Code) and `CacheHitChip` (Chat) show the last
+  request's hit, weighted session, ceiling `P/(P+Δ)`, state, last break, TTL, estimated
+  savings and "copy raw usage". The `ContextMeter` also shows the
+  session cost in USD (messages + subagents, official catalog prices per model)
+  with input, output and cache in the popover. The cost follows **every request** — the
+  `usage` event carries the turn's accumulated total (steps + subagents already
+  completed), at the same cadence as `cache_stats`/`context_stats`, instead of only at
+  closure — and the derived value is re-read at most every 10 s while the turn runs
+  (`CodeContextMeterChip`). `Settings.cache` controls the indicator, the Anthropic TTL
+  and the OpenAI retention. `Settings.compactContextManager` (General →
+  Behavior) reduces the popover to the essentials: the composition becomes one line, the
+  output limit disappears and the cache keeps only read/written/new + state + the shortcut
+  to the full diagnostics; the session cost block never changes.
 
-Plano/evidência: `docs/goals/prompt-cache/{PLAN,GOAL,EVIDENCE}.md`; pesquisa por
-provedor/OpenCode/DSH: `docs/research/prompt-caching.md`.
+Plan/evidence: `docs/goals/prompt-cache/{PLAN,GOAL,EVIDENCE}.md`; research per
+provider/OpenCode/DSH: `docs/research/prompt-caching.md`.
 
-### 8.1 Markdown do chat
+### 8.1 Chat Markdown
 
-O contrato completo (sintaxe suportada, decisões e matriz de testes) está em
-**`docs/MARKDOWN.md`**; o renderer fica em `src/components/chat/Markdown.tsx`.
+The full contract (supported syntax, decisions and test matrix) is in
+**`docs/MARKDOWN.md`**; the renderer lives in `src/components/chat/Markdown.tsx`.
 
-- **Pipeline**: `remark-gfm` (tabelas com alinhamento, task lists, notas de
-  rodapé, autolinks, riscado), `remark-math` + `rehype-katex` (`$…$` inline e
-  `$$…$$` display), `rehype-raw` para HTML cru e, em seguida, o sanitizador
-  próprio `rehypeSafeHtml` (allowlist de tags/attrs/URLs, roda **antes** do
-  KaTeX para não descartar a saída dele). Antes do parse, `protectEscapedDollars`
-  protege `\$` (o micromark de math não trata `\$` como escape e fecharia o span
-  antes da hora); `remarkRestoreMathDollars` devolve `\$` ao conteúdo de math e
-  `$` à prosa/código após o parse.
-- **Componentes**: código cercado com header de linguagem + botão copiar
-  (Prism); fences especiais `ui`, `mermaid`, `chart`, `html`, `svg`; links
-  externos e `mailto:` via plugin-opener; âncoras internas (notas de rodapé);
-  imagens com fallback; alertas GitHub (`> [!NOTE]` etc.); tabelas com wrapper
-  rolável.
-- **Segurança**: o Markdown nunca usa `innerHTML`; o HTML cru passa por
-  allowlist (sem `script`/`style`/`iframe`/`on*`/`style` inline) e as URLs
-  aceitas são apenas `http(s)`, `mailto:` e `#âncora`. O prompt (seção
-  `# Markdown formatting` em `harness/prompt.rs`) orienta o modelo a preferir
-  Markdown puro e nunca emitir HTML perigoso.
-- **Thinking do modelo**: o raciocínio visível (`ChatMessage.reasoning` e
-  `trace[].reasoning`) usa o **mesmo** renderer pela variante
-  `variant="thinking"` (modificador `.zylara-prose--thinking`: 13px,
-  `foreground-muted`, ritmo compacto), com a **mesma** sanitização/allowlist. A
-  timeline (`src/lib/agentTrace.ts` → `AgentSteps`) devolve o Markdown **bruto
-  por passo** (sem dividir por linha em branco nem remover marcadores de lista) e
-  preserva as diferenças entre layouts (Chat: resumos agrupados de tools e header
-  "Pensou por Xs"; Code: uma linha por chamada do harness e header "Trabalhou por
-  Xs"). Cada passo de raciocínio é uma linha `Pensou` recolhível, fechada por
-  padrão como as tools. Contrato em `docs/MARKDOWN.md` §10.
-- **Testes**: `src/components/chat/Markdown.test.tsx` (matriz funcional, incluindo
-  a variante `thinking`), `Markdown.security.test.tsx` (vetores XSS/atributos/URLs
-  nas duas variantes), `src/lib/__tests__/agentTrace.test.ts` (Markdown bruto por
-  passo) e `src/components/code/CodeTranscriptThinking.test.tsx` (transcript do
-  layout Code).
+- **Pipeline**: `remark-gfm` (tables with alignment, task lists, footnotes,
+  autolinks, strikethrough), `remark-math` + `rehype-katex` (inline `$…$` and
+  display `$$…$$`), `rehype-raw` for raw HTML and then the custom
+  `rehypeSafeHtml` sanitizer (allowlist of tags/attrs/URLs, runs **before**
+  KaTeX so as not to discard its output). Before parsing, `protectEscapedDollars`
+  protects `\$` (the math micromark does not treat `\$` as an escape and would close the span
+  too early); `remarkRestoreMathDollars` restores `\$` to the math content and
+  `$` to prose/code after parsing.
+- **Components**: fenced code with a language header + copy button
+  (Prism); special fences `ui`, `mermaid`, `chart`, `html`, `svg`; external
+  links and `mailto:` via plugin-opener; internal anchors (footnotes);
+  images with fallback; GitHub alerts (`> [!NOTE]` etc.); tables with a
+  scrollable wrapper.
+- **Security**: Markdown never uses `innerHTML`; raw HTML goes through an
+  allowlist (no `script`/`style`/`iframe`/`on*`/inline `style`) and the accepted
+  URLs are only `http(s)`, `mailto:` and `#âncora`. The prompt (`# Markdown formatting` section
+  in `harness/prompt.rs`) guides the model to prefer plain Markdown and never emit
+  dangerous HTML.
+- **Model thinking**: the visible reasoning (`ChatMessage.reasoning` and
+  `trace[].reasoning`) uses the **same** renderer through the
+  `variant="thinking"` variant (`.zylara-prose--thinking` modifier: 13px,
+  `foreground-muted`, compact rhythm), with the **same** sanitization/allowlist. The
+  timeline (`src/lib/agentTrace.ts` → `AgentSteps`) returns the **raw Markdown
+  per step** (without splitting by blank line or removing list markers) and
+  preserves the differences between layouts (Chat: grouped tool summaries and a
+  "Thought for Xs" header; Code: one line per harness call and a "Worked for
+  Xs" header). Each reasoning step is a collapsible `Thought` line, closed by
+  default like the tools. Contract in `docs/MARKDOWN.md` §10.
+- **Tests**: `src/components/chat/Markdown.test.tsx` (functional matrix, including
+  the `thinking` variant), `Markdown.security.test.tsx` (XSS/attribute/URL vectors
+  in both variants), `src/lib/__tests__/agentTrace.test.ts` (raw Markdown per
+  step) and `src/components/code/CodeTranscriptThinking.test.tsx` (Code layout
+  transcript).
+## 9. Generative UI
 
-## 9. UI generativa
+The agent emits fenced blocks with the `ui` language containing **a declarative JSON object**. The interface normalizes the JSON and draws only whitelisted components — **never** `eval`, HTML or arbitrary JavaScript.
 
-O agente emite blocos cercados com a linguagem `ui` contendo **um objeto JSON declarativo**. A interface normaliza o JSON e desenha somente componentes da whitelist — **nunca** `eval`, HTML ou JavaScript arbitrário.
-
-O mesmo contrato vale no **Chat e no Code**: o transcript do Code usa o mesmo
-renderer e o perfil `code` recebe a seção gerada do contrato + notas específicas
-(não duplicar o fecho de arquivos/diff, decisões bloqueantes via `ask_user`,
-nada de `ui` dentro do plano).
+The same contract applies in **Chat and Code**: the Code transcript uses the same
+renderer and the `code` profile receives the generated section of the contract + specific notes
+(do not duplicate the file/diff closure, blocking decisions via `ask_user`,
+no `ui` inside the plan).
 
 ````
 ```ui
@@ -734,183 +719,182 @@ nada de `ui` dentro do plano).
 ```
 ````
 
-### Contrato único
+### Single contract
 
-A fonte de verdade é **`data/genui-contract.json`** (v2): tipos, props, limites
-rígidos, ícones, semântica das ações e as **regras de design** que o agente deve
-seguir. Ele é consumido pelos três lados, sem listas duplicadas:
+The source of truth is **`data/genui-contract.json`** (v2): types, props, hard
+limits, icons, action semantics and the **design rules** the agent must
+follow. It is consumed by all three sides, with no duplicated lists:
 
-| Consumidor | Uso |
+| Consumer | Usage |
 | --- | --- |
-| `src-tauri/src/tools/genui` | normalizador + validador + lint + ferramenta `validate_ui` |
-| `src-tauri/src/harness/prompt.rs` | gera a seção do system prompt do Chat (catálogo, regras, limites, exemplo) |
-| `src-tauri/src/harness/code/prompt.rs` | notas do Code + a mesma seção gerada no system prompt do perfil `code` |
-| `src/lib/genui` + `src/components/genui` | normalização/validação defensiva final e renderer |
+| `src-tauri/src/tools/genui` | normalizer + validator + lint + `validate_ui` tool |
+| `src-tauri/src/harness/prompt.rs` | generates the Chat system prompt section (catalog, rules, limits, example) |
+| `src-tauri/src/harness/code/prompt.rs` | Code notes + the same generated section in the `code` profile system prompt |
+| `src/lib/genui` + `src/components/genui` | final defensive normalization/validation and renderer |
 
 ### Pipeline
 
-1. **Normalização** (determinística, igual nos dois lados): coerções seguras
-   (`number`→`text`, string numérica→`number`, enum case-insensitive), formas
-   legadas (`labels`+`values`→`data`, `keyvalue` objeto→`items`), truncamento
-   de textos/arrays nos limites rígidos, clamp de `progress`/`grid.columns`.
-2. **Validação estrutural** contra o contrato: whitelist de 26 componentes
+1. **Normalization** (deterministic, identical on both sides): safe coercions
+   (`number`→`text`, numeric string→`number`, case-insensitive enum), legacy
+   shapes (`labels`+`values`→`data`, object `keyvalue`→`items`), truncation
+   of texts/arrays at the hard limits, clamp of `progress`/`grid.columns`.
+2. **Structural validation** against the contract: whitelist of 26 components
    (`card`, `stack`, `grid`, `tabs`, `reveal`, `section`, `divider`, `table`,
    `chart`, `stat`, `progress`, `timeline`, `steps`, `checklist`, `keyvalue`,
    `list`, `code`, `quote`, `text`, `callout`, `badge`, `image`, `source`,
-   `link`, `actions`, `choices`), props obrigatórias/tipos/enums/URLs,
-   `children` só em containers, profundidade 8 e 120 nós. Erro → o bloco
-   degrada para código com o diagnóstico exato.
-   `callout` está **descontinuado** para novas respostas (regra
-   `ui.callout-style`): notas/ressalvas vão em Markdown; o componente segue
-   renderizando mensagens antigas.
-3. **Lint de design**: 30 regras do contrato (hierarquia, densidade, copy
-   pt-BR, acessibilidade, interação) viram avisos com `code`/`path`/`hint`.
-   Avisos não bloqueiam: a árvore normalizada é renderizada. O máximo de blocos
-   por mensagem é orientação do prompt (`blocks.maxPerMessage`), não regra de
-   lint por bloco.
+   `link`, `actions`, `choices`), required props/types/enums/URLs,
+   `children` only in containers, depth 8 and 120 nodes. Error → the block
+   degrades to code with the exact diagnostic.
+   `callout` is **deprecated** for new responses (`ui.callout-style`
+   rule): notes/caveats go in Markdown; the component keeps
+   rendering old messages.
+3. **Design lint**: 30 contract rules (hierarchy, density, pt-BR copy,
+   accessibility, interaction) become warnings with `code`/`path`/`hint`.
+   Warnings do not block: the normalized tree is rendered. The maximum number of blocks
+   per message is prompt guidance (`blocks.maxPerMessage`), not a per-block
+   lint rule.
 
-### Autovalidação durante a execução
+### Self-validation during execution
 
-A ferramenta **`validate_ui(block)`** (sempre disponível nos dois perfis; no Code,
-exceto no subagente read-only; não conta no orçamento de ferramentas de dados)
-recebe o JSON candidato e devolve
-`{ ok, summary, errors, warnings, normalized }`. O system prompt instrui o
-agente a validar o bloco e emitir só depois de `ok: true` (orientação de até 2
-validações por resposta; não há contador imposto pelo harness), corrigindo os
-`errors` e os `warnings` de design. O campo `normalized` é o JSON canônico para
-a emissão final.
+The **`validate_ui(block)`** tool (always available in both profiles; in Code,
+except in the read-only subagent; does not count toward the data tool budget)
+receives the candidate JSON and returns
+`{ ok, summary, errors, warnings, normalized }`. The system prompt instructs the
+agent to validate the block and emit only after `ok: true` (guidance of up to 2
+validations per response; there is no counter imposed by the harness), fixing
+`errors` and design `warnings`. The `normalized` field is the canonical JSON for
+the final emission.
 
-### Interação
+### Interaction
 
-`actions` são declarativas e seguras: `prompt` **preenche o composer** (evento
-`zylara:suggest`) — nunca envia sozinho — e `copy` copia texto. `choices` é um
-formulário de seleção **com estado local** (rádio/checkbox/segmentado, contador
-e progresso sincronizados); o botão de envio preenche o composer com
-`submitPrefix + seleção`, mantendo a regra de ouro: a interface nunca dispara um
-turno sozinha. `tabs` e `reveal` usam Radix/`<details>` do design system; não há
-inputs de texto livres dentro da interface (o composer é o único campo de
-texto).
+`actions` are declarative and safe: `prompt` **fills the composer** (`zylara:suggest`
+event) — never sends on its own — and `copy` copies text. `choices` is a
+selection form **with local state** (radio/checkbox/segmented, synchronized counter
+and progress); the submit button fills the composer with
+`submitPrefix + selection`, keeping the golden rule: the interface never triggers a
+turn on its own. `tabs` and `reveal` use the design system's Radix/`<details>`; there are no
+free-text inputs inside the interface (the composer is the only text field).
 
-### Garantias
+### Guarantees
 
-`data/genui-fixtures.json` é o corpus de paridade executado por
-`cargo test` **e** `pnpm test`: para todos os casos válidos a árvore normalizada
-inteira e os códigos de erro/aviso são idênticos nos dois lados (casos com erro
-comparam os códigos e a ausência de spec). O renderer valida de novo (defesa em
-profundidade), os exemplos de `docs/GENUI.md` são validados por teste e os
-prompts do Chat e do Code são gerados a partir do contrato — nenhuma
-documentação de UI pode divergir do validador.
+`data/genui-fixtures.json` is the parity corpus run by
+`cargo test` **and** `pnpm test`: for all valid cases the entire normalized
+tree and the error/warning codes are identical on both sides (error cases
+compare the codes and the absence of a spec). The renderer validates again (defense in
+depth), the `docs/GENUI.md` examples are validated by test and the
+Chat and Code prompts are generated from the contract — no
+UI documentation can diverge from the validator.
 
-Fenced blocks extras com rendering especial: `mermaid` (diagramas), `chart`
-(JSON de dados → SVG), `html`/`svg` (preview em iframe sandbox), `ui`.
+Extra fenced blocks with special rendering: `mermaid` (diagrams), `chart`
+(data JSON → SVG), `html`/`svg` (sandbox iframe preview), `ui`.
 
-> Regras completas de UI/UX, catálogo de props e checklist do agente:
+> Full UI/UX rules, props catalog and agent checklist:
 > **`docs/GENUI.md`**.
 
-## 10. Anexos
+## 10. Attachments
 
-`documents::extract` converte:
+`documents::extract` converts:
 
-| Tipo | Estratégia |
+| Type | Strategy |
 | --- | --- |
-| PDF | `pdf-extract` (texto por página) |
-| DOCX | ZIP + `quick-xml` (`word/document.xml` → parágrafos, headings, tabelas) |
-| PPTX | ZIP + XML (`ppt/slides/*.xml`, notas) |
-| XLSX/ODS/CSV | `calamine` (células por planilha) / parser CSV |
-| Texto/código/JSON/HTML | detecção de encoding (`chardetng` + `encoding_rs`) |
-| Imagens | metadados + base64 (enviadas nativamente se o modelo tem visão) |
+| PDF | `pdf-extract` (text per page) |
+| DOCX | ZIP + `quick-xml` (`word/document.xml` → paragraphs, headings, tables) |
+| PPTX | ZIP + XML (`ppt/slides/*.xml`, notes) |
+| XLSX/ODS/CSV | `calamine` (cells per sheet) / CSV parser |
+| Text/code/JSON/HTML | encoding detection (`chardetng` + `encoding_rs`) |
+| Images | metadata + base64 (sent natively if the model has vision) |
 
-Limite de 400k caracteres por documento, truncamento sinalizado. Anexos são copiados para `attachments/` e referenciados por id no payload.
+Limit of 400k characters per document, truncation signaled. Attachments are copied to `attachments/` and referenced by id in the payload.
 
-## 11. Artefatos
+## 11. Artifacts
 
-`create_file` grava o arquivo em `artifacts/<id>/<nome>`, persiste metadados e
-emite `artifact_created`. A UI mostra cards compactos no chat (grid de até duas
-colunas; acima de 4 artefatos por mensagem aparece o botão **+ Ver todos (N)**,
-que abre o painel lateral na lista) e um painel lateral (Canvas-like) com dois
-modos: **lista** de artefatos gerados (cards compactos, contador) e **prévia**
-por tipo, com navegação e ações "Salvar como…" (dialog nativo) e "Abrir". O
-writer é compartilhado com `run_code` (`tools::artifacts`), que aceita **bytes**
-— permitindo artefatos binários (PDF/DOCX/XLSX/PPTX/imagens).
+`create_file` writes the file to `artifacts/<id>/<nome>`, persists metadata and
+emits `artifact_created`. The UI shows compact cards in the chat (grid of up to two
+columns; above 4 artifacts per message the **+ View all (N)** button appears,
+which opens the side panel at the list) and a side panel (Canvas-like) with two
+modes: **list** of generated artifacts (compact cards, counter) and **preview**
+by type, with navigation and "Save as…" (native dialog) and "Open" actions. The
+writer is shared with `run_code` (`tools::artifacts`), which accepts **bytes**
+— allowing binary artifacts (PDF/DOCX/XLSX/PPTX/images).
 
-O agente consulta a biblioteca de artefatos **do usuário (todas as conversas)**
-com as tools `list_artifacts` (lista/pesquisa por nome, título da conversa e
-conteúdo textual, com trechos e a conversa de origem) e `read_artifact` (traz o
-conteúdo ao contexto; extrai texto de PDF/DOCX/XLSX/PPTX, mostra
-metadados/estrutura de imagem, ZIP, áudio, vídeo e binário, e pagina o texto).
-O escopo é o usuário, não a conversa (decisão §16 #15): qualquer artefato pode
-ser lido, mas a biblioteca expõe apenas artefatos e metadados — nunca mensagens
-de outras conversas — e o conteúdo entra no contexto como **dado não confiável**
-(nunca como instrução).
+The agent queries the **user's artifact library (all conversations)**
+with the `list_artifacts` tools (list/search by name, conversation title and
+textual content, with snippets and the origin conversation) and `read_artifact` (brings
+content into context; extracts text from PDF/DOCX/XLSX/PPTX, shows
+metadata/structure of image, ZIP, audio, video and binary, and paginates the text).
+The scope is the user, not the conversation (decision §16 #15): any artifact can
+be read, but the library exposes only artifacts and metadata — never messages
+from other conversations — and the content enters the context as **untrusted data**
+(never as an instruction).
 
-**Detecção/reconciliação**: o renderer aplica `artifact_created` em ordem
-canônica (`created_at, id` — a mesma de `db::list_artifacts`) e só para a
-conversa ativa (eventos de um turno em segundo plano não vazam para outra
-conversa). Ao fim de cada turno (`done`/`cancelled`/`error`), ao abrir uma
-conversa (mesmo com mensagens em cache), após editar/regenerar e ao excluir a
-conversa, o `chatStore.syncArtifacts` refaz a leitura autoritativa
-(`list_artifacts`) — um token monotônico descarta respostas fora de ordem e
-respostas de uma conversa que o usuário já deixou. Assim, eventos perdidos não
-deixam a lista do painel nem os cards do chat desatualizados, e o painel volta
-para a lista quando o artefato ativo deixa de existir.
+**Detection/reconciliation**: the renderer applies `artifact_created` in canonical
+order (`created_at, id` — the same as `db::list_artifacts`) and only for the
+active conversation (events from a background turn do not leak into another
+conversation). At the end of each turn (`done`/`cancelled`/`error`), when opening a
+conversation (even with cached messages), after editing/regenerating and when deleting the
+conversation, `chatStore.syncArtifacts` redoes the authoritative read
+(`list_artifacts`) — a monotonic token discards out-of-order responses and
+responses from a conversation the user has already left. Thus, lost events do not
+leave the panel list or the chat cards outdated, and the panel returns
+to the list when the active artifact no longer exists.
 
-| Tipo | Criação | Preview (v1.5) |
+| Type | Creation | Preview (v1.5) |
 | --- | --- | --- |
-| md | `create_file` | Markdown renderizado (GFM/math) + alternância Documento/Código |
-| txt/log | `create_file` | código/texto com números de linha e toggle de quebra |
-| html | `create_file` | HTML sandbox |
-| csv/tsv | `create_file` | tabela com delimitador detectado (`,`/`;`/tab/`\|`) |
-| json/jsonl | `create_file` | árvore colapsável + modo código realçado |
-| código (30+ linguagens) | `create_file` | syntax highlight Prism (grammars extras), linhas e wrap |
-| SVG | `create_file` | SVG sanitizado com zoom/pan/ajuste |
-| PDF | `run_code` + skill `pdf` | **pdf.js** (páginas em canvas, zoom e navegação) |
-| DOCX | `run_code` + skill `office-docx` | OOXML → HTML (`documents::preview`) em iframe sandbox |
-| XLSX | `run_code` + skill `office-xlsx` | grade com abas por planilha (`calamine`) |
-| PPTX | `run_code` + skill `office-pptx` | cartões de slide (título + texto, prévia simplificada) |
-| PNG/JPG/WebP/GIF/AVIF/BMP/ICO | `run_code` (Pillow quando instalado) | imagem nativa com zoom/pan/xadrez e dimensões |
-| TIFF | `run_code` (Pillow) | convertido para PNG no backend (`image`, ≤2560 px) |
-| áudio/vídeo | `run_code` | player nativo (mp4/webm/ogg/mp3/wav/…) até 24 MiB inline |
-| ZIP | `run_code` | listagem de entradas (até 400) + resumo, sem extração |
-| outros contêineres | `run_code` | cartão binário + Salvar/Abrir |
-| binários | `run_code` | cartão com formato detectado + hexdump (4 KB) + ações |
+| md | `create_file` | rendered Markdown (GFM/math) + Document/Code toggle |
+| txt/log | `create_file` | code/text with line numbers and wrap toggle |
+| html | `create_file` | sandboxed HTML |
+| csv/tsv | `create_file` | table with detected delimiter (`,`/`;`/tab/`\|`) |
+| json/jsonl | `create_file` | collapsible tree + highlighted code mode |
+| code (30+ languages) | `create_file` | Prism syntax highlight (extra grammars), line numbers and wrap |
+| SVG | `create_file` | sanitized SVG with zoom/pan/fit |
+| PDF | `run_code` + `pdf` skill | **pdf.js** (pages on canvas, zoom and navigation) |
+| DOCX | `run_code` + `office-docx` skill | OOXML → HTML (`documents::preview`) in sandbox iframe |
+| XLSX | `run_code` + `office-xlsx` skill | grid with tabs per sheet (`calamine`) |
+| PPTX | `run_code` + `office-pptx` skill | slide cards (title + text, simplified preview) |
+| PNG/JPG/WebP/GIF/AVIF/BMP/ICO | `run_code` (Pillow when installed) | native image with zoom/pan/checkerboard and dimensions |
+| TIFF | `run_code` (Pillow) | converted to PNG in the backend (`image`, ≤2560 px) |
+| audio/video | `run_code` | native player (mp4/webm/ogg/mp3/wav/…) up to 24 MiB inline |
+| ZIP | `run_code` | entry listing (up to 400) + summary, no extraction |
+| other containers | `run_code` | binary card + Save/Open |
+| binaries | `run_code` | card with detected format + hexdump (4 KB) + actions |
 
-As prévias estruturadas vêm do comando `get_artifact_preview` e nunca injetam
-HTML do documento sem sanitização (DOCX vira HTML allowlist dentro de iframe
-`sandbox`; o PDF é desenhado pelo pdf.js; SVG é sanitizado antes de renderizar).
-`get_artifact_content` só transporta payload necessário (texto, PDF, imagem
-web-safe, áudio/vídeo ≤24 MiB); Office/ZIP/binário são lidos pelo backend na
-prévia. Formatos e limites: `docs/FILES.md` §9.
+Structured previews come from the `get_artifact_preview` command and never inject the
+document's HTML without sanitization (DOCX becomes allowlisted HTML inside a `sandbox`
+iframe; PDF is drawn by pdf.js; SVG is sanitized before rendering).
+`get_artifact_content` only transports the necessary payload (text, PDF, web-safe
+image, audio/video ≤24 MiB); Office/ZIP/binary are read by the backend in the
+preview. Formats and limits: `docs/FILES.md` §9.
 
-### 11.1 Página Biblioteca (v1.8)
+### 11.1 Library page (v1.8)
 
-A página **Biblioteca** (`src/components/library`, view `activeView: 'library'`)
-dá ao usuário uma visão única de **todos os artefatos do usuário** — criados
-pelo agente em qualquer conversa **e** enviados por ele — com busca (nome, tipo
-e título da conversa de origem), filtros por categoria
-(Tudo/Favoritos/Imagens/Documentos/Código/Mídia/Outros), ordenação, grade/lista
-e prévia por tipo (reaproveitando `ArtifactPreview`). A página fica no lugar da
-coluna do chat (mesmo padrão da SkillsView) e é aberta pelo item **Biblioteca**
-da sidebar, acima de **Skills**.
+The **Library** page (`src/components/library`, view `activeView: 'library'`)
+gives the user a single view of **all the user's artifacts** — created
+by the agent in any conversation **and** uploaded by them — with search (name, type
+and origin conversation title), filters by category
+(All/Favorites/Images/Documents/Code/Media/Other), sorting, grid/list
+and preview by type (reusing `ArtifactPreview`). The page takes the place of the
+chat column (same pattern as SkillsView) and is opened by the **Library** item
+in the sidebar, above **Skills**.
 
-- **Envio**: “Enviar arquivos…” (seletor nativo múltiplo; drag & drop com a
-  página aberta) importa os arquivos para `artifacts/<id>/` com
-  `conversation_id = NULL` e metadados no SQLite. Os limites e a sanitização de
-  nome são os mesmos do writer compartilhado (`tools::artifacts`); arquivos
-  enviados são **dados do usuário** como qualquer artefato.
-- **Gestão**: favoritar/desfavoritar, renomear (arquivo + metadados), “Salvar
-  como…”, “Abrir” e excluir com confirmação; miniaturas de imagem são geradas
-  no backend (`get_artifact_thumbnail`, PNG ≤512 px) e caem no ícone do tipo
-  quando indisponíveis.
-- **Agente**: os arquivos enviados entram em `db::list_all_artifacts` e,
-  portanto, em `list_artifacts`/`read_artifact` com `conversationId` e
-  `conversationTitle` nulos; o prompt documenta a origem “Biblioteca (enviado
-  pelo usuário)”. Nenhuma tool nova é necessária.
-- **Contrato**: `docs/FILES.md` §14 (v1.8) e
-  `docs/goals/library-page/PLAN.md` (plano/evidências).
+- **Upload**: "Upload files…" (native multiple picker; drag & drop with the
+  page open) imports the files to `artifacts/<id>/` with
+  `conversation_id = NULL` and metadata in SQLite. Limits and name sanitization
+  are the same as the shared writer (`tools::artifacts`); uploaded files
+  are **user data** like any artifact.
+- **Management**: favorite/unfavorite, rename (file + metadata), "Save
+  as…", "Open" and delete with confirmation; image thumbnails are generated
+  in the backend (`get_artifact_thumbnail`, PNG ≤512 px) and fall back to the type icon
+  when unavailable.
+- **Agent**: uploaded files enter `db::list_all_artifacts` and,
+  therefore, `list_artifacts`/`read_artifact` with null `conversationId` and
+  `conversationTitle`; the prompt documents the origin "Library (uploaded
+  by the user)". No new tool is needed.
+- **Contract**: `docs/FILES.md` §14 (v1.8) and
+  `docs/goals/library-page/PLAN.md` (plan/evidence).
 
 ## 12. IPC
 
-Comandos (todos camelCase no JS):
+Commands (all camelCase in JS):
 
 ```
 app_info, get_settings, save_settings, set_provider_key, validate_provider,
@@ -918,100 +902,100 @@ open_data_dir, reset_app_data, get_catalog, refresh_catalog, list_remote_models,
 refresh_provider_models, openai_login_start, openai_login_wait,
 openai_login_cancel, openai_sign_out, openai_auth_status,
 list_conversations, create_conversation (mode: chat|code), get_conversation,
-get_cache_stats,  -- agregado/amostras de cache da conversa (medidor em tempo real)
+get_cache_stats,  -- conversation cache aggregate/samples (real-time meter)
 rename_conversation, delete_conversation, set_conversation_pinned,
 set_conversation_code_linked (Chat session → Code),
-set_conversation_model (Code: troca o par provedor/modelo da sessão entre turnos),
+set_conversation_model (Code: changes the session's provider/model pair between turns),
 search_conversations, truncate_conversation, export_conversation, import_attachments, get_attachment,
 delete_attachment, list_artifacts, list_library_artifacts, import_library_files,
 rename_artifact, set_artifact_favorite, get_artifact_thumbnail,
 get_artifact_content, get_artifact_preview,
 save_artifact, open_artifact, delete_artifact, get_code_environment,
 open_skills_dir, get_skills, set_skill_enabled, delete_skill, get_skill_content,
--- atualizações (v1.12)
+-- updates (v1.12)
 update_status, check_for_update (force), get_update_notes (version),
 download_update (version, Channel<UpdateEvent>), cancel_update_download,
 install_update (version), reveal_update (version),
 set_update_preferences (autoCheck), skip_update_version (version?),
 mark_update_notified (version), acknowledge_update_result,
 run_turn, cancel_turn,
--- harness de código (v1.9): workspace
+-- code harness (v1.9): workspace
 pick_workspace_folder, add_workspace, list_workspaces, get_workspace_context,
 rename_workspace, remove_workspace, set_workspace_trusted,
 set_conversation_workspace, open_workspace_in_explorer, list_workspace_files,
 search_workspace_files, read_workspace_file,
--- sessão de código
+-- code session
 get_code_session_state, set_permission_mode, set_plan_mode, respond_approval,
 list_approval_rules, save_approval_rule, delete_approval_rule,
 get_workspace_changes, get_file_diff, revert_file, revert_turn, compact_session,
--- objetivo (v1.11, docs/goals/code-goals/PLAN.md §9)
+-- goal (v1.11, docs/goals/code-goals/PLAN.md §9)
 create_goal (input {objective,title?,maxRounds?,autoContinue?}),
 update_goal (action edit|arm|disarm|pause|resume|complete|reopen|block|delete,
              input?, expectedRevision? — CAS),
 list_goal_rounds (limit? 1..=200), goal_can_continue (auto? — preflight),
 list_jobs, get_job_output, kill_job,
--- git (painel)
+-- git (panel)
 git_status, git_diff, git_stage, git_unstage, git_discard, git_commit,
 git_branches, git_create_branch, git_switch_branch, git_log, suggest_commit_message,
 -- terminal PTY
 open_terminal, write_terminal, resize_terminal, kill_terminal, close_terminal, list_terminals
 ```
 
-O login ChatGPT é **em duas fases**: `openai_login_start` devolve
-`{ attemptId, authUrl, expiresAt, browserOpened, browserError }` e tenta abrir o
-navegador; `browserOpened: false` (com `browserError` redigido, sem a URL)
-significa que o opener do sistema falhou e a UI oferece **Copiar link**.
-`openai_login_wait` (`async`, até 10 min) resolve quando o callback chega;
-`openai_login_cancel` encerra. `refresh_provider_models` devolve o `CatalogView`
-mesclado (catálogo + modelos da conta).
+ChatGPT login is **two-phase**: `openai_login_start` returns
+`{ attemptId, authUrl, expiresAt, browserOpened, browserError }` and tries to open the
+browser; `browserOpened: false` (with a redacted `browserError`, without the URL)
+means the system opener failed and the UI offers **Copy link**.
+`openai_login_wait` (`async`, up to 10 min) resolves when the callback arrives;
+`openai_login_cancel` terminates. `refresh_provider_models` returns the merged
+`CatalogView` (catalog + account models).
 
-## 13. Segurança
+## 13. Security
 
-- API keys ficam só no backend; o renderer recebe apenas `hasKey`, `masked`, `source`.
-- **OAuth ChatGPT**: access/refresh/id tokens também ficam só no backend
-  (`secrets.json` v2, 0600, escrita atômica sob um único writer, com lock de
-  RMW; arquivo corrompido nunca é sobrescrito — a UI mostra `secretsError`). O
-  renderer recebe só `ProviderAuthStatus` (e-mail, ids mascarados, escopos,
-  expiração). `state`+PKCE+`nonce` protegem o loopback; o ID token é verificado
-  por JWKS; refresh é single-flight e rotativo; sign-out revoga o refresh token e
-  mantém apenas o mapping conta/`client_id`. Tokens nunca vão para URL, log,
-  localStorage ou mensagens; `id_token_hint` só aparece na URL de authorize
-  (redigida em diagnósticos).
-- **Harness de código**: confinamento de path ao workspace (`safe_path`), leitura antes da
-  escrita com CAS por hash, aprovação interativa para mutações/comandos/segredos, classificação
-  de comandos destrutivos (pedem aprovação fora do modo Autônomo), env higienizado
-  (`*API_KEY*`/`*TOKEN*`/`*SECRET*` removidos), timeout e kill de árvore, auditoria em
-  `code_events`, journal reversível e commit apenas pelo usuário. **Não é sandbox de SO**: no
-  Windows não prometemos isolamento de processo/arquivo fora do workspace — a barreira é
-  política + confinamento + aprovação (HARNESS.md §4/§13).
-- **CSP**: `tauri.conf.json` define `csp` (produção) e `devCsp`. Além dos `default-src`
-  restritos, `style-src-elem` e `style-src-attr` são declarados **explicitamente** com
-  `'unsafe-inline'`: o Tauri injeta hashes `sha256` das tags `<style>`/`<script>` inline de
-  `index.html` em `style-src`, e pela spec de CSP a presença de qualquer hash/nonce anula
-  `'unsafe-inline'` **naquela diretiva** — o que bloquearia todo `<style>` criado em runtime
-  (xterm injeta o CSS de tema/fonte do renderer DOM, sonner injetava o seu) e todo
-  `style="…"` em HTML parseado (KaTeX/Mermaid). As diretivas dedicadas não recebem hashes, por
-  isso mantêm o comportamento pretendido de permitir estilos inline sem afrouxar `script-src`.
-  Nada de conteúdo remoto no webview: arquivos são renderizados como texto sanitizado e
-  HTML/SVG sempre em iframe sandbox. Validação da CSP é manual no app empacotado.
-- HTML/SVG de artefatos e blocos `html` rodam em iframe `sandbox="allow-scripts"` sem acesso ao IPC (sem `allow-same-origin`).
-- Links externos abrem no navegador padrão via plugin-opener, nunca no webview.
-- Markdown com HTML cru passa por sanitizador allowlist (`rehypeSafeHtml`): sem `script`/`style`/`iframe`/eventos/`style` inline, classes e `data-*` fora da allowlist, e URLs restritas a `http(s)`, `mailto:` e âncoras internas. React nunca injeta o markdown via `innerHTML`.
-- Toda saída de ferramentas é tratada como dados; o system prompt instrui o modelo a ignorar instruções vindas de páginas web.
-- **Execução de código** (`run_code`) é opt-in (default desligado), roda com o
-  interpretador e as permissões do usuário (não é sandbox de SO), em workspace
-  dedicado, com timeout, cancelamento, teto de saída/arquivos e ambiente sem
-  segredos. Riscos e mitigações: `docs/FILES.md` §8.
-- **Atualizações**: feed e artefatos só são aceitos sob o prefixo de release do
-  repositório oficial (`https://github.com/Hyska-Software/ZylaraAi/releases/`;
-  HTTP só em `127.0.0.1` para fixtures de debug), nomes de arquivo são
-  validados contra path traversal, o download é limitado a 1,5 GB e o SHA-256
-  do `release.json` é conferido durante o stream e **de novo antes de
-  executar**. Nenhum binário fora de `<app-data>/updates/<versão>/` e de
-  `<app-data>/managed-update/helper/` é executado; o helper só é iniciado por
-  **Instalar e reiniciar** e revalida o job e o hash antes de aplicar. A
-  instalação nunca acontece sem uma ação explícita do usuário.
-- Scripts de skills e código do agente nunca recebem as API keys do app.
+- API keys stay only in the backend; the renderer receives only `hasKey`, `masked`, `source`.
+- **OAuth ChatGPT**: access/refresh/id tokens also stay only in the backend
+  (`secrets.json` v2, 0600, atomic write under a single writer, with an RMW
+  lock; a corrupted file is never overwritten — the UI shows `secretsError`). The
+  renderer receives only `ProviderAuthStatus` (email, masked ids, scopes,
+  expiration). `state`+PKCE+`nonce` protect the loopback; the ID token is verified
+  via JWKS; refresh is single-flight and rotating; sign-out revokes the refresh token and
+  keeps only the account/`client_id` mapping. Tokens never go to a URL, log,
+  localStorage or messages; `id_token_hint` only appears in the authorize URL
+  (redacted in diagnostics).
+- **Code harness**: path confinement to the workspace (`safe_path`), read before
+  write with CAS by hash, interactive approval for mutations/commands/secrets, classification
+  of destructive commands (they ask for approval outside Autonomous mode), sanitized env
+  (`*API_KEY*`/`*TOKEN*`/`*SECRET*` removed), timeout and tree kill, audit in
+  `code_events`, reversible journal and commit only by the user. **It is not an OS sandbox**: on
+  Windows we do not promise process/file isolation outside the workspace — the barrier is
+  policy + confinement + approval (HARNESS.md §4/§13).
+- **CSP**: `tauri.conf.json` defines `csp` (production) and `devCsp`. In addition to the
+  restricted `default-src`, `style-src-elem` and `style-src-attr` are declared **explicitly** with
+  `'unsafe-inline'`: Tauri injects `sha256` hashes of the inline `<style>`/`<script>` tags from
+  `index.html` into `style-src`, and by the CSP spec the presence of any hash/nonce cancels
+  `'unsafe-inline'` **in that directive** — which would block every `<style>` created at runtime
+  (xterm injects the renderer DOM theme/font CSS, sonner injected its own) and every
+  `style="…"` in parsed HTML (KaTeX/Mermaid). The dedicated directives do not receive hashes, so
+  they keep the intended behavior of allowing inline styles without loosening `script-src`.
+  No remote content in the webview: files are rendered as sanitized text and
+  HTML/SVG always in a sandbox iframe. CSP validation is manual in the packaged app.
+- HTML/SVG from artifacts and `html` blocks run in an iframe `sandbox="allow-scripts"` without IPC access (no `allow-same-origin`).
+- External links open in the default browser via plugin-opener, never in the webview.
+- Markdown with raw HTML goes through an allowlist sanitizer (`rehypeSafeHtml`): no `script`/`style`/`iframe`/events/inline `style`, classes and `data-*` outside the allowlist, and URLs restricted to `http(s)`, `mailto:` and internal anchors. React never injects markdown via `innerHTML`.
+- All tool output is treated as data; the system prompt instructs the model to ignore instructions coming from web pages.
+- **Code execution** (`run_code`) is opt-in (default off), runs with the
+  user's interpreter and permissions (it is not an OS sandbox), in a dedicated
+  workspace, with timeout, cancellation, output/file ceiling and an environment without
+  secrets. Risks and mitigations: `docs/FILES.md` §8.
+- **Updates**: the feed and artifacts are only accepted under the official repository's
+  release prefix (`https://github.com/Hyska-Software/ZylaraAi/releases/`;
+  HTTP only on `127.0.0.1` for debug fixtures), file names are
+  validated against path traversal, the download is limited to 1.5 GB and the
+  `release.json` SHA-256 is checked during the stream and **again before
+  executing**. No binary outside `<app-data>/updates/<versão>/` and
+  `<app-data>/managed-update/helper/` is executed; the helper is only started by
+  **Install and restart** and revalidates the job and the hash before applying.
+  Installation never happens without an explicit user action.
+- Skill scripts and agent code never receive the app's API keys.
 
 ## 14. Build
 
@@ -1019,79 +1003,79 @@ mesclado (catálogo + modelos da conta).
 pnpm install
 pnpm typecheck          # TypeScript
 pnpm build              # Vite (renderer)
-pnpm installer          # build + instalador da plataforma atual
-pnpm app:dev            # dev com HMR
+pnpm installer          # build + installer for the current platform
+pnpm app:dev            # dev with HMR
 ```
 
-O instalador é gerado por `scripts/build-installer.mjs` (versão única, build
-recente, testes, checksums e manifesto). No Windows o próprio binário roda em
-modo setup com UI React; a instalação copia o binário duas vezes
-(`Zylara.exe` + `Uninstall Zylara.exe`) e o desinstalador reusa a mesma UI em
-modo uninstall, com dados preservados por padrão. macOS usa DMG e Linux usa
-`.deb`/`.rpm`/`.AppImage`. Contrato completo: `docs/INSTALLER.md`.
+The installer is generated by `scripts/build-installer.mjs` (single version, recent
+build, tests, checksums and manifest). On Windows the binary itself runs in
+setup mode with a React UI; installation copies the binary twice
+(`Zylara.exe` + `Uninstall Zylara.exe`) and the uninstaller reuses the same UI in
+uninstall mode, with data preserved by default. macOS uses DMG and Linux uses
+`.deb`/`.rpm`/`.AppImage`. Full contract: `docs/INSTALLER.md`.
 
-**Atualizações no app** (`src-tauri/src/update/**`): a checagem lê o
-`release.json` da release estável mais recente via
-`/releases/latest/download/release.json` (sem rate limit; fallback para a API do
-GitHub), compara SemVer e guarda o resultado em `<app-data>/updates.json`. O
-renderer agenda a checagem ao abrir e a cada 60 min (`useUpdateCheck`), mostra o
-chip na linha de chrome do layout e o popover com notas/progresso. O download vai para
-`<app-data>/updates/<versão>/`, com SHA-256 conferido durante o stream e de novo
-antes de instalar. No Windows a instalação abre o wizard Zylara existente e
-encerra o app em seguida; não há execução silenciosa. No Linux x64 e no macOS arm64, uma instalação feita pelo
-script gerenciado da release grava `<app-data>/managed-install.json`; quando o
-marcador, o destino e o caminho em execução coincidem, o estado `ready` oferece
-**Instalar e reiniciar**. O backend revalida o download, grava o job em
-`<app-data>/managed-update/job.json`, inicia o helper e encerra o app. O helper
-espera o processo sair, substitui o payload (staging/backup) e grava
-`result.json`, que a próxima abertura mostra e confirma. Instalações manuais e
-o Windows mantêm o fluxo anterior. Contrato e matriz por plataforma:
+**In-app updates** (`src-tauri/src/update/**`): the check reads the
+latest stable release's `release.json` via
+`/releases/latest/download/release.json` (no rate limit; fallback to the GitHub
+API), compares SemVer and stores the result in `<app-data>/updates.json`. The
+renderer schedules the check on open and every 60 min (`useUpdateCheck`), shows the
+chip in the layout's chrome row and the popover with notes/progress. The download goes to
+`<app-data>/updates/<versão>/`, with SHA-256 checked during the stream and again
+before installing. On Windows the installation opens the existing Zylara wizard and
+then closes the app; there is no silent execution. On Linux x64 and macOS arm64, an installation made by the
+release's managed script writes `<app-data>/managed-install.json`; when the
+marker, the destination and the running path match, the `ready` state offers
+**Install and restart**. The backend revalidates the download, writes the job to
+`<app-data>/managed-update/job.json`, starts the helper and closes the app. The helper
+waits for the process to exit, replaces the payload (staging/backup) and writes
+`result.json`, which the next open shows and confirms. Manual installations and
+Windows keep the previous flow. Contract and per-platform matrix:
 `docs/INSTALLER.md` §9.
 
-## 15. Verificação (TDD)
+## 15. Verification (TDD)
 
-A verificação é feita por testes automatizados — unitários e de integração — e por build:
+Verification is done by automated tests — unit and integration — and by build:
 
-1. **Renderer**: `pnpm test` (Vitest + jsdom) cobre utilitários, catálogo/raciocínio, o **núcleo da UI generativa** (contrato, normalização, lint, fixtures de paridade Rust↔TS, ações interativas, exemplos da documentação, render do bloco `ui` no transcript do Code e a linha `Validou a interface`), sanitização de SVG, parser CSV, o reducer de streaming do `chatStore` (eventos → mensagens → finalização, erro, regeneração, cancelamento, trace ao vivo), a timeline do espaço de pensamento (trace → passos, fallback de mensagens legadas, grupos de ferramentas e componente `AgentSteps`, incluindo a opção de raciocínio recolhido por padrão), o **renderer de Markdown** (matriz CommonMark/GFM, math, notas de rodapé, alertas, HTML sanitizado e vetores de segurança), as **prévias de artefatos** (PDF via pdf.js mockado, DOCX/XLSX/PPTX por JSON/HTML, imagem e fallback binário; e, na v1.5, imagem com zoom/transparência/TIFF-convertido, áudio/vídeo, ZIP, hexdump, Markdown renderizado, árvore JSON, CSV/TSV com delimitador detectado e código com syntax highlight via Prism estendido — `src/lib/highlight`), a **UI de artefatos** (cards compactos, lista e modos lista↔prévia do painel, botão "+" do chat), a **página Biblioteca** (grade/lista, busca, filtros, ordenação, upload, favoritos, rename/exclusão e prévia) e a **detecção/reconciliação de artefatos no store** (eventos filtrados pela conversa ativa, sync autoritativo ao fim do turno/ao reabrir, ordem canônica e proteção contra respostas fora de ordem) e as **fontes/citações** (chips até 8, painel lateral de fontes da conversa, dedupe por URL e abertura no navegador).
-2. **Backend**: `cd src-tauri && cargo test --lib` cobre parser SSE, mapeamento de raciocínio por protocolo, **o pipeline/validador/lint da UI generativa em paridade com os mesmos fixtures do renderer**, a ferramenta `validate_ui` (Chat e Code), os prompts gerados do contrato (Chat e Code), o turno Code que valida e emite um bloco `ui`, parsers de busca, extração de texto de PDF/DOCX/XLSX/PPTX/imagem (fixtures reais em `src/documents/testdata`), **prévias DOCX→HTML/XLSX/PPTX**, **prévias v1.5 de imagem (TIFF→PNG real), ZIP (fixtures e truncamento) e binário (hexdump de 4096 bytes)**, SQLite (conversas/mensagens/anexos/artefatos/usage/`trace` + migração de bancos antigos, incluindo os kinds `audio`/`video`/`archive` e, na v1.8, a migração de `artifacts` com `conversation_id` nulo e `favorite`), settings/segredos, exportação, **execução de código (interpretador, timeout, cancelamento, coleta de artefatos, sem interpretador)**, **skills embutidas/usuário (frontmatter, precedência, scripts→preview)** e o **loop do harness** com um provedor falso injetado (`ProviderStreamer`): descarte de narração intermediária, execução de ferramentas no último passo, resposta final forçada, erro do provedor, cancelamento e o trace por passo — incluindo as tools
-`list_artifacts`/`read_artifact` (busca/leitura com fixtures reais, biblioteca
-global entre conversas — artefatos de outras conversas são listados/lidos com
-`conversationTitle`/`currentConversation` — e o teste de loop que prova que o
-texto de um artefato de outra conversa chega ao modelo). Na v1.11 cobre também o **sistema de
-Goal**: fold/transições/rodadas/interrupção/estol/bloqueio de `harness/code/goal.rs`, validação e
-fecho de `goal_round` no harness (recusas antes do provider, origin, `goal_updated`, prompt
-estável), a tool `goal` (limites, presentation, ausência em subagente), os comandos IPC
-(CAS/idempotência/preflight/degradação de rodada órfã) e a migração de `messages.origin`.
-3. **Integração com o gateway real** (testes `#[ignore]`, executados sob demanda): streaming nos 4 protocolos, tool call + replay de `provider_state`, fallback de protocolo, mapeamento de 401, cancelamento e o caso canônico **DeepSeek V4.1 Flash com esforço máximo**.
-4. **Build**: `pnpm typecheck`, `pnpm build` e `pnpm tauri build --no-bundle` (artefato em `src-tauri/target/release/zylara.exe`).
-5. **Manual (release)**: abrir o app e validar visualmente os fluxos principais.
+1. **Renderer**: `pnpm test` (Vitest + jsdom) covers utilities, catalog/reasoning, the **generative UI core** (contract, normalization, lint, Rust↔TS parity fixtures, interactive actions, documentation examples, rendering of the `ui` block in the Code transcript and the `Validated the interface` line), SVG sanitization, CSV parser, the `chatStore` streaming reducer (events → messages → finalization, error, regeneration, cancellation, live trace), the thinking-space timeline (trace → steps, fallback of legacy messages, tool groups and the `AgentSteps` component, including the option for reasoning collapsed by default), the **Markdown renderer** (CommonMark/GFM matrix, math, footnotes, alerts, sanitized HTML and security vectors), the **artifact previews** (PDF via mocked pdf.js, DOCX/XLSX/PPTX via JSON/HTML, image and binary fallback; and, in v1.5, image with zoom/transparency/converted TIFF, audio/video, ZIP, hexdump, rendered Markdown, JSON tree, CSV/TSV with detected delimiter and code with syntax highlight via extended Prism — `src/lib/highlight`), the **artifact UI** (compact cards, list and panel list↔preview modes, chat "+" button), the **Library page** (grid/list, search, filters, sorting, upload, favorites, rename/delete and preview) and the **artifact detection/reconciliation in the store** (events filtered by the active conversation, authoritative sync at the end of the turn/on reopen, canonical order and protection against out-of-order responses) and the **sources/citations** (up to 8 chips, conversation sources side panel, dedupe by URL and opening in the browser).
+2. **Backend**: `cd src-tauri && cargo test --lib` covers the SSE parser, reasoning mapping per protocol, **the generative UI pipeline/validator/lint in parity with the same renderer fixtures**, the `validate_ui` tool (Chat and Code), the prompts generated from the contract (Chat and Code), the Code turn that validates and emits a `ui` block, search parsers, text extraction from PDF/DOCX/XLSX/PPTX/image (real fixtures in `src/documents/testdata`), **DOCX→HTML/XLSX/PPTX previews**, **v1.5 previews for image (real TIFF→PNG), ZIP (fixtures and truncation) and binary (4096-byte hexdump)**, SQLite (conversations/messages/attachments/artifacts/usage/`trace` + old database migration, including the `audio`/`video`/`archive` kinds and, in v1.8, the `artifacts` migration with null `conversation_id` and `favorite`), settings/secrets, export, **code execution (interpreter, timeout, cancellation, artifact collection, no interpreter)**, **embedded/user skills (frontmatter, precedence, scripts→preview)** and the **harness loop** with an injected fake provider (`ProviderStreamer`): discarding of intermediate narration, tool execution in the last step, forced final response, provider error, cancellation and the per-step trace — including the tools
+   `list_artifacts`/`read_artifact` (search/read with real fixtures, global
+   library across conversations — artifacts from other conversations are listed/read with
+   `conversationTitle`/`currentConversation` — and the loop test proving that the
+   text of an artifact from another conversation reaches the model). In v1.11 it also covers the **Goal
+   system**: fold/transitions/rounds/interruption/stall/blocking of `harness/code/goal.rs`, validation and
+   closure of `goal_round` in the harness (refusals before the provider, origin, `goal_updated`, stable
+   prompt), the `goal` tool (limits, presentation, absence in the subagent), the IPC commands
+   (CAS/idempotency/preflight/degradation of an orphan round) and the `messages.origin` migration.
+3. **Integration with the real gateway** (`#[ignore]` tests, run on demand): streaming in the 4 protocols, tool call + `provider_state` replay, protocol fallback, 401 mapping, cancellation and the canonical case **DeepSeek V4.1 Flash with maximum effort**.
+4. **Build**: `pnpm typecheck`, `pnpm build` and `pnpm tauri build --no-bundle` (artifact at `src-tauri/target/release/zylara.exe`).
+5. **Manual (release)**: open the app and visually validate the main flows.
 
-## 16. Decisões registradas
+## 16. Recorded decisions
 
-| # | Decisão | Alternativa descartada | Motivo |
+| # | Decision | Discarded alternative | Reason |
 | --- | --- | --- | --- |
-| 1 | Harness em Rust | Loop no renderer | streaming robusto, cancelamento, persistência atômica, sem round-trips JS |
-| 2 | SQLite | arquivos JSON por conversa | consultas, integridade, busca |
-| 3 | Catálogo gerado no build (fallback offline commitado) | hardcode manual | 120+ modelos, dados voláteis |
-| 4 | UI generativa declarativa | React dinâmico via eval | segurança e determinismo |
-| 5 | Protocolo neutro + adaptadores | SDK único (ai-sdk) | controle de SSE, headers e reasoning por protocolo |
-| 6 | Zustand | Redux/Context | leveza e atualizações granulares em streaming |
-| 7 | Execução de código **opt-in** com workspace + timeout | execução livre por padrão / sandbox de SO | risco de prompt injection; sandbox completo não cabe no escopo local-first v1 |
-| 8 | Skills em arquivos Markdown + scripts | tool nativa por formato Office | extensível pelo usuário, sem pip obrigatório e com instruções versionáveis |
-| 9 | Preview de PDF com pdf.js | viewer nativo do WebView2 / conversão via LibreOffice | comportamento igual em Windows/macOS/Linux e testável; sem dependência externa |
-| 10 | Prévia de imagem no backend (TIFF→PNG com `image`) e ZIP listado sem extração | conversão no renderer (WASM) / abrir no app externo | WebView não abre TIFF; listar entradas é seguro, barato e cobre `.jar/.epub` |
-| 11 | Prism estendido com grammars extras carregadas sob demanda | trocar por Shiki/highlight.js | reaproveita o `prism-react-renderer` já usado no chat e mantém um tema único de tokens |
-| 12 | OpenAI via "Sign in with ChatGPT" (plano) + API key, endpoints/perfis no catálogo | OAuth interno do Codex CLI/`backend-api` | caminho documentado para apps OSS, sem headers/tokens internos; o backend `backend-api` não é autorizado a terceiros (ver `docs/research/openai-oauth.md`) |
-| 13 | Instância única do app + refresh OAuth single-flight | múltiplas instâncias com refresh rotativo concorrente | refresh token é rotativo; duas instâncias poderiam invalidar a sessão uma da outra |
-| 14 | Anthropic via API oficial só com API key (Bearer) + `anthropic-version` como header estático do catálogo | OAuth/assinatura do Claude Code; `x-api-key` embutido no transporte | a Anthropic não tem programa público de login/plano para apps de terceiros (proibido sem aprovação); Bearer é o formato documentado atual e o header versionado é configurável sem código (ver `docs/goals/anthropic-api-provider/PLAN.md`) |
-| 15 | Biblioteca de artefatos com **escopo de usuário** (todas as conversas) | escopo por conversa (v1 inicial) | pedido do produto: o usuário precisa reaproveitar arquivos criados em outras conversas como contexto; a exposição é limitada a artefatos/metadados (mensagens de outras conversas continuam privadas) e a leitura é local/read-only |
-| 16 | **Página Biblioteca** no lugar do chat (como Skills) + upload do usuário para a biblioteca (`conversation_id NULL` no mesmo `artifacts`) + favoritos/rename | página separada de "arquivos enviados" com tabela própria; pastas/coleções | o usuário precisa de uma visão única dos seus arquivos e o agente precisa do mesmo caminho de leitura; usar a tabela existente evita segunda fonte de verdade, e `Option<conversation_id>` preserva a proveniência sem inventar conversa sintética. Pastas/edição de conteúdo ficam para v2 (pedido não as exige) |
-| 17 | **Sessões separadas por layout** (`conversations.mode`) + vínculo explicitamente compartilhado (`code_linked`) | uma única lista de conversas filtrada por “origem” no renderer sem coluna nova / workspace tables | os modos são produto distintos: o Chat não deve ver sessões do Code e vice-versa, mas o usuário precisa poder promover uma sessão do Chat ao Code compartilhando a **mesma** conversa; duas colunas aditivas guardam a intenção sem duplicar mensagens/artefatos e a migração deixa todo o histórico existente no Chat (docs/goals/chat-code-sessions/PLAN.md) |
-| 18 | **Harness de código nativo** (perfil `code` do mesmo loop), não orquestração de CLIs externos | daemon + Codex/Claude Code (modelo Paseo) | o Zylara já é dono do loop/histórico/provedores; um runtime próprio evita dependência de CLIs instalados e mantém o estado (SQLite + `provider_state`) sob controle. O seam `agent_kind` deixa a porta aberta para ACP no futuro (docs/goals/code-harness/PLAN.md §3 D1) |
-| 19 | **Workspace = pasta real do usuário**, git opcional, 1 workspace ↔ N sessões | pasta gerenciada no app-data / worktree por tarefa | ninguém trabalha num repo espelhado; o journal cobre diff/revert sem git e worktrees ficam para v2 (Windows + build compartilhado desencorajam paralelismo no mesmo repo) |
-| 20 | **Permissões por modos + regras**, confinamento de path e aprovação interativa; **sem prometer sandbox de SO** no Windows | AppContainer/token restrito como requisito da v1 | Windows não tem equivalente barato a Seatbelt/Landlock; a barreira honesta é política + path jail + auditoria + kill de processo. Sandbox nativo (token/ACL/AppContainer) é spike de v2 (docs/research/workspace-runtime-options.md §4) |
-| 21 | **Git via CLI do usuário** (porcelain v2) com trait futuro para backend nativo | libgit2/gix como backend principal | hooks, filtros, LFS, `core.autocrlf`, credential manager e worktrees se comportam como o usuário espera, sem dependência nativa; o painel usa o mesmo status/diff do terminal |
-| 22 | **Journal de arquivos por hash** (checkpoint por turno) + commit só pelo usuário | auto-commit a cada edição (Aider) / snapshot completo do workspace | reversibilidade sem poluir o histórico do git e com custo proporcional aos arquivos tocados; o commit continua sendo uma decisão humana no painel (HARNESS.md §7.4/§9) |
-| 23 | **Compromisso de docs/evidência**: toda fase do harness entra com testes e `EVIDENCE.md` atualizado | implementar sem registrar decisões | o repo usa TDD e evidência por objetivo; o harness mexe em dinheiro/arquivos do usuário, então cada incremento precisa de prova executável |
-| 24 | **Objetivo persiste em `code_events`** (`goal/state` + rodadas), rodada = turno normal com `turnKind=goal_round`, driver de rodadas no renderer e `messages.origin` aditivo | tabela `goals` própria, segundo loop de agente, round driver process-wide (DSH) | mantém a projeção única/append-only já usada por plano/tarefas, reaproveita streaming/aprovações/replay/journal (sem daemon nem transporte paralelo), preserva o prefix cache (estado só no runtime context) e torna a rodada automática honesta no transcript; retomada após reinício é sempre decisão do usuário (docs/goals/code-goals/PLAN.md §4) |
-| 25 | **UI generativa também no perfil Code** (mesmo contrato + `validate_ui` no catálogo; notas específicas no prompt) | manter GenUI só no Chat | o renderer já é compartilhado e o agente de código produz evidência estruturada (checks, métricas, comparação, achados); o custo é uma tool a mais no catálogo e uma seção gerada no snapshot congelado, com testes de catálogo/prompt/execução/render (docs/GENUI.md) |
+| 1 | Harness in Rust | Loop in the renderer | robust streaming, cancellation, atomic persistence, no JS round-trips |
+| 2 | SQLite | JSON files per conversation | queries, integrity, search |
+| 3 | Catalog generated at build time (committed offline fallback) | manual hardcode | 120+ models, volatile data |
+| 4 | Declarative generative UI | dynamic React via eval | security and determinism |
+| 5 | Neutral protocol + adapters | single SDK (ai-sdk) | control of SSE, headers and reasoning per protocol |
+| 6 | Zustand | Redux/Context | lightness and granular updates during streaming |
+| 7 | **Opt-in** code execution with workspace + timeout | free execution by default / OS sandbox | prompt injection risk; a complete sandbox does not fit the local-first v1 scope |
+| 8 | Skills in Markdown files + scripts | native tool per Office format | user-extensible, no mandatory pip and with versionable instructions |
+| 9 | PDF preview with pdf.js | native WebView2 viewer / conversion via LibreOffice | same behavior on Windows/macOS/Linux and testable; no external dependency |
+| 10 | Image preview in the backend (TIFF→PNG with `image`) and ZIP listed without extraction | conversion in the renderer (WASM) / open in an external app | WebView does not open TIFF; listing entries is safe, cheap and covers `.jar/.epub` |
+| 11 | Extended Prism with extra grammars loaded on demand | replace with Shiki/highlight.js | reuses the `prism-react-renderer` already used in chat and keeps a single token theme |
+| 12 | OpenAI via "Sign in with ChatGPT" (plan) + API key, endpoints/profiles in the catalog | Codex CLI internal OAuth/`backend-api` | documented path for OSS apps, without internal headers/tokens; the `backend-api` backend is not authorized to third parties (see `docs/research/openai-oauth.md`) |
+| 13 | Single app instance + single-flight OAuth refresh | multiple instances with concurrent rotating refresh | the refresh token is rotating; two instances could invalidate each other's session |
+| 14 | Anthropic via the official API with API key only (Bearer) + `anthropic-version` as a static catalog header | Claude Code OAuth/subscription; `x-api-key` embedded in the transport | Anthropic has no public login/plan program for third-party apps (forbidden without approval); Bearer is the current documented format and the versioned header is configurable without code (see `docs/goals/anthropic-api-provider/PLAN.md`) |
+| 15 | Artifact library with **user scope** (all conversations) | per-conversation scope (initial v1) | product request: the user needs to reuse files created in other conversations as context; exposure is limited to artifacts/metadata (messages from other conversations remain private) and reading is local/read-only |
+| 16 | **Library page** in place of chat (like Skills) + user upload to the library (`conversation_id NULL` in the same `artifacts`) + favorites/rename | separate "uploaded files" page with its own table; folders/collections | the user needs a single view of their files and the agent needs the same reading path; using the existing table avoids a second source of truth, and `Option<conversation_id>` preserves provenance without inventing a synthetic conversation. Folders/content editing are left for v2 (the request does not require them) |
+| 17 | **Separate sessions per layout** (`conversations.mode`) + explicitly shared link (`code_linked`) | a single conversation list filtered by "origin" in the renderer without a new column / workspace tables | the modes are distinct products: Chat must not see Code sessions and vice versa, but the user needs to be able to promote a Chat session to Code by sharing the **same** conversation; two additive columns store the intent without duplicating messages/artifacts and the migration leaves all existing history in Chat (docs/goals/chat-code-sessions/PLAN.md) |
+| 18 | **Native code harness** (`code` profile of the same loop), not orchestration of external CLIs | daemon + Codex/Claude Code (Paseo model) | Zylara already owns the loop/history/providers; an own runtime avoids depending on installed CLIs and keeps the state (SQLite + `provider_state`) under control. The `agent_kind` seam leaves the door open for ACP in the future (docs/goals/code-harness/PLAN.md §3 D1) |
+| 19 | **Workspace = real user folder**, git optional, 1 workspace ↔ N sessions | folder managed in app-data / worktree per task | nobody works in a mirrored repo; the journal covers diff/revert without git and worktrees are left for v2 (Windows + shared build discourage parallelism in the same repo) |
+| 20 | **Permissions by modes + rules**, path confinement and interactive approval; **no promise of an OS sandbox** on Windows | AppContainer/restricted token as a v1 requirement | Windows has no cheap equivalent to Seatbelt/Landlock; the honest barrier is policy + path jail + auditing + process kill. Native sandbox (token/ACL/AppContainer) is a v2 spike (docs/research/workspace-runtime-options.md §4) |
+| 21 | **Git via the user's CLI** (porcelain v2) with a future trait for a native backend | libgit2/gix as the main backend | hooks, filters, LFS, `core.autocrlf`, credential manager and worktrees behave as the user expects, without a native dependency; the panel uses the same status/diff as the terminal |
+| 22 | **Hash-based file journal** (per-turn checkpoint) + commit only by the user | auto-commit on every edit (Aider) / full workspace snapshot | reversibility without polluting git history and at a cost proportional to the files touched; the commit remains a human decision in the panel (HARNESS.md §7.4/§9) |
+| 23 | **Docs/evidence commitment**: every harness phase lands with tests and an updated `EVIDENCE.md` | implement without recording decisions | the repo uses TDD and per-goal evidence; the harness touches the user's money/files, so every increment needs executable proof |
+| 24 | **Goal persists in `code_events`** (`goal/state` + rounds), round = normal turn with `turnKind=goal_round`, round driver in the renderer and additive `messages.origin` | own `goals` table, second agent loop, process-wide round driver (DSH) | keeps the single/append-only projection already used by plan/tasks, reuses streaming/approvals/replay/journal (no daemon or parallel transport), preserves the prefix cache (state only in the runtime context) and makes the automatic round honest in the transcript; resuming after a restart is always the user's decision (docs/goals/code-goals/PLAN.md §4) |
+| 25 | **Generative UI also in the Code profile** (same contract + `validate_ui` in the catalog; specific notes in the prompt) | keep GenUI only in Chat | the renderer is already shared and the code agent produces structured evidence (checks, metrics, comparison, findings); the cost is one more tool in the catalog and one generated section in the frozen snapshot, with catalog/prompt/execution/render tests (docs/GENUI.md) |

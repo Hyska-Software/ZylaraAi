@@ -1,136 +1,135 @@
-# Zylara — instalador e distribuição
+# Zylara — installer and distribution
 
-> Fonte única do desenho de empacotamento. Mudou o instalador? Atualize este
-> documento, `README.md` (seção Desenvolvimento) e `docs/ARCHITECTURE.md` §14.
+> Single source of truth for the packaging design. Changed the installer? Update this
+> document, `README.md` (Development section) and `docs/ARCHITECTURE.md` §14.
 
-## 1. Decisões
+## 1. Decisions
 
-| Plataforma | Instalador | Formato |
+| Platform | Installer | Format |
 | --- | --- | --- |
-| Windows | **Sim**, wizard próprio em React dentro do binário | `Zylara-Setup-<versão>-x64.exe` |
-| macOS | **Não é necessário wizard** | `.dmg` com o `.app` + atalho de Aplicativos |
-| Linux | **Não é necessário wizard** | `.deb`, `.rpm` e `.AppImage` |
+| Windows | **Yes**, a custom React wizard inside the binary | `Zylara-Setup-<version>-x64.exe` |
+| macOS | **No wizard needed** | `.dmg` with the `.app` + Applications shortcut |
+| Linux | **No wizard needed** | `.deb`, `.rpm` and `.AppImage` |
 
-O Windows usa o **próprio executável do Zylara** em modo setup. Isso mantém a
-identidade visual (tokens, Inter, botões, cards, ícones e movimento do app) sem
-um segundo frontend e sem manter um template NSIS. O setup copia o binário para
-o destino; o app instalado é o mesmo arquivo.
+Windows uses the **Zylara executable itself** in setup mode. This keeps the visual
+identity (tokens, Inter, buttons, cards, icons and app motion) without a second
+frontend and without maintaining an NSIS template. The setup copies the binary to
+the destination; the installed app is the same file.
 
-macOS e Linux seguem as convenções de cada sistema: DMG (arrastar para
-Aplicativos) e pacotes gerenciados pelo sistema/AppImage. Criar um wizard
-próprio nessas plataformas duplicaria o gerenciador de pacotes, exigiria root
-para instalar no sistema e adicionaria uma dependência de WebKitGTK ao
-instalador.
+macOS and Linux follow each system's conventions: DMG (drag to Applications) and
+system-managed packages/AppImage. Creating a custom wizard on those platforms would
+duplicate the package manager, require root to install system-wide and add a
+WebKitGTK dependency to the installer.
 
-## 2. Windows — modo setup
+## 2. Windows — setup mode
 
-### 2.1 Detecção de modo
+### 2.1 Mode detection
 
-> O setup usa o mesmo binário do app, mas **não** inicializa o chat. O perfil
-> WebView2 do instalador fica em `%TEMP%\ZylaraSetup`, separado dos dados do
-> app, para que a desinstalação com purga não tente apagar um diretório em uso.
+> The setup uses the same binary as the app, but does **not** initialize the chat.
+> The installer's WebView2 profile lives in `%TEMP%\ZylaraSetup`, separate from the
+> app data, so that uninstall with purge does not try to delete a directory in use.
 
-O binário entra em modo setup/uninstall quando:
+The binary enters setup/uninstall mode when:
 
-- recebe `--setup` ou `--uninstall`; ou
-- o nome do arquivo contém `setup`/`uninstall` — é assim que o artefato
-  `Zylara-Setup-<versão>-x64.exe` e o desinstalador instalado
-  `Uninstall Zylara.exe` se identificam, sem precisar de flag; ou
-- `ZYLARA_SETUP=1` no ambiente (somente desenvolvimento).
+- it receives `--setup` or `--uninstall`; or
+- the file name contains `setup`/`uninstall` — this is how the
+  `Zylara-Setup-<version>-x64.exe` artifact and the installed uninstaller
+  `Uninstall Zylara.exe` identify themselves, without needing a flag; or
+- `ZYLARA_SETUP=1` in the environment (development only).
 
-A detecção por nome fica em `mode_from_name()` (`src-tauri/src/installer/mod.rs`)
-e `uninstall` tem precedência sobre `setup`. Sem essas condições, o binário abre o
-app normal. O modo setup **não inicializa** `AppState`, SQLite, harness, OAuth ou
-terminais.
+Name detection lives in `mode_from_name()` (`src-tauri/src/installer/mod.rs`)
+and `uninstall` takes precedence over `setup`. Without these conditions, the binary opens the
+normal app. Setup mode **does not initialize** `AppState`, SQLite, harness, OAuth or
+terminals.
 
-### 2.2 Fluxo
+### 2.2 Flow
 
-1. **Boas-vindas** — versão, resumo do app e estado de atualização.
-2. **Escopo** — “Apenas para mim” (padrão, sem UAC) ou “Para todos os usuários”
-   (UAC; `Program Files`, atalhos públicos e `HKLM`).
-3. **Destino** — pasta, espaço livre e validação de caminho local.
-4. **Opções** — atalho na área de trabalho, Menu Iniciar e abrir ao concluir.
-5. **Progresso** — etapas, log expansível, cancelamento e rollback.
-6. **Concluído** — abrir o app/pasta ou fechar.
+1. **Welcome** — version, app summary and update status.
+2. **Scope** — "Only for me" (default, no UAC) or "For all users"
+   (UAC; `Program Files`, public shortcuts and `HKLM`).
+3. **Destination** — folder, free space and local path validation.
+4. **Options** — desktop shortcut, Start Menu and open when finished.
+5. **Progress** — steps, expandable log, cancellation and rollback.
+6. **Done** — open the app/folder or close.
 
-Atualizações mantêm conversas, arquivos, configurações e chaves de API. O escopo
-é travado após a instalação; para trocar de escopo é preciso desinstalar antes.
+Updates keep conversations, files, settings and API keys. The scope is locked after
+installation; to change scope you must uninstall first.
 
-### 2.2.1 Desinstalador
+### 2.2.1 Uninstaller
 
-O mesmo binário é copiado duas vezes para a pasta de instalação:
+The same binary is copied twice into the installation folder:
 
-| Arquivo | Papel |
+| File | Role |
 | --- | --- |
-| `Zylara.exe` | aplicativo |
-| `Uninstall Zylara.exe` | desinstalador (mesmo payload, sem flag) |
-| `.zylara-install` | marcador de instalação (`app.zylara.chat` + versão) |
+| `Zylara.exe` | application |
+| `Uninstall Zylara.exe` | uninstaller (same payload, no flag) |
+| `.zylara-install` | installation marker (`app.zylara.chat` + version) |
 
-O desinstalador abre a **mesma UI** do instalador (`src/installer/**`), em
-inglês por padrão, com o seletor de idioma no cabeçalho. Fluxo:
+The uninstaller opens the installer's **same UI** (`src/installer/**`), in English
+by default, with the language selector in the header. Flow:
 
-1. **Boas-vindas** — versão instalada, escopo, pasta, tamanho em disco e os
-   caminhos de dados; o que é **mantido por padrão** (conversas, anexos,
-   artefatos, configurações, chaves de API) e o que é **sempre removido**
-   (arquivos do app, atalhos e entrada em Aplicativos e recursos).
-2. **Remover** — confirmação com “Remover também meus dados” (opt-in, em dois
-   passos quando marcado), a lista de pastas de dados com o rótulo
-   mantidas/apagadas e o aviso de que o app aberto será fechado.
-3. **Progresso** — etapas na ordem real da engine: validar, fechar o app,
-   remover dados (se pedido), remover arquivos, remover registro/atalhos, finalizar.
-4. **Concluído** — fecha a janela.
+1. **Welcome** — installed version, scope, folder, disk size and the data paths;
+   what is **kept by default** (conversations, attachments, artifacts, settings,
+   API keys) and what is **always removed** (app files, shortcuts and the
+   Apps & features entry).
+2. **Remove** — confirmation with "Remove my data too" (opt-in, in two
+   steps when checked), the list of data folders labeled kept/deleted and a
+   warning that the open app will be closed.
+3. **Progress** — steps in the engine's real order: validate, close the app,
+   remove data (if requested), remove files, remove registry/shortcuts, finish.
+4. **Done** — closes the window.
 
-Como o desinstalador fica dentro da pasta que ele apaga, ele se copia para
-`%TEMP%` e roda de lá (`relaunch_from_temp_uninstall`), apagando a cópia ao sair
-(`schedule_self_delete`). O registro aponta para ele:
+Because the uninstaller lives inside the folder it deletes, it copies itself to
+`%TEMP%` and runs from there (`relaunch_from_temp_uninstall`), deleting the copy on exit
+(`schedule_self_delete`). The registry points to it:
 
 ```text
-UninstallString      = "<pasta>\Uninstall Zylara.exe"
-QuietUninstallString = "<pasta>\Uninstall Zylara.exe" --silent
+UninstallString      = "<install-dir>\Uninstall Zylara.exe"
+QuietUninstallString = "<install-dir>\Uninstall Zylara.exe" --silent
 ```
 
-`Zylara.exe --uninstall` continua funcionando: instalações antigas que apontavam
-para ele são migradas na próxima atualização, quando o Registro e o atalho
-`Uninstall Zylara.lnk` (no Menu Iniciar) são reescritos e o atalho legado
-`Desinstalar Zylara.lnk` é removido.
+`Zylara.exe --uninstall` keeps working: old installations that pointed to it are
+migrated on the next update, when the Registry and the `Uninstall Zylara.lnk` shortcut
+(in the Start Menu) are rewritten and the legacy `Desinstalar Zylara.lnk` shortcut
+is removed.
 
-### 2.3 Escopos
+### 2.3 Scopes
 
-| | Por usuário | Todos os usuários |
+| | Per user | All users |
 | --- | --- | --- |
-| Pasta padrão | `%LOCALAPPDATA%\Programs\Zylara` | `%ProgramFiles%\Zylara` |
-| UAC | Não | Sim, no início da instalação |
-| Registro | `HKCU\...\Uninstall\Zylara` | `HKLM\...\Uninstall\Zylara` (visão 64-bit) |
-| Atalhos | Desktop/Menu do usuário | Desktop público/Menu comum |
-| Desinstalação | `Uninstall Zylara.exe` na pasta, sem elevação | Relança elevada |
-| Dados | `%APPDATA%\app.zylara.chat` + `%LOCALAPPDATA%\app.zylara.chat` | idem, por usuário |
+| Default folder | `%LOCALAPPDATA%\Programs\Zylara` | `%ProgramFiles%\Zylara` |
+| UAC | No | Yes, at the start of the installation |
+| Registry | `HKCU\...\Uninstall\Zylara` | `HKLM\...\Uninstall\Zylara` (64-bit view) |
+| Shortcuts | User Desktop/Menu | Public Desktop/Common Menu |
+| Uninstallation | `Uninstall Zylara.exe` in the folder, no elevation | Relaunches elevated |
+| Data | `%APPDATA%\app.zylara.chat` + `%LOCALAPPDATA%\app.zylara.chat` | same, per user |
 
-Em instalação por máquina, o desinstalador remove apenas os dados do usuário que
-está executando a remoção; os demais perfis mantêm os próprios dados. A remoção
-de dados é sempre opt-in e pede confirmação.
+In a per-machine installation, the uninstaller removes only the data of the user
+running the removal; other profiles keep their own data. Data removal is always
+opt-in and asks for confirmation.
 
 ### 2.4 Engine
 
-- Payload: `Zylara.exe` **e** `Uninstall Zylara.exe` (o desinstalador é o mesmo
-  binário; o nome do arquivo seleciona o modo). Cópia atômica por arquivo:
-  `<nome>.new` → `ReplaceFileW`/rename; remove o `Zone.Identifier` para o app
-  instalado não herdar Mark-of-the-Web.
-- Fecha o app em execução (`taskkill` sem `/F`, com timeout), nunca o setup.
-- Atalhos via `IShellLinkW`: `Zylara.lnk` aponta para o app e
-  `Uninstall Zylara.lnk` aponta para o desinstalador (sem argumentos).
-- Registro de Apps & Features com `DisplayName`, `DisplayVersion`, `Publisher`,
+- Payload: `Zylara.exe` **and** `Uninstall Zylara.exe` (the uninstaller is the same
+  binary; the file name selects the mode). Atomic copy per file:
+  `<name>.new` → `ReplaceFileW`/rename; removes the `Zone.Identifier` so the installed
+  app does not inherit Mark-of-the-Web.
+- Closes the running app (`taskkill` without `/F`, with a timeout), never the setup.
+- Shortcuts via `IShellLinkW`: `Zylara.lnk` points to the app and
+  `Uninstall Zylara.lnk` points to the uninstaller (no arguments).
+- Apps & Features registration with `DisplayName`, `DisplayVersion`, `Publisher`,
   `InstallLocation`, `DisplayIcon`, `UninstallString`, `QuietUninstallString`,
-  `EstimatedSize` (duas cópias do binário), `NoModify` e `NoRepair`.
-- Desinstalação roda a partir de uma cópia em `%TEMP%` para poder apagar a pasta
-  original; a cópia temporária se remove ao sair.
-- WebView2: checagem por registro; se ausente, baixa o bootstrapper oficial da
-  Microsoft e executa `/silent /install` antes de abrir a janela. A primeira
-  execução em uma máquina sem WebView2 mostra uma mensagem nativa.
-- Log em `%TEMP%\Zylara-Setup-<data>.log`, sem chaves de API.
+  `EstimatedSize` (two copies of the binary), `NoModify` and `NoRepair`.
+- Uninstallation runs from a copy in `%TEMP%` so it can delete the original folder;
+  the temporary copy removes itself on exit.
+- WebView2: registry check; if absent, downloads Microsoft's official bootstrapper
+  and runs `/silent /install` before opening the window. The first run on a machine
+  without WebView2 shows a native message.
+- Log in `%TEMP%\Zylara-Setup-<data>.log`, without API keys.
 
 ### 2.5 Flags
 
-Instalação:
+Installation:
 
 ```text
 --setup
@@ -142,26 +141,26 @@ Instalação:
 --launch | --no-launch
 ```
 
-Desinstalação:
+Uninstallation:
 
 ```text
 --uninstall
 --silent
---purge              # remove também os dados do usuário atual
---elevated           # uso interno do relançamento UAC
---from-temp          # uso interno da cópia temporária
+--purge              # also removes the current user's data
+--elevated           # internal use of the UAC relaunch
+--from-temp          # internal use of the temporary copy
 ```
 
-O desinstalador instalado dispensa `--uninstall` (o nome do arquivo já seleciona
-o modo); as flags continuam aceitas para scripts e para `Zylara.exe --uninstall`.
+The installed uninstaller does not need `--uninstall` (the file name already selects
+the mode); the flags remain accepted for scripts and for `Zylara.exe --uninstall`.
 
-`--silent` não abre o app, mesmo com `--launch`, para manter testes e CI
-determinísticos.
+`--silent` does not open the app, even with `--launch`, to keep tests and CI
+deterministic.
 
 ## 3. Build
 
 ```bash
-pnpm installer                    # host atual, versão atual
+pnpm installer                    # current host, current version
 pnpm installer --platform windows --allow-dirty
 pnpm installer --platform macos
 pnpm installer --platform linux
@@ -170,145 +169,144 @@ pnpm installer --ci --skip-tests
 pnpm installer --platform windows --require-clean
 ```
 
-No Windows, `scripts/build-windows.ps1` encapsula o job `windows` do workflow
-para uso local: valida Node/pnpm/cargo, instala do lockfile e chama
-`pnpm installer --platform windows` — nunca tenta macOS/Linux. Por padrão exige
-árvore limpa e **pula a suíte de testes** (rebuild rápido); use `-RunTests` para
-rodar typecheck, Vitest, testes de scripts e `cargo test` antes de compilar. O
-CI usa `--skip-tests` diretamente.
+On Windows, `scripts/build-windows.ps1` wraps the workflow's `windows` job
+for local use: it validates Node/pnpm/cargo, installs from the lockfile and calls
+`pnpm installer --platform windows` — it never tries macOS/Linux. By default it requires
+a clean tree and **skips the test suite** (fast rebuild); use `-RunTests` to
+run typecheck, Vitest, script tests and `cargo test` before compiling. CI uses
+`--skip-tests` directly.
 
 ```powershell
-.\scripts\build-windows.ps1                    # build de produção + instalador (sem testes)
-.\scripts\build-windows.ps1 -RunTests          # com a suíte completa
-.\scripts\build-windows.ps1 -DryRun            # valida versão, git e assets
-.\scripts\build-windows.ps1 -AllowDirty        # árvore não commitada
+.\scripts\build-windows.ps1                    # production build + installer (no tests)
+.\scripts\build-windows.ps1 -RunTests          # with the full suite
+.\scripts\build-windows.ps1 -DryRun            # validates version, git and assets
+.\scripts\build-windows.ps1 -AllowDirty        # uncommitted tree
 .\scripts\build-windows.ps1 -CertThumbprint <thumbprint> [-TimestampUrl <url>]
 .\scripts\build-windows.ps1 -Version 0.9.1     # bump + build
 ```
 
-`-SkipTests` continua aceito, mas virou no-op (pular testes já é o padrão).
+`-SkipTests` is still accepted, but it became a no-op (skipping tests is already the default).
 
-Aceita ainda `-Arch host|x64|arm64`, `-Channel <canal>`, `-NoSign` e
-`-SkipInstall`. O artefato sai em `release/<versão>/windows-<arch>/` com
-`release.json` e `SHA256SUMS.txt`; no fim o script imprime a pasta, o estado de
-assinatura e o SHA-256 do instalador.
+It also accepts `-Arch host|x64|arm64`, `-Channel <channel>`, `-NoSign` and
+`-SkipInstall`. The artifact goes to `release/<version>/windows-<arch>/` with
+`release.json` and `SHA256SUMS.txt`; at the end the script prints the folder, the signing
+status and the installer's SHA-256.
 
-O script:
+The script:
 
-1. Exige Node 20+, pnpm e cargo.
-2. Valida que `package.json`, `src-tauri/Cargo.toml`,
-   `src-tauri/tauri.conf.json`, `src/lib/appVersion.ts` e
-   `src-tauri/Cargo.lock` têm a mesma versão.
-3. Registra commit/branch e marca `dirty` no manifesto. `--require-clean` falha
-   se houver alterações não commitadas (use no CI de release); `--allow-dirty`
-   apenas silencia o aviso em builds locais.
-4. Roda `pnpm typecheck`, `pnpm test` e `cargo test --lib` por padrão.
-5. Compila a build mais recente com `tauri build` e coleta os artefatos.
-6. Gera `SHA256SUMS.txt` e `release.json` por plataforma.
+1. Requires Node 20+, pnpm and cargo.
+2. Validates that `package.json`, `src-tauri/Cargo.toml`,
+   `src-tauri/tauri.conf.json`, `src/lib/appVersion.ts` and
+   `src-tauri/Cargo.lock` all have the same version.
+3. Records commit/branch and marks `dirty` in the manifest. `--require-clean` fails
+   if there are uncommitted changes (use it in release CI); `--allow-dirty`
+   only silences the warning in local builds.
+4. Runs `pnpm typecheck`, `pnpm test` and `cargo test --lib` by default.
+5. Compiles the latest build with `tauri build` and collects the artifacts.
+6. Generates `SHA256SUMS.txt` and `release.json` per platform.
 
-Saída:
+Output:
 
 ```text
-release/<versão>/
-  windows-x64/Zylara-Setup-<versão>-windows-x64.exe
-  macos-arm64/Zylara-<versão>-macos-arm64.dmg
-  linux-x64/Zylara-<versão>-linux-x64.deb
-  linux-x64/Zylara-<versão>-linux-x64.rpm
-  linux-x64/Zylara-<versão>-linux-x64.AppImage
+release/<version>/
+  windows-x64/Zylara-Setup-<version>-windows-x64.exe
+  macos-arm64/Zylara-<version>-macos-arm64.dmg
+  linux-x64/Zylara-<version>-linux-x64.deb
+  linux-x64/Zylara-<version>-linux-x64.rpm
+  linux-x64/Zylara-<version>-linux-x64.AppImage
   linux-x64/release.json
   SHA256SUMS.txt
 ```
 
-O script **não** apaga `src-tauri/target`; limpa apenas a pasta da plataforma em
-`release/<versão>/`.
+The script does **not** delete `src-tauri/target`; it only cleans the platform folder in
+`release/<version>/`.
 
-### 3.1 Versão
+### 3.1 Version
 
-Bump local interativo (Windows/PowerShell), **sem build**:
+Interactive local bump (Windows/PowerShell), **no build**:
 
 ```powershell
-.\scripts\bump-version.ps1                 # menu: patch/minor/major/personalizada
-.\scripts\bump-version.ps1 -Minor          # atalho
-.\scripts\bump-version.ps1 0.2.0           # versão explícita
-.\scripts\bump-version.ps1 0.2.0 -WhatIf   # prévia, não escreve
+.\scripts\bump-version.ps1                 # menu: patch/minor/major/custom
+.\scripts\bump-version.ps1 -Minor          # shortcut
+.\scripts\bump-version.ps1 0.2.0           # explicit version
+.\scripts\bump-version.ps1 0.2.0 -WhatIf   # preview, does not write
 ```
 
-O script mostra as cinco fontes, permite escolher/rebaixar a versão (com
-confirmação), aplica em todos os arquivos e verifica o resultado. Ele **não**
-compila, não roda testes e não gera instalador.
+The script shows the five sources, lets you choose/lower the version (with
+confirmation), applies it to all files and verifies the result. It does **not**
+compile, run tests or generate an installer.
 
-O equivalente cross-platform é:
+The cross-platform equivalent is:
 
 ```bash
 pnpm version:set 0.2.0
 pnpm version:set --bump minor
 ```
 
-Arquivos mantidos em sincronia:
+Files kept in sync:
 
-| Arquivo | Uso |
+| File | Use |
 | --- | --- |
-| `package.json` | workflow de release e nomes dos artefatos |
-| `src-tauri/Cargo.toml` | `CARGO_PKG_VERSION` (`app_info`, updater, wizard e `DisplayVersion`) |
-| `src-tauri/tauri.conf.json` | metadados do bundle |
-| `src/lib/appVersion.ts` | fallback da versão na interface |
-| `src-tauri/Cargo.lock` | registro do pacote `zylara` |
+| `package.json` | release workflow and artifact names |
+| `src-tauri/Cargo.toml` | `CARGO_PKG_VERSION` (`app_info`, updater, wizard and `DisplayVersion`) |
+| `src-tauri/tauri.conf.json` | bundle metadata |
+| `src/lib/appVersion.ts` | version fallback in the interface |
+| `src-tauri/Cargo.lock` | `zylara` package entry |
 
-Todas as plataformas usam a mesma versão; não há versão por app. A sidebar, o
-Sobre e o wizard do instalador leem a versão compilada, então um build futuro já
-usa a nova versão. O teste `scripts/installer/__tests__/shared.test.mjs` cobre a
-divergência entre as cinco fontes.
+All platforms use the same version; there is no per-app version. The sidebar, About
+and the installer wizard read the compiled version, so a future build already uses
+the new version. The `scripts/installer/__tests__/shared.test.mjs` test covers
+divergence between the five sources.
 
-O script não faz commit. Revise com `git diff`, faça o commit e envie para a
-`main`; o workflow cria a tag `v<versão>` e publica a release automaticamente
-quando a versão é nova. Se a versão for a mesma da última release, nada é
-compilado. O build de release exige árvore limpa (`--require-clean`).
+The script does not commit. Review with `git diff`, commit and push to `main`; the
+workflow creates the `v<version>` tag and publishes the release automatically when
+the version is new. If the version is the same as the last release, nothing is
+compiled. The release build requires a clean tree (`--require-clean`).
 
-### 3.2 Assinatura
+### 3.2 Signing
 
-Sem certificados, o build é **unsigned** e o manifesto registra
+Without certificates, the build is **unsigned** and the manifest records
 `signed: false`:
 
-- **Windows:** SmartScreen pode avisar. O `Zylara-Setup.exe` é o mesmo binário do
-  app; assinar o executável cobre setup, app instalado e desinstalador.
-  Configure `ZYLARA_WINDOWS_CERT_THUMBPRINT` (e opcionalmente
-  `ZYLARA_TIMESTAMP_URL`) ou use `tauri.conf`/`signCommand`.
-- **macOS:** sem identidade, o script usa assinatura **ad-hoc** (`-`), necessária
-  em Apple Silicon, mas o Gatekeeper ainda avisa. Para distribuição pública:
-  Developer ID Application + notarização (`APPLE_SIGNING_IDENTITY`,
+- **Windows:** SmartScreen may warn. `Zylara-Setup.exe` is the same binary as the
+  app; signing the executable covers setup, installed app and uninstaller.
+  Configure `ZYLARA_WINDOWS_CERT_THUMBPRINT` (and optionally
+  `ZYLARA_TIMESTAMP_URL`) or use `tauri.conf`/`signCommand`.
+- **macOS:** without an identity, the script uses an **ad-hoc** signature (`-`),
+  required on Apple Silicon, but Gatekeeper still warns. For public distribution:
+  Developer ID Application + notarization (`APPLE_SIGNING_IDENTITY`,
   `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_API_ISSUER`,
-  `APPLE_API_KEY`, `APPLE_API_KEY_PATH`) e staple.
-- **Linux:** checksums SHA-256; assinatura GPG pode ser adicionada depois.
+  `APPLE_API_KEY`, `APPLE_API_KEY_PATH`) and staple.
+- **Linux:** SHA-256 checksums; GPG signing can be added later.
 
 ## 4. macOS
 
-- `src-tauri/tauri.macos.conf.json` define `app` + `dmg`, fundo dark
-  (`installer/macos/dmg-background.png`), 660×400, app em (180,190) e
-  Aplicativos em (480,190).
-- Versão mínima: macOS 11. O build oficial é **arm64 (Apple Silicon)**, gerado
-  na imagem `macos-26`; não há mais DMG Intel nem universal. `--universal`
-  continua disponível para builds locais sob demanda (exige os alvos Rust
-  `x86_64-apple-darwin` e `aarch64-apple-darwin`).
-- O usuário arrasta o Zylara para Aplicativos. Não há wizard; a remoção é
-  arrastar para o Lixeira.
-- Dados: `~/Library/Application Support/app.zylara.chat`,
-  `~/Library/Caches/app.zylara.chat` e dados do WebKit. O app tem “limpar
-  dados” nas Configurações.
+- `src-tauri/tauri.macos.conf.json` defines `app` + `dmg`, dark background
+  (`installer/macos/dmg-background.png`), 660×400, app at (180,190) and
+  Applications at (480,190).
+- Minimum version: macOS 11. The official build is **arm64 (Apple Silicon)**, generated
+  on the `macos-26` image; there is no more Intel or universal DMG. `--universal`
+  remains available for on-demand local builds (requires the Rust targets
+  `x86_64-apple-darwin` and `aarch64-apple-darwin`).
+- The user drags Zylara to Applications. There is no wizard; removal is dragging to the Trash.
+- Data: `~/Library/Application Support/app.zylara.chat`,
+  `~/Library/Caches/app.zylara.chat` and WebKit data. The app has "clear data"
+  in Settings.
 
 ## 5. Linux
 
-- `src-tauri/tauri.linux.conf.json` gera `.deb`, `.rpm` e `.AppImage`.
-- `.AppImage` usa `bundleMediaFramework: true` para os previews de áudio/vídeo.
-- `.deb`/`.rpm` instalam binário, `.desktop` e ícones; a remoção é feita pelo
-  gerenciador de pacotes.
-- Build em Ubuntu 22.04 (glibc 2.35) para compatibilidade; não construir em
-  Windows/macOS. Dependências de build incluem `libwebkit2gtk-4.1-dev`,
-  `libgtk-3-dev`, `librsvg2-dev`, `patchelf`, `rpm` e, por causa dos previews
-  de mídia, as bibliotecas de runtime do GStreamer
-  (`libgstreamer1.0-0`, `libgstreamer-plugins-base1.0-0` e plugins).
-- Dados: `~/.local/share/app.zylara.chat`; o pacote não apaga dados do usuário.
+- `src-tauri/tauri.linux.conf.json` generates `.deb`, `.rpm` and `.AppImage`.
+- `.AppImage` uses `bundleMediaFramework: true` for audio/video previews.
+- `.deb`/`.rpm` install the binary, `.desktop` and icons; removal is done by the
+  package manager.
+- Build on Ubuntu 22.04 (glibc 2.35) for compatibility; do not build on
+  Windows/macOS. Build dependencies include `libwebkit2gtk-4.1-dev`,
+  `libgtk-3-dev`, `librsvg2-dev`, `patchelf`, `rpm` and, because of the media
+  previews, the GStreamer runtime libraries
+  (`libgstreamer1.0-0`, `libgstreamer-plugins-base1.0-0` and plugins).
+- Data: `~/.local/share/app.zylara.chat`; the package does not delete user data.
 
-## 6. Testes e validação
+## 6. Tests and validation
 
 ```bash
 pnpm typecheck
@@ -317,28 +315,27 @@ pnpm test:installer
 cd src-tauri && cargo test --lib
 ```
 
-Cobertura específica:
+Specific coverage:
 
-- `src/installer/state.test.ts`: fluxo do wizard (incluindo o fluxo do
-  desinstalador `welcome → confirmUninstall → progress → finish`), ordem das
-  etapas de desinstalação, escopos, validação de caminho, eventos de
-  progresso/erro/sucesso e opções.
-- `src/installer/InstallerApp.test.tsx`: navegação do desinstalador a partir da
-  tela de boas-vindas, dados preservados por padrão e idioma inicial em inglês.
+- `src/installer/state.test.ts`: wizard flow (including the uninstaller flow
+  `welcome → confirmUninstall → progress → finish`), uninstall step order,
+  scopes, path validation, progress/error/success events and options.
+- `src/installer/InstallerApp.test.tsx`: uninstaller navigation from the
+  welcome screen, data preserved by default and initial language in English.
 - `src-tauri/src/installer/mod.rs`: `mode_from_name` — `Uninstall Zylara.exe`,
-  `Zylara-Setup-<versão>-windows-x64.exe` e `Zylara.exe`.
-- `src-tauri/src/installer/windows.rs`: comparação de versões, quoting,
-  tamanho humanizado, `UninstallString`/`QuietUninstallString` apontando para
-  `Uninstall Zylara.exe` e tamanho instalado contando as duas cópias.
-  Instalação/desinstalação reais são verificadas por um smoke test silencioso em
-  diretório/registro isolados, sem UI automation.
-- `scripts/installer/__tests__/shared.test.mjs`: semver, nomes de artefatos,
-  manifesto/checksums e sincronia das cinco fontes de versão.
+  `Zylara-Setup-<version>-windows-x64.exe` and `Zylara.exe`.
+- `src-tauri/src/installer/windows.rs`: version comparison, quoting,
+  humanized size, `UninstallString`/`QuietUninstallString` pointing to
+  `Uninstall Zylara.exe` and installed size counting both copies.
+  Real install/uninstall is verified by a silent smoke test in isolated
+  directory/registry, without UI automation.
+- `scripts/installer/__tests__/shared.test.mjs`: semver, artifact names,
+  manifest/checksums and sync of the five version sources.
 - `scripts/installer/__tests__/version.test.mjs`: bump patch/minor/major,
-  versão personalizada, dry-run, downgrade explícito, fontes divergentes e
-  falha sem escrita parcial.
+  custom version, dry-run, explicit downgrade, divergent sources and
+  failure without partial writes.
 
-Smoke test manual no Windows:
+Manual smoke test on Windows:
 
 ```powershell
 $dir = Join-Path (Get-Location) '.tmp-install'
@@ -348,28 +345,28 @@ reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Zylara" /v U
 & "$dir\Uninstall Zylara.exe" --silent
 ```
 
-O desinstalador dispensa `--uninstall` e pode ser executado direto da pasta. Não
-rode o smoke test em uma máquina com instalação real: ele reescreve o registro
-`HKCU\...\Uninstall\Zylara`.
+The uninstaller does not need `--uninstall` and can be run straight from the folder. Do not
+run the smoke test on a machine with a real installation: it rewrites the
+`HKCU\...\Uninstall\Zylara` registry entry.
 
-## 7. Release pelo GitHub Actions
+## 7. Release via GitHub Actions
 
-O workflow de produção é `.github/workflows/installer.yml` (`Release`) e roda:
+The production workflow is `.github/workflows/installer.yml` (`Release`) and runs:
 
-- **push na `main`** — se a versão do `package.json` for maior que a última
-  release publicada, compila as três plataformas e cria a tag `v<versão>` e a
-  release automaticamente. Se a versão for a mesma, o workflow termina sem
-  compilar nada (push de documentação/código sem bump); se for menor, falha.
-- **workflow_dispatch** — cria/atualiza a release da versão atual; o input
-  `draft` permite gerar um rascunho. É o caminho para republicar a mesma versão
-  (atualizar assets com `--clobber`).
+- **push to `main`** — if the `package.json` version is greater than the last
+  published release, it compiles the three platforms and creates the `v<version>` tag and
+  the release automatically. If the version is the same, the workflow ends without
+  compiling anything (docs/code push without a bump); if it is lower, it fails.
+- **workflow_dispatch** — creates/updates the release for the current version; the
+  `draft` input allows generating a draft. This is the path to republish the same version
+  (update assets with `--clobber`).
 
-A tag é criada pelo próprio workflow apontando para o commit que disparou o run
-(`gh release create --target "$GITHUB_SHA"`); não é preciso criar/pushar tag
-manualmente. Rascunhos e prereleases não entram no cálculo da “última release”
+The tag is created by the workflow itself pointing at the commit that triggered the run
+(`gh release create --target "$GITHUB_SHA"`); there is no need to create/push a tag
+manually. Drafts and prereleases do not enter the "last release" calculation
 (`gh release list --exclude-drafts`).
 
-Cada job roda a plataforma nativa (não há cross-build):
+Each job runs the native platform (there is no cross-build):
 
 ```yaml
 strategy:
@@ -384,159 +381,159 @@ strategy:
         platform: linux
 ```
 
-Use labels de imagens **suportadas** pelo GitHub: `macos-14` foi aposentada em
-02/11/2026 e, durante os *brownouts* de depreciação, o job é encerrado com
-"This job was cancelled" sem rodar nenhum passo. O release publica só **Apple
-Silicon** (`macos-26`, arm64): o artefato é `Zylara-<v>-macos-arm64.dmg`, sem
-DMG Intel e sem `--universal` (nada de cross-compile no CI).
+Use image labels **supported** by GitHub: `macos-14` was retired on 02/11/2026 and,
+during deprecation *brownouts*, the job is terminated with
+"This job was cancelled" without running any step. The release publishes only **Apple
+Silicon** (`macos-26`, arm64): the artifact is `Zylara-<v>-macos-arm64.dmg`, with no
+Intel DMG and no `--universal` (no cross-compile in CI).
 
-O workflow **não roda testes** por decisão de release: ele instala dependências,
-executa `pnpm installer --platform <...> --skip-tests --ci --require-clean`,
-baixa os três artefatos e combina tudo com `scripts/combine-release.mjs`
-(necessário porque `release.json`/`SHA256SUMS.txt` teriam o mesmo nome nas três
-plataformas). A release recebe os cinco instaladores + `release.json` +
-`SHA256SUMS.txt` agregados.
+The workflow **does not run tests** by release decision: it installs dependencies,
+runs `pnpm installer --platform <...> --skip-tests --ci --require-clean`,
+downloads the three artifacts and combines everything with `scripts/combine-release.mjs`
+(necessary because `release.json`/`SHA256SUMS.txt` would have the same name on the three
+platforms). The release receives the five installers + aggregated `release.json` +
+`SHA256SUMS.txt`.
 
-### Regra de versão
+### Version rule
 
-A fonte é `package.json` (sincronizado com `Cargo.toml`, `tauri.conf.json`,
-`appVersion.ts` e `Cargo.lock` pelo bump local):
+The source is `package.json` (synced with `Cargo.toml`, `tauri.conf.json`,
+`appVersion.ts` and `Cargo.lock` by the local bump):
 
-| Situação | Ação |
+| Situation | Action |
 | --- | --- |
-| versão do app **maior** que a última release | push na `main` compila e cria a release/tag automaticamente |
-| versão do app **igual** à release existente | push na `main`: nenhum build (skip); `workflow_dispatch`: atualiza os assets |
-| versão do app **menor** que a última release | falha antes do build |
-| fontes de versão divergentes | falha no job `Version` antes do build |
+| app version **greater** than the last release | push to `main` compiles and creates the release/tag automatically |
+| app version **equal** to the existing release | push to `main`: no build (skip); `workflow_dispatch`: updates the assets |
+| app version **lower** than the last release | fails before the build |
+| divergent version sources | fails in the `Version` job before the build |
 
-`DRAFT=true` (somente `workflow_dispatch`) mantém/cria a release como rascunho;
-push na `main` publica. O workflow precisa de `contents: write`
-(`GITHUB_TOKEN`). Certificados continuam opcionais via secrets; sem eles o build
-é unsigned/ad-hoc.
+`DRAFT=true` (`workflow_dispatch` only) keeps/creates the release as a draft;
+a push to `main` publishes. The workflow needs `contents: write`
+(`GITHUB_TOKEN`). Certificates remain optional via secrets; without them the build
+is unsigned/ad-hoc.
 
 ## 8. Troubleshooting
 
-| Sintoma | Causa/ação |
+| Symptom | Cause/action |
 | --- | --- |
-| SmartScreen “app não reconhecido” | Build unsigned; assine com Authenticode. Não desative proteções. |
-| Gatekeeper bloqueia o `.app` | Build unsigned/ad-hoc; use “Abrir mesmo assim” ou notarize. |
-| Setup não abre | WebView2 ausente e download falhou; instale o WebView2 Runtime. |
-| “O Zylara não fechou” | Feche o app manualmente; o setup não força a morte para não perder dados. |
-| Pasta bloqueada na atualização | O app está aberto ou um antivírus está segurando o exe; feche e tente de novo. |
-| `Uninstall Zylara.exe` ausente na pasta | Instalação feita por uma versão anterior a 0.7.1; rode o setup novo por cima ou use `Zylara.exe --uninstall`. |
-| Desinstalador fecha sozinho ao abrir | Ele se reabre a partir de `%TEMP%` para poder apagar a própria pasta; a janela nova é a que importa. |
-| `pnpm installer` avisa sobre árvore suja | Normal em desenvolvimento; use `--require-clean` no CI e faça commit antes do release. |
-| Linux não abre em distro antiga | Build foi feito em glibc mais nova; use Ubuntu 22.04 como baseline. |
-| AppImage não abre | Falta FUSE ou WebKitGTK; use `--appimage-extract-and-run` ou o `.deb`. |
-| Job `macos` cancelado em 0s ("This job was cancelled") | Imagem do runner em depreciação/brownout; use `macos-26` (imagem arm64 atual). |
-| Mac Intel não recebe atualização | A release publica apenas `macos-arm64`; apps x86_64 não são mais suportados. |
-| Outros jobs cancelados junto | Alguém cancelou o run; `fail-fast: false` evita que uma falha derrube as demais plataformas. |
+| SmartScreen "unrecognized app" | Unsigned build; sign with Authenticode. Do not disable protections. |
+| Gatekeeper blocks the `.app` | Unsigned/ad-hoc build; use "Open anyway" or notarize. |
+| Setup does not open | WebView2 missing and download failed; install the WebView2 Runtime. |
+| "Zylara did not close" | Close the app manually; the setup does not force-kill to avoid losing data. |
+| Folder locked during update | The app is open or an antivirus is holding the exe; close it and try again. |
+| `Uninstall Zylara.exe` missing from the folder | Installation made by a version before 0.7.1; run the new setup over it or use `Zylara.exe --uninstall`. |
+| Uninstaller closes by itself when opened | It reopens from `%TEMP%` so it can delete its own folder; the new window is the one that matters. |
+| `pnpm installer` warns about a dirty tree | Normal in development; use `--require-clean` in CI and commit before the release. |
+| Linux does not open on an old distro | The build was made on a newer glibc; use Ubuntu 22.04 as baseline. |
+| AppImage does not open | Missing FUSE or WebKitGTK; use `--appimage-extract-and-run` or the `.deb`. |
+| `macos` job cancelled in 0s ("This job was cancelled") | Runner image in deprecation/brownout; use `macos-26` (current arm64 image). |
+| Intel Mac does not receive updates | The release publishes only `macos-arm64`; x86_64 apps are no longer supported. |
+| Other jobs cancelled along with it | Someone cancelled the run; `fail-fast: false` prevents one failure from bringing down the other platforms. |
 
-## 9. Atualização no app
+## 9. In-app update
 
-O Zylara consulta as releases publicadas em `Hyska-Software/ZylaraAi` e avisa o
-usuário quando há uma versão estável mais nova. **Verificar é automático;
-baixar e instalar são sempre decisões explícitas.**
+Zylara queries the releases published in `Hyska-Software/ZylaraAi` and notifies the
+user when there is a newer stable version. **Checking is automatic;
+downloading and installing are always explicit decisions.**
 
-### 9.1 Fonte
+### 9.1 Source
 
 1. `https://github.com/Hyska-Software/ZylaraAi/releases/latest/download/release.json`
-   — apelido do GitHub para a release estável mais recente. É a fonte primária:
-   não passa pelo limite de 60 req/h da API e já traz `version`, tamanho e
-   SHA-256 de cada artefato.
-2. `/repos/.../releases/latest` — fallback para releases antigas sem
-   `release.json`; usa o `digest` do asset (ou descarta o artefato sem hash).
-3. `/repos/.../releases/tags/v<versão>` — só para as **notas**, carregadas
-   quando o popover abre. Falha de notas não impede o download.
+   — GitHub's alias for the latest stable release. It is the primary source:
+   it does not go through the API's 60 req/h limit and already carries `version`, size and
+   SHA-256 of each artifact.
+2. `/repos/.../releases/latest` — fallback for old releases without
+   `release.json`; uses the asset `digest` (or discards the artifact without a hash).
+3. `/repos/.../releases/tags/v<version>` — only for the **notes**, loaded
+   when the popover opens. A notes failure does not block the download.
 
-Rascunhos e prereleases nunca são oferecidos. Se o repositório ainda não tem
-release, o estado é “tudo atualizado” (sem toast de erro).
+Drafts and prereleases are never offered. If the repository has no release yet, the state is
+"everything up to date" (no error toast).
 
-### 9.2 Cadência
+### 9.2 Cadence
 
-- Ao abrir o app (a primeira checagem da sessão roda sempre) e depois a cada
-  60 minutos enquanto ele fica aberto; voltar o foco na janela aproveita a
-  mesma janela de 60 minutos.
-- Manual em **Configurações → Atualizações → Verificar agora**.
-- O aviso aparece uma vez por versão (toast) e permanece como chip na title bar
-  até instalar ou **Ignorar esta versão**. Uma versão mais nova supera o
-  “ignorar”.
-- Falha na checagem automática é silenciosa: o último resultado continua no chip
-  marcado como “sem conexão” e a tela de Configurações mostra o erro com
-  “Verificar agora”. Falha manual mostra toast + erro inline.
+- On app open (the first check of the session always runs) and then every
+  60 minutes while it stays open; returning focus to the window reuses
+  the same 60-minute window.
+- Manual in **Settings → Updates → Check now**.
+- The notice appears once per version (toast) and remains as a chip in the title bar
+  until installing or **Skip this version**. A newer version overrides the
+  "skip".
+- A failed automatic check is silent: the last result remains in the chip
+  marked as "no connection" and the Settings screen shows the error with
+  "Check now". A manual failure shows a toast + inline error.
 
 ### 9.3 UI
 
-- **Title bar** (`src/components/layout/UpdateChip.tsx`): pill de 28px logo
-  depois da marca. Estados: disponível (accent), baixando (percentual + barra
-  de 2px), verificando, pronto (success), erro (danger). Abaixo de `lg` mostra
-  só o ícone. Some quando não há atualização ou a versão foi ignorada.
-- **Popover** (`UpdatePanel.tsx`): notas, plataforma/tamanho/SHA-256, download
-  com progresso em bytes e velocidade, verificação, “Instalar agora”,
-  “Abrir pasta”, cancelar e “Agora não”/“Ignorar esta versão”.
-- **Configurações → Atualizações** (`UpdateSection.tsx`): versão atual,
-  switch de checagem automática, status, verificação manual, ações e link para
-  a release. As duas superfícies compartilham o mesmo estado
-  (`src/lib/store/updateStore.ts`) e as mesmas ações.
+- **Title bar** (`src/components/layout/UpdateChip.tsx`): 28px pill right
+  after the brand. States: available (accent), downloading (percentage + 2px
+  bar), checking, ready (success), error (danger). Below `lg` it shows
+  only the icon. It disappears when there is no update or the version was skipped.
+- **Popover** (`UpdatePanel.tsx`): notes, platform/size/SHA-256, download
+  with byte progress and speed, verification, "Install now",
+  "Open folder", cancel and "Not now"/"Skip this version".
+- **Settings → Updates** (`UpdateSection.tsx`): current version,
+  automatic check switch, status, manual check, actions and link to
+  the release. Both surfaces share the same state
+  (`src/lib/store/updateStore.ts`) and the same actions.
 
-### 9.4 Download e verificação
+### 9.4 Download and verification
 
-- Grava em `<app-data>/updates/<versão>/<nome>.partial`, com progresso
-  incremental (~120ms) via `Channel<UpdateEvent>` e cancelamento.
-- Confere `Content-Length` e o tamanho declarado, com teto de 1,5 GB.
-- Calcula SHA-256 durante o stream; em divergência remove o parcial e nunca
-  promove o arquivo.
-- Só renomeia para o nome final (atômico) depois da verificação.
-- Antes de executar, **recalcula o SHA-256**; um arquivo modificado no disco é
-  recusado. Versões antigas baixadas são limpas; parciais de uma sessão
-  encerrada também.
+- Writes to `<app-data>/updates/<version>/<name>.partial`, with incremental
+  progress (~120ms) via `Channel<UpdateEvent>` and cancellation.
+- Checks `Content-Length` and the declared size, with a 1.5 GB ceiling.
+- Computes SHA-256 during the stream; on divergence it removes the partial file and never
+  promotes the file.
+- Only renames to the final name (atomic) after verification.
+- Before running, it **recomputes the SHA-256**; a file modified on disk is
+  refused. Old downloaded versions are cleaned up; partials from an ended
+  session too.
 
-### 9.5 Instalação por plataforma
+### 9.5 Installation per platform
 
-| Plataforma | Arquivo | Ação |
+| Platform | File | Action |
 | --- | --- | --- |
-| Windows | `Zylara-Setup-<v>-windows-x64.exe` | O app abre o wizard e encerra em seguida; o wizard detecta a instalação, pula escopo/pasta e preserva os dados |
-| macOS | `Zylara-<v>-macos-arm64.dmg` | Abre o DMG; arrastar para Aplicativos |
-| Linux | `.AppImage` (preferido), `.deb`, `.rpm` | Abre o pacote no sistema ou revela o AppImage na pasta |
+| Windows | `Zylara-Setup-<v>-windows-x64.exe` | The app opens the wizard and then exits; the wizard detects the installation, skips scope/folder and preserves the data |
+| macOS | `Zylara-<v>-macos-arm64.dmg` | Opens the DMG; drag to Applications |
+| Linux | `.AppImage` (preferred), `.deb`, `.rpm` | Opens the package in the system or reveals the AppImage in the folder |
 
-#### 9.5.1 Instalação gerenciada (Linux x64/macOS arm64)
+#### 9.5.1 Managed installation (Linux x64/macOS arm64)
 
-A release publica também `Zylara-install-<v>-linux-x64.sh` e
-`Zylara-install-<v>-macos-arm64.sh`. O script embute versão, nome, tamanho e
-SHA-256 do payload, baixa o artefato exato daquela release, verifica tamanho e
-hash e instala por usuário:
+The release also publishes `Zylara-install-<v>-linux-x64.sh` and
+`Zylara-install-<v>-macos-arm64.sh`. The script embeds the payload's version, name, size and
+SHA-256, downloads the exact artifact from that release, verifies size and
+hash and installs per user:
 
-- Linux: `~/.local/opt/zylara/Zylara.AppImage` e
+- Linux: `~/.local/opt/zylara/Zylara.AppImage` and
   `${XDG_DATA_HOME:-~/.local/share}/applications/zylara-managed.desktop`.
-- macOS: `~/Applications/Zylara.app` (o DMG é montado e o `.app` copiado com
+- macOS: `~/Applications/Zylara.app` (the DMG is mounted and the `.app` copied with
   `ditto`).
 
-O script grava `<app-data>/managed-install.json` com `schemaVersion`, `method:
-"managed-script"`, plataforma, arquitetura, `installPath` e versão. O app só
-considera a instalação gerenciada quando o marcador, o destino esperado e o
-caminho real em execução (`APPIMAGE` no Linux; bundle derivado de `current_exe`
-no macOS) coincidem. Marcador ausente/inválido, caminho divergente ou
-plataforma não suportada falham fechado para o modo manual.
+The script writes `<app-data>/managed-install.json` with `schemaVersion`, `method:
+"managed-script"`, platform, architecture, `installPath` and version. The app only
+considers the installation managed when the marker, the expected destination and the
+real running path (`APPIMAGE` on Linux; bundle derived from `current_exe`
+on macOS) match. A missing/invalid marker, a divergent path or an unsupported
+platform fail closed to manual mode.
 
-Com uma instalação gerenciada, o estado `ready` mostra **Instalar e reiniciar**.
-O backend revalida o hash, grava o job em `<app-data>/managed-update/job.json`,
-inicia um helper com o mesmo executável, espera o handshake `ready` e encerra o
-app. O helper aguarda o processo terminar, substitui o payload (com staging e
-backup no macOS), grava o marcador e `<app-data>/managed-update/result.json` e
-reabre o app. Na próxima abertura o resultado é mostrado e confirmado. Falha de
-staging/promoção mantém ou restaura a versão anterior. Nenhum passo acontece
-sem o clique explícito.
+With a managed installation, the `ready` state shows **Install and restart**.
+The backend revalidates the hash, writes the job to `<app-data>/managed-update/job.json`,
+starts a helper with the same executable, waits for the `ready` handshake and shuts down
+the app. The helper waits for the process to end, replaces the payload (with staging and
+backup on macOS), writes the marker and `<app-data>/managed-update/result.json` and
+reopens the app. On the next open the result is shown and confirmed. A staging/promotion
+failure keeps or restores the previous version. No step happens
+without the explicit click.
 
-Instalações manuais (DMG em `/Applications`, AppImage avulso, DEB/RPM) e o
-Windows continuam usando as ações anteriores. O script não remove outras
-instalações nem migra dados automaticamente.
+Manual installations (DMG in `/Applications`, standalone AppImage, DEB/RPM) and
+Windows keep using the previous actions. The script does not remove other
+installations or migrate data automatically.
 
-A instalação não é silenciosa na v1. Assinatura/Authenticode continuam sendo o
-que remove o aviso do SmartScreen/Gatekeeper (§3.2).
+Installation is not silent in v1. Signing/Authenticode remains
+what removes the SmartScreen/Gatekeeper warning (§3.2).
 
-### 9.6 Preferências e cache
+### 9.6 Preferences and cache
 
-`<app-data>/updates.json` (escrita atômica, schema versionado):
+`<app-data>/updates.json` (atomic write, versioned schema):
 
 ```json
 {
@@ -551,24 +548,24 @@ que remove o aviso do SmartScreen/Gatekeeper (§3.2).
 }
 ```
 
-O `cached` permite o chip aparecer na hora ao abrir e continuar visível offline.
-Notas não são persistidas. Arquivo ausente/corrompido volta aos defaults
-(`autoCheck: true`) sem bloquear o app.
+`cached` lets the chip appear immediately on open and stay visible offline.
+Notes are not persisted. A missing/corrupt file falls back to the defaults
+(`autoCheck: true`) without blocking the app.
 
-### 9.7 Teste local do feed
+### 9.7 Local feed test
 
-Em builds **debug** é possível apontar o feed para um servidor local:
+In **debug** builds it is possible to point the feed at a local server:
 
 ```powershell
 $env:ZYLARA_UPDATE_BASE_URL = "http://127.0.0.1:8787"
 ```
 
-O servidor deve responder `/releases/latest/download/release.json` e
-`/releases/download/v<versão>/<artefato>`. A variável é ignorada em builds de
-release. Os testes puros de seleção de artefato, versão, hashes e download
-usam um servidor TCP efêmero, sem depender da rede.
+The server must respond to `/releases/latest/download/release.json` and
+`/releases/download/v<version>/<artifact>`. The variable is ignored in
+release builds. The pure tests for artifact selection, version, hashes and download
+use an ephemeral TCP server, without depending on the network.
 
-### 9.8 Testes
+### 9.8 Tests
 
 ```bash
 pnpm test:installer
@@ -576,23 +573,22 @@ pnpm test:installer
 pnpm test
 ```
 
-Cobertura: comparação SemVer (incluindo prerelease), parse/validação do
-`release.json` e do fallback da API, seleção por plataforma/arquitetura,
-allow-list de URLs, SHA-256 e parcial, detecção de download pronto, skip,
-cache local e os estados do chip/popover/Configurações. `pnpm test:installer`
-cobre a geração/verificação dos scripts gerenciados e a instalação em `HOME`
-temporário (Linux/macOS). O teste
-`update::feed::tests::fetches_the_live_release_feed` é `#[ignore]` e consulta o
-GitHub real sob demanda.
+Coverage: SemVer comparison (including prerelease), `release.json` and API
+fallback parse/validation, selection by platform/architecture,
+URL allow-list, SHA-256 and partial, ready-download detection, skip,
+local cache and the chip/popover/Settings states. `pnpm test:installer`
+covers the generation/verification of the managed scripts and installation in a
+temporary `HOME` (Linux/macOS). The test
+`update::feed::tests::fetches_the_live_release_feed` is `#[ignore]` and queries real
+GitHub on demand.
 
-## 10. Fora de escopo (por enquanto)
+## 10. Out of scope (for now)
 
-- `tauri-plugin-updater` (o app usa o próprio manifesto e o instalador Zylara).
-- Delta updates, instalação silenciosa em segundo plano e canal beta.
-- Substituição automática fora do fluxo gerenciado (o script e **Instalar e
-  reiniciar** são os únicos caminhos).
-- Wizard customizado em macOS/Linux; o script gerenciado é um bootstrap POSIX,
-  não um wizard.
-- Assinatura de repositório Linux (APT/RPM) e instalação por linha de comando
-  em macOS/Linux fora do script gerenciado.
-
+- `tauri-plugin-updater` (the app uses its own manifest and the Zylara installer).
+- Delta updates, silent background installation and beta channel.
+- Automatic replacement outside the managed flow (the script and **Install and
+  restart** are the only paths).
+- Custom wizard on macOS/Linux; the managed script is a POSIX bootstrap,
+  not a wizard.
+- Linux repository signing (APT/RPM) and command-line installation
+  on macOS/Linux outside the managed script.

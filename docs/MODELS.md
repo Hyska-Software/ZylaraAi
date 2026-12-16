@@ -1,36 +1,38 @@
-# Modelos & Provedores
+# Models & Providers
 
-Provedores suportados: **OpenCode Go** (assinatura), **OpenCode Zen** (pay-as-you-go
-do OpenCode Console), **OpenAI** (plano ChatGPT via "Sign in with ChatGPT" ou API
-key da plataforma), **Anthropic** (API oficial, API key) e agentes externos via
-**ACP** (Agent Client Protocol). Go/Zen expõem o mesmo
-gateway com bases diferentes:
+Supported providers: **OpenCode Go** (subscription), **OpenCode Zen** (pay-as-you-go
+from the OpenCode Console), **OpenAI** (ChatGPT plan via "Sign in with ChatGPT" or a
+platform API key), **Anthropic** (official API, API key) and external agents via
+**ACP** (Agent Client Protocol). Go/Zen expose the same
+gateway with different bases:
 
-| Provedor | Base URL | Autenticação |
+| Provider | Base URL | Authentication |
 | --- | --- | --- |
-| OpenCode Go | `https://opencode.ai/inference/go` | API key do Console com assinatura Go/Go Plus |
-| OpenCode Zen | `https://opencode.ai/inference` | API key do Console com créditos |
-| OpenAI | `https://api.openai.com/v1` | OAuth "Sign in with ChatGPT" (plano) **ou** API key `sk-…` |
-| Anthropic | `https://api.anthropic.com/v1` | API key `sk-ant-…` do Claude Console (pay-as-you-go) |
+| OpenCode Go | `https://opencode.ai/inference/go` | Console API key with a Go/Go Plus subscription |
+| OpenCode Zen | `https://opencode.ai/inference` | Console API key with credits |
+| OpenAI | `https://api.openai.com/v1` | OAuth "Sign in with ChatGPT" (plan) **or** API key `sk-…` |
+| Anthropic | `https://api.anthropic.com/v1` | `sk-ant-…` API key from the Claude Console (pay-as-you-go) |
 
-### Agentes ACP — Registry e adição manual
+### ACP agents — Registry and manual addition
 
-`Configurações › Provedores › Agentes ACP` mostra o catálogo oficial
-`https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json`. A instalação de um binário
-verifica o `sha256` antes de extrair e exige o comando/args/env explícitos; distribuições `npx`/`uvx`
-usam o gerenciador local e pedem consentimento antes do primeiro launch. Agentes instalados e
-agentes adicionados manualmente já nascem confiáveis, com **File access**, **Terminal access** e
-**Interactive requests** ativados; o painel do agente permite desativar qualquer opção.
+`Settings › Providers › ACP agents` shows the official catalog
+`https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json`. Installing a binary
+verifies the `sha256` before extracting and requires explicit command/args/env;
+`npx`/`uvx` distributions use the local manager and ask for consent before the first
+launch. Installed agents and manually added agents are trusted from the start,
+with **File access**, **Terminal access** and **Interactive requests** enabled;
+the agent panel lets you disable any option.
 
-Agentes ACP aparecem no **mesmo seletor** dos demais provedores. Seus modelos são descobertos em
-`session/new` via `configOptions` com `category: "model"` e cacheados em `acp_models`; antes de
-cada prompt o adaptador envia `session/set_config_option` com o modelo escolhido. Se o agente não
-expor opções, ele contribui com uma entrada "Padrão do agente". A autenticação é do agente
-(`authMethods`: `agent` ou `terminal`), e nenhum token de login ACP é enviado ao renderer.
-Identidade: `acp__<registry-id>`. Detalhes em `docs/goals/acp-providers/PLAN.md` e na
-[documentação oficial do Registry](https://agentclientprotocol.com/get-started/registry).
+ACP agents appear in the **same selector** as the other providers. Their models are
+discovered in `session/new` via `configOptions` with `category: "model"` and cached in
+`acp_models`; before each prompt the adapter sends `session/set_config_option` with the
+chosen model. If the agent exposes no options, it contributes an "Agent default"
+entry. Authentication belongs to the agent (`authMethods`: `agent` or `terminal`),
+and no ACP login token is sent to the renderer. Identity: `acp__<registry-id>`.
+Details in `docs/goals/acp-providers/PLAN.md` and in the
+[official Registry documentation](https://agentclientprotocol.com/get-started/registry).
 
-Headers obrigatórios/recomendados (Go/Zen):
+Required/recommended headers (Go/Zen):
 
 ```
 Authorization: Bearer <OPENCODE_API_KEY>
@@ -39,117 +41,123 @@ User-Agent: Zylara/<versão>
 x-opencode-session: <id estável da conversa>
 ```
 
-`x-opencode-session` é enviado **somente** para provedores OpenCode; o provedor
-OpenAI não recebe headers internos do ChatGPT/Codex. Headers estáticos de um
-provedor (sem credencial) ficam em `ProviderInfo.headers` no catálogo e são
-enviados em toda requisição (inferência, listagem de modelos e validação).
+`x-opencode-session` is sent **only** to OpenCode providers; the OpenAI provider
+does not receive internal ChatGPT/Codex headers. A provider's static headers
+(without a credential) live in `ProviderInfo.headers` in the catalog and are
+sent on every request (inference, model listing and validation).
 
 ## OpenAI — "ChatGPT plan usage" (Sign in with ChatGPT)
 
-Caminho oficial para apps open-source/locais
-(`https://developers.openai.com/siwc/token-sharing-open-source/`). O app é um
-public client: registro dinâmico (`client_id=dynamic_agent_client`) + host id
-estável (`ext_agent_host_id`), PKCE S256, `state` e `nonce`.
+Official path for open-source/local apps
+(`https://developers.openai.com/siwc/token-sharing-open-source/`). The app is a
+public client: dynamic registration (`client_id=dynamic_agent_client`) + stable
+host id (`ext_agent_host_id`), PKCE S256, `state` and `nonce`.
 
-| Item | Valor |
+| Item | Value |
 | --- | --- |
 | Authorize | `https://auth.openai.com/api/accounts/authorize` |
 | Token/refresh/revoke | `https://auth.openai.com/api/accounts/oauth/{token,revoke}` (form) |
 | Discovery/JWKS | `https://auth.openai.com/.well-known/openid-configuration`, `…/jwks.json` |
-| Escopos | `openid profile email offline_access resource.invoke chatgpt.tokens.use.direct` |
+| Scopes | `openid profile email offline_access resource.invoke chatgpt.tokens.use.direct` |
 | `resource` | `https://api.openai.com/v1` |
-| Callback | `http://127.0.0.1:<porta>/auth/callback` (só a porta varia) |
-| Inferência | `POST https://api.openai.com/v1/responses` |
-| Modelos | `GET https://api.openai.com/v1/models` (lista por conta, `visibility:"list"`) |
+| Callback | `http://127.0.0.1:<porta>/auth/callback` (only the port varies) |
+| Inference | `POST https://api.openai.com/v1/responses` |
+| Models | `GET https://api.openai.com/v1/models` (per-account list, `visibility:"list"`) |
 
-Ciclo de vida: access token de 1 h; refresh token de 30 dias **rotativo** (refresh
-single-flight, persistido de forma atômica). O ID token é verificado por JWKS
-(iss/aud/exp/nonce) e o `sub` é a identidade; em reautorização o `sub` e o
-`client_id` precisam bater com o registro salvo. Sign-out revoga o refresh token
-(mantendo o mapping conta/`client_id` para o próximo login). Nada de token cruza
-o IPC; o renderer recebe apenas e-mail, ids mascarados, escopos e expiração.
+Lifecycle: 1 h access token; 30-day **rotating** refresh token (single-flight
+refresh, persisted atomically). The ID token is verified via JWKS
+(iss/aud/exp/nonce) and the `sub` is the identity; on reauthorization the `sub` and
+`client_id` must match the saved registration. Sign-out revokes the refresh token
+(keeping the account/`client_id` mapping for the next login). No token crosses
+the IPC; the renderer receives only email, masked ids, scopes and expiration.
 
-Perfil de request do plano (`RequestProfile::ChatgptPlan`): `store:false`,
-`stream:true`, system prompt via `instructions`, sem `max_output_tokens`,
-`temperature`, `top_p`, `metadata`, `previous_response_id`, etc.; tools do Zylara
-são function tools do cliente; `include:["reasoning.encrypted_content"]` permite
-replay de raciocínio. O perfil `Standard` (API key) mantém o body completo.
+Plan request profile (`RequestProfile::ChatgptPlan`): `store:false`,
+`stream:true`, system prompt via `instructions`, without `max_output_tokens`,
+`temperature`, `top_p`, `metadata`, `previous_response_id`, etc.; Zylara tools
+are client function tools; `include:["reasoning.encrypted_content"]` allows
+reasoning replay. The `Standard` profile (API key) keeps the full body.
 
-Em **Configurações › Provedores › OpenAI (ChatGPT)**, a preferência **Janela de contexto do plano ChatGPT** pode manter o padrão do catálogo ou definir 248k/512k. Ela só afeta a janela efetiva local de turnos com perfil `ChatgptPlan`, usada pelo orçamento do histórico, medidor e compactação automática; API key e outros provedores mantêm o contexto do catálogo. A escolha não é enviada no request e não altera nem garante a capacidade real do modelo no servidor. Se o limite remoto da conta/modelo for menor, o provedor ainda pode rejeitar o request e o tratamento existente de overflow continua valendo.
+In **Settings › Providers › OpenAI (ChatGPT)**, the **ChatGPT plan context window**
+preference can keep the catalog default or set 248k/512k. It only affects the local
+effective window for turns with the `ChatgptPlan` profile, used by history budgeting,
+the meter and automatic compaction; API key and other providers keep the catalog
+context. The choice is not sent in the request and neither changes nor guarantees the
+model's real capacity on the server. If the account/model remote limit is lower, the
+provider can still reject the request and the existing overflow handling still applies.
 
-Erros de plano vêm em `error.code` (`subscription_sharing_usage_limit_exceeded`,
-`…_user_not_eligible`, `…_unsupported_capability`, …) e são mapeados para
-`TurnEvent::Error.code`/`hint`, com CTA "Gerenciar uso"
-(`https://chatgpt.com/settings/usage`). Limite de 5 h é compartilhado entre apps
-(Plus); Pro não tem essa janela; limites específicos do app também podem valer —
-por isso a UI nunca inventa percentual/reset.
+Plan errors come in `error.code` (`subscription_sharing_usage_limit_exceeded`,
+`…_user_not_eligible`, `…_unsupported_capability`, …) and are mapped to
+`TurnEvent::Error.code`/`hint`, with a "Manage usage" CTA
+(`https://chatgpt.com/settings/usage`). The 5 h limit is shared across apps
+(Plus); Pro does not have that window; app-specific limits may also apply —
+which is why the UI never invents a percentage/reset.
 
-> Não usar o OAuth/backend interno do Codex CLI (`chatgpt.com/backend-api`): não é
-> documentado para terceiros e contraria a doc oficial/ToS. Ver
+> Do not use the Codex CLI internal OAuth/backend (`chatgpt.com/backend-api`): it is not
+> documented for third parties and contradicts the official docs/ToS. See
 > `docs/research/openai-oauth.md`.
 
-## Anthropic — API oficial direta (API key)
+## Anthropic — official direct API (API key)
 
-Caminho suportado para apps de terceiros. **Não** há OAuth de assinatura: o
-login do Claude Code é interno da Anthropic e a doc do Agent SDK proíbe oferecer
-login claude.ai/limites do plano em apps de terceiros sem aprovação prévia. O
-Zylara usa a API oficial cobrada por token na conta do usuário:
+The supported path for third-party apps. There is **no** subscription OAuth: the
+Claude Code login is internal to Anthropic and the Agent SDK docs forbid offering
+claude.ai login/plan limits in third-party apps without prior approval. Zylara
+uses the official API billed per token on the user's account:
 
-| Item | Valor |
+| Item | Value |
 | --- | --- |
 | Base URL | `https://api.anthropic.com/v1` |
-| Messages | `POST /v1/messages` (SSE com `stream: true`) |
-| Modelos | `GET /v1/models` (lista da conta; paginação `after_id`/`has_more`/`last_id`) |
-| Auth | `Authorization: Bearer <ANTHROPIC_API_KEY>` (`x-api-key` é fallback legado da Anthropic, não usado) |
-| Versão | `anthropic-version: 2026-10-21` (obrigatório; header estático do catálogo) |
-| Chave | `ANTHROPIC_API_KEY` (env) ou colada em Configurações → Provedores (`sk-ant-…`) |
+| Messages | `POST /v1/messages` (SSE with `stream: true`) |
+| Models | `GET /v1/models` (account list; `after_id`/`has_more`/`last_id` pagination) |
+| Auth | `Authorization: Bearer <ANTHROPIC_API_KEY>` (`x-api-key` is Anthropic's legacy fallback, not used) |
+| Version | `anthropic-version: 2026-10-21` (required; catalog static header) |
+| Key | `ANTHROPIC_API_KEY` (env) or pasted in Settings → Providers (`sk-ant-…`) |
 | Console | `https://platform.claude.com/settings/keys` |
 
-Configuração no catálogo (`data/catalog.json`, provider `anthropic`):
-`endpoints: { "anthropic": "/messages", "models": "/models" }`, `auth` implícito
-`api-key` (perfil `standard`) e `headers: { "anthropic-version": "2026-10-21" }`.
-O mesmo header vale para inferência, listagem e "Testar conexão"; trocar de
-versão é só editar o JSON (sem recompilar). **Ao salvar a API key, o app busca a
-lista da conta automaticamente** (`refresh_provider_models` → `GET /v1/models`),
-então os modelos e metadados da conta aparecem no seletor sem ação manual; o
-catálogo embutido continua disponível como fallback offline. "Testar conexão"
-apenas valida a credencial; a ação **Configurações › Provedores › Atualizar
-catálogo** (também na paleta de comandos) repete a busca para todos os
-provedores configurados e troca a lista do seletor na hora.
+Catalog configuration (`data/catalog.json`, provider `anthropic`):
+`endpoints: { "anthropic": "/messages", "models": "/models" }`, implicit `auth`
+`api-key` (`standard` profile) and `headers: { "anthropic-version": "2026-10-21" }`.
+The same header applies to inference, listing and "Test connection"; changing the
+version is just a matter of editing the JSON (no recompiling). **When you save the
+API key, the app fetches the account list automatically** (`refresh_provider_models`
+→ `GET /v1/models`), so the account's models and metadata appear in the selector
+without manual action; the embedded catalog remains available as an offline
+fallback. "Test connection" only validates the credential; the **Settings ›
+Providers › Refresh catalog** action (also in the command palette) repeats the fetch
+for all configured providers and swaps the selector list immediately.
 
-A mesma seção oferece **Atualizar ao abrir o app** (`catalogAutoRefresh`, padrão
-ligado). Com a opção ativa, o renderer chama `refresh_catalog_if_due` ~3 s depois
-do boot; o backend devolve o catálogo sem rede quando a preferência está
-desligada ou quando já houve uma tentativa automática nos últimos 10 minutos
-(`CATALOG_AUTO_REFRESH_INTERVAL_MS`). O carimbo da tentativa fica em
-`models-cache.json` (`lastAutoRefreshAt`), então abrir o app duas vezes em 5
-minutos atualiza uma única vez — inclusive quando a tentativa falha. O refresh
-manual e o automático compartilham um lock, nunca rodam em paralelo.
+The same section offers **Refresh on app open** (`catalogAutoRefresh`, on by
+default). With the option active, the renderer calls `refresh_catalog_if_due` ~3 s
+after boot; the backend returns the catalog without network when the preference is
+off or when there has already been an automatic attempt in the last 10 minutes
+(`CATALOG_AUTO_REFRESH_INTERVAL_MS`). The attempt timestamp lives in
+`models-cache.json` (`lastAutoRefreshAt`), so opening the app twice within 5
+minutes refreshes only once — even when the attempt fails. Manual and automatic
+refresh share a lock and never run in parallel.
 
-Seed de modelos (IDs dateless da geração 4.6+, linha Claude): Fable 5/5.1,
-Opus 4.5–5.5, Sonnet 4.5–5.5, Haiku 4.5/5.5. Preços e limites vêm do models.dev
-(ex.: Sonnet 5.5 a $2/$10 por MTok, contexto 1M). Snapshots com data
-(`claude-…-20251001`) não entram no seed: quando a conta os lista, aparecem como
-`estimated` com capacidades lidas de `/v1/models` (`max_input_tokens`,
-`max_tokens`, `capabilities.effort/thinking/image_input/pdf_input`). Modelos
-`retired` são filtrados; `deprecated` continuam listados.
+Model seed (dateless IDs from the 4.6+ generation, Claude line): Fable 5/5.1,
+Opus 4.5–5.5, Sonnet 4.5–5.5, Haiku 4.5/5.5. Prices and limits come from models.dev
+(e.g. Sonnet 5.5 at $2/$10 per MTok, 1M context). Dated snapshots
+(`claude-…-20251001`) do not enter the seed: when the account lists them, they appear
+as `estimated` with capabilities read from `/v1/models` (`max_input_tokens`,
+`max_tokens`, `capabilities.effort/thinking/image_input/pdf_input`). `retired` models
+are filtered out; `deprecated` ones remain listed.
 
-Comportamento de request: o perfil é `standard`, sem headers beta. `temperature`
-não é enviado para a família Claude (o harness já a omite; a API 2026-10-21
-removeu o parâmetro). Raciocínio segue a tabela do protocolo `anthropic` abaixo
-(`adaptive` + `output_config.effort` para modelos com esforço; `enabled` +
-`budget_tokens` ≥1024 para os que só têm orçamento).
+Request behavior: the profile is `standard`, with no beta headers. `temperature`
+is not sent for the Claude family (the harness already omits it; the 2026-10-21 API
+removed the parameter). Reasoning follows the `anthropic` protocol table below
+(`adaptive` + `output_config.effort` for models with effort; `enabled` +
+`budget_tokens` ≥1024 for those with budget only).
 
-## Provedores adicionais (API key, "Ver mais provedores")
+## Additional providers (API key, "See more providers")
 
-Além dos provedores curados (Go, Zen, OpenAI, Anthropic, Gemini), o catálogo embute
-21 provedores de API key que falam o protocolo `openai-chat` com Bearer. Eles não
-aparecem em **Provedores populares**: ficam em **Configurações › Provedores ›
-Ver mais provedores**, agrupados pela `category` do catálogo (`lab`,
-`aggregator`, `host`) e filtráveis pela busca do modal. Nenhum deles exige código
-de transporte novo — todos reutilizam o adaptador `openai-chat`.
+In addition to the curated providers (Go, Zen, OpenAI, Anthropic, Gemini), the catalog
+embeds 21 API key providers that speak the `openai-chat` protocol with Bearer. They do
+not appear under **Popular providers**: they live in **Settings › Providers ›
+See more providers**, grouped by the catalog `category` (`lab`,
+`aggregator`, `host`) and filterable via the modal search. None of them requires new
+transport code — all reuse the `openai-chat` adapter.
 
-| Provedor | Base URL | `env` | Grupo |
+| Provider | Base URL | `env` | Group |
 | --- | --- | --- | --- |
 | DeepSeek | `https://api.deepseek.com` | `DEEPSEEK_API_KEY` | lab |
 | xAI (Grok) | `https://api.x.ai/v1` | `XAI_API_KEY` | lab |
@@ -173,247 +181,261 @@ de transporte novo — todos reutilizam o adaptador `openai-chat`.
 | Novita AI | `https://api.novita.ai/openai/v1` | `NOVITA_API_KEY` | host |
 | Venice AI | `https://api.venice.ai/api/v1` | `VENICE_API_KEY` | host |
 
-Contrato de cada entrada (`data/catalog.json`):
+Contract for each entry (`data/catalog.json`):
 
-- `endpoints`: `openai-chat: "/chat/completions"` + `models: "/models"`. O segundo
-  é o que **Testar conexão** (`validate_provider`) e **Atualizar modelos**
-  (`refresh_catalog`) usam — provedor sem `models` é ignorado no refresh
+- `endpoints`: `openai-chat: "/chat/completions"` + `models: "/models"`. The second
+  is what **Test connection** (`validate_provider`) and **Refresh models**
+  (`refresh_catalog`) use — a provider without `models` is skipped in the refresh
   (`commands/models.rs`).
-- `models`: semente gerada do bucket do models.dev (máx. 20 por provedor, só
-  saída de texto); `defaultModelId` é o modelo estável com preço mais recente.
-- `cache: null`: capacidades de prompt cache desconhecidas até rodar
-  `node scripts/probe-cache.mjs` (o request não envia diretivas não suportadas).
-- `category`: grupo do modal (`lab`/`aggregator`/`host`); provedores curados,
-  custom e de plugin não têm categoria e nunca entram nessa lista.
+- `models`: seed generated from the models.dev bucket (max. 20 per provider, text
+  output only); `defaultModelId` is the latest stable model with a price.
+- `cache: null`: prompt cache capabilities unknown until
+  `node scripts/probe-cache.mjs` runs (the request does not send unsupported
+  directives).
+- `category`: modal group (`lab`/`aggregator`/`host`); curated, custom and plugin
+  providers have no category and never enter this list.
 
-Para adicionar outro provedor de API key:
+To add another API key provider:
 
-1. Acrescente a entrada em `scripts/provider-seeds.mjs` (`id`, `baseUrl`,
+1. Add the entry in `scripts/provider-seeds.mjs` (`id`, `baseUrl`,
    `consoleUrl`, `docsUrl`, `authEnv`, `mdProviderId`, `category`).
-2. `node scripts/build-catalog.mjs` (ou `--provider <id>` para regenerar só ele)
-   e confira a contagem de modelos impressa no fim.
-3. Adicione `providers.description.<id>` nos três locales
-   (`src/locales/{en,pt-BR,es}/settings.json`) e, se houver marca na LobeHub, o
-   glifo em `src/lib/providerIcons.ts` + `providerIconAssets.ts`.
+2. `node scripts/build-catalog.mjs` (or `--provider <id>` to regenerate only it)
+   and check the model count printed at the end.
+3. Add `providers.description.<id>` to the three locales
+   (`src/locales/{en,pt-BR,es}/settings.json`) and, if there is a mark on LobeHub, the
+   glyph in `src/lib/providerIcons.ts` + `providerIconAssets.ts`.
 4. `pnpm test:scripts`, `pnpm test`, `cargo test --lib`.
 
-Fora deste conjunto ficam os provedores que exigem OAuth/assinatura
-(Copilot, Cursor, Kimi Code, Codex, Gemini CLI, Z.AI coding plan…), um transporte
-novo (Bedrock Converse, Vertex ADC, agentes hospedados) e os engines locais
-(Ollama, LM Studio, vLLM), que precisam de um caminho "sem credencial" na UI.
+Outside this set are the providers that require OAuth/subscription
+(Copilot, Cursor, Kimi Code, Codex, Gemini CLI, Z.AI coding plan…), a new
+transport (Bedrock Converse, Vertex ADC, hosted agents) and the local engines
+(Ollama, LM Studio, vLLM), which need a "no credential" path in the UI.
 
-## Troca de modelo/provedor no meio da conversa (Code e Agentes)
+## Switching model/provider mid-conversation (Code and Agents)
 
-Sessões do **layout Code** (nativas ou compartilhadas do Chat) e conversas do
-layout **Agentes** podem trocar de modelo/provedor entre turnos. O Chat mantém o
-travamento após o primeiro envio. Regras:
+**Code layout** sessions (native or shared from Chat) and **Agents** layout
+conversations can switch model/provider between turns. Chat keeps the lock after
+the first send. Rules:
 
-- A troca vale **entre turnos**: durante o streaming o seletor fica bloqueado
-  (o modelo é resolvido no início do turno) e o backend recusa a mudança com
-  turno ativo (`MODEL_LOCKED`).
-- Em uma sessão **Code já iniciada**, o par é persistido na conversa
-  (`set_conversation_model`) sem alterar `Settings.defaultProvider/defaultModel`;
-  o próximo turno, as rodadas do objetivo e a reabertura usam a rota nova. Em
-  uma conversa **Agente já iniciada**, o par também é persistido somente naquela
-  conversa e não altera o modelo padrão da persona; novas threads usam sempre a
-  rota configurada no agente, independente da seleção global ou de outras
-  conversas. Em uma thread vazia de agente, escolher o modelo continua
-  atualizando a persona e sincronizando a thread vazia. Para uma sessão
-  Code nova/vazia, a escolha mantém o comportamento anterior e atualiza o padrão
-  das próximas conversas.
-- Cada resposta guarda o modelo que a produziu. Ao montar o histórico de um
-  turno com outro modelo/provedor, as mensagens assistant antigas caem no
-  **fallback neutro** (texto + tool calls + tool results), sem replay bruto de
-  `provider_state` de outra rota — o payload verbatim de outro protocolo é
-  inválido. Nada de conteúdo é perdido; o raciocínio com assinatura de outro
-  modelo deixa de ser reenviado.
-- **Custo de cache**: a rota faz parte do domínio de cache, então a troca zera o
-  prefixo cacheável daquele turno (novo epoch em `harness/cache/epoch.rs`,
-  motivo `model_switch`). O medidor de contexto mostra “Modelo ou provedor
-  mudou”; o hit volta a subir nos turnos seguintes.
-- O transcript marca o ponto da troca com um divisor “Modelo alterado para …”;
-  o rodapé de cada resposta continua mostrando o nome do modelo que a gerou.
-- Configurações › Modelo e contexto nunca altera uma sessão já iniciada — edita
-  apenas o padrão das próximas conversas de Chat/Code. O modelo padrão de uma
-  persona é editado pelo seletor de uma thread vazia ou pelo editor do agente.
+- The switch applies **between turns**: during streaming the selector is locked
+  (the model is resolved at the start of the turn) and the backend refuses the
+  change with an active turn (`MODEL_LOCKED`).
+- In an **already started Code session**, the pair is persisted on the conversation
+  (`set_conversation_model`) without changing `Settings.defaultProvider/defaultModel`;
+  the next turn, goal rounds and reopening use the new route. In an **already started
+  Agent conversation**, the pair is also persisted only in that conversation and does
+  not change the persona's default model; new threads always use the route configured
+  on the agent, regardless of the global selection or other conversations. In an empty
+  agent thread, choosing the model still updates the persona and syncs the empty
+  thread. For a new/empty Code session, the choice keeps the previous behavior and
+  updates the default for the next conversations.
+- Each response stores the model that produced it. When assembling the history for a
+  turn with another model/provider, older assistant messages fall back to the
+  **neutral fallback** (text + tool calls + tool results), with no raw replay of
+  `provider_state` from another route — the verbatim payload of another protocol is
+  invalid. No content is lost; reasoning signed by another model is no longer
+  resent.
+- **Cache cost**: the route is part of the cache domain, so the switch resets the
+  cacheable prefix of that turn (new epoch in `harness/cache/epoch.rs`, reason
+  `model_switch`). The context meter shows "Model or provider changed"; the hit
+  rate climbs again in the following turns.
+- The transcript marks the switch point with a "Model changed to …" divider; each
+  response footer still shows the name of the model that generated it.
+- Settings › Model and context never changes an already started session — it edits
+  only the default for the next Chat/Code conversations. A persona's default model
+  is edited by the selector of an empty thread or by the agent editor.
 
-## Cache de prompt
+## Prompt cache
 
-O cache é medido por request de wire e exibido em tempo real no medidor de
-contexto (Code: anel de contexto + selo `cache NN%`; Chat: chip cache-first no
-composer). A definição é `cache_read / (cache_read + cache_write + uncached)` a
-partir do `usage` reportado pelo provedor; sem reporte, mostra `—`. O plano
-completo (fases, SLO 98–99%, diagnóstico e evidência) está em
-**`docs/goals/prompt-cache/PLAN.md`**; a pesquisa por provedor (mínimos, TTL,
-breakpoints, OpenCode e DeepSeek Harness) em
+Cache is measured per wire request and shown in real time in the context
+meter (Code: context ring + `cache NN%` badge; Chat: cache-first chip in the
+composer). The definition is `cache_read / (cache_read + cache_write + uncached)`
+from the `usage` reported by the provider; without a report, it shows `—`. The full
+plan (phases, 98–99% SLO, diagnosis and evidence) is in
+**`docs/goals/prompt-cache/PLAN.md`**; the per-provider research (minimums, TTL,
+breakpoints, OpenCode and DeepSeek Harness) in
 **`docs/research/prompt-caching.md`**.
 
-| Protocolo | Mecanismo | Implementação no Zylara |
+| Protocol | Mechanism | Implementation in Zylara |
 | --- | --- | --- |
-| `anthropic` | explícito (`cache_control` em tools/system/messages, até 4 breakpoints, TTL 5m/1h) | `system` em blocos + 3 breakpoints e TTL 1h (`Settings.cache.anthropicTtl`); leitura de `cache_creation_input_tokens` |
-| `openai-responses` / `openai-chat` | automático por prefixo + `prompt_cache_key` (≤64), retenção/TTL | chave hash estável por conversa/rota/modelo/versão do prompt; retenção quando a rota suporta (perfil ChatGPT-plan só após probe) |
-| gateways OpenCode | roteamento/cache por `x-opencode-session` + bloco `usage.opencode.tokens` | session id estável por conversa; leitura de `cache_read`/`cache_write_5m`/`cache_write_1h` |
-| `google` | implícito (e explicit só se suportado) | prefixo estável, leitura de `cachedContentTokenCount`, classe “política do provedor” para a regra dos 2.050 tokens do Gemini 4 |
-| híbridos via openai-chat | automático; DeepSeek em disco | leitura de `prompt_cache_hit_tokens`/`prompt_cache_miss_tokens` |
+| `anthropic` | explicit (`cache_control` on tools/system/messages, up to 4 breakpoints, TTL 5m/1h) | `system` in blocks + 3 breakpoints and 1h TTL (`Settings.cache.anthropicTtl`); reads `cache_creation_input_tokens` |
+| `openai-responses` / `openai-chat` | automatic by prefix + `prompt_cache_key` (≤64), retention/TTL | stable hash key per conversation/route/model/prompt version; retention when the route supports it (ChatGPT-plan profile only after probe) |
+| OpenCode gateways | routing/cache by `x-opencode-session` + `usage.opencode.tokens` block | stable session id per conversation; reads `cache_read`/`cache_write_5m`/`cache_write_1h` |
+| `google` | implicit (and explicit only if supported) | stable prefix, reads `cachedContentTokenCount`, "provider policy" class for the Gemini 4 2,050-token rule |
+| hybrids via openai-chat | automatic; DeepSeek on disk | reads `prompt_cache_hit_tokens`/`prompt_cache_miss_tokens` |
 
-## Protocolos por modelo (Go — verificado em 2026-10-23)
+## Protocols per model (Go — verified on 2026-10-23)
 
-| Modelo | Protocolo primário | Alternativos |
+| Model | Primary protocol | Alternatives |
 | --- | --- | --- |
 | deepseek-v4.1-flash, deepseek-v4-pro | openai-chat | — |
 | glm-5.1 / 5.2 / 5.3 / 5.3-flash | openai-chat | — |
 | kimi-k2.6, kimi-k2.7-code | openai-chat | — |
 | kimi-k3, kimi-k3.1-pro | anthropic | openai-chat |
 | minimax-m2.5 / m2.7 / m3 / m3.1-flash | anthropic | openai-chat |
-| qwen3.6-plus, qwen3.7-max, qwen3.7-plus, qwen3.8-max, qwen3.8-flash | openai-chat | — (qwen3.8-max também aceita anthropic) |
+| qwen3.6-plus, qwen3.7-max, qwen3.7-plus, qwen3.8-max, qwen3.8-flash | openai-chat | — (qwen3.8-max also accepts anthropic) |
 | mimo-v2.5, mimo-v2.6-flash, mimo-v2.6-pro | openai-chat | — |
 | longcat-2.0, step-5-preview, hy3, hy4-preview, omen-alpha, beam-free | openai-chat | — |
 | gpt-5.6-luna, gpt-6-luna | openai-responses | — |
 | grok-4.6, grok-4.7, muse-spark-1.2/1.3-contributor | openai-responses | — |
 | claude-haiku-5-5 | anthropic | — |
 | gemini-4-argon-contributor | google | — |
-| mimo-v2.5-pro | — | indisponível no gateway ("Unsupported model") |
+| mimo-v2.5-pro | — | unavailable on the gateway ("Unsupported model") |
 
-O catálogo (`data/catalog.json`) é gerado com esses dados; modelos novos entram por heurística de família até nova sondagem.
+The catalog (`data/catalog.json`) is generated with this data; new models enter by
+family heuristic until a new probe.
 
-## Modo de pensamento
+## Thinking mode
 
-A UI exibe controles apenas se `reasoningOptions` do modelo contiver `toggle`, `effort` ou `budget_tokens`.
+The UI shows controls only if the model's `reasoningOptions` contains `toggle`,
+`effort` or `budget_tokens`.
 
 ### openai-chat
-| Ação | Parâmetro | Observações |
+| Action | Parameter | Notes |
 | --- | --- | --- |
-| esforço | `reasoning_effort: "low" \| "high" \| "max"` | GLM, DeepSeek, Qwen, Kimi aceitam |
-| desligar | `thinking: {"type":"disabled"}` | GLM 5.x é thinking-only → 400; adaptador reenvia sem parâmetro |
-| ligar (toggle) | `thinking: {"type":"enabled"}` | Kimi aceita, mas reasoning não é exposto no stream |
+| effort | `reasoning_effort: "low" \| "high" \| "max"` | GLM, DeepSeek, Qwen, Kimi accept it |
+| turn off | `thinking: {"type":"disabled"}` | GLM 5.x is thinking-only → 400; the adapter resends without the parameter |
+| turn on (toggle) | `thinking: {"type":"enabled"}` | Kimi accepts it, but reasoning is not exposed in the stream |
 
-#### Replay de `reasoning_content` (contrato documentado)
+#### `reasoning_content` replay (documented contract)
 
-O adaptador reenvia o raciocínio **por família**, não por provedor; `reasoning: Off` desativa o replay. Fontes oficiais:
+The adapter resends reasoning **per family**, not per provider; `reasoning: Off`
+disables the replay. Official sources:
 
-| Família | Regra | Fonte |
+| Family | Rule | Source |
 | --- | --- | --- |
-| deepseek | Com `tools`, `reasoning_content` em **todos** os assistant turns (string vazia quando não houve CoT); sem `tools`, só quando presente | https://api-docs.deepseek.com/guides/thinking_mode/ |
-| kimi | Reenviar a mensagem assistant completa, incluindo `reasoning_content` | https://platform.kimi.ai/docs/guide/use-thinking-models |
-| glm | Preserved Thinking: `reasoning_content` + `thinking: {type:"enabled", clear_thinking:false}`; Interleaved Thinking preserva os blocos com os tool results | https://docs.z.ai/guides/capabilities/thinking-mode |
-| qwen | `reasoning_content` + `preserve_thinking: true` para multi-turn; retornar o CoT junto dos tool results | https://docs.qwencloud.com/developer-guides/text-generation/thinking · https://docs.qwencloud.com/developer-guides/tool-calling/function-calling |
-| minimax | Reenviar a resposta completa (incluindo `reasoning_content`) para manter o Interleaved Thinking | https://platform.minimax.io/docs/guides/text-m3-function-call |
-| mimo | Manter todos os `reasoning_content` anteriores no array de mensagens | https://mimo.mi.com/docs/en-US/quick-start/faq/api-integration |
-| hy (Hunyuan) | `reasoning_content` preenchido de volta como veio no multi-turn | https://intl.cloud.tencent.com/document/product/1300/82345 |
+| deepseek | With `tools`, `reasoning_content` in **all** assistant turns (empty string when there was no CoT); without `tools`, only when present | https://api-docs.deepseek.com/guides/thinking_mode/ |
+| kimi | Resend the complete assistant message, including `reasoning_content` | https://platform.kimi.ai/docs/guide/use-thinking-models |
+| glm | Preserved Thinking: `reasoning_content` + `thinking: {type:"enabled", clear_thinking:false}`; Interleaved Thinking preserves the blocks along with the tool results | https://docs.z.ai/guides/capabilities/thinking-mode |
+| qwen | `reasoning_content` + `preserve_thinking: true` for multi-turn; return the CoT together with the tool results | https://docs.qwencloud.com/developer-guides/text-generation/thinking · https://docs.qwencloud.com/developer-guides/tool-calling/function-calling |
+| minimax | Resend the complete response (including `reasoning_content`) to keep Interleaved Thinking | https://platform.minimax.io/docs/guides/text-m3-function-call |
+| mimo | Keep all previous `reasoning_content` in the message array | https://mimo.mi.com/docs/en-US/quick-start/faq/api-integration |
+| hy (Hunyuan) | `reasoning_content` filled back in as it came in multi-turn | https://intl.cloud.tencent.com/document/product/1300/82345 |
 
-Sem `reasoning_content` documentado, o campo **não** é enviado: OpenAI Chat oficial, Mistral (reasoning em `content`/`ThinkChunk`), StepFun (campo `reasoning`; sem contrato de replay), LongCat (campo de resposta, sem contrato de replay), Nemotron e modelos de gateway sem doc. Anthropic, Responses e Google continuam com o replay nativo por `provider_state`.
+Without a documented `reasoning_content`, the field is **not** sent: official OpenAI
+Chat, Mistral (reasoning in `content`/`ThinkChunk`), StepFun (`reasoning` field;
+no replay contract), LongCat (response field, no replay contract), Nemotron and
+gateway models without docs. Anthropic, Responses and Google keep native replay via
+`provider_state`.
 
 ### openai-responses
-| Ação | Parâmetro |
+| Action | Parameter |
 | --- | --- |
-| esforço | `reasoning: { "effort": "low"…"max", "summary": "detailed" }` |
-| desligar | `reasoning: { "effort": "none" }` (somente modelos que listam `none`) |
+| effort | `reasoning: { "effort": "low"…"max", "summary": "detailed" }` |
+| turn off | `reasoning: { "effort": "none" }` (only models that list `none`) |
 
-`summary: "detailed"` é necessário para GPT/Grok/Muse exporem texto de raciocínio; com `auto` o GPT costuma devolver summary vazio (apenas `encrypted_content`).
+`summary: "detailed"` is required for GPT/Grok/Muse to expose reasoning text; with
+`auto`, GPT usually returns an empty summary (only `encrypted_content`).
 
 ### anthropic
-| Ação | Parâmetro | Observações |
+| Action | Parameter | Notes |
 | --- | --- | --- |
-| esforço | `thinking: {"type":"adaptive"}` + `output_config: {"effort":"high"}` | Claude 5.x **recusa** `thinking.type=enabled` |
-| desligar | `thinking: {"type":"disabled"}` | |
-| orçamento | `thinking: {"type":"enabled","budget_tokens": N}` | Claude 5.x rejeita; usar só em modelos que listam budget |
+| effort | `thinking: {"type":"adaptive"}` + `output_config: {"effort":"high"}` | Claude 5.x **refuses** `thinking.type=enabled` |
+| turn off | `thinking: {"type":"disabled"}` | |
+| budget | `thinking: {"type":"enabled","budget_tokens": N}` | Claude 5.x rejects it; use only on models that list budget |
 
-Kimi/MiniMax/Qwen no protocolo Anthropic retornam blocos `thinking` (capturados via `provider_state` e stream `signature_delta`).
+Kimi/MiniMax/Qwen on the Anthropic protocol return `thinking` blocks (captured via
+`provider_state` and the `signature_delta` stream).
 
 ### google
-| Ação | Parâmetro |
+| Action | Parameter |
 | --- | --- |
-| esforço | `generationConfig.thinkingConfig` com `thinkingLevel` |
-| desligar | `thinkingBudget: 0` |
+| effort | `generationConfig.thinkingConfig` with `thinkingLevel` |
+| turn off | `thinkingBudget: 0` |
 
-O gateway não expõe thought parts separados para o Gemini 4 Argon; o raciocínio aparece no próprio texto. A UI não mostra bloco de raciocínio para esse modelo.
+The gateway does not expose separate thought parts for Gemini 4 Argon; reasoning
+appears in the text itself. The UI does not show a reasoning block for this model.
 
-## Streaming (formatos observados)
+## Streaming (observed formats)
 
-- `openai-chat`: `data: {choices:[{delta:{content, reasoning_content, tool_calls}}]}` + chunk final com `usage` + `data: [DONE]`.
-- `openai-responses`: eventos SSE nomeados; `response.output_text.delta`, `response.reasoning_summary_text.delta`, `response.function_call_arguments.delta`, `response.completed` (contém `response.output` completo → usado como `provider_state`).
+- `openai-chat`: `data: {choices:[{delta:{content, reasoning_content, tool_calls}}]}` + final chunk with `usage` + `data: [DONE]`.
+- `openai-responses`: named SSE events; `response.output_text.delta`, `response.reasoning_summary_text.delta`, `response.function_call_arguments.delta`, `response.completed` (contains the complete `response.output` → used as `provider_state`).
 - `anthropic`: `message_start`, `content_block_start/delta/stop` (`text_delta`, `thinking_delta`, `signature_delta`, `input_json_delta`), `message_delta` (usage + stop_reason), `message_stop`.
-- `google`: `:streamGenerateContent?alt=sse`; chunks com `candidates[0].content.parts` (`text`, `functionCall` com `args` já em objeto, `thoughtSignature`).
+- `google`: `:streamGenerateContent?alt=sse`; chunks with `candidates[0].content.parts` (`text`, `functionCall` with `args` already as an object, `thoughtSignature`).
 
-## Erros, timeouts e retry
+## Errors, timeouts and retry
 
-Cada protocolo só é considerado completo quando chega o **sinal terminal** do provedor:
+Each protocol is only considered complete when the provider's **terminal signal**
+arrives:
 
-| Protocolo | Sinal terminal |
+| Protocol | Terminal signal |
 | --- | --- |
-| `openai-chat` | `choices[].finish_reason` não nulo **ou** `data: [DONE]` |
-| `openai-responses` | `response.completed` ou `response.incomplete` |
+| `openai-chat` | non-null `choices[].finish_reason` **or** `data: [DONE]` |
+| `openai-responses` | `response.completed` or `response.incomplete` |
 | `anthropic` | `message_stop` |
-| `google` | chunk com `finishReason` não vazio |
+| `google` | chunk with a non-empty `finishReason` |
 
-EOF antes do sinal vira `ProviderError::StreamInterrupted` (nunca uma resposta truncada
-marcada como completa). Erros dentro do stream usam a mesma classificação HTTP
-(`from_stream_error`), incluindo `overloaded_error`, `RESOURCE_EXHAUSTED`, `UNAVAILABLE`,
-`server_error` e `rate_limit_exceeded`.
+EOF before the signal becomes `ProviderError::StreamInterrupted` (never a truncated
+response marked as complete). Errors inside the stream use the same HTTP
+classification (`from_stream_error`), including `overloaded_error`,
+`RESOURCE_EXHAUSTED`, `UNAVAILABLE`, `server_error` and `rate_limit_exceeded`.
 
-Timeouts por request (settings `provider*`): headers 120 s, primeiro evento 180 s, idle 120 s
-e teto total 30 min (0 desliga). `connect_timeout` continua 20 s no client compartilhado.
+Per-request timeouts (settings `provider*`): headers 120 s, first event 180 s, idle 120 s
+and a 30 min total ceiling (0 disables). `connect_timeout` remains 20 s on the
+shared client.
 
-Retry global (todos os provedores): até 3 tentativas extras com backoff exponencial e jitter
-(800 ms base, teto 20 s, orçamento total 90 s), honrando `Retry-After`/`retry-after-ms`/
-`x-ratelimit-reset-*` até 60 s. Só repete quando o attempt **não emitiu texto, reasoning nem
-tool calls**; retry após saída parcial duplicaria o stream e cobraria o input novamente. 401
-com bearer renova o OAuth uma vez fora do orçamento. Erros permanentes (400 de contrato,
-cota do plano, inelegibilidade, rota não suportada) nunca repetem.
+Global retry (all providers): up to 3 extra attempts with exponential backoff and
+jitter (800 ms base, 20 s ceiling, 90 s total budget), honoring
+`Retry-After`/`retry-after-ms`/`x-ratelimit-reset-*` up to 60 s. It only retries when
+the attempt **emitted no text, reasoning or tool calls**; a retry after partial
+output would duplicate the stream and bill the input again. 401 with bearer renews
+the OAuth once outside the budget. Permanent errors (contract 400, plan quota,
+ineligibility, unsupported route) never repeat.
 
-Falhas terminais ficam em `messages.error` (código, dica, `retryable`, `attempts`,
-`retryAfterMs`) e sobrevivem ao reload; falhas antes do primeiro request (credencial/modelo/
-protocolo) persistem a mensagem do usuário e a bolha de erro em turnos novos.
+Terminal failures are stored in `messages.error` (code, hint, `retryable`,
+`attempts`, `retryAfterMs`) and survive a reload; failures before the first request
+(credential/model/protocol) persist the user message and the error bubble on new
+turns.
 
 ## Usage
 
 - chat: `usage.completion_tokens_details.reasoning_tokens`.
 - anthropic: `usage.output_tokens_details.thinking_tokens`.
-- responses: usage em `response.completed.response.usage` (inclui `output_tokens_details.reasoning_tokens`).
+- responses: usage in `response.completed.response.usage` (includes `output_tokens_details.reasoning_tokens`).
 - google: `usageMetadata.candidatesTokenCount` / `thoughtsTokenCount`.
 
-## Limites & privacidade
+## Limits & privacy
 
-- Go: limites mensais por modelo; free models (`longcat-2.5-preview-free`, `beam-free`, …) com restrições regionais.
-- Modelos "contributor" (Gemini 4 Argon, Muse Spark Contributor) podem treinar com os dados.
-- Chaves são armazenadas localmente no app (`secrets.json`); também é possível detectar a chave já existente do OpenCode CLI (`~/.local/share/opencode/auth.json`) e de `OPENCODE_API_KEY`.
+- Go: monthly limits per model; free models (`longcat-2.5-preview-free`, `beam-free`, …) with regional restrictions.
+- "contributor" models (Gemini 4 Argon, Muse Spark Contributor) may train on the data.
+- Keys are stored locally in the app (`secrets.json`); it is also possible to detect the existing OpenCode CLI key (`~/.local/share/opencode/auth.json`) and `OPENCODE_API_KEY`.
 
-## Regenerar o catálogo
+## Regenerating the catalog
 
-O catálogo é atualizado automaticamente antes de cada build:
+The catalog is updated automatically before every build:
 
 ```bash
 pnpm build        # renderer (tsc + vite)
-pnpm build:fast   # usado pelo beforeBuildCommand do `tauri build`
-pnpm app:build    # instalador; sincroniza antes de typecheck/testes
+pnpm build:fast   # used by the beforeBuildCommand of `tauri build`
+pnpm app:build    # installer; syncs before typecheck/tests
 ```
 
-`scripts/sync-catalog.mjs` baixa as fontes públicas que não exigem credencial —
-as tabelas oficiais de Go/Zen, as listas vivas `GET /v1/models` dos dois
-gateways e o catálogo do models.dev (OpenAI/Anthropic) —, regrava os inputs em
-`.research/` e chama `scripts/build-catalog.mjs`, que reconstrói
-**todos os provedores possíveis**. Sem rede, ou se o parse falhar, o
-script mantém os inputs e o `data/catalog.json` existentes e o build continua;
-`--strict` transforma a falha em erro.
+`scripts/sync-catalog.mjs` downloads the public sources that require no credential —
+the official Go/Zen tables, the live `GET /v1/models` lists of both gateways and
+the models.dev catalog (OpenAI/Anthropic) —, rewrites the inputs in `.research/` and
+calls `scripts/build-catalog.mjs`, which rebuilds **every possible provider**.
+Without network, or if parsing fails, the script keeps the existing inputs and
+`data/catalog.json` and the build continues; `--strict` turns the failure into an
+error.
 
-Para atualizar manualmente (ou regenerar sem rede):
+To update manually (or regenerate without network):
 
 ```bash
-pnpm catalog:sync                         # baixa + regenera
-node scripts/sync-catalog.mjs --offline   # regenera com os inputs locais
-pnpm catalog                              # só build-catalog.mjs
-node scripts/probe-models.mjs             # opcional: valida protocolos com a chave local
+pnpm catalog:sync                         # downloads + regenerates
+node scripts/sync-catalog.mjs --offline   # regenerates with the local inputs
+pnpm catalog                              # only build-catalog.mjs
+node scripts/probe-models.mjs             # optional: validates protocols with the local key
 node scripts/build-catalog.mjs --provider anthropic
 ```
 
-O `data/catalog.json` gerado é commitado porque também é o fallback offline. O
-script não reescreve o arquivo quando só `generatedAt` mudaria, então builds
-repetidos não sujam a árvore.
+The generated `data/catalog.json` is committed because it is also the offline
+fallback. The script does not rewrite the file when only `generatedAt` would change,
+so repeated builds do not dirty the tree.
 
-O catálogo é monotônico para os gateways: modelos de Go/Zen que já estavam no
-catálogo são preservados mesmo quando saem das tabelas oficiais ou da lista
-viva, porque esses provedores não têm refresh da lista viva em runtime. Modelos
-novos entram pela lista pública `GET /v1/models` (apenas modelos de chat com um
-protocolo suportado) ou pela tabela oficial; OpenAI e Anthropic seguem o
-models.dev no seed e continuam mesclando a lista da conta (`GET /v1/models`) em
-runtime, porque ela depende da credencial do usuário.
+The catalog is monotonic for the gateways: Go/Zen models already in the catalog are
+preserved even when they leave the official tables or the live list, because those
+providers have no live-list refresh at runtime. New models enter from the public
+`GET /v1/models` list (only chat models with a supported protocol) or from the
+official table; OpenAI and Anthropic follow models.dev in the seed and keep
+merging the account list (`GET /v1/models`) at runtime, because it depends on the
+user's credential.

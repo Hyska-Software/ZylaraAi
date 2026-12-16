@@ -1,8 +1,8 @@
 /**
- * Garante que a documentação da UI generativa não saia de sincronia:
- * - todo exemplo ```ui de docs/GENUI.md é válido e não gera avisos de design;
- * - todo componente, regra e ícone do contrato está documentado;
- * - os exemplos canônicos usados pelo system prompt são válidos.
+ * Keeps the generative UI documentation in sync:
+ * - every ```ui example in docs/GENUI.md is valid and has no design warnings;
+ * - every contract component, rule, and icon is documented;
+ * - canonical examples used by the system prompt are valid.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -36,12 +36,12 @@ function uiBlocks(markdown: string): DocUiBlock[] {
 describe('docs/GENUI.md', () => {
   const blocks = uiBlocks(doc);
 
-  it('tem exemplos ```ui suficientes', () => {
+  it('has enough ```ui examples', () => {
     expect(blocks.length).toBeGreaterThanOrEqual(3);
   });
 
   for (const [index, { code, surface }] of blocks.entries()) {
-    it(`exemplo ${index + 1} é válido e sem avisos`, () => {
+    it(`example ${index + 1} is valid with no warnings`, () => {
       const result = parseGenUI(code, { surface });
       expect(result.diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
       expect(result.warnings.map((warning) => warning.code)).toEqual([]);
@@ -49,32 +49,32 @@ describe('docs/GENUI.md', () => {
     });
   }
 
-  it('documenta todos os componentes do contrato', () => {
+  it('documents every contract component', () => {
     for (const component of GENUI_COMPONENTS) {
       expect(doc).toContain(`\`${component.type}\``);
     }
   });
 
-  it('documenta todas as regras de design do contrato', () => {
+  it('documents every contract design rule', () => {
     for (const rule of GENUI_CONTRACT.rules) {
       expect(doc).toContain(rule.id);
     }
   });
 
-  it('documenta todos os ícones das ações', () => {
+  it('documents every action icon', () => {
     for (const icon of GENUI_ICONS) {
       expect(doc).toContain(icon);
     }
   });
 
-  it('aponta o contrato como fonte única', () => {
+  it('points to the contract as the single source of truth', () => {
     expect(doc).toContain('data/genui-contract.json');
     expect(doc).toContain('data/genui-fixtures.json');
     expect(doc).toContain('validate_ui');
   });
 
-  it('o exemplo "Ruim" realmente é inválido pelo motivo documentado', () => {
-    const section = doc.slice(doc.search(/### 12\.\d+ Ruim/));
+  it('the "Bad" example is invalid for the documented reason', () => {
+    const section = doc.slice(doc.search(/### 12\.\d+ Bad/));
     const match = /```json\r?\n([\s\S]*?)```/.exec(section);
     expect(match).not.toBeNull();
     const result = parseGenUI(match?.[1] ?? '');
@@ -87,14 +87,14 @@ describe('docs/GENUI.md', () => {
   });
 });
 
-describe('exemplos canônicos do system prompt', () => {
+describe('canonical system prompt examples', () => {
   for (const [file, surface] of [
     ['data/genui-example.json', 'chat'],
     ['data/genui-example-minimal.json', 'chat'],
     ['data/genui-example-interactive.json', 'chat'],
     ['data/genui-example-agents.json', 'agent'],
   ] as const) {
-    it(`${file} é válido e sem avisos`, () => {
+    it(`${file} is valid with no warnings`, () => {
       const result = parseGenUI(readFileSync(file, 'utf8'), { surface });
       expect(result.error).toBeNull();
       expect(result.warnings).toEqual([]);

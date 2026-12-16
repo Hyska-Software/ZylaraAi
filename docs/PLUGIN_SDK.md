@@ -1,20 +1,20 @@
 # Plugin SDK
 
-O SDK de referência vive em `packages/plugin-sdk`. O contrato é gerado de
-`data/plugin-contract.json` por `pnpm plugin:contract`; o runtime do host é a
-fonte de verdade para slots, permissões e limites.
+The reference SDK lives in `packages/plugin-sdk`. The contract is generated from
+`data/plugin-contract.json` by `pnpm plugin:contract`; the host runtime is the
+source of truth for slots, permissions and limits.
 
-`pnpm plugin:create <pasta> <plugin.id>` gera um plugin sandboxed completo
-(manifest, view, slot, backend, skill, locale e chave de teste Ed25519) a partir
-de `packages/create-zylara-plugin`. O pacote resultante instala no app depois de
-`pnpm plugin:build`/`pnpm plugin:sign` e `pnpm plugin:verify`.
+`pnpm plugin:create <folder> <plugin.id>` generates a complete sandboxed plugin
+(manifest, view, slot, backend, skill, locale and Ed25519 test key) from
+`packages/create-zylara-plugin`. The resulting package installs in the app after
+`pnpm plugin:build`/`pnpm plugin:sign` and `pnpm plugin:verify`.
 
-## Ciclo de um plugin sandboxed
+## Lifecycle of a sandboxed plugin
 
-1. O iframe carrega uma página do pacote em `zplugin`/`zplugin.localhost`.
-2. `<script src="/@zylara/sdk.js"></script>` instala `window.ZylaraPlugin`.
-3. O host envia `init` com tema, locale, bundle de tradução e contexto.
-4. O plugin chama `onTool` para expor tools e `rpc` para capacidades mediadas.
+1. The iframe loads a page from the package at `zplugin`/`zplugin.localhost`.
+2. `<script src="/@zylara/sdk.js"></script>` installs `window.ZylaraPlugin`.
+3. The host sends `init` with the theme, locale, translation bundle and context.
+4. The plugin calls `onTool` to expose tools and `rpc` for mediated capabilities.
 
 ```js
 ZylaraPlugin.on('init', ({ context }) => {
@@ -33,28 +33,28 @@ ZylaraPlugin.onTool(async ({ tool, arguments: args }) => {
 });
 ```
 
-`onTool` recebe todas as tools do plugin; o nome local está em `tool`. O backend
-oculto é iniciado sob demanda. Use `ZylaraPlugin.rpc('storage.set', …)` para
-persistir estado e `ZylaraPlugin.t('chave', 'fallback')` para i18n. Para navegar
-entre contribuições do próprio plugin use `ZylaraPlugin.openView(id)`,
-`openPanel(id)` e `closeOverlays()` (não há API para abrir views de outro plugin).
+`onTool` receives all of the plugin's tools; the local name is in `tool`. The hidden
+backend starts on demand. Use `ZylaraPlugin.rpc('storage.set', …)` to
+persist state and `ZylaraPlugin.t('key', 'fallback')` for i18n. To navigate
+between the plugin's own contributions use `ZylaraPlugin.openView(id)`,
+`openPanel(id)` and `closeOverlays()` (there is no API to open another plugin's views).
 
-Uma tool pode devolver `presentation` com `{ kind: 'genui', source }`. O host
-valida `source` com o mesmo contrato GenUI do Chat antes de renderizar; um
-bloco inválido vira erro da tool, não quebra a timeline.
+A tool can return `presentation` with `{ kind: 'genui', source }`. The host
+validates `source` with the same GenUI contract as the Chat before rendering; an
+invalid block becomes a tool error and does not break the timeline.
 
-## Temas no iframe
+## Themes in the iframe
 
-O host envia tokens CSS (`--background`, `--surface`, `--foreground`,
-`--foreground-muted`, `--border`, `--accent`, `--radius-*`, `--font-*`) em
-`init` e em cada troca de tema. Use-os diretamente; não assuma cores do host.
-`prefers-reduced-motion` é refletido em `html[data-reduce-motion="true"]`.
+The host sends CSS tokens (`--background`, `--surface`, `--foreground`,
+`--foreground-muted`, `--border`, `--accent`, `--radius-*`, `--font-*`) in
+`init` and on every theme change. Use them directly; do not assume host colors.
+`prefers-reduced-motion` is reflected in `html[data-reduce-motion="true"]`.
 
 ## Trusted
 
-Trusted não usa iframe. `runtime.entry` é avaliado na webview principal com um
-objeto `host`; registre React components/tools/handlers e limpe tudo em
-`deactivate`. Veja `plugins/fixtures/trusted-demo/main.js`.
+Trusted does not use an iframe. `runtime.entry` is evaluated in the main webview with a
+`host` object; register React components/tools/handlers and clean everything up in
+`deactivate`. See `plugins/fixtures/trusted-demo/main.js`.
 
 ```js
 host.registerPlugin({
@@ -71,40 +71,40 @@ host.registerPlugin({
 });
 ```
 
-Erros de um plugin trusted isolam a contribuição e desativam o plugin após 3
-falhas. O React compartilhado evita duas cópias do React e hooks inválidos.
-O bridge `host.stores.{ui,app,chat}` expõe `getState/setState/subscribe` apenas
-para a lane trusted; código sandboxed nunca recebe esses objetos.
+Errors from a trusted plugin isolate the contribution and disable the plugin after 3
+failures. Shared React avoids two copies of React and invalid hooks.
+The `host.stores.{ui,app,chat}` bridge exposes `getState/setState/subscribe` only
+to the trusted lane; sandboxed code never receives these objects.
 
-## Tipos
+## Types
 
-`packages/plugin-sdk/src/contract.generated.ts` contém `PLUGIN_API_VERSION`,
-`SLOT_IDS`, `COMPONENT_IDS`, `PERMISSION_IDS`, `RESERVED_PERMISSION_IDS` e
-`PLUGIN_LIMITS`. Mantenha o manifesto sincronizado com o contrato; o backend
-rejeita ids/slots/permissões desconhecidos.
+`packages/plugin-sdk/src/contract.generated.ts` contains `PLUGIN_API_VERSION`,
+`SLOT_IDS`, `COMPONENT_IDS`, `PERMISSION_IDS`, `RESERVED_PERMISSION_IDS` and
+`PLUGIN_LIMITS`. Keep the manifest in sync with the contract; the backend
+rejects unknown ids/slots/permissions.
 
-`packages/plugin-sdk/src/index.ts` tipa as contribuições:
+`packages/plugin-sdk/src/index.ts` types the contributions:
 
-| Tipo | `contributes` | Notas |
+| Type | `contributes` | Notes |
 |---|---|---|
-| `ModeContribution` | `modes` | `prompt`/`promptFile`, `profiles`, `tools.add/remove`, `writes`, `defaultOn`; permissão `agent.modes` |
-| `AgentTemplateContribution` | `agentTemplates` | capabilities deny-only, `permissionMode`; permissão `agent.templates` |
-| `SidebarTabContribution` | `ui.sidebarTabs` | `sidebars`, `entry`/`component`, `order`, `badge`; permissão `ui.sidebar` |
-| `ProviderContribution` | `providers` | `icon`, `authHeader`, `authPrefix`, `headers` (sem credenciais); permissão `providers` |
+| `ModeContribution` | `modes` | `prompt`/`promptFile`, `profiles`, `tools.add/remove`, `writes`, `defaultOn`; permission `agent.modes` |
+| `AgentTemplateContribution` | `agentTemplates` | deny-only capabilities, `permissionMode`; permission `agent.templates` |
+| `SidebarTabContribution` | `ui.sidebarTabs` | `sidebars`, `entry`/`component`, `order`, `badge`; permission `ui.sidebar` |
+| `ProviderContribution` | `providers` | `icon`, `authHeader`, `authPrefix`, `headers` (no credentials); permission `providers` |
 
-`PluginPermission` é derivado de `PERMISSION_IDS` e aceita os escopos
+`PluginPermission` is derived from `PERMISSION_IDS` and accepts the scopes
 (`ui.slot:*`, `ui.override:*`, `events:*`, `net:*`, `fs.read:*`, `fs.write:*`).
-`ReservedPermission` lista o que o host publica mas **não** implementa
-(`process.spawn`, `dialog`) — declarar uma dessas falha com
+`ReservedPermission` lists what the host publishes but **does not** implement
+(`process.spawn`, `dialog`) — declaring one of those fails with
 `PLUGIN_PERMISSION_RESERVED`.
 
-`plugins/fixtures/modes-demo` é o exemplo executável: dois modos (`review` com
-`promptFile` + `writes: "blocked"`, `deep-dive` inline) e um template de agente
-`reviewer` com `permissionMode: "read_only"`. Cada modo também aparece como slash
-command (`/<modeId>`, ou `/<plugin-slug>-<modeId>` em caso de colisão), e o
-template enviado ao backend leva `template: { pluginId, templateId }`, auditado
-como `agent.template`.
+`plugins/fixtures/modes-demo` is the runnable example: two modes (`review` with
+`promptFile` + `writes: "blocked"`, `deep-dive` inline) and an agent template
+`reviewer` with `permissionMode: "read_only"`. Each mode also appears as a slash
+command (`/<modeId>`, or `/<plugin-slug>-<modeId>` in case of collision), and the
+template sent to the backend carries `template: { pluginId, templateId }`, audited
+as `agent.template`.
 
-`plugins/fixtures/surfaces-demo` cobre a camada de UI: envolve `code.workbench`,
-substitui `settings.page` e injeta uma linha em `palette.actions` — o roteiro de
-aceitação para "qualquer alteração de UI".
+`plugins/fixtures/surfaces-demo` covers the UI layer: wraps `code.workbench`,
+replaces `settings.page` and injects a row into `palette.actions` — the acceptance
+script for "any UI change".

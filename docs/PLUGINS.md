@@ -1,69 +1,70 @@
 # Plugins
 
-Plataforma de plugins do Zylara: instalação assinada, UI sandboxed em iframe,
-tools/prompt/skills do agente, provedores declarativos e a lane **trusted** que
-roda na webview principal e pode substituir componentes, wrappers, o shell e CSS
-global.
+Zylara plugin platform: signed installation, sandboxed UI in an iframe,
+agent tools/prompt/skills, declarative providers and the **trusted** lane that
+runs in the main webview and can replace components, wrappers, the shell and
+global CSS.
 
-A fonte única do contrato é [`data/plugin-contract.json`](../data/plugin-contract.json);
-o JSON Schema do manifesto fica em
+The single source of truth for the contract is [`data/plugin-contract.json`](../data/plugin-contract.json);
+the manifest JSON Schema lives in
 [`data/plugin-manifest.schema.json`](../data/plugin-manifest.schema.json).
-Espelhos gerados ficam em `src-tauri/src/plugins/contract_generated.rs` e
-`packages/plugin-sdk`; `src/lib/plugins/contract.ts` projeta o JSON em tipos com
-guardas de paridade em tempo de compilação. Rode `pnpm plugin:contract` após
-editar o JSON.
+Generated mirrors live in `src-tauri/src/plugins/contract_generated.rs` and
+`packages/plugin-sdk`; `src/lib/plugins/contract.ts` projects the JSON into types
+with parity guards at compile time. Run `pnpm plugin:contract` after
+editing the JSON.
 
-## 1. Níveis de plugin
+## 1. Plugin levels
 
-| Nível | Runtime | Pode alterar | Código roda em |
+| Level | Runtime | Can change | Code runs in |
 |---|---|---|---|
-| **Declarative** | manifesto | botões em slots, views, painéis, comandos, abas de settings, temas, i18n | nada executa no host |
-| **Sandboxed** | iframe `sandbox="allow-scripts"` + backend JS oculto | UI própria, lógica, tools | origem `zplugin` isolada |
-| **Trusted** | JS na webview principal + React compartilhado | componentes de override do contrato, wrappers, shell, CSS global, stores via bridge, tools | webview principal |
+| **Declarative** | manifest | buttons in slots, views, panels, commands, settings tabs, themes, i18n | nothing executes on the host |
+| **Sandboxed** | `sandbox="allow-scripts"` iframe + hidden JS backend | its own UI, logic, tools | isolated `zplugin` origin |
+| **Trusted** | JS in the main webview + shared React | contract override components, wrappers, shell, global CSS, stores via bridge, tools | main webview |
 
-Código não confiável **nunca** roda na webview principal. Trusted é opt-in
-explícito (`pluginAllowTrusted` + permissão `unsafe.renderer`).
+Untrusted code **never** runs in the main webview. Trusted is an explicit
+opt-in (`pluginAllowTrusted` + the `unsafe.renderer` permission).
 
-## 1.1 Invariantes de confiança
+## 1.1 Trust invariants
 
-Regras que o host garante hoje e que um plugin não consegue contornar:
+Rules the host guarantees today and that a plugin cannot bypass:
 
-- **Consentimento fail-closed.** Toda instalação pelo usuário envia a lista de
-  permissões aprovada (`grantedPermissions`). Sem lista, um plugin novo é
-  instalado com zero grants (`permissions_incomplete`, desabilitado) e os
-  comandos de instalação do renderer respondem `PLUGIN_PERMISSIONS_REQUIRED`.
-- **Escopo explícito.** `fs.read:*`, `fs.write:*`, `ui.slot:*`, `ui.override:*`
-  e `events:*` não são grants válidos: só `net:*` declara wildcard no contrato.
-  Escopos são validados na instalação (`host` sintático, caminho absoluto sem
-  `..` e glob só no último segmento, id de slot/componente existente e não
-  reservado, escopo de evento declarado).
-- **Identidade da resposta de tool.** `plugin_call_result` exige `pluginId` e o
-  `nonce` sorteado na chamada pendente; o backend compara os dois com o dono da
-  chamada (`PLUGIN_CALL_MISMATCH`) e um plugin não responde pela chamada de outro;
-  resultados com mais de 4 imagens, mime fora da allowlist ou payload acima do
-  limite são recusados sem destruir a chamada pendente.
-- **Host pronto.** `dispatch_tool` recusa na hora
-  (`PLUGIN_RUNTIME_UNAVAILABLE`) enquanto o renderer não chamou
-  `plugin_runtime_ready`; nunca espera o timeout inteiro por um listener ausente.
-- **Permissão vale em tempo de render.** Contribuições trusted (override, shell,
-  CSS global, páginas, abas) são revalidadas em cada `build()`; revogar uma
-  permissão desmonta a superfície e recarrega o plugin trusted.
-- **CSS global custa `ui.css.global`.** `preset.css` não é atalho: sem a
-  permissão crítica o stylesheet é ignorado.
-- **Integridade do pacote.** Instalação grava arquivos e DB em uma transação
-  (com swap `.old`/`.new` no disco), rollback re-verifica a assinatura da versão
-  anterior e o boot compara o digest dos arquivos com o hash registrado
-  (`integrity_failed` quando diverge).
-- **Loja.** O pinning de chave do registry é por URL (troca de `keyId` exige
-  consentimento), `packageSha256` é obrigatório e o canal padrão é `stable`
-  (`beta` só em developer mode).
+- **Fail-closed consent.** Every user installation sends the list of approved
+  permissions (`grantedPermissions`). Without the list, a new plugin is
+  installed with zero grants (`permissions_incomplete`, disabled) and the
+  renderer installation commands respond `PLUGIN_PERMISSIONS_REQUIRED`.
+- **Explicit scope.** `fs.read:*`, `fs.write:*`, `ui.slot:*`, `ui.override:*`
+  and `events:*` are not valid grants: only `net:*` declares a wildcard in the
+  contract. Scopes are validated at installation (syntactic `host`, absolute
+  path without `..` and glob only in the last segment, existing and
+  non-reserved slot/component id, declared event scope).
+- **Tool response identity.** `plugin_call_result` requires `pluginId` and the
+  `nonce` drawn in the pending call; the backend compares both against the owner
+  of the call (`PLUGIN_CALL_MISMATCH`) and a plugin cannot answer another's call;
+  results with more than 4 images, a mime outside the allowlist or a payload
+  above the limit are refused without destroying the pending call.
+- **Host ready.** `dispatch_tool` refuses immediately
+  (`PLUGIN_RUNTIME_UNAVAILABLE`) while the renderer has not called
+  `plugin_runtime_ready`; it never waits the whole timeout for a missing
+  listener.
+- **Permission holds at render time.** Trusted contributions (override, shell,
+  global CSS, pages, tabs) are revalidated on every `build()`; revoking a
+  permission unmounts the surface and reloads the trusted plugin.
+- **Global CSS costs `ui.css.global`.** `preset.css` is not a shortcut: without
+  the critical permission the stylesheet is ignored.
+- **Package integrity.** Installation writes files and DB in one transaction
+  (with a `.old`/`.new` swap on disk), rollback re-verifies the signature of the
+  previous version and boot compares the files' digest with the recorded hash
+  (`integrity_failed` when it diverges).
+- **Store.** Registry key pinning is per URL (changing `keyId` requires
+  consent), `packageSha256` is mandatory and the default channel is `stable`
+  (`beta` only in developer mode).
 
-## 2. Estrutura de um pacote `.zplugin`
+## 2. Structure of a `.zplugin` package
 
 ```
 com.acme.notes-1.2.0.zplugin (ZIP)
   manifest.json
-  META-INF/signature.json          # assinatura opcional (obrigatória na loja)
+  META-INF/signature.json          # optional signature (mandatory in the store)
   ui/page.html
   ui/panel.html
   backend/index.html
@@ -72,11 +73,11 @@ com.acme.notes-1.2.0.zplugin (ZIP)
   locales/en.json, pt-BR.json, es.json
 ```
 
-O ZIP é validado antes de qualquer extração: sem `..`, caminho absoluto,
-symlink, ADS, nomes reservados do Windows, colisão case-insensitive, ZIP bomb
-(limites em `data/plugin-contract.json`) ou entradas especiais.
+The ZIP is validated before any extraction: no `..`, absolute path,
+symlink, ADS, reserved Windows names, case-insensitive collision, ZIP bomb
+(limits in `data/plugin-contract.json`) or special entries.
 
-### Manifesto
+### Manifest
 
 ```json
 {
@@ -195,196 +196,199 @@ symlink, ADS, nomes reservados do Windows, colisão case-insensitive, ZIP bomb
 }
 ```
 
-Trusted plugins usam `"runtime": { "ui": "trusted", "entry": "main.js" }` e
+Trusted plugins use `"runtime": { "ui": "trusted", "entry": "main.js" }` and
 `"trusted": true`.
 
-## 3. Slots e componentes
+## 3. Slots and components
 
-Slots disponíveis (catálogo em `data/plugin-contract.json`):
+Available slots (catalog in `data/plugin-contract.json`):
 `titlebar.actions`, `chat.sidebar.header`, `chat.sidebar.footer`,
 `chat.header.actions`, `chat.composer.toolbar`, `chat.welcome.actions`,
 `chat.message.actions`, `code.header.actions`, `code.panel.header`,
 `agent.sidebar.footer`, `right.panel.header`, `settings.plugins.header`,
-`plugins.detail.actions`, `artifact.preview.toolbar`, além de
-`sidebar.nav.before`/`sidebar.nav.after` nos três layouts.
+`plugins.detail.actions`, `artifact.preview.toolbar`, plus
+`sidebar.nav.before`/`sidebar.nav.after` in the three layouts.
 
-`titlebar.actions` e `app.titlebar.brand` continuam montados, mas o app não tem
-mais uma title bar dedicada: `titlebar.actions` aparece no fim da linha de chrome
-de cada layout (ao lado do pill de atualização) e `app.titlebar.brand` é apenas o
-**ícone** na linha de chrome da sidebar (ou na linha do centro, quando a sidebar
-está recolhida/compacta). O componente `layout.titlebar` foi aposentado e está em
+`titlebar.actions` and `app.titlebar.brand` remain mounted, but the app no
+longer has a dedicated title bar: `titlebar.actions` appears at the end of each
+layout's chrome row (next to the update pill) and `app.titlebar.brand` is only
+the **icon** in the sidebar chrome row (or in the center row, when the sidebar
+is collapsed/compact). The `layout.titlebar` component has been retired and is in
 `reservedComponents`.
 
-### Como habilitar uma superfície reservada
+### How to enable a reserved surface
 
-`reservedSlots` e `reservedComponents` listam as superfícies declaradas que este
-host **ainda não** monta; `scripts/check-plugin-surfaces.mjs` falha se um id
-"live" não estiver montado ou se um id reservado estiver montado. Habilitar uma
-superfície é sempre o mesmo par de passos, no mesmo commit:
+`reservedSlots` and `reservedComponents` list the declared surfaces that this
+host **does not yet** mount; `scripts/check-plugin-surfaces.mjs` fails if a
+"live" id is not mounted or if a reserved id is mounted. Enabling a surface is
+always the same pair of steps, in the same commit:
 
-1. montar `<Slot name="<id>" …/>`, `<PluginSlot slot="<id>" …/>` ou
-   `<ComponentSlot name="<id>">…</ComponentSlot>` no componente do host;
-2. remover o id de `reservedSlots`/`reservedComponents` em
-   `data/plugin-contract.json` e rodar `pnpm plugin:contract`.
+1. mount `<Slot name="<id>" …/>`, `<PluginSlot slot="<id>" …/>` or
+   `<ComponentSlot name="<id>">…</ComponentSlot>` in the host component;
+2. remove the id from `reservedSlots`/`reservedComponents` in
+   `data/plugin-contract.json` and run `pnpm plugin:contract`.
 
-`reservedPermissions` funciona do mesmo jeito para permissões sem API
-(`process.spawn`, `dialog`): o manifesto é recusado com
+`reservedPermissions` works the same way for permissions without an API
+(`process.spawn`, `dialog`): the manifest is refused with
 `PLUGIN_PERMISSION_RESERVED`.
 
-Alguns ids seguem reservados de propósito porque o host ainda **não tem** a
-superfície correspondente (não é só falta de mount): `agent.tabs` e
-`right.panel.tabs` descrevem faixas de abas genéricas que hoje não existem no
-centro de Agentes nem no dock direito — cada painel tem seu próprio strip
-(`code.panel.tabs`, `agent.panel.tabs`). Habilitá-los exige desenhar a faixa,
-não apenas montar um slot.
+Some ids stay reserved on purpose because the host still **does not have** the
+corresponding surface (it is not just a missing mount): `agent.tabs` and
+`right.panel.tabs` describe generic tab strips that do not exist today in the
+Agents center or in the right dock — each panel has its own strip
+(`code.panel.tabs`, `agent.panel.tabs`). Enabling them requires designing the
+strip, not just mounting a slot.
 
-Os componentes abaixo continuam em `reservedComponents` por decisão explícita —
-a região já é **wrappável** pelo slot hoc equivalente, então um plugin trusted
-consegue substituí-la renderizando sua própria UI no lugar de `children`:
+The components below stay in `reservedComponents` by explicit decision —
+the region is already **wrappable** by the equivalent hoc slot, so a trusted
+plugin can replace it by rendering its own UI in place of `children`:
 
-| Componente | Superfície equivalente | Por que não tem ComponentSlot |
+| Component | Equivalent surface | Why it has no ComponentSlot |
 |---|---|---|
-| `chat.composer.input` | `chat.composer.input.frame` | o textarea depende de ref, IME e `aria-activedescendant` do combobox |
-| `chat.message.tool-group` | `chat.message.tool.group.frame` | idem (grupo dentro do `<ol>` de steps) |
-| `chat.message.tool-row` | `chat.message.tool` (keyed por tool) | o renderer por tool já é o slot keyed |
-| `code.tab.strip` | `code.tab.strip.frame` | o strip é `RecipeDiv` com refs de sortable/drag |
-| `agent.tab.strip` | `agent.tabs` | faixa inexistente (ver acima) |
+| `chat.composer.input` | `chat.composer.input.frame` | the textarea depends on ref, IME and the combobox `aria-activedescendant` |
+| `chat.message.tool-group` | `chat.message.tool.group.frame` | same (group inside the `<ol>` of steps) |
+| `chat.message.tool-row` | `chat.message.tool` (keyed by tool) | the per-tool renderer is already the keyed slot |
+| `code.tab.strip` | `code.tab.strip.frame` | the strip is a `RecipeDiv` with sortable/drag refs |
+| `agent.tab.strip` | `agent.tabs` | nonexistent strip (see above) |
 | `agent.channel.view` | `agent.channel.view.frame` | — |
 | `agent.channel.message` | `agent.channel.message.before/after/body.frame` | — |
 | `agent.channel.composer` | `agent.channel.composer.frame` | — |
 
-`code.workbench`, `settings.page` e `settings.rail` **saíram** dessa lista: agora
-têm `ComponentSlot` de verdade (`WorkspaceCenter` e `SettingsDialog`), com
-fallback de identidade que repassa a árvore do host como `children` (o rail
-recebe `pluginTabs`, a página recebe `tab`). O fixture trusted
-`plugins/fixtures/surfaces-demo` demonstra os três: envolve o workbench, substitui
-a página de configurações e injeta uma linha declarativa em `palette.actions`.
+`code.workbench`, `settings.page` and `settings.rail` **left** that list: they now
+have a real `ComponentSlot` (`WorkspaceCenter` and `SettingsDialog`), with an
+identity fallback that forwards the host tree as `children` (the rail receives
+`pluginTabs`, the page receives `tab`). The trusted fixture
+`plugins/fixtures/surfaces-demo` demonstrates all three: it wraps the workbench,
+replaces the settings page and injects a declarative row into `palette.actions`.
 
-O *dock takeover* também é renderizado: `App.tsx` calcula `takeoverDock` a partir
-dos painéis com `takeover` e o mostra no lugar do dock do host até o usuário
-dispensá-lo (`dismissPluginDockTakeover`).
+*Dock takeover* is rendered too: `App.tsx` computes `takeoverDock` from the
+panels with `takeover` and shows it in place of the host dock until the user
+dismisses it (`dismissPluginDockTakeover`).
 
-### Painéis no dock direito (`ui.panel`)
+### Panels in the right dock (`ui.panel`)
 
-O painel é uma **aba do dock**, não uma página: o host mantém a faixa de abas e
-renderiza só o corpo (`PluginDockTabHost`), sem cabeçalho de página nem botão
-"voltar" repetido.
+The panel is a **dock tab**, not a page: the host keeps the tab strip and
+renders only the body (`PluginDockTabHost`), with no page header and no repeated
+"back" button.
 
-- **Code e Agentes**: a aba entra na faixa do `CodePanel`/`AgentPanel`, ao lado de
-  Arquivos/Alterações/Terminal e das abas do agente; voltar para uma aba do host
-  limpa `pluginDockTab` daquele layout.
-- **Chat**: o dock não tem faixa própria, então `PluginDockPanel` embrulha o
-  painel com o mesmo casco dos painéis de Artefatos/Fontes (largura persistida,
-  divisor, `bg-surface-raised`; sobreposto abaixo de 1120px) e monta uma faixa com
-  a aba **Artefatos** (volta ao dock do host) seguida das abas de plugin.
-- **Takeover** (`tab: false`): substitui o dock inteiro dentro do mesmo casco, com
-  o cabeçalho de página e o "voltar" que dispensa o takeover.
-- **Um painel por `(pluginId, tabId)`**: `dockTabsForLayout`
-  (`src/lib/plugins/ui/dock.ts`) deduplica declarações repetidas (manifesto +
-  `registerPanelTab`) e prefere a versão *trusted*. Atalhos declarativos em
-  `code.panel.tabs`/`agent.panel.tabs` que só reabrem uma aba já presente na faixa
-  são descartados (`isRedundantDockTabAction`), evitando duas abas iguais.
+- **Code and Agents**: the tab enters the `CodePanel`/`AgentPanel` strip, next to
+  Files/Changes/Terminal and the agent tabs; going back to a host tab clears
+  `pluginDockTab` for that layout.
+- **Chat**: the dock has no strip of its own, so `PluginDockPanel` wraps the
+  panel with the same shell as the Artifacts/Sources panels (persisted width,
+  divider, `bg-surface-raised`; overlaid below 1120px) and mounts a strip with
+  the **Artifacts** tab (back to the host dock) followed by the plugin tabs.
+- **Takeover** (`tab: false`): replaces the whole dock inside the same shell,
+  with the page header and the "back" that dismisses the takeover.
+- **One panel per `(pluginId, tabId)`**: `dockTabsForLayout`
+  (`src/lib/plugins/ui/dock.ts`) deduplicates repeated declarations (manifest +
+  `registerPanelTab`) and prefers the *trusted* version. Declarative shortcuts in
+  `code.panel.tabs`/`agent.panel.tabs` that only reopen a tab already present in
+  the strip are discarded (`isRedundantDockTabAction`), avoiding two identical
+  tabs.
 
-## 3.1 Abas de conteúdo nas sidebars (`ui.sidebarTabs`)
+## 3.1 Content tabs in the sidebars (`ui.sidebarTabs`)
 
-`contributes.ui.sidebarTabs[]` adiciona abas de conteúdo **dentro** da sidebar de
-qualquer layout (`sidebars: ["chat"|"code"|"agent"]`), sem tomar o centro:
+`contributes.ui.sidebarTabs[]` adds content tabs **inside** the sidebar of any
+layout (`sidebars: ["chat"|"code"|"agent"]`), without taking the center:
 
-- `entry` (sandboxed, iframe) ou `component` (trusted, exportado pelo `main.js`);
-- `order` (padrão 300) e `badge` (até 24 caracteres);
-- permissão `ui.sidebar`; limite `uiLimits.sidebarTabsPerPlugin`.
+- `entry` (sandboxed, iframe) or `component` (trusted, exported by `main.js`);
+- `order` (default 300) and `badge` (up to 24 characters);
+- permission `ui.sidebar`; limit `uiLimits.sidebarTabsPerPlugin`.
 
-A aba ativa é estado de UI por layout (`uiStore.pluginSidebarTab`); o corpo é
-renderizado por `PluginSidebarTabHost`, que aplica o `PluginBoundary` e respeita
-o "desativar plugin UI" (prefs).
+The active tab is per-layout UI state (`uiStore.pluginSidebarTab`); the body is
+rendered by `PluginSidebarTabHost`, which applies the `PluginBoundary` and
+respects "disable plugin UI" (prefs).
 
-## 3.2 Modos do harness (`contributes.modes`)
+## 3.2 Harness modes (`contributes.modes`)
 
-Um modo é um interruptor persistente por conversa que injeta instruções no bloco
-de plugins do system prompt e pode ajustar o catálogo de tools:
+A mode is a persistent per-conversation switch that injects instructions into
+the plugins block of the system prompt and can adjust the tool catalog:
 
-| Campo | Efeito |
+| Field | Effect |
 |---|---|
-| `profiles` | `chat` e/ou `code` (vazio = ambos) |
-| `prompt` / `promptFile` | texto injetado (um dos dois, ≤ `limits.modePromptChars`) |
-| `tools.add` | reexpõe tools do catálogo (`web_search`, `create_file`, …) |
-| `tools.remove` | esconde tools pelo nome (`install_plugin`, …) |
-| `writes: "blocked"` | esconde tools mutadoras; reforçado por prompt |
-| `defaultOn` | ativo por padrão até o usuário desligar |
+| `profiles` | `chat` and/or `code` (empty = both) |
+| `prompt` / `promptFile` | injected text (one of the two, ≤ `limits.modePromptChars`) |
+| `tools.add` | re-exposes catalog tools (`web_search`, `create_file`, …) |
+| `tools.remove` | hides tools by name (`install_plugin`, …) |
+| `writes: "blocked"` | hides mutating tools; reinforced by prompt |
+| `defaultOn` | active by default until the user turns it off |
 
-Permissão `agent.modes`. O estado vive em `code_events` (`plugin/modes`,
-append-only, último vence), é lido no backend a cada turno
-(`harness::plugin_modes`) e nunca vem do renderer. As chips do composer
-(`PluginModeChips`) e o comando `set_plugin_mode` são a interface; comandos
-declarativos usam `{ "kind": "toggleMode", "target": "<pluginId>:<modeId>" }`.
-O conjunto ativo entra no fingerprint de plugins, então alternar um modo invalida
-o snapshot de prompt (`break_reason=plugin_config_changed`).
+Permission `agent.modes`. The state lives in `code_events` (`plugin/modes`,
+append-only, last wins), is read in the backend on every turn
+(`harness::plugin_modes`) and never comes from the renderer. The composer chips
+(`PluginModeChips`) and the `set_plugin_mode` command are the interface;
+declarative commands use `{ "kind": "toggleMode", "target": "<pluginId>:<modeId>" }`.
+The active set enters the plugins fingerprint, so toggling a mode invalidates
+the prompt snapshot (`break_reason=plugin_config_changed`).
 
-Cada modo do layout ativo também vira um slash command (`pluginModeCommands` em
-`src/components/composer/commands.ts`): `/<modeId>` ou, quando o nome já está
-tomado por um builtin/command, `/<plugin-slug>-<modeId>`. Executar alterna o modo
-da conversa aberta e emite `zylara:plugin-mode-changed`, que as chips escutam.
+Each mode of the active layout also becomes a slash command (`pluginModeCommands`
+in `src/components/composer/commands.ts`): `/<modeId>` or, when the name is
+already taken by a builtin/command, `/<plugin-slug>-<modeId>`. Executing it
+toggles the mode of the open conversation and emits
+`zylara:plugin-mode-changed`, which the chips listen to.
 
-## 3.3 Templates de agentes (`contributes.agentTemplates`)
+## 3.3 Agent templates (`contributes.agentTemplates`)
 
-Templates aparecem na galeria de criação do layout Agentes com selo do plugin.
-`instructions`/`instructionsFile` (≤ `limits.templateInstructionsChars`),
+Templates appear in the creation gallery of the Agents layout with a plugin
+badge. `instructions`/`instructionsFile` (≤ `limits.templateInstructionsChars`),
 `starters`, `role`, `icon`, `permissionMode` (`read_only|edit|autonomous|review`)
-e `capabilities` — **deny-only**: só restringem os defaults, como os templates
-embutidos. Permissão `agent.templates`. Criar o agente continua sendo consentimento
-explícito no editor.
+and `capabilities` — **deny-only**: they only restrict the defaults, like the
+built-in templates. Permission `agent.templates`. Creating the agent is still
+explicit consent in the editor.
 
-Quando o agente nasce de um template de plugin, o renderer envia
-`template: { pluginId, templateId }` junto do `AgentInput`. O backend revalida
-(`validate_template`): o template precisa existir num plugin ativo, o agente não
-pode reativar uma capability que o template desativou (`AGENT_TEMPLATE_INVALID`),
-nem usar `null` ("todos") onde o template reduziu a lista, e `permissionMode` é
-deny-only (o template não pode iniciar o agente num modo mais autônomo que o
-escolhido no editor). A origem é gravada em `plugin_audit`
-(`capability = agent.template`, `decision = applied`) **e persistida na coluna
-`agents.template_json`**: o `Agent` devolvido à UI carrega `template`, então a
-galeria mostra de qual plugin a persona veio e a referência sobrevive a updates
-(o editor não reenvia o campo). Falha de auditoria só loga e nunca bloqueia a
-criação.
+When the agent is born from a plugin template, the renderer sends
+`template: { pluginId, templateId }` together with `AgentInput`. The backend
+revalidates (`validate_template`): the template must exist in an active plugin,
+the agent cannot re-enable a capability the template disabled
+(`AGENT_TEMPLATE_INVALID`), nor use `null` ("all") where the template reduced
+the list, and `permissionMode` is deny-only (the template cannot start the agent
+in a more autonomous mode than the one chosen in the editor). The origin is
+recorded in `plugin_audit` (`capability = agent.template`, `decision = applied`)
+**and persisted in the `agents.template_json` column**: the `Agent` returned to
+the UI carries `template`, so the gallery shows which plugin the persona came
+from and the reference survives updates (the editor does not resend the field).
+An audit failure only logs and never blocks creation.
 
-## 3.4 Provedores
+## 3.4 Providers
 
-Além de `contributes.providers` (plugins), o usuário pode criar provedores em
-Configurações → Provedores → "Adicionar provedor" (id `custom__<slug>`), com
-baseUrl, auth header/prefix, headers estáticos e lista manual de modelos. Os dois
-caminhos entram no mesmo catálogo (`AppState::catalog_with_plugins`), então Chat,
-Code e Agentes resolvem modelo/credencial pelo mesmo caminho; a UI marca a origem
-(`origin: custom|plugin`). Só `openai-chat` é suportado; `http://` apenas em
-localhost (Ollama/LM Studio/vLLM). Credenciais nunca são declarativas: headers
-`authorization`/`cookie`/`host` são recusados no manifesto.
+Besides `contributes.providers` (plugins), the user can create providers in
+Settings → Providers → "Add provider" (id `custom__<slug>`), with
+baseUrl, auth header/prefix, static headers and a manual model list. Both
+paths enter the same catalog (`AppState::catalog_with_plugins`), so Chat,
+Code and Agents resolve model/credential through the same path; the UI marks the
+origin (`origin: custom|plugin`). Only `openai-chat` is supported; `http://` only
+on localhost (Ollama/LM Studio/vLLM). Credentials are never declarative:
+`authorization`/`cookie`/`host` headers are refused in the manifest.
 
-O botão "Testar conexão" usa `validate_provider` para provedores do catálogo e
-`test_custom_provider` (mesmo probe, restrito a ids `custom__…`) para os definidos
-pelo usuário. Um `icon` declarado no provedor é resolvido pelo `ProviderGlyph`
-antes do fallback de iniciais.
+The "Test connection" button uses `validate_provider` for catalog providers and
+`test_custom_provider` (same probe, restricted to `custom__…` ids) for
+user-defined ones. An `icon` declared in the provider is resolved by
+`ProviderGlyph` before the initials fallback.
 
-Componentes que trusted pode substituir/wrapar:
+Components that trusted can replace/wrap:
 `layout.shell`, `layout.center`, `chat.welcome`, `settings.dialog`, `plugins.view`
-e os demais ids listados em `components` no contrato.
-Views/painéis, abas de sidebar e slots cobrem o restante da UI sem expor IDs
-internos.
+and the other ids listed in `components` in the contract.
+Views/panels, sidebar tabs and slots cover the rest of the UI without exposing
+internal IDs.
 
-Contribuições declarativas em slots podem ser um botão (`action` + `title`) ou
-um iframe (`entry`). Views e painéis aparecem na sidebar/painel direito; abas de
-settings usam o dialogo existente. Todos os rótulos passam por i18n
-(`plugin.<id>.<chave>` ou uma key explícita `namespace:key`).
+Declarative contributions in slots can be a button (`action` + `title`) or
+an iframe (`entry`). Views and panels appear in the sidebar/right panel; settings
+tabs use the existing dialog. All labels go through i18n
+(`plugin.<id>.<key>` or an explicit `namespace:key` key).
 
-## 4. Runtime sandboxed
+## 4. Sandboxed runtime
 
-- Iframe sem `allow-same-origin`, carregado de `zplugin` (`zplugin.localhost` no
-  Windows), com CSP próprio.
-- SDK virtual em `zplugin…/@zylara/sdk.js`; disponível como `window.ZylaraPlugin`.
-- Handshake obrigatório: o frame precisa enviar `ready` antes de `rpc`,
-  `tool-result` ou `host-action`; o pai valida `event.source` em cada mensagem e
-  `ready` é idempotente (replay reenvia o `init`, sem repetir o callback).
-- Backend oculto é montado sob demanda na primeira tool/command.
-- Resultados de tools limitados a 120k chars e a 4 imagens PNG/JPEG/WebP/GIF;
-  o resultado precisa carregar o `pluginId` que respondeu.
+- Iframe without `allow-same-origin`, loaded from `zplugin` (`zplugin.localhost` on
+  Windows), with its own CSP.
+- Virtual SDK at `zplugin…/@zylara/sdk.js`; available as `window.ZylaraPlugin`.
+- Mandatory handshake: the frame must send `ready` before `rpc`,
+  `tool-result` or `host-action`; the parent validates `event.source` on every
+  message and `ready` is idempotent (replay resends the `init`, without repeating
+  the callback).
+- The hidden backend is mounted on demand on the first tool/command.
+- Tool results limited to 120k chars and to 4 PNG/JPEG/WebP/GIF images;
+  the result must carry the `pluginId` that answered.
 
 ```js
 ZylaraPlugin.on('init', () => {
@@ -399,10 +403,10 @@ ZylaraPlugin.onTool(async ({ tool, arguments: args }) => {
 });
 ```
 
-## 5. Runtime trusted
+## 5. Trusted runtime
 
-`main.js` é avaliado com um `host` estreito que compartilha React/ReactDOM e
-expõe:
+`main.js` is evaluated with a narrow `host` that shares React/ReactDOM and
+exposes:
 
 ```js
 host.registerPlugin({ activate(host) {}, deactivate() {} });
@@ -421,136 +425,137 @@ host.on(event, handler);
 host.rpc(method, params);
 ```
 
-Substituições exigem `ui.override:<componente>`; shell exige `ui.shell`; CSS
-exige `ui.css.global`. Wrappers recebem `Host` + `children`. O loader valida
-`unsafe.renderer`, isola erros, desativa após 3 falhas e chama `deactivate` ao
-desabilitar.
+Replacements require `ui.override:<component>`; shell requires `ui.shell`; CSS
+requires `ui.css.global`. Wrappers receive `Host` + `children`. The loader
+validates `unsafe.renderer`, isolates errors, disables after 3 failures and calls
+`deactivate` when disabling.
 
-Fixtures: `plugins/fixtures/sandbox-demo`, `trusted-demo` e `provider-demo`.
-O fixture trusted demonstra override de `chat.welcome`, wrapper de
-`layout.shell`, React view/painel, CSS global e tool handler. O fixture provider
-demonstra um provedor OpenAI-compatible declarativo.
+Fixtures: `plugins/fixtures/sandbox-demo`, `trusted-demo` and `provider-demo`.
+The trusted fixture demonstrates overriding `chat.welcome`, wrapping
+`layout.shell`, a React view/panel, global CSS and a tool handler. The provider
+fixture demonstrates a declarative OpenAI-compatible provider.
 
-## 6. Tools, prompt e skills
+## 6. Tools, prompt and skills
 
 - Wire name: `plugin__<slug>__<tool>` (≤64 chars).
-- Perfis `chat`/`code`; subagentes não recebem tools/prompt de plugin por padrão.
-- Colisão de wire name rejeita a tool e registra log.
-- Execução: Rust emite `zylara:plugin-tool-call`, o renderer chama o handler
-  trusted ou o backend iframe e responde via `plugin_call_result`.
-- Prompt sections: 4k chars por plugin, 12k total, delimitadas e marcadas como
-  configuração (não autoridade). O fingerprint entra no `config_hash`; mudanças
-  habilitam epoch novo com `break_reason=plugin_config_changed`.
-- Skills: source `plugin:<id>`, entram no catálogo normal, scripts passam pelas
-  tools de código existentes.
-- Auditoria: `plugin_audit` e `plugin_tool_calls`; segredos nunca aparecem.
+- Profiles `chat`/`code`; subagents do not receive plugin tools/prompt by default.
+- Wire name collision rejects the tool and records a log.
+- Execution: Rust emits `zylara:plugin-tool-call`, the renderer calls the
+  trusted handler or the iframe backend and responds via `plugin_call_result`.
+- Prompt sections: 4k chars per plugin, 12k total, delimited and marked as
+  configuration (not authority). The fingerprint enters `config_hash`; changes
+  enable a new epoch with `break_reason=plugin_config_changed`.
+- Skills: source `plugin:<id>`, enter the normal catalog, scripts go through the
+  existing code tools.
+- Audit: `plugin_audit` and `plugin_tool_calls`; secrets never appear.
 
-## 7. Permissões e broker
+## 7. Permissions and broker
 
-Catálogo e risco em `data/plugin-contract.json`. Escopos:
+Catalog and risk in `data/plugin-contract.json`. Scopes:
 
-- `ui.slot:<slot>`, `ui.override:<componente>` — id precisa existir no contrato
-  e não ser reservado; **sempre exatos** (sem `:*`).
+- `ui.slot:<slot>`, `ui.override:<component>` — the id must exist in the contract
+  and not be reserved; **always exact** (no `:*`).
 - `ui.view`, `ui.nav`, `ui.sidebar`, `ui.panel`, `ui.settings`, `ui.command`,
   `ui.artifact`, `ui.variant`, `ui.preset`, `ui.genui`, `ui.shell`,
   `ui.css.global`, `ui.theme`
 - `agent.tools`, `agent.prompt`, `agent.skills`, `agent.modes`, `agent.templates`
 - `providers`, `chat.read`, `chat.write`, `commands`, `hotkeys`, `events:<scope>`
-  (escopo precisa ser um escopo de evento declarado)
-- `net:<host>` (HTTPS, host **exato** — subdomínios exigem `net:*.dominio.com`;
-  allowlist, redirects revalidados por origem, loopback/privado bloqueado —
-  inclusive IPv4 mapeado em IPv6 e multicast). `net:*` é o **único** wildcard
-  aceito sem escopo de família.
-- `fs.read:<glob>`, `fs.write:<glob>` (caminho absoluto, sem `..`, glob só no
-  último segmento; `fs.read:*` não é grant)
+  (the scope must be a declared event scope)
+- `net:<host>` (HTTPS, **exact** host — subdomains require `net:*.domain.com`;
+  allowlist, redirects revalidated by origin, loopback/private blocked —
+  including IPv4 mapped in IPv6 and multicast). `net:*` is the **only** wildcard
+  accepted without a family scope.
+- `fs.read:<glob>`, `fs.write:<glob>` (absolute path, no `..`, glob only in the
+  last segment; `fs.read:*` is not a grant)
 
-O broker Rust expõe: `storage.*`, `settings.*`, `secrets.has/names`,
-`net.request` (com injeção de segredo), `chat.read`, `chat.list`, `log`,
-`notify`, `opener.open`, `clipboard.read`, `fs.read/write/list` e `ping`.
-Nenhum `invoke` genérico. Negação sempre vira `PLUGIN_PERMISSION_DENIED` e é
-auditada.
+The Rust broker exposes: `storage.*`, `settings.*`, `secrets.has/names`,
+`net.request` (with secret injection), `chat.read`, `chat.list`, `log`,
+`notify`, `opener.open`, `clipboard.read`, `fs.read/write/list` and `ping`.
+No generic `invoke`. Denial always becomes `PLUGIN_PERMISSION_DENIED` and is
+audited.
 
-Segredos usam `secrets.json` com namespace `plugin:<id>:<key>`; `hasSecret`
-não retorna o valor; `net.request.secret` injeta o header no backend.
+Secrets use `secrets.json` with the namespace `plugin:<id>:<key>`; `hasSecret`
+does not return the value; `net.request.secret` injects the header in the backend.
 
-## 8. Ciclo de vida e dados
+## 8. Lifecycle and data
 
-Tabelas aditivas: `plugins`, `plugin_permissions`, `plugin_settings`,
+Additive tables: `plugins`, `plugin_permissions`, `plugin_settings`,
 `plugin_state`, `plugin_logs`, `plugin_audit`, `plugin_tool_calls`,
 `plugin_store_cache`, `plugin_publisher_keys`, `plugin_publishers`,
 `plugin_cache_state`.
 
-Instalação:
-1. staging em `<app-data>/plugins/.staging/<uuid>`;
-2. ZIP/manifesto/limites/assinatura verificados (razão de compressão e tamanho
-   por arquivo são checados **antes** de inflar);
-3. extração para o staging e troca atômica com a versão viva (`<versão>.old`
-   guarda a anterior até o DB confirmar);
-4. DB + permissões + pin da chave do publisher em **uma transação**;
-5. reload da registry de contribuições.
+Installation:
+1. staging in `<app-data>/plugins/.staging/<uuid>`;
+2. ZIP/manifest/limits/signature verified (compression ratio and size
+   per file are checked **before** inflating);
+3. extraction to staging and atomic swap with the live version (`<version>.old`
+   keeps the previous one until the DB confirms);
+4. DB + permissions + publisher key pin in **one transaction**;
+5. reload of the contribution registry.
 
-Updates preservam a versão anterior para rollback; rollback re-lê a versão
-anterior do disco, verifica a assinatura (`META-INF/signature.json`) e recusa a
-promoção quando os arquivos mudaram depois do install. Ao subir, o host compara
-o digest dos pacotes ativos com o hash registrado (uma vez por processo) e
-desabilita com `integrity_failed` quando diverge. Uninstall com `keepData`
-preserva KV/settings/secrets. Revogação desabilita sem apagar dados. Safe mode
-(`--safe-mode`/`--disable-plugins`, crash marker ou setting) não carrega
-terceiros e permite recuperar um por um.
+Updates preserve the previous version for rollback; rollback re-reads the
+previous version from disk, verifies the signature (`META-INF/signature.json`)
+and refuses promotion when the files changed after install. On startup, the host
+compares the digest of active packages with the recorded hash (once per process)
+and disables with `integrity_failed` when it diverges. Uninstall with `keepData`
+preserves KV/settings/secrets. Revocation disables without deleting data. Safe
+mode (`--safe-mode`/`--disable-plugins`, crash marker or setting) does not load
+third parties and allows recovering one by one.
 
-## 9. Loja e assinaturas
+## 9. Store and signatures
 
-O registry é JSON assinado (Ed25519); a assinatura cobre o JSON canônico sem o
-campo `signature`. A chave do registry é pinada **pela URL do registry**: um
-índice assinado por outro `keyId` é recusado com `PLUGIN_REGISTRY_KEY_CHANGED`
-até o usuário consentir com a rotação. Chaves de publisher também são pinadas;
-troca exige confirmação digitada do id do plugin (`PLUGIN_KEY_CHANGED`) e a
-chave antiga é revogada após a instalação. Chave revogada bloqueia a atualização.
+The registry is signed JSON (Ed25519); the signature covers the canonical JSON
+without the `signature` field. The registry key is pinned **by the registry URL**:
+an index signed by another `keyId` is refused with `PLUGIN_REGISTRY_KEY_CHANGED`
+until the user consents to the rotation. Publisher keys are also pinned; a
+change requires typed confirmation of the plugin id (`PLUGIN_KEY_CHANGED`) and
+the old key is revoked after installation. A revoked key blocks updates.
 
-O cliente baixa com HTTPS/limite, exige `packageSha256` (índice sem hash é
-inválido), valida id/versão do manifesto e a assinatura do publisher contra a
-chave do índice **antes** de extrair. Canais: só `stable` é oferecido por
-padrão — candidatos `beta` exigem developer mode (`PLUGIN_CHANNEL_BLOCKED`
-fora dele). `yanked`, `minAppVersion`, revogações e cache HTTP (ETag) estão no
-índice. O registry local (`file://` ou caminho) só funciona em developer mode.
-Vários registries (oficial + empresa) podem ser configurados separados por
-vírgula/linha; cada índice tem chave pinada independente e a UI mostra
-canal/origem do candidato.
+The client downloads over HTTPS/limit, requires `packageSha256` (an index
+without a hash is invalid), validates the manifest id/version and the publisher
+signature against the index key **before** extracting. Channels: only `stable`
+is offered by default — `beta` candidates require developer mode
+(`PLUGIN_CHANNEL_BLOCKED` outside it). `yanked`, `minAppVersion`, revocations
+and HTTP cache (ETag) are in the index. The local registry (`file://` or path)
+only works in developer mode. Multiple registries (official + company) can be
+configured separated by comma/line; each index has an independent pinned key and
+the UI shows the candidate's channel/origin.
 
-Fixtures locais: `plugins/fixtures/registry.json` (assine/regenere com o CLI).
+Local fixtures: `plugins/fixtures/registry.json` (sign/regenerate with the CLI).
 
 ## 10. UI
 
-Sidebar → **Plugins** (Installed / Discover / Updates), detalhe com publisher,
-assinatura, permissões, tools, prompt, skills, logs/auditoria, segredos, temas,
-auto-update, rollback e uninstall. Configurações → Plugins: registry,
-auto-update, developer mode, trusted, safe mode e "desativar todos".
+Sidebar → **Plugins** (Installed / Discover / Updates), detail with publisher,
+signature, permissions, tools, prompt, skills, logs/audit, secrets, themes,
+auto-update, rollback and uninstall. Settings → Plugins: registry,
+auto-update, developer mode, trusted, safe mode and "disable all".
 
-Temas contribuídos por plugins (`ui.themes`) aparecem no seletor normal
-Configurações → Temas, com selo de plugin, e são persistidos em
-`settings.themeId` como qualquer tema instalado. Não existe seletor separado
-de temas de plugin; desabilitar ou desinstalar o plugin remove o tema e volta
-o seletor para o tema ativo padrão.
+Themes contributed by plugins (`ui.themes`) appear in the normal
+Settings → Themes selector, with a plugin badge, and are persisted in
+`settings.themeId` like any installed theme. There is no separate selector for
+plugin themes; disabling or uninstalling the plugin removes the theme and returns
+the selector to the default active theme.
 
-O painel/views de plugins ocupam o centro/painel direito; slots aparecem na
-linha de chrome do layout, sidebar, composer e detalhe. Templates/shapes são os
-componentes do design system (nenhum CSS solto na UI do host).
+The plugin panel/views occupy the center/right panel; slots appear in the
+layout chrome row, sidebar, composer and detail. Templates/shapes are the design
+system components (no loose CSS in the host UI).
 
-Instalação por arquivo (`.zplugin`, picker ou drag & drop), URL inspecionada e
-deep link (`zylara://plugin/install?url=https%3A%2F%2F…` ou
-`zylara://plugin/https%3A%2F%2F…`) sempre passam por inspeção + consentimento.
+Installation by file (`.zplugin`, picker or drag & drop), inspected URL and
+deep link (`zylara://plugin/install?url=https%3A%2F%2F…` or
+`zylara://plugin/https%3A%2F%2F…`) always go through inspection + consent.
 
-O agente também pode instalar um plugin pelo tool `install_plugin`:
+The agent can also install a plugin through the `install_plugin` tool:
 
-- Code: caminho `.zplugin` dentro do workspace ou URL HTTPS.
-- Chat: apenas URL HTTPS.
-- O pacote é validado, as permissões declaradas ficam registradas e o plugin é
-  gravado **desativado** (`activation_required`); nenhum código do plugin roda.
-- O tool nunca substitui um plugin já instalado. O usuário revisa as permissões
-  e ativa o plugin em Settings → Plugins; a ativação é o consentimento.
-- Fora do developer mode o pacote precisa ser assinado.
+- Code: `.zplugin` path inside the workspace or HTTPS URL.
+- Chat: HTTPS URL only.
+- The package is validated, the declared permissions are recorded and the plugin
+  is stored **disabled** (`activation_required`); no plugin code runs.
+- The tool never replaces an already installed plugin. The user reviews the
+  permissions and activates the plugin in Settings → Plugins; activation is the
+  consent.
+- Outside developer mode the package must be signed.
 
-## 11. CLI e fixtures
+## 11. CLI and fixtures
 
 ```bash
 node scripts/plugin/cli.mjs init plugins/fixtures/sandbox-demo com.acme.notes
@@ -569,53 +574,54 @@ node scripts/plugin/cli.mjs registry plugins/fixtures --base-url "" \
   --out plugins/fixtures/registry.json
 ```
 
-`init` também gera um par Ed25519 de fixture. Nunca reutilize as chaves de
-fixture para um publisher real.
+`init` also generates an Ed25519 fixture pair. Never reuse the fixture keys for
+a real publisher.
 
-## 12. Modo Plugin Creator (`/creator`)
+## 12. Plugin Creator mode (`/creator`)
 
-`/creator` funciona em conversas do **Chat** (sem workspace) e do **Code** (em
-qualquer pasta). Ativa um modo persistente da conversa (evento `creator/mode`,
-independente do modo Plano), injeta o workflow de criação de plugins e expõe a
-tool `plugin_studio`; `validate_plugin` continua disponível no Code para pacotes
-e pastas do workspace, e `install_plugin` continua para URLs/paths do Code.
+`/creator` works in **Chat** conversations (no workspace) and **Code**
+conversations (in any folder). It activates a persistent conversation mode
+(`creator/mode` event, independent of Plan mode), injects the plugin creation
+workflow and exposes the `plugin_studio` tool; `validate_plugin` remains
+available in Code for workspace packages and folders, and `install_plugin`
+remains for Code URLs/paths.
 
-A fonte do plugin fica em `<app-data>/plugin-studio/<conversation>/<slug>` no
-Chat, ou em `<workspace>/plugins/<slug>` no Code com workspace confiável
-(`target=studio` usa app-data em qualquer layout). O `plugin_studio` faz
-`init` → `write` → `validate` → `pack` (assinatura Ed25519) → `install`
-(sempre desativado). A chave do studio e o `studio.json` nunca entram no
-`.zplugin`; `write`/`read`/`remove` rejeitam `META-INF/**`.
+The plugin source lives in `<app-data>/plugin-studio/<conversation>/<slug>` in
+Chat, or in `<workspace>/plugins/<slug>` in Code with a trusted workspace
+(`target=studio` uses app-data in any layout). `plugin_studio` does
+`init` → `write` → `validate` → `pack` (Ed25519 signature) → `install`
+(always disabled). The studio key and `studio.json` never enter the
+`.zplugin`; `write`/`read`/`remove` reject `META-INF/**`.
 
-O conhecimento é autocontido nas skills embarcadas `plugin-authoring`,
+The knowledge is self-contained in the embedded skills `plugin-authoring`,
 `plugin-manifest`, `plugin-ui`, `plugin-genui`, `plugin-agent`,
-`plugin-trusted` e `plugin-package`; o agente não lê contrato/schema/docs/
-fixtures do repositório nem pede um guia ao usuário. As tabelas factuais são
-geradas por `scripts/build-plugin-skills.mjs` a partir do contrato e do schema,
-com `--check` no teste de paridade.
+`plugin-trusted` and `plugin-package`; the agent does not read the repository
+contract/schema/docs/fixtures nor ask the user for a guide. The factual tables
+are generated by `scripts/build-plugin-skills.mjs` from the contract and the
+schema, with `--check` in the parity test.
 
-O agente nunca ativa o plugin nem concede permissões: o pacote instalado pelo
-studio fica `activation_required`; o usuário revisa e ativa em Settings →
-Plugins. Trusted exige `allowTrusted`, `unsafe.renderer`, assinatura e
-consentimento.
+The agent never activates the plugin nor grants permissions: the package
+installed by the studio stays `activation_required`; the user reviews and
+activates it in Settings → Plugins. Trusted requires `allowTrusted`,
+`unsafe.renderer`, signature and consent.
 
-`/creator off` (ou o chip no composer) desativa o modo. O modo não substitui o
-modo Plano: com ambos ativos, o agente primeiro planeja e só implementa após a
-aprovação.
+`/creator off` (or the composer chip) disables the mode. The mode does not
+replace Plan mode: with both active, the agent first plans and only implements
+after approval.
 
-## 13. Verificação
+## 13. Verification
 
 - `pnpm typecheck`
 - `pnpm test`
 - `pnpm i18n:check`
-- `pnpm plugin:check` (contrato, skills e superfícies montadas)
+- `pnpm plugin:check` (contract, skills and mounted surfaces)
 - `cd src-tauri && cargo check`
 - `cd src-tauri && cargo test --lib plugins::`
-- Smoke manual: instalar `.zplugin`, abrir view/painel/aba de sidebar, conceder/revogar
-  permissão, ver tool no Chat/Code, alternar um modo de plugin, criar agente por
-  template de plugin, habilitar plugin e conferir `plugin_config_changed`, safe
+- Manual smoke: install `.zplugin`, open view/panel/sidebar tab, grant/revoke
+  permission, see tool in Chat/Code, toggle a plugin mode, create agent from
+  plugin template, enable plugin and check `plugin_config_changed`, safe
   mode, update/rollback.
 
-Fora do v1 (issue): dylibs Rust, sandbox de SO/sidecar para pacotes públicos,
-WASM, OAuth broker, pagamentos, telemetria e dependências plugin→plugin.
-`process.spawn` fica em `reservedPermissions` até existir um sandbox de processo.
+Out of v1 (issue): Rust dylibs, OS/sidecar sandbox for public packages,
+WASM, OAuth broker, payments, telemetry and plugin→plugin dependencies.
+`process.spawn` stays in `reservedPermissions` until a process sandbox exists.
