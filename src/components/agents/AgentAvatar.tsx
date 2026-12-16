@@ -45,11 +45,11 @@ export function AgentAvatar({
   const avatar = safeAvatar(rawAvatar);
   const running = activity === 'running';
   const animated = running && !reduceMotion;
-  const framed = avatar.shape !== 'mascot';
+  const framed = avatar.kind !== 'mascot' && avatar.shape !== 'mascot';
   const frame =
-    avatar.shape === 'mascot'
-      ? 'bg-transparent'
-      : cn(' bg-surface-active/70', FRAME_RADIUS[avatar.shape]);
+    framed && avatar.shape !== 'mascot'
+      ? cn('bg-surface-active/70', FRAME_RADIUS[avatar.shape])
+      : '';
 
   return (
     <span

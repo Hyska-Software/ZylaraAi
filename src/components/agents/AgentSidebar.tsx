@@ -22,7 +22,7 @@ import { AgentSidebarEmptyState } from './sidebar/AgentSidebarEmptyState';
 import { AgentSidebarFooter } from './sidebar/AgentSidebarFooter';
 import { AgentSidebarThreadRow } from './sidebar/AgentSidebarThreadRow';
 import { departmentKey, localizedDepartment } from './agentUtils';
-import { compareText, localeLowerCase } from '@/lib/i18n/format';
+import { compareText } from '@/lib/i18n/format';
 import {
   Button,
   Dialog,
@@ -54,6 +54,7 @@ import {
   cn,
   compareConversationOrder,
   createSerialRunner,
+  modKey,
   sortStableByOrder,
 } from '@/lib/utils';
 import { SidebarChromeRow } from '@/components/layout/SidebarChromeRow';
@@ -76,15 +77,13 @@ export interface AgentSidebarProps {
 }
 
 /**
- * Left sidebar of the Agentes layout (DESIGN §5): masthead, primary action,
- * search, live activity band, grouped agent/thread/channel sections and the
- * footer with navigation, settings and the layout switch. With the compact rail
- * active the masthead actions (right panel, task board, new agent) and the
- * search row belong to the rail; only the New conversation button stays here.
+ * Left sidebar of the Agents layout (DESIGN §5): masthead, primary action,
+ * integrated-search launcher, live activity band, grouped agent/thread/channel
+ * sections and the footer with navigation, settings and the layout switch. With
+ * the compact rail active, search and masthead actions belong to the rail.
  */
 export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
   const { t } = useTranslation('agents');
-  const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [collapsedDepartments, setCollapsedDepartments] = useState<Set<string>>(new Set());
   const [deleteTarget, setDeleteTarget] = useState<Agent | null>(null);
@@ -95,7 +94,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
   const activeTurnCount = useChatStore(
     (state) => Object.keys(state.streamsByConversation).length,
   );
-  const agentSearchOpen = useUiStore((state) => state.agentSearchOpen);
+  const setCommandPaletteOpen = useUiStore((state) => state.setCommandPaletteOpen);
   const agentTaskBoardOpen = useUiStore((state) => state.agentTaskBoardOpen);
   const setAgentTaskBoardOpen = useUiStore((state) => state.setAgentTaskBoardOpen);
   const [channels, setChannels] = useState<AgentChannel[]>([]);
@@ -154,9 +153,6 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
     window.dispatchEvent(new CustomEvent('zylara:channels-changed'));
   };
 
-  /* The rail owns the search toggle once it is active, so the row only exists
-     while the rail asks for it (the classic layout keeps it always open). */
-  const searchVisible = !compactRailEnabled || agentSearchOpen;
   const agentNav = useMemo(
     () =>
       navEntries('agent', ui.nav, {
@@ -184,12 +180,6 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
       });
     }
   }, [activeAgentId]);
-
-  /* Hiding the row (rail toggled off) also drops the filter, so the list never
-     stays filtered without a visible field. */
-  useEffect(() => {
-    if (!searchVisible && query) setQuery('');
-  }, [query, searchVisible]);
 
   const loadChannels = useCallback(() => {
     void Promise.all([api.listAgentChannels(), api.listAgentChannelInboxCounts()])
@@ -241,43 +231,9 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
       .map(([department, groupAgents]) => ({ department, agents: groupAgents }));
   }, [agents]);
 
-  const normalizedQuery = localeLowerCase(query.trim());
-  const matches = (agent: Agent) => {
-    if (!normalizedQuery) return true;
-    const haystack = localeLowerCase(
-      `${agent.name} ${agent.role} ${agent.description} ${agent.department}`,
-    );
-    return (
-      haystack.includes(normalizedQuery) ||
-      threadsFor(agent.id).some((thread) =>
-        localeLowerCase(thread.title).includes(normalizedQuery),
-      )
-    );
-  };
-
-  const visiblePinned = useMemo(
-    () => pinned.filter(matches),
-    [pinned, normalizedQuery, conversations],
-  );
-  const visibleChannels = useMemo(
-    () =>
-      normalizedQuery
-        ? channels.filter((channel) =>
-            localeLowerCase(channel.name).includes(normalizedQuery),
-          )
-        : channels,
-    [channels, normalizedQuery],
-  );
-  const visibleGroups = useMemo(
-    () =>
-      groups
-        .map((group) => ({
-          ...group,
-          agents: group.agents.filter((agent) => !agent.pinned && matches(agent)),
-        }))
-        .filter((group) => group.agents.length > 0),
-    [groups, normalizedQuery, conversations],
-  );
+  const visiblePinned = pinned;
+  const visibleChannels = channels;
+  const visibleGroups = groups;
   /* User-dragged department order wins; groups missing from it keep their
      alphabetical factory order (sortStableByOrder anchors them in place). */
   const orderedVisibleGroups = useMemo(() => {
@@ -290,7 +246,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
       return group ? [group] : [];
     });
   }, [visibleGroups, agentDepartmentOrder]);
-  const groupsReorderable = normalizedQuery.length === 0 && orderedVisibleGroups.length > 1;
+  const groupsReorderable = orderedVisibleGroups.length > 1;
 
   const selectAgent = (agent: Agent) => {
     setAgentView('team');
@@ -529,11 +485,11 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
       key={agent.id}
       agent={agent}
       active={activeAgentId === agent.id}
-      expanded={expanded.has(agent.id) || Boolean(normalizedQuery)}
+      expanded={expanded.has(agent.id)}
       threads={threadsFor(agent.id)}
       activeThreadId={activeId}
       sortable={sortable}
-      threadsDisabled={normalizedQuery.length > 0}
+      threadsDisabled={false}
       onReorderThreads={(ids) => handleReorderThreads(agent, ids)}
       onSelect={() => selectAgent(agent)}
       onToggle={() =>
@@ -599,16 +555,12 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
 
       <Slot name="agent.sidebar.header" owner={{ layout: 'agent' }} />
 
-      {searchVisible ? (
+      {!compactRailEnabled ? (
         <div className="px-3">
           <AgentSidebarSearch
-            value={query}
-            onChange={setQuery}
-            onClear={() => setQuery('')}
-            placeholder={t('sidebar.searchPlaceholder')}
             label={t('sidebar.searchAria')}
-            clearLabel={t('sidebar.clearSearch')}
-            autoFocus={compactRailEnabled && agentSearchOpen}
+            shortcut={`${modKey}+K`}
+            onOpen={() => setCommandPaletteOpen(true)}
           />
         </div>
       ) : null}
@@ -683,7 +635,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
               ids={visiblePinned.map((agent) => agent.id)}
               label={t('sidebar.pinned')}
               itemLabel={(id) => visiblePinned.find((agent) => agent.id === id)?.name ?? id}
-              disabled={normalizedQuery.length > 0}
+              disabled={false}
               onReorder={handleReorderAgents}
             >
               {(sortable) => (
@@ -707,8 +659,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
               <div ref={groupSortable.containerRef}>
                 {orderedVisibleGroups.map((group) => {
                   const department = localizedDepartment(group.department);
-                  const collapsed =
-                    collapsedDepartments.has(group.department) && !normalizedQuery;
+                  const collapsed = collapsedDepartments.has(group.department);
                   const listId = `agent-sidebar-department-${group.department}`;
                   return (
                     <div
@@ -719,7 +670,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
                       <AgentSidebarSection
                         label={department}
                         count={group.agents.length}
-                        collapsible={!normalizedQuery}
+                        collapsible
                         collapsed={collapsed}
                         controlsId={listId}
                         onToggle={() => toggleDepartment(group.department)}
@@ -737,7 +688,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
                             itemLabel={(id) =>
                               group.agents.find((agent) => agent.id === id)?.name ?? id
                             }
-                            disabled={normalizedQuery.length > 0}
+                            disabled={false}
                             onReorder={handleReorderAgents}
                           >
                             {(sortable) => (
@@ -756,8 +707,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
           </SortableList>
         ) : null}
 
-        {!normalizedQuery || visibleChannels.length > 0 ? (
-          <AgentSidebarSection
+        <AgentSidebarSection
             label={t('sidebar.channels')}
             count={visibleChannels.length}
             action={{
@@ -786,7 +736,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
                   const channel = visibleChannels.find((item) => item.id === id);
                   return channel ? channelLabel(channel) : id;
                 }}
-                disabled={normalizedQuery.length > 0}
+                disabled={false}
                 onReorder={handleReorderChannels}
               >
                 {(sortable) => (
@@ -821,16 +771,6 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
               </SortableList>
             )}
           </AgentSidebarSection>
-        ) : null}
-
-        {normalizedQuery &&
-        visiblePinned.length === 0 &&
-        visibleGroups.length === 0 &&
-        visibleChannels.length === 0 ? (
-          <p className="px-2 py-6 text-center text-[12px] text-foreground-subtle">
-            {t('sidebar.noMatch', { query: query.trim() })}
-          </p>
-        ) : null}
       </div>
 
       <AgentSidebarFooter

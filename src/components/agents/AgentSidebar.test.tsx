@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   listAgents: vi.fn(),
@@ -168,7 +168,6 @@ beforeEach(() => {
     agentView: 'team',
     agentRoutinesAgentId: null,
     agentEditor: null,
-    agentSearchOpen: false,
     agentTaskBoardOpen: false,
     agentDepartmentOrder: [],
   });
@@ -343,19 +342,13 @@ describe('AgentSidebar — department group reordering', () => {
     ]);
   });
 
-  it('disables group reordering while searching', async () => {
-    threeDepartments();
+  it('opens integrated search from the classic sidebar launcher', async () => {
     render(<AgentSidebar />);
 
-    const input = await screen.findByLabelText('Buscar agentes ou conversas');
-    fireEvent.change(input, { target: { value: 'Data' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Buscar agentes ou conversas' }));
 
-    const label = await screen.findByText('Data');
-    expect(label.closest('[aria-keyshortcuts]')).toBeNull();
-    expect(label.closest('.cursor-grab')).toBeNull();
-    const header = label.parentElement as HTMLElement;
-    fireEvent.keyDown(header, { key: 'ArrowDown', altKey: true });
-    expect(useUiStore.getState().agentDepartmentOrder).toEqual([]);
+    expect(useUiStore.getState().commandPaletteOpen).toBe(true);
+    expect(screen.getByText('Planejamento')).toBeTruthy();
   });
 });
 
@@ -747,25 +740,14 @@ describe('AgentSidebar — compact activity bar', () => {
     expect(screen.queryByLabelText('Buscar agentes ou conversas')).toBeNull();
   });
 
-  it('reveals the search row when the rail asks for it and drops the filter when closed', async () => {
+  it('leaves the integrated search launcher to the compact rail', () => {
     useAppStore.setState({
       settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: false },
     });
-    useUiStore.setState({ agentSearchOpen: true });
     render(<AgentSidebar />);
 
-    const input = (await screen.findByLabelText('Buscar agentes ou conversas')) as HTMLInputElement;
-    expect(document.activeElement).toBe(input);
-
-    fireEvent.change(input, { target: { value: 'zzz' } });
-    expect(await screen.findByText(/Nenhum agente ou conversa encontrado/)).toBeTruthy();
-
-    act(() => useUiStore.getState().setAgentSearchOpen(false));
-    await waitFor(() =>
-      expect(screen.queryByLabelText('Buscar agentes ou conversas')).toBeNull(),
-    );
-    // The list is never left filtered without a visible field.
-    expect(await screen.findByText('Planejamento')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Buscar agentes ou conversas' })).toBeNull();
+    expect(screen.getByText('Planejamento')).toBeTruthy();
   });
 
   it('opens the global task board dialog from the store flag', async () => {
@@ -801,16 +783,12 @@ describe('AgentSidebar — novo desenho', () => {
     expect(screen.getByRole('button', { name: 'Novo agente' })).toBeTruthy();
   });
 
-  it('filtra a lista pelo campo cheio e limpa com um clique', async () => {
+  it('renders a launcher instead of an inline filter input', async () => {
     render(<AgentSidebar />);
-    const input = (await screen.findByLabelText('Buscar agentes ou conversas')) as HTMLInputElement;
 
-    fireEvent.change(input, { target: { value: 'zzz' } });
-    expect(await screen.findByText(/Nenhum agente ou conversa encontrado/)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Limpar busca' }));
-    expect(input.value).toBe('');
-    expect(await screen.findByText('Planejamento')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Buscar agentes ou conversas' })).toBeTruthy();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.getByText('Planejamento')).toBeTruthy();
   });
 
   it('não mostra a faixa de atividade sem turnos em execução', async () => {

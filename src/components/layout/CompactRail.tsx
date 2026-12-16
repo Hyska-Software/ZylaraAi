@@ -83,14 +83,12 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
   const openCodePullRequests = useUiStore((state) => state.openCodePullRequests);
   const openCodeIssues = useUiStore((state) => state.openCodeIssues);
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
-  const setSidebarOpen = useUiStore((state) => state.setSidebarOpen);
+  const setCommandPaletteOpen = useUiStore((state) => state.setCommandPaletteOpen);
   const setActiveAgentId = useUiStore((state) => state.setActiveAgentId);
   const setActiveChannelId = useUiStore((state) => state.setActiveChannelId);
   const openSettings = useUiStore((state) => state.openSettings);
   const openAgentEditor = useUiStore((state) => state.openAgentEditor);
-  const agentSearchOpen = useUiStore((state) => state.agentSearchOpen);
   const agentTaskBoardOpen = useUiStore((state) => state.agentTaskBoardOpen);
-  const setAgentSearchOpen = useUiStore((state) => state.setAgentSearchOpen);
   const setAgentTaskBoardOpen = useUiStore((state) => state.setAgentTaskBoardOpen);
   const clearActiveConversation = useChatStore((state) => state.clearActiveConversation);
   const conversationWorkspaceId = useChatStore(
@@ -167,10 +165,9 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
       onSelect: () => undefined,
     };
 
-    /* Agentes sidebar actions owned by the rail: search, task board and the new
-       persona action. The New conversation button stays in the sidebar and the
-       right panel toggle lives in the Agentes chrome row (AgentTopBar), so
-       neither appears here. */
+    /* Search, task board and new-agent actions live on the rail. Search opens the
+       shared palette; New conversation stays in the sidebar and the right-panel
+       toggle stays in the Agents chrome row. */
     const agentActionItems: RailItem[] =
       layout === 'agent'
         ? [
@@ -178,12 +175,9 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
               id: 'action:agent-search',
               icon: Search,
               label: t('agents:sidebar.searchAria'),
-              active: agentSearchOpen,
+              active: false,
               onSelect: () => {
-                // A 44px column cannot host the field: the rail reveals the
-                // sidebar search row (expanding the sidebar) instead.
-                if (!agentSearchOpen) setSidebarOpen(true);
-                setAgentSearchOpen(!agentSearchOpen);
+                setCommandPaletteOpen(true);
                 onClose?.();
               },
             },
@@ -255,7 +249,6 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
     activeAgentId,
     activeChannelId,
     activeWorkspaceId,
-    agentSearchOpen,
     agentTaskBoardOpen,
     agentView,
     clearActiveConversation,
@@ -271,9 +264,8 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
     pluginPages,
     setActiveAgentId,
     setActiveChannelId,
-    setAgentSearchOpen,
+    setCommandPaletteOpen,
     setAgentTaskBoardOpen,
-    setSidebarOpen,
     showLayoutSwitch,
     t,
     toggleSidebar,

@@ -22,8 +22,9 @@ export interface ConversationSearchState {
 const EMPTY: ConversationSearchState = { results: [], loading: false, fallback: false };
 
 /**
- * Inline conversation search for the command palette.
+ * Debounced history search for the shared command palette.
  *
+ * - In Agents, search every public persona thread while excluding channels/tasks.
  * - 160 ms debounce + minimum of 2 characters (never queries the backend for an
  *   empty/whitespace query — `search_conversations('')` returns everything).
  * - A monotonic token drops out-of-order/obsolete responses and unmounts.
@@ -35,7 +36,6 @@ const EMPTY: ConversationSearchState = { results: [], loading: false, fallback: 
 export function useConversationSearch(query: string, enabled: boolean): ConversationSearchState {
   const conversations = useChatStore((state) => state.conversations);
   const layoutMode = useUiStore((state) => state.layoutMode);
-  const activeAgentId = useUiStore((state) => state.activeAgentId);
   const conversationsRef = useRef(conversations);
   // Update the ref in an effect (not during render) so the debounced callback
   // always folds the latest local titles/previews without restarting the timer.
@@ -63,12 +63,10 @@ export function useConversationSearch(query: string, enabled: boolean): Conversa
       void (async () => {
         // Only sessions of the active layout are searchable: Chat never finds
         // Code sessions and vice versa (shared Chat sessions appear in both).
-        const agentScope = layoutMode === 'agent' ? activeAgentId : undefined;
         const localResults = rankConversations(
-          filterConversationsForLayout(conversationsRef.current, layoutMode, {
-            agentId: agentScope,
-          }).filter(
-            (conversation) => layoutMode !== 'agent' || !conversation.taskId,
+          filterConversationsForLayout(conversationsRef.current, layoutMode).filter(
+            (conversation) =>
+              layoutMode !== 'agent' || (Boolean(conversation.agentId) && !conversation.taskId),
           ),
           trimmedQuery,
           {
@@ -81,8 +79,8 @@ export function useConversationSearch(query: string, enabled: boolean): Conversa
           if (token !== requestToken.current) return;
           const visibleBackendResults = (Array.isArray(backendResults) ? backendResults : []).filter(
             (conversation) =>
-              isConversationVisibleIn(conversation, layoutMode, agentScope) &&
-              (layoutMode !== 'agent' || !conversation.taskId),
+              isConversationVisibleIn(conversation, layoutMode) &&
+              (layoutMode !== 'agent' || (Boolean(conversation.agentId) && !conversation.taskId)),
           );
           const merged = mergeConversationResults(
             localResults.map((entry) => entry.conversation),
@@ -101,7 +99,7 @@ export function useConversationSearch(query: string, enabled: boolean): Conversa
     }, CONVERSATION_SEARCH_DEBOUNCE_MS);
 
     return () => clearTimeout(timer);
-  }, [eligible, trimmedQuery, layoutMode, activeAgentId]);
+  }, [eligible, trimmedQuery, layoutMode]);
 
   // Dropping the last request on unmount prevents "setState after unmount".
   useEffect(

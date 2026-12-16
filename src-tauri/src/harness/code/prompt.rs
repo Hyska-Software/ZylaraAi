@@ -34,6 +34,20 @@ use crate::harness::prompt::{
 /// Bump whenever the stable prompt text changes.
 pub const PROMPT_VERSION: u32 = 21;
 
+/// Version of the direct Agent conversation progress policy.
+/// This is included only in direct Agent snapshot keys.
+pub(crate) const AGENT_PROGRESS_PROMPT_VERSION: u32 = 1;
+
+/// User-facing progress guidance for direct Agent conversations.
+pub(crate) const AGENT_PROGRESS_PROMPT_SECTION: &str =
+    "\n# User-facing progress updates\n\n\
+     For a non-trivial request that needs tools or multiple steps, send one short, concrete status update in the conversation language before your first tool call. Tell the user what you are starting, not your private reasoning.\n\
+     - During longer work, send another update only when a meaningful milestone is reached, new information changes the next step, or the work becomes blocked. State the blocker plainly; ask the user for a decision only when one is needed.\n\
+     - Do not narrate every tool call, repeat generic waiting messages, or claim progress or results that tools have not confirmed.\n\
+     - Never reveal chain-of-thought, hidden reasoning, secrets, credentials, or internal system paths.\n\
+     - A progress update is not the final answer: continue the work unless it is genuinely blocked, then explain what is missing and provide a complete final response when possible.\n\
+     - For simple requests that need no meaningful work, answer directly without a progress preamble. If the user asks for no progress updates for this turn, comply.\n";
+
 /// Orientação de uma ferramenta habilitada no turno (gerada pelo registry).
 #[derive(Debug, Clone, Copy)]
 pub struct ToolPrompt {
@@ -1246,6 +1260,24 @@ mod tests {
         assert!(!code_prompt.contains("Example 3 — Agents-only surfaces"));
         assert!(!code_prompt.contains("### agent\n"));
         assert!(!code_prompt.contains("- `taskBoard` (leaf)"));
+    }
+
+    #[test]
+    fn agent_progress_policy_sets_milestone_and_privacy_boundaries() {
+        for needle in [
+            "# User-facing progress updates",
+            "before your first tool call",
+            "meaningful milestone",
+            "work becomes blocked",
+            "Do not narrate every tool call",
+            "Never reveal chain-of-thought",
+            "answer directly without a progress preamble",
+        ] {
+            assert!(
+                AGENT_PROGRESS_PROMPT_SECTION.contains(needle),
+                "progress policy is missing `{needle}`"
+            );
+        }
     }
 
     #[test]

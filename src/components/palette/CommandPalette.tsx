@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -21,7 +22,7 @@ import {
   type PaletteSection,
   type PaletteScope,
 } from '@/lib/palette/types';
-import { parsePaletteQuery, rankCommands, rankConversations } from '@/lib/palette/search';
+import { parsePaletteQuery, rankAgents, rankCommands, rankConversations } from '@/lib/palette/search';
 import {
   orderByRecents,
   readRecentCommandIds,
@@ -29,8 +30,9 @@ import {
 } from '@/lib/palette/recents';
 import { filterConversationsForLayout } from '@/lib/conversations';
 import { t } from '@/lib/i18n';
-import { useChatStore, useUiStore } from '@/lib/store';
+import { selectActiveAgents, useAgentStore, useChatStore, useUiStore } from '@/lib/store';
 import { modKey } from '@/lib/utils';
+import { AgentRow } from './AgentRow';
 import { ConversationRow } from './ConversationRow';
 import { PaletteRow } from './PaletteRow';
 import { usePaletteActions } from './usePaletteActions';
@@ -94,21 +96,31 @@ function LoadingRows() {
   );
 }
 
-function EmptyState({ query, scope }: { query: string; scope: PaletteScope }) {
+function EmptyState({
+  query,
+  scope,
+  agentLayout,
+}: {
+  query: string;
+  scope: PaletteScope;
+  agentLayout: boolean;
+}) {
   const { t: tPalette } = useTranslation('palette');
   const title = query
     ? tPalette('empty.queryTitle', { query })
     : scope === 'conversations'
-      ? tPalette('empty.conversationsTitle')
+      ? tPalette(agentLayout ? 'empty.agentChatsTitle' : 'empty.conversationsTitle')
       : tPalette('empty.commandsTitle');
   const hint =
     scope === 'commands'
       ? tPalette('empty.commandsHint')
-      : scope === 'conversations'
-        ? query.length === 1
-          ? tPalette('empty.conversationMinChars')
-          : tPalette('empty.conversationsHint')
-        : tPalette('empty.allHint');
+      : agentLayout
+        ? tPalette('empty.agentHint')
+        : scope === 'conversations'
+          ? query.length === 1
+            ? tPalette('empty.conversationMinChars')
+            : tPalette('empty.conversationsHint')
+          : tPalette('empty.allHint');
 
   return (
     <div className="flex flex-col items-center gap-1.5 px-6 py-10 text-center">
@@ -136,31 +148,31 @@ function scheduleAfterClose(run: () => void | Promise<void>): void {
 }
 
 /**
- * Command palette (DESIGN §10, docs/COMMAND_PALETTE.md): searchable commands
- * plus inline conversation search, full keyboard navigation and shortcut
- * hints. Visibility lives in `useUiStore.commandPaletteOpen` (the global hotkey
- * lives in App.tsx / lib/hotkeys.ts).
+ * Shared command and chat search (DESIGN §10, docs/COMMAND_PALETTE.md):
+ * capability-aware actions, conversation/message matches and, in Agents, persona
+ * destinations. Visibility lives in `useUiStore.commandPaletteOpen` (the global
+ * hotkey lives in App.tsx / lib/hotkeys.ts).
  */
 export function CommandPalette() {
   const { t: tPalette } = useTranslation('palette');
   const open = useUiStore((state) => state.commandPaletteOpen);
   const setOpen = useUiStore((state) => state.setCommandPaletteOpen);
   const layoutMode = useUiStore((state) => state.layoutMode);
-  const activeAgentId = useUiStore((state) => state.activeAgentId);
   const conversations = useChatStore((state) => state.conversations);
+  const agents = useAgentStore(useShallow(selectActiveAgents));
+  const agentsById = useAgentStore((state) => state.agentsById);
 
   /**
    * Chat and Code search their own sessions only (shared ones show in both).
-   * Agentes is persona-scoped: a palette row must never open a thread that
-   * belongs to another agent, otherwise AgentWorkspace drops it on the next
-   * paint.
+   * Agentes searches every public persona thread; private channel and task
+   * conversations stay out of the global result list.
    */
   const visibleConversations = useMemo(
     () =>
-      filterConversationsForLayout(conversations, layoutMode, {
-        agentId: layoutMode === 'agent' ? activeAgentId : undefined,
-      }),
-    [activeAgentId, conversations, layoutMode],
+      filterConversationsForLayout(conversations, layoutMode).filter(
+        (conversation) => layoutMode !== 'agent' || !conversation.taskId,
+      ),
+    [conversations, layoutMode],
   );
 
   const [rawQuery, setRawQuery] = useState('');
@@ -193,13 +205,51 @@ export function CommandPalette() {
     if (parsed.scope === 'conversations') return [];
     return rankCommands(actions, parsed.query, recentIds);
   }, [actions, parsed.query, parsed.scope, recentIds]);
+  const agentResults = useMemo(
+    () =>
+      layoutMode === 'agent' && parsed.scope !== 'commands'
+        ? rankAgents(agents, parsed.query)
+        : [],
+    [agents, layoutMode, parsed.query, parsed.scope],
+  );
 
   const recentConversations = useMemo(() => {
-    if (hasQuery || parsed.scope === 'commands') return [];
+    if (layoutMode === 'agent' || hasQuery || parsed.scope === 'commands') return [];
     return rankConversations(visibleConversations, '', { limit: RECENT_CONVERSATIONS_LIMIT });
-  }, [visibleConversations, hasQuery, parsed.scope]);
+  }, [visibleConversations, hasQuery, layoutMode, parsed.scope]);
 
+  const agentLayout = layoutMode === 'agent';
   const sections = useMemo<PaletteSection[]>(() => {
+    if (agentLayout) {
+      if (parsed.scope === 'commands') {
+        return commandResults.length
+          ? [{ id: 'agent-actions', label: tPalette('sections.agentActions'), items: commandResults }]
+          : [];
+      }
+
+      const chats = hasQuery
+        ? [...conversationSearch.results, ...agentResults]
+        : agentResults;
+      const list: PaletteSection[] = [];
+      if (chats.length || conversationSearch.loading || conversationSearch.fallback) {
+        list.push({
+          id: 'agent-chats',
+          label: tPalette('sections.agentChats'),
+          items: chats,
+          loading: conversationSearch.loading,
+          fallback: conversationSearch.fallback,
+        });
+      }
+      if (parsed.scope !== 'conversations' && commandResults.length) {
+        list.push({
+          id: 'agent-actions',
+          label: tPalette('sections.agentActions'),
+          items: commandResults,
+        });
+      }
+      return list;
+    }
+
     if (parsed.scope === 'commands') return groupSections(commandResults);
 
     if (!hasQuery) {
@@ -243,7 +293,17 @@ export function CommandPalette() {
     if (parsed.scope === 'conversations') return list;
     list.push(...groupSections(commandResults));
     return list;
-  }, [commandResults, conversationSearch, hasQuery, parsed.scope, recentConversations, recentIds, tPalette]);
+  }, [
+    agentLayout,
+    agentResults,
+    commandResults,
+    conversationSearch,
+    hasQuery,
+    parsed.scope,
+    recentConversations,
+    recentIds,
+    tPalette,
+  ]);
 
   const flat = useMemo(() => sections.flatMap((section) => section.items), [sections]);
   const flatSignature = useMemo(() => flat.map((item) => item.key).join('|'), [flat]);
@@ -320,7 +380,21 @@ export function CommandPalette() {
 
   const executeItem = (item: PaletteItem) => {
     setOpen(false);
+    if (item.kind === 'agent') {
+      const ui = useUiStore.getState();
+      ui.setAgentView('team');
+      ui.setActiveAgentId(item.agent.id);
+      ui.setActiveChannelId(null);
+      useChatStore.getState().clearActiveConversation();
+      return;
+    }
     if (item.kind === 'conversation') {
+      if (agentLayout && item.conversation.agentId) {
+        const ui = useUiStore.getState();
+        ui.setAgentView('team');
+        ui.setActiveAgentId(item.conversation.agentId);
+        ui.setActiveChannelId(null);
+      }
       void useChatStore.getState().openConversation(item.conversation.id);
       return;
     }
@@ -413,13 +487,16 @@ export function CommandPalette() {
     parsed.scope === 'commands'
       ? tPalette('placeholders.commands')
       : parsed.scope === 'conversations'
-        ? tPalette('placeholders.conversations')
-        : tPalette('placeholders.all');
+        ? tPalette(agentLayout ? 'placeholders.agentChats' : 'placeholders.conversations')
+        : tPalette(agentLayout ? 'placeholders.agent' : 'placeholders.all');
+  const inputLabel = tPalette(agentLayout ? 'aria.inputAgent' : 'aria.input');
+  const listLabel = tPalette(agentLayout ? 'aria.listAgent' : 'aria.list');
 
   const commandCount = flat.filter((item) => item.kind === 'command').length;
   const conversationCount = flat.length - commandCount;
+  const searchingLabel = tPalette(agentLayout ? 'announce.agentSearching' : 'announce.searching');
   const announcement = conversationSearch.loading
-    ? tPalette('announce.searching')
+    ? searchingLabel
     : flat.length === 1
       ? tPalette('announce.resultsOne', { count: flat.length })
       : tPalette('announce.resultsOther', { count: flat.length });
@@ -434,7 +511,9 @@ export function CommandPalette() {
           className="mt-[9vh] w-[640px] max-w-[calc(100vw-2rem)] flex-none gap-0 self-start overflow-hidden p-0"
         >
           <DialogTitle className="sr-only">{tPalette('dialog.title')}</DialogTitle>
-          <DialogDescription className="sr-only">{tPalette('dialog.description')}</DialogDescription>
+          <DialogDescription className="sr-only">
+            {tPalette(agentLayout ? 'dialog.agentDescription' : 'dialog.description')}
+          </DialogDescription>
   
           <div className="flex shrink-0 items-center gap-2.5 border-b border-border px-4">
             <Search aria-hidden className="size-4 shrink-0 text-foreground-subtle" />
@@ -446,7 +525,7 @@ export function CommandPalette() {
               }}
               onKeyDown={handleInputKeyDown}
               placeholder={placeholder}
-              aria-label={tPalette('aria.input')}
+              aria-label={inputLabel}
               role="combobox"
               aria-expanded
               aria-controls="zylara-palette-list"
@@ -458,7 +537,7 @@ export function CommandPalette() {
               className="h-12 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-subtle"
             />
             {conversationSearch.loading ? (
-              <Spinner size="xs" label={tPalette('announce.searching')} className="text-foreground-subtle" />
+              <Spinner size="xs" label={searchingLabel} className="text-foreground-subtle" />
             ) : null}
             <Kbd>Esc</Kbd>
           </div>
@@ -467,7 +546,7 @@ export function CommandPalette() {
             <div
               id="zylara-palette-list"
               role="listbox"
-              aria-label={tPalette('aria.list')}
+              aria-label={listLabel}
               className={sections.length ? 'p-1.5' : 'hidden'}
             >
               {sections.map((section) => (
@@ -489,42 +568,61 @@ export function CommandPalette() {
                       {tPalette('sections.fallbackNote')}
                     </p>
                   ) : null}
-                  {section.items.map((item) =>
-                    item.kind === 'command' ? (
-                      <PaletteRow
+                  {section.items.map((item) => {
+                    const registerRow = (element: HTMLButtonElement | null) => {
+                      if (element) rowRefs.current.set(item.key, element);
+                      else rowRefs.current.delete(item.key);
+                    };
+                    if (item.kind === 'command') {
+                      return (
+                        <PaletteRow
+                          key={item.key}
+                          id={optionDomId(item.key)}
+                          action={item.action}
+                          labelRanges={item.labelRanges}
+                          descriptionRanges={item.descriptionRanges}
+                          active={item.key === activeKey}
+                          onActivate={() => setActiveKey(item.key)}
+                          onExecute={() => executeItem(item)}
+                          refCallback={registerRow}
+                        />
+                      );
+                    }
+                    if (item.kind === 'conversation') {
+                      return (
+                        <ConversationRow
+                          key={item.key}
+                          id={optionDomId(item.key)}
+                          conversation={item.conversation}
+                          agent={
+                            agentLayout && item.conversation.agentId
+                              ? agentsById[item.conversation.agentId] ?? null
+                              : null
+                          }
+                          titleRanges={item.titleRanges}
+                          previewRanges={item.previewRanges}
+                          active={item.key === activeKey}
+                          matchedInContent={
+                            hasQuery && item.titleRanges.length === 0 && item.previewRanges.length === 0
+                          }
+                          onActivate={() => setActiveKey(item.key)}
+                          onExecute={() => executeItem(item)}
+                          refCallback={registerRow}
+                        />
+                      );
+                    }
+                    return (
+                      <AgentRow
                         key={item.key}
                         id={optionDomId(item.key)}
-                        action={item.action}
-                        labelRanges={item.labelRanges}
-                        descriptionRanges={item.descriptionRanges}
+                        result={item}
                         active={item.key === activeKey}
                         onActivate={() => setActiveKey(item.key)}
                         onExecute={() => executeItem(item)}
-                        refCallback={(element) => {
-                          if (element) rowRefs.current.set(item.key, element);
-                          else rowRefs.current.delete(item.key);
-                        }}
+                        refCallback={registerRow}
                       />
-                    ) : (
-                      <ConversationRow
-                        key={item.key}
-                        id={optionDomId(item.key)}
-                        conversation={item.conversation}
-                        titleRanges={item.titleRanges}
-                        previewRanges={item.previewRanges}
-                        active={item.key === activeKey}
-                        matchedInContent={
-                          hasQuery && item.titleRanges.length === 0 && item.previewRanges.length === 0
-                        }
-                        onActivate={() => setActiveKey(item.key)}
-                        onExecute={() => executeItem(item)}
-                        refCallback={(element) => {
-                          if (element) rowRefs.current.set(item.key, element);
-                          else rowRefs.current.delete(item.key);
-                        }}
-                      />
-                    ),
-                  )}
+                    );
+                  })}
                 </div>
               ))}
               <Slot name="palette.actions" owner={{ query: parsed.query }} />
@@ -533,7 +631,7 @@ export function CommandPalette() {
               conversationSearch.loading ? (
                 <LoadingRows />
               ) : (
-                <EmptyState query={parsed.query} scope={parsed.scope} />
+                <EmptyState query={parsed.query} scope={parsed.scope} agentLayout={agentLayout} />
               )
             ) : null}
           </div>
@@ -564,25 +662,45 @@ export function CommandPalette() {
                 {rawQuery ? tPalette('footer.clearSearch') : tPalette('footer.close')}
               </span>
               {!rawQuery ? (
-                <span className="hidden sm:inline">{tPalette('footer.scopes')}</span>
+                <span className="hidden sm:inline">
+                  {tPalette(agentLayout ? 'footer.agentScopes' : 'footer.scopes')}
+                </span>
               ) : null}
             </span>
             <span className="tabular-nums">
               {conversationSearch.loading && flat.length === 0 ? (
-                tPalette('footer.searching')
+                tPalette(agentLayout ? 'footer.agentSearching' : 'footer.searching')
               ) : (
                 <>
-                  {commandCount > 0
-                    ? commandCount === 1
-                      ? tPalette('footer.commandsOne', { count: commandCount })
-                      : tPalette('footer.commandsOther', { count: commandCount })
-                    : null}
-                  {commandCount > 0 && conversationCount > 0 ? ' · ' : null}
-                  {conversationCount > 0
-                    ? conversationCount === 1
-                      ? tPalette('footer.conversationsOne', { count: conversationCount })
-                      : tPalette('footer.conversationsOther', { count: conversationCount })
-                    : null}
+                  {agentLayout ? (
+                    <>
+                      {conversationCount > 0
+                        ? conversationCount === 1
+                          ? tPalette('footer.agentChatsOne', { count: conversationCount })
+                          : tPalette('footer.agentChatsOther', { count: conversationCount })
+                        : null}
+                      {conversationCount > 0 && commandCount > 0 ? ' · ' : null}
+                      {commandCount > 0
+                        ? commandCount === 1
+                          ? tPalette('footer.agentActionsOne', { count: commandCount })
+                          : tPalette('footer.agentActionsOther', { count: commandCount })
+                        : null}
+                    </>
+                  ) : (
+                    <>
+                      {commandCount > 0
+                        ? commandCount === 1
+                          ? tPalette('footer.commandsOne', { count: commandCount })
+                          : tPalette('footer.commandsOther', { count: commandCount })
+                        : null}
+                      {commandCount > 0 && conversationCount > 0 ? ' · ' : null}
+                      {conversationCount > 0
+                        ? conversationCount === 1
+                          ? tPalette('footer.conversationsOne', { count: conversationCount })
+                          : tPalette('footer.conversationsOther', { count: conversationCount })
+                        : null}
+                    </>
+                  )}
                   {commandCount === 0 && conversationCount === 0
                     ? tPalette('footer.noResults')
                     : null}

@@ -12,20 +12,27 @@
     "suggestions": "Sugerencias",
     "conversations": "Conversaciones encontradas",
     "recentConversations": "Conversaciones recientes",
+    "agentChats": "Chats",
+    "agentActions": "Acciones",
     "fallbackNote": "Búsqueda en el historial no disponible; mostrando título y vista previa."
   },
   "dialog": {
     "title": "Paleta de comandos",
-    "description": "Busca conversaciones o ejecuta comandos de Zylara. Usa las flechas para navegar, Enter para ejecutar y Esc para limpiar la búsqueda o cerrar."
+    "description": "Busca conversaciones o ejecuta comandos de Zylara. Usa las flechas para navegar, Enter para ejecutar y Esc para limpiar la búsqueda o cerrar.",
+    "agentDescription": "Busca agentes, mensajes y conversaciones, o ejecuta acciones de Zylara. Usa las flechas para navegar, Enter para ejecutar y Esc para limpiar la búsqueda o cerrar."
   },
   "aria": {
     "input": "Buscar conversaciones o comandos",
-    "list": "Comandos y conversaciones"
+    "list": "Comandos y conversaciones",
+    "inputAgent": "Buscar chats, mensajes y comandos",
+    "listAgent": "Chats y acciones"
   },
   "placeholders": {
     "commands": "Buscar comandos…",
     "conversations": "Buscar conversaciones…",
-    "all": "Buscar conversaciones o comandos…"
+    "all": "Buscar conversaciones o comandos…",
+    "agent": "Buscar chats, mensajes y comandos…",
+    "agentChats": "Buscar chats y mensajes…"
   },
   "empty": {
     "queryTitle": "No hay resultados para “{{query}}”",
@@ -34,6 +41,8 @@
     "commandsHint": "Prueba otro término.",
     "conversationMinChars": "Escribe al menos 2 caracteres para buscar en el historial.",
     "conversationsHint": "Escribe el título o un fragmento de un mensaje.",
+    "agentChatsTitle": "Aún no hay chats de agentes",
+    "agentHint": "Busca un agente o un mensaje, o usa > para acciones y # para chats.",
     "allHint": "Prueba otro término o usa > para comandos y # para conversaciones."
   },
   "footer": {
@@ -44,8 +53,14 @@
     "clearSearch": "limpiar búsqueda",
     "close": "cerrar",
     "scopes": "> comandos · # conversaciones",
+    "agentScopes": "> acciones · # chats",
     "searching": "Buscando conversaciones…",
+    "agentSearching": "Buscando chats y mensajes…",
     "noResults": "Sin resultados",
+    "agentChatsOne": "{{count}} chat",
+    "agentChatsOther": "{{count}} chats",
+    "agentActionsOne": "{{count}} acción",
+    "agentActionsOther": "{{count}} acciones",
     "commandsOne": "{{count}} comando",
     "commandsOther": "{{count}} comandos",
     "conversationsOne": "{{count}} conversación",
@@ -53,6 +68,7 @@
   },
   "announce": {
     "searching": "Buscando conversaciones",
+    "agentSearching": "Buscando chats y mensajes",
     "resultsOne": "{{count}} resultado",
     "resultsOther": "{{count}} resultados"
   },

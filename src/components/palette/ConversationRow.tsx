@@ -1,8 +1,9 @@
 import { MessageSquareText, Pin } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { AgentAvatar } from '@/components/agents/AgentAvatar';
 import { Badge } from '@/components/ui';
 import { t } from '@/lib/i18n';
-import type { Conversation } from '@/lib/types';
+import type { Agent, Conversation } from '@/lib/types';
 import type { TextRanges } from '@/lib/palette/types';
 import { cn, relativeTime } from '@/lib/utils';
 import { HighlightedText } from './HighlightedText';
@@ -10,6 +11,7 @@ import { HighlightedText } from './HighlightedText';
 export interface ConversationRowProps {
   id: string;
   conversation: Conversation;
+  agent?: Agent | null;
   titleRanges: TextRanges;
   previewRanges: TextRanges;
   active: boolean;
@@ -30,6 +32,7 @@ function messageCountLabel(count: number): string {
 export function ConversationRow({
   id,
   conversation,
+  agent,
   titleRanges,
   previewRanges,
   active,
@@ -42,6 +45,7 @@ export function ConversationRow({
   const Icon = conversation.pinned ? Pin : MessageSquareText;
   const preview = conversation.preview?.trim() ?? '';
   const ariaDescription = [
+    agent?.name,
     preview || messageCountLabel(conversation.messageCount),
     matchedInContent ? tPalette('conversationRow.contentMatch') : null,
   ]
@@ -68,11 +72,15 @@ export function ConversationRow({
         active ? 'bg-surface-hover' : 'hover:bg-surface-hover',
       )}
     >
-      <Icon
-        aria-hidden
-        className={cn('size-4 shrink-0', active ? 'text-accent' : 'text-foreground-subtle')}
-        strokeWidth={1.9}
-      />
+      {agent ? (
+        <AgentAvatar avatar={agent.avatar} size="sm" />
+      ) : (
+        <Icon
+          aria-hidden
+          className={cn('size-4 shrink-0', active ? 'text-accent' : 'text-foreground-subtle')}
+          strokeWidth={1.9}
+        />
+      )}
 
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
@@ -86,6 +94,8 @@ export function ConversationRow({
           ) : null}
         </span>
         <span className="mt-0.5 block truncate text-[11px] text-foreground-muted">
+          {agent ? <span className="font-medium">{agent.name}</span> : null}
+          {agent && preview ? <span aria-hidden> · </span> : null}
           {preview ? (
             <HighlightedText text={preview} ranges={previewRanges} />
           ) : (

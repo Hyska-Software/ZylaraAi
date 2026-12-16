@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within, act } from '@testing-library/react';
-import type { ChatMessage, Conversation, Settings } from '@/lib/types';
+import type { Agent, ChatMessage, Conversation, Settings } from '@/lib/types';
 
 const mocks = vi.hoisted(() => ({
   searchConversations: vi.fn(),
@@ -29,6 +29,7 @@ import {
   MODEL_LOCKED_TITLE,
   MODEL_STREAMING_LOCKED_DESCRIPTION,
   MODEL_STREAMING_LOCKED_TITLE,
+  useAgentStore,
   useAppStore,
   useChatStore,
   useUiStore,
@@ -82,6 +83,42 @@ function conversation(overrides: Partial<Conversation> = {}): Conversation {
   };
 }
 
+function agent(overrides: Partial<Agent> = {}): Agent {
+  return {
+    id: 'agent-1',
+    name: 'Irineu',
+    role: 'Engenheiro',
+    description: 'Especialista em backend',
+    avatar: { kind: 'emoji', value: 'I', shape: 'rounded' },
+    department: 'Engenharia',
+    pinned: false,
+    sortOrder: 1,
+    providerId: 'opencode-go',
+    modelId: 'deepseek-v4.1-flash',
+    reasoning: null,
+    instructions: '',
+    promptVersion: 1,
+    starters: [],
+    capabilities: {
+      webSearch: true,
+      fileAccess: true,
+      codeExecution: true,
+      skills: null,
+      tools: null,
+      mcpServers: null,
+    },
+    memoryEnabled: true,
+    workspaceId: null,
+    permissionMode: 'edit',
+    archivedAt: null,
+    createdAt: 1,
+    updatedAt: 1,
+    threadCount: 0,
+    lastActiveAt: 1,
+    ...overrides,
+  };
+}
+
 function userMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
   return {
     id: 'user-1',
@@ -104,7 +141,7 @@ function renderPalette() {
 }
 
 function paletteInput(): HTMLInputElement {
-  return screen.getByRole('combobox', { name: 'Buscar conversas ou comandos' }) as HTMLInputElement;
+  return screen.getByRole('combobox') as HTMLInputElement;
 }
 
 function typeQuery(value: string) {
@@ -134,6 +171,25 @@ function baseState() {
     selection: { providerId: 'opencode-go', modelId: 'deepseek-v4.1-flash', reasoning: null },
     ready: true,
   });
+  const agents = [
+    agent(),
+    agent({
+      id: 'agent-2',
+      name: 'Pesquisadora',
+      role: 'Analista de pesquisa',
+      description: 'Pesquisa e resume relatórios',
+      department: 'Pesquisa',
+      sortOrder: 2,
+    }),
+  ];
+  useAgentStore.setState({
+    agentsById: Object.fromEntries(agents.map((entry) => [entry.id, entry])),
+    orderedIds: agents.map((entry) => entry.id),
+    status: 'ready',
+    error: null,
+    mutationById: {},
+    initialized: true,
+  });
   useChatStore.setState({
     conversations: [
       conversation({ id: 'conv-1', title: 'Planejamento do projeto', updatedAt: 10 }),
@@ -160,6 +216,9 @@ function baseState() {
     sourcesPanelOpen: false,
     activeView: 'chat',
     layoutMode: 'chat',
+    activeAgentId: null,
+    activeChannelId: null,
+    agentView: 'team',
     enabledLayouts: { chat: true, code: true, agent: true },
     codeView: 'session',
     codePanelOpen: true,
@@ -327,6 +386,90 @@ describe('CommandPalette — teclado', () => {
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     expect(input.getAttribute('aria-activedescendant')).toBe(allOptions()[1].id);
     expect(document.getElementById(input.getAttribute('aria-activedescendant') ?? '')).not.toBeNull();
+  });
+});
+
+describe('CommandPalette — pesquisa integrada de agentes', () => {
+  it('shows agent chats and contextual actions in the Agents layout', () => {
+    useUiStore.setState({ layoutMode: 'agent' });
+    renderPalette();
+
+    expect(paletteInput().placeholder).toBe('Buscar chats, mensagens e comandos…');
+    expect(screen.getByRole('group', { name: 'Chats' })).not.toBeNull();
+    expect(screen.getByRole('group', { name: 'Ações' })).not.toBeNull();
+    expect(screen.getByRole('option', { name: /Irineu/ })).not.toBeNull();
+    expect(screen.getByRole('option', { name: /Pesquisadora/ })).not.toBeNull();
+    expect(within(screen.getByRole('group', { name: 'Ações' })).getByRole('option', { name: /Novo agente/ })).not.toBeNull();
+  });
+
+  it('searches conversations across agents and activates the owner before opening a match', async () => {
+    const target = conversation({
+      id: 'agent-thread-2',
+      title: 'Relatório Alfa',
+      mode: 'agent',
+      agentId: 'agent-2',
+      updatedAt: 99,
+    });
+    const unrelatedChat = conversation({ id: 'chat-only', title: 'Relatório Alfa', mode: 'chat' });
+    const privateChannel = conversation({
+      id: 'channel-thread',
+      title: 'Thread de canal',
+      mode: 'agent',
+      agentId: 'agent-1',
+      channelId: 'channel-1',
+    });
+    const taskThread = conversation({
+      id: 'task-thread',
+      title: 'Thread de tarefa',
+      mode: 'agent',
+      agentId: 'agent-1',
+      taskId: 'task-1',
+    });
+    const orphanThread = conversation({ id: 'orphan-thread', title: 'Thread sem agente', mode: 'agent' });
+    const searchResults = [target, unrelatedChat, privateChannel, taskThread, orphanThread];
+    useChatStore.setState({ conversations: searchResults, activeId: null });
+    useUiStore.setState({ layoutMode: 'agent', activeAgentId: 'agent-1', agentView: 'team' });
+    mocks.searchConversations.mockResolvedValue(searchResults);
+    mocks.getConversation.mockResolvedValue({ conversation: target, messages: [] });
+
+    renderPalette();
+    typeQuery('#orçamento');
+
+    await waitFor(() => expect(mocks.searchConversations).toHaveBeenCalledWith('orçamento'));
+    const result = await screen.findByRole('option', { name: 'Relatório Alfa' });
+    expect(screen.getAllByRole('option', { name: 'Relatório Alfa' })).toHaveLength(1);
+    expect(screen.queryByRole('option', { name: 'Thread de canal' })).toBeNull();
+    expect(screen.queryByRole('option', { name: 'Thread de tarefa' })).toBeNull();
+    expect(screen.queryByRole('option', { name: 'Thread sem agente' })).toBeNull();
+    expect(within(result).getByText('Conteúdo')).not.toBeNull();
+    fireEvent.keyDown(paletteInput(), { key: 'Enter' });
+
+    await waitFor(() => expect(useChatStore.getState().activeId).toBe('agent-thread-2'));
+    expect(useUiStore.getState().activeAgentId).toBe('agent-2');
+    expect(useUiStore.getState().commandPaletteOpen).toBe(false);
+    expect(result).not.toBeNull();
+  });
+
+  it('opens an agent home from its result and clears the active thread context', async () => {
+    useChatStore.setState({ activeId: 'conv-1' });
+    useUiStore.setState({
+      layoutMode: 'agent',
+      activeAgentId: 'agent-1',
+      activeChannelId: 'channel-1',
+      agentView: 'work',
+    });
+
+    renderPalette();
+    typeQuery('Pesquisadora');
+    await screen.findByRole('option', { name: /Pesquisadora/ });
+
+    fireEvent.keyDown(paletteInput(), { key: 'Enter' });
+
+    await waitFor(() => expect(useUiStore.getState().activeAgentId).toBe('agent-2'));
+    expect(useUiStore.getState().activeChannelId).toBeNull();
+    expect(useUiStore.getState().agentView).toBe('team');
+    expect(useChatStore.getState().activeId).toBeNull();
+    expect(useUiStore.getState().commandPaletteOpen).toBe(false);
   });
 });
 

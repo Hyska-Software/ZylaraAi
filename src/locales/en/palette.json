@@ -12,20 +12,27 @@
     "suggestions": "Suggestions",
     "conversations": "Conversations found",
     "recentConversations": "Recent conversations",
+    "agentChats": "Chats",
+    "agentActions": "Actions",
     "fallbackNote": "History search unavailable; showing title and preview."
   },
   "dialog": {
     "title": "Command palette",
-    "description": "Search conversations or run Zylara commands. Use the arrows to navigate, Enter to execute and Esc to clear the search or close."
+    "description": "Search conversations or run Zylara commands. Use the arrows to navigate, Enter to execute and Esc to clear the search or close.",
+    "agentDescription": "Search agents, messages, and conversations or run Zylara actions. Use the arrows to navigate, Enter to execute and Esc to clear the search or close."
   },
   "aria": {
     "input": "Search conversations or commands",
-    "list": "Commands and conversations"
+    "list": "Commands and conversations",
+    "inputAgent": "Search chats, messages, and commands",
+    "listAgent": "Chats and actions"
   },
   "placeholders": {
     "commands": "Search commands…",
     "conversations": "Search conversations…",
-    "all": "Search conversations or commands…"
+    "all": "Search conversations or commands…",
+    "agent": "Search chats, messages, and commands…",
+    "agentChats": "Search chats and messages…"
   },
   "empty": {
     "queryTitle": "No results for “{{query}}”",
@@ -34,6 +41,8 @@
     "commandsHint": "Try another term.",
     "conversationMinChars": "Type at least 2 characters to search the history.",
     "conversationsHint": "Type the title or a snippet of a message.",
+    "agentChatsTitle": "No agent chats yet",
+    "agentHint": "Search for an agent or message, or use > for actions and # for chats.",
     "allHint": "Try another term or use > for commands and # for conversations."
   },
   "footer": {
@@ -44,8 +53,14 @@
     "clearSearch": "clear search",
     "close": "close",
     "scopes": "> commands · # conversations",
+    "agentScopes": "> actions · # chats",
     "searching": "Searching conversations…",
+    "agentSearching": "Searching chats and messages…",
     "noResults": "No results",
+    "agentChatsOne": "{{count}} chat",
+    "agentChatsOther": "{{count}} chats",
+    "agentActionsOne": "{{count}} action",
+    "agentActionsOther": "{{count}} actions",
     "commandsOne": "{{count}} command",
     "commandsOther": "{{count}} commands",
     "conversationsOne": "{{count}} conversation",
@@ -53,6 +68,7 @@
   },
   "announce": {
     "searching": "Searching conversations",
+    "agentSearching": "Searching chats and messages",
     "resultsOne": "{{count}} result",
     "resultsOther": "{{count}} results"
   },

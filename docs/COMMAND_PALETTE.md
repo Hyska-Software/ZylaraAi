@@ -23,11 +23,11 @@ incompleto (sem Home/End/PageUp/PageDown, sem wrap, sem guarda de IME, Esc não
 limpa a busca antes de fechar) e acessibilidade parcial (grupos/listbox sem
 associação, contagem não anunciada, sem estado de carregamento).
 
-A v2 (este ciclo) transforma a paleta em central de comando e busca: comandos
-locais capability-aware + busca de conversas assíncrona com merge local +
-recentes persistidos + teclado completo + IA de resultados (grupos, contagem,
-destaque de match) + estados de carregamento/vazio/erro, sem novas dependências
-e sem mudanças no backend.
+A v2 transforma a paleta em central de comando e busca: comandos locais
+capability-aware + busca assíncrona de conversas/mensagens com merge local +
+recentes persistidos + teclado completo + destaque de match + estados de
+carregamento/vazio/erro. No layout Agentes, o mesmo modal também busca personas
+e threads de todas as personas, sem novas dependências nem mudanças no backend.
 
 ## 2. Escopo e método
 
@@ -109,8 +109,14 @@ e sem mudanças no backend.
    descarta respostas fora de ordem. Resultados locais normalizados
    (título + `preview`) são sempre mesclados aos do backend por id, o que
    corrige os acentos que o `LIKE` do SQLite não dobra. Erro/ambiente sem
-   Tauri ⇒ fallback local com `requireMatch`, sem quebrar a paleta.
-3. **Recentes** — ids de comandos executados, `localStorage`
+   Tauri ⇒ fallback local com `requireMatch`, sem quebrar a paleta. No layout
+   Agentes, a pesquisa inclui todas as threads públicas das personas e exclui
+   threads privadas de canais e conversas de tarefas.
+3. **Personas** — no layout Agentes, `selectActiveAgents` fornece os destinos de
+   chat; busca por nome, papel, descrição e departamento com o matcher de acentos,
+   multi-token e fuzzy. Selecionar persona abre sua home; selecionar uma thread
+   define a persona proprietária antes de abrir a conversa.
+4. **Recentes** — ids de comandos executados, `localStorage`
    (`zylara.palette.recents`, máx. 6, dedupe na frente), usados em “Sugestões” e
    como desempate de ranking.
 
@@ -122,17 +128,23 @@ e sem mudanças no backend.
   mensagem) → grupos de comandos na ordem canônica (Conversas, Navegação,
   Ferramentas, Aparência, Configurações, Sistema), excluindo os já exibidos em
   Sugestões. Primeiro item recebe a seleção.
-- **Query preenchida, escopo todos:** `Conversas encontradas` (≤5) →
-  comandos agrupados por categoria, ordenados por score.
-- **Escopo `>`** na query: só comandos (vazio ⇒ todos os grupos).
-- **Escopo `#`** na query: só conversas (vazio ⇒ recentes).
+- **Query preenchida, escopo todos (Chat/Code):** `Conversas encontradas` (≤5)
+  → comandos agrupados por categoria, ordenados por score.
+- **Layout Agentes, query vazia:** `Chats` lista as personas ativas na ordem do
+  catálogo → `Ações` lista comandos capability-aware. Query preenchida reúne
+  primeiro conversas encontradas (≤5, incluindo matches no conteúdo), depois
+  personas encontradas; as ações compatíveis aparecem em `Ações`.
+- **Escopo `>`** na query: só comandos (vazio ⇒ todos os grupos; em Agentes, grupo
+  único `Ações`).
+- **Escopo `#`** na query: só conversas (vazio ⇒ recentes); em Agentes, inclui
+  personas e threads públicas (vazio ⇒ todas as personas ativas).
 - Conversas mostram trecho destacado quando o match é em título/`preview`; um
   resultado que casou apenas no conteúdo (backend) mostra o selo “Conteúdo” —
   o IPC não devolve o trecho da mensagem, e isso não é prometido.
 - Toda linha é navegável por teclado; conversas abrem com Enter e fixam/
   desafixam com ⌘/Ctrl+Enter (ação secundária, anunciada no rodapé).
 - Rodapé: dicas contextuais (↑↓, ↵, ⌘↵ quando conversa ativa, Esc) e contagem
-  total (“N comandos · M conversas”).
+  total (“N comandos · M conversas” ou, em Agentes, “N chats · M ações”).
 
 ### 4.3 Busca e ranking de comandos
 
@@ -145,10 +157,13 @@ e sem mudanças no backend.
   (300 − gaps/penalidades).
 - Desempate: score desc → recente → ordem do grupo → `localeCompare('pt-BR')`.
 - Destaque: `<mark>` com `bg-accent-soft text-accent`, ranges mesclados.
+- Personas (layout Agentes): nome (3) > papel (2) > descrição (1) > departamento
+  (0,5); todos os tokens precisam casar, com ranges de destaque no campo visível.
+  Desempates preservam fixados e a ordem do catálogo.
 - APIs reais em `src/lib/palette/search.ts`: `normalizeText`,
   `normalizeWithMap`, `tokenize`, `parsePaletteQuery`, `matchText`,
-  `matchCommand`, `rankCommands`, `matchConversation`, `rankConversations`,
-  `mergeConversationResults`, `mergeRanges`, `splitHighlight`.
+  `matchCommand`, `rankCommands`, `rankAgents`, `matchConversation`,
+  `rankConversations`, `mergeConversationResults`, `mergeRanges`, `splitHighlight`.
 
 ### 4.4 Modelo de teclado
 
@@ -198,8 +213,8 @@ resultado é `null` (exceto ⌘K). Isso torna o bloqueio testável sem montar o 
 - Input `role="combobox"` com `aria-expanded`, `aria-controls`,
   `aria-autocomplete="list"` e `aria-activedescendant` somente quando há item
   ativo.
-- Lista `role="listbox"` rotulada “Comandos e conversas”; seções
-  `role="group"` + `aria-labelledby`; linhas `role="option"` com
+- Lista `role="listbox"` rotulada “Comandos e conversas” ou “Chats e ações” no
+  layout Agentes; seções `role="group"` + `aria-labelledby`; linhas `role="option"` com
   `aria-selected` e `aria-label` explícito (o destaque em spans quebraria o
   nome acessível). Lista vazia fica fora do listbox (estado vazio/loading como
   irmãos) e o `aria-controls` continua apontando para o listbox montado.
@@ -215,10 +230,11 @@ resultado é `null` (exceto ⌘K). Isso torna o bloqueio testável sem montar o 
   mesmos tokens do design system (`bg-surface-raised`, `border-border`,
   `text-foreground`, `bg-surface-hover`, `accent`, `accent-soft`); sem cores
   soltas.
-- Linhas 36–52 px, ícone 16 px stroke 1,9, título 13 px, descrição 11 px,
+- Linhas 36–52 px, ícone/Avatar 16–28 px, título 13 px, descrição 11 px,
   atalhos em `Kbd` à direita; foco visível com anel `accent`.
-- Microcopy pt-BR: “Buscar conversas ou comandos…”, “Conversas recentes”,
-  “Sugestões”, “Conversas encontradas”, “Buscando conversas…”, “Nenhum
+- Microcopy pt-BR: “Buscar conversas ou comandos…” e, em Agentes, “Buscar chats,
+  mensagens e comandos…”, “Chats”, “Ações”, “Conversas recentes”, “Sugestões”,
+  “Conversas encontradas”, “Buscando conversas…”/“Buscando chats e mensagens…”, “Nenhum
   resultado para ‘…’”, “↑↓ navegar”, “↵ executar”, “⌘↵ fixar/desafixar”,
   “esc limpar busca”/“esc fechar”.
 
@@ -263,7 +279,7 @@ resultado é `null` (exceto ⌘K). Isso torna o bloqueio testável sem montar o 
 ```
 src/lib/palette/
   types.ts        contratos (PaletteAction, grupos, itens, seções)
-  search.ts       normalização, escopo, score/rank, destaque, ranking de conversas
+  search.ts       normalização, escopo, score/rank, destaque, personas e conversas
   recents.ts      persistência localStorage dos comandos recentes
 src/lib/settingsTabs.ts        ids + rótulos das abas de Configurações
 src/lib/hotkeys.ts             resolução pura dos atalhos globais (snapshot → ação)
@@ -273,6 +289,7 @@ src/components/palette/
   useConversationSearch.ts     busca assíncrona debounced/race-safe + merge local
   PaletteRow.tsx               linha de comando (ícone, label, shortcut, estado)
   ConversationRow.tsx          linha de conversa (título, prévia, selo de conteúdo)
+  AgentRow.tsx                 destino de persona com avatar, papel e destaques
   HighlightedText.tsx          destaque dos matches
   index.ts
 src/components/settings/
@@ -280,8 +297,8 @@ src/components/settings/
 ```
 
 Fluxo: `CommandPalette` lê query/escopo → `usePaletteActions` (comandos do
-contexto) + `useConversationSearch` (conversas) → `search.ts` filtra/ordena e
-devolve ranges → lista plana de itens alimenta teclado,
+contexto), `useConversationSearch` (conversas) e, em Agentes, `selectActiveAgents`
+→ `search.ts` filtra/ordena e devolve ranges → lista plana de itens alimenta teclado,
 `aria-activedescendant` e renderização. Execução: fecha → registra recência →
 agenda efeito no próximo tick. Conversa → `chatStore.openConversation`.
 

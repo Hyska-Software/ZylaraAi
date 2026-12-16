@@ -26,13 +26,19 @@ function renderPicker(value: AgentAvatar = DEFAULT_AGENT_AVATAR) {
   return onChange;
 }
 
+function openTab(name: string) {
+  // Radix Tabs activates on pointer/mouse down, not on a bare click.
+  fireEvent.mouseDown(screen.getByRole('tab', { name }));
+}
+
 describe('AgentAvatarPicker', () => {
-  it('troca a cor para vermelho', () => {
-    const onChange = renderPicker();
-    fireEvent.click(screen.getByRole('button', { name: 'Cor Vermelho' }));
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'mascot', color: 'red' }),
-    );
+  it('mostra as abas Forma, Cor e Rosto para o mascote, sem controle de formato', () => {
+    renderPicker();
+    expect(screen.getByRole('tab', { name: 'Forma' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Cor' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Rosto' })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Quadrado' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Preto' })).toBeNull();
   });
 
   it('troca o corpo para estrela', () => {
@@ -41,29 +47,85 @@ describe('AgentAvatarPicker', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ body: 'star' }));
   });
 
-  it('troca a expressão para feliz', () => {
+  it('troca a cor predefinida para vermelho e limpa a cor personalizada', () => {
+    const onChange = renderPicker({
+      ...DEFAULT_AGENT_AVATAR,
+      color: 'blue',
+      colorCustom: '#00ff7f',
+    });
+    openTab('Cor');
+    fireEvent.click(screen.getByRole('button', { name: 'Cor Vermelho' }));
+    const next = onChange.mock.calls[0][0] as AgentAvatar;
+    expect(next).toMatchObject({ kind: 'mascot', color: 'red' });
+    expect(next).not.toHaveProperty('colorCustom');
+  });
+
+  it('aplica uma cor personalizada pelo seletor nativo', () => {
     const onChange = renderPicker();
+    openTab('Cor');
+    const picker = screen.getByLabelText('Escolher cor personalizada');
+    expect(picker.getAttribute('type')).toBe('color');
+    expect((picker as HTMLInputElement).value).toBe('#5865f2');
+    fireEvent.change(picker, { target: { value: '#00c8ff' } });
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'mascot', color: 'blue', colorCustom: '#00c8ff' }),
+    );
+  });
+
+  it('aplica uma cor hexadecimal digitada e sinaliza valor inválido', () => {
+    const onChange = renderPicker();
+    openTab('Cor');
+    const input = screen.getByLabelText('Cor hexadecimal');
+    fireEvent.change(input, { target: { value: '#0F8' } });
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ colorCustom: '#00ff88' }),
+    );
+
+    fireEvent.change(input, { target: { value: 'roxo' } });
+    expect(screen.getByText('Use uma cor hexadecimal como #5865F2')).toBeTruthy();
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('mostra a cor personalizada salvando sobrepondo a predefinição', () => {
+    renderPicker({
+      ...DEFAULT_AGENT_AVATAR,
+      color: 'red',
+      colorCustom: '#112233',
+    });
+    openTab('Cor');
+    expect((screen.getByLabelText('Cor hexadecimal') as HTMLInputElement).value).toBe(
+      '#112233',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Cor Vermelho' }).getAttribute('aria-pressed'),
+    ).toBe('false');
+    expect(
+      screen.getByRole('button', { name: 'Cor Azul' }).getAttribute('aria-pressed'),
+    ).toBe('false');
+  });
+
+  it('troca a expressão para feliz na aba Rosto', () => {
+    const onChange = renderPicker();
+    openTab('Rosto');
     fireEvent.click(screen.getByRole('button', { name: 'Expressão Feliz' }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ expression: 'happy' }));
   });
 
-  it('troca o formato para quadrado', () => {
-    const onChange = renderPicker();
-    fireEvent.click(screen.getByRole('radio', { name: 'Quadrado' }));
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ shape: 'square' }));
-  });
-
-  it('troca a cor dos olhos para preto', () => {
-    const onChange = renderPicker();
-    fireEvent.click(screen.getByRole('radio', { name: 'Preto' }));
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ face: 'black' }));
-  });
-
-  it('redefine para o mascote padrão', () => {
+  it('troca o formato para quadrado em avatares que não são mascote', () => {
     const onChange = renderPicker({
       kind: 'emoji',
       value: '🛠️',
       shape: 'rounded',
+    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Quadrado' }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ shape: 'square' }));
+  });
+
+  it('redefine para o mascote padrão limpando a cor personalizada', () => {
+    const onChange = renderPicker({
+      ...DEFAULT_AGENT_AVATAR,
+      color: 'red',
+      colorCustom: '#112233',
     });
     fireEvent.click(screen.getByRole('button', { name: 'Redefinir mascote' }));
     expect(onChange).toHaveBeenCalledWith(DEFAULT_AGENT_AVATAR);

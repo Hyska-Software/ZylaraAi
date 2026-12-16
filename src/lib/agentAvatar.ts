@@ -7,26 +7,59 @@ import type {
   AgentAvatarShape,
 } from './types';
 
+/** Square pixel grid used by every built-in mascot sprite. */
+export const AGENT_AVATAR_GRID_SIZE = 12;
+
+/** Top-left cell of the 8×5 face mask inside the 12×12 sprite. */
+export const AGENT_AVATAR_FACE_ANCHOR = { x: 2, y: 4 } as const;
+export const AGENT_AVATAR_FACE_WIDTH = 8;
+export const AGENT_AVATAR_FACE_HEIGHT = 5;
+
+export const MASCOT_INK_LIGHT = '#FFFFFF';
+export const MASCOT_INK_DARK = '#111114';
+
+export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+
+export type MascotAvatar = Extract<AgentAvatar, { kind: 'mascot' }>;
+
+export interface MascotPalette {
+  base: string;
+  highlight: string;
+  shade: string;
+  ink: string;
+}
+
+export interface MascotRectRun {
+  x: number;
+  y: number;
+  width: number;
+  fill: string;
+}
+
+export interface MascotSprite {
+  palette: MascotPalette;
+  body: MascotRectRun[];
+  face: MascotRectRun[];
+}
+
 export interface AgentAvatarBodySpec {
   value: AgentAvatarBody;
   labelKey: string;
-  paths: readonly string[];
-  face: { x: number; y: number; scale: number };
-  strokeWidth?: number;
+  /** 12×12 pixel grid: '.' transparent, '#' base, '+' highlight, '-' shade. */
+  rows: readonly string[];
 }
 
 export interface AgentAvatarExpressionSpec {
   value: AgentAvatarExpression;
   labelKey: string;
-  eyes: 'oval' | 'wide' | 'arc' | 'wink' | 'angry' | 'line' | 'half' | 'x';
-  mouth: 'smile' | 'grin' | 'open' | 'flat' | 'frown' | 'smirk' | 'wavy' | 'small';
+  /** 8×5 face mask: '.' skip, 'o' ink. Placed at `AGENT_AVATAR_FACE_ANCHOR`. */
+  face: readonly string[];
 }
 
 export interface AgentAvatarColorSpec {
   value: AgentAvatarColor;
   labelKey: string;
   hex: string;
-  gradient?: readonly [string, string];
 }
 
 export const AGENT_AVATAR_SHAPES: readonly { value: AgentAvatarShape; labelKey: string }[] = [
@@ -55,96 +88,246 @@ export const AGENT_AVATAR_COLORS: readonly AgentAvatarColorSpec[] = [
   { value: 'emerald', labelKey: 'avatarLabels.color.emerald', hex: '#2ECC71' },
   { value: 'coral', labelKey: 'avatarLabels.color.coral', hex: '#FF7A5C' },
   { value: 'gray', labelKey: 'avatarLabels.color.gray', hex: '#C7CCD1' },
-  { value: 'silver', labelKey: 'avatarLabels.color.silver', hex: '#F8FAFC', gradient: ['#F8FAFC', '#94A3B8'] },
+  { value: 'silver', labelKey: 'avatarLabels.color.silver', hex: '#F8FAFC' },
 ];
 
 export const AGENT_AVATAR_BODIES: readonly AgentAvatarBodySpec[] = [
   {
     value: 'mascot',
     labelKey: 'avatarLabels.body.mascot',
-    paths: ['M84 16L22 50L84 84Z'],
-    face: { x: 54, y: 50, scale: 0.9 },
-    strokeWidth: 10,
+    rows: [
+      '..++....++..',
+      '.+##+..+##+.',
+      '.+###++###-.',
+      '.+########-.',
+      '+##########+',
+      '+##########-',
+      '+##########-',
+      '+##########-',
+      '.+########-.',
+      '.+########-.',
+      '..+######-..',
+      '...+-----...',
+    ],
   },
   {
     value: 'circle',
-    labelKey: 'avatarLabels.shape.circle',
-    paths: ['M50 8a42 42 0 1 0 0 84a42 42 0 1 0 0-84Z'],
-    face: { x: 50, y: 50, scale: 1 },
+    labelKey: 'avatarLabels.body.circle',
+    rows: [
+      '....++++....',
+      '..++####++..',
+      '.+########+.',
+      '.+########-.',
+      '+##########+',
+      '+##########-',
+      '+##########-',
+      '+##########-',
+      '+##########-',
+      '.+########-.',
+      '..+-####--..',
+      '....+---....',
+    ],
   },
   {
     value: 'bubble',
     labelKey: 'avatarLabels.body.bubble',
-    paths: [
-      'M50 8a42 42 0 1 0 0 84a42 42 0 1 0 0-84Z',
-      'M70 82l18 6-6-18Z',
+    rows: [
+      '..++++++++..',
+      '.+########+.',
+      '+##########+',
+      '+##########-',
+      '+##########-',
+      '+##########-',
+      '+##########-',
+      '+##########-',
+      '.+########-.',
+      '.+-----###-.',
+      '.......+#-..',
+      '........+-..',
     ],
-    face: { x: 50, y: 48, scale: 1 },
   },
   {
     value: 'rounded',
-    labelKey: 'avatarLabels.shape.rounded',
-    paths: [
-      'M30 8h40a22 22 0 0 1 22 22v40a22 22 0 0 1-22 22H30A22 22 0 0 1 8 70V30A22 22 0 0 1 30 8Z',
+    labelKey: 'avatarLabels.body.rounded',
+    rows: [
+      '..++++++++..',
+      '.+########+.',
+      '+##########+',
+      '+##########-',
+      '+##########-',
+      '+##########-',
+      '+##########-',
+      '+##########-',
+      '+##########-',
+      '+##########-',
+      '.+########-.',
+      '..+-------..',
     ],
-    face: { x: 50, y: 50, scale: 1 },
   },
   {
     value: 'square',
-    labelKey: 'avatarLabels.shape.square',
-    paths: [
-      'M20 8h60a12 12 0 0 1 12 12v60a12 12 0 0 1-12 12H20A12 12 0 0 1 8 80V20A12 12 0 0 1 20 8Z',
+    labelKey: 'avatarLabels.body.square',
+    rows: [
+      '............',
+      '.++++++++++.',
+      '.+########-.',
+      '.+########-.',
+      '.+########-.',
+      '.+########-.',
+      '.+########-.',
+      '.+########-.',
+      '.+########-.',
+      '.+########-.',
+      '.+---------.',
+      '............',
     ],
-    face: { x: 50, y: 50, scale: 1 },
   },
   {
     value: 'drop',
     labelKey: 'avatarLabels.body.drop',
-    paths: ['M50 6c13 15 28 29 28 46a28 28 0 0 1-56 0C22 35 37 21 50 6Z'],
-    face: { x: 50, y: 56, scale: 0.9 },
+    rows: [
+      '.....++.....',
+      '....+##+....',
+      '....+##-....',
+      '...+####+...',
+      '..+######+..',
+      '..+######-..',
+      '.+########+.',
+      '.+########-.',
+      '+##########+',
+      '.+########-.',
+      '..+######-..',
+      '...+-----...',
+    ],
   },
   {
     value: 'blob',
     labelKey: 'avatarLabels.body.blob',
-    paths: [
-      'M50 6c21-2 41 13 42 34 1 21-12 41-33 48-21 7-42-4-47-25C7 42 18 22 38 12c4-2 8-5 12-6Z',
+    rows: [
+      '...+++++....',
+      '..+#####++..',
+      '.+########+.',
+      '.+########-.',
+      '+##########+',
+      '+##########-',
+      '+##########-',
+      '+##########-',
+      '.+########-.',
+      '.+########-.',
+      '..+#######-.',
+      '...+------..',
     ],
-    face: { x: 50, y: 50, scale: 1 },
   },
   {
     value: 'hex',
     labelKey: 'avatarLabels.body.hex',
-    paths: ['M50 6l38 22v44l-38 22-38-22V28L50 6Z'],
-    face: { x: 50, y: 50, scale: 1 },
+    rows: [
+      '...++++++...',
+      '..+######+..',
+      '.+########+.',
+      '.+########-.',
+      '+##########+',
+      '+##########-',
+      '+##########-',
+      '+##########-',
+      '+##########-',
+      '.+########-.',
+      '..+######-..',
+      '...+-----...',
+    ],
   },
   {
     value: 'diamond',
     labelKey: 'avatarLabels.body.diamond',
-    paths: ['M50 6l44 44-44 44L6 50 50 6Z'],
-    face: { x: 50, y: 50, scale: 0.82 },
+    rows: [
+      '.....++.....',
+      '....+##+....',
+      '...+####+...',
+      '..+######+..',
+      '.+########+.',
+      '+##########+',
+      '+##########-',
+      '.+########-.',
+      '..+######-..',
+      '...+####-...',
+      '....+##-....',
+      '.....+-.....',
+    ],
   },
   {
     value: 'star',
     labelKey: 'avatarLabels.body.star',
-    paths: ['M50 4l12 30 32 2-25 21 9 33-28-18-28 18 9-33-25-21 32-2L50 4Z'],
-    face: { x: 50, y: 52, scale: 0.6 },
+    rows: [
+      '.....++.....',
+      '....+##+....',
+      '...+####+...',
+      '...+####-...',
+      '+++######+++',
+      '.+########-.',
+      '..+######-..',
+      '..+######-..',
+      '..+##--##-..',
+      '..+#-..+#-..',
+      '.+#-....+#+.',
+      '.+-......+-.',
+    ],
   },
 ];
 
 export const AGENT_AVATAR_EXPRESSIONS: readonly AgentAvatarExpressionSpec[] = [
-  { value: 'neutral', labelKey: 'avatarLabels.expression.neutral', eyes: 'oval', mouth: 'smile' },
-  { value: 'happy', labelKey: 'avatarLabels.expression.happy', eyes: 'arc', mouth: 'smile' },
-  { value: 'grin', labelKey: 'avatarLabels.expression.grin', eyes: 'oval', mouth: 'grin' },
-  { value: 'wink', labelKey: 'avatarLabels.expression.wink', eyes: 'wink', mouth: 'smirk' },
-  { value: 'surprised', labelKey: 'avatarLabels.expression.surprised', eyes: 'wide', mouth: 'small' },
-  { value: 'angry', labelKey: 'avatarLabels.expression.angry', eyes: 'angry', mouth: 'frown' },
-  { value: 'sad', labelKey: 'avatarLabels.expression.sad', eyes: 'oval', mouth: 'frown' },
-  { value: 'sleepy', labelKey: 'avatarLabels.expression.sleepy', eyes: 'line', mouth: 'flat' },
-  { value: 'smug', labelKey: 'avatarLabels.expression.smug', eyes: 'half', mouth: 'smirk' },
-  { value: 'dizzy', labelKey: 'avatarLabels.expression.dizzy', eyes: 'x', mouth: 'wavy' },
+  {
+    value: 'neutral',
+    labelKey: 'avatarLabels.expression.neutral',
+    face: ['.oo..oo.', '.oo..oo.', '........', '..oooo..', '........'],
+  },
+  {
+    value: 'happy',
+    labelKey: 'avatarLabels.expression.happy',
+    face: ['.o....o.', 'o.o..o.o', '........', '.o....o.', '..oooo..'],
+  },
+  {
+    value: 'grin',
+    labelKey: 'avatarLabels.expression.grin',
+    face: ['.oo..oo.', '.oo..oo.', '........', '.oooooo.', '..oooo..'],
+  },
+  {
+    value: 'wink',
+    labelKey: 'avatarLabels.expression.wink',
+    face: ['.oo...o.', '.oo..o.o', '........', '.o....o.', '..oooo..'],
+  },
+  {
+    value: 'surprised',
+    labelKey: 'avatarLabels.expression.surprised',
+    face: ['.oo..oo.', '.oo..oo.', '........', '...oo...', '...oo...'],
+  },
+  {
+    value: 'angry',
+    labelKey: 'avatarLabels.expression.angry',
+    face: ['oo....oo', '.oo..oo.', '........', '..oooo..', '.o....o.'],
+  },
+  {
+    value: 'sad',
+    labelKey: 'avatarLabels.expression.sad',
+    face: ['.oo..oo.', '.oo..oo.', '........', '..oooo..', '.o....o.'],
+  },
+  {
+    value: 'sleepy',
+    labelKey: 'avatarLabels.expression.sleepy',
+    face: ['........', '.oo..oo.', '........', '..oooo..', '........'],
+  },
+  {
+    value: 'smug',
+    labelKey: 'avatarLabels.expression.smug',
+    face: ['.oo..oo.', '........', '........', '...oooo.', '..ooo...'],
+  },
+  {
+    value: 'dizzy',
+    labelKey: 'avatarLabels.expression.dizzy',
+    face: ['o.o..o.o', '.o....o.', 'o.o..o.o', '........', '.o.oo.o.'],
+  },
 ];
 
-export const DEFAULT_AGENT_AVATAR: AgentAvatar = {
+export const DEFAULT_AGENT_AVATAR: MascotAvatar = {
   kind: 'mascot',
   shape: 'mascot',
   body: 'mascot',
@@ -163,20 +346,145 @@ export const AGENT_AVATAR_COLOR_BY_ID = new Map(
   AGENT_AVATAR_COLORS.map((color) => [color.value, color] as const),
 );
 
+const FALLBACK_BODY = AGENT_AVATAR_BODY_BY_ID.get('mascot')!;
+const FALLBACK_EXPRESSION = AGENT_AVATAR_EXPRESSION_BY_ID.get('neutral')!;
+const FALLBACK_COLOR = AGENT_AVATAR_COLOR_BY_ID.get('blue')!;
+
+/** Accepts `#rgb` or `#rrggbb` (surrounding whitespace allowed); returns lowercase `#rrggbb`. */
+export function normalizeHexColor(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  const short = /^#([0-9a-fA-F]{3})$/.exec(trimmed);
+  if (short) {
+    const [r, g, b] = short[1];
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+  }
+  return HEX_COLOR_PATTERN.test(trimmed) ? trimmed.toLowerCase() : null;
+}
+
+/** Base color of a mascot avatar: a valid custom hex overrides the preset `color`. */
+export function mascotColorHex(
+  avatar: Pick<MascotAvatar, 'color' | 'colorCustom'>,
+): string {
+  const custom = normalizeHexColor(avatar.colorCustom);
+  if (custom) return custom;
+  return (AGENT_AVATAR_COLOR_BY_ID.get(avatar.color) ?? FALLBACK_COLOR).hex;
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const normalized = normalizeHexColor(hex) ?? '#5865f2';
+  return [
+    parseInt(normalized.slice(1, 3), 16),
+    parseInt(normalized.slice(3, 5), 16),
+    parseInt(normalized.slice(5, 7), 16),
+  ];
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const channel = (value: number) =>
+    Math.max(0, Math.min(255, Math.round(value)))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${channel(r)}${channel(g)}${channel(b)}`.toLowerCase();
+}
+
+function mixChannel(from: number, to: number, amount: number): number {
+  return from + (to - from) * amount;
+}
+
+function relativeLuminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map((value) => {
+    const channel = value / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(first: number, second: number): number {
+  const lighter = Math.max(first, second);
+  const darker = Math.min(first, second);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/** Picks white or dark ink, whichever contrasts more with the body color. */
+export function mascotInkColor(hex: string): string {
+  const background = relativeLuminance(hex);
+  const lightContrast = contrastRatio(relativeLuminance(MASCOT_INK_LIGHT), background);
+  const darkContrast = contrastRatio(relativeLuminance(MASCOT_INK_DARK), background);
+  return lightContrast >= darkContrast ? MASCOT_INK_LIGHT : MASCOT_INK_DARK;
+}
+
+/** Base, top-left highlight, bottom-right shade and contrast ink for a body color. */
+export function mascotPalette(hex: string): MascotPalette {
+  const base = normalizeHexColor(hex) ?? FALLBACK_COLOR.hex;
+  const [r, g, b] = hexToRgb(base);
+  return {
+    base,
+    highlight: rgbToHex(mixChannel(r, 255, 0.34), mixChannel(g, 255, 0.34), mixChannel(b, 255, 0.34)),
+    shade: rgbToHex(mixChannel(r, 0, 0.24), mixChannel(g, 0, 0.24), mixChannel(b, 0, 0.24)),
+    ink: mascotInkColor(base),
+  };
+}
+
+function gridRuns(
+  rows: readonly string[],
+  fillFor: (cell: string) => string | null,
+): MascotRectRun[] {
+  const runs: MascotRectRun[] = [];
+  rows.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      const fill = fillFor(row[x]);
+      if (!fill) {
+        x += 1;
+        continue;
+      }
+      let end = x + 1;
+      while (end < row.length && fillFor(row[end]) === fill) end += 1;
+      runs.push({ x, y, width: end - x, fill });
+      x = end;
+    }
+  });
+  return runs;
+}
+
+/** Resolved pixel runs for a mascot: opaque body cells plus face ink cells. */
+export function mascotSprite(
+  avatar: Pick<MascotAvatar, 'body' | 'expression' | 'color'> & { colorCustom?: string },
+): MascotSprite {
+  const body = AGENT_AVATAR_BODY_BY_ID.get(avatar.body) ?? FALLBACK_BODY;
+  const expression = AGENT_AVATAR_EXPRESSION_BY_ID.get(avatar.expression) ?? FALLBACK_EXPRESSION;
+  const palette = mascotPalette(mascotColorHex(avatar));
+  const bodyRuns = gridRuns(body.rows, (cell) => {
+    if (cell === '#') return palette.base;
+    if (cell === '+') return palette.highlight;
+    if (cell === '-') return palette.shade;
+    return null;
+  });
+  const faceRuns = gridRuns(expression.face, (cell) => (cell === 'o' ? palette.ink : null)).map(
+    (run) => ({
+      ...run,
+      x: run.x + AGENT_AVATAR_FACE_ANCHOR.x,
+      y: run.y + AGENT_AVATAR_FACE_ANCHOR.y,
+    }),
+  );
+  return { palette, body: bodyRuns, face: faceRuns };
+}
+
 export function agentAvatarForEmoji(value: string): AgentAvatar {
   return { kind: 'emoji', shape: 'rounded', value: value.trim() || '🤖' };
 }
 
-export function isMascotAvatar(
-  avatar: AgentAvatar,
-): avatar is AgentAvatar & { kind: 'mascot' } {
+export function isMascotAvatar(avatar: AgentAvatar): avatar is MascotAvatar {
   return avatar.kind === 'mascot';
 }
 
 export function mascotVariant(
   avatar: AgentAvatar,
-  patch: Partial<Pick<AgentAvatar & { kind: 'mascot' }, 'body' | 'expression' | 'color' | 'face'>>,
+  patch: Partial<Pick<MascotAvatar, 'body' | 'expression' | 'color' | 'colorCustom' | 'face'>>,
 ): AgentAvatar {
-  return isMascotAvatar(avatar) ? { ...avatar, ...patch } : avatar;
+  if (!isMascotAvatar(avatar)) return avatar;
+  const next: MascotAvatar = { ...avatar, ...patch };
+  if ('colorCustom' in patch && !next.colorCustom) delete next.colorCustom;
+  return next;
 }
-

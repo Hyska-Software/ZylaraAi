@@ -590,7 +590,16 @@
     "color": "Color",
     "colorAria": "Color {{label}}",
     "body": "Cuerpo",
-    "bodyAria": "Cuerpo {{label}}"
+    "bodyAria": "Cuerpo {{label}}",
+    "tabsAria": "Personalización del avatar",
+    "tabBody": "Forma",
+    "tabColor": "Color",
+    "tabFace": "Rostro",
+    "customColor": "Color personalizado",
+    "customColorAria": "Elegir color personalizado",
+    "hexColorAria": "Color hexadecimal",
+    "hexColorPlaceholder": "#RRGGBB",
+    "hexColorInvalid": "Usa un color hexadecimal como #5865F2"
   },
   "home": {
     "customizeAvatarAria": "Personalizar avatar de {{name}}",

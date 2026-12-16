@@ -60,7 +60,6 @@ beforeEach(async () => {
     codePanelOpen: false,
     agentPanelOpen: false,
     agentRightPanel: 'agent',
-    agentSearchOpen: false,
     agentTaskBoardOpen: false,
     agentEditor: null,
     sidebarOpen: true,
@@ -329,19 +328,14 @@ describe('CompactRail — Agents sidebar actions', () => {
     expect(screen.queryByRole('button', { name: 'New conversation' })).toBeNull();
   });
 
-  it('reveals the sidebar search row and expands a collapsed sidebar', () => {
-    useUiStore.setState({ sidebarOpen: false });
+  it('opens the integrated palette without expanding the collapsed sidebar', () => {
+    useUiStore.setState({ sidebarOpen: false, commandPaletteOpen: false });
     render(<CompactRail layout="agent" />);
 
-    const search = screen.getByRole('button', { name: 'Search agents or conversations' });
-    fireEvent.click(search);
+    fireEvent.click(screen.getByRole('button', { name: 'Search agents or conversations' }));
 
-    expect(useUiStore.getState().agentSearchOpen).toBe(true);
-    expect(useUiStore.getState().sidebarOpen).toBe(true);
-    expect(search.getAttribute('aria-pressed')).toBe('true');
-
-    fireEvent.click(search);
-    expect(useUiStore.getState().agentSearchOpen).toBe(false);
+    expect(useUiStore.getState().commandPaletteOpen).toBe(true);
+    expect(useUiStore.getState().sidebarOpen).toBe(false);
   });
 
   it('opens the task board and the new agent editor', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Search } from 'lucide-react';
-import type { Conversation } from '@/lib/types';
+import type { Agent, Conversation } from '@/lib/types';
 import type { PaletteAction } from '@/lib/palette/types';
 import {
   matchCommand,
@@ -11,6 +11,7 @@ import {
   normalizeText,
   normalizeWithMap,
   parsePaletteQuery,
+  rankAgents,
   rankCommands,
   rankConversations,
   splitHighlight,
@@ -41,6 +42,42 @@ function conversation(overrides: Partial<Conversation> = {}): Conversation {
     modelId: 'deepseek-v4.1-flash',
     messageCount: 4,
     preview: 'Quero revisar as metas do trimestre',
+    ...overrides,
+  };
+}
+
+function agent(overrides: Partial<Agent> = {}): Agent {
+  return {
+    id: 'agent-1',
+    name: 'Analista',
+    role: 'Analista de pesquisa',
+    description: 'Análises profundas e resumos objetivos',
+    avatar: { kind: 'emoji', value: 'A', shape: 'rounded' },
+    department: 'Pesquisa',
+    pinned: false,
+    sortOrder: 0,
+    providerId: 'opencode-go',
+    modelId: 'deepseek-v4.1-flash',
+    reasoning: null,
+    instructions: '',
+    promptVersion: 1,
+    starters: [],
+    capabilities: {
+      webSearch: true,
+      fileAccess: true,
+      codeExecution: true,
+      skills: null,
+      tools: null,
+      mcpServers: null,
+    },
+    memoryEnabled: false,
+    workspaceId: null,
+    permissionMode: 'edit',
+    archivedAt: null,
+    createdAt: 1,
+    updatedAt: 1,
+    threadCount: 0,
+    lastActiveAt: null,
     ...overrides,
   };
 }
@@ -202,6 +239,37 @@ describe('matchCommand', () => {
 
   it('does not match unrelated commands', () => {
     expect(matchCommand(action(), 'xyz')).toBeNull();
+  });
+});
+
+describe('agent ranking', () => {
+  const agents = [
+    agent({ id: 'analyst', name: 'Analista', role: 'Analista de pesquisa' }),
+    agent({
+      id: 'chief',
+      name: 'Chefe',
+      role: 'Coordenação',
+      description: 'Mantém a equipe no rumo',
+      department: 'Liderança',
+    }),
+  ];
+
+  it('matches multiple agent fields with accent folding and highlight ranges', () => {
+    const results = rankAgents(agents, 'analista pesquisa');
+
+    expect(results.map((result) => result.agent.id)).toEqual(['analyst']);
+    expect(results[0].nameRanges).toEqual([[0, 'Analista'.length]]);
+    expect(results[0].roleRanges).toEqual([[12, 'Analista de pesquisa'.length]]);
+  });
+
+  it('matches and highlights description text, preserving store order for an empty query', () => {
+    const descriptionMatch = rankAgents(agents, 'equipe');
+    expect(descriptionMatch.map((result) => result.agent.id)).toEqual(['chief']);
+    expect(descriptionMatch[0].descriptionRanges).toEqual([[9, 15]]);
+    const departmentMatch = rankAgents(agents, 'lideranca');
+    expect(departmentMatch[0].agent.id).toBe('chief');
+    expect(departmentMatch[0].departmentRanges).toEqual([[0, 'Liderança'.length]]);
+    expect(rankAgents(agents, '').map((result) => result.agent.id)).toEqual(['analyst', 'chief']);
   });
 });
 

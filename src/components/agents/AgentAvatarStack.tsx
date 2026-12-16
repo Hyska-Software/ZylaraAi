@@ -13,7 +13,7 @@ export interface AgentAvatarStackMember {
  * Overlapping agent thumbnails with a `+N` overflow chip.
  *
  * `ringClassName` separates overlapping avatars from the surface behind them;
- * it is skipped for mascot silhouettes, whose transparent box corners would
+ * it is skipped for mascot sprites, whose transparent box corners would
  * otherwise draw a square outline instead of following the character. Set
  * `activity="running"` when the members are currently working.
  */
@@ -48,7 +48,7 @@ export function AgentAvatarStack({
       className={cn('flex shrink-0 items-center', overlap, className)}
     >
       {visible.map((member) => {
-        const framed = member.avatar.shape !== 'mascot';
+        const framed = member.avatar.kind !== 'mascot' && member.avatar.shape !== 'mascot';
         return (
           <AgentAvatar
             key={member.id}

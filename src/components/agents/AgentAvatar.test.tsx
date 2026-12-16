@@ -22,24 +22,33 @@ function outer(container: HTMLElement): HTMLElement {
   return element;
 }
 
+function fills(container: HTMLElement): string[] {
+  return Array.from(container.querySelectorAll('svg rect')).map(
+    (node) => node.getAttribute('fill') ?? '',
+  );
+}
+
 describe('AgentAvatar', () => {
-  it('renderiza o mascote padrão com a cor azul e a forma sem moldura', () => {
+  it('renderiza o mascote padrão como sprite pixel-art sem moldura', () => {
     const { container } = render(<AgentAvatar avatar={DEFAULT_AGENT_AVATAR} />);
     const avatar = outer(container);
     expect(avatar.getAttribute('data-avatar-kind')).toBe('mascot');
     expect(avatar.getAttribute('data-avatar-shape')).toBe('mascot');
-    expect(avatar.querySelector('svg')).not.toBeNull();
-    expect(avatar.querySelector('path')?.getAttribute('fill')).toBe('#5865F2');
+    const svg = avatar.querySelector('svg');
+    expect(svg?.getAttribute('viewBox')).toBe('0 0 12 12');
+    expect(svg?.getAttribute('shape-rendering')).toBe('crispEdges');
+    expect(fills(container)).toContain('#5865f2');
     expect(avatar.className).not.toContain('border');
+    expect(avatar.className).not.toContain('bg-surface-active/70');
   });
 
-  it('aplica o raio e o preenchimento do formato círculo', () => {
+  it('ignora o formato salvo no mascote e nunca desenha moldura', () => {
     const avatar: AgentAvatarSpec = { ...DEFAULT_AGENT_AVATAR, shape: 'circle' };
     const { container } = render(<AgentAvatar avatar={avatar} />);
     const element = outer(container);
-    expect(element.className).toContain('rounded-full');
+    expect(element.className).not.toContain('rounded-full');
     expect(element.className).not.toContain('border');
-    expect(element.className).toContain('bg-surface-active/70');
+    expect(element.className).not.toContain('bg-surface-active/70');
   });
 
   it('renderiza imagem com object-cover em formato e object-contain sem moldura', () => {
@@ -47,6 +56,9 @@ describe('AgentAvatar', () => {
     const framed = render(
       <AgentAvatar avatar={{ kind: 'image', dataUrl, shape: 'circle' }} />,
     );
+    const framedOuter = outer(framed.container);
+    expect(framedOuter.className).toContain('rounded-full');
+    expect(framedOuter.className).toContain('bg-surface-active/70');
     const framedImage = framed.container.querySelector('img');
     expect(framedImage?.getAttribute('src')).toBe(dataUrl);
     expect(framedImage?.className).toContain('object-cover');
@@ -55,6 +67,7 @@ describe('AgentAvatar', () => {
     const bare = render(
       <AgentAvatar avatar={{ kind: 'image', dataUrl, shape: 'mascot' }} />,
     );
+    expect(outer(bare.container).className).not.toContain('bg-surface-active/70');
     expect(bare.container.querySelector('img')?.className).toContain('object-contain');
   });
 
@@ -72,30 +85,39 @@ describe('AgentAvatar', () => {
     } as unknown as AgentAvatarSpec;
     const { container } = render(<AgentAvatar avatar={hostile} />);
     expect(container.querySelector('svg')).not.toBeNull();
-    expect(container.querySelector('path')?.getAttribute('fill')).toBe('#5865F2');
+    expect(fills(container)).toContain('#5865f2');
   });
 
-  it('usa uma única cor de olho, sem pupila, escolhida pelo usuário', () => {
-    const white = render(<AgentAvatar avatar={DEFAULT_AGENT_AVATAR} />);
-    const whiteEyes = Array.from(white.container.querySelectorAll('svg g ellipse'));
-    expect(whiteEyes).toHaveLength(2);
-    expect(whiteEyes.every((eye) => eye.getAttribute('fill') === '#FFFFFF')).toBe(true);
-    expect(white.container.querySelectorAll('svg g circle')).toHaveLength(0);
-    white.unmount();
+  it('escolhe a cor de contraste dos olhos e da boca conforme o corpo', () => {
+    const blue = render(<AgentAvatar avatar={DEFAULT_AGENT_AVATAR} />);
+    expect(fills(blue.container)).toContain('#FFFFFF');
+    expect(fills(blue.container)).not.toContain('#111114');
+    blue.unmount();
 
-    const blackAvatar: AgentAvatarSpec = {
-      kind: 'mascot',
-      shape: 'mascot',
-      body: 'mascot',
-      expression: 'neutral',
-      color: 'blue',
-      face: 'black',
+    // A stored face choice no longer changes the ink; contrast wins.
+    const blackFace: AgentAvatarSpec = { ...DEFAULT_AGENT_AVATAR, face: 'black' };
+    const blueStoredBlack = render(<AgentAvatar avatar={blackFace} />);
+    expect(fills(blueStoredBlack.container)).toContain('#FFFFFF');
+    expect(fills(blueStoredBlack.container)).not.toContain('#111114');
+    blueStoredBlack.unmount();
+
+    const yellow: AgentAvatarSpec = { ...DEFAULT_AGENT_AVATAR, color: 'yellow' };
+    const light = render(<AgentAvatar avatar={yellow} />);
+    expect(fills(light.container)).toContain('#111114');
+    expect(fills(light.container)).not.toContain('#FFFFFF');
+  });
+
+  it('usa a cor personalizada no lugar da cor predefinida', () => {
+    const avatar: AgentAvatarSpec = {
+      ...DEFAULT_AGENT_AVATAR,
+      color: 'red',
+      colorCustom: '#00c8ff',
     };
-    const black = render(<AgentAvatar avatar={blackAvatar} />);
-    const blackEyes = Array.from(black.container.querySelectorAll('svg g ellipse'));
-    expect(blackEyes).toHaveLength(2);
-    expect(blackEyes.every((eye) => eye.getAttribute('fill') === '#111114')).toBe(true);
-    expect(black.container.querySelectorAll('svg g circle')).toHaveLength(0);
+    const { container } = render(<AgentAvatar avatar={avatar} />);
+    const colors = fills(container);
+    expect(colors).toContain('#00c8ff');
+    expect(colors).not.toContain('#ed4245');
+    expect(colors).toContain('#111114');
   });
 
   it('marca execução com distorção e piscada no mascote', () => {

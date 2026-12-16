@@ -37,6 +37,7 @@
   "agents.avatar.identifyFailed": "AGENT_AVATAR_INVALID: failed to identify the image: {error}",
   "agents.avatar.imageEmpty": "AGENT_AVATAR_INVALID: the image is empty.",
   "agents.avatar.imageTooLarge": "AGENT_AVATAR_TOO_LARGE: the image exceeds 10 MB.",
+  "agents.avatar.invalidColor": "AGENT_AVATAR_INVALID: the custom color must be a hex value like #RRGGBB.",
   "agents.avatar.invalidDimensions": "AGENT_AVATAR_INVALID: the image has no valid dimensions.",
   "agents.avatar.invalidFormat": "AGENT_AVATAR_INVALID: the image must be PNG, JPEG, GIF or WebP.",
   "agents.avatar.readFailed": "AGENT_AVATAR_INVALID: failed to read the image: {error}",

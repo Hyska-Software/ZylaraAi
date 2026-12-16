@@ -1557,6 +1557,35 @@ describe('AgentSteps — primeira ação compacta no Code e Agentes', () => {
     expect(screen.queryByRole('listitem')).toBeNull();
   });
 
+  it('mostra a atualização de progresso do Agente como texto normal', () => {
+    useUiStore.setState({ layoutMode: 'agent' });
+
+    render(
+      <AgentSteps
+        streaming
+        phase="tool"
+        startedAt={Date.now() - 1_000}
+        message={firstActionMessage({
+          content: 'Resposta final.',
+          trace: [
+            {
+              text: 'Vou revisar o contexto e depois validar o resultado.',
+              toolCalls: 1,
+            },
+          ],
+        })}
+      />,
+    );
+
+    expect(
+      screen.getByText('Vou revisar o contexto e depois validar o resultado.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Trabalhando por /, expanded: false }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('listitem')).toBeNull();
+  });
+
   it('fecha um turno sem narração com "Trabalhou por" e detalhes sob demanda', async () => {
     useUiStore.setState({ layoutMode: 'code' });
     const user = userEvent.setup();

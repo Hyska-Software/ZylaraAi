@@ -1646,6 +1646,8 @@ export type AgentAvatar = (
       body: AgentAvatarBody;
       expression: AgentAvatarExpression;
       color: AgentAvatarColor;
+      /** Optional `#rrggbb` custom color overriding the preset `color`. */
+      colorCustom?: string;
       face: AgentAvatarFace;
     }
   | { kind: 'image'; dataUrl: string }

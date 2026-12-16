@@ -64,11 +64,14 @@ Identidade (`name`, `role`, `description`, `avatar_json`, `department`), modelo
 starters, `capabilities_json`, `memory_enabled`, `workspace_id`,
 `permission_mode`, `docker_image`, pin/ordem e arquivamento.
 
-- `avatar_json` guarda o avatar da persona em três origens: `mascot` (corpo,
-  expressão e cor desenhados em SVG; olhos e boca usam uma única cor escolhida
-  pelo usuário, Branco ou Preto, sem pupila), `image` (data URL normalizada) e
+- `avatar_json` guarda o avatar da persona em três origens: `mascot` (sprite
+  pixel-art 12×12 sem moldura, com corpo, expressão e cor definidos em
+  `src/lib/agentAvatar.ts`; a cor pode ser uma das 12 predefinidas ou um hex
+  personalizado em `colorCustom`, e olhos/boca usam automaticamente a cor de
+  maior contraste com o corpo, sem pupila), `image` (data URL normalizada) e
   `emoji` (avatares legados). O formato é
-  `mascot | circle | rounded | square`. O diálogo "Avatar" (clique no avatar da
+  `mascot | circle | rounded | square`; para o avatar `mascot`, o formato
+  salvo é sempre `mascot` e não há moldura. O diálogo "Avatar" (clique no avatar da
   home ou menu da sidebar) persiste na hora; a aba Avatar do editor persiste no
   Salvar. Trocar o avatar **não** sobe `prompt_version`.
 - Imagens: PNG/JPEG são centro-cortados e redimensionados para 256×256; GIF/WebP
@@ -187,7 +190,9 @@ a persona pela conversa, nunca pelo modelo:
   memória, permissão, workspace, Docker e ambiente) com as mesmas validações do
   comando `update_agent` da UI. Exige `createAgents` e a tool na allowlist
   `capabilities.tools`. O `patch` é parcial: chaves ausentes são preservadas;
-  `capabilities` e os traços do avatar mascot mesclam com o estado atual. O alvo
+  `capabilities` e os traços do avatar mascot (`body`, `expression`, `color`,
+  `colorCustom`, `face`) mesclam com o estado atual; escolher `color` sem
+  `colorCustom` (ou `colorCustom: null`) limpa a cor personalizada. O alvo
   é resolvido por id via `agent_directory`; agentes arquivados são recusados. Em
   modo Plano a chamada é negada; no perfil Code ela passa por `policy_check` com
   risco de escrita. Um evento `zylara:agent-updated` atualiza o catálogo da UI.
@@ -249,6 +254,12 @@ o renderer envia o perfil Chat e a conversa não tem pasta selecionada:
 - A conversa herda `workspace_id` e `permission_mode` do agente na criação.
 - O prompt do Code recebe o bloco `# Agent profile` (identidade/instruções/
   memória) e a snapshot key inclui `agent.id` + `prompt_version`.
+- Em conversas diretas de Agentes — inclusive a conversa principal usada por
+  rotinas — o prompt pede uma atualização curta antes do primeiro uso de
+  ferramentas em trabalho relevante e em marcos ou bloqueios. A atualização é
+  texto normal da mesma resposta, persistido em `TraceStep.text`; pedidos
+  simples podem receber resposta direta. Canais, tarefas internas e subagentes
+  mantêm seus próprios fluxos.
 - As instruções globais de Configurações e as regras do repositório confiável
   também chegam às threads e aos canais: precedência base → projeto → persona →
   instruções globais. Mudá-las gera uma nova snapshot; a persona continua sendo
@@ -671,7 +682,7 @@ Contrato completo: `docs/DOCKER.md`.
   `SidebarChromeRow` (quando o rail compacto não assume o chrome), masthead com
   título **Agentes**, contador de personas e cluster de ações (quadro de tarefas,
   novo agente), botão **Nova conversa** (desabilitado sem persona ativa), slot
-  `agent.sidebar.header`, busca preenchida, faixa de atividade (`accent-soft`)
+  `agent.sidebar.header`, acionador da pesquisa integrada, faixa de atividade (`accent-soft`)
   exibida só com streams e o rodapé com as páginas do host
   (Equipe/Rotinas/Plugins), as páginas contribuídas por plugins, Configurações e
   o seletor de layout. O botão de recolher/abrir o painel direito **não** mora
@@ -679,12 +690,12 @@ Contrato completo: `docs/DOCKER.md`.
   (thread, home, equipe, rotinas, estatísticas e canal) e único ponto de toggle.
 - Seções na ordem **Fixados → departamentos → Canais**; cada cabeçalho tem
   11 px, rótulo sentence case, contador e uma única ação (`+` dos canais).
-  Departamentos são disclosure (`aria-expanded`/`aria-controls`) e a busca força
-  a expansão; a seção de canais some durante a busca quando não há resultado.
+  Departamentos são disclosure (`aria-expanded`/`aria-controls`) e permanecem
+  recolhíveis durante a pesquisa. A pesquisa é feita no modal integrado; ela não
+  filtra a sidebar nem altera reordenação, canais ou expansão.
   Os grupos de departamentos também são reordenáveis pelo arrasto no cabeçalho
   (e Alt+↑/↓), com a ordem persistida em `uiStore.agentDepartmentOrder`; grupos
-  novos entram na posição alfabética natural e a busca desabilita a reordenação
-  de grupos e de agentes.
+  novos entram na posição alfabética natural.
 - A linha do agente tem duas linhas (avatar, nome, papel, capacidades e total de
   conversas) e ações no hover (**+** nova conversa e **…** menu). A thread
   aninhada (28 px) mantém horário/status, contador de fila e Stop no menu.
@@ -694,14 +705,16 @@ Contrato completo: `docs/DOCKER.md`.
 - Com `CompactRail` ativo (`legacyLayoutEnabled: false`) os controles de chrome e
   do rodapé saem da sidebar: o rail assume as páginas do host, o seletor de
   layout e Configurações, e o rodapé fica apenas com as páginas de plugins.
-- O rail também assume as ações do masthead e a busca: `action:agent-search`
-  (revela a busca da sidebar — `agentSearchOpen` no `uiStore` — e expande a
-  sidebar quando recolhida), `action:agent-task-board` (`agentTaskBoardOpen`,
-  diálogo global do quadro de tarefas, com ícone kanban para não repetir o
-  checklist de Rotinas) e `action:agent-new` (abre o editor de persona). Nesse
-  modo o masthead mantém só título e contador, a busca some até o rail pedir por
-  ela (esconder a linha também limpa o filtro) e o botão **Nova conversa**
-  continua na sidebar, inalterado. As três ações são reordenáveis e persistidas
+- A busca integrada usa o modal `CommandPalette`: a sidebar clássica mostra um
+  acionador e `Ctrl+K`/`⌘K` permanece disponível em todos os layouts. No layout
+  Agentes, “Chats” reúne personas e resultados de threads/mensagens de todas as
+  personas; threads privadas de canais e tarefas são excluídas. Abrir uma thread
+  define primeiro a persona proprietária.
+- O rail assume as ações do masthead: `action:agent-search` abre o mesmo modal por
+  `commandPaletteOpen`, sem expandir a sidebar; `action:agent-task-board`
+  (`agentTaskBoardOpen`) abre o quadro global com ícone kanban, e `action:agent-new`
+  abre o editor de persona. O masthead mantém só título e contador, e **Nova
+  conversa** continua na sidebar. As três ações são reordenáveis e persistidas
   em `railOrder.agent` como os demais ícones do rail. O **Overview**
   (`host:overview-agent`) nasce como primeiro ícone móvel, logo após marca e
   toggle da sidebar, e continua reordenável por arrasto.

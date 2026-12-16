@@ -9,7 +9,7 @@
  */
 import type { LucideIcon } from 'lucide-react';
 import { t } from '../i18n';
-import type { Conversation } from '../types';
+import type { Agent, Conversation } from '../types';
 
 /** Sections of the palette, in canonical display order. */
 export type PaletteGroupId =
@@ -108,7 +108,18 @@ export interface PaletteConversationResult {
   previewRanges: TextRanges;
 }
 
-export type PaletteItem = PaletteCommandResult | PaletteConversationResult;
+export interface PaletteAgentResult {
+  kind: 'agent';
+  key: string;
+  agent: Agent;
+  nameRanges: TextRanges;
+  roleRanges: TextRanges;
+  descriptionRanges: TextRanges;
+  departmentRanges: TextRanges;
+  score: number;
+}
+
+export type PaletteItem = PaletteCommandResult | PaletteConversationResult | PaletteAgentResult;
 
 /** A displayed section: a label and the flattened items inside it. */
 export interface PaletteSection {

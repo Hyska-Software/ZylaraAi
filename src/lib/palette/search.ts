@@ -3,12 +3,13 @@
  * matching, scoring, ranking and highlight ranges (docs/COMMAND_PALETTE.md
  * §4.3). Pure functions only — the palette UI never reimplements matching.
  */
-import type { Conversation } from '../types';
+import type { Agent, Conversation } from '../types';
 import { compareText } from '../i18n/format';
 import {
   PALETTE_GROUP_ORDER,
   paletteGroupLabel,
   type PaletteAction,
+  type PaletteAgentResult,
   type PaletteCommandResult,
   type PaletteConversationResult,
   type PaletteScope,
@@ -354,6 +355,117 @@ export function rankCommands(
       compareText(left.action.label, right.action.label)
     );
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* Agent ranking                                                       */
+/* ------------------------------------------------------------------ */
+
+interface AgentMatch {
+  score: number;
+  nameRanges: TextRanges;
+  roleRanges: TextRanges;
+  descriptionRanges: TextRanges;
+  departmentRanges: TextRanges;
+}
+
+/** Matches every token against the agent name, role, description, or department. */
+function matchAgent(agent: Agent, query: string): AgentMatch | null {
+  const tokens = tokenize(query);
+  if (!tokens.length) {
+    return {
+      score: 0,
+      nameRanges: [],
+      roleRanges: [],
+      descriptionRanges: [],
+      departmentRanges: [],
+    };
+  }
+
+  let total = 0;
+  const nameRanges: Array<[number, number]> = [];
+  const roleRanges: Array<[number, number]> = [];
+  const descriptionRanges: Array<[number, number]> = [];
+  const departmentRanges: Array<[number, number]> = [];
+  const fields = [
+    { text: agent.name, weight: 3, target: 'name' as const },
+    { text: agent.role, weight: 2, target: 'role' as const },
+    { text: agent.description, weight: 1, target: 'description' as const },
+    { text: agent.department, weight: 0.5, target: 'department' as const },
+  ];
+
+  for (const token of tokens) {
+    let best:
+      | {
+          score: number;
+          target: 'name' | 'role' | 'description' | 'department';
+          ranges: TextRanges;
+        }
+      | null = null;
+    for (const field of fields) {
+      const match = matchText(field.text, token);
+      if (!match) continue;
+      const score = match.score * field.weight;
+      if (!best || score > best.score) best = { score, target: field.target, ranges: match.ranges };
+    }
+    if (!best) return null;
+    total += best.score;
+    if (best.target === 'name') {
+      for (const [start, end] of best.ranges) nameRanges.push([start, end]);
+    }
+    if (best.target === 'role') {
+      for (const [start, end] of best.ranges) roleRanges.push([start, end]);
+    }
+    if (best.target === 'description') {
+      for (const [start, end] of best.ranges) descriptionRanges.push([start, end]);
+    }
+    if (best.target === 'department') {
+      for (const [start, end] of best.ranges) departmentRanges.push([start, end]);
+    }
+  }
+
+  return {
+    score: total,
+    nameRanges: mergeRangeList(nameRanges),
+    roleRanges: mergeRangeList(roleRanges),
+    descriptionRanges: mergeRangeList(descriptionRanges),
+    departmentRanges: mergeRangeList(departmentRanges),
+  };
+}
+
+/** Filters + ranks personas with the same accent/fuzzy matching used by commands. */
+export function rankAgents(agents: readonly Agent[], query: string): PaletteAgentResult[] {
+  const tokens = tokenize(query);
+  const matches: Array<{ result: PaletteAgentResult; index: number }> = [];
+
+  agents.forEach((agent, index) => {
+    const match = matchAgent(agent, query);
+    if (!match) return;
+    matches.push({
+      index,
+      result: {
+        kind: 'agent',
+        key: `agent-${agent.id}`,
+        agent,
+        nameRanges: match.nameRanges,
+        roleRanges: match.roleRanges,
+        descriptionRanges: match.descriptionRanges,
+        departmentRanges: match.departmentRanges,
+        score: match.score,
+      },
+    });
+  });
+
+  if (tokens.length) {
+    matches.sort((left, right) =>
+      right.result.score - left.result.score ||
+      Number(right.result.agent.pinned) - Number(left.result.agent.pinned) ||
+      left.index - right.index ||
+      compareText(left.result.agent.name, right.result.agent.name),
+    );
+  }
+
+  return matches.map(({ result }) => result);
 }
 
 /* ------------------------------------------------------------------ */
