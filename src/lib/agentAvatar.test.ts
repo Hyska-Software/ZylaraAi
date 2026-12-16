@@ -28,8 +28,8 @@ describe('agentAvatar pixel grids', () => {
     expect(new Set(AGENT_AVATAR_COLORS.map((c) => c.value)).size).toBe(
       AGENT_AVATAR_COLORS.length,
     );
-    expect(AGENT_AVATAR_BODIES.length).toBe(10);
-    expect(AGENT_AVATAR_EXPRESSIONS.length).toBe(10);
+    expect(AGENT_AVATAR_BODIES.length).toBe(20);
+    expect(AGENT_AVATAR_EXPRESSIONS.length).toBe(20);
   });
 
   it('keeps every body mask on the 12×12 grid with valid cells', () => {

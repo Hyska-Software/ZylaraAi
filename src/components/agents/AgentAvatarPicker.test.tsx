@@ -47,6 +47,12 @@ describe('AgentAvatarPicker', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ body: 'star' }));
   });
 
+  it('seleciona uma nova silhueta de coração', () => {
+    const onChange = renderPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'Corpo Coração' }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ body: 'heart' }));
+  });
+
   it('troca a cor predefinida para vermelho e limpa a cor personalizada', () => {
     const onChange = renderPicker({
       ...DEFAULT_AGENT_AVATAR,
@@ -109,6 +115,13 @@ describe('AgentAvatarPicker', () => {
     openTab('Rosto');
     fireEvent.click(screen.getByRole('button', { name: 'Expressão Feliz' }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ expression: 'happy' }));
+  });
+
+  it('seleciona uma nova expressão empolgada', () => {
+    const onChange = renderPicker();
+    openTab('Rosto');
+    fireEvent.click(screen.getByRole('button', { name: 'Expressão Empolgado' }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ expression: 'excited' }));
   });
 
   it('troca o formato para quadrado em avatares que não são mascote', () => {

@@ -2007,7 +2007,17 @@
       "star": "Star",
       "circle": "Circle",
       "rounded": "Rounded",
-      "square": "Square"
+      "square": "Square",
+      "heart": "Heart",
+      "cloud": "Cloud",
+      "paw": "Paw",
+      "shield": "Shield",
+      "leaf": "Leaf",
+      "flame": "Flame",
+      "bolt": "Bolt",
+      "capsule": "Capsule",
+      "sun": "Sun",
+      "comet": "Comet"
     },
     "color": {
       "green": "Green",
@@ -2033,7 +2043,17 @@
       "sad": "Sad",
       "sleepy": "Sleepy",
       "smug": "Smug",
-      "dizzy": "Dizzy"
+      "dizzy": "Dizzy",
+      "excited": "Excited",
+      "curious": "Curious",
+      "laughing": "Laughing",
+      "confused": "Confused",
+      "worried": "Worried",
+      "crying": "Crying",
+      "skeptical": "Skeptical",
+      "determined": "Determined",
+      "love": "In love",
+      "tongue": "Tongue out"
     },
     "shape": {
       "mascot": "Mascot",

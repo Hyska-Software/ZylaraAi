@@ -2007,7 +2007,17 @@
       "star": "Estrela",
       "circle": "Círculo",
       "rounded": "Arredondado",
-      "square": "Quadrado"
+      "square": "Quadrado",
+      "heart": "Coração",
+      "cloud": "Nuvem",
+      "paw": "Pata",
+      "shield": "Escudo",
+      "leaf": "Folha",
+      "flame": "Chama",
+      "bolt": "Raio",
+      "capsule": "Cápsula",
+      "sun": "Sol",
+      "comet": "Cometa"
     },
     "color": {
       "green": "Verde",
@@ -2033,7 +2043,17 @@
       "sad": "Triste",
       "sleepy": "Sonolento",
       "smug": "Convencido",
-      "dizzy": "Tonto"
+      "dizzy": "Tonto",
+      "excited": "Empolgado",
+      "curious": "Curioso",
+      "laughing": "Rindo",
+      "confused": "Confuso",
+      "worried": "Preocupado",
+      "crying": "Chorando",
+      "skeptical": "Cético",
+      "determined": "Determinado",
+      "love": "Apaixonado",
+      "tongue": "Língua de fora"
     },
     "shape": {
       "mascot": "Mascote",

@@ -1613,7 +1613,17 @@ export type AgentAvatarBody =
   | 'blob'
   | 'hex'
   | 'diamond'
-  | 'star';
+  | 'star'
+  | 'heart'
+  | 'cloud'
+  | 'paw'
+  | 'shield'
+  | 'leaf'
+  | 'flame'
+  | 'bolt'
+  | 'capsule'
+  | 'sun'
+  | 'comet';
 export type AgentAvatarExpression =
   | 'neutral'
   | 'happy'
@@ -1624,7 +1634,17 @@ export type AgentAvatarExpression =
   | 'sad'
   | 'sleepy'
   | 'smug'
-  | 'dizzy';
+  | 'dizzy'
+  | 'excited'
+  | 'curious'
+  | 'laughing'
+  | 'confused'
+  | 'worried'
+  | 'crying'
+  | 'skeptical'
+  | 'determined'
+  | 'love'
+  | 'tongue';
 export type AgentAvatarColor =
   | 'green'
   | 'blue'

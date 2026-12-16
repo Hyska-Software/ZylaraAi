@@ -56,6 +56,16 @@ pub enum AgentAvatarBody {
     Hex,
     Diamond,
     Star,
+    Heart,
+    Cloud,
+    Paw,
+    Shield,
+    Leaf,
+    Flame,
+    Bolt,
+    Capsule,
+    Sun,
+    Comet,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,6 +81,16 @@ pub enum AgentAvatarExpression {
     Sleepy,
     Smug,
     Dizzy,
+    Excited,
+    Curious,
+    Laughing,
+    Confused,
+    Worried,
+    Crying,
+    Skeptical,
+    Determined,
+    Love,
+    Tongue,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -184,7 +204,7 @@ impl AgentAvatar {
 }
 
 fn mascot_from_seed(seed: [u8; 8]) -> AgentAvatar {
-    const BODIES: [AgentAvatarBody; 10] = [
+    const BODIES: [AgentAvatarBody; 20] = [
         AgentAvatarBody::Mascot,
         AgentAvatarBody::Circle,
         AgentAvatarBody::Bubble,
@@ -195,8 +215,18 @@ fn mascot_from_seed(seed: [u8; 8]) -> AgentAvatar {
         AgentAvatarBody::Hex,
         AgentAvatarBody::Diamond,
         AgentAvatarBody::Star,
+        AgentAvatarBody::Heart,
+        AgentAvatarBody::Cloud,
+        AgentAvatarBody::Paw,
+        AgentAvatarBody::Shield,
+        AgentAvatarBody::Leaf,
+        AgentAvatarBody::Flame,
+        AgentAvatarBody::Bolt,
+        AgentAvatarBody::Capsule,
+        AgentAvatarBody::Sun,
+        AgentAvatarBody::Comet,
     ];
-    const EXPRESSIONS: [AgentAvatarExpression; 10] = [
+    const EXPRESSIONS: [AgentAvatarExpression; 20] = [
         AgentAvatarExpression::Neutral,
         AgentAvatarExpression::Happy,
         AgentAvatarExpression::Grin,
@@ -207,6 +237,16 @@ fn mascot_from_seed(seed: [u8; 8]) -> AgentAvatar {
         AgentAvatarExpression::Sleepy,
         AgentAvatarExpression::Smug,
         AgentAvatarExpression::Dizzy,
+        AgentAvatarExpression::Excited,
+        AgentAvatarExpression::Curious,
+        AgentAvatarExpression::Laughing,
+        AgentAvatarExpression::Confused,
+        AgentAvatarExpression::Worried,
+        AgentAvatarExpression::Crying,
+        AgentAvatarExpression::Skeptical,
+        AgentAvatarExpression::Determined,
+        AgentAvatarExpression::Love,
+        AgentAvatarExpression::Tongue,
     ];
     const COLORS: [AgentAvatarColor; 12] = [
         AgentAvatarColor::Green,
@@ -550,6 +590,24 @@ mod tests {
         assert_eq!(mascot_parts(&color).2, AgentAvatarColor::Blue);
         let face = mascot_from_seed([0, 0, 0, 0, 0, 0, 1, 0]);
         assert_eq!(mascot_parts(&face).3, AgentAvatarFace::Black);
+    }
+
+    #[test]
+    fn newly_added_mascot_options_roundtrip_and_are_seeded() {
+        let json = r#"{"kind":"mascot","body":"comet","expression":"tongue","color":"blue","shape":"mascot"}"#;
+        let avatar: AgentAvatar = serde_json::from_str(json).expect("new mascot options");
+        let (body, expression, _, _) = mascot_parts(&avatar);
+        assert_eq!(body, AgentAvatarBody::Comet);
+        assert_eq!(expression, AgentAvatarExpression::Tongue);
+
+        let serialized = serde_json::to_string(&avatar).expect("serialize new options");
+        let decoded: AgentAvatar = serde_json::from_str(&serialized).expect("roundtrip new options");
+        assert_eq!(decoded, avatar);
+
+        let last_body = mascot_from_seed([19, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(mascot_parts(&last_body).0, AgentAvatarBody::Comet);
+        let last_expression = mascot_from_seed([0, 0, 19, 0, 0, 0, 0, 0]);
+        assert_eq!(mascot_parts(&last_expression).1, AgentAvatarExpression::Tongue);
     }
 
     #[test]
