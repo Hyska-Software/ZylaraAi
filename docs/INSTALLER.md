@@ -361,6 +361,11 @@ The production workflow is `.github/workflows/installer.yml` (`Release`) and run
   `draft` input allows generating a draft. This is the path to republish the same version
   (update assets with `--clobber`).
 
+For every version, the workflow extracts the matching section from the root
+`CHANGELOG.md` with `scripts/extract-release-notes.mjs` and uses it as the GitHub
+release description. Missing, empty or duplicate sections fail in the `Version` job
+before platform builds begin; republishing also refreshes the release description.
+
 The tag is created by the workflow itself pointing at the commit that triggered the run
 (`gh release create --target "$GITHUB_SHA"`); there is no need to create/push a tag
 manually. Drafts and prereleases do not enter the "last release" calculation

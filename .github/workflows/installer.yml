@@ -94,6 +94,12 @@ jobs:
             echo "Sem release: $REASON"
           fi
 
+      - name: Validate release notes
+        if: steps.version.outputs.should_release == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node scripts/extract-release-notes.mjs "$VERSION" > /dev/null
+
   build:
     name: ${{ matrix.platform }}
     needs: prepare
@@ -185,6 +191,9 @@ jobs:
       # workflow is dispatched manually (tag pushes already have one).
       - uses: actions/checkout@v4
 
+      - name: Prepare release notes
+        run: node scripts/extract-release-notes.mjs "$VERSION" > release-notes.md
+
       - uses: actions/download-artifact@v4
         with:
           pattern: zylara-*
@@ -207,7 +216,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG já existe; atualizando assets."
             gh release upload "$TAG" "${files[@]}" --clobber
-            gh release edit "$TAG" --title "Zylara $TAG" --draft="$DRAFT"
+            gh release edit "$TAG" --title "Zylara $TAG" --draft="$DRAFT" --notes-file release-notes.md
           else
             echo "Criando release $TAG."
             extra=()
@@ -217,7 +226,7 @@ jobs:
             gh release create "$TAG" "${files[@]}" \
               --target "$GITHUB_SHA" \
               --title "Zylara $TAG" \
-              --generate-notes \
+              --notes-file release-notes.md \
               "${extra[@]}"
           fi
 

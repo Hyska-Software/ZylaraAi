@@ -104,7 +104,8 @@ triggers `.github/workflows/installer.yml` automatically. The workflow builds
 Windows/macOS/Linux, creates the `v<version>` tag and publishes the release. A push
 without a version bump compiles nothing (the same version is ignored); a lower version fails.
 It can also be run manually in **Actions → Release** (input `draft`,
-useful for republishing the same version).
+useful for republishing the same version). Release descriptions are extracted from
+the matching version section in the root [`CHANGELOG.md`](CHANGELOG.md).
 
 The installed app automatically checks those releases (on open and every hour
 while it is open) and shows a notice in the title bar when there is a newer

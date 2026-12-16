@@ -1013,6 +1013,9 @@ setup mode with a React UI; installation copies the binary twice
 (`Zylara.exe` + `Uninstall Zylara.exe`) and the uninstaller reuses the same UI in
 uninstall mode, with data preserved by default. macOS uses DMG and Linux uses
 `.deb`/`.rpm`/`.AppImage`. Full contract: `docs/INSTALLER.md`.
+The GitHub Actions release workflow extracts the matching version section from
+`CHANGELOG.md` using `scripts/extract-release-notes.mjs`; missing, duplicate or
+empty entries stop the prepare job before platform builds start.
 
 **In-app updates** (`src-tauri/src/update/**`): the check reads the
 latest stable release's `release.json` via
