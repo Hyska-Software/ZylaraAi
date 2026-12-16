@@ -173,6 +173,15 @@ describe('CompactRail', () => {
     expect(screen.getByRole('button', { name: 'Routines' })).toBeTruthy();
   });
 
+  it('shows Overview as the first movable Agents icon', () => {
+    render(<CompactRail layout="agent" />);
+
+    const container = document.querySelector<HTMLElement>('[data-rail-container="agent"]');
+    expect(container).not.toBeNull();
+    const firstMovable = container?.querySelector<HTMLElement>('[data-rail-item]');
+    expect(firstMovable?.getAttribute('data-rail-item')).toBe('host:overview-agent');
+  });
+
   it('opens the overview from the Agents rail', () => {
     useUiStore.setState({ activeAgentId: null, agentView: 'team' });
     render(<CompactRail layout="agent" />);

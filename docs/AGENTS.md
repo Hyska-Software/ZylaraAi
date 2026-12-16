@@ -698,7 +698,9 @@ Contrato completo: `docs/DOCKER.md`.
   modo o masthead mantém só título e contador, a busca some até o rail pedir por
   ela (esconder a linha também limpa o filtro) e o botão **Nova conversa**
   continua na sidebar, inalterado. As três ações são reordenáveis e persistidas
-  em `railOrder.agent` como os demais ícones do rail.
+  em `railOrder.agent` como os demais ícones do rail. O **Overview**
+  (`host:overview-agent`) nasce como primeiro ícone móvel, logo após marca e
+  toggle da sidebar, e continua reordenável por arrasto.
 - O toggle do painel direito é exclusivo da chrome row do layout (`AgentTopBar` →
   `AgentPanelButton`): não aparece no rail, nem no masthead, nem no header da
   thread/canal, nem como atalho flutuante — uma ação, um controle.

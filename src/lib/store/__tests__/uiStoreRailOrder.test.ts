@@ -20,6 +20,67 @@ describe('uiStore — compact activity bar order', () => {
     expect(useUiStore.getState().railOrder.code).not.toEqual(RAIL_ITEM_IDS.agent);
   });
 
+  it('starts the Agents rail with Overview as the first movable icon', () => {
+    expect(RAIL_ITEM_IDS.agent.slice(0, 3)).toEqual([
+      'action:brand',
+      'action:sidebar-toggle',
+      'host:overview-agent',
+    ]);
+    expect(
+      useUiStore.getState().railOrder.agent.filter(
+        (id) => id !== 'action:brand' && id !== 'action:sidebar-toggle',
+      )[0],
+    ).toBe('host:overview-agent');
+  });
+
+  it('moves an untouched legacy Agents order to the new factory order on rehydrate', async () => {
+    const legacyAgentOrder = [
+      'action:brand',
+      'action:sidebar-toggle',
+      'action:agent-search',
+      'action:agent-task-board',
+      'action:agent-new',
+      'host:overview-agent',
+      'host:plugins-agent',
+      'host:apps-agent',
+      'host:team-agent',
+      'host:work-agent',
+      'host:routines-agent',
+      'action:settings',
+      'action:layout-switch',
+    ];
+    localStorage.setItem(
+      'zylara.ui',
+      JSON.stringify({
+        state: { railOrder: { code: [], agent: legacyAgentOrder } },
+        version: 0,
+      }),
+    );
+
+    await useUiStore.persist.rehydrate();
+
+    expect(useUiStore.getState().railOrder.agent).toEqual(RAIL_ITEM_IDS.agent);
+  });
+
+  it('keeps a user-dragged Agents order even when Overview is not first', async () => {
+    const dragged = ['host:work-agent', 'host:overview-agent'];
+    const customOrder = [
+      ...dragged,
+      ...RAIL_ITEM_IDS.agent.filter((id) => !dragged.includes(id)),
+    ];
+    localStorage.setItem(
+      'zylara.ui',
+      JSON.stringify({
+        state: { railOrder: { code: [], agent: customOrder } },
+        version: 0,
+      }),
+    );
+
+    await useUiStore.persist.rehydrate();
+
+    expect(useUiStore.getState().railOrder.agent.slice(0, 2)).toEqual(dragged);
+  });
+
   it('covers every host page rendered by each rail', () => {
     for (const layout of ['code', 'agent'] as const) {
       const hostKeys = HOST_NAV.filter((entry) => entry.layouts.includes(layout)).map(

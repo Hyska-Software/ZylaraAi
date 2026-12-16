@@ -309,10 +309,12 @@ export const RAIL_ITEM_IDS: Record<RailLayout, readonly string[]> = {
   agent: [
     'action:brand',
     'action:sidebar-toggle',
+    // Overview is the landing surface of the Agents layout: first movable icon
+    // in the factory order, still reorderable by drag and drop.
+    'host:overview-agent',
     'action:agent-search',
     'action:agent-task-board',
     'action:agent-new',
-    'host:overview-agent',
     'host:plugins-agent',
     'host:apps-agent',
     'host:team-agent',
@@ -322,6 +324,27 @@ export const RAIL_ITEM_IDS: Record<RailLayout, readonly string[]> = {
     'action:layout-switch',
   ],
 };
+
+/** Factory Agents rail order shipped before Overview moved to the front. */
+const LEGACY_AGENT_RAIL_ORDER: readonly string[] = [
+  'action:brand',
+  'action:sidebar-toggle',
+  'action:agent-search',
+  'action:agent-task-board',
+  'action:agent-new',
+  'host:overview-agent',
+  'host:plugins-agent',
+  'host:apps-agent',
+  'host:team-agent',
+  'host:work-agent',
+  'host:routines-agent',
+  'action:settings',
+  'action:layout-switch',
+];
+
+function sameRailOrder(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((id, index) => id === right[index]);
+}
 
 const MAX_RAIL_ORDER = 32;
 
@@ -1554,6 +1577,7 @@ export const useUiStore = create<UiState>()(
               : stored.layoutMode === 'chat'
                 ? 'chat'
                 : DEFAULT_LAYOUT_MODE;
+        const storedAgentRailOrder = normalizeRailOrder('agent', stored.railOrder?.agent);
         return {
           ...current,
           ...stored,
@@ -1587,7 +1611,11 @@ export const useUiStore = create<UiState>()(
           pluginSidebarTabOrder: normalizePluginTabOrderByLayout(stored.pluginSidebarTabOrder),
           railOrder: {
             code: normalizeRailOrder('code', stored.railOrder?.code),
-            agent: normalizeRailOrder('agent', stored.railOrder?.agent),
+            // An untouched order from the previous factory layout follows
+            // Overview to the front; a user-dragged order is preserved.
+            agent: sameRailOrder(storedAgentRailOrder, LEGACY_AGENT_RAIL_ORDER)
+              ? normalizeRailOrder('agent', RAIL_ITEM_IDS.agent)
+              : storedAgentRailOrder,
           },
           agentRightPanel:
             stored.agentRightPanel === 'workspace' ? 'workspace' : current.agentRightPanel,
