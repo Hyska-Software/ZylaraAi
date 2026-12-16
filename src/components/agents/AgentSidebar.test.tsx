@@ -200,6 +200,18 @@ describe('AgentSidebar — gutters laterais simétricos', () => {
   });
 });
 
+describe('AgentSidebar — scrollbar', () => {
+  it('hides the sidebar scrollbar without disabling scrolling', async () => {
+    render(<AgentSidebar />);
+
+    const label = await screen.findByText('Planejamento');
+    const scroller = label.closest('button')?.closest('.overflow-y-auto');
+    expect(scroller).not.toBeNull();
+    expect(scroller?.classList.contains('scrollbar-none')).toBe(true);
+    expect(scroller?.classList.contains('overflow-y-auto')).toBe(true);
+  });
+});
+
 describe('AgentSidebar — thread lifecycle', () => {
   it('renames an agent thread from its menu', async () => {
     render(<AgentSidebar />);
