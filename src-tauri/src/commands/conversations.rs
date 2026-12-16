@@ -210,6 +210,23 @@ pub fn delete_conversation(state: State<'_, AppState>, id: String) -> Result<(),
 }
 
 #[tauri::command]
+pub fn clear_main_conversation(
+    state: State<'_, AppState>,
+    conversation_id: String,
+) -> Result<(), String> {
+    if state.has_active_turn_for(&conversation_id) {
+        return Err(
+            "CONVERSATION_BUSY: stop the active turn before clearing the main conversation."
+                .to_string(),
+        );
+    }
+    state
+        .db
+        .clear_main_conversation(&conversation_id)
+        .map_err(to_error)
+}
+
+#[tauri::command]
 pub fn set_conversation_pinned(
     state: State<'_, AppState>,
     id: String,

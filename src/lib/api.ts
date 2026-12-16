@@ -458,6 +458,8 @@ export const api = {
   renameConversation: (id: string, title: string) =>
     invoke<void>('rename_conversation', { id, title }),
   deleteConversation: (id: string) => invoke<void>('delete_conversation', { id }),
+  clearMainConversation: (conversationId: string) =>
+    invoke<void>('clear_main_conversation', { conversationId }),
   setConversationPinned: (id: string, pinned: boolean) =>
     invoke<void>('set_conversation_pinned', { id, pinned }),
   reorderConversations: (ids: string[]) => invoke<void>('reorder_conversations', { ids }),

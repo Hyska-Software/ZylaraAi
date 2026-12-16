@@ -108,6 +108,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
   const [renameThreadBusy, setRenameThreadBusy] = useState(false);
   const [deleteThreadTarget, setDeleteThreadTarget] = useState<Conversation | null>(null);
   const [deleteThreadBusy, setDeleteThreadBusy] = useState(false);
+  const [clearThreadTarget, setClearThreadTarget] = useState<Conversation | null>(null);
   const agents = useAgentStore(useShallow(selectActiveAgents));
   const agentsById = useAgentStore((state) => state.agentsById);
   const status = useAgentStore((state) => state.status);
@@ -354,6 +355,10 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
     setRenameThreadValue(thread.title);
   };
 
+  const startThreadClear = (thread: Conversation) => {
+    if (thread.isMain) setClearThreadTarget(thread);
+  };
+
   const confirmThreadRename = async () => {
     const target = renameThreadTarget;
     const title = renameThreadValue.trim();
@@ -387,6 +392,22 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
       setDeleteThreadTarget(null);
     } finally {
       setDeleteThreadBusy(false);
+    }
+  };
+
+  const confirmMainConversationClear = async () => {
+    const target = clearThreadTarget;
+    if (!target) return;
+    try {
+      await useChatStore.getState().clearConversation(target.id);
+      toast.success(t('sidebar.mainConversationCleared'), { description: target.title });
+    } catch (error) {
+      const message = String(error);
+      toast.error(t('sidebar.clearMainError'), {
+        description: message.includes('CONVERSATION_BUSY')
+          ? t('sidebar.clearMainBusy')
+          : message,
+      });
     }
   };
 
@@ -513,6 +534,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
       onToggleThreadPin={toggleThreadPinned}
       onStartThreadRename={startThreadRename}
       onExportThread={(thread) => void exportThread(thread)}
+      onClearThread={startThreadClear}
       onDeleteThread={setDeleteThreadTarget}
       onStopThread={stopThread}
       onShowAllThreads={() => setAllThreadsAgent(agent)}
@@ -859,6 +881,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
                         onTogglePin={() => toggleThreadPinned(thread)}
                         onStartRename={() => startThreadRename(thread)}
                         onExport={() => void exportThread(thread)}
+                        onClear={() => startThreadClear(thread)}
                         onDelete={() => setDeleteThreadTarget(thread)}
                         onStop={() => stopThread(thread)}
                       />
@@ -1004,6 +1027,23 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AgentConfirmDialog
+        open={clearThreadTarget !== null}
+        title={t('sidebar.clearMainTitle')}
+        description={
+          clearThreadTarget
+            ? t('sidebar.clearMainDescription', { title: clearThreadTarget.title })
+            : ''
+        }
+        confirmLabel={t('sidebar.clearMainConfirm')}
+        cancelLabel={t('common:actions.cancel')}
+        tone="danger"
+        onConfirm={() => void confirmMainConversationClear()}
+        onOpenChange={(open) => {
+          if (!open) setClearThreadTarget(null);
+        }}
+      />
     </aside>
   );
 }

@@ -37,6 +37,7 @@ export interface AgentSidebarThreadRowProps {
   onTogglePin: () => void;
   onStartRename: () => void;
   onExport: () => void;
+  onClear: () => void;
   onDelete: () => void;
   onStop: () => void;
 }
@@ -53,6 +54,7 @@ export function AgentSidebarThreadRow({
   onTogglePin,
   onStartRename,
   onExport,
+  onClear,
   onDelete,
   onStop,
 }: AgentSidebarThreadRowProps) {
@@ -197,6 +199,19 @@ export function AgentSidebarThreadRow({
           <DropdownMenuItem icon={<Download className="size-3.5" />} onSelect={onExport}>
             {t('sidebar.export')}
           </DropdownMenuItem>
+          {conversation.isMain ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="danger"
+                disabled={busy}
+                icon={<Trash2 className="size-3.5" />}
+                onSelect={onClear}
+              >
+                {t('sidebar.clearMainConversation')}
+              </DropdownMenuItem>
+            </>
+          ) : null}
           {!conversation.isMain ? (
             <>
               <DropdownMenuSeparator />

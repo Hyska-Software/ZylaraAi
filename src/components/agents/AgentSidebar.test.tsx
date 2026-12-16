@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   listConversations: vi.fn(),
   renameConversation: vi.fn(),
   deleteConversation: vi.fn(),
+  clearMainConversation: vi.fn(),
   setConversationPinned: vi.fn(),
   exportConversation: vi.fn(),
   listAgentThreads: vi.fn(),
@@ -131,6 +132,7 @@ beforeEach(() => {
   mocks.listConversations.mockResolvedValue([thread()]);
   mocks.renameConversation.mockResolvedValue(undefined);
   mocks.deleteConversation.mockResolvedValue(undefined);
+  mocks.clearMainConversation.mockResolvedValue(undefined);
   mocks.setConversationPinned.mockResolvedValue(undefined);
   mocks.setAgentChannelPinned.mockImplementation(async (channelId: string, pinned: boolean) =>
     channel({ id: channelId, pinned }),
@@ -365,9 +367,55 @@ describe('AgentSidebar — thread lifecycle', () => {
     );
   });
 
+  it('clears the main conversation only after explicit confirmation', async () => {
+    const main = thread({
+      id: 'main-1',
+      title: 'Conversa principal',
+      isMain: true,
+      messageCount: 2,
+    });
+    useChatStore.setState({ conversations: [main], activeId: null });
+    render(<AgentSidebar />);
+
+    const options = await screen.findByRole('button', {
+      name: 'Opções de Conversa principal',
+    });
+    openMenu(options);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Limpar' }));
+    expect(await screen.findByText('Limpar conversa principal?')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(mocks.clearMainConversation).not.toHaveBeenCalled();
+
+    openMenu(options);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Limpar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar' }));
+    await waitFor(() => expect(mocks.clearMainConversation).toHaveBeenCalledWith('main-1'));
+  });
+
+  it('disables clear while the main conversation is running', async () => {
+    const main = thread({
+      id: 'main-1',
+      title: 'Conversa principal',
+      isMain: true,
+    });
+    useChatStore.setState({
+      conversations: [main],
+      activeId: null,
+      streamsByConversation: { [main.id]: stream({ conversationId: main.id }) },
+    });
+    render(<AgentSidebar />);
+
+    openMenu(
+      await screen.findByRole('button', { name: 'Opções de Conversa principal' }),
+    );
+    const clearItem = await screen.findByRole('menuitem', { name: 'Limpar' });
+    expect(clearItem.getAttribute('aria-disabled')).toBe('true');
+  });
+
   it('pins and exports a thread from the same menu', async () => {
     render(<AgentSidebar />);
     openMenu(await screen.findByRole('button', { name: 'Opções de Planejamento' }));
+    expect(screen.queryByRole('menuitem', { name: 'Limpar' })).toBeNull();
     fireEvent.click(await screen.findByText('Fixar'));
     await waitFor(() => expect(mocks.setConversationPinned).toHaveBeenCalledWith('thread-1', true));
 

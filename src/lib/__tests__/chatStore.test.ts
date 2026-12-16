@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => {
     listTurnEvents: vi.fn(),
     renameConversation: vi.fn(),
     deleteConversation: vi.fn(),
+    clearMainConversation: vi.fn(),
     setConversationPinned: vi.fn(),
     reorderConversations: vi.fn(),
     setConversationCodeLinked: vi.fn(),
@@ -71,6 +72,7 @@ import {
   notificationsAllowed,
 } from '@/lib/store/chatStore';
 import { emptyCodeSession, useCodeStore } from '@/lib/store/codeStore';
+import { emptyCacheConversation, useCacheStore } from '@/lib/store/cacheStore';
 import { useUiStore } from '@/lib/store/uiStore';
 import { catalog } from '@/lib/catalog';
 import { toast } from 'sonner';
@@ -268,6 +270,7 @@ beforeEach(() => {
   mocks.api.listArtifacts.mockResolvedValue([]);
   mocks.api.renameConversation.mockResolvedValue(undefined);
   mocks.api.deleteConversation.mockResolvedValue(undefined);
+  mocks.api.clearMainConversation.mockResolvedValue(undefined);
   mocks.api.setConversationPinned.mockResolvedValue(undefined);
   mocks.api.truncateConversation.mockResolvedValue(undefined);
   mocks.api.cancelTurn.mockResolvedValue(true);
@@ -1206,6 +1209,90 @@ describe('chatStore other actions', () => {
     await useChatStore.getState().deleteConversation('conv-1');
     expect(useChatStore.getState().conversations).toHaveLength(0);
     expect(useChatStore.getState().messagesByConversation['conv-1']).toBeUndefined();
+  });
+
+  it('clearConversation resets the main transcript and derived state but keeps the conversation', async () => {
+    const main = conversation({
+      isMain: true,
+      messageCount: 2,
+      preview: 'old preview',
+    });
+    useChatStore.setState({
+      conversations: [main],
+      activeId: main.id,
+      messagesByConversation: { [main.id]: [userMessage()] },
+      error: 'old error',
+      errorCode: 'old_code',
+      errorHint: 'old hint',
+    });
+    useMessageQueueStore.setState({
+      byConversation: {
+        [main.id]: [
+          {
+            id: 'queued-1',
+            conversationId: main.id,
+            content: 'old queued message',
+            attachments: [],
+            providerId: main.providerId,
+            modelId: main.modelId,
+            reasoning: null,
+            createdAt: 1,
+          },
+        ],
+      },
+      pausedByConversation: { [main.id]: true },
+    });
+    useCodeStore.setState({
+      byConversation: {
+        [main.id]: {
+          ...emptyCodeSession(main.id),
+          permissionMode: 'edit',
+          planMode: true,
+          error: 'old session error',
+        },
+      },
+    });
+    useCacheStore.setState({ byConversation: { [main.id]: emptyCacheConversation() } });
+
+    await useChatStore.getState().clearConversation(main.id);
+
+    expect(mocks.api.clearMainConversation).toHaveBeenCalledWith(main.id);
+    const state = useChatStore.getState();
+    expect(state.conversations).toHaveLength(1);
+    expect(state.conversations[0]).toMatchObject({
+      id: main.id,
+      messageCount: 0,
+      preview: null,
+    });
+    expect(state.messagesByConversation[main.id]).toEqual([]);
+    expect(state.error).toBeNull();
+    expect(state.errorCode).toBeNull();
+    expect(state.errorHint).toBeNull();
+    expect(useMessageQueueStore.getState().byConversation[main.id]).toEqual([]);
+    expect(useMessageQueueStore.getState().pausedByConversation[main.id]).toBe(false);
+    expect(useCodeStore.getState().byConversation[main.id]).toMatchObject({
+      permissionMode: 'edit',
+      planMode: false,
+      error: null,
+    });
+    expect(useCacheStore.getState().byConversation[main.id]).toBeUndefined();
+  });
+
+  it('does not clear cached state when clearing the main conversation fails', async () => {
+    const message = userMessage();
+    useChatStore.setState({
+      conversations: [conversation({ isMain: true, messageCount: 1 })],
+      activeId: 'conv-1',
+      messagesByConversation: { 'conv-1': [message] },
+    });
+    mocks.api.clearMainConversation.mockRejectedValue(new Error('backend failed'));
+
+    await expect(useChatStore.getState().clearConversation('conv-1')).rejects.toThrow(
+      'backend failed',
+    );
+
+    expect(useChatStore.getState().messagesByConversation['conv-1']).toEqual([message]);
+    expect(useChatStore.getState().conversations[0].messageCount).toBe(1);
   });
 
   it('ships the DeepSeek V4.1 Flash model in the bundled catalog', () => {

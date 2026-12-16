@@ -8497,6 +8497,60 @@ impl Db {
         Ok(())
     }
 
+    /// Clears the main conversation's transcript and turn-derived context while
+    /// preserving its identity, route, workspace, routines and usage history.
+    pub fn clear_main_conversation(&self, id: &str) -> anyhow::Result<()> {
+        let conn = self.conn.lock();
+        let tx = conn.unchecked_transaction()?;
+        let is_main: Option<i64> = tx
+            .query_row(
+                "SELECT is_main FROM conversations WHERE id = ?1",
+                [id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if is_main != Some(1) {
+            return Err(anyhow::anyhow!(
+                "CONVERSATION_MAIN_ONLY: somente a conversa principal pode ser limpa."
+            ));
+        }
+        let artifact_paths: Vec<(String, String)> = {
+            let mut stmt = tx.prepare("SELECT id, path FROM artifacts WHERE conversation_id = ?1")?;
+            let rows = stmt.query_map([id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        // Render decisions have no conversation_id, so remove them by their
+        // message anchors before deleting the transcript.
+        tx.execute(
+            "DELETE FROM render_decisions WHERE message_id IN (SELECT id FROM messages WHERE conversation_id = ?1)",
+            [id],
+        )?;
+        tx.execute("DELETE FROM messages WHERE conversation_id = ?1", [id])?;
+        tx.execute("DELETE FROM artifacts WHERE conversation_id = ?1", [id])?;
+        // Plans, goals and other session projections are conversation context,
+        // not global agent memory. Keep workspace changes and usage accounting.
+        tx.execute("DELETE FROM code_events WHERE conversation_id = ?1", [id])?;
+        tx.execute("DELETE FROM session_summaries WHERE conversation_id = ?1", [id])?;
+        tx.execute(
+            "DELETE FROM approval_rules WHERE scope = 'session' AND scope_id = ?1",
+            [id],
+        )?;
+        tx.execute("DELETE FROM surface_items WHERE conversation_id = ?1", [id])?;
+        tx.execute("DELETE FROM prompt_snapshots WHERE conversation_id = ?1", [id])?;
+        tx.execute("DELETE FROM cache_state WHERE conversation_id = ?1", [id])?;
+        tx.execute("DELETE FROM cache_samples WHERE conversation_id = ?1", [id])?;
+        tx.execute("DELETE FROM composio_sessions WHERE conversation_id = ?1", [id])?;
+        tx.execute("DELETE FROM acp_events WHERE conversation_id = ?1", [id])?;
+        tx.execute("DELETE FROM acp_sessions WHERE conversation_id = ?1", [id])?;
+        refresh_conversation_stats(&tx, id)?;
+        tx.commit()?;
+        drop(conn);
+        for (artifact_id, path) in artifact_paths {
+            remove_artifact_files(&artifact_id, &path);
+        }
+        Ok(())
+    }
+
     /// Deletes the conversation and all associated records (messages, artifacts,
     /// code harness, prompt cache and `usage_log`). Orphan Library attachments
     /// are preserved by product decision.
@@ -10983,6 +11037,102 @@ mod tests {
         db.delete_agent(&agent.id).expect("delete agent");
         assert!(db.get_agent(&agent.id).expect("get").is_none());
         assert!(db.get_conversation(&main.id).expect("conversation").is_none());
+    }
+
+    #[test]
+    fn clear_main_conversation_removes_history_and_artifacts_but_keeps_identity() {
+        let db = test_db();
+        let agent = db.create_agent(&agent_input("Ana")).expect("agent");
+        let main = db
+            .get_agent_main_conversation(&agent.id)
+            .expect("main")
+            .expect("primary");
+        db.insert_message(&user_message(&main.id, "contexto antigo", 1_000))
+            .expect("insert user message");
+        db.insert_message(&assistant_message(&main.id, 2_000))
+            .expect("insert assistant message");
+        db.insert_artifact(&stored_artifact("art-main", &main.id))
+            .expect("insert artifact");
+        db.append_code_event(&main.id, None, "goal/state", "{}")
+            .expect("insert session state");
+        db.insert_session_summary(NewSessionSummary {
+            conversation_id: &main.id,
+            from_seq: 1,
+            to_seq: 1,
+            content: "old compacted context",
+            tokens: Some(10),
+            kind: "local",
+            provider_id: None,
+            model_id: None,
+            payload: None,
+            covered_hash: None,
+        })
+        .expect("insert session summary");
+        db.record_usage(
+            &main.id,
+            "main-turn",
+            &main.provider_id,
+            &main.model_id,
+            &crate::domain::UsageInfo {
+                input_tokens: Some(10),
+                output_tokens: Some(5),
+                total_tokens: Some(15),
+                ..Default::default()
+            },
+        )
+        .expect("record usage");
+
+        db.clear_main_conversation(&main.id).expect("clear main conversation");
+
+        let cleared = db
+            .get_conversation(&main.id)
+            .expect("get cleared conversation")
+            .expect("main conversation remains");
+        assert_eq!(cleared.id, main.id);
+        assert!(cleared.is_main);
+        assert_eq!(cleared.message_count, 0);
+        assert_eq!(cleared.preview, None);
+        assert!(db.list_messages(&main.id).expect("messages").is_empty());
+        assert!(db.list_artifacts(&main.id).expect("artifacts").is_empty());
+        assert!(db.list_code_events(&main.id, 0).expect("code events").is_empty());
+        assert!(db
+            .list_session_summaries(&main.id, 10)
+            .expect("session summaries")
+            .is_empty());
+        let usage_rows: i64 = db
+            .conn
+            .lock()
+            .query_row(
+                "SELECT COUNT(*) FROM usage_log WHERE conversation_id = ?1",
+                [&main.id],
+                |row| row.get(0),
+            )
+            .expect("count usage history");
+        assert_eq!(usage_rows, 1, "usage history is preserved");
+        assert_eq!(
+            db.get_agent_main_conversation(&agent.id)
+                .expect("main")
+                .expect("primary")
+                .id,
+            main.id,
+        );
+    }
+
+    #[test]
+    fn clear_main_conversation_refuses_non_main_conversations() {
+        let db = test_db();
+        let conversation = db
+            .create_conversation("Regular thread", "opencode-go", "glm-5.3-flash")
+            .expect("conversation");
+        db.insert_message(&user_message(&conversation.id, "keep this", 1_000))
+            .expect("insert user message");
+
+        let error = db
+            .clear_main_conversation(&conversation.id)
+            .expect_err("non-main conversation must not be cleared");
+
+        assert!(format!("{error:#}").contains("CONVERSATION_MAIN_ONLY"));
+        assert_eq!(db.list_messages(&conversation.id).expect("messages").len(), 1);
     }
 
     #[test]

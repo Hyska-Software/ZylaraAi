@@ -36,7 +36,13 @@ import { useMessageQueueStore, compactMessageQueue, type MessageQueueItem } from
 import { useAgentSuggestionStore } from './agentSuggestionStore';
 import { useAgentStore } from './agentStore';
 import { useAppStore } from './appStore';
-import { agentDraftSessionKey, effectivePlanMode, isCodeEvent, useCodeStore } from './codeStore';
+import {
+  agentDraftSessionKey,
+  effectivePlanMode,
+  emptyCodeSession,
+  isCodeEvent,
+  useCodeStore,
+} from './codeStore';
 import { useCacheStore } from './cacheStore';
 import { useUiStore, type LayoutMode } from './uiStore';
 
@@ -155,6 +161,8 @@ interface ChatState {
   enterLayout: (mode: LayoutMode) => Promise<void>;
   /** Clears the active session of the current layout (closing the last tab). */
   clearActiveConversation: () => void;
+  /** Clears the main conversation transcript and its conversation-scoped context. */
+  clearConversation: (id: string) => Promise<void>;
   /**
    * Adds a Chat session to the Code layout (shared) or removes that link.
    * Returns `false` when the backend rejects the change.
@@ -2267,6 +2275,53 @@ export const useChatStore = create<ChatState>()((set, get) => {
       rememberActive(null);
       useUiStore.getState().setArtifacts([]);
       useUiStore.getState().closeArtifactPanel();
+    },
+
+    clearConversation: async (id) => {
+      const before = get();
+      if (
+        before.streamsByConversation[id] ||
+        before.pendingTurnsByConversation[id] ||
+        before.streaming?.conversationId === id
+      ) {
+        throw new Error('CONVERSATION_BUSY');
+      }
+      await api.clearMainConversation(id);
+      useMessageQueueStore.getState().clear(id);
+      useCacheStore.getState().clear(id);
+      useCodeStore.setState((state) => {
+        const previous = state.byConversation[id];
+        return {
+          byConversation: {
+            ...state.byConversation,
+            [id]: {
+              ...emptyCodeSession(id),
+              permissionMode: previous?.permissionMode ?? 'autonomous',
+              jobs: previous?.jobs ?? [],
+              changes: previous?.changes ?? null,
+              lastTurnChanges: previous?.lastTurnChanges ?? null,
+            },
+          },
+        };
+      });
+      const updatedAt = Date.now();
+      const active = get().activeId === id;
+      set((state) => ({
+        conversations: state.conversations.map((conversation) =>
+          conversation.id === id
+            ? { ...conversation, messageCount: 0, preview: null, updatedAt }
+            : conversation,
+        ),
+        messagesByConversation: { ...state.messagesByConversation, [id]: [] },
+        ...(active
+          ? { streaming: null, error: null, errorCode: null, errorHint: null }
+          : {}),
+      }));
+      if (active) {
+        useUiStore.getState().setArtifacts([]);
+        useUiStore.getState().closeArtifactPanel();
+        useUiStore.getState().closeSourcesPanel();
+      }
     },
 
     setConversationCodeLinked: async (id, linked) => {

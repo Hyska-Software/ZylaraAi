@@ -65,6 +65,7 @@ export interface AgentSidebarAgentRowProps {
   onToggleThreadPin: (thread: Conversation) => void;
   onStartThreadRename: (thread: Conversation) => void;
   onExportThread: (thread: Conversation) => void;
+  onClearThread: (thread: Conversation) => void;
   onDeleteThread: (thread: Conversation) => void;
   onStopThread: (thread: Conversation) => void;
   onShowAllThreads: () => void;
@@ -101,6 +102,7 @@ export function AgentSidebarAgentRow({
   onToggleThreadPin,
   onStartThreadRename,
   onExportThread,
+  onClearThread,
   onDeleteThread,
   onStopThread,
   onShowAllThreads,
@@ -343,6 +345,7 @@ export function AgentSidebarAgentRow({
                         onTogglePin={() => onToggleThreadPin(thread)}
                         onStartRename={() => onStartThreadRename(thread)}
                         onExport={() => onExportThread(thread)}
+                        onClear={() => onClearThread(thread)}
                         onDelete={() => onDeleteThread(thread)}
                         onStop={() => onStopThread(thread)}
                       />

@@ -409,6 +409,7 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::cache::get_cache_stats,
             commands::conversations::rename_conversation,
             commands::conversations::delete_conversation,
+            commands::conversations::clear_main_conversation,
             commands::conversations::set_conversation_pinned,
             commands::conversations::reorder_conversations,
             commands::conversations::set_conversation_code_linked,
