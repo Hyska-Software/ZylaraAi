@@ -2093,6 +2093,7 @@
     "noAgents": "No agent yet.",
     "createAgent": "Create agent",
     "pinned": "Pinned",
+    "departments": "Agent groups",
     "noMatch": "No agent or conversation found for “{{query}}”.",
     "plugins": "Plugins",
     "apps": "Apps",

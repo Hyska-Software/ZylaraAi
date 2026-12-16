@@ -33,6 +33,7 @@ import {
   DialogTitle,
   Input,
   SortableList,
+  sortableDropClass,
 } from '@/components/ui';
 import type { SortableListApi } from '@/components/ui';
 import { Slot } from '@/components/plugins/ui/Slot';
@@ -49,7 +50,12 @@ import {
   useUiStore,
 } from '@/lib/store';
 import type { Agent, AgentChannel, Conversation } from '@/lib/types';
-import { cn, compareConversationOrder, createSerialRunner } from '@/lib/utils';
+import {
+  cn,
+  compareConversationOrder,
+  createSerialRunner,
+  sortStableByOrder,
+} from '@/lib/utils';
 import { SidebarChromeRow } from '@/components/layout/SidebarChromeRow';
 
 const runChannelReorder = createSerialRunner();
@@ -129,6 +135,8 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
   const startNewConversation = useChatStore((state) => state.startNewConversation);
   const clearActiveConversation = useChatStore((state) => state.clearActiveConversation);
   const openConversation = useChatStore((state) => state.openConversation);
+  const agentDepartmentOrder = useUiStore((state) => state.agentDepartmentOrder);
+  const setAgentDepartmentOrder = useUiStore((state) => state.setAgentDepartmentOrder);
   const pluginPages = useUiStore((state) => state.pluginPages.agent);
   const ui = usePluginUi();
   const prefs = usePluginUiPrefs();
@@ -270,6 +278,19 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
         .filter((group) => group.agents.length > 0),
     [groups, normalizedQuery, conversations],
   );
+  /* User-dragged department order wins; groups missing from it keep their
+     alphabetical factory order (sortStableByOrder anchors them in place). */
+  const orderedVisibleGroups = useMemo(() => {
+    const byKey = new Map(visibleGroups.map((group) => [group.department, group]));
+    return sortStableByOrder(
+      visibleGroups.map((group) => group.department),
+      agentDepartmentOrder,
+    ).flatMap((key) => {
+      const group = byKey.get(key);
+      return group ? [group] : [];
+    });
+  }, [visibleGroups, agentDepartmentOrder]);
+  const groupsReorderable = normalizedQuery.length === 0 && orderedVisibleGroups.length > 1;
 
   const selectAgent = (agent: Agent) => {
     setAgentView('team');
@@ -316,6 +337,10 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
     void reorderAgents(ids).catch((error) => {
       toast.error(t('sidebar.reorderAgentsError'), { description: String(error) });
     });
+  };
+
+  const handleReorderDepartments = (ids: string[]) => {
+    setAgentDepartmentOrder(ids);
   };
 
   const handleReorderChannels = (ids: string[]) => {
@@ -670,38 +695,66 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
           </AgentSidebarSection>
         ) : null}
 
-        {visibleGroups.map((group) => {
-          const department = localizedDepartment(group.department);
-          const collapsed = collapsedDepartments.has(group.department) && !normalizedQuery;
-          const listId = `agent-sidebar-department-${group.department}`;
-          return (
-            <AgentSidebarSection
-              key={department}
-              label={department}
-              count={group.agents.length}
-              collapsible={!normalizedQuery}
-              collapsed={collapsed}
-              controlsId={listId}
-              onToggle={() => toggleDepartment(group.department)}
-            >
-              <div id={listId}>
-                <SortableList
-                  ids={group.agents.map((agent) => agent.id)}
-                  label={department}
-                  itemLabel={(id) => group.agents.find((agent) => agent.id === id)?.name ?? id}
-                  disabled={normalizedQuery.length > 0}
-                  onReorder={handleReorderAgents}
-                >
-                  {(sortable) => (
-                    <div ref={sortable.containerRef} className="space-y-0.5">
-                      {group.agents.map((agent) => renderAgentRow(agent, sortable))}
+        {orderedVisibleGroups.length > 0 ? (
+          <SortableList
+            ids={orderedVisibleGroups.map((group) => group.department)}
+            label={t('sidebar.departments')}
+            itemLabel={(key) => localizedDepartment(key)}
+            disabled={!groupsReorderable}
+            onReorder={handleReorderDepartments}
+          >
+            {(groupSortable) => (
+              <div ref={groupSortable.containerRef}>
+                {orderedVisibleGroups.map((group) => {
+                  const department = localizedDepartment(group.department);
+                  const collapsed =
+                    collapsedDepartments.has(group.department) && !normalizedQuery;
+                  const listId = `agent-sidebar-department-${group.department}`;
+                  return (
+                    <div
+                      key={group.department}
+                      {...groupSortable.dropProps(group.department)}
+                      className={sortableDropClass}
+                    >
+                      <AgentSidebarSection
+                        label={department}
+                        count={group.agents.length}
+                        collapsible={!normalizedQuery}
+                        collapsed={collapsed}
+                        controlsId={listId}
+                        onToggle={() => toggleDepartment(group.department)}
+                        headerItemProps={
+                          groupsReorderable
+                            ? groupSortable.itemProps(group.department)
+                            : undefined
+                        }
+                        reorderable={groupsReorderable}
+                      >
+                        <div id={listId}>
+                          <SortableList
+                            ids={group.agents.map((agent) => agent.id)}
+                            label={department}
+                            itemLabel={(id) =>
+                              group.agents.find((agent) => agent.id === id)?.name ?? id
+                            }
+                            disabled={normalizedQuery.length > 0}
+                            onReorder={handleReorderAgents}
+                          >
+                            {(sortable) => (
+                              <div ref={sortable.containerRef} className="space-y-0.5">
+                                {group.agents.map((agent) => renderAgentRow(agent, sortable))}
+                              </div>
+                            )}
+                          </SortableList>
+                        </div>
+                      </AgentSidebarSection>
                     </div>
-                  )}
-                </SortableList>
+                  );
+                })}
               </div>
-            </AgentSidebarSection>
-          );
-        })}
+            )}
+          </SortableList>
+        ) : null}
 
         {!normalizedQuery || visibleChannels.length > 0 ? (
           <AgentSidebarSection

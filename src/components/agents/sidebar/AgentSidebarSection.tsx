@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 
+import type { SortableItemProps } from '@/components/ui';
 import { cn } from '@/lib/utils';
 
 export interface AgentSidebarSectionAction {
@@ -27,6 +28,10 @@ export interface AgentSidebarSectionHeaderProps {
   onToggle?: () => void;
   /** Id of the region controlled by the disclosure button. */
   controlsId?: string;
+  /** Optional SortableList item handle props applied to the header button. */
+  headerItemProps?: SortableItemProps;
+  /** Shows the grab cursor while the header is reorderable. */
+  reorderable?: boolean;
 }
 
 /**
@@ -44,6 +49,8 @@ export function AgentSidebarSectionHeader({
   collapsed = false,
   onToggle,
   controlsId,
+  headerItemProps,
+  reorderable = false,
 }: AgentSidebarSectionHeaderProps) {
   const content = (
     <>
@@ -60,6 +67,7 @@ export function AgentSidebarSectionHeader({
       {collapsible ? (
         <button
           type="button"
+          {...headerItemProps}
           aria-expanded={!collapsed}
           aria-controls={collapsed ? undefined : controlsId}
           onClick={onToggle}
@@ -67,6 +75,7 @@ export function AgentSidebarSectionHeader({
             'flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md pl-1 pr-1 text-[11px] font-medium text-foreground-subtle',
             'transition-colors duration-150 hover:text-foreground-muted',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none',
+            reorderable && 'cursor-grab active:cursor-grabbing',
           )}
         >
           <ChevronRight

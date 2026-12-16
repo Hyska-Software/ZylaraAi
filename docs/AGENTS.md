@@ -681,6 +681,10 @@ Contrato completo: `docs/DOCKER.md`.
   11 px, rótulo sentence case, contador e uma única ação (`+` dos canais).
   Departamentos são disclosure (`aria-expanded`/`aria-controls`) e a busca força
   a expansão; a seção de canais some durante a busca quando não há resultado.
+  Os grupos de departamentos também são reordenáveis pelo arrasto no cabeçalho
+  (e Alt+↑/↓), com a ordem persistida em `uiStore.agentDepartmentOrder`; grupos
+  novos entram na posição alfabética natural e a busca desabilita a reordenação
+  de grupos e de agentes.
 - A linha do agente tem duas linhas (avatar, nome, papel, capacidades e total de
   conversas) e ações no hover (**+** nova conversa e **…** menu). A thread
   aninhada (28 px) mantém horário/status, contador de fila e Stop no menu.

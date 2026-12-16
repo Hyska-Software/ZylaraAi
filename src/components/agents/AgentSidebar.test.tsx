@@ -170,6 +170,7 @@ beforeEach(() => {
     agentEditor: null,
     agentSearchOpen: false,
     agentTaskBoardOpen: false,
+    agentDepartmentOrder: [],
   });
 });
 
@@ -209,6 +210,152 @@ describe('AgentSidebar — scrollbar', () => {
     expect(scroller).not.toBeNull();
     expect(scroller?.classList.contains('scrollbar-none')).toBe(true);
     expect(scroller?.classList.contains('overflow-y-auto')).toBe(true);
+  });
+});
+
+describe('AgentSidebar — department group reordering', () => {
+  function threeDepartments() {
+    const data = agent({ id: 'agent-data', name: 'Analyst', department: 'Data', sortOrder: 1 });
+    const engineering = agent({
+      id: 'agent-eng',
+      name: 'Engineer',
+      department: 'Engenharia',
+      sortOrder: 2,
+    });
+    const quality = agent({
+      id: 'agent-quality',
+      name: 'Reviewer',
+      department: 'Quality',
+      sortOrder: 3,
+    });
+    useAgentStore.setState({
+      agentsById: {
+        [data.id]: data,
+        [engineering.id]: engineering,
+        [quality.id]: quality,
+      },
+      orderedIds: [data.id, engineering.id, quality.id],
+      status: 'ready',
+      error: null,
+      mutationById: {},
+      initialized: true,
+    });
+    useChatStore.setState({ conversations: [], activeId: null });
+  }
+
+  function rect(top: number, height = 28): DOMRect {
+    return {
+      top,
+      bottom: top + height,
+      left: 0,
+      right: 240,
+      width: 240,
+      height,
+      x: 0,
+      y: top,
+      toJSON: () => ({}),
+    } as DOMRect;
+  }
+
+  const groupHeaders = () =>
+    screen.getAllByRole('button', { name: /^(Data|Engenharia|Quality)/ });
+
+  it('reorders department groups by keyboard and persists the order', async () => {
+    threeDepartments();
+    render(<AgentSidebar />);
+
+    const headers = await waitFor(() => {
+      const found = groupHeaders();
+      expect(found).toHaveLength(3);
+      return found;
+    });
+    expect(headers.map((header) => header.textContent?.trim())).toEqual([
+      'Data1',
+      'Engenharia1',
+      'Quality1',
+    ]);
+
+    fireEvent.keyDown(headers[0], { key: 'ArrowDown', altKey: true });
+
+    await waitFor(() =>
+      expect(useUiStore.getState().agentDepartmentOrder).toEqual([
+        'Engenharia',
+        'Data',
+        'Quality',
+      ]),
+    );
+    expect(groupHeaders().map((header) => header.textContent?.trim())).toEqual([
+      'Engenharia1',
+      'Data1',
+      'Quality1',
+    ]);
+  });
+
+  it('reorders department groups with a pointer drag', async () => {
+    threeDepartments();
+    render(<AgentSidebar />);
+
+    const headers = await waitFor(() => {
+      const found = groupHeaders();
+      expect(found).toHaveLength(3);
+      return found;
+    });
+    const container = headers[0].closest('section')?.parentElement?.parentElement;
+    expect(container).not.toBeNull();
+    (container as HTMLElement).getBoundingClientRect = () => ({
+      ...rect(0, 180),
+      left: 0,
+      right: 240,
+    } as DOMRect);
+    headers.forEach((header, index) => {
+      header.getBoundingClientRect = () => rect(index * 60);
+    });
+
+    fireEvent.pointerDown(headers[0], { button: 0, clientX: 20, clientY: 14 });
+    fireEvent.pointerMove(window, { clientX: 20, clientY: 100 });
+    fireEvent.pointerUp(window, { clientX: 20, clientY: 100 });
+
+    await waitFor(() =>
+      expect(useUiStore.getState().agentDepartmentOrder).toEqual([
+        'Engenharia',
+        'Data',
+        'Quality',
+      ]),
+    );
+  });
+
+  it('renders groups in the persisted order and appends new groups alphabetically', async () => {
+    threeDepartments();
+    useUiStore.setState({ agentDepartmentOrder: ['Quality', 'Engenharia'] });
+    render(<AgentSidebar />);
+
+    const headers = await waitFor(() => {
+      const found = groupHeaders();
+      expect(found).toHaveLength(3);
+      return found;
+    });
+    // Stored groups follow the persisted order; Data is not in the stored list
+    // and stays in its natural alphabetical slot before the first stored group.
+    expect(headers.map((header) => header.textContent?.trim())).toEqual([
+      'Data1',
+      'Quality1',
+      'Engenharia1',
+    ]);
+  });
+
+  it('disables group reordering while searching', async () => {
+    threeDepartments();
+    render(<AgentSidebar />);
+
+    const input = await screen.findByLabelText('Buscar agentes ou conversas');
+    fireEvent.change(input, { target: { value: 'Data' } });
+
+    const label = await screen.findByText('Data');
+    expect(label.closest('[aria-keyshortcuts]')).toBeNull();
+    expect(label.closest('.cursor-grab')).toBeNull();
+    const header = label.parentElement as HTMLElement;
+    fireEvent.keyDown(header, { key: 'ArrowDown', altKey: true });
+    expect(useUiStore.getState().agentDepartmentOrder).toEqual([]);
   });
 });
 

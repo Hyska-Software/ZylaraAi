@@ -2093,6 +2093,7 @@
     "noAgents": "Nenhum agente ainda.",
     "createAgent": "Criar agente",
     "pinned": "Fixados",
+    "departments": "Grupos de agentes",
     "noMatch": "Nenhum agente ou conversa encontrado para “{{query}}”.",
     "plugins": "Plugins",
     "apps": "Apps",

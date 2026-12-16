@@ -346,6 +346,21 @@ function sameRailOrder(left: readonly string[], right: readonly string[]): boole
   return left.length === right.length && left.every((id, index) => id === right[index]);
 }
 
+const MAX_AGENT_DEPARTMENT_ORDER = 64;
+
+/** Trims, dedupes and caps the persisted department order. */
+function normalizeAgentDepartmentOrder(value: unknown): string[] {
+  const order: string[] = [];
+  if (!Array.isArray(value)) return order;
+  for (const entry of value.slice(0, MAX_AGENT_DEPARTMENT_ORDER)) {
+    if (typeof entry !== 'string') continue;
+    const key = entry.trim();
+    if (!key || order.includes(key)) continue;
+    order.push(key);
+  }
+  return order;
+}
+
 const MAX_RAIL_ORDER = 32;
 
 /** Keeps a persisted rail order inside the known ids, deduped and complete. */
@@ -563,6 +578,8 @@ interface UiState {
   pluginSidebarTabOrder: Record<LayoutMode, string[]>;
   /** Persisted user order of compact activity bar icons (Code/Agents only). */
   railOrder: Record<RailLayout, string[]>;
+  /** Persisted drag-and-drop order of Agentes sidebar department groups. */
+  agentDepartmentOrder: string[];
   /** A takeover panel was explicitly dismissed in this layout. */
   pluginDockClosed: Record<LayoutMode, boolean>;
   activeArtifactId: string | null;
@@ -728,6 +745,8 @@ interface UiState {
   setPluginSidebarTabOrder: (layout: LayoutMode, order: readonly string[]) => void;
   /** Persists the drag-and-drop order of compact activity bar icons in one layout. */
   setRailOrder: (layout: RailLayout, order: readonly string[]) => void;
+  /** Persists the drag-and-drop order of Agentes sidebar department groups. */
+  setAgentDepartmentOrder: (order: readonly string[]) => void;
   /** Opens the panel on the artifact preview (or the list when there is none). */
   openArtifactPanel: (artifactId?: string | null) => void;
   /** Opens the panel on the generated-artifact list. */
@@ -859,6 +878,7 @@ export const useUiStore = create<UiState>()(
         code: normalizeRailOrder('code', RAIL_ITEM_IDS.code),
         agent: normalizeRailOrder('agent', RAIL_ITEM_IDS.agent),
       },
+      agentDepartmentOrder: [],
       pluginDockTab: { chat: null, code: null, agent: null },
       pluginDockClosed: { chat: false, code: false, agent: false },
       activeArtifactId: null,
@@ -1386,6 +1406,8 @@ export const useUiStore = create<UiState>()(
             [layout]: normalizeRailOrder(layout, order),
           },
         })),
+      setAgentDepartmentOrder: (order) =>
+        set({ agentDepartmentOrder: normalizeAgentDepartmentOrder(order) }),
       dismissPluginDockTakeover: (layout) =>
         set((state) => {
           const targetLayout = layout ?? state.layoutMode;
@@ -1504,6 +1526,7 @@ export const useUiStore = create<UiState>()(
         pluginDockClosed: state.pluginDockClosed,
         pluginSidebarTabOrder: state.pluginSidebarTabOrder,
         railOrder: state.railOrder,
+        agentDepartmentOrder: state.agentDepartmentOrder,
       }),
       /**
        * Rehydrated layouts may carry an out-of-range width (manually edited
@@ -1617,6 +1640,7 @@ export const useUiStore = create<UiState>()(
               ? normalizeRailOrder('agent', RAIL_ITEM_IDS.agent)
               : storedAgentRailOrder,
           },
+          agentDepartmentOrder: normalizeAgentDepartmentOrder(stored.agentDepartmentOrder),
           agentRightPanel:
             stored.agentRightPanel === 'workspace' ? 'workspace' : current.agentRightPanel,
           sidebarWidth: clampSidebarWidth(stored.sidebarWidth ?? current.sidebarWidth),
