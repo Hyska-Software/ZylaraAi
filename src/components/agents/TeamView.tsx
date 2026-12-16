@@ -55,7 +55,7 @@ function AgentCard({
   const { t } = useTranslation('agents');
   const providers = useAppStore((state) => state.providers);
   return (
-    <article className="group flex min-h-44 flex-col rounded-lg bg-surface p-3.5 transition-colors hover:bg-surface-hover/60 focus-within:bg-surface-hover/40">
+    <article className="group flex min-w-0 flex-col rounded-lg bg-surface p-3 transition-colors hover:bg-surface-hover/60 focus-within:bg-surface-hover/40">
       <button
         type="button"
         onClick={onOpen}
@@ -64,33 +64,39 @@ function AgentCard({
       >
         <AgentAvatar avatar={agent.avatar} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-semibold text-foreground">
+          <span className="block truncate text-[13px] font-semibold leading-5 text-foreground">
             {agent.name}
           </span>
-          <span className="block truncate text-[12px] text-foreground-muted">{agent.role}</span>
+          <span className="block truncate text-[12px] leading-4 text-foreground-muted">
+            {agent.role}
+          </span>
         </span>
       </button>
-      <p className="mt-3 line-clamp-2 min-h-10 text-[13px] leading-relaxed text-foreground-muted">
+      <p className="mt-2 line-clamp-2 text-[12px] leading-relaxed text-foreground-muted">
         {agent.description || t('team.noDescription')}
       </p>
-      <p className="mt-3 truncate text-[11px] text-foreground-subtle">
-        {modelLabel(providers, agent.providerId, agent.modelId)}
-      </p>
-      <p className="mt-1 truncate text-[11px] text-foreground-subtle">
-        {t('team.threads', { count: agent.threadCount })}
-        {agent.lastActiveAt
-          ? ` · ${relativeTime(agent.lastActiveAt)}`
-          : ` · ${t('team.noActivity')}`}
-      </p>
-      {usage && usage.turns > 0 ? (
-        <p className="mt-1 truncate text-[11px] text-foreground-subtle">
-          {t('home.tokensCost', {
-            tokens: formatUsageTokens(usage.totalTokens),
-            cost: formatUsageCost(usage.cost),
-          })}
-        </p>
-      ) : null}
-      <div className="mt-auto flex items-center gap-2 pt-4">
+      {/* Metadata collapses into a single wrapping row so wide grids stay low. */}
+      <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-4 text-foreground-subtle">
+        <span className="min-w-0 max-w-full truncate">
+          {modelLabel(providers, agent.providerId, agent.modelId)}
+        </span>
+        <span className="min-w-0 max-w-full truncate">
+          · {t('team.threads', { count: agent.threadCount })}
+          {agent.lastActiveAt
+            ? ` · ${relativeTime(agent.lastActiveAt)}`
+            : ` · ${t('team.noActivity')}`}
+        </span>
+        {usage && usage.turns > 0 ? (
+          <span className="min-w-0 max-w-full truncate">
+            ·{' '}
+            {t('home.tokensCost', {
+              tokens: formatUsageTokens(usage.totalTokens),
+              cost: formatUsageCost(usage.cost),
+            })}
+          </span>
+        ) : null}
+      </div>
+      <div className="mt-auto flex items-center gap-2 pt-3">
         <Button size="sm" onClick={onTalk}>
           {t('team.talk')}
         </Button>
@@ -321,8 +327,8 @@ export function TeamView() {
         </PageContent>
       ) : (
         <PageContent className="px-6 py-5">
-          <div className="flex items-end justify-between gap-4">
-            <div>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="min-w-0">
               <h1 className="text-[13px] font-semibold">{t('team.title')}</h1>
               <p className="mt-1 text-[13px] text-foreground-muted">
                 {t('team.subtitle')}
@@ -350,21 +356,24 @@ export function TeamView() {
               </Button>
             </div>
           </div>
-          <div className="mt-6 grid gap-2 md:grid-cols-2">
-            {agents.map((agent) => (
-              <AgentCard
-                key={agent.id}
-                agent={agent}
-                usage={usageById[agent.id]}
-                onOpen={() => openAgent(agent)}
-                onTalk={() => void talk(agent)}
-                onEdit={() => {
-                  setActiveAgentId(agent.id);
-                  openEditor({ mode: 'edit', agentId: agent.id });
-                }}
-                onArchive={() => void archiveAgent(agent)}
-              />
-            ))}
+          {/* Container query so the columns adapt to the center width, not the window. */}
+          <div className="@container mt-6">
+            <div className="grid gap-2 @min-[36rem]:grid-cols-2 @min-[60rem]:grid-cols-3 @min-[84rem]:grid-cols-4">
+              {agents.map((agent) => (
+                <AgentCard
+                  key={agent.id}
+                  agent={agent}
+                  usage={usageById[agent.id]}
+                  onOpen={() => openAgent(agent)}
+                  onTalk={() => void talk(agent)}
+                  onEdit={() => {
+                    setActiveAgentId(agent.id);
+                    openEditor({ mode: 'edit', agentId: agent.id });
+                  }}
+                  onArchive={() => void archiveAgent(agent)}
+                />
+              ))}
+            </div>
           </div>
         </PageContent>
       )}

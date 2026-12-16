@@ -121,6 +121,24 @@ describe('TeamView — per-agent usage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Estatísticas' }));
     expect(useUiStore.getState().agentView).toBe('stats');
   });
+
+  it('keeps cards compact and lays them out in a container-driven responsive grid', async () => {
+    render(<TeamView />);
+    const open = await screen.findByRole('button', { name: 'Abrir agente Irineu' });
+    const card = open.closest('article');
+    expect(card).not.toBeNull();
+    expect(card?.className).not.toContain('min-h-44');
+
+    const grid = card?.parentElement;
+    expect(grid?.className).toContain('grid');
+    expect(grid?.className).toContain('gap-2');
+    expect(grid?.className).toContain('@min-[36rem]:grid-cols-2');
+    expect(grid?.className).toContain('@min-[60rem]:grid-cols-3');
+    expect(grid?.className).toContain('@min-[84rem]:grid-cols-4');
+    expect(grid?.parentElement?.className).toContain('@container');
+    expect(grid?.parentElement?.className).toContain('mt-6');
+    expect(card?.closest('[data-page-content]')?.className).toContain('px-6 py-5');
+  });
 });
 
 describe('TeamView — agent lifecycle', () => {
