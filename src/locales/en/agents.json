@@ -1061,6 +1061,8 @@
     "copyReply": "Copy reply",
     "leaderResponding": "{{name}} is replying…",
     "agentsResponding": "The channel agents are replying…",
+    "typingOne": "{{name}} is typing…",
+    "typingMany": "{{names}} are typing…",
     "activeTasks": "Tasks in progress",
     "viewBoard": "View board",
     "moreTasks_one": "+{{count}} task",

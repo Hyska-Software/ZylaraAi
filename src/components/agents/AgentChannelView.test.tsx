@@ -21,7 +21,7 @@ vi.mock('sonner', () => ({
 }));
 
 import { useAgentStore, useUiStore } from '@/lib/store';
-import type { Agent, AgentChannel, AttachmentInfo } from '@/lib/types';
+import type { Agent, AgentChannel, AgentTask, AttachmentInfo } from '@/lib/types';
 import { AgentChannelView } from './AgentChannelView';
 
 const channel: AgentChannel = {
@@ -173,7 +173,7 @@ describe('AgentChannelView — chat parity', () => {
     expect(within(header as HTMLElement).getByText('2 agentes · Ana, Bia')).toBeTruthy();
   });
 
-  it('mostra o andamento das tarefas delegadas no canal', async () => {
+  it('mostra o agente da tarefa ativa digitando e mantém acesso ao quadro', async () => {
     mocks.listAgentTasks.mockResolvedValue([
       {
         id: 'task-1',
@@ -203,10 +203,11 @@ describe('AgentChannelView — chat parity', () => {
       },
     ]);
     render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
-    expect(await screen.findByText('Tarefas em andamento')).toBeTruthy();
-    expect(screen.getByText('Resumir notícias de hoje')).toBeTruthy();
-    expect(screen.getByText('Executando')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Ver quadro' })).toBeTruthy();
+    expect(await screen.findByText('Bia está digitando…')).toBeTruthy();
+    expect(screen.queryByText('Tarefas em andamento')).toBeNull();
+    expect(screen.queryByText('Resumir notícias de hoje')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tarefas do canal' }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 
   it('usa o composer do chat (envio redondo) sem seletor de modelos', async () => {
@@ -383,11 +384,11 @@ describe('AgentChannelView — avatares de quem está trabalhando', () => {
     fireEvent.change(composer, { target: { value: 'oi equipe' } });
     fireEvent.keyDown(composer, { key: 'Enter' });
 
-    const row = await screen.findByTestId('channel-replying-avatars');
+    const row = await screen.findByTestId('channel-typing-indicator');
     await waitFor(() => expect(row.querySelectorAll('[data-activity="running"]')).toHaveLength(1));
     expect(within(row).getByText('👷')).toBeTruthy();
     expect(within(row).queryByText('🤖')).toBeNull();
-    expect(within(row).getByText('Ana está respondendo…')).toBeTruthy();
+    expect(within(row).getByText('Ana está digitando…')).toBeTruthy();
     await act(async () => finish());
   });
 
@@ -399,15 +400,15 @@ describe('AgentChannelView — avatares de quem está trabalhando', () => {
     fireEvent.change(composer, { target: { value: 'pergunta @Bia ' } });
     fireEvent.keyDown(composer, { key: 'Enter' });
 
-    const row = await screen.findByTestId('channel-replying-avatars');
+    const row = await screen.findByTestId('channel-typing-indicator');
     await waitFor(() => expect(row.querySelectorAll('[data-activity="running"]')).toHaveLength(1));
     expect(within(row).getByText('🤖')).toBeTruthy();
     expect(within(row).queryByText('👷')).toBeNull();
-    expect(within(row).getByText('Os agentes do canal estão respondendo…')).toBeTruthy();
+    expect(within(row).getByText('Bia está digitando…')).toBeTruthy();
     await act(async () => finish());
   });
 
-  it('mostra o avatar do dono da tarefa delegada com estado de execução', async () => {
+  it('mostra o avatar do dono da tarefa ativa no indicador de digitação', async () => {
     distinctAvatars();
     mocks.listAgentTasks.mockResolvedValue([
       {
@@ -438,10 +439,53 @@ describe('AgentChannelView — avatares de quem está trabalhando', () => {
       },
     ]);
     render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
-    const task = await screen.findByRole('button', { name: /Resumir notícias de hoje/ });
-    const avatar = task.querySelector('[data-avatar-kind][data-activity="running"]');
+    const row = await screen.findByTestId('channel-typing-indicator');
+    const avatar = row.querySelector('[data-avatar-kind][data-activity="running"]');
     expect(avatar).not.toBeNull();
     expect(avatar?.textContent).toBe('🤖');
+    expect(within(row).getByText('Bia está digitando…')).toBeTruthy();
+  });
+
+  it('remove o indicador ao receber uma transição para estado terminal', async () => {
+    const runningTask: AgentTask = {
+      id: 'task-1',
+      channelId: 'channel-1',
+      parentTaskId: null,
+      ownerAgentId: 'agent-2',
+      createdByAgentId: 'agent-1',
+      createdByUser: false,
+      title: 'Resumir notícias de hoje',
+      brief: 'Pesquise e resuma.',
+      acceptance: '',
+      status: 'running',
+      priority: 0,
+      maxTurns: 5,
+      maxTokens: 5000,
+      maxCost: 1,
+      deadlineAt: null,
+      conversationId: null,
+      originConversationId: null,
+      result: null,
+      resultArtifactIds: [],
+      leaseUntil: null,
+      handoffCount: 0,
+      version: 1,
+      createdAt: 1,
+      updatedAt: 2,
+    };
+    mocks.listAgentTasks
+      .mockResolvedValueOnce([runningTask])
+      .mockResolvedValueOnce([{ ...runningTask, status: 'done' }]);
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+    expect(await screen.findByTestId('channel-typing-indicator')).toBeTruthy();
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('zylara:agent-task-updated', { detail: { taskId: 'task-1', status: 'done' } }),
+      );
+    });
+
+    await waitFor(() => expect(screen.queryByTestId('channel-typing-indicator')).toBeNull());
   });
 });
 

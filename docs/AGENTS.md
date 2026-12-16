@@ -130,7 +130,12 @@ A channel has a name, members (up to 6), an optional shared `workspace_id`, a
 keeping the manual order within each group. The history is chronological
 `user`/`agent`; each message stores
 `attachments` (JSON `[]` in old ones). Each member has a hidden private thread
-(`conversations.channel_id`) used for the real turn.
+(`conversations.channel_id`) used for the real turn. The renderer shows a transient
+chat-style typing indicator from local reply targets, channel tasks in `running`,
+and channel runs in `leader_turn`/`synthesizing`; existing task/run events update it
+without polling or persisted presence. The channel header's Tasks button opens the
+channel-filtered task board, while run coordination details stay collapsible below
+the transcript.
 
 ## 3. Capabilities — enforced in the backend
 

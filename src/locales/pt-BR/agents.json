@@ -1061,6 +1061,8 @@
     "copyReply": "Copiar resposta",
     "leaderResponding": "{{name}} está respondendo…",
     "agentsResponding": "Os agentes do canal estão respondendo…",
+    "typingOne": "{{name}} está digitando…",
+    "typingMany": "{{names}} estão digitando…",
     "activeTasks": "Tarefas em andamento",
     "viewBoard": "Ver quadro",
     "moreTasks_one": "+{{count}} tarefa",

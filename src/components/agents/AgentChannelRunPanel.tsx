@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui';
+import { useReduceMotion } from '@/components/layout/hooks';
 import { api } from '@/lib/api';
-import type { AgentChannelMessage, AgentChannelRun, AgentChannelRunUpdatedPayload, AgentTask } from '@/lib/types';
+import { DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
+import type { AgentAvatar as AgentAvatarSpec, AgentChannelMessage, AgentChannelRun, AgentChannelRunUpdatedPayload, AgentTask } from '@/lib/types';
+import { AgentAvatarStack } from './AgentAvatarStack';
+import type { AgentAvatarStackMember } from './AgentAvatarStack';
 import { taskStatusMeta } from './agentTaskStatus';
 import { AgentTaskResponseForm } from './AgentTaskResponseForm';
 import { AgentSubagentsDialog } from './AgentSubagentsDialog';
@@ -11,6 +15,7 @@ import { CodeSessionCards } from '@/components/code/CodeAgentWidgets';
 import { useCodeStore } from '@/lib/store';
 
 const terminal = new Set(['completed', 'failed', 'cancelled']);
+const leaderWorking = new Set<AgentChannelRun['status']>(['leader_turn', 'synthesizing']);
 
 function mergeRun(runs: AgentChannelRun[], incoming: AgentChannelRun): AgentChannelRun[] {
   const previous = runs.find((run) => run.id === incoming.id);
@@ -27,14 +32,26 @@ function RunPendingActions({ conversationId }: { conversationId: string }) {
   return pending ? <CodeSessionCards conversationId={conversationId} /> : null;
 }
 
-export function AgentChannelRunPanel({ channelId, tasks, names }: {
-  channelId: string; tasks: AgentTask[]; names?: ReadonlyMap<string, { name: string }>;
+export function AgentChannelRunPanel({
+  channelId,
+  tasks,
+  names,
+  respondingIds = [],
+  onPresenceChange,
+}: {
+  channelId: string;
+  tasks: AgentTask[];
+  names?: ReadonlyMap<string, { name: string; avatar: AgentAvatarSpec }>;
+  respondingIds?: string[];
+  onPresenceChange?: (agentIds: string[]) => void;
 }) {
-  const { t } = useTranslation('agents');
+  const { t, i18n } = useTranslation('agents');
+  const reduceMotion = useReduceMotion();
   const [runs, setRuns] = useState<AgentChannelRun[]>([]);
   const [exchanges, setExchanges] = useState<AgentChannelMessage[]>([]);
-  const run = runs.find((entry) => !terminal.has(entry.status) && entry.status !== 'queued')
-    ?? runs.find((entry) => entry.status === 'queued') ?? runs[0];
+  const channelRuns = runs.filter((entry) => entry.channelId === channelId);
+  const run = channelRuns.find((entry) => !terminal.has(entry.status) && entry.status !== 'queued')
+    ?? channelRuns.find((entry) => entry.status === 'queued') ?? channelRuns[0];
   const currentRunId = useRef<string | undefined>(undefined);
   currentRunId.current = run?.id;
   const loadExchanges = useCallback(async (id: string) => {
@@ -57,10 +74,10 @@ export function AgentChannelRunPanel({ channelId, tasks, names }: {
     setRuns([]);
     void load();
     const update = (event: Event) => {
-      const run = (event as CustomEvent<AgentChannelRunUpdatedPayload>).detail?.run;
-      if (run?.channelId === channelId) {
-        setRuns((current) => mergeRun(current, run));
-        void loadExchanges(run.id);
+      const incoming = (event as CustomEvent<AgentChannelRunUpdatedPayload>).detail?.run;
+      if (incoming?.channelId === channelId) {
+        setRuns((current) => mergeRun(current, incoming));
+        void loadExchanges(incoming.id);
       }
     };
     window.addEventListener('zylara:agent-channel-run-updated', update);
@@ -70,57 +87,145 @@ export function AgentChannelRunPanel({ channelId, tasks, names }: {
     if (run) void loadExchanges(run.id);
     else setExchanges([]);
   }, [run?.id, run?.version, loadExchanges]);
-  const cancel = async (run: AgentChannelRun) => {
+
+  const activeAgents = useMemo(() => {
+    const active = new Map<string, AgentAvatarStackMember>();
+    const addAgent = (id: string) => {
+      if (active.has(id)) return;
+      const member = names?.get(id);
+      active.set(id, {
+        id,
+        name: member?.name ?? t('channel.unknownAgent'),
+        avatar: member?.avatar ?? DEFAULT_AGENT_AVATAR,
+      });
+    };
+
+    respondingIds.forEach(addAgent);
+    tasks
+      .filter((task) => task.channelId === channelId && task.status === 'running')
+      .forEach((task) => addAgent(task.ownerAgentId));
+    if (run && leaderWorking.has(run.status)) addAgent(run.leaderAgentId);
+    return [...active.values()];
+  }, [channelId, names, respondingIds, run?.leaderAgentId, run?.status, t, tasks]);
+  useEffect(() => {
+    onPresenceChange?.(activeAgents.map((agent) => agent.id));
+  }, [activeAgents, onPresenceChange]);
+
+  const runTasks = run ? tasks.filter((task) => task.channelRunId === run.id) : [];
+  const cancel = async (current: AgentChannelRun) => {
     try {
-      const updated = await api.cancelAgentChannelRun(run.id);
-      setRuns((current) => mergeRun(current, updated));
+      const updated = await api.cancelAgentChannelRun(current.id);
+      setRuns((currentRuns) => mergeRun(currentRuns, updated));
     } catch (error) {
       toast.error(t('channel.coordination.cancelError'), { description: String(error) });
     }
   };
-  if (!run) return null;
-  const runTasks = tasks.filter((task) => task.channelRunId === run.id);
+  if (activeAgents.length === 0 && !run) return null;
+
+  const agentNames = activeAgents.map((agent) => agent.name);
+  const nameList = new Intl.ListFormat(i18n.resolvedLanguage ?? i18n.language, {
+    style: 'long',
+    type: 'conjunction',
+  }).format(agentNames);
+  const typingLabel = activeAgents.length === 1
+    ? t('channel.typingOne', { name: agentNames[0] })
+    : t('channel.typingMany', { names: nameList });
+
   return (
-    <section aria-label={t('channel.coordination.title')} className="border-b border-border/70 px-4 py-2">
-      <div className="flex flex-wrap items-center gap-2 text-[12px]">
-        <span className="font-medium text-foreground">{t('channel.coordination.title')}</span>
-        <span role="status" className="text-foreground-muted">
-          {t(`channel.coordination.status.${run.status}`)}
-        </span>
-        {run.leaderConversationId && <AgentSubagentsDialog conversationId={run.leaderConversationId} />}
-        {!terminal.has(run.status) && (
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => void cancel(run)}>
-            {t('channel.coordination.cancel')}
-          </Button>
-        )}
-      </div>
-      {run.error && <p className="text-[11px] text-danger">{run.error}</p>}
-      {run.leaderConversationId && <RunPendingActions conversationId={run.leaderConversationId} />}
-      {exchanges.length > 0 && (
-        <details className="mt-1 text-[11px] text-foreground-muted">
-          <summary className="cursor-pointer">{t('channel.coordination.exchanges')}</summary>
-          <ul className="space-y-1">
-            {exchanges.map((message) => (
-              <li key={message.id}>
-                <span className="font-medium">{names?.get(message.agentId ?? '')?.name ?? message.agentId}</span> · {message.content}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {runTasks.length > 0 && (
-        <ul className="mt-1 space-y-1 text-[11px] text-foreground-muted">
-          {runTasks.map((task) => (
-            <li key={task.id}>
-              {task.title} · {t(taskStatusMeta(task.status).labelKey)}
-              {task.status === 'waiting_input' && task.result && <p>{task.result}</p>}
-              {task.status === 'waiting_input' && <AgentTaskResponseForm taskId={task.id} />}
-              {task.conversationId && <AgentSubagentsDialog conversationId={task.conversationId} />}
-              {task.conversationId && <RunPendingActions conversationId={task.conversationId} />}
-            </li>
-          ))}
-        </ul>
-      )}
+    <section
+      aria-label={run ? t('channel.coordination.title') : undefined}
+      className="mx-auto w-full max-w-3xl space-y-2 px-6 pb-6 pt-3"
+    >
+      {activeAgents.length > 0 ? (
+        <div
+          role="status"
+          aria-live="polite"
+          aria-relevant="additions text"
+          data-testid="channel-typing-indicator"
+          className="flex items-end gap-2.5"
+        >
+          <AgentAvatarStack
+            members={activeAgents}
+            size="sm"
+            max={3}
+            activity="running"
+            ringClassName="ring-background"
+          />
+          <div className="flex min-w-0 flex-col items-start gap-1">
+            <div
+              aria-hidden="true"
+              className="flex items-center gap-1 rounded-2xl rounded-bl-md bg-surface-hover px-3 py-2"
+            >
+              {[0, 1, 2].map((dot) => (
+                <span
+                  key={dot}
+                  className={[
+                    'size-1.5 rounded-full bg-foreground-subtle',
+                    !reduceMotion && 'animate-bounce motion-reduce:animate-none',
+                  ].filter(Boolean).join(' ')}
+                />
+              ))}
+            </div>
+            <span className="text-[11px] text-foreground-muted">{typingLabel}</span>
+          </div>
+        </div>
+      ) : null}
+
+      {run?.leaderConversationId ? <RunPendingActions conversationId={run.leaderConversationId} /> : null}
+      {runTasks.map((task) => task.conversationId
+        ? <RunPendingActions key={task.conversationId} conversationId={task.conversationId} />
+        : null)}
+
+      {run ? (
+        <div className="flex items-start gap-2 text-[11px] text-foreground-muted">
+          <details className="min-w-0 flex-1">
+            <summary className="cursor-pointer rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
+              {t('channel.coordination.title')} · {t(`channel.coordination.status.${run.status}`)}
+            </summary>
+            <div className="space-y-2 pb-1 pt-2">
+              {run.error ? <p className="text-danger">{run.error}</p> : null}
+              {run.leaderConversationId ? (
+                <AgentSubagentsDialog conversationId={run.leaderConversationId} />
+              ) : null}
+              {exchanges.length > 0 ? (
+                <details className="text-[11px] text-foreground-muted">
+                  <summary className="cursor-pointer rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
+                    {t('channel.coordination.exchanges')}
+                  </summary>
+                  <ul className="space-y-1 pt-1">
+                    {exchanges.map((message) => (
+                      <li key={message.id}>
+                        <span className="font-medium">
+                          {names?.get(message.agentId ?? '')?.name ?? message.agentId}
+                        </span> · {message.content}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+              {runTasks.length > 0 ? (
+                <ul className="space-y-2">
+                  {runTasks.map((task) => (
+                    <li key={task.id}>
+                      <p>
+                        {task.title} · {t(taskStatusMeta(task.status).labelKey)}
+                      </p>
+                      {task.status === 'waiting_input' && task.result ? <p>{task.result}</p> : null}
+                      {task.status === 'waiting_input' ? <AgentTaskResponseForm taskId={task.id} /> : null}
+                      {task.conversationId ? <AgentSubagentsDialog conversationId={task.conversationId} /> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          </details>
+          {!terminal.has(run.status) ? (
+            <Button size="sm" variant="ghost" className="shrink-0" onClick={() => void cancel(run)}>
+              {t('channel.coordination.cancel')}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

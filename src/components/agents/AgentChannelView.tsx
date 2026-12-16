@@ -30,7 +30,6 @@ import { AgentAvatarStack } from './AgentAvatarStack';
 import { channelReplyTargets } from './agentUtils';
 import { AgentTaskBoardDialog } from './AgentTaskBoardDialog';
 import { AgentChannelRunPanel } from './AgentChannelRunPanel';
-import { TASK_TERMINAL_STATUSES, taskStatusMeta } from './agentTaskStatus';
 import { Markdown } from '@/components/chat/Markdown';
 import { AttachmentChips } from '@/components/composer/AttachmentChips';
 import {
@@ -145,6 +144,10 @@ export function AgentChannelView({
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [respondingIds, setRespondingIds] = useState<string[]>([]);
+  const [activePresenceKey, setActivePresenceKey] = useState('');
+  const reportPresence = useCallback((agentIds: string[]) => {
+    setActivePresenceKey(agentIds.join('\u0000'));
+  }, []);
   const [draft, setDraft] = useState('');
   const [attachments, setAttachments] = useState<AttachmentInfo[]>([]);
   const [attaching, setAttaching] = useState(false);
@@ -194,13 +197,6 @@ export function AgentChannelView({
         }),
       })),
     [channel?.memberIds, names, t],
-  );
-  const activeTasks = useMemo(
-    () =>
-      tasks
-        .filter((task) => !TASK_TERMINAL_STATUSES.includes(task.status))
-        .sort((left, right) => right.updatedAt - left.updatedAt),
-    [tasks],
   );
   const mentionMatch = /(?:^|\s)@([^\s@]*)$/.exec(draft);
   const mentionCandidates = mentionMatch
@@ -401,7 +397,7 @@ export function AgentChannelView({
   /* Follow new replies only while the user is parked at the bottom. */
   useLayoutEffect(() => {
     if (atBottomRef.current) scrollToBottom('auto');
-  }, [messages, sending, scrollToBottom]);
+  }, [activePresenceKey, messages, sending, tasks, scrollToBottom]);
 
   /* Always start a channel at its latest message. */
   useEffect(() => {
@@ -493,13 +489,6 @@ export function AgentChannelView({
   const leader = channel.leaderAgentId
     ? (members.find((member) => member.id === channel.leaderAgentId) ?? null)
     : null;
-  const respondingMembers = respondingIds.map((id) => ({
-    id,
-    ...(names.get(id) ?? {
-      name: t('channel.unknownAgent'),
-      avatar: DEFAULT_AGENT_AVATAR,
-    }),
-  }));
   const canPost = draft.trim().length > 0 || attachments.length > 0;
 
   return (
@@ -569,7 +558,6 @@ export function AgentChannelView({
           </IconButton>
         )}
       </header>
-      {!isDm && leader && <AgentChannelRunPanel channelId={channel.id} tasks={tasks} names={names} />}
 
       <div
         ref={scrollRef}
@@ -688,35 +676,16 @@ export function AgentChannelView({
                   </Fragment>
                 );
               })}
-              {sending ? (
-                <div
-                  className="mt-7 flex items-start gap-3"
-                  data-testid="channel-replying-avatars"
-                >
-                  {respondingMembers.length > 0 ? (
-                    <AgentAvatarStack
-                      members={respondingMembers}
-                      size="sm"
-                      max={3}
-                      activity="running"
-                      ringClassName="ring-background"
-                    />
-                  ) : (
-                    <div className="size-7 shrink-0" aria-hidden />
-                  )}
-                  <div className="flex items-center gap-2 py-1 text-[13px] text-foreground-subtle">
-                    {respondingMembers.length === 0 ? <Spinner size="xs" /> : null}
-                    <span>
-                      {leader
-                        ? t('channel.leaderResponding', { name: leader.name })
-                        : t('channel.agentsResponding')}
-                    </span>
-                  </div>
-                </div>
-              ) : null}
             </div>
           </div>
         )}
+        <AgentChannelRunPanel
+          channelId={channel.id}
+          tasks={tasks}
+          names={names}
+          respondingIds={sending ? respondingIds : []}
+          onPresenceChange={reportPresence}
+        />
       </div>
 
       <div className="relative z-10 shrink-0 px-4 pb-3">
@@ -725,58 +694,6 @@ export function AgentChannelView({
           className="pointer-events-none absolute inset-x-0 -top-10 bottom-0 bg-linear-to-t from-background via-background/90 to-transparent"
         />
         <div className="relative mx-auto w-full max-w-3xl">
-          {activeTasks.length > 0 ? (
-            <div className="mb-2 overflow-hidden rounded-xl bg-accent-soft/35">
-              <div className="flex items-center gap-2 border-b border-accent/20 px-2.5 py-1.5">
-                <Loader2 className="size-3.5 shrink-0 animate-spin text-accent" />
-                <span className="min-w-0 flex-1 text-[10px] font-semibold uppercase tracking-wider text-foreground-muted">
-                  {t('channel.activeTasks')}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setTaskBoardOpen(true)}
-                  className="shrink-0 text-[10px] font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                >
-                  {t('channel.viewBoard')}
-                </button>
-              </div>
-              <div className="p-1">
-                {activeTasks.slice(0, 3).map((task) => {
-                  const owner = names.get(task.ownerAgentId);
-                  const meta = taskStatusMeta(task.status);
-                  return (
-                    <button
-                      key={task.id}
-                      type="button"
-                      onClick={() => setTaskBoardOpen(true)}
-                      className="flex w-full min-w-0 items-center gap-2 rounded-lg px-1.5 py-1 text-left transition-colors duration-150 hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                    >
-                      <AgentAvatar
-                        avatar={owner?.avatar ?? DEFAULT_AGENT_AVATAR}
-                        size="xs"
-                        activity="running"
-                      />
-                      <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">
-                        {task.title}
-                      </span>
-                      <span className={cn('shrink-0 text-[10px] font-medium', meta.tone)}>
-                        {t(meta.labelKey as never)}
-                      </span>
-                    </button>
-                  );
-                })}
-                {activeTasks.length > 3 ? (
-                  <button
-                    type="button"
-                    onClick={() => setTaskBoardOpen(true)}
-                    className="w-full rounded-lg px-1.5 py-1 text-left text-[10px] text-foreground-subtle hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                  >
-                    {t('channel.moreTasks', { count: activeTasks.length - 3 })}
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
           {errors.length > 0 ? (
             <div
               role="alert"
