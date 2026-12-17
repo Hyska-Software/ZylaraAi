@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { useReduceMotion } from '@/components/layout/hooks';
 import { api } from '@/lib/api';
