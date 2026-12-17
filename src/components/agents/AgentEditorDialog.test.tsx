@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   getSkills: vi.fn(),
   listWorkspaces: vi.fn(),
   mcpStatus: vi.fn(),
-  composioToolkits: vi.fn(),
+  refreshComposio: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({ api: mocks }));
@@ -42,10 +42,25 @@ beforeEach(() => {
   mocks.getSkills.mockResolvedValue([]);
   mocks.listWorkspaces.mockResolvedValue([]);
   mocks.mcpStatus.mockResolvedValue({ servers: [] });
-  mocks.composioToolkits.mockResolvedValue([{ slug: 'gmail', name: 'Gmail' }]);
+  mocks.refreshComposio.mockResolvedValue(undefined);
   useUiStore.setState({ agentEditor: { mode: 'create' } });
   useAppStore.setState({
     settings: { ...useAppStore.getState().settings, dockerImage: 'python:3.12' },
+    composioConnections: [
+      { toolkit: 'gmail', status: 'ACTIVE', connectedAccountId: 'ca_gmail' },
+      { toolkit: 'github', status: 'ACTIVE', connectedAccountId: 'ca_github' },
+      { toolkit: 'gmail', status: 'ACTIVE', connectedAccountId: 'ca_gmail_2' },
+      { toolkit: 'slack', status: 'INITIATED', connectedAccountId: 'ca_slack' },
+      { toolkit: 'notion', status: 'EXPIRED', connectedAccountId: 'ca_notion' },
+    ],
+    composioToolkits: [
+      { slug: 'gmail', name: 'Gmail', logoUrl: 'https://logos.test/gmail.svg' },
+      { slug: 'github', name: 'GitHub' },
+      { slug: 'slack', name: 'Slack' },
+      { slug: 'notion', name: 'Notion' },
+    ],
+    composioLoading: false,
+    refreshComposio: mocks.refreshComposio,
   });
 });
 
@@ -97,21 +112,100 @@ describe('AgentEditorDialog — criação', () => {
     expect(screen.queryByText(AUTONOMOUS_MODE_WARNING)).toBeNull();
   });
 
-  it('herda apps conectados por padrão e permite opt-out por persona', () => {
+  it('mostra apenas apps ativos, todos ligados por padrão e com alternância individual', () => {
     render(<AgentEditorDialog />);
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
 
-    const toggle = screen.getByRole('switch', { name: 'Apps conectados (Composio)' });
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('Toolkits permitidos')).toBeTruthy();
-    expect(screen.getByText('Ferramentas de apps permitidas')).toBeTruthy();
-    expect(mocks.composioToolkits).toHaveBeenCalled();
-
-    fireEvent.click(toggle);
+    const gmail = screen.getByRole('switch', { name: 'Permitir que o agente acesse Gmail' });
+    const github = screen.getByRole('switch', { name: 'Permitir que o agente acesse GitHub' });
+    expect(gmail.getAttribute('aria-checked')).toBe('true');
+    expect(github.getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('switch', { name: 'Permitir que o agente acesse Slack' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Permitir que o agente acesse Notion' })).toBeNull();
+    expect(
+      useAppStore.getState().composioToolkits.find((toolkit) => toolkit.slug === 'gmail')?.logoUrl,
+    ).toBe('https://logos.test/gmail.svg');
+    expect(
+      document.querySelector('img[src="https://logos.test/gmail.svg"]') ?? screen.getByText('GM'),
+    ).toBeTruthy();
+    expect(screen.getByText('GI')).toBeTruthy();
+    expect(mocks.refreshComposio).toHaveBeenCalled();
     expect(screen.queryByText('Toolkits permitidos')).toBeNull();
+    expect(screen.queryByText('Ferramentas de apps permitidas')).toBeNull();
+    expect(screen.queryByLabelText(/conta conectada/i)).toBeNull();
 
-    fireEvent.click(toggle);
-    expect(screen.getByText('Toolkits permitidos')).toBeTruthy();
+    fireEvent.click(gmail);
+    expect(gmail.getAttribute('aria-checked')).toBe('false');
+    expect(github.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('permite selecionar um app em um perfil com opt-out explícito', () => {
+    const optedOut: Agent = {
+      id: 'agent-opted-out',
+      name: 'Agente sem apps',
+      role: 'Assistente',
+      description: '',
+      avatar: { kind: 'emoji', value: '🤖', shape: 'rounded' },
+      department: '',
+      pinned: false,
+      sortOrder: 1,
+      providerId: 'opencode-go',
+      modelId: 'deepseek-v4.1-flash',
+      reasoning: null,
+      instructions: '',
+      promptVersion: 1,
+      starters: [],
+      capabilities: {
+        webSearch: true,
+        fileAccess: true,
+        codeExecution: true,
+        skills: null,
+        tools: null,
+        mcpServers: null,
+        composio: {
+          enabled: false,
+          toolkits: null,
+          tools: null,
+          connections: {},
+          sandbox: false,
+        },
+      },
+      memoryEnabled: false,
+      workspaceId: null,
+      permissionMode: 'edit',
+      archivedAt: null,
+      createdAt: 1,
+      updatedAt: 1,
+      threadCount: 0,
+      lastActiveAt: null,
+    };
+    useAgentStore.setState({
+      agentsById: { [optedOut.id]: optedOut },
+      orderedIds: [optedOut.id],
+      status: 'ready',
+    });
+    useUiStore.setState({ agentEditor: { mode: 'edit', agentId: optedOut.id } });
+
+    render(<AgentEditorDialog />);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
+
+    const gmail = screen.getByRole('switch', { name: 'Permitir que o agente acesse Gmail' });
+    const github = screen.getByRole('switch', { name: 'Permitir que o agente acesse GitHub' });
+    expect(gmail.getAttribute('aria-checked')).toBe('false');
+    expect(github.getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(gmail);
+    expect(gmail.getAttribute('aria-checked')).toBe('true');
+    expect(github.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('mostra estado vazio quando não há apps conectados ativos', () => {
+    useAppStore.setState({ composioConnections: [] });
+    render(<AgentEditorDialog />);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
+
+    expect(screen.getByText('Nenhum app conectado. Conecte apps em Configurações > Apps.')).toBeTruthy();
+    expect(screen.queryAllByRole('switch', { name: /Permitir que o agente acesse/ })).toHaveLength(0);
   });
 });
 

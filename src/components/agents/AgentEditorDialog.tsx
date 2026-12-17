@@ -46,7 +46,6 @@ import type {
   AgentCapabilities,
   AgentInput,
   ComposioCapabilities,
-  ComposioToolkitSummary,
   ComputerEnvironment,
   McpServerSummary,
   PermissionMode,
@@ -111,14 +110,6 @@ function toggleList(values: string[] | null, name: string): string[] {
     : [...current, name];
 }
 
-const COMPOSIO_TOOL_NAMES = [
-  'composio__search',
-  'composio__schemas',
-  'composio__multi_execute',
-  'composio__connections',
-  'composio__wait',
-] as const;
-
 export function AgentEditorDialog() {
   const { t } = useTranslation('agents');
   const { t: tc } = useTranslation('code');
@@ -128,6 +119,10 @@ export function AgentEditorDialog() {
   const providers = useAppStore((state) => state.providers);
   const selection = useAppStore((state) => state.selection);
   const settings = useAppStore((state) => state.settings);
+  const composioConnections = useAppStore((state) => state.composioConnections);
+  const composioToolkits = useAppStore((state) => state.composioToolkits);
+  const composioLoading = useAppStore((state) => state.composioLoading);
+  const refreshComposio = useAppStore((state) => state.refreshComposio);
   const agent = useAgentStore((state) =>
     editor?.mode === 'edit' ? selectAgent(state, editor.agentId) : null,
   );
@@ -151,8 +146,6 @@ export function AgentEditorDialog() {
   const [skillsLoading, setSkillsLoading] = useState(false);
   const [mcpServers, setMcpServers] = useState<McpServerSummary[]>([]);
   const [mcpLoading, setMcpLoading] = useState(false);
-  const [composioToolkits, setComposioToolkits] = useState<ComposioToolkitSummary[]>([]);
-  const [composioLoading, setComposioLoading] = useState(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspacesLoading, setWorkspacesLoading] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -280,37 +273,63 @@ export function AgentEditorDialog() {
     };
   }, [editor, tab, mcpServers.length]);
 
-  // Composio toolkit discovery is read-only and only needed on this tab.
+  // Refresh the connected-app state only when this tab needs it.
   useEffect(() => {
     if (!editor || tab !== 'capabilities') return;
-    let disposed = false;
-    setComposioLoading(true);
-    void api
-      .composioToolkits()
-      .then((list) => {
-        if (!disposed) setComposioToolkits(list);
-      })
-      .catch(() => {
-        if (!disposed) setComposioToolkits([]);
-      })
-      .finally(() => {
-        if (!disposed) setComposioLoading(false);
-      });
-    return () => {
-      disposed = true;
-    };
-  }, [editor, tab]);
+    void refreshComposio();
+  }, [editor, tab, refreshComposio]);
 
-  // Legacy personas stored `composio: null`, which now means "inherit every
-  // active connection". Normalize before editing so the switch reflects the
-  // effective state and an explicit opt-out is still possible.
+  // Missing/legacy Composio settings inherit every active connection by default.
   const composio: ComposioCapabilities = {
-    enabled: true,
-    toolkits: null,
-    tools: null,
-    connections: {},
-    sandbox: false,
     ...(form.capabilities.composio ?? {}),
+    enabled: form.capabilities.composio?.enabled ?? true,
+    toolkits: form.capabilities.composio?.toolkits ?? null,
+    tools: form.capabilities.composio?.tools ?? null,
+    connections: form.capabilities.composio?.connections ?? {},
+    sandbox: form.capabilities.composio?.sandbox ?? false,
+  };
+  const connectedComposioApps = useMemo(() => {
+    const toolkitBySlug = new Map(
+      composioToolkits.map((toolkit) => [toolkit.slug, toolkit] as const),
+    );
+    const connectionByToolkit = new Map<string, (typeof composioConnections)[number]>();
+    for (const connection of composioConnections) {
+      if (
+        connection.status.toUpperCase() !== 'ACTIVE' ||
+        connectionByToolkit.has(connection.toolkit)
+      ) {
+        continue;
+      }
+      connectionByToolkit.set(connection.toolkit, connection);
+    }
+    return Array.from(connectionByToolkit, ([slug, connection]) => {
+      const toolkit = toolkitBySlug.get(slug);
+      return {
+        slug,
+        name:
+          toolkit?.name?.trim() ||
+          connection.alias?.trim() ||
+          connection.wordId?.trim() ||
+          slug,
+        logoUrl: toolkit?.logoUrl ?? null,
+      };
+    });
+  }, [composioConnections, composioToolkits]);
+  const isComposioToolkitEnabled = (slug: string) =>
+    composio.enabled && (composio.toolkits === null || composio.toolkits.includes(slug));
+  const toggleComposioToolkit = (slug: string, checked: boolean) => {
+    const selected = new Set(
+      composio.enabled
+        ? (composio.toolkits ?? connectedComposioApps.map((app) => app.slug))
+        : [],
+    );
+    if (checked) selected.add(slug);
+    else selected.delete(slug);
+    setCapability('composio', {
+      ...composio,
+      enabled: true,
+      toolkits: [...selected],
+    });
   };
   const provider = useMemo(
     () => providers.find((entry) => entry.id === form.providerId) ?? fallbackProvider,
@@ -774,97 +793,38 @@ export function AgentEditorDialog() {
               </div>
 
               <div className="space-y-3 rounded-xl bg-surface p-4">
-                <Switch
-                  checked={composio.enabled}
-                  onCheckedChange={(checked) =>
-                    setCapability('composio', { ...composio, enabled: checked })
-                  }
-                  label={t('editor.capabilities.composio.label')}
-                  description={t('editor.capabilities.composio.description')}
-                />
-                {composio.enabled ? (
-                  <>
-                    <CapabilityList
-                      title={t('editor.capabilities.composio.toolkits.title')}
-                      description={t('editor.capabilities.composio.toolkits.description')}
-                      inherit={composio.toolkits === null}
-                      onInherit={(inherit) =>
-                        setCapability('composio', {
-                          ...composio,
-                          toolkits: inherit
-                            ? null
-                            : composioToolkits.map((toolkit) => toolkit.slug),
-                        })
-                      }
-                      items={composioToolkits.map((toolkit) => ({
-                        value: toolkit.slug,
-                        label: toolkit.name || toolkit.slug,
-                      }))}
-                      selected={composio.toolkits ?? []}
-                      onToggle={(slug) =>
-                        setCapability('composio', {
-                          ...composio,
-                          toolkits: toggleList(composio.toolkits, slug),
-                        })
-                      }
-                      loading={composioLoading}
-                      empty={t('editor.capabilities.composio.toolkits.empty')}
-                    />
-                    <CapabilityList
-                      title={t('editor.capabilities.composio.tools.title')}
-                      description={t('editor.capabilities.composio.tools.description')}
-                      inherit={composio.tools === null}
-                      onInherit={(inherit) =>
-                        setCapability('composio', {
-                          ...composio,
-                          tools: inherit ? null : [...COMPOSIO_TOOL_NAMES],
-                        })
-                      }
-                      items={COMPOSIO_TOOL_NAMES.map((name) => ({
-                        value: name,
-                        label: t(`editor.capabilities.composio.names.${name}` as never),
-                      }))}
-                      selected={composio.tools ?? []}
-                      onToggle={(name) =>
-                        setCapability('composio', {
-                          ...composio,
-                          tools: toggleList(composio.tools, name),
-                        })
-                      }
-                      loading={false}
-                      empty={t('editor.capabilities.composio.tools.empty')}
-                    />
-                    {(composio.toolkits ?? composioToolkits.map((toolkit) => toolkit.slug)).map(
-                      (toolkit) => (
-                        <div key={toolkit} className="space-y-1.5">
-                          <Label htmlFor={`composio-account-${toolkit}`}>
-                            {t('editor.capabilities.composio.connectionLabel', { toolkit })}
-                          </Label>
-                          <Input
-                            id={`composio-account-${toolkit}`}
-                            value={composio.connections[toolkit] ?? ''}
-                            placeholder={t('editor.capabilities.composio.connectionPlaceholder')}
-                            aria-label={t('editor.capabilities.composio.connectionLabel', {
-                              toolkit,
-                            })}
-                            onChange={(event) =>
-                              setCapability('composio', {
-                                ...composio,
-                                connections: {
-                                  ...composio.connections,
-                                  [toolkit]: event.target.value,
-                                },
-                              })
-                            }
-                          />
-                          <p className="text-[11px] text-foreground-subtle">
-                            {t('editor.capabilities.composio.connectionHint')}
-                          </p>
-                        </div>
-                      ),
-                    )}
-                  </>
-                ) : null}
+                <p className="text-sm font-medium text-foreground">
+                  {t('editor.capabilities.composio.label')}
+                </p>
+                {composioLoading ? (
+                  <p className="text-[11px] text-foreground-muted">{t('editor.loading')}</p>
+                ) : connectedComposioApps.length === 0 ? (
+                  <p className="text-[11px] text-foreground-subtle">
+                    {t('editor.capabilities.composio.empty')}
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {connectedComposioApps.map((app) => (
+                      <div
+                        key={app.slug}
+                        className="flex items-center gap-3 rounded-lg px-3 py-2 transition-colors hover:bg-surface-hover"
+                      >
+                        <ComposioAppIcon name={app.name} logoUrl={app.logoUrl} />
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                          {app.name}
+                        </span>
+                        <Switch
+                          id={`agent-composio-${app.slug}`}
+                          checked={isComposioToolkitEnabled(app.slug)}
+                          onCheckedChange={(checked) => toggleComposioToolkit(app.slug, checked)}
+                          aria-label={t('editor.capabilities.composio.appAccessAria', {
+                            name: app.name,
+                          })}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="space-y-3 rounded-xl bg-surface p-4">
@@ -1076,6 +1036,37 @@ export function AgentEditorDialog() {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ComposioAppIcon({
+  name,
+  logoUrl,
+}: {
+  name: string;
+  logoUrl?: string | null;
+}) {
+  const [failed, setFailed] = useState(false);
+  if (logoUrl && /^https:\/\//i.test(logoUrl) && !failed) {
+    return (
+      <img
+        src={logoUrl}
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
+        className="size-9 shrink-0 rounded-lg bg-surface-hover object-contain p-1"
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-hover text-[11px] font-semibold text-foreground-muted"
+    >
+      {name.slice(0, 2).toUpperCase()}
+    </span>
   );
 }
 

@@ -1694,28 +1694,9 @@
         "disabled": "desativado"
       },
       "composio": {
-        "label": "Apps conectados (Composio)",
-        "description": "Ligado por padrão: o agente herda todas as conexões Composio ativas. Desligue para negar ferramentas de apps a esta persona; a chave do projeto continua necessária.",
-        "toolkits": {
-          "title": "Toolkits permitidos",
-          "description": "Quando desligado, todos os toolkits são permitidos. Ao limitar, apenas os marcados podem ser buscados ou conectados.",
-          "empty": "Nenhum toolkit encontrado."
-        },
-        "tools": {
-          "title": "Ferramentas de apps permitidas",
-          "description": "Quando desligado, todas as meta-ferramentas do Composio são permitidas. Ferramentas que alteram dados ainda exigem aprovação quando há uma pessoa.",
-          "empty": "Nenhuma ferramenta de app disponível."
-        },
-        "connectionLabel": "Conta conectada de {{toolkit}}",
-        "connectionPlaceholder": "Id da conta conectada (opcional)",
-        "connectionHint": "Fixação opcional. Deve corresponder a uma conexão ativa no seu projeto Composio.",
-        "names": {
-          "composio__search": "Buscar ferramentas de apps",
-          "composio__schemas": "Obter schemas das ferramentas",
-          "composio__multi_execute": "Executar ferramentas de apps",
-          "composio__connections": "Gerenciar conexões",
-          "composio__wait": "Aguardar conexão"
-        }
+        "label": "Apps conectados",
+        "empty": "Nenhum app conectado. Conecte apps em Configurações > Apps.",
+        "appAccessAria": "Permitir que o agente acesse {{name}}"
       }
     },
     "memory": {

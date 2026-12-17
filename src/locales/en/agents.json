@@ -1694,28 +1694,9 @@
         "disabled": "disabled"
       },
       "composio": {
-        "label": "Connected apps (Composio)",
-        "description": "On by default: the agent inherits every active Composio connection. Turn off to deny app tools for this persona; a project key is still required.",
-        "toolkits": {
-          "title": "Allowed toolkits",
-          "description": "When off, every toolkit is allowed. When limited, only the checked ones can be searched or connected.",
-          "empty": "No toolkit found."
-        },
-        "tools": {
-          "title": "Allowed app tools",
-          "description": "When off, every Composio meta-tool is allowed. Mutating tools still require approval when a human is available.",
-          "empty": "No app tool available."
-        },
-        "connectionLabel": "Connected account for {{toolkit}}",
-        "connectionPlaceholder": "Connected account id (optional)",
-        "connectionHint": "Optional pin. It must match an active connection in your Composio project.",
-        "names": {
-          "composio__search": "Search app tools",
-          "composio__schemas": "Get tool schemas",
-          "composio__multi_execute": "Execute app tools",
-          "composio__connections": "Manage connections",
-          "composio__wait": "Wait for connection"
-        }
+        "label": "Connected apps",
+        "empty": "No connected apps. Connect apps in Settings > Apps.",
+        "appAccessAria": "Allow the agent to access {{name}}"
       }
     },
     "memory": {
