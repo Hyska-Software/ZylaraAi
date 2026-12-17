@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/api', () => ({ api: mocks }));
 
 import { useChatStore } from '@/lib/store';
+import { requestOpenAgentSubagent } from './agentSubagentOpenRequest';
 import { AgentSubagentsDialog } from './AgentSubagentsDialog';
 
 function child(overrides: Partial<Conversation> = {}): Conversation {
@@ -163,6 +164,66 @@ describe('AgentSubagentsDialog', () => {
     fireEvent.click(within(alert).getByRole('button', { name: 'Tentar novamente' }));
     expect(await within(dialog).findByText('Nenhum subagente nesta sessão.')).toBeTruthy();
     expect(mocks.listSubagentConversations).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens directly on the requested subagent transcript for its conversation', async () => {
+    const detail: ConversationDetail = {
+      conversation: child(),
+      messages: [
+        chatMessage({ id: 'u-1', role: 'user', content: 'Revise o diff atual' }),
+        chatMessage({ id: 'a-1', content: 'Achei um problema em src/app.ts.' }),
+      ],
+    };
+    mocks.listSubagentConversations.mockResolvedValue([child()]);
+    mocks.getConversation.mockResolvedValue(detail);
+    render(<AgentSubagentsDialog conversationId="parent-1" />);
+
+    act(() => {
+      requestOpenAgentSubagent({
+        parentConversationId: 'parent-1',
+        target: {
+          conversationId: 'child-1',
+          taskCallId: 'task-1',
+          subagentType: 'review',
+          description: 'Revisar o diff',
+          providerId: 'opencode-go',
+          modelId: 'deepseek-v4.1-flash',
+          effort: 'high',
+          prompt: 'Revise o diff atual',
+        },
+      });
+    });
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText('Transcript somente leitura do subagente selecionado.'),
+    ).toBeTruthy();
+    expect(await within(dialog).findByText(/Achei um problema em src\/app\.ts\./)).toBeTruthy();
+    expect(mocks.listSubagentConversations).toHaveBeenCalledWith('parent-1');
+    expect(mocks.getConversation).toHaveBeenCalledWith('child-1');
+  });
+
+  it('ignores open requests for a different parent conversation', () => {
+    render(<AgentSubagentsDialog conversationId="parent-1" />);
+
+    act(() => {
+      requestOpenAgentSubagent({
+        parentConversationId: 'parent-2',
+        target: {
+          conversationId: 'child-1',
+          taskCallId: 'task-1',
+          subagentType: 'review',
+          description: 'Revisar o diff',
+          providerId: 'opencode-go',
+          modelId: 'deepseek-v4.1-flash',
+          effort: null,
+          prompt: null,
+        },
+      });
+    });
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(mocks.listSubagentConversations).not.toHaveBeenCalled();
   });
 
   it('renders the rich card metrics and opens the transcript inline', async () => {

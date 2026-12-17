@@ -22,6 +22,7 @@ import type { ChatMessage, Conversation } from '@/lib/types';
 import { formatDuration, formatTokens } from '@/lib/utils';
 import { AgentDialogBody } from './AgentDialogBody';
 import { agentSubagentCards, type AgentSubagentCard } from './agentSubagentCards';
+import { listenForAgentSubagentOpenRequest } from './agentSubagentOpenRequest';
 import { relativeTime, subagentTypeLabel } from './agentUtils';
 
 const STATUS_META: Record<
@@ -168,6 +169,16 @@ export function AgentSubagentsDialog({ conversationId, iconOnly = false }: {
   );
   const storeMessages = useChatStore(
     (state) => state.messagesByConversation[conversationId],
+  );
+
+  useEffect(
+    () =>
+      listenForAgentSubagentOpenRequest((request) => {
+        if (request.parentConversationId !== conversationId) return;
+        setTarget(request.target);
+        setOpen(true);
+      }),
+    [conversationId],
   );
 
   useEffect(() => {

@@ -9,6 +9,7 @@ vi.mock('./external', () => ({ openExternalUrl }));
 
 // Imported after the mocks above.
 import { useAppStore, useUiStore } from '@/lib/store';
+import { listenForAgentSubagentOpenRequest } from '@/components/agents/agentSubagentOpenRequest';
 import { AgentSteps } from './AgentSteps';
 
 /** Toggles the new "raciocínio recolhido por padrão" setting. */
@@ -1668,6 +1669,56 @@ describe('AgentSteps — primeira ação compacta no Code e Agentes', () => {
 
     const logo = screen.getByRole('img', { name: 'Gmail' });
     expect(logo.getAttribute('src')).toBe('https://example.test/gmail.svg');
+  });
+});
+
+describe('AgentSteps — subagent no layout Agents', () => {
+  it('passa a conversa pai do passo para o pedido de abertura do modal', () => {
+    useUiStore.setState({ layoutMode: 'agent' });
+    const onRequest = vi.fn();
+    const stopListening = listenForAgentSubagentOpenRequest(onRequest);
+
+    render(
+      <AgentSteps
+        streaming={false}
+        phase={null}
+        message={
+          message({
+            conversationId: 'agent-parent',
+            toolCalls: [
+              tool({
+                id: 'delegate-1',
+                name: 'task',
+                arguments: '{"prompt":"Revise o diff"}',
+                presentation: {
+                  kind: 'subagent',
+                  conversationId: 'child-1',
+                  subagentType: 'review',
+                  description: 'Revisar o diff',
+                  providerId: 'opencode-go',
+                  modelId: 'deepseek-v4.1-flash',
+                },
+              }),
+            ],
+            trace: [{ toolCalls: 1 }],
+          })
+        }
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Trabalhou/, expanded: false }));
+    fireEvent.click(screen.getByRole('button', { name: /Abrir chat/i }));
+
+    expect(onRequest).toHaveBeenCalledWith({
+      parentConversationId: 'agent-parent',
+      target: expect.objectContaining({
+        conversationId: 'child-1',
+        taskCallId: 'delegate-1',
+        subagentType: 'review',
+        description: 'Revisar o diff',
+      }),
+    });
+    stopListening();
   });
 });
 

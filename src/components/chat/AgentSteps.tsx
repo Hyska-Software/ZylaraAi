@@ -234,11 +234,13 @@ function TraceEntryRows({
   entries,
   streaming,
   phase,
+  parentConversationId,
   showReasoningDuration = false,
 }: {
   entries: AgentTraceEntry[];
   streaming: boolean;
   phase: AgentStepsPhase | null;
+  parentConversationId: string;
   /** Per-response groups label the step time ("Raciocínio 2s"); Chat doesn't. */
   showReasoningDuration?: boolean;
 }) {
@@ -286,7 +288,11 @@ function TraceEntryRows({
                   entryKey={tool.name}
                   owner={{ tool }}
                   fallback={
-                    <ToolCallRow tool={tool} icon={TOOL_ICONS[tool.name] ?? Wrench} />
+                    <ToolCallRow
+                      tool={tool}
+                      icon={TOOL_ICONS[tool.name] ?? Wrench}
+                      parentConversationId={parentConversationId}
+                    />
                   }
                 />
               ))}
@@ -488,6 +494,7 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
     return (
       <SegmentedTimeline
         blocks={timelineBlocks}
+        parentConversationId={message.conversationId}
         streaming={streaming}
         phase={phase}
         turnDurationMs={message.usage?.durationMs ?? null}
@@ -598,7 +605,12 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
           {compact ? (
             <CompactTraceRows rows={compactRows} streaming={streaming} phase={phase} />
           ) : (
-            <TraceEntryRows entries={entries} streaming={streaming} phase={phase} />
+            <TraceEntryRows
+              entries={entries}
+              streaming={streaming}
+              phase={phase}
+              parentConversationId={message.conversationId}
+            />
           )}
         </AutoFollowScrollArea>
       </Collapsible.Content>
@@ -614,6 +626,7 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
  */
 function SegmentedTimeline({
   blocks,
+  parentConversationId,
   streaming,
   phase,
   turnDurationMs,
@@ -621,6 +634,7 @@ function SegmentedTimeline({
   className,
 }: {
   blocks: AgentResponseBlock[];
+  parentConversationId: string;
   streaming: boolean;
   phase: AgentStepsPhase | null;
   /** Total turn time, shown on the last execution line once it ends. */
@@ -645,6 +659,7 @@ function SegmentedTimeline({
           <ExecutionGroup
             key={`exec-${index}`}
             entries={block.entries}
+            parentConversationId={parentConversationId}
             durationMs={block.durationMs}
             turnDurationMs={turnDurationMs}
             liveElapsed={liveElapsed}
@@ -661,6 +676,7 @@ function SegmentedTimeline({
 
 interface ExecutionGroupProps {
   entries: AgentTraceEntry[];
+  parentConversationId: string;
   /** Work time of this stretch (model steps + tool calls). */
   durationMs: number;
   /** Total turn time, shown on the last line once the turn ends. */
@@ -683,6 +699,7 @@ interface ExecutionGroupProps {
  */
 function ExecutionGroup({
   entries,
+  parentConversationId,
   durationMs,
   turnDurationMs,
   liveElapsed,
@@ -799,6 +816,7 @@ function ExecutionGroup({
               entries={entries}
               streaming={streaming && live}
               phase={phase}
+              parentConversationId={parentConversationId}
               showReasoningDuration
             />
           </AutoFollowScrollArea>

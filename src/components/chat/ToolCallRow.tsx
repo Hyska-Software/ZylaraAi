@@ -10,6 +10,7 @@ import {
 import { toast } from 'sonner';
 
 import { ToolPresentationCard } from '@/components/agent/ToolPresentationCard';
+import { requestOpenAgentSubagent } from '@/components/agents/agentSubagentOpenRequest';
 import { DiffView } from '@/components/code/DiffView';
 import { GenUIBlock } from '@/components/genui';
 import { Spinner } from '@/components/ui';
@@ -24,6 +25,7 @@ import { chatInteraction } from './interactionMotion';
 export interface ToolCallRowProps {
   tool: ToolCallRecord;
   icon: LucideIcon;
+  parentConversationId?: string;
   className?: string;
 }
 
@@ -192,9 +194,15 @@ function ToolImages({ images }: { images: ToolImageRef[] }) {
  * sob demanda mostra o diff (com syntax highlight, via `DiffView`) ou a saída do
  * comando. Falhas abrem com a saída visível por padrão.
  */
-export function ToolCallRow({ tool, icon: Icon, className }: ToolCallRowProps) {
+export function ToolCallRow({
+  tool,
+  icon: Icon,
+  parentConversationId,
+  className,
+}: ToolCallRowProps) {
   const { t } = useTranslation('chat');
   const reduceMotion = useReduceMotion();
+  const layoutMode = useUiStore((state) => state.layoutMode);
   const detailsId = useId();
   const meta: CodeToolLabel = describeCodeTool(tool);
   const change = fileChangeOf(tool);
@@ -236,6 +244,13 @@ export function ToolCallRow({ tool, icon: Icon, className }: ToolCallRowProps) {
       effort: liveSubagent?.effort ?? subagentPresentation?.effort ?? null,
       prompt: liveSubagent?.prompt ?? taskPrompt(tool),
     };
+    if (layoutMode === 'agent') {
+      if (parentConversationId) {
+        requestOpenAgentSubagent({ parentConversationId, target });
+      }
+      return;
+    }
+
     const result = useUiStore.getState().openCodeSubagent(target);
     if (result === 'exists') {
       toast.info(t('tool.subagentAlreadyOpen'));

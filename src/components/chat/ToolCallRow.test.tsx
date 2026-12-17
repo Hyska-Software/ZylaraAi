@@ -12,6 +12,7 @@ vi.mock('sonner', () => ({ toast: { info: mocks.info, error: vi.fn() } }));
 vi.mock('@/lib/api', () => ({ api: { toolImagePreview: mocks.toolImagePreview } }));
 
 import { useUiStore } from '@/lib/store';
+import { listenForAgentSubagentOpenRequest } from '@/components/agents/agentSubagentOpenRequest';
 import { ToolCallRow } from './ToolCallRow';
 
 function taskTool(): ToolCallRecord {
@@ -44,32 +45,65 @@ describe('ToolCallRow subagent chat tab', () => {
     cleanup();
     mocks.info.mockReset();
     useUiStore.setState({
+      layoutMode: 'code',
       codeSubagentTabs: [],
       codeSubagentTab: null,
       codeView: 'session',
     });
   });
 
-  it('opens the subagent chat tab and warns instead of duplicating it', () => {
-    render(<ToolCallRow tool={taskTool()} icon={Bot} />);
-    const button = screen.getByRole('button', { name: /Abrir chat/i });
+  it.each(['chat', 'code'] as const)(
+    'opens the subagent Code tab and warns instead of duplicating it in %s',
+    (layoutMode) => {
+      useUiStore.setState({ layoutMode });
+      render(<ToolCallRow tool={taskTool()} icon={Bot} />);
+      const button = screen.getByRole('button', { name: /Abrir chat/i });
 
-    fireEvent.click(button);
+      fireEvent.click(button);
 
-    let state = useUiStore.getState();
-    expect(state.codeView).toBe('subagent');
-    expect(state.codeSubagentTabs).toHaveLength(1);
-    expect(state.codeSubagentTab).toMatchObject({
-      conversationId: 'child-1',
-      taskCallId: 'task-1',
-      subagentType: 'review',
-      prompt: 'Aponte bugs',
+      let state = useUiStore.getState();
+      expect(state.codeView).toBe('subagent');
+      expect(state.codeSubagentTabs).toHaveLength(1);
+      expect(state.codeSubagentTab).toMatchObject({
+        conversationId: 'child-1',
+        taskCallId: 'task-1',
+        subagentType: 'review',
+        prompt: 'Aponte bugs',
+      });
+
+      fireEvent.click(button);
+      state = useUiStore.getState();
+      expect(state.codeSubagentTabs).toHaveLength(1);
+      expect(mocks.info).toHaveBeenCalledWith('Este subagente já está aberto em uma aba.');
+    },
+  );
+
+  it('requests the Agents subagents dialog with the parent and selected child', () => {
+    useUiStore.setState({ layoutMode: 'agent' });
+    const onRequest = vi.fn();
+    const stopListening = listenForAgentSubagentOpenRequest(onRequest);
+    render(
+      <ToolCallRow
+        tool={taskTool()}
+        icon={Bot}
+        parentConversationId="parent-1"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Abrir chat/i }));
+
+    expect(onRequest).toHaveBeenCalledWith({
+      parentConversationId: 'parent-1',
+      target: expect.objectContaining({
+        conversationId: 'child-1',
+        taskCallId: 'task-1',
+        subagentType: 'review',
+        description: 'Revisar o diff',
+        prompt: 'Aponte bugs',
+      }),
     });
-
-    fireEvent.click(button);
-    state = useUiStore.getState();
-    expect(state.codeSubagentTabs).toHaveLength(1);
-    expect(mocks.info).toHaveBeenCalledWith('Este subagente já está aberto em uma aba.');
+    expect(useUiStore.getState().codeSubagentTabs).toHaveLength(0);
+    stopListening();
   });
 
   it('renders the composio connect link presentation in the timeline', () => {
