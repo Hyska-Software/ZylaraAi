@@ -18,6 +18,7 @@ import {
   Textarea,
 } from '@/components/ui';
 import { api } from '@/lib/api';
+import { AgentDialogBody } from './AgentDialogBody';
 import type { AgentPlaybook, AgentPlaybookRun, AgentPlaybookStep } from '@/lib/types';
 
 function parseSteps(text: string): AgentPlaybookStep[] {
@@ -195,15 +196,20 @@ export function AgentPlaybooksView({ agentId }: { agentId: string | null }) {
       </ul>
 
       <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent size="lg">
+          <DialogHeader className="pb-4 pr-12">
             <DialogTitle>{t('playbooks.new')}</DialogTitle>
             <DialogDescription>{t('playbooks.editorDescription')}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
+          <AgentDialogBody className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="playbook-title">{t('playbooks.titleLabel')}</Label>
-              <Input id="playbook-title" value={title} onChange={(event) => setTitle(event.target.value)} />
+              <Input
+                id="playbook-title"
+                autoFocus
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="playbook-description">{t('playbooks.descriptionLabel')}</Label>
@@ -217,27 +223,29 @@ export function AgentPlaybooksView({ agentId }: { agentId: string | null }) {
               <Label htmlFor="playbook-steps">{t('playbooks.stepsLabel')}</Label>
               <Textarea
                 id="playbook-steps"
+                aria-describedby="playbook-steps-hint"
                 value={stepsText}
                 onChange={(event) => setStepsText(event.target.value)}
                 placeholder={t('playbooks.stepsPlaceholder')}
-                rows={8}
+                rows={6}
+                className="min-h-36 resize-y"
               />
-              <p className="text-[11px] text-foreground-muted">{t('playbooks.stepsHint')}</p>
-              <div className="rounded-lg bg-surface-hover px-2 py-1">
-                <NativeSelect
-                  aria-label={t('playbooks.gateHint')}
-                  value="hint"
-                  onChange={(event) => {
-                    if (event.target.value === 'gate') setStepsText((current) => `${current}${current.endsWith('\n') || !current ? '' : '\n'}!`);
-                  }}
-                >
-                  <option value="hint">{t('playbooks.gateHint')}</option>
-                  <option value="gate">{t('playbooks.addGate')}</option>
-                </NativeSelect>
-              </div>
+              <p id="playbook-steps-hint" className="text-[11px] text-foreground-muted">
+                {t('playbooks.stepsHint')}
+              </p>
+              <NativeSelect
+                aria-label={t('playbooks.gateHint')}
+                value="hint"
+                onChange={(event) => {
+                  if (event.target.value === 'gate') setStepsText((current) => `${current}${current.endsWith('\n') || !current ? '' : '\n'}!`);
+                }}
+              >
+                <option value="hint">{t('playbooks.gateHint')}</option>
+                <option value="gate">{t('playbooks.addGate')}</option>
+              </NativeSelect>
             </div>
             {error ? <p role="alert" className="text-[11px] text-danger">{error}</p> : null}
-          </div>
+          </AgentDialogBody>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setEditorOpen(false)} disabled={busy}>
               {t('playbooks.cancel')}

@@ -56,6 +56,7 @@ describe('AgentPlaybooksView', () => {
   it('creates a playbook from one step per line, with ! gates', async () => {
     render(<AgentPlaybooksView agentId="agent-1" />);
     fireEvent.click(screen.getByRole('button', { name: /Novo playbook/ }));
+    expect(screen.getByRole('dialog', { name: 'Novo playbook' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Novo fluxo' } });
     fireEvent.change(screen.getByLabelText('Etapas'), {
       target: { value: 'Pesquisar\n!Revisar' },
