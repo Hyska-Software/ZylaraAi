@@ -78,7 +78,13 @@ afterEach(() => {
 
 describe('AgentEditorDialog — criação', () => {
   it('abre com todas as ações básicas e os padrões de workspace/permissão', () => {
+    useAgentStore.setState({ agentsById: {}, orderedIds: [], status: 'ready' });
     render(<AgentEditorDialog />);
+
+    const department = screen.getByLabelText('Departamento') as HTMLSelectElement;
+    expect(department.value).toBe('Geral');
+    expect(screen.getByRole('option', { name: 'Geral' })).toBeTruthy();
+
     // Radix Tabs activates on pointer/mouse down, not on a bare click.
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
 
@@ -243,6 +249,28 @@ describe('AgentEditorDialog — templates', () => {
     lastActiveAt: null,
   };
 
+  it('lista departamentos existentes e permite criar um departamento novo', () => {
+    useAgentStore.setState({
+      agentsById: { [existing.id]: existing },
+      orderedIds: [existing.id],
+      status: 'ready',
+    });
+    render(<AgentEditorDialog />);
+
+    const department = screen.getByLabelText('Departamento') as HTMLSelectElement;
+    expect(department.value).toBe('Geral');
+    expect(screen.getByRole('option', { name: 'Engenharia' })).toBeTruthy();
+
+    fireEvent.change(department, { target: { value: 'Engenharia' } });
+    expect(department.value).toBe('Engenharia');
+
+    const createOption = screen.getByRole('option', { name: 'Criar novo departamento' });
+    fireEvent.change(department, { target: { value: createOption.getAttribute('value') } });
+    const newDepartment = screen.getByLabelText('Nome do novo departamento') as HTMLInputElement;
+    fireEvent.change(newDepartment, { target: { value: 'Pesquisa Operacional' } });
+    expect(newDepartment.value).toBe('Pesquisa Operacional');
+  });
+
   it('oferece os templates dentro do editor e preenche o formulário', () => {
     render(<AgentEditorDialog />);
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Templates' }));
@@ -254,7 +282,7 @@ describe('AgentEditorDialog — templates', () => {
     // Applying jumps back to Identity with the template fields filled in.
     expect((screen.getByLabelText('Nome') as HTMLInputElement).value).toBe('Pesquisador');
     expect((screen.getByLabelText('Papel') as HTMLInputElement).value).toBe('Pesquisador');
-    expect((screen.getByLabelText('Departamento') as HTMLInputElement).value).toBe('Pesquisa');
+    expect((screen.getByLabelText('Departamento') as HTMLSelectElement).value).toBe('Pesquisa');
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
     expect(screen.getByRole('switch', { name: 'Busca web' }).getAttribute('aria-checked')).toBe(

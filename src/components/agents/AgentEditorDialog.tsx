@@ -9,7 +9,7 @@ import { AgentAvatar } from './AgentAvatar';
 import { AgentAvatarPicker } from './AgentAvatarPicker';
 import { AgentTemplateGallery } from './AgentTemplateGallery';
 import { AgentWorkspacePicker } from './AgentWorkspacePicker';
-import { inputFromAgent } from './agentUtils';
+import { inputFromAgent, localizedDepartment } from './agentUtils';
 import {
   Button,
   Dialog,
@@ -110,6 +110,8 @@ function toggleList(values: string[] | null, name: string): string[] {
     : [...current, name];
 }
 
+const CREATE_DEPARTMENT_VALUE = '__create_department__';
+
 export function AgentEditorDialog() {
   const { t } = useTranslation('agents');
   const { t: tc } = useTranslation('code');
@@ -126,6 +128,7 @@ export function AgentEditorDialog() {
   const agent = useAgentStore((state) =>
     editor?.mode === 'edit' ? selectAgent(state, editor.agentId) : null,
   );
+  const agentsById = useAgentStore((state) => state.agentsById);
   const createAgent = useAgentStore((state) => state.create);
   const updateAgent = useAgentStore((state) => state.update);
   const saving = useAgentStore((state) =>
@@ -140,6 +143,8 @@ export function AgentEditorDialog() {
   );
   const [tab, setTab] = useState('identity');
   const [appliedTemplateId, setAppliedTemplateId] = useState<string | null>(null);
+  const [creatingDepartment, setCreatingDepartment] = useState(false);
+  const [newDepartment, setNewDepartment] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [skills, setSkills] = useState<SkillSummary[]>([]);
@@ -149,6 +154,22 @@ export function AgentEditorDialog() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspacesLoading, setWorkspacesLoading] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const generalDepartment = t('departments.general');
+  const departmentOptions = useMemo(() => {
+    const seen = new Set([generalDepartment.toLowerCase()]);
+    const departments = Object.values(agentsById)
+      .map((existingAgent) => existingAgent.department)
+      .concat(form.department)
+      .map((department) => localizedDepartment(department))
+      .filter((department) => {
+        const key = department.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .sort((left, right) => left.localeCompare(right));
+    return [generalDepartment, ...departments];
+  }, [agentsById, form.department, generalDepartment]);
 
   /* Each tab starts at the top: the body is shared so the previous scroll
      position would otherwise leak into a shorter tab. */
@@ -161,6 +182,8 @@ export function AgentEditorDialog() {
     setError(null);
     setTab('identity');
     setAppliedTemplateId(null);
+    setCreatingDepartment(false);
+    setNewDepartment('');
     if (editor.mode === 'edit' && agent) {
       const input = inputFromAgent(agent);
       setForm({
@@ -168,7 +191,7 @@ export function AgentEditorDialog() {
         role: input.role,
         description: input.description,
         avatar: input.avatar,
-        department: input.department,
+        department: localizedDepartment(input.department),
         providerId: input.providerId,
         modelId: input.modelId,
         fallbackProviderId: input.fallbackProviderId ?? '',
@@ -193,7 +216,7 @@ export function AgentEditorDialog() {
         role: draft.role,
         description: draft.description,
         avatar: draft.avatar,
-        department: draft.department,
+        department: localizedDepartment(draft.department),
         providerId: draft.providerId,
         modelId: draft.modelId,
         fallbackProviderId: draft.fallbackProviderId ?? '',
@@ -362,12 +385,14 @@ export function AgentEditorDialog() {
   const applyTemplate = (template: AgentTemplate) => {
     const localized = localizedAgentTemplate(template);
     setAppliedTemplateId(template.id);
+    setCreatingDepartment(false);
+    setNewDepartment('');
     setForm((current) => ({
       ...current,
       name: localized.name,
       role: localized.role,
       description: localized.description,
-      department: localized.department,
+      department: localizedDepartment(localized.department),
       avatar: template.avatar,
       instructions: localized.instructions,
       starters: localized.starters.join('\n'),
@@ -393,6 +418,11 @@ export function AgentEditorDialog() {
       setTab('identity');
       return;
     }
+    if (creatingDepartment && !newDepartment.trim()) {
+      setError(t('editor.validation.department'));
+      setTab('identity');
+      return;
+    }
     if (!form.providerId || !form.modelId) {
       setError(t('editor.validation.model'));
       setTab('model');
@@ -403,7 +433,9 @@ export function AgentEditorDialog() {
       role: form.role.trim(),
       description: form.description.trim(),
       avatar: form.avatar,
-      department: form.department.trim() || t('departments.general'),
+      department: creatingDepartment
+        ? newDepartment.trim()
+        : form.department.trim() || t('departments.general'),
       providerId: form.providerId,
       modelId: form.modelId,
       fallbackProviderId: form.fallbackProviderId.trim() || null,
@@ -524,13 +556,46 @@ export function AgentEditorDialog() {
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="agent-department">{t('editor.department')}</Label>
-                  <Input
+                  <NativeSelect
                     id="agent-department"
-                    value={form.department}
-                    maxLength={40}
-                    placeholder={t('editor.departmentPlaceholder')}
-                    onChange={(event) => set('department', event.target.value)}
-                  />
+                    value={creatingDepartment ? CREATE_DEPARTMENT_VALUE : form.department}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setError(null);
+                      if (value === CREATE_DEPARTMENT_VALUE) {
+                        setCreatingDepartment(true);
+                        setNewDepartment('');
+                        return;
+                      }
+                      setCreatingDepartment(false);
+                      setNewDepartment('');
+                      set('department', value);
+                    }}
+                  >
+                    {departmentOptions.map((department) => (
+                      <option key={department} value={department}>
+                        {department}
+                      </option>
+                    ))}
+                    <option value={CREATE_DEPARTMENT_VALUE}>{t('editor.departmentCreate')}</option>
+                  </NativeSelect>
+                  {creatingDepartment ? (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="agent-department-new">
+                        {t('editor.departmentNewLabel')}
+                      </Label>
+                      <Input
+                        id="agent-department-new"
+                        value={newDepartment}
+                        maxLength={40}
+                        placeholder={t('editor.departmentPlaceholder')}
+                        onChange={(event) => {
+                          setNewDepartment(event.target.value);
+                          setError(null);
+                        }}
+                      />
+                    </div>
+                  ) : null}
                 </div>
               </div>
 

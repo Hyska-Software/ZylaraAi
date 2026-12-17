@@ -1576,7 +1576,9 @@
     "role": "Role",
     "rolePlaceholder": "Fullstack engineer",
     "department": "Department",
-    "departmentPlaceholder": "General",
+    "departmentCreate": "Create new department",
+    "departmentNewLabel": "New department name",
+    "departmentPlaceholder": "E.g. Research",
     "descriptionField": "Description",
     "descriptionPlaceholder": "One sentence about what this agent does.",
     "identityNote": "Each conversation with this agent is isolated in the sidebar and uses the model defined below.",
@@ -1625,6 +1627,7 @@
     "validation": {
       "name": "Give the agent a name.",
       "role": "Enter the agent role.",
+      "department": "Enter a department name.",
       "model": "Select a model."
     },
     "capabilities": {

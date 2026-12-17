@@ -1576,7 +1576,9 @@
     "role": "Papel",
     "rolePlaceholder": "Engenheiro Fullstack",
     "department": "Departamento",
-    "departmentPlaceholder": "Geral",
+    "departmentCreate": "Criar novo departamento",
+    "departmentNewLabel": "Nome do novo departamento",
+    "departmentPlaceholder": "Ex.: Pesquisa",
     "descriptionField": "Descrição",
     "descriptionPlaceholder": "Uma frase sobre o que este agente faz.",
     "identityNote": "Cada conversa com este agente fica isolada na barra lateral e usa o modelo definido abaixo.",
@@ -1625,6 +1627,7 @@
     "validation": {
       "name": "Dê um nome ao agente.",
       "role": "Informe o papel do agente.",
+      "department": "Informe o nome do departamento.",
       "model": "Selecione um modelo."
     },
     "capabilities": {
