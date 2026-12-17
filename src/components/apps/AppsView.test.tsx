@@ -106,6 +106,36 @@ const allToolkits: ComposioToolkitSummary[] = [
     categories: [],
     toolsCount: 20,
   },
+  {
+    slug: 'slack',
+    name: 'Slack',
+    categories: [],
+    toolsCount: 500,
+  },
+  {
+    slug: 'notion',
+    name: 'Notion',
+    categories: [],
+    toolsCount: 1000,
+  },
+  {
+    slug: 'GOOGLE_CALENDAR',
+    name: 'Google Calendar',
+    categories: [],
+    toolsCount: 2,
+  },
+  {
+    slug: 'google-drive',
+    name: 'Google Drive',
+    categories: [],
+    toolsCount: 1,
+  },
+  {
+    slug: 'whatsapp',
+    name: 'WhatsApp',
+    categories: [],
+    toolsCount: 2000,
+  },
   ...available,
 ];
 
@@ -151,9 +181,49 @@ describe('AppsView', () => {
     expect(screen.getAllByText('Conectado').length).toBeGreaterThan(0);
     expect(screen.getByRole('heading', { name: 'Destaques' })).toBeTruthy();
     expect(screen.getByText('App 6')).toBeTruthy();
-    expect(screen.getAllByText('52 apps').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('57 apps').length).toBeGreaterThan(0);
     expect(screen.getByText('GitHub')).toBeTruthy();
     expect(screen.getByText('Gmail')).toBeTruthy();
+
+    const featured = within(screen.getByRole('region', { name: 'Destaques' }));
+    expect(featured.queryByText('Gmail')).toBeNull();
+    expect(featured.queryByText('GitHub')).toBeNull();
+    expect(featured.queryByText('Outlook')).toBeNull();
+    expect(featured.getByText('Slack')).toBeTruthy();
+    expect(featured.getByText('WhatsApp')).toBeTruthy();
+  });
+
+  it('prioritizes popular apps in a stable order regardless of tool count', () => {
+    useAppStore.setState({ composioConnections: [] });
+    render(<AppsView />);
+
+    const tiles = Array.from(
+      screen.getByRole('region', { name: 'Destaques' }).querySelectorAll('li'),
+    );
+    const popularNames = [
+      'Gmail',
+      'Slack',
+      'GitHub',
+      'Notion',
+      'Google Calendar',
+      'Google Drive',
+      'Outlook',
+      'WhatsApp',
+    ];
+    const positions = popularNames.map((name) =>
+      tiles.findIndex((tile) => tile.textContent?.includes(name)),
+    );
+
+    expect(positions).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('does not fill featured apps with integrations outside the popular list', () => {
+    useAppStore.setState({ composioConnections: [], composioToolkits: available });
+    render(<AppsView />);
+
+    const featured = within(screen.getByRole('region', { name: 'Destaques' }));
+    expect(featured.queryAllByRole('listitem')).toHaveLength(0);
+    expect(featured.queryByText('App 0')).toBeNull();
   });
 
   it('filters the catalog by name, description, and category', async () => {
@@ -311,14 +381,14 @@ describe('AppsView', () => {
   it('lazy-loads catalog logos while keeping featured logos eager', () => {
     useAppStore.setState({
       composioToolkits: allToolkits.map((toolkit) =>
-        toolkit.slug === 'app-7' || toolkit.slug === 'app-0'
+        toolkit.slug === 'app-7' || toolkit.slug === 'slack'
           ? { ...toolkit, logoUrl: `https://logos.test/${toolkit.slug}.svg` }
           : toolkit,
       ),
     });
     render(<AppsView />);
 
-    const featured = screen.getByText('App 0').closest('li');
+    const featured = screen.getByText('Slack').closest('li');
     expect(featured?.querySelector('img')?.getAttribute('loading')).toBe('eager');
     expect(featured?.querySelector('img')?.getAttribute('decoding')).toBe('async');
 
@@ -338,9 +408,9 @@ describe('AppsView', () => {
 
   it('opens a connect link for an available app', async () => {
     render(<AppsView />);
-    fireEvent.click(screen.getByRole('button', { name: 'Conectar App 0' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Conectar Slack' }));
     await vi.waitFor(() =>
-      expect(mocks.composioLink).toHaveBeenCalledWith('composio:settings', 'app-0'),
+      expect(mocks.composioLink).toHaveBeenCalledWith('composio:settings', 'slack'),
     );
     await vi.waitFor(() =>
       expect(mocks.openExternal).toHaveBeenCalledWith('https://connect.composio.dev/link/ln_1'),
@@ -359,10 +429,15 @@ describe('AppsView', () => {
   });
 
   it('falls back to initials when the logo URL is not https', () => {
+    useAppStore.setState({
+      composioToolkits: allToolkits.map((toolkit) =>
+        toolkit.slug === 'slack' ? { ...toolkit, logoUrl: 'http://insecure.test/logo.svg' } : toolkit,
+      ),
+    });
     render(<AppsView />);
-    const tile = screen.getByText('App 0').closest('li');
+    const tile = screen.getByText('Slack').closest('li');
     expect(tile?.querySelector('img')).toBeNull();
-    expect(tile?.textContent).toContain('AP');
+    expect(tile?.textContent).toContain('SL');
   });
 
   it('shows one tile per connected toolkit and prefers the active account', () => {
@@ -370,7 +445,7 @@ describe('AppsView', () => {
     const outlookTiles = screen.getAllByText('Outlook').map((node) => node.closest('li'));
     expect(outlookTiles).toHaveLength(1);
     expect(outlookTiles[0]?.textContent).toContain('Conectado');
-    expect(screen.getAllByText('52 apps').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('57 apps').length).toBeGreaterThan(0);
   });
 
   it('shows a connected app automatically after the watched link completes', async () => {
@@ -390,13 +465,13 @@ describe('AppsView', () => {
       return vi.fn();
     });
     render(<AppsView />);
-    fireEvent.click(screen.getByRole('button', { name: 'Conectar App 0' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Conectar Slack' }));
 
     await waitFor(() => {
-      const tile = screen.getAllByText('App 0')[0].closest('li');
+      const tile = screen.getAllByText('Slack')[0].closest('li');
       expect(tile?.textContent).toContain('Conectado');
     });
-    expect(mocks.watchComposioConnection).toHaveBeenCalledWith('app-0');
+    expect(mocks.watchComposioConnection).toHaveBeenCalledWith('slack');
   });
 
   it('uses the shared catalog shell with a single chrome row', () => {

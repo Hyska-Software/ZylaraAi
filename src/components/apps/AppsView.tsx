@@ -47,7 +47,17 @@ import { Badge, Button, IconButton } from '@/components/ui';
 import { AppTile } from './AppTile';
 
 const FEATURED_CATEGORY = '__featured__';
-const FEATURED_TILE_COUNT = 6;
+const FEATURED_APP_SLUGS = [
+  'gmail',
+  'slack',
+  'github',
+  'notion',
+  'googlecalendar',
+  'googledrive',
+  'outlook',
+  'whatsapp',
+] as const;
+const FEATURED_TILE_COUNT = FEATURED_APP_SLUGS.length;
 const CATEGORY_PREVIEW_COUNT = 8;
 const CATALOG_PAGE_SIZE = 24;
 
@@ -264,15 +274,14 @@ function filterByQuery(
   return toolkits.filter((toolkit) => searchIndex.get(toolkit.slug)?.includes(normalized));
 }
 
+function normalizeToolkitSlug(slug: string): string {
+  return slug.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
 function featuredToolkits(toolkits: ComposioToolkitSummary[]): ComposioToolkitSummary[] {
-  return [...toolkits]
-    .sort((left, right) => {
-      const countDifference = (right.toolsCount ?? -1) - (left.toolsCount ?? -1);
-      if (countDifference !== 0) return countDifference;
-      return (left.name || left.slug).localeCompare(right.name || right.slug, undefined, {
-        sensitivity: 'base',
-      });
-    })
+  const bySlug = new Map(toolkits.map((toolkit) => [normalizeToolkitSlug(toolkit.slug), toolkit]));
+  return FEATURED_APP_SLUGS.map((slug) => bySlug.get(slug))
+    .filter((toolkit): toolkit is ComposioToolkitSummary => toolkit !== undefined)
     .slice(0, FEATURED_TILE_COUNT);
 }
 
