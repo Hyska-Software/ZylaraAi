@@ -179,11 +179,28 @@ export function AgentChannelRunPanel({
 
       {run ? (
         <div className="flex items-start gap-2 text-[11px] text-foreground-muted">
-          <details className="min-w-0 flex-1">
-            <summary className="cursor-pointer rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
-              {t('channel.coordination.title')} · {t(`channel.coordination.status.${run.status}`)}
+          <details key={run.id} className="group/coordination min-w-0 flex-1">
+            <summary
+              className={
+                'flex min-h-8 min-w-0 cursor-pointer select-none list-none items-center gap-1.5 rounded-md px-2 py-1 ' +
+                'text-[11px] font-medium text-foreground-muted transition-colors duration-150 ' +
+                'hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 ' +
+                'focus-visible:ring-inset focus-visible:ring-accent/40 motion-reduce:transition-none ' +
+                '[&::-webkit-details-marker]:hidden'
+              }
+            >
+              <ChevronRight
+                aria-hidden
+                className={
+                  'size-3.5 shrink-0 text-foreground-subtle transition-transform duration-150 ' +
+                  'group-open/coordination:rotate-90 motion-reduce:transition-none'
+                }
+              />
+              <span className="min-w-0 truncate">
+                {t('channel.coordination.title')} · {t(`channel.coordination.status.${run.status}`)}
+              </span>
             </summary>
-            <div className="space-y-2 pb-1 pt-2">
+            <div className="space-y-2 pb-1 pl-2 pt-2">
               {run.error ? <p className="text-danger">{run.error}</p> : null}
               {run.leaderConversationId ? (
                 <AgentSubagentsDialog conversationId={run.leaderConversationId} />
