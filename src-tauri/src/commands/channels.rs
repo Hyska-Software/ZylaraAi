@@ -1037,10 +1037,14 @@ mod tests {
     #[tokio::test]
     async fn channel_workspace_binding_applies_to_the_member_thread() {
         let db = crate::db::Db::open_in_memory().expect("db");
+        let personal_workspace = db
+            .create_workspace("Pessoal", "C:/agents/ana")
+            .expect("personal workspace");
         let agent_input: crate::agents::AgentInput = serde_json::from_value(serde_json::json!({
             "name": "Ana",
             "providerId": "opencode-go",
-            "modelId": "deepseek-v4.1-flash"
+            "modelId": "deepseek-v4.1-flash",
+            "workspaceId": personal_workspace.id
         }))
         .expect("agent input");
         let agent = db.create_agent(&agent_input).expect("agent");
@@ -1074,6 +1078,28 @@ mod tests {
                 .workspace_id
                 .as_deref(),
             Some(workspace.id.as_str())
+        );
+
+        db.update_agent_channel(
+            &channel.id,
+            &crate::agents::AgentChannelInput {
+                name: channel.name,
+                member_ids: channel.member_ids,
+                leader_agent_id: None,
+                workspace_id: None,
+            },
+            crate::domain::now_ms(),
+        )
+        .expect("clear channel workspace");
+        bind_channel_agent_workspace(&db, &channel.id, &agent.id, &conversation.id)
+            .await
+            .expect("bind global/internal scope");
+        assert_eq!(
+            db.get_conversation(&conversation.id)
+                .expect("reload conversation")
+                .expect("conversation")
+                .workspace_id,
+            None
         );
     }
 

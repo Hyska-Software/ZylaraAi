@@ -14,7 +14,7 @@
 | Convenção | Regra |
 | --- | --- |
 | Nome | `snake_case`, verbo no início (`read_file`, `search_text`, `run_command`). Nunca genérico demais (`exec`, `do`). |
-| Argumentos | Objeto JSON; `path` sempre **relativo ao workspace** quando possível (aceita absoluto dentro dele). Caminhos são normalizados no resultado como relativos, com `/`. |
+| Argumentos | Objeto JSON; `path` relativo ao workspace quando possível. Com workspace explícito, absoluto só dentro dele; no scratch interno de agente, absoluto pode apontar a qualquer caminho acessível e relativo continua relativo ao scratch. Caminhos são normalizados no resultado como relativos quando possível, com `/`. |
 | Saída para o modelo | Texto puro em Markdown leve, **nunca JSON cru** quando der para formatar legível. Sempre termina com uma linha de metadados quando útil (`(fim do arquivo · 428 linhas)`). |
 | Erros | `Error: <mensagem acionável>` + código estável no envelope estruturado (`FS_NOT_FOUND`, `POLICY_DENIED`, …). Erro de ferramenta **não** encerra o turno. |
 | Limites | Todo resultado é limitado (chars/linhas) com rodapé explícito e caminho de continuação (offset/paginação/spill). Nunca truncar silenciosamente. |
@@ -55,7 +55,7 @@ pub enum ToolPresentation {
 | Classe | Significado | Exemplos |
 | --- | --- | --- |
 | `ReadWorkspace` | leitura dentro do workspace, sempre permitida | `read_file`, `list_dir`, `search_*`, `git_status`, `git_diff`, `git_log` |
-| `ReadOutside` | leitura fora do workspace — **exige aprovação** por padrão | arquivos de config globais, `~/.agents` |
+| `ReadOutside` | paths fora de workspace explícito são recusados; Agent sem workspace usa escopo global nas file tools | — |
 | `MutateWorkspace` | escrita/edição dentro do workspace | `write_file`, `edit_file` (auto-aprovada no modo Editar) |
 | `ExecuteCommand` | comando de shell dentro do workspace | `run_command` (aprovação no modo Editar; comandos de leitura conhecidos rodam sem aprovação) |
 | `MutateGit` | staging/commit/branch/discard | UI de git (não é tool do modelo na v1) |
@@ -77,7 +77,7 @@ Leitura paginada com números de linha. **Nunca** lê binário como texto.
 
 ```json
 {
-  "path": "src/app.ts",          // obrigatório, relativo ao workspace (ou absoluto dentro dele)
+  "path": "src/app.ts",          // relativo ao workspace; sem workspace explícito de Agente, absoluto acessível
   "offset": 120,                 // opcional, linha inicial 1-based (default 1)
   "limit": 400                   // opcional, linhas (default 800, máx 2000)
 }
@@ -88,8 +88,10 @@ Leitura paginada com números de linha. **Nunca** lê binário como texto.
 - **Limites**: máx 2000 linhas, 2000 chars/linha (linha longa truncada com `…`), 512 KB por chamada;
   arquivos ≥ 10 MB leem em streaming; binário → `Error: cannot read "<path>": binary file (…); use
   list_dir ou read_image`; encoding detectado (UTF-8, UTF-16, CP1252) e convertido.
-- **Política**: `ReadWorkspace`; arquivos que casam com padrões de segredo (`.env*`, `*.pem`,
-  `*.key`, `id_rsa*`, `.npmrc`, `.aws/credentials`, `secrets.*`) → `Ask` com aviso de segredo.
+- **Política**: `ReadWorkspace`; no scratch interno de agente, built-in file tools podem ler
+  caminhos absolutos acessíveis fora do scratch (relativos continuam nele). Com workspace explícito,
+  paths seguem confinados ao workspace. Arquivos que casam com padrões de segredo (`.env*`,
+  `*.pem`, `*.key`, `id_rsa*`, `.npmrc`, `.aws/credentials`, `secrets.*`) → `Ask` com aviso de segredo.
 - **UI**: card compacto com caminho + faixa de linhas + botão "abrir no painel".
 - **Testes**: faixa, offset inválido, arquivo vazio, binário, encoding, linha gigante, arquivo >
   limite, path fora do workspace, arquivo de segredo (política).
@@ -113,7 +115,7 @@ Leitura paginada com números de linha. **Nunca** lê binário como texto.
 
 - Árvore respeitando `.gitignore` (crate `ignore`), sem `node_modules/.git/target/dist/.venv` por
   padrão; marca diretórios com `/`; trunca com aviso (`… 1.284 entradas, mostre um subdiretório`).
-- **Política**: `ReadWorkspace`. **UI**: árvore no card.
+- **Política**: `ReadWorkspace`; no scratch interno de Agente, caminhos absolutos podem listar diretórios acessíveis fora do scratch. **UI**: árvore no card.
 
 #### `search_files`
 
@@ -121,9 +123,9 @@ Leitura paginada com números de linha. **Nunca** lê binário como texto.
 { "pattern": "**/*.test.ts", "path": "src", "max_results": 200 }
 ```
 
-- Busca por glob (`globset`), respeita ignore, ordena por caminho; retorna caminhos relativos.
+- Busca por glob (`globset`), respeita ignore, ordena por caminho; retorna paths relativos dentro do workspace e absolutos para arquivos externos no scratch interno de Agente.
   `path` aceita um diretório ou um arquivo específico (nesse caso só o arquivo é avaliado).
-- **Política**: `ReadWorkspace`. **Testes**: glob inválido, 0 resultados (dica), cap, arquivo
+- **Política**: `ReadWorkspace`; no scratch interno de Agente, caminhos absolutos acessíveis fora do scratch também podem ser pesquisados. **Testes**: glob inválido, 0 resultados (dica), cap, arquivo
   específico.
 
 #### `search_text`
@@ -139,8 +141,10 @@ Leitura paginada com números de linha. **Nunca** lê binário como texto.
   arquivo: `src/a.ts:42: ...` com contexto opcional; cap de 200 matches / 4 000 linhas exibidas;
   aviso quando truncado. Regex inválida → erro com a posição. `path` aceita um diretório ou um
   arquivo específico (busca só nele; arquivo de segredo passa pela mesma aprovação de `read_file`).
-- **Política**: `ReadWorkspace`. **Testes**: literal, regex, case, contexto, cap, ignore, binário,
-  arquivo específico, path inexistente.
+- **Política**: `ReadWorkspace`; no scratch interno de Agente, paths absolutos acessíveis também podem
+  ser pesquisados fora do scratch. Arquivos secretos continuam com aprovação quando consultados
+  diretamente. **Testes**: literal, regex, case, contexto, cap, ignore, binário, arquivo específico,
+  path inexistente.
 
 #### `read_tool_output`
 
@@ -166,11 +170,13 @@ Leitura paginada com números de linha. **Nunca** lê binário como texto.
 - **Observação obrigatória** (read-before-write): se o arquivo existe e não foi lido nesta sessão
   (ou mudou desde a leitura) → `Error: cannot modify "<path>": file has not been read — read the
   file, then retry` (`FS_NOT_OBSERVED`) / `FS_STALE_VERSION` (re-ler e tentar de novo).
-- **Limites**: conteúdo ≤ 2 MB; binário recusado; path fora do workspace → política.
+- **Limites**: conteúdo ≤ 2 MB; binário recusado; com workspace explícito, path fora dele é recusado;
+  no scratch interno de agente, path absoluto acessível é aceito e caminho relativo salva no scratch.
 - **Resultado**: `Created file src/new.ts (+42)` / `Updated file src/app.ts (+3 −1)` + diff unificado
   curto (para o card e para o modelo), com `presentation: FileChange`.
-- **Política**: `MutateWorkspace` (`Ask` no modo Leitura/Plano; `Allow` no modo Editar dentro do
-  workspace; `Ask` fora; segue regras de `approval_rules`).
+- **Política**: `MutateWorkspace`; modo de permissão e `approval_rules` continuam valendo. Com workspace
+  explícito, paths externos são recusados antes da política; no scratch interno de Agente, paths absolutos
+  acessíveis são avaliados pelas mesmas regras de mutação do turno.
 - **Testes**: criar/substituir, observação, EOL/BOM, diff, path escape, segredo, arquivo grande.
 
 #### `edit_file`

@@ -252,8 +252,16 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
   const selectAgent = (agent: Agent) => {
     setAgentView('team');
     setActiveAgentId(agent.id);
-    clearActiveConversation();
-    setExpanded((current) => new Set(current).add(agent.id));
+    setActiveChannelId(null);
+    const mainConversation = threadsFor(agent.id).find((thread) => thread.isMain);
+    if (mainConversation) void openConversation(mainConversation.id);
+    else clearActiveConversation();
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (activeAgentId === agent.id && next.has(agent.id)) next.delete(agent.id);
+      else next.add(agent.id);
+      return next;
+    });
     onClose?.();
   };
 
@@ -513,14 +521,6 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
       threadsDisabled={false}
       onReorderThreads={(ids) => handleReorderThreads(agent, ids)}
       onSelect={() => selectAgent(agent)}
-      onToggle={() =>
-        setExpanded((current) => {
-          const next = new Set(current);
-          if (next.has(agent.id)) next.delete(agent.id);
-          else next.add(agent.id);
-          return next;
-        })
-      }
       onNewThread={() => newThread(agent)}
       onEdit={() => openEditor({ mode: 'edit', agentId: agent.id })}
       onAvatar={() => openAvatarEditor(agent.id)}

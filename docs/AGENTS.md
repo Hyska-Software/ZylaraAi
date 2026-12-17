@@ -81,7 +81,9 @@ starters, `capabilities_json`, `memory_enabled`, `workspace_id`,
   role, description, instructions, memory). The Chat/Code snapshot key includes
   `agent.id` + `prompt_version`, so editing the prompt causes **exactly one**
   cache miss and never reuses another persona's prompt.
-- `workspace_id` is optional; without it, each conversation uses its own internal folder.
+- `workspace_id` is optional; without it, each Agent conversation keeps its own
+  internal folder for relative paths and default saves; built-in file tools can
+  use any accessible absolute path. A selected workspace confines those tools.
 - `permission_mode` is inherited by the created conversation and can be changed in the session
   via the Code chip. On the agent home (with no active thread) the session controls
   also appear: the chip writes the persona default and Plan mode stays armed
@@ -102,8 +104,9 @@ recreated by the backfill for old databases and by `reset`. It is born with
 `pinned = 1` and the title **Main conversation**, appears above any pinned thread
 in the agent's history and is the destination of all routine runs.
 The main conversation cannot be unpinned or deleted on its own; it is removed together
-with the agent when there are no other conversations. Clicks on the agent keep opening
-the home, which offers a dedicated **Main conversation** button. Editing the persona
+with the agent when there are no other conversations. Clicking an agent in the sidebar
+opens its main conversation and toggles its conversation list; collapsing the list leaves
+the conversation open. The thread header returns to the agent home. Editing the persona
 syncs the main conversation's route/workspace/permission while it is empty; after
 the first message the normal thread freeze applies. `list_agent_threads`
 keeps sorting by recency; Sidebar/Home apply main-first ordering.
@@ -125,9 +128,12 @@ main conversation, with `source` schedule/event/manual, `scheduled_for`,
 
 ### `agent_channels` / `agent_channel_members` / `agent_channel_messages`
 
-A channel has a name, members (up to 6), an optional shared `workspace_id`, a
+A channel has a name, members (up to 6), and an optional shared `workspace_id`
+  that confines file tools for every member. It also has a
 `pinned` state and manual order (`sort_order`); pinned channels appear first,
-keeping the manual order within each group. The history is chronological
+keeping the manual order within each group. With no shared workspace, member
+threads use the global file scope and their private internal folders for relative
+paths; member-specific workspaces are not inherited. The history is chronological
 `user`/`agent`; each message stores
 `attachments` (JSON `[]` in old ones). Each member has a hidden private thread
 (`conversations.channel_id`) used for the real turn. The renderer shows a transient

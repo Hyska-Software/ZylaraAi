@@ -65,9 +65,9 @@ pub fn resolve(root: &Path, requested: &str, access: Access) -> Result<PathBuf, 
 }
 
 /// Resolves a path under `root` without requiring it to stay inside the
-/// workspace. Used by agents without a project folder: the agent scratch
-/// directory is the base for relative paths, but absolute paths anywhere on
-/// the machine are readable. Validation (device paths, NUL, type) still runs.
+/// workspace. Used by agent sessions without an explicitly selected folder:
+/// the scratch root remains the base for relative paths, while absolute paths
+/// may target any location accessible to the app. Path and type validation still apply.
 pub fn resolve_unconfined(root: &Path, requested: &str, access: Access) -> Result<PathBuf, FsError> {
     resolve_with_confinement(root, requested, access, false)
 }

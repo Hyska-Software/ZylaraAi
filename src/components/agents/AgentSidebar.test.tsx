@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
   listAgentChannels: vi.fn(),
   listAgentChannelInboxCounts: vi.fn(),
   listConversations: vi.fn(),
+  getConversation: vi.fn(),
+  listArtifacts: vi.fn(),
+  getCacheStats: vi.fn(),
   renameConversation: vi.fn(),
   deleteConversation: vi.fn(),
   clearMainConversation: vi.fn(),
@@ -355,6 +358,39 @@ describe('AgentSidebar — department group reordering', () => {
 });
 
 describe('AgentSidebar — thread lifecycle', () => {
+  it('opens the main conversation and toggles the thread list from the agent row', async () => {
+    const main = thread({
+      id: 'main-1',
+      title: 'Conversa principal',
+      isMain: true,
+    });
+    useChatStore.setState({ conversations: [main], activeId: null });
+    useUiStore.setState({ activeAgentId: null, activeChannelId: null });
+    mocks.getConversation.mockResolvedValue({ conversation: main, messages: [] });
+    mocks.listArtifacts.mockResolvedValue([]);
+    mocks.getCacheStats.mockResolvedValue({ conversationId: main.id });
+
+    render(<AgentSidebar />);
+
+    const agentName = await screen.findByText('Irineu');
+    fireEvent.click(agentName);
+
+    await waitFor(() => expect(useChatStore.getState().activeId).toBe(main.id));
+    expect(mocks.getConversation).toHaveBeenCalledWith(main.id);
+    expect(await screen.findByText('Conversa principal')).toBeTruthy();
+
+    const agentButton = agentName.closest('button');
+    const agentRow = agentButton?.parentElement;
+    expect(agentRow?.querySelector('button[aria-controls]')).toBeNull();
+    expect(agentRow?.querySelector('svg.lucide-chevron-right')).toBeNull();
+    expect(agentButton?.querySelector('[data-avatar-kind]')?.className).toContain('size-9');
+
+    fireEvent.click(agentName);
+
+    await waitFor(() => expect(screen.queryByText('Conversa principal')).toBeNull());
+    expect(useChatStore.getState().activeId).toBe(main.id);
+  });
+
   it('renames an agent thread from its menu', async () => {
     render(<AgentSidebar />);
     openMenu(await screen.findByRole('button', { name: 'Opções de Planejamento' }));

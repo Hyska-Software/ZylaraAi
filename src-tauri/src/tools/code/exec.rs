@@ -250,27 +250,30 @@ fn writable_root(ctx: &ToolCtx) -> Result<PathBuf, ToolOutcome> {
     Ok(workspace.root.clone())
 }
 
+/// Directory key used to coordinate a managed file mutation. Workspace writes
+/// keep sharing the workspace-root lock; unconfined internal writes coordinate
+/// against the destination's real parent directory instead.
+fn mutation_lock_root(ctx: &ToolCtx, path: &Path) -> Result<PathBuf, ToolOutcome> {
+    let workspace = workspace_handle(ctx)?;
+    if workspace.internal && !safe_path::is_within(&workspace.root, path) {
+        return path
+            .parent()
+            .map(Path::to_path_buf)
+            .ok_or_else(|| err("FS_INVALID_PATH", "caminho sem diretório pai"));
+    }
+    Ok(workspace.root.clone())
+}
+
 fn resolve_path(ctx: &ToolCtx, requested: &str, access: safe_path::Access) -> Result<PathBuf, ToolOutcome> {
     let workspace = workspace_handle(ctx)?;
-    let resolved = if workspace.internal && access != safe_path::Access::Write {
-        // No project folder selected: agents may read/list/search the machine.
-        // Writes stay confined to the internal scratch workspace.
+    let resolved = if workspace.internal {
+        // Without an explicit project, the scratch root remains the base for
+        // relative paths while absolute paths can target the accessible machine.
         safe_path::resolve_unconfined(&workspace.root, requested, access)
     } else {
         safe_path::resolve(&workspace.root, requested, access)
     };
-    resolved.map_err(|error| {
-        if workspace.internal
-            && access == safe_path::Access::Write
-            && error.code == safe_path::FS_OUTSIDE_WORKSPACE
-        {
-            return err(
-                error.code,
-                crate::i18n::t("tools.exec.workspace.internalEdit"),
-            );
-        }
-        err(error.code, error.message)
-    })
+    resolved.map_err(|error| err(error.code, error.message))
 }
 
 fn relative_path(ctx: &ToolCtx, path: &Path) -> String {
@@ -1868,11 +1871,11 @@ async fn write_file(ctx: &ToolCtx, args: &Value) -> ToolOutcome {
         Err(outcome) => return outcome,
     };
     let relative = relative_path(ctx, &path);
-    let root = match workspace_root(ctx) {
+    let lock_root = match mutation_lock_root(ctx, &path) {
         Ok(root) => root,
         Err(outcome) => return outcome,
     };
-    let guard = match access::acquire_mutation(&root, &ctx.cancel).await {
+    let guard = match access::acquire_mutation(&lock_root, &ctx.cancel).await {
         Ok(guard) => guard,
         Err(_) => return mutation_cancelled(),
     };
@@ -1976,11 +1979,11 @@ async fn edit_file(ctx: &ToolCtx, args: &Value) -> ToolOutcome {
         Err(outcome) => return outcome,
     };
     let relative = relative_path(ctx, &path);
-    let root = match workspace_root(ctx) {
+    let lock_root = match mutation_lock_root(ctx, &path) {
         Ok(root) => root,
         Err(outcome) => return outcome,
     };
-    let guard = match access::acquire_mutation(&root, &ctx.cancel).await {
+    let guard = match access::acquire_mutation(&lock_root, &ctx.cancel).await {
         Ok(guard) => guard,
         Err(_) => return mutation_cancelled(),
     };
@@ -4014,7 +4017,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn internal_workspace_reads_files_outside_but_keeps_writes_confined() {
+    async fn internal_workspace_reads_files_outside() {
         let fixture = Fixture::new();
         let outside_dir = fixture.root.parent().expect("temp root").join("fora");
         std::fs::create_dir_all(&outside_dir).expect("outside dir");
@@ -4037,14 +4040,88 @@ mod tests {
         .await;
         assert!(!listed.is_error, "{}", listed.content);
         assert!(listed.content.contains("nota.txt"));
+    }
+
+    #[tokio::test]
+    async fn internal_workspace_writes_absolute_paths_outside_scratch() {
+        let fixture = Fixture::new();
+        let outside_dir = fixture.root.parent().expect("temp root").join("fora");
+        std::fs::create_dir_all(&outside_dir).expect("outside dir");
+        let outside_file = outside_dir.join("novo.txt");
+        let mut ctx = fixture.ctx();
+        ctx.workspace.as_mut().expect("workspace").internal = true;
 
         let write = call(
             &ctx,
             "write_file",
-            json!({ "path": outside, "content": "alterado" }),
+            json!({
+                "path": outside_file.to_string_lossy(),
+                "content": "conteudo externo"
+            }),
+        )
+        .await;
+        assert!(!write.is_error, "{}", write.content);
+        assert_eq!(std::fs::read_to_string(outside_file).expect("written"), "conteudo externo");
+    }
+
+    #[tokio::test]
+    async fn internal_workspace_edits_absolute_paths_outside_scratch() {
+        let fixture = Fixture::new();
+        let outside_dir = fixture.root.parent().expect("temp root").join("fora");
+        std::fs::create_dir_all(&outside_dir).expect("outside dir");
+        let outside_file = outside_dir.join("nota.txt");
+        std::fs::write(&outside_file, "texto antigo").expect("outside file");
+        let mut ctx = fixture.ctx();
+        ctx.workspace.as_mut().expect("workspace").internal = true;
+        let outside = outside_file.to_string_lossy().to_string();
+
+        let read = call(&ctx, "read_file", json!({ "path": outside })).await;
+        assert!(!read.is_error, "{}", read.content);
+        let edit = call(
+            &ctx,
+            "edit_file",
+            json!({ "path": outside, "old_string": "antigo", "new_string": "novo" }),
+        )
+        .await;
+
+        assert!(!edit.is_error, "{}", edit.content);
+        assert_eq!(std::fs::read_to_string(outside_file).expect("edited"), "texto novo");
+    }
+
+    #[tokio::test]
+    async fn explicit_workspace_rejects_absolute_writes_outside_root() {
+        let fixture = Fixture::new();
+        let outside_file = fixture.root.parent().expect("temp root").join("fora.txt");
+        let ctx = fixture.ctx();
+        let write = call(
+            &ctx,
+            "write_file",
+            json!({
+                "path": outside_file.to_string_lossy(),
+                "content": "nao permitido"
+            }),
         )
         .await;
         assert_eq!(error_code(&write), "FS_OUTSIDE_WORKSPACE");
+        assert!(!outside_file.exists());
+    }
+
+    #[tokio::test]
+    async fn internal_workspace_relative_writes_remain_in_scratch() {
+        let fixture = Fixture::new();
+        let mut ctx = fixture.ctx();
+        ctx.workspace.as_mut().expect("workspace").internal = true;
+        let write = call(
+            &ctx,
+            "write_file",
+            json!({ "path": "relative/note.txt", "content": "scratch" }),
+        )
+        .await;
+        assert!(!write.is_error, "{}", write.content);
+        assert_eq!(
+            std::fs::read_to_string(fixture.root.join("relative/note.txt")).expect("scratch"),
+            "scratch"
+        );
     }
 
     #[tokio::test]

@@ -6785,30 +6785,29 @@ impl Db {
             .find(|channel| channel.id == id))
     }
 
-    /// Resolve a member's workspace for channel work: channel override first,
-    /// then that agent's fixed workspace (or the internal folder).
+    /// Resolve the shared workspace scope for an active channel member.
+    /// A channel without a selected workspace uses the global/internal scope.
     pub fn resolve_agent_channel_workspace(
         &self,
         channel_id: &str,
         agent_id: &str,
     ) -> Result<Option<String>> {
         let conn = self.conn.lock();
-        let selected: Option<(Option<String>, Option<String>)> = conn
+        let channel_workspace: Option<Option<String>> = conn
             .query_row(
-                "SELECT c.workspace_id, a.workspace_id FROM agent_channels c \
+                "SELECT c.workspace_id FROM agent_channels c \
                  JOIN agent_channel_members m ON m.channel_id = c.id AND m.agent_id = ?2 \
                  JOIN agents a ON a.id = m.agent_id AND a.archived_at IS NULL \
                  WHERE c.id = ?1 AND c.kind = 'channel'",
                 params![channel_id, agent_id],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| row.get(0),
             )
             .optional()?;
-        let (channel_workspace, agent_workspace) = selected.ok_or_else(|| {
+        channel_workspace.ok_or_else(|| {
             anyhow::anyhow!(
                 "AGENT_CHANNEL_MEMBER_INVALID: agent `{agent_id}` is not an active member of channel `{channel_id}`"
             )
-        })?;
-        Ok(channel_workspace.or(agent_workspace))
+        })
     }
 
     pub fn reorder_agent_channels(&self, ids: &[String]) -> anyhow::Result<()> {
@@ -11547,7 +11546,7 @@ mod tests {
     }
 
     #[test]
-    fn channel_workspace_overrides_members_and_falls_back_to_agent_defaults() {
+    fn channel_workspace_is_shared_and_none_does_not_inherit_member_defaults() {
         let db = test_db();
         let agent_workspace = db
             .create_workspace("Ana folder", "C:/agents/ana")
@@ -11600,13 +11599,12 @@ mod tests {
         assert_eq!(inherited.workspace_id, None);
         assert_eq!(
             db.resolve_agent_channel_workspace(&channel.id, &ana.id)
-                .expect("Ana default")
-                .as_deref(),
-            Some(agent_workspace.id.as_str())
+                .expect("Ana global/internal scope"),
+            None
         );
         assert_eq!(
             db.resolve_agent_channel_workspace(&channel.id, &bia.id)
-                .expect("Bia internal folder"),
+                .expect("Bia global/internal scope"),
             None
         );
 

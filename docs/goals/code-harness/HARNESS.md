@@ -17,15 +17,16 @@
    parametriza o mesmo loop com um perfil de turno (prompt, tools, política, orçamentos) e
    mantém o caminho do Chat byte-compatível. Duplicar o loop seria a maior fonte de regressão.
 2. **Ação sem consentimento é bug.** Toda tool mutante tem classe de risco e passa por uma
-   política única. O modelo nunca decide sozinho se pode escrever fora do workspace ou rodar
-   comando destrutivo.
+   política única. O modelo nunca decide sozinho se pode escrever fora de um workspace explícito
+   nem rodar comando destrutivo.
 3. **Tudo é auditável e reversível.** Cada mutação de arquivo deixa um registro com hash
    antes/depois (journal) e um evento na sessão; cada decisão de aprovação é auditada. O
    usuário consegue reverter turno/arquivo e revisar o diff.
 4. **Contexto é orçamento.** O prompt não cresce sem controle: token meter, poda de tool
    results, compactação por resumo e spill. Sessão longa não morre por estouro de janela.
-5. **Falha fechada.** Sem workspace, sem política, sem aprovador, sem shell: a tool recusa com
-   erro acionável em vez de "tentar mesmo assim".
+5. **Falha fechada.** Cada tool valida os pré-requisitos que exige: workspace explícito ou scratch
+   interno de Agente para file tools, política, aprovação quando necessária e shell. Se faltar um
+   requisito, recusa com erro acionável em vez de "tentar mesmo assim".
 6. **O modelo é tratado como não confiável.** Saída de tool, arquivo lido, página web e
    instruções de repositório são **dados**. O prompt separa explicitamente instrução de app ×
    instrução de projeto × dado.
@@ -153,7 +154,9 @@ Crash no meio: ao abrir a conversa, um turno sem `turn/ended` vira mensagem `sta
   `FS_STALE_VERSION` com instrução de re-leitura.
 - Mutações geridas seguram o lock da raiz (`workspace/access.rs`) apenas durante
   ler → validar → gravar → journal; aprovação humana e resposta do modelo acontecem **fora** do
-  lock. Revert do journal e mutações de Git (stage/commit/discard) usam o mesmo lock.
+  lock. Escritas no workspace explícito e no scratch interno continuam coordenadas pela raiz;
+  escritas absolutas fora do scratch interno usam a chave do diretório real do destino. Revert do
+  journal e mutações de Git (stage/commit/discard) usam o mesmo lock da raiz.
 - Shell, jobs promovidos e terminal integrado continuam sendo escritores externos: o hash detecta
   a alteração concluída, mas o app não serializa processos arbitrários do usuário.
 - Aprovações são por turno (broker), nunca globais.
@@ -278,13 +281,15 @@ tratado como dado. `read_tool_output` só lê spills da própria sessão.
 
 ### 6.1 Modos de sessão (chip no header / `/permissoes`)
 
-| Modo | Leitura | Escrita no workspace | Shell | Git (UI) | Fora do workspace | Uso |
+| Modo | Leitura | Escrita no workspace | Shell | Git (UI) | File tools fora do workspace explícito | Uso |
 | --- | --- | --- | --- | --- | --- | --- |
 | **Leitura** | ✅ | ❌ (erro de política) | somente leitura | só leitura | ❌ | explorar/entender código |
-| **Editar** | ✅ | ✅ auto | **pergunta** (leitura livre) | stage/commit manual | pergunta | dia a dia |
-| **Autônomo** | ✅ | ✅ auto | ✅ auto (inclusive destrutivo) | stage/commit manual | ✅ auto (fora do Plano) | tarefas longas confiadas |
-| **Revisar** (saída do Plano) | ✅ | ✅ **com aprovação por escrita** | pergunta (leitura livre) | stage/commit manual | pergunta | revisar cada edição após aprovar um plano |
+| **Editar** | ✅ | ✅ auto | **pergunta** (leitura livre) | stage/commit manual | ❌ | dia a dia |
+| **Autônomo** | ✅ | ✅ auto | ✅ auto (inclusive destrutivo) | stage/commit manual | ❌ | tarefas longas confiadas |
+| **Revisar** (saída do Plano) | ✅ | ✅ **com aprovação por escrita** | pergunta (leitura livre) | stage/commit manual | ❌ | revisar cada edição após aprovar um plano |
 | **Plano** (overlay) | ✅ | ❌ | somente leitura | só leitura | ❌ | planejar antes de executar |
+
+> A coluna de escopo externo se aplica a um workspace explicitamente selecionado: file tools fora dele são recusadas em qualquer modo. Sem workspace explícito, conversas de Agentes mantêm a pasta interna como base para caminhos relativos e salvamentos padrão, mas file tools podem usar caminhos absolutos acessíveis no computador. Em canais, um workspace selecionado é compartilhado por todos; sem ele, todos recebem o escopo global. Isso não transforma shell em sandbox. Modos de permissão e proteções para arquivos secretos continuam valendo.
 
 - Sessões novas do Code nascem no **modo padrão configurado pelo usuário**
   (`Settings.codeDefaultPermissionMode`, padrão **Autônomo**; Configurações → Ferramentas →
@@ -321,7 +326,7 @@ tratado como dado. `read_tool_output` só lê spills da própria sessão.
 ```
 1. Regra dura: plano ativo + tool mutante            → DENY (PLAN_MODE_ACTIVE)
 2. Modo Autônomo                                     → ALLOW (exceto approval_rules DENY)
-3. Regra dura: path fora do workspace                → ASK (risk=outside) / DENY em Leitura
+3. Regra dura: file tool path fora de workspace explícito → DENY (FS_OUTSIDE_WORKSPACE)
 4. Regra dura: arquivo de segredo                    → ASK (risk=secret) — leitura e escrita
 5. Regra dura: comando destrutivo                    → ASK (risk=destroy) nos modos interativos
 6. approval_rules (escopo sessão > workspace > global) → ALLOW/DENY explícito
@@ -412,7 +417,7 @@ pub struct ApprovalRequest {
 - O `path` é canonicalizado na abertura (UNC, symlinks, drive relativo, caminho com `..`); falha →
   erro `WORKSPACE_UNREADABLE`.
 - O root do workspace é imutável por sessão (trocar = nova sessão ou "mover sessão", v1.2).
-- Operações de arquivo **sempre** relativas ao root no resultado; internamente absolutas.
+- Em workspace explícito, resultados mostram caminhos relativos ao root. No scratch interno de Agentes, caminhos fora do root seguem absolutos; caminhos relativos continuam usando a pasta interna.
 
 ### 7.2 `safe_path` (confinamento)
 
@@ -420,11 +425,13 @@ pub struct ApprovalRequest {
 pub fn resolve(root: &Path, requested: &str, mode: Access) -> Result<PathBuf, FsError>
 ```
 
-- Rejeita: caminho vazio, NUL, device paths (`\\?\`, `\\.\`), UNC para fora, `..` que escapa,
-  symlink/junction que aponta para fora (canonicaliza o pai e verifica prefixo; para arquivo novo,
-  canonicaliza o diretório existente mais próximo).
-- `Access::Read` × `Access::Write`: escrita exige o path dentro do root; leitura fora do root só
-  via aprovação (`ReadOutside`).
+- Com workspace explícito, rejeita caminho vazio, NUL e device paths (`\\?\`, `\\.\`); `..`, UNC
+  e symlinks/junctions são recusados quando escapam do root. Canonicaliza o ancestral existente mais próximo.
+- No scratch interno de Agentes, `resolve_unconfined` mantém as validações de sintaxe e tipo, mas não
+  aplica a fronteira do root: file tools podem ler, listar, pesquisar, criar e editar paths absolutos
+  acessíveis; caminhos relativos continuam ancorados no scratch.
+- `ReadOnly`/`Edit`/`Review`/`Autonomous` e as proteções/aprovações para arquivos secretos não mudam.
+  Essa exceção não amplia permissões de shell, Docker ou outros executores.
 - Windows: normaliza para `\` internamente e devolve `/` no IPC; case-insensitive na comparação
   (`eq_ignore_ascii_case` no prefixo), mas preserva o case real do disco.
 - Testes: `..`, symlink para fora, junction, caminho absoluto de outro drive, `\\?\C:\`, path
@@ -831,10 +838,10 @@ com golden JSON quando o DTO é novo).
 | --- | --- | --- |
 | Prompt injection em arquivo/web/issue | saída de tool como dado; prompt separa instrução × dado; aprovação para ações sensíveis; segredos fora do contexto automático | modelo ainda pode ser enganado; a política reduz o dano, não elimina |
 | Comando destrutivo | classificação + ASK fora do Autônomo; kill tree; auditoria; sem auto-commit | usuário pode aprovar; no Autônomo roda direto; não há sandbox de SO na v1 |
-| Escrita fora do workspace | `safe_path` + política `outside` (ASK) | symlink/junction cobertos por canonicalização; TOCTOU residual documentado |
+| Escrita fora do workspace explícito | `safe_path` recusa caminhos das file tools; Agentes sem workspace usam escopo global | `run_command` não é sandbox e pode acessar paths externos conforme o modo de permissão |
 | Vazamento de segredos para o modelo | scrub de env; padrões de arquivo de segredo com ASK fora do Autônomo; nunca injetar chaves do app no shell | arquivo de segredo lido com aprovação (ou direto no Autônomo) vai para o modelo |
 | Perda de trabalho | journal/checkpoints + revert + diff antes de aplicar + sem `git reset` automático | revert recusa se o arquivo mudou por fora |
-| Execução de código arbitrário | é o produto (shell) — confinamento é workspace + aprovação + auditoria; `run_command` é opt-in por sessão | não é sandbox de SO; documentar em Configurações |
+| Execução de código arbitrário | política do modo + aprovação/auditoria controlam `run_command`; o diretório de trabalho inicia no workspace | não é sandbox de SO; o workspace não confina o processo local |
 | IPC malicioso | apenas o webview fala com o backend; CSP (hoje `null` — **dívida a corrigir** na Fase 0/8); sem `eval` | conteúdo de arquivo sempre renderizado como texto sanitizado |
 | Abuso de aprovação | regras por escopo, auditadas e revogáveis; "sempre permitir" explícito | regra global pode ser ampla — UI deixa claro o escopo |
 

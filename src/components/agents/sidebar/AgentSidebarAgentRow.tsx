@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import {
   Archive,
   CalendarClock,
-  ChevronRight,
   Copy,
   Download,
   Ellipsis,
@@ -51,7 +50,6 @@ export interface AgentSidebarAgentRowProps {
   threadsDisabled: boolean;
   onReorderThreads: (ids: string[]) => void;
   onSelect: () => void;
-  onToggle: () => void;
   onNewThread: () => void;
   onEdit: () => void;
   onAvatar: () => void;
@@ -74,9 +72,9 @@ export interface AgentSidebarAgentRowProps {
 }
 
 /**
- * Agent row of the Agentes sidebar: two lines (name + role), a disclosure for
- * the nested conversations and hover-only quick actions (new conversation and
- * the agent menu) drawn over a gradient, like the Chat sidebar conversation row.
+ * Agent row of the Agentes sidebar: two lines (name + role), a larger avatar,
+ * and hover-only quick actions. Clicking the row opens the main conversation and
+ * toggles the nested conversation list.
  */
 export function AgentSidebarAgentRow({
   agent,
@@ -88,7 +86,6 @@ export function AgentSidebarAgentRow({
   threadsDisabled,
   onReorderThreads,
   onSelect,
-  onToggle,
   onNewThread,
   onEdit,
   onAvatar,
@@ -142,31 +139,6 @@ export function AgentSidebarAgentRow({
           active ? 'bg-surface-active' : 'hover:bg-surface-hover',
         )}
       >
-        {hasThreads ? (
-          <button
-            type="button"
-            aria-label={expanded ? t('sidebar.collapseThreads') : t('sidebar.expandThreads')}
-            aria-expanded={expanded}
-            aria-controls={expanded ? threadsId : undefined}
-            onClick={onToggle}
-            className={cn(
-              'flex size-5 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
-              'transition-colors duration-150 hover:text-foreground',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none',
-            )}
-          >
-            <ChevronRight
-              aria-hidden
-              className={cn(
-                'size-3 transition-transform duration-150 motion-reduce:transition-none',
-                expanded && 'rotate-90',
-              )}
-            />
-          </button>
-        ) : (
-          <span aria-hidden className="size-5 shrink-0" />
-        )}
-
         <button
           type="button"
           {...sortable.itemProps(agent.id)}
@@ -178,7 +150,7 @@ export function AgentSidebarAgentRow({
             !sortable.disabled && 'cursor-grab active:cursor-grabbing',
           )}
         >
-          <AgentAvatar avatar={agent.avatar} size="sm" activity={busy ? 'running' : 'idle'} />
+          <AgentAvatar avatar={agent.avatar} size="md" activity={busy ? 'running' : 'idle'} />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <span className="truncate text-[13px] font-medium text-foreground">{agent.name}</span>
