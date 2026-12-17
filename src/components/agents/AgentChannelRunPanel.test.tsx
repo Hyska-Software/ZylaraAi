@@ -72,6 +72,24 @@ describe('channel activity', () => {
     expect(await screen.findByText(/channel\.coordination\.status\.cancelled/)).toBeTruthy();
   });
 
+  it('toggles the coordination details from its compact disclosure', async () => {
+    api.listAgentChannelRuns.mockResolvedValue([{ ...run, error: 'Run diagnostic' }]);
+    render(<AgentChannelRunPanel channelId="channel-1" tasks={[]} />);
+
+    const label = await screen.findByText(/channel\.coordination\.status\.waiting_tasks/);
+    const summary = label.closest('summary');
+    const disclosure = summary?.parentElement as HTMLDetailsElement | null;
+    expect(disclosure?.tagName).toBe('DETAILS');
+    expect(disclosure?.open).toBe(false);
+    expect(screen.getByText('Run diagnostic')).toBeTruthy();
+
+    fireEvent.click(summary!);
+    expect(disclosure?.open).toBe(true);
+
+    fireEvent.click(summary!);
+    await waitFor(() => expect(disclosure?.open).toBe(false));
+  });
+
   it('shows a typing indicator for each running agent and deduplicates the leader', async () => {
     api.listAgentChannelRuns.mockResolvedValue([{ ...run, status: 'leader_turn' }]);
     const tasks = [
