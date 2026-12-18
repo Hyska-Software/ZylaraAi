@@ -8,6 +8,7 @@ export const DEFAULT_AGENT_CAPABILITIES: AgentCapabilities = {
   webSearch: true,
   fileAccess: true,
   codeExecution: true,
+  shellExecution: false,
   delegation: true,
   automation: true,
   sharedMemory: true,

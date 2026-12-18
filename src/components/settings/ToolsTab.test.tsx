@@ -109,6 +109,10 @@ function codeSwitch(): HTMLButtonElement {
   return screen.getByRole('switch', { name: 'Ativar execução de código' }) as HTMLButtonElement;
 }
 
+function shellSwitch(): HTMLButtonElement {
+  return screen.getByRole('switch', { name: 'Ativar ferramentas de shell' }) as HTMLButtonElement;
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.saveSettings.mockImplementation(async (next: Settings) => ({
@@ -193,6 +197,20 @@ describe('ToolsTab — execução de código', () => {
 });
 
 describe('ToolsTab — sandbox de comandos', () => {
+  it('controla o acesso global às ferramentas de shell', async () => {
+    render(<ToolsTab />);
+
+    expect(shellSwitch().getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(shellSwitch());
+
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ shellEnabled: false }),
+      );
+    });
+    expect(useAppStore.getState().settings.shellEnabled).toBe(false);
+  });
+
   it('salva o ambiente Docker, a imagem e a opção de rede', async () => {
     render(<ToolsTab />);
     fireEvent.change(screen.getByLabelText('Ambiente de execução dos comandos do agente'), {

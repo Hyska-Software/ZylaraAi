@@ -1536,6 +1536,7 @@
       "pesquisa": "Investigación",
       "arquivos": "Archivos",
       "workspace": "Espacio de trabajo",
+      "terminal": "Terminal",
       "jobs": "Jobs",
       "git": "Git",
       "sessao": "Sesión",
@@ -1643,6 +1644,10 @@
         "label": "Ejecutar código",
         "description": "Usa el sandbox de código de la app (cuando está habilitado en la configuración)."
       },
+      "shellExecution": {
+        "label": "Terminal y comandos",
+        "description": "Desactivado de forma predeterminada. Permite usar run_command, run_checks y trabajos en segundo plano cuando las herramientas de shell están activadas en Configuración y hay un espacio de trabajo explícito y confiable; los permisos y las aprobaciones siguen aplicándose."
+      },
       "delegation": {
         "label": "Delegar tareas",
         "description": "Permite crear y transferir tareas a otros agentes y publicar en el canal. Completar una tarea asignada ya está permitido a cualquier agente."
@@ -1681,7 +1686,7 @@
       },
       "tools": {
         "title": "Herramientas",
-        "description": "Cuando está desactivado, el agente hereda todas las herramientas disponibles. Al limitar, solo las marcadas entran en el catálogo del turno.",
+        "description": "Cuando está desactivado, el agente hereda todas las herramientas disponibles. Al limitar, solo las marcadas entran en el catálogo del turno. El acceso al terminal también requiere la capacidad “Terminal y comandos” y la configuración global de shell.",
         "empty": "Ninguna herramienta catalogada."
       },
       "skills": {
@@ -1939,6 +1944,7 @@
       "web": "Web",
       "files": "Archivos",
       "code": "Código",
+      "terminal": "Terminal",
       "delegation": "Delegación",
       "automation": "Automatizaciones",
       "sharedMemory": "Memoria de equipo",

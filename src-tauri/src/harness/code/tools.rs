@@ -427,7 +427,10 @@ mod tests {
         ctx.enabled_tools = std::sync::Arc::new(
             ["read_file".to_string()].into_iter().collect(),
         );
-        for name in ["write_file", "ask_user", "mcp__fake__echo", "task"] {
+        for name in ["write_file", "ask_user", "mcp__fake__echo", "task"]
+            .into_iter()
+            .chain(crate::tools::registry::SHELL_TOOL_NAMES.iter().copied())
+        {
             let call = ToolCallRecord::running(format!("call-{name}"), name);
             let outcome = execute(&ctx, &call).await;
             assert!(outcome.is_error, "{name} deveria falhar");

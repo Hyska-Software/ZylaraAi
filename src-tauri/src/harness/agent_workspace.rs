@@ -77,9 +77,13 @@ mod tests {
     }
 
     #[test]
-    fn implicit_workspace_does_not_enable_process_or_subagent_tools() {
-        let mut tools = vec!["run_command", "run_checks", "task", "browser_snapshot", "computer_screenshot"]
-            .into_iter().map(str::to_string).collect();
+    fn implicit_workspace_does_not_enable_shell_or_subagent_tools() {
+        let mut tools = crate::tools::registry::SHELL_TOOL_NAMES
+            .iter()
+            .copied()
+            .chain(["task", "browser_snapshot", "computer_screenshot"])
+            .map(str::to_string)
+            .collect();
         super::super::restrict_implicit_agent_workspace(&mut tools);
         assert_eq!(tools, vec!["task", "browser_snapshot", "computer_screenshot"]);
     }

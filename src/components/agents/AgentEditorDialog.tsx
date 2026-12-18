@@ -802,6 +802,12 @@ export function AgentEditorDialog() {
                   description={t('editor.capabilities.codeExecution.description')}
                 />
                 <Switch
+                  checked={form.capabilities.shellExecution ?? false}
+                  onCheckedChange={(checked) => setCapability('shellExecution', checked)}
+                  label={t('editor.capabilities.shellExecution.label')}
+                  description={t('editor.capabilities.shellExecution.description')}
+                />
+                <Switch
                   checked={form.capabilities.delegation ?? false}
                   onCheckedChange={(checked) => setCapability('delegation', checked)}
                   label={t('editor.capabilities.delegation.label')}

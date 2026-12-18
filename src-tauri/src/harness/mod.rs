@@ -2093,7 +2093,7 @@ mod openai_plan_context_window_tests {
 }
 
 fn restrict_implicit_agent_workspace(tools: &mut Vec<String>) {
-    tools.retain(|name| !matches!(name.as_str(), "run_command" | "run_checks"));
+    tools.retain(|name| !crate::tools::registry::is_shell_tool(name));
 }
 
 pub async fn run_turn(
@@ -6027,14 +6027,14 @@ pub(crate) fn code_agent_allowed_tools(
         "git_log",
         "task",
     ];
-    let exec_tools = ["run_command", "run_checks", "job_list", "job_output", "job_kill"];
     let web_tools = ["web_search", "fetch_url"];
     let mut allowed: Vec<String> = crate::tools::registry::code_spec_refs()
         .into_iter()
         .map(|spec| spec.name.to_string())
         .filter(|name| {
             (agent.capabilities.file_access || !file_tools.contains(&name.as_str()))
-                && (agent.capabilities.code_execution || !exec_tools.contains(&name.as_str()))
+                && (agent.capabilities.shell_execution
+                    || !crate::tools::registry::is_shell_tool(name))
                 && (agent.capabilities.web_search || !web_tools.contains(&name.as_str()))
         })
         .collect();
@@ -6134,7 +6134,7 @@ fn code_enabled_specs(
         crate::tools::registry::code_spec_refs()
             .into_iter()
             .filter(|spec| has_workspace || !spec.requires_workspace)
-            .filter(|spec| settings.shell_enabled || spec.name != "run_command")
+            .filter(|spec| settings.shell_enabled || !crate::tools::registry::is_shell_tool(spec.name))
             .filter(|spec| settings.web_search_enabled || spec.name != "web_search")
             // GenUI is opt-out: hide `validate_ui` from the Code catalog too.
             .filter(|spec| settings.genui_enabled || spec.name != "validate_ui")
@@ -6167,6 +6167,9 @@ fn code_enabled_specs(
                 continue;
             }
             if !has_workspace && spec.requires_workspace {
+                continue;
+            }
+            if !settings.shell_enabled && crate::tools::registry::is_shell_tool(spec.name) {
                 continue;
             }
             if ctx.mode_writes_blocked && spec.mutating {
@@ -16621,6 +16624,25 @@ mod agent_loop_tests {
         }).expect("input");
         let mut agent = temp.db.create_agent(&input).expect("agent");
 
+        let shell_tools = crate::tools::registry::SHELL_TOOL_NAMES;
+        let default_allowed = code_agent_allowed_tools(&agent, &[]);
+        for name in shell_tools {
+            assert!(!default_allowed.iter().any(|item| item == name), "default exposed {name}");
+        }
+        agent.capabilities.shell_execution = true;
+        agent.capabilities.code_execution = false;
+        let shell_allowed = code_agent_allowed_tools(&agent, &[]);
+        for name in shell_tools {
+            assert!(shell_allowed.iter().any(|item| item == name), "shell capability omitted {name}");
+        }
+        agent.capabilities.tools = Some(vec!["run_checks".into()]);
+        let allowlisted = code_agent_allowed_tools(&agent, &[]);
+        assert!(allowlisted.iter().any(|item| item == "run_checks"));
+        for name in ["run_command", "job_list", "job_output", "job_kill"] {
+            assert!(!allowlisted.iter().any(|item| item == name), "tool allowlist leaked {name}");
+        }
+        agent.capabilities.tools = None;
+
         let allowed = code_agent_allowed_tools(&agent, &[]);
         for name in crate::tools::composio::NAMES {
             assert!(allowed.iter().any(|item| item == name), "missing {name}");
@@ -16654,6 +16676,42 @@ mod agent_loop_tests {
             .collect();
         assert!(!names.contains(&"validate_ui"), "{names:?}");
         assert!(names.contains(&"read_file"), "{names:?}");
+    }
+
+    #[test]
+    fn shell_enabled_gates_every_shell_tool_and_workspace_is_required() {
+        let shell_tools = crate::tools::registry::SHELL_TOOL_NAMES;
+        let mut context = code::context::CodeTurnContext::default();
+        context.root = Some(PathBuf::from("C:/workspace"));
+        context.mode_tools_add = shell_tools.iter().map(|name| (*name).to_string()).collect();
+        let mut settings = Settings::default();
+        settings.shell_enabled = false;
+        let disabled: Vec<&str> = code_enabled_specs(&context, &settings, 0, false)
+            .iter()
+            .map(|spec| spec.name)
+            .collect();
+        for name in shell_tools {
+            assert!(!disabled.contains(name), "shell_enabled=false exposed {name}: {disabled:?}");
+        }
+
+        settings.shell_enabled = true;
+        context.mode_tools_add.clear();
+        let enabled: Vec<&str> = code_enabled_specs(&context, &settings, 0, false)
+            .iter()
+            .map(|spec| spec.name)
+            .collect();
+        for name in shell_tools {
+            assert!(enabled.contains(name), "workspace + shell_enabled omitted {name}: {enabled:?}");
+        }
+
+        let no_workspace = code::context::CodeTurnContext::default();
+        let without_workspace: Vec<&str> = code_enabled_specs(&no_workspace, &settings, 0, false)
+            .iter()
+            .map(|spec| spec.name)
+            .collect();
+        for name in shell_tools {
+            assert!(!without_workspace.contains(name), "no workspace exposed {name}");
+        }
     }
 
     #[test]

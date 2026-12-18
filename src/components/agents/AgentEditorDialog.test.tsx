@@ -107,6 +107,20 @@ describe('AgentEditorDialog — criação', () => {
     expect(screen.getByText(/Sem imagem, usa a configuração global \(python:3\.12\)/)).toBeTruthy();
   });
 
+  it('separa a autorização de shell da execução de código', () => {
+    render(<AgentEditorDialog />);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
+
+    const codeSwitch = screen.getByRole('switch', { name: 'Executar código' });
+    const shellSwitch = screen.getByRole('switch', { name: 'Terminal e comandos' });
+    expect(codeSwitch.getAttribute('aria-checked')).toBe('true');
+    expect(shellSwitch.getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(shellSwitch);
+    expect(shellSwitch.getAttribute('aria-checked')).toBe('true');
+    expect(codeSwitch.getAttribute('aria-checked')).toBe('true');
+  });
+
   it('avisa que o modo Autônomo não pede confirmação e esconde o aviso fora dele', () => {
     render(<AgentEditorDialog />);
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));

@@ -76,6 +76,7 @@ const CAPABILITIES: Array<{ key: keyof AgentPanelContext['agent']['capabilities'
   { key: 'webSearch', labelKey: 'panelData.capabilities.web' },
   { key: 'fileAccess', labelKey: 'panelData.capabilities.files' },
   { key: 'codeExecution', labelKey: 'panelData.capabilities.code' },
+  { key: 'shellExecution', labelKey: 'panelData.capabilities.terminal' },
   { key: 'delegation', labelKey: 'panelData.capabilities.delegation' },
   { key: 'automation', labelKey: 'panelData.capabilities.automation' },
   { key: 'sharedMemory', labelKey: 'panelData.capabilities.sharedMemory' },

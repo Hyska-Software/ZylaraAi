@@ -298,6 +298,16 @@ export function ToolsTab() {
 
       <SettingsSection title={t('tools.sandbox.title')} description={t('tools.sandbox.description')}>
         <SettingRow
+          label={t('tools.sandbox.enabled.label')}
+          description={t('tools.sandbox.enabled.description')}
+        >
+          <Switch
+            checked={settings.shellEnabled ?? true}
+            onCheckedChange={(checked) => void saveSettings({ shellEnabled: checked })}
+            aria-label={t('tools.sandbox.enabled.aria')}
+          />
+        </SettingRow>
+        <SettingRow
           label={t('tools.sandbox.environment.label')}
           description={t('tools.sandbox.environment.description')}
         >

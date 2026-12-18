@@ -903,6 +903,11 @@
     "sandbox": {
       "title": "Sandbox de comandos",
       "description": "Onde os comandos do agente de código rodam. O padrão executa nesta máquina; Docker isola o processo com o workspace montado em /workspace.",
+      "enabled": {
+        "label": "Permitir comandos de shell",
+        "description": "Permite run_command, run_checks e jobs nos layouts Code e Agents. Em execução local, os comandos rodam com as permissões do usuário e não têm isolamento de sistema. Para agentes, também é preciso ativar a capacidade “Terminal e comandos” no perfil e selecionar um workspace explícito e confiável. Modos de permissão e aprovações continuam valendo.",
+        "aria": "Ativar ferramentas de shell"
+      },
       "environment": {
         "label": "Ambiente",
         "description": "O terminal interativo do painel continua local; esta opção vale para as ferramentas run_command/run_checks e jobs do agente.",

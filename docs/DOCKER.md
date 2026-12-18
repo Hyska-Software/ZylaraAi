@@ -6,6 +6,7 @@
 
 ## Settings
 
+- `shellEnabled` (default `true`): global master gate for `run_command`, `run_checks` and job tools in Code and Agents;
 - `executionEnvironment`: `local` (default) or `docker`;
 - `dockerImage`: command image (default `node:22-bookworm`);
 - `dockerNetwork`: container network (default `false`);
@@ -85,6 +86,10 @@ goes through the runner's timeout/cancellation/spill.
 - The harness switches `executionEnvironment` to `docker` and uses the agent image
   for the turn; without an explicit image, it inherits the global setting.
 - The agent editor UI disables the field without the capability.
+- Agent shell tools additionally require `AgentCapabilities.shellExecution`, the global
+  `shellEnabled` setting, and an explicit trusted workspace. The internal per-conversation
+  folder is not consent to execute host processes; permission modes and approval rules still apply.
+- The interactive PTY (`open_terminal`) is user-facing; Agents use `run_command` and job tools.
 
 ## Images
 

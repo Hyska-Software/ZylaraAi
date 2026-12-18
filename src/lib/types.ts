@@ -1568,6 +1568,8 @@ export interface AgentCapabilities {
   webSearch: boolean;
   fileAccess: boolean;
   codeExecution: boolean;
+  /** Permite ao agente executar comandos, verificações e jobs no terminal. */
+  shellExecution?: boolean;
   /** Delegação de tarefas para outros agentes. */
   delegation?: boolean;
   /** Criação/edição das próprias rotinas. */

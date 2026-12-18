@@ -1536,6 +1536,7 @@
       "pesquisa": "Pesquisa",
       "arquivos": "Arquivos",
       "workspace": "Workspace",
+      "terminal": "Terminal",
       "jobs": "Jobs",
       "git": "Git",
       "sessao": "Sessão",
@@ -1643,6 +1644,10 @@
         "label": "Executar código",
         "description": "Usa o sandbox de código do app (quando habilitado nas configurações)."
       },
+      "shellExecution": {
+        "label": "Terminal e comandos",
+        "description": "Desligado por padrão. Permite usar run_command, run_checks e jobs em segundo plano quando os comandos de shell estão habilitados nas configurações e há um workspace explícito e confiável; modos de permissão e aprovações continuam valendo."
+      },
       "delegation": {
         "label": "Delegar tarefas",
         "description": "Permite criar e transferir tarefas para outros agentes e postar no canal. Concluir uma tarefa atribuída já é permitido a qualquer agente."
@@ -1681,7 +1686,7 @@
       },
       "tools": {
         "title": "Ferramentas",
-        "description": "Quando desligado, o agente herda todas as ferramentas disponíveis. Ao limitar, apenas as marcadas entram no catálogo do turno.",
+        "description": "Quando desligado, o agente herda todas as ferramentas disponíveis. Ao limitar, apenas as marcadas entram no catálogo do turno. O acesso ao terminal ainda depende da capacidade “Terminal e comandos” e da configuração global de shell.",
         "empty": "Nenhuma ferramenta catalogada."
       },
       "skills": {
@@ -1939,6 +1944,7 @@
       "web": "Web",
       "files": "Arquivos",
       "code": "Código",
+      "terminal": "Terminal",
       "delegation": "Delegação",
       "automation": "Automações",
       "sharedMemory": "Memória equipe",

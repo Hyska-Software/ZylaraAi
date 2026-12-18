@@ -5,6 +5,7 @@ import {
   AGENT_TEMPLATES,
   TEMPLATE_TOOLS,
   localizedAgentTemplate,
+  pluginAgentTemplates,
   templateCapabilities,
 } from './agentTemplates';
 import { AGENT_TOOL_OPTIONS } from './agentToolOptions';
@@ -15,6 +16,7 @@ const BOOLEAN_CAPABILITIES = [
   'webSearch',
   'fileAccess',
   'codeExecution',
+  'shellExecution',
   'delegation',
   'automation',
   'sharedMemory',
@@ -39,9 +41,15 @@ describe('bundled agent templates', () => {
       expect(capabilities.tools?.length).toBeGreaterThan(0);
       for (const name of capabilities.tools ?? []) expect(KNOWN_TOOLS.has(name)).toBe(true);
     }
+    for (const name of ['run_command', 'run_checks', 'job_list', 'job_output', 'job_kill']) {
+      expect(AGENT_TOOL_OPTIONS.find((tool) => tool.name === name)?.groupKey).toBe(
+        'editor.toolGroups.terminal',
+      );
+    }
   });
 
   it('only narrows factory capabilities and matches each role profile', () => {
+    expect(DEFAULT_AGENT_CAPABILITIES.shellExecution).toBe(false);
     const byId = new Map(AGENT_TEMPLATES.map((template) => [template.id, template]));
     for (const template of AGENT_TEMPLATES) {
       const capabilities = templateCapabilities(template);
@@ -57,14 +65,18 @@ describe('bundled agent templates', () => {
     const researcher = templateCapabilities(byId.get('researcher')!);
     expect(researcher.webSearch).toBe(true);
     expect(researcher.codeExecution).toBe(false);
+    expect(researcher.shellExecution).toBe(false);
     expect(researcher.tools).toContain('fetch_url');
 
     const reviewer = templateCapabilities(byId.get('reviewer')!);
     expect(reviewer.webSearch).toBe(false);
     expect(reviewer.codeExecution).toBe(true);
+    expect(reviewer.shellExecution).toBe(false);
     expect(reviewer.tools).not.toContain('write_file');
 
     const engineer = templateCapabilities(byId.get('engineer')!);
+    expect(engineer.shellExecution).toBe(false);
+    expect(engineer.tools).toContain('run_command');
     expect(engineer.tools).toContain('run_checks');
     expect(engineer.tools).toContain('edit_file');
 
@@ -73,6 +85,26 @@ describe('bundled agent templates', () => {
     }
     expect(byId.get('assistant')?.memoryEnabled).toBe(true);
     expect(byId.get('engineer')?.permissionMode).toBe('edit');
+  });
+
+  it('does not let plugin templates enable shell execution', () => {
+    const [plugin] = pluginAgentTemplates([
+      {
+        key: 'example:shell',
+        pluginId: 'example',
+        pluginName: 'Example',
+        id: 'shell',
+        name: 'Shell agent',
+        description: '',
+        role: 'Engineer',
+        instructions: '',
+        starters: [],
+        capabilities: { shellExecution: true, tools: ['run_command'] },
+      },
+    ]);
+
+    expect(templateCapabilities(plugin!).shellExecution).toBe(false);
+    expect(templateCapabilities(plugin!).tools).toContain('run_command');
   });
 
   it('resolves complete localized text and profile metadata', () => {

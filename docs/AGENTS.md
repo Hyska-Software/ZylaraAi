@@ -150,6 +150,7 @@ the transcript.
 - `webSearch` → gate for `web_search`;
 - `fileAccess` → gate for `create_file`;
 - `codeExecution` → gate for `run_code` (in addition to the global gate);
+- `shellExecution` (default off) → per-agent gate for `run_command`, `run_checks` and job tools; it is separate from `codeExecution` and also requires the global `Settings.shellEnabled` gate plus an explicit trusted workspace;
 - `delegation` → gate for `delegate_task`/`handoff_task`/`send_message`; the owner
   tools (`task_list`, `task_get`, `task_wait`, `task_cancel`, `accept_task`,
   `decline_task`, `update_task`, `finish_task`) remain available to any
@@ -286,10 +287,13 @@ the renderer sends the Chat profile and the conversation has no folder selected:
   prefer a `ui` block whenever it deems it viable and the response has structured
   data.
 - With an explicit folder, FS/shell/git/jobs/plan/goal/subagent tools,
-  approval policy, journal/diff and jobs follow Code.
+  approval policy, journal/diff and jobs follow Code, subject to `shellExecution`,
+  the global `Settings.shellEnabled` gate and normal permission/approval rules.
+  The interactive PTY terminal remains user-facing; agents use `run_command` and jobs.
 - The Agents layout shows the Files/Changes panel and the central
   diff/file/plan/commits/goal tabs; approvals remain inline.
-- The internal folder does not grant `run_command`, `run_checks`, `task` or MCP.
+- The internal folder does not grant `run_command`, `run_checks`, `job_list`,
+  `job_output`, `job_kill`, `task` or MCP.
   Chat artifacts and `run_code` remain available according to their options and
   capabilities; `run_code` remains subject to the global opt-in and is not a sandbox.
   Browser and desktop depend on their own capabilities and approvals.

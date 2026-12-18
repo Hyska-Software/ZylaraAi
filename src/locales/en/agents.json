@@ -1536,6 +1536,7 @@
       "pesquisa": "Research",
       "arquivos": "Files",
       "workspace": "Workspace",
+      "terminal": "Terminal",
       "jobs": "Jobs",
       "git": "Git",
       "sessao": "Session",
@@ -1643,6 +1644,10 @@
         "label": "Run code",
         "description": "Uses the app code sandbox (when enabled in settings)."
       },
+      "shellExecution": {
+        "label": "Terminal and shell commands",
+        "description": "Off by default. Allows run_command, run_checks and background jobs when shell tools are enabled in Settings and an explicit trusted workspace is selected; permission modes and approvals still apply."
+      },
       "delegation": {
         "label": "Delegate tasks",
         "description": "Allows creating and handing off tasks to other agents and posting to the channel. Finishing an assigned task is already allowed to any agent."
@@ -1681,7 +1686,7 @@
       },
       "tools": {
         "title": "Tools",
-        "description": "When off, the agent inherits every available tool. When limited, only the checked ones enter the turn catalog.",
+        "description": "When off, the agent inherits every available tool. When limited, only the checked ones enter the turn catalog. Shell access still requires the Terminal and shell commands capability and the global shell setting.",
         "empty": "No tool cataloged."
       },
       "skills": {
@@ -1939,6 +1944,7 @@
       "web": "Web",
       "files": "Files",
       "code": "Code",
+      "terminal": "Terminal",
       "delegation": "Delegation",
       "automation": "Automation",
       "sharedMemory": "Team memory",

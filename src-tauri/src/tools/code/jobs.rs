@@ -18,7 +18,7 @@ pub static JOB_LIST_SPEC: ToolSpec = ToolSpec {
     parallel: ParallelClass::Safe,
     risk: RiskClass::Read,
     mutating: false,
-    requires_workspace: false,
+    requires_workspace: true,
     profiles: &[TurnProfile::Code],
     guidance: "Use `job_list` to see background jobs and each one's status; prefer `job_output` to follow a specific job's output.",
 };
@@ -30,7 +30,7 @@ pub static JOB_OUTPUT_SPEC: ToolSpec = ToolSpec {
     parallel: ParallelClass::Safe,
     risk: RiskClass::Read,
     mutating: false,
-    requires_workspace: false,
+    requires_workspace: true,
     profiles: &[TurnProfile::Code],
     guidance: "Use `job_output` with the `cursor` returned by the previous call to read only what is new; `wait: true` waits until the timeout (default 30s, maximum 10min).",
 };
@@ -42,7 +42,7 @@ pub static JOB_KILL_SPEC: ToolSpec = ToolSpec {
     parallel: ParallelClass::Exclusive,
     risk: RiskClass::Shell,
     mutating: true,
-    requires_workspace: false,
+    requires_workspace: true,
     profiles: &[TurnProfile::Code],
     guidance: "Use `job_kill` when a job's output shows it is no longer needed; the process and its children are terminated.",
 };

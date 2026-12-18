@@ -63,6 +63,20 @@ impl ToolSpec {
     }
 }
 
+/// Model-facing shell and process-job tools. Keep this list independent of risk
+/// classification: read-only job inspection still requires shell permission.
+pub const SHELL_TOOL_NAMES: &[&str] = &[
+    "run_command",
+    "run_checks",
+    "job_list",
+    "job_output",
+    "job_kill",
+];
+
+pub fn is_shell_tool(name: &str) -> bool {
+    SHELL_TOOL_NAMES.contains(&name)
+}
+
 /// Workspace resolvido para uma execução de tool.
 ///
 /// O módulo `workspace/` (journal/object store/git) evolui em paralelo; nesta

@@ -293,7 +293,11 @@ export function pluginAgentTemplates(
     departmentKey: '',
     instructionsKey: '',
     starterKeys: [],
-    capabilities: template.capabilities as Partial<AgentCapabilities>,
+    capabilities: {
+      ...template.capabilities,
+      // Plugin templates may only narrow access; shell stays an explicit user choice.
+      shellExecution: false,
+    } as Partial<AgentCapabilities>,
     memoryEnabled: false,
     permissionMode: (template.permissionMode ?? undefined) as PermissionMode | undefined,
     literal: {

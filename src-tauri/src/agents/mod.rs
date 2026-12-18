@@ -1223,6 +1223,9 @@ pub struct AgentCapabilities {
     pub file_access: bool,
     #[serde(default = "default_true")]
     pub code_execution: bool,
+    /// Allows shell commands and background-job tools in Agent threads.
+    #[serde(default)]
+    pub shell_execution: bool,
     /// Allows `delegate_task`/`handoff_task` between agents.
     #[serde(default)]
     pub delegation: bool,
@@ -1264,11 +1267,13 @@ pub struct AgentCapabilities {
 impl Default for AgentCapabilities {
     fn default() -> Self {
         // A brand-new agent starts with every basic action enabled; the editor
-        // or the creating tool can still restrict any of them.
+        // or the creating tool can still restrict any of them. Shell is a
+        // separate opt-in because it executes commands outside file APIs.
         Self {
             web_search: true,
             file_access: true,
             code_execution: true,
+            shell_execution: false,
             delegation: true,
             automation: true,
             shared_memory: true,
@@ -1283,6 +1288,31 @@ impl Default for AgentCapabilities {
             mcp_servers: None,
             composio: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod shell_execution_tests {
+    use super::AgentCapabilities;
+
+    #[test]
+    fn legacy_capabilities_default_shell_execution_off_independently_of_code_execution() {
+        let legacy: AgentCapabilities = serde_json::from_value(serde_json::json!({
+            "webSearch": true,
+            "fileAccess": true,
+            "codeExecution": true
+        }))
+        .expect("legacy capability JSON should deserialize");
+        assert!(legacy.code_execution);
+        assert!(!legacy.shell_execution);
+
+        let shell_only: AgentCapabilities = serde_json::from_value(serde_json::json!({
+            "codeExecution": false,
+            "shellExecution": true
+        }))
+        .expect("explicit shell capability should deserialize");
+        assert!(!shell_only.code_execution);
+        assert!(shell_only.shell_execution);
     }
 }
 

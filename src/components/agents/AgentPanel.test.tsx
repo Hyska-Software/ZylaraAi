@@ -445,6 +445,7 @@ describe('AgentPanel — Dados', () => {
     expect(screen.getAllByText('Tarefas').length).toBeGreaterThan(0);
     expect(await screen.findByText('1 aberta(s) de 1')).toBeTruthy();
     expect(screen.getByText('Computador')).toBeTruthy();
+    expect(screen.getByTitle('Terminal: desligado')).toBeTruthy();
   });
 
   it('keeps the data dashboard scrollable and adapts its memory controls', async () => {

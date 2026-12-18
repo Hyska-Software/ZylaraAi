@@ -903,6 +903,11 @@
     "sandbox": {
       "title": "Command sandbox",
       "description": "Where the code agent's commands run. The default runs on this machine; Docker isolates the process with the workspace mounted at /workspace.",
+      "enabled": {
+        "label": "Allow shell commands",
+        "description": "Allows run_command, run_checks and jobs in Code and Agents. Local commands run with the user's permissions and are not OS-isolated. In Agents, enable the persona's Terminal and shell commands capability and select an explicit trusted workspace. Permission modes and approvals still apply.",
+        "aria": "Enable shell tools"
+      },
       "environment": {
         "label": "Environment",
         "description": "The panel's interactive terminal stays local; this option applies to the run_command/run_checks tools and agent jobs.",

@@ -258,6 +258,7 @@ Leitura paginada com números de linha. **Nunca** lê binário como texto.
   pendente. `job_output` lê incremental (cursor por chamada) e opcionalmente espera. `job_kill`
   entrega sinal/terminate na árvore de processos.
 - **Política**: leitura livre; `job_kill` é `ExecuteCommand` (aprovação no modo Editar).
+- **Visibilidade**: `Settings.shellEnabled=false` oculta `run_command`, `run_checks` e todos os jobs. Em Agents, `AgentCapabilities.shellExecution` é um gate adicional e comandos exigem workspace explícito e confiável.
 - **UI**: painel de jobs acima do composer + card por job. **Testes**: registro, cursor, wait,
   kill, limite de jobs por sessão (ex.: 8), job órfão após cancelar turno continua vivo.
 
