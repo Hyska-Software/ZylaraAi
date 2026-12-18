@@ -7806,7 +7806,7 @@ dependencies = [
 
 [[package]]
 name = "zylara"
-version = "0.19.5"
+version = "0.19.6"
 dependencies = [
  "agent-client-protocol",
  "anyhow",
