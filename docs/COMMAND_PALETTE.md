@@ -110,8 +110,8 @@ and threads from every persona, with no new dependencies and no backend changes.
    (title + `preview`) are always merged with the backend ones by id, which
    fixes the accents SQLite's `LIKE` does not fold. Error/environment without
    Tauri ⇒ local fallback with `requireMatch`, without breaking the palette. In the
-   Agents layout, the search includes every public persona thread and excludes
-   channel-private threads and task conversations.
+   Agents layout, the search includes every public persona thread, including
+   task-owned conversations, while excluding channel-private threads.
 3. **Personas** — in the Agents layout, `selectActiveAgents` provides the chat
    destinations; search by name, role, description and department with the accent matcher,
    multi-token and fuzzy. Selecting a persona opens its home; selecting a thread

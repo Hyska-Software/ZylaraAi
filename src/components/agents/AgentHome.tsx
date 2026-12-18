@@ -215,8 +215,7 @@ export function AgentHome({ agent }: { agent: Agent }) {
       (conversation) =>
         conversation.mode === 'agent' &&
         conversation.agentId === agent.id &&
-        !conversation.channelId &&
-        !conversation.taskId,
+        !conversation.channelId,
     )
     .sort(compareConversationOrder);
   const main = threads.find((thread) => thread.isMain) ?? null;

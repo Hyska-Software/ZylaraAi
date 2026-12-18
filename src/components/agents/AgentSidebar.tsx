@@ -214,8 +214,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
         (conversation) =>
           conversation.mode === 'agent' &&
           conversation.agentId === agentId &&
-          !conversation.channelId &&
-          !conversation.taskId,
+          !conversation.channelId,
       )
       .sort(compareConversationOrder);
 

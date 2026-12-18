@@ -15,8 +15,9 @@
 - `status`: `queued | accepted | running | waiting_input | waiting_approval |
   review | handoff_pending | done | cancelled | failed | declined`;
 - `max_turns`, `max_tokens`, `max_cost`, `deadline_at`;
-- `conversation_id` (hidden thread), `origin_conversation_id` (who delegated),
-  `result`, `result_artifact_ids`;
+- `conversation_id` (agent-owned task conversation; once created, visible under
+  the owner in Agents and usable as a normal conversation),
+  `origin_conversation_id` (who delegated), `result`, `result_artifact_ids`;
 - `lease_until`, `handoff_count`, `version`.
 
 `agent_task_events` records every transition (from/to, actor, JSON payload) for
@@ -88,7 +89,8 @@ Limits:
 - picks up `queued`/`accepted` and acquires a `ConcurrencyGovernor` slot per turn;
 - CAS `claim` + lease heartbeat per owner; never reuses another owner's
   thread (handoff creates a new thread);
-- creates/reuses the task thread (`mode=agent`, `task_id`);
+- creates/reuses the task thread (`mode=agent`, `task_id`) and emits a task update
+  after a new conversation is linked, so the Agents sidebar refreshes while it runs;
 - runs up to `max_turns` (16 steps per turn), checking deadline/cost/tokens
   before each continuation; `TurnResult.error` becomes a failure, not success;
 - stops at `waiting_input`/`waiting_approval`/`review`; `resume_agent_task`

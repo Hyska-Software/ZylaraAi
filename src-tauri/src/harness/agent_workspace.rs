@@ -84,8 +84,50 @@ mod tests {
             .chain(["task", "browser_snapshot", "computer_screenshot"])
             .map(str::to_string)
             .collect();
-        super::super::restrict_implicit_agent_workspace(&mut tools);
-        assert_eq!(tools, vec!["task", "browser_snapshot", "computer_screenshot"]);
+        let context = crate::harness::code::context::CodeTurnContext {
+            root: Some(std::path::PathBuf::from("C:/agent")),
+            trusted: true,
+            internal: true,
+            ..Default::default()
+        };
+        super::super::restrict_agent_shell_tools_for_context(&mut tools, Some(&context));
+        assert_eq!(
+            tools,
+            vec!["task", "browser_snapshot", "computer_screenshot"]
+        );
+    }
+
+    #[test]
+    fn untrusted_explicit_workspace_does_not_enable_agent_shell_tools() {
+        let mut tools = crate::tools::registry::SHELL_TOOL_NAMES
+            .iter()
+            .map(|name| (*name).to_string())
+            .collect();
+        let context = crate::harness::code::context::CodeTurnContext {
+            root: Some(std::path::PathBuf::from("C:/untrusted")),
+            trusted: false,
+            internal: false,
+            ..Default::default()
+        };
+        super::super::restrict_agent_shell_tools_for_context(&mut tools, Some(&context));
+        assert!(tools.is_empty());
+    }
+
+    #[test]
+    fn trusted_explicit_workspace_keeps_agent_shell_tools() {
+        let expected: Vec<String> = crate::tools::registry::SHELL_TOOL_NAMES
+            .iter()
+            .map(|name| (*name).to_string())
+            .collect();
+        let mut tools = expected.clone();
+        let context = crate::harness::code::context::CodeTurnContext {
+            root: Some(std::path::PathBuf::from("C:/trusted")),
+            trusted: true,
+            internal: false,
+            ..Default::default()
+        };
+        super::super::restrict_agent_shell_tools_for_context(&mut tools, Some(&context));
+        assert_eq!(tools, expected);
     }
 
     #[test]

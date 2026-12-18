@@ -439,7 +439,7 @@ describe('CommandPalette — pesquisa integrada de agentes', () => {
     const result = await screen.findByRole('option', { name: 'Relatório Alfa' });
     expect(screen.getAllByRole('option', { name: 'Relatório Alfa' })).toHaveLength(1);
     expect(screen.queryByRole('option', { name: 'Thread de canal' })).toBeNull();
-    expect(screen.queryByRole('option', { name: 'Thread de tarefa' })).toBeNull();
+    expect(screen.queryByRole('option', { name: 'Thread de tarefa' })).not.toBeNull();
     expect(screen.queryByRole('option', { name: 'Thread sem agente' })).toBeNull();
     expect(within(result).getByText('Conteúdo')).not.toBeNull();
     fireEvent.keyDown(paletteInput(), { key: 'Enter' });

@@ -24,7 +24,7 @@ const EMPTY: ConversationSearchState = { results: [], loading: false, fallback: 
 /**
  * Debounced history search for the shared command palette.
  *
- * - In Agents, search every public persona thread while excluding channels/tasks.
+ * - In Agents, search every public persona thread while excluding channel threads.
  * - 160 ms debounce + minimum of 2 characters (never queries the backend for an
  *   empty/whitespace query — `search_conversations('')` returns everything).
  * - A monotonic token drops out-of-order/obsolete responses and unmounts.
@@ -65,8 +65,7 @@ export function useConversationSearch(query: string, enabled: boolean): Conversa
         // Code sessions and vice versa (shared Chat sessions appear in both).
         const localResults = rankConversations(
           filterConversationsForLayout(conversationsRef.current, layoutMode).filter(
-            (conversation) =>
-              layoutMode !== 'agent' || (Boolean(conversation.agentId) && !conversation.taskId),
+            (conversation) => layoutMode !== 'agent' || Boolean(conversation.agentId),
           ),
           trimmedQuery,
           {
@@ -80,7 +79,7 @@ export function useConversationSearch(query: string, enabled: boolean): Conversa
           const visibleBackendResults = (Array.isArray(backendResults) ? backendResults : []).filter(
             (conversation) =>
               isConversationVisibleIn(conversation, layoutMode) &&
-              (layoutMode !== 'agent' || (Boolean(conversation.agentId) && !conversation.taskId)),
+              (layoutMode !== 'agent' || Boolean(conversation.agentId)),
           );
           const merged = mergeConversationResults(
             localResults.map((entry) => entry.conversation),

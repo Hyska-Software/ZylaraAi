@@ -532,23 +532,23 @@ async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
         }
     };
 
-    let conversation = match task.conversation_id.as_deref() {
+    let (conversation, conversation_linked) = match task.conversation_id.as_deref() {
         Some(id) => match state.db.get_conversation(id).map_err(to_error)? {
             Some(conversation)
                 if conversation.agent_id.as_deref() == Some(agent.id.as_str()) =>
             {
-                conversation
+                (conversation, false)
             }
             _ => {
                 let conversation = state
                     .db
                     .create_agent_conversation(
-                    &agent.id,
-                    &crate::i18n::t_args(
-                        "tasks.threadTitle",
-                        &[("title", &task.title)],
-                    ),
-                )
+                        &agent.id,
+                        &crate::i18n::t_args(
+                            "tasks.threadTitle",
+                            &[("title", &task.title)],
+                        ),
+                    )
                     .map_err(to_error)?;
                 state
                     .db
@@ -558,7 +558,7 @@ async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
                         crate::domain::now_ms(),
                     )
                     .map_err(to_error)?;
-                conversation
+                (conversation, true)
             }
         },
         None => {
@@ -580,9 +580,14 @@ async fn execute_task(app: &AppHandle, task: AgentTask) -> Result<(), String> {
                     crate::domain::now_ms(),
                 )
                 .map_err(to_error)?;
-            conversation
+            (conversation, true)
         }
     };
+    if conversation_linked {
+        if let Some(updated) = state.db.get_agent_task(&task.id).map_err(to_error)? {
+            emit_updated(app, &updated);
+        }
+    }
 
     if let Err(error) = crate::commands::workspace::bind_conversation_workspace(
         &state.db,

@@ -105,4 +105,28 @@ describe('AgentHome — primary conversation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abrir conversa principal' }));
     expect(openConversation).toHaveBeenCalledWith('main');
   });
+
+  it('shows task-owned sessions among recent conversations and opens them', async () => {
+    const taskThread = conversation({
+      id: 'task-thread',
+      title: 'Tarefa delegada',
+      taskId: 'task-1',
+      updatedAt: 99,
+    });
+    const openConversation = vi.fn().mockResolvedValue(undefined);
+    useChatStore.setState({
+      conversations: [taskThread],
+      activeId: null,
+      messagesByConversation: {},
+      streamsByConversation: {},
+      streaming: null,
+      openConversation,
+    });
+
+    render(<AgentHome agent={agent} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Tarefa delegada/ }));
+
+    expect(openConversation).toHaveBeenCalledWith(taskThread.id);
+  });
 });

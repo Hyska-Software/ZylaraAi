@@ -164,14 +164,11 @@ export function CommandPalette() {
 
   /**
    * Chat and Code search their own sessions only (shared ones show in both).
-   * Agentes searches every public persona thread; private channel and task
-   * conversations stay out of the global result list.
+   * Agentes searches every public persona thread, including task-owned sessions;
+   * private channel conversations stay out of the global result list.
    */
   const visibleConversations = useMemo(
-    () =>
-      filterConversationsForLayout(conversations, layoutMode).filter(
-        (conversation) => layoutMode !== 'agent' || !conversation.taskId,
-      ),
+    () => filterConversationsForLayout(conversations, layoutMode),
     [conversations, layoutMode],
   );
 

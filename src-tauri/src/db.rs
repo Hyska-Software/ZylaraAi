@@ -3812,7 +3812,7 @@ impl Db {
         let sql = format!(
             "SELECT {AGENT_COLUMNS}, COUNT(c.id), MAX(c.updated_at) \
              FROM agents a LEFT JOIN conversations c \
-               ON c.agent_id = a.id AND c.channel_id IS NULL AND c.task_id IS NULL \
+               ON c.agent_id = a.id AND c.channel_id IS NULL \
              WHERE {filter} GROUP BY a.id \
              ORDER BY a.pinned DESC, \
              CASE WHEN a.pinned = 1 THEN '' ELSE a.department END COLLATE NOCASE, \
@@ -4260,7 +4260,6 @@ impl Db {
         let sql = format!(
             "SELECT {CONVERSATION_COLUMNS} FROM conversations \
              WHERE agent_id = ?1 AND parent_conversation_id IS NULL AND channel_id IS NULL \
-             AND task_id IS NULL \
              AND (?2 IS NULL OR updated_at < ?2 OR (updated_at = ?2 AND id < ?3)) \
              ORDER BY updated_at DESC, id DESC LIMIT ?4"
         );
@@ -12501,6 +12500,39 @@ mod tests {
         db.delete_conversation(&second.id).expect("delete second");
         db.delete_agent(&agent.id).expect("delete agent");
         assert!(db.list_agents(false).expect("list").is_empty());
+    }
+
+    #[test]
+    fn task_owned_threads_are_included_in_agent_thread_lists_and_counts() {
+        let db = test_db();
+        let owner = db.create_agent(&agent_input("Bia")).expect("owner");
+        let delegator = db.create_agent(&agent_input("Ana")).expect("delegator");
+        let now = now_ms();
+        let task = db
+            .create_agent_task(
+                &crate::agents::AgentTaskInput {
+                    to_agent_id: owner.id.clone(),
+                    title: "Revisar o relatório".to_string(),
+                    brief: "Revise o relatório e registre os achados.".to_string(),
+                    ..Default::default()
+                },
+                Some(&delegator.id),
+                None,
+                false,
+                now,
+            )
+            .expect("delegated task");
+        let task_thread = db
+            .create_agent_conversation(&owner.id, "Tarefa: Revisar o relatório")
+            .expect("task thread");
+        db.set_agent_task_conversation(&task.id, &task_thread.id, now)
+            .expect("bind task thread");
+
+        let page = db
+            .list_agent_threads(&owner.id, None, Some(30))
+            .expect("agent thread page");
+        assert!(page.items.iter().any(|thread| thread.id == task_thread.id));
+        assert_eq!(db.get_agent(&owner.id).expect("owner").unwrap().thread_count, 2);
     }
 
     #[test]

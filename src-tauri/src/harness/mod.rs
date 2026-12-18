@@ -2092,8 +2092,15 @@ mod openai_plan_context_window_tests {
     }
 }
 
-fn restrict_implicit_agent_workspace(tools: &mut Vec<String>) {
-    tools.retain(|name| !crate::tools::registry::is_shell_tool(name));
+fn restrict_agent_shell_tools_for_context(
+    tools: &mut Vec<String>,
+    context: Option<&code::context::CodeTurnContext>,
+) {
+    let has_trusted_explicit_workspace = context
+        .is_some_and(|context| context.root.is_some() && context.trusted && !context.internal);
+    if !has_trusted_explicit_workspace {
+        tools.retain(|name| !crate::tools::registry::is_shell_tool(name));
+    }
 }
 
 pub async fn run_turn(
@@ -2822,9 +2829,6 @@ pub async fn run_turn(
         if let Some(agent) = agent.as_ref() {
             let mut allowed = code_agent_allowed_tools(agent, &mcp_tools);
             if implicit_agent_workspace {
-                // A private working directory is not consent to execute host
-                // commands, which are not restricted to the working directory.
-                restrict_implicit_agent_workspace(&mut allowed);
                 if !options.web_search {
                     allowed.retain(|name| name != "web_search");
                 }
@@ -2834,6 +2838,8 @@ pub async fn run_turn(
                     }
                 }
             }
+            // Shell and job tools require an explicitly selected trusted workspace.
+            restrict_agent_shell_tools_for_context(&mut allowed, code_context.as_ref());
             if options.channel_leader {
                 apply_channel_leader_tools(agent, &mut allowed);
             }

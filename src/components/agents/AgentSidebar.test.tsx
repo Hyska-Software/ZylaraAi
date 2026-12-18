@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   listAgents: vi.fn(),
   listAgentChannels: vi.fn(),
   listAgentChannelInboxCounts: vi.fn(),
+  listWorkspaces: vi.fn(),
   listConversations: vi.fn(),
   getConversation: vi.fn(),
   listArtifacts: vi.fn(),
@@ -132,6 +133,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.listAgentChannels.mockResolvedValue([]);
   mocks.listAgentChannelInboxCounts.mockResolvedValue([]);
+  mocks.listWorkspaces.mockResolvedValue([]);
   mocks.listConversations.mockResolvedValue([thread()]);
   mocks.renameConversation.mockResolvedValue(undefined);
   mocks.deleteConversation.mockResolvedValue(undefined);
@@ -389,6 +391,34 @@ describe('AgentSidebar — thread lifecycle', () => {
 
     await waitFor(() => expect(screen.queryByText('Conversa principal')).toBeNull());
     expect(useChatStore.getState().activeId).toBe(main.id);
+  });
+
+  it('shows task-owned threads under the receiving agent and opens them normally', async () => {
+    const taskThread = thread({
+      id: 'task-thread-1',
+      title: 'Tarefa delegada',
+      taskId: 'task-1',
+      updatedAt: 3,
+    });
+    const channelThread = thread({
+      id: 'channel-thread-1',
+      title: 'Thread privada do canal',
+      channelId: 'channel-1',
+    });
+    const openConversation = vi.fn().mockResolvedValue(undefined);
+    useChatStore.setState({
+      conversations: [taskThread, channelThread],
+      activeId: null,
+      openConversation,
+    });
+
+    render(<AgentSidebar />);
+
+    fireEvent.click(await screen.findByTitle('Tarefa delegada'));
+
+    expect(openConversation).toHaveBeenCalledWith(taskThread.id);
+    expect(useUiStore.getState().activeAgentId).toBe('agent-1');
+    expect(screen.queryByText('Thread privada do canal')).toBeNull();
   });
 
   it('renames an agent thread from its menu', async () => {

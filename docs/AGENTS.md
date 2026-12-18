@@ -109,7 +109,11 @@ opens its main conversation and toggles its conversation list; collapsing the li
 the conversation open. The thread header returns to the agent home. Editing the persona
 syncs the main conversation's route/workspace/permission while it is empty; after
 the first message the normal thread freeze applies. `list_agent_threads`
-keeps sorting by recency; Sidebar/Home apply main-first ordering.
+keeps sorting by recency; Sidebar/Home apply main-first ordering. Task-owned
+conversations (`conversations.task_id`) appear under their owner like regular
+threads as soon as the runner creates and links them; the thread header and Task
+Board continue to expose the task status and controls. Channel-owned threads stay
+hidden from agent lists.
 
 ### `agent_memories`
 
