@@ -72,8 +72,8 @@ starters, `capabilities_json`, `memory_enabled`, `workspace_id`,
   `emoji` (legacy avatars). The shape is
   `mascot | circle | rounded | square`; for the `mascot` avatar, the saved
   shape is always `mascot` and there is no frame. The "Avatar" dialog (clicking the avatar on
-  the home or the sidebar menu) persists immediately; the editor's Avatar tab
-  persists on Save. Changing the avatar does **not** bump `prompt_version`.
+  the home or the sidebar menu) persists immediately; the editor page's Overview section
+  persists avatar changes on Save. Changing the avatar does **not** bump `prompt_version`.
 - Images: PNG/JPEG are center-cropped and resized to 256×256; animated GIF/WebP
   up to 512 KB preserve the animation; input accepts up to 10 MB.
 
@@ -172,7 +172,7 @@ the transcript.
 
 In addition to capabilities (which only remove access), each persona can have persistent
 action rules in `approval_rules` with `scope = agent` and
-`scope_id = agent.id`. The editor's **Boundaries** tab creates and deletes
+`scope_id = agent.id`. The editor page's **Advanced** section creates and deletes
 `allow`/`deny` rules per tool (`*` matches all), with an `exact`,
 `prefix` or `glob` comparator. The absence of a rule keeps the normal confirmation
 policy. Rules travel with the persona across sessions/workspaces and are

@@ -4,7 +4,7 @@ import { ArchiveRestore, ArrowLeft, MessagesSquare } from 'lucide-react';
 
 import { AgentChannelDialog } from './AgentChannelDialog';
 import { AgentChannelView } from './AgentChannelView';
-import { AgentEditorDialog } from './AgentEditorDialog';
+import { AgentEditorPage } from './AgentEditorPage';
 import { AgentHome, AgentWelcome } from './AgentHome';
 import { AgentOverviewView } from './AgentOverviewView';
 import { AgentRoutinesView } from './AgentRoutinesView';
@@ -156,10 +156,14 @@ export function AgentWorkspace() {
   const activeAgentId = useUiStore((state) => state.activeAgentId);
   const activeChannelId = useUiStore((state) => state.activeChannelId);
   const agentView = useUiStore((state) => state.agentView);
+  const agentEditor = useUiStore((state) => state.agentEditor);
   const setActiveChannelId = useUiStore((state) => state.setActiveChannelId);
   const [editingChannel, setEditingChannel] = useState<AgentChannel | null>(null);
   const [channelRevision, setChannelRevision] = useState(0);
   const agent = useAgentStore((state) => selectAgent(state, activeAgentId));
+  const editorAgent = useAgentStore((state) =>
+    agentEditor?.mode === 'edit' ? selectAgent(state, agentEditor.agentId) : null,
+  );
   const conversations = useChatStore((state) => state.conversations);
   const activeId = useChatStore((state) => state.activeId);
   const clearActiveConversation = useChatStore((state) => state.clearActiveConversation);
@@ -191,19 +195,22 @@ export function AgentWorkspace() {
 
   /* Title of the layout's chrome row (AgentTopBar): the agent/thread identity,
      or the name of the open view when no persona is selected. */
-  const chromeTitle = activeChannelId
-    ? undefined
-    : agent
-      ? agent.name
-      : agentView === 'overview'
-        ? t('overview.title')
-        : agentView === 'stats'
-          ? t('team.stats')
-          : agentView === 'work'
-            ? t('workView.title')
-            : agentView === 'routines'
-              ? t('panel.tabs.routines')
-              : t('team.title');
+  const chromeTitle = agentEditor
+    ? (editorAgent?.name ??
+      t(agentEditor.mode === 'create' ? 'editor.titleCreate' : 'editor.titleEdit'))
+    : activeChannelId
+      ? undefined
+      : agent
+        ? agent.name
+        : agentView === 'overview'
+          ? t('overview.title')
+          : agentView === 'stats'
+            ? t('team.stats')
+            : agentView === 'work'
+              ? t('workView.title')
+              : agentView === 'routines'
+                ? t('panel.tabs.routines')
+                : t('team.title');
 
   // A layout switch can leave the Chat/Code active id around for one paint. It
   // must never leak into the Agentes composer as an invisible send target.
@@ -218,6 +225,16 @@ export function AgentWorkspace() {
     if (!activeId || activeConversation?.mode !== 'agent') return;
     void processQueue(activeId);
   }, [activeConversation?.mode, activeId, processQueue, streaming]);
+
+  if (agentEditor) {
+    return (
+      <AgentSurface title={chromeTitle}>
+        <div className="min-h-0 flex-1">
+          <AgentEditorPage />
+        </div>
+      </AgentSurface>
+    );
+  }
 
   if (activeChannelId) {
     return (
@@ -243,7 +260,6 @@ export function AgentWorkspace() {
             window.dispatchEvent(new CustomEvent('zylara:channels-changed'));
           }}
         />
-        <AgentEditorDialog />
       </AgentSurface>
     );
   }
@@ -262,7 +278,6 @@ export function AgentWorkspace() {
         ) : (
           <TeamView />
         )}
-        <AgentEditorDialog />
       </AgentSurface>
     );
   }
@@ -271,7 +286,6 @@ export function AgentWorkspace() {
       <AgentSurface title={chromeTitle}>
         <div className="relative min-h-0 flex-1">
           <ArchivedAgentHome agent={agent} />
-          <AgentEditorDialog />
         </div>
       </AgentSurface>
     );
@@ -294,7 +308,6 @@ export function AgentWorkspace() {
         <div className="min-h-0 flex-1">
           <AgentCodeView conversationId={activeConversation.id} />
         </div>
-        <AgentEditorDialog />
       </AgentSurface>
     );
   }
@@ -324,7 +337,6 @@ export function AgentWorkspace() {
             }
           />
         </div>
-        <AgentEditorDialog />
       </AgentSurface>
     );
   }
@@ -333,7 +345,6 @@ export function AgentWorkspace() {
     <AgentSurface title={chromeTitle}>
       <div className="relative min-h-0 flex-1">
         <AgentHome agent={agent} />
-        <AgentEditorDialog />
       </div>
     </AgentSurface>
   );

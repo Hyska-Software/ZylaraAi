@@ -20,7 +20,7 @@ import { AUTONOMOUS_MODE_WARNING_KEY } from '@/lib/permissionModes';
 const AUTONOMOUS_MODE_WARNING = i18n.t('code:permissions.autonomousWarning');
 import { useAgentStore, useAppStore, useUiStore } from '@/lib/store';
 import type { Agent } from '@/lib/types';
-import { AgentEditorDialog } from './AgentEditorDialog';
+import { AgentEditorPage } from './AgentEditorPage';
 
 const BASIC_ACTIONS = [
   'Busca web',
@@ -76,17 +76,17 @@ afterEach(() => {
   });
 });
 
-describe('AgentEditorDialog — criação', () => {
+describe('AgentEditorPage — criação', () => {
   it('abre com todas as ações básicas e os padrões de workspace/permissão', () => {
     useAgentStore.setState({ agentsById: {}, orderedIds: [], status: 'ready' });
-    render(<AgentEditorDialog />);
+    render(<AgentEditorPage />);
 
     const department = screen.getByLabelText('Departamento') as HTMLSelectElement;
     expect(department.value).toBe('Geral');
     expect(screen.getByRole('option', { name: 'Geral' })).toBeTruthy();
 
     // Radix Tabs activates on pointer/mouse down, not on a bare click.
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Pode usar' }));
 
     for (const label of BASIC_ACTIONS) {
       expect(screen.getByRole('switch', { name: label }).getAttribute('aria-checked')).toBe(
@@ -94,12 +94,14 @@ describe('AgentEditorDialog — criação', () => {
       );
     }
 
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Ajustes' }));
     expect((screen.getByLabelText('Pasta de trabalho') as HTMLSelectElement).value).toBe('');
     expect((screen.getByLabelText('Permissões') as HTMLSelectElement).value).toBe('autonomous');
     expect((screen.getByLabelText('Ambiente de computador') as HTMLSelectElement).value).toBe(
       'auto',
     );
 
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Avançado' }));
     // The global image is shown as the effective default, without becoming an override.
     const image = screen.getByLabelText('Imagem Docker do agente (opcional)') as HTMLInputElement;
     expect(image.value).toBe('');
@@ -108,8 +110,8 @@ describe('AgentEditorDialog — criação', () => {
   });
 
   it('separa a autorização de shell da execução de código', () => {
-    render(<AgentEditorDialog />);
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
+    render(<AgentEditorPage />);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Pode usar' }));
 
     const codeSwitch = screen.getByRole('switch', { name: 'Executar código' });
     const shellSwitch = screen.getByRole('switch', { name: 'Terminal e comandos' });
@@ -122,8 +124,8 @@ describe('AgentEditorDialog — criação', () => {
   });
 
   it('avisa que o modo Autônomo não pede confirmação e esconde o aviso fora dele', () => {
-    render(<AgentEditorDialog />);
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
+    render(<AgentEditorPage />);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Ajustes' }));
 
     expect(screen.getByText(AUTONOMOUS_MODE_WARNING)).toBeTruthy();
 
@@ -133,8 +135,8 @@ describe('AgentEditorDialog — criação', () => {
   });
 
   it('mostra apenas apps ativos, todos ligados por padrão e com alternância individual', () => {
-    render(<AgentEditorDialog />);
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
+    render(<AgentEditorPage />);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Pode usar' }));
 
     const gmail = screen.getByRole('switch', { name: 'Permitir que o agente acesse Gmail' });
     const github = screen.getByRole('switch', { name: 'Permitir que o agente acesse GitHub' });
@@ -206,8 +208,8 @@ describe('AgentEditorDialog — criação', () => {
     });
     useUiStore.setState({ agentEditor: { mode: 'edit', agentId: optedOut.id } });
 
-    render(<AgentEditorDialog />);
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
+    render(<AgentEditorPage />);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Pode usar' }));
 
     const gmail = screen.getByRole('switch', { name: 'Permitir que o agente acesse Gmail' });
     const github = screen.getByRole('switch', { name: 'Permitir que o agente acesse GitHub' });
@@ -221,15 +223,15 @@ describe('AgentEditorDialog — criação', () => {
 
   it('mostra estado vazio quando não há apps conectados ativos', () => {
     useAppStore.setState({ composioConnections: [] });
-    render(<AgentEditorDialog />);
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
+    render(<AgentEditorPage />);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Pode usar' }));
 
     expect(screen.getByText('Nenhum app conectado. Conecte apps em Configurações > Apps.')).toBeTruthy();
     expect(screen.queryAllByRole('switch', { name: /Permitir que o agente acesse/ })).toHaveLength(0);
   });
 });
 
-describe('AgentEditorDialog — templates', () => {
+describe('AgentEditorPage — templates', () => {
   const existing: Agent = {
     id: 'agent-1',
     name: 'Irineu',
@@ -269,7 +271,7 @@ describe('AgentEditorDialog — templates', () => {
       orderedIds: [existing.id],
       status: 'ready',
     });
-    render(<AgentEditorDialog />);
+    render(<AgentEditorPage />);
 
     const department = screen.getByLabelText('Departamento') as HTMLSelectElement;
     expect(department.value).toBe('Geral');
@@ -286,8 +288,7 @@ describe('AgentEditorDialog — templates', () => {
   });
 
   it('oferece os templates dentro do editor e preenche o formulário', () => {
-    render(<AgentEditorDialog />);
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Templates' }));
+    render(<AgentEditorPage />);
 
     expect(screen.getByText('Busca, compara e cita fontes com cuidado.')).toBeTruthy();
 
@@ -298,13 +299,14 @@ describe('AgentEditorDialog — templates', () => {
     expect((screen.getByLabelText('Papel') as HTMLInputElement).value).toBe('Pesquisador');
     expect((screen.getByLabelText('Departamento') as HTMLSelectElement).value).toBe('Pesquisa');
 
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Pode usar' }));
     expect(screen.getByRole('switch', { name: 'Busca web' }).getAttribute('aria-checked')).toBe(
       'true',
     );
     expect(screen.getByRole('switch', { name: 'Executar código' }).getAttribute('aria-checked')).toBe(
       'false',
     );
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Ajustes' }));
     expect((screen.getByLabelText('Permissões') as HTMLSelectElement).value).toBe('read_only');
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Memória' }));
@@ -314,23 +316,22 @@ describe('AgentEditorDialog — templates', () => {
   });
 
   it('substitui o perfil anterior ao aplicar outro template', () => {
-    render(<AgentEditorDialog />);
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Templates' }));
+    render(<AgentEditorPage />);
     fireEvent.click(screen.getByRole('button', { name: /^Pesquisador/ }));
 
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Templates' }));
     fireEvent.click(screen.getByRole('button', { name: /^Engenheiro/ }));
 
     expect((screen.getByLabelText('Nome') as HTMLInputElement).value).toBe('Engenheiro');
 
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Capacidades' }));
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Pode usar' }));
     expect(screen.getByRole('switch', { name: 'Executar código' }).getAttribute('aria-checked')).toBe(
       'true',
     );
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Ajustes' }));
     expect((screen.getByLabelText('Permissões') as HTMLSelectElement).value).toBe('edit');
   });
 
-  it('não mostra a aba Templates ao editar um agente existente', () => {
+  it('mostra as categorias da página e não exibe templates ao editar', () => {
     useAgentStore.setState({
       agentsById: { 'agent-1': existing },
       orderedIds: ['agent-1'],
@@ -338,9 +339,20 @@ describe('AgentEditorDialog — templates', () => {
     });
     useUiStore.setState({ agentEditor: { mode: 'edit', agentId: 'agent-1' } });
 
-    render(<AgentEditorDialog />);
+    render(<AgentEditorPage />);
 
-    expect(screen.getByRole('tab', { name: 'Identidade' })).toBeTruthy();
+    for (const name of [
+      'Visão geral',
+      'Instruções',
+      'Skills',
+      'Memória',
+      'Pode usar',
+      'Ajustes',
+      'Avançado',
+    ]) {
+      expect(screen.getByRole('tab', { name })).toBeTruthy();
+    }
     expect(screen.queryByRole('tab', { name: 'Templates' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Começar com um template' })).toBeNull();
   });
 });

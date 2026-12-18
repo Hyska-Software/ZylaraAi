@@ -1553,17 +1553,19 @@
     "titleCreate": "Create agent",
     "description": "Identity, behavior, model and limits. Instructions do not grant permissions to the agent.",
     "created": "Agent created",
+    "tabsLabel": "Agent editor sections",
+    "back": "Back",
     "tabs": {
-      "templates": "Templates",
-      "identity": "Identity",
-      "avatar": "Avatar",
-      "model": "Model",
-      "behavior": "Behavior",
-      "capabilities": "Capabilities",
-      "boundaries": "Boundaries",
-      "memory": "Memory"
+      "overview": "Overview",
+      "instructions": "Instructions",
+      "skills": "Skills",
+      "memory": "Memory",
+      "access": "Access",
+      "settings": "Settings",
+      "advanced": "Advanced"
     },
     "templates": {
+      "title": "Start with a template",
       "applied": "Template applied — review and save",
       "note": "Applying a template fills identity, instructions, starters, capabilities, permission mode and durable memory. Model, fallback, workspace and Docker stay as they are."
     },

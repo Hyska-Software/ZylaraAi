@@ -1553,17 +1553,19 @@
     "titleCreate": "Criar agente",
     "description": "Identidade, comportamento, modelo e limites. As instruções não concedem permissões ao agente.",
     "created": "Agente criado",
+    "tabsLabel": "Seções do editor do agente",
+    "back": "Voltar",
     "tabs": {
-      "templates": "Templates",
-      "identity": "Identidade",
-      "avatar": "Avatar",
-      "model": "Modelo",
-      "behavior": "Comportamento",
-      "capabilities": "Capacidades",
-      "boundaries": "Fronteiras",
-      "memory": "Memória"
+      "overview": "Visão geral",
+      "instructions": "Instruções",
+      "skills": "Skills",
+      "memory": "Memória",
+      "access": "Pode usar",
+      "settings": "Ajustes",
+      "advanced": "Avançado"
     },
     "templates": {
+      "title": "Começar com um template",
       "applied": "Template aplicado — revise e salve",
       "note": "Aplicar um template preenche identidade, instruções, starters, capacidades, modo de permissão e memória durável. Modelo, reserva, workspace e Docker continuam como estão."
     },

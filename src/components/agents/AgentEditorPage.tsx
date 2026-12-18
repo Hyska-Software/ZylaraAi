@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bot, Loader2, Sparkles } from 'lucide-react';
+import { ArrowLeft, Bot, Loader2, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { AgentBoundaryRules } from './AgentBoundaryRules';
@@ -10,14 +10,9 @@ import { AgentAvatarPicker } from './AgentAvatarPicker';
 import { AgentTemplateGallery } from './AgentTemplateGallery';
 import { AgentWorkspacePicker } from './AgentWorkspacePicker';
 import { inputFromAgent, localizedDepartment } from './agentUtils';
+import { PageContent } from '@/components/layout/PageContent';
 import {
   Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   Input,
   Label,
   NativeSelect,
@@ -54,7 +49,6 @@ import type {
   Workspace,
 } from '@/lib/types';
 import { cn } from '@/lib/utils';
-
 
 interface FormState {
   name: string;
@@ -112,7 +106,7 @@ function toggleList(values: string[] | null, name: string): string[] {
 
 const CREATE_DEPARTMENT_VALUE = '__create_department__';
 
-export function AgentEditorDialog() {
+export function AgentEditorPage() {
   const { t } = useTranslation('agents');
   const { t: tc } = useTranslation('code');
   const editor = useUiStore((state) => state.agentEditor);
@@ -141,7 +135,7 @@ export function AgentEditorDialog() {
   const [form, setForm] = useState<FormState>(() =>
     emptyForm(fallbackProvider?.id ?? '', fallbackProvider?.defaultModelId ?? ''),
   );
-  const [tab, setTab] = useState('identity');
+  const [tab, setTab] = useState('overview');
   const [appliedTemplateId, setAppliedTemplateId] = useState<string | null>(null);
   const [creatingDepartment, setCreatingDepartment] = useState(false);
   const [newDepartment, setNewDepartment] = useState('');
@@ -180,7 +174,7 @@ export function AgentEditorDialog() {
   useEffect(() => {
     if (!editor) return;
     setError(null);
-    setTab('identity');
+    setTab('overview');
     setAppliedTemplateId(null);
     setCreatingDepartment(false);
     setNewDepartment('');
@@ -274,10 +268,10 @@ export function AgentEditorDialog() {
     };
   }, [editor !== null]);
 
-  // MCP discovery starts servers; only do it when the capabilities tab is
+  // MCP discovery starts servers; only do it when the advanced tab is
   // actually opened.
   useEffect(() => {
-    if (!editor || tab !== 'capabilities' || mcpServers.length > 0) return;
+    if (!editor || tab !== 'advanced' || mcpServers.length > 0) return;
     let disposed = false;
     setMcpLoading(true);
     void api
@@ -296,9 +290,9 @@ export function AgentEditorDialog() {
     };
   }, [editor, tab, mcpServers.length]);
 
-  // Refresh the connected-app state only when this tab needs it.
+  // Refresh connected-app state only when the access tab needs it.
   useEffect(() => {
-    if (!editor || tab !== 'capabilities') return;
+    if (!editor || tab !== 'access') return;
     void refreshComposio();
   }, [editor, tab, refreshComposio]);
 
@@ -375,10 +369,6 @@ export function AgentEditorDialog() {
     value: AgentCapabilities[Key],
   ) => setForm((current) => ({ ...current, capabilities: { ...current.capabilities, [key]: value } }));
 
-  const onOpenChange = (open: boolean) => {
-    if (!open && !saving && !submitting) close();
-  };
-
   /* The gallery is a starting point: it fills the whole role profile —
      identity, instructions, capabilities, permission mode and durable memory —
      leaving model, fallback, workspace and Docker to the user. */
@@ -402,7 +392,7 @@ export function AgentEditorDialog() {
       template: localized.template ?? null,
     }));
     setError(null);
-    setTab('identity');
+    setTab('overview');
     toast.success(t('editor.templates.applied'), { description: localized.name });
   };
 
@@ -410,22 +400,22 @@ export function AgentEditorDialog() {
     if (submitting) return;
     if (!form.name.trim()) {
       setError(t('editor.validation.name'));
-      setTab('identity');
+      setTab('overview');
       return;
     }
     if (!form.role.trim()) {
       setError(t('editor.validation.role'));
-      setTab('identity');
+      setTab('overview');
       return;
     }
     if (creatingDepartment && !newDepartment.trim()) {
       setError(t('editor.validation.department'));
-      setTab('identity');
+      setTab('overview');
       return;
     }
     if (!form.providerId || !form.modelId) {
       setError(t('editor.validation.model'));
-      setTab('model');
+      setTab('settings');
       return;
     }
     const input: AgentInput = {
@@ -476,156 +466,198 @@ export function AgentEditorDialog() {
     }
   };
 
+  const pageTitle =
+    form.name.trim() ||
+    (editor?.mode === 'edit' ? t('editor.titleEdit') : t('editor.titleCreate'));
+  const pageSubtitle =
+    [form.role.trim(), localizedDepartment(form.department)].filter(Boolean).join(' · ') ||
+    t('editor.description');
+
   return (
-    <Dialog open={editor !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="h-[720px] max-w-3xl">
-        <DialogHeader className="pb-4 pr-12">
-          <DialogTitle>{editor?.mode === 'edit' ? t('editor.titleEdit') : t('editor.titleCreate')}</DialogTitle>
-          <DialogDescription>
-            {t('editor.description')}
-          </DialogDescription>
-        </DialogHeader>
-
-        <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
-          <div className="shrink-0 px-6">
-            <TabsList className="w-full justify-start overflow-x-auto scrollbar-none">
-              {editor?.mode === 'create' ? (
-                <TabsTrigger value="templates">{t('editor.tabs.templates')}</TabsTrigger>
-              ) : null}
-              <TabsTrigger value="identity">{t('editor.tabs.identity')}</TabsTrigger>
-              <TabsTrigger value="avatar">{t('editor.tabs.avatar')}</TabsTrigger>
-              <TabsTrigger value="model">{t('editor.tabs.model')}</TabsTrigger>
-              <TabsTrigger value="behavior">{t('editor.tabs.behavior')}</TabsTrigger>
-              <TabsTrigger value="capabilities">{t('editor.tabs.capabilities')}</TabsTrigger>
-              <TabsTrigger value="boundaries">{t('editor.tabs.boundaries')}</TabsTrigger>
-              <TabsTrigger value="memory">{t('editor.tabs.memory')}</TabsTrigger>
+    <div className="flex h-full min-h-0 flex-col">
+      <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
+        <header className="shrink-0 border-b border-border/70">
+          <PageContent className="flex items-center gap-3 px-6 py-4">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={close}
+              disabled={saving || submitting}
+              aria-label={t('editor.back')}
+            >
+              <ArrowLeft className="mr-1.5 size-4" />
+              {t('editor.back')}
+            </Button>
+            <AgentAvatar avatar={form.avatar} size="lg" />
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">
+                {pageTitle}
+              </h1>
+              <p className="truncate text-[13px] text-foreground-muted">{pageSubtitle}</p>
+            </div>
+          </PageContent>
+          <PageContent className="px-6">
+            <TabsList
+              aria-label={t('editor.tabsLabel')}
+              className="h-10 w-full justify-start gap-5 overflow-x-auto rounded-none bg-transparent p-0 scrollbar-none"
+            >
+              <TabsTrigger value="overview" variant="underline">
+                {t('editor.tabs.overview')}
+              </TabsTrigger>
+              <TabsTrigger value="instructions" variant="underline">
+                {t('editor.tabs.instructions')}
+              </TabsTrigger>
+              <TabsTrigger value="skills" variant="underline">
+                {t('editor.tabs.skills')}
+              </TabsTrigger>
+              <TabsTrigger value="memory" variant="underline">
+                {t('editor.tabs.memory')}
+              </TabsTrigger>
+              <TabsTrigger value="access" variant="underline">
+                {t('editor.tabs.access')}
+              </TabsTrigger>
+              <TabsTrigger value="settings" variant="underline">
+                {t('editor.tabs.settings')}
+              </TabsTrigger>
+              <TabsTrigger value="advanced" variant="underline">
+                {t('editor.tabs.advanced')}
+              </TabsTrigger>
             </TabsList>
-          </div>
+          </PageContent>
+        </header>
 
-          <div
-            ref={bodyRef}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-5 pt-4"
-          >
-            {editor?.mode === 'create' ? (
-              <TabsContent value="templates" className="space-y-4">
-                <p className="text-[12px] leading-relaxed text-foreground-muted">
-                  {t('templatesDialog.description')}
-                </p>
-                <AgentTemplateGallery onPick={applyTemplate} selectedId={appliedTemplateId} />
-                <p className="text-[11px] leading-relaxed text-foreground-subtle">
-                  {t('editor.templates.note')}
-                </p>
-              </TabsContent>
-            ) : null}
-
-            <TabsContent value="identity" className="space-y-4">
-              <div className="flex items-center gap-3 rounded-xl bg-surface p-3">
-                <AgentAvatar avatar={form.avatar} size="md" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-[12px] font-medium text-foreground">{t('editor.avatar.title')}</p>
-                  <p className="text-[11px] text-foreground-subtle">
-                    {t('editor.avatar.hint')}
+        <div
+          ref={bodyRef}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        >
+          <PageContent className="space-y-4 px-6 py-5">
+            <TabsContent value="overview" className="space-y-4">
+              {editor?.mode === 'create' ? (
+                <section className="space-y-4 rounded-xl bg-surface p-4">
+                  <div>
+                    <h2 className="text-sm font-semibold text-foreground">
+                      {t('editor.templates.title')}
+                    </h2>
+                    <p className="mt-1 text-[12px] leading-relaxed text-foreground-muted">
+                      {t('templatesDialog.description')}
+                    </p>
+                  </div>
+                  <AgentTemplateGallery onPick={applyTemplate} selectedId={appliedTemplateId} />
+                  <p className="text-[11px] leading-relaxed text-foreground-subtle">
+                    {t('editor.templates.note')}
                   </p>
+                </section>
+              ) : null}
+
+              <section className="space-y-4 rounded-xl bg-surface p-4">
+                <div className="flex items-center gap-3">
+                  <AgentAvatar avatar={form.avatar} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-sm font-semibold text-foreground">
+                      {t('editor.avatar.title')}
+                    </h2>
+                    <p className="text-[11px] text-foreground-subtle">
+                      {t('editor.avatar.hint')}
+                    </p>
+                  </div>
                 </div>
-                <Button size="sm" variant="secondary" onClick={() => setTab('avatar')}>
-                  {t('editor.avatar.customize')}
-                </Button>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="agent-name">{t('editor.name')}</Label>
-                <Input
-                  id="agent-name"
-                  value={form.name}
-                  maxLength={40}
-                  placeholder={t('editor.namePlaceholder')}
-                  onChange={(event) => set('name', event.target.value)}
+                <AgentAvatarPicker
+                  value={form.avatar}
+                  onChange={(avatar) => set('avatar', avatar)}
                 />
-              </div>
+              </section>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <section className="space-y-4 rounded-xl bg-surface p-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="agent-role">{t('editor.role')}</Label>
+                  <Label htmlFor="agent-name">{t('editor.name')}</Label>
                   <Input
-                    id="agent-role"
-                    value={form.role}
-                    maxLength={80}
-                    placeholder={t('editor.rolePlaceholder')}
-                    onChange={(event) => set('role', event.target.value)}
+                    id="agent-name"
+                    value={form.name}
+                    maxLength={40}
+                    placeholder={t('editor.namePlaceholder')}
+                    onChange={(event) => set('name', event.target.value)}
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="agent-department">{t('editor.department')}</Label>
-                  <NativeSelect
-                    id="agent-department"
-                    value={creatingDepartment ? CREATE_DEPARTMENT_VALUE : form.department}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setError(null);
-                      if (value === CREATE_DEPARTMENT_VALUE) {
-                        setCreatingDepartment(true);
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="agent-role">{t('editor.role')}</Label>
+                    <Input
+                      id="agent-role"
+                      value={form.role}
+                      maxLength={80}
+                      placeholder={t('editor.rolePlaceholder')}
+                      onChange={(event) => set('role', event.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="agent-department">{t('editor.department')}</Label>
+                    <NativeSelect
+                      id="agent-department"
+                      value={creatingDepartment ? CREATE_DEPARTMENT_VALUE : form.department}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setError(null);
+                        if (value === CREATE_DEPARTMENT_VALUE) {
+                          setCreatingDepartment(true);
+                          setNewDepartment('');
+                          return;
+                        }
+                        setCreatingDepartment(false);
                         setNewDepartment('');
-                        return;
-                      }
-                      setCreatingDepartment(false);
-                      setNewDepartment('');
-                      set('department', value);
-                    }}
-                  >
-                    {departmentOptions.map((department) => (
-                      <option key={department} value={department}>
-                        {department}
+                        set('department', value);
+                      }}
+                    >
+                      {departmentOptions.map((department) => (
+                        <option key={department} value={department}>
+                          {department}
+                        </option>
+                      ))}
+                      <option value={CREATE_DEPARTMENT_VALUE}>
+                        {t('editor.departmentCreate')}
                       </option>
-                    ))}
-                    <option value={CREATE_DEPARTMENT_VALUE}>{t('editor.departmentCreate')}</option>
-                  </NativeSelect>
-                  {creatingDepartment ? (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="agent-department-new">
-                        {t('editor.departmentNewLabel')}
-                      </Label>
-                      <Input
-                        id="agent-department-new"
-                        value={newDepartment}
-                        maxLength={40}
-                        placeholder={t('editor.departmentPlaceholder')}
-                        onChange={(event) => {
-                          setNewDepartment(event.target.value);
-                          setError(null);
-                        }}
-                      />
-                    </div>
-                  ) : null}
+                    </NativeSelect>
+                    {creatingDepartment ? (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="agent-department-new">
+                          {t('editor.departmentNewLabel')}
+                        </Label>
+                        <Input
+                          id="agent-department-new"
+                          value={newDepartment}
+                          maxLength={40}
+                          placeholder={t('editor.departmentPlaceholder')}
+                          onChange={(event) => {
+                            setNewDepartment(event.target.value);
+                            setError(null);
+                          }}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="agent-description">{t('editor.descriptionField')}</Label>
-                <Input
-                  id="agent-description"
-                  value={form.description}
-                  maxLength={500}
-                  placeholder={t('editor.descriptionPlaceholder')}
-                  onChange={(event) => set('description', event.target.value)}
-                />
-              </div>
-
-              <div className="rounded-xl bg-surface p-4">
-                <div className="flex items-center gap-2 text-[12px] text-foreground-muted">
-                  <Bot className="size-4 text-accent" />
-                  {t('editor.identityNote')}
+                <div className="space-y-1.5">
+                  <Label htmlFor="agent-description">{t('editor.descriptionField')}</Label>
+                  <Input
+                    id="agent-description"
+                    value={form.description}
+                    maxLength={500}
+                    placeholder={t('editor.descriptionPlaceholder')}
+                    onChange={(event) => set('description', event.target.value)}
+                  />
                 </div>
-              </div>
+
+                <div className="rounded-lg bg-surface-hover p-3">
+                  <div className="flex items-center gap-2 text-[12px] text-foreground-muted">
+                    <Bot className="size-4 text-accent" />
+                    {t('editor.identityNote')}
+                  </div>
+                </div>
+              </section>
             </TabsContent>
 
-            <TabsContent value="avatar" className="space-y-4">
-              <AgentAvatarPicker
-                value={form.avatar}
-                onChange={(avatar) => set('avatar', avatar)}
-              />
-            </TabsContent>
-
-            <TabsContent value="model" className="space-y-4">
+            <TabsContent value="settings" className="space-y-4">
               <div className="space-y-4 rounded-xl bg-surface p-4">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
@@ -745,9 +777,97 @@ export function AgentEditorDialog() {
               <p className="text-[11px] leading-relaxed text-foreground-subtle">
                 {t('editor.modelNote')}
               </p>
+
+              <section className="space-y-3 rounded-xl bg-surface p-4">
+                <div>
+                  <h2 className="text-sm font-semibold text-foreground">
+                    {t('editor.workspace.title')}
+                  </h2>
+                  <p className="mt-1 text-[11px] leading-relaxed text-foreground-subtle">
+                    {t('editor.workspace.description')}
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="agent-workspace">{t('editor.workspace.folder')}</Label>
+                    <NativeSelect
+                      id="agent-workspace"
+                      value={form.workspaceId}
+                      disabled={workspacesLoading}
+                      onChange={(event) => set('workspaceId', event.target.value)}
+                    >
+                      <option value="">{t('editor.workspace.internal')}</option>
+                      {workspaces.map((workspace) => (
+                        <option key={workspace.id} value={workspace.id}>
+                          {workspace.trusted
+                            ? workspace.name
+                            : t('editor.workspace.untrusted', { name: workspace.name })}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                    <AgentWorkspacePicker
+                      onSelected={(workspace) => {
+                        setWorkspaces((current) => [
+                          ...current.filter((item) => item.id !== workspace.id),
+                          workspace,
+                        ]);
+                        set('workspaceId', workspace.id);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="agent-permission">{t('editor.permissionsLabel')}</Label>
+                    <NativeSelect
+                      id="agent-permission"
+                      value={form.permissionMode}
+                      onChange={(event) =>
+                        set('permissionMode', event.target.value as PermissionMode)
+                      }
+                    >
+                      <option value="read_only">{t('editor.permissions.readOnly')}</option>
+                      <option value="review">{t('editor.permissions.review')}</option>
+                      <option value="edit">{t('editor.permissions.edit')}</option>
+                      <option value="autonomous">{t('editor.permissions.autonomous')}</option>
+                    </NativeSelect>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="agent-computer-environment">
+                    {t('editor.environmentLabel')}
+                  </Label>
+                  <NativeSelect
+                    id="agent-computer-environment"
+                    value={form.computerEnvironment}
+                    onChange={(event) =>
+                      set('computerEnvironment', event.target.value as ComputerEnvironment)
+                    }
+                  >
+                    <option value="auto">{t('editor.environment.auto')}</option>
+                    <option value="private_desktop">{t('editor.environment.privateDesktop')}</option>
+                    <option value="this_computer">{t('editor.environment.thisComputer')}</option>
+                    <option value="browser">{t('editor.environment.browser')}</option>
+                    <option value="off">{t('editor.environment.off')}</option>
+                  </NativeSelect>
+                  <p className="text-[11px] text-foreground-subtle">
+                    {t('editor.environmentNote')}
+                  </p>
+                </div>
+                {form.workspaceId &&
+                workspaces.find((workspace) => workspace.id === form.workspaceId)?.trusted ===
+                  false ? (
+                  <p className="text-[11px] text-warning">
+                    {t('editor.trustFolderWarning')}
+                  </p>
+                ) : null}
+                {!form.workspaceId ? (
+                  <p className="text-[11px] text-foreground-subtle">
+                    {t('editor.internalFolderNote')}
+                  </p>
+                ) : null}
+              </section>
             </TabsContent>
 
-            <TabsContent value="behavior" className="space-y-4">
+            <TabsContent value="instructions" className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="agent-instructions">{t('editor.instructions')}</Label>
                 <Textarea
@@ -777,7 +897,7 @@ export function AgentEditorDialog() {
               </div>
             </TabsContent>
 
-            <TabsContent value="capabilities" className="space-y-4">
+            <TabsContent value="access" className="space-y-4">
               <div className="space-y-2 rounded-xl bg-surface p-4">
                 <p className="flex items-center gap-1.5 text-[12px] font-medium text-foreground">
                   <Sparkles className="size-3.5 text-accent" />
@@ -898,117 +1018,9 @@ export function AgentEditorDialog() {
                 )}
               </div>
 
-              <div className="space-y-3 rounded-xl bg-surface p-4">
-                <div>
-                  <p className="text-[12px] font-medium text-foreground">{t('editor.workspace.title')}</p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-subtle">
-                    {t('editor.workspace.description')}
-                  </p>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="agent-workspace">{t('editor.workspace.folder')}</Label>
-                    <NativeSelect
-                      id="agent-workspace"
-                      value={form.workspaceId}
-                      disabled={workspacesLoading}
-                      onChange={(event) => set('workspaceId', event.target.value)}
-                    >
-                      <option value="">{t('editor.workspace.internal')}</option>
-                      {workspaces.map((workspace) => (
-                        <option key={workspace.id} value={workspace.id}>
-                          {workspace.trusted
-                            ? workspace.name
-                            : t('editor.workspace.untrusted', { name: workspace.name })}
-                        </option>
-                      ))}
-                    </NativeSelect>
-                    <AgentWorkspacePicker onSelected={(workspace) => {
-                      setWorkspaces((current) => [...current.filter((item) => item.id !== workspace.id), workspace]);
-                      set('workspaceId', workspace.id);
-                    }} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="agent-permission">{t('editor.permissionsLabel')}</Label>
-                    <NativeSelect
-                      id="agent-permission"
-                      value={form.permissionMode}
-                      onChange={(event) =>
-                        set('permissionMode', event.target.value as PermissionMode)
-                      }
-                    >
-                      <option value="read_only">{t('editor.permissions.readOnly')}</option>
-                      <option value="review">{t('editor.permissions.review')}</option>
-                      <option value="edit">{t('editor.permissions.edit')}</option>
-                      <option value="autonomous">{t('editor.permissions.autonomous')}</option>
-                    </NativeSelect>
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="agent-docker-image">{t('editor.dockerImage')}</Label>
-                  <Input
-                    id="agent-docker-image"
-                    value={form.dockerImage}
-                    maxLength={200}
-                    placeholder={globalDockerImage}
-                    disabled={!form.capabilities.dockerExecution}
-                    onChange={(event) => set('dockerImage', event.target.value)}
-                  />
-                  <p className="text-[11px] text-foreground-subtle">
-                    {t('editor.dockerImageNote', { image: globalDockerImage })}
-                  </p>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="agent-computer-environment">{t('editor.environmentLabel')}</Label>
-                  <NativeSelect
-                    id="agent-computer-environment"
-                    value={form.computerEnvironment}
-                    onChange={(event) =>
-                      set('computerEnvironment', event.target.value as ComputerEnvironment)
-                    }
-                  >
-                    <option value="auto">{t('editor.environment.auto')}</option>
-                    <option value="private_desktop">{t('editor.environment.privateDesktop')}</option>
-                    <option value="this_computer">{t('editor.environment.thisComputer')}</option>
-                    <option value="browser">{t('editor.environment.browser')}</option>
-                    <option value="off">{t('editor.environment.off')}</option>
-                  </NativeSelect>
-                  <p className="text-[11px] text-foreground-subtle">
-                    {t('editor.environmentNote')}
-                  </p>
-                </div>
-                {form.workspaceId && workspaces.find((workspace) => workspace.id === form.workspaceId)?.trusted === false ? (
-                  <p className="text-[11px] text-warning">
-                    {t('editor.trustFolderWarning')}
-                  </p>
-                ) : null}
-                {!form.workspaceId ? (
-                  <p className="text-[11px] text-foreground-subtle">
-                    {t('editor.internalFolderNote')}
-                  </p>
-                ) : null}
-              </div>
+            </TabsContent>
 
-              <CapabilityList
-                title={t('editor.capabilities.tools.title')}
-                description={t('editor.capabilities.tools.description')}
-                inherit={form.capabilities.tools === null}
-                onInherit={(inherit) =>
-                  setCapability('tools', inherit ? null : TOOL_OPTIONS.map((tool) => tool.name))
-                }
-                items={TOOL_OPTIONS.map((tool) => ({
-                  value: tool.name,
-                  label: t(tool.labelKey as never),
-                  hint: t(tool.groupKey as never),
-                }))}
-                selected={form.capabilities.tools ?? []}
-                onToggle={(name) =>
-                  setCapability('tools', toggleList(form.capabilities.tools, name))
-                }
-                loading={false}
-                empty={t('editor.capabilities.tools.empty')}
-              />
-
+            <TabsContent value="skills" className="space-y-4">
               <CapabilityList
                 title={t('editor.capabilities.skills.title')}
                 description={t('editor.capabilities.skills.description')}
@@ -1027,6 +1039,28 @@ export function AgentEditorDialog() {
                 }
                 loading={skillsLoading}
                 empty={t('editor.capabilities.skills.empty')}
+              />
+            </TabsContent>
+
+            <TabsContent value="advanced" className="space-y-4">
+              <CapabilityList
+                title={t('editor.capabilities.tools.title')}
+                description={t('editor.capabilities.tools.description')}
+                inherit={form.capabilities.tools === null}
+                onInherit={(inherit) =>
+                  setCapability('tools', inherit ? null : TOOL_OPTIONS.map((tool) => tool.name))
+                }
+                items={TOOL_OPTIONS.map((tool) => ({
+                  value: tool.name,
+                  label: t(tool.labelKey as never),
+                  hint: t(tool.groupKey as never),
+                }))}
+                selected={form.capabilities.tools ?? []}
+                onToggle={(name) =>
+                  setCapability('tools', toggleList(form.capabilities.tools, name))
+                }
+                loading={false}
+                empty={t('editor.capabilities.tools.empty')}
               />
 
               <CapabilityList
@@ -1051,9 +1085,22 @@ export function AgentEditorDialog() {
                 loading={mcpLoading}
                 empty={t('editor.capabilities.mcp.empty')}
               />
-            </TabsContent>
 
-            <TabsContent value="boundaries" className="space-y-4">
+              <div className="space-y-1.5 rounded-xl bg-surface p-4">
+                <Label htmlFor="agent-docker-image">{t('editor.dockerImage')}</Label>
+                <Input
+                  id="agent-docker-image"
+                  value={form.dockerImage}
+                  maxLength={200}
+                  placeholder={globalDockerImage}
+                  disabled={!form.capabilities.dockerExecution}
+                  onChange={(event) => set('dockerImage', event.target.value)}
+                />
+                <p className="text-[11px] text-foreground-subtle">
+                  {t('editor.dockerImageNote', { image: globalDockerImage })}
+                </p>
+              </div>
+
               <AgentBoundaryRules
                 agentId={editor?.mode === 'edit' ? editor.agentId : null}
               />
@@ -1071,42 +1118,44 @@ export function AgentEditorDialog() {
                 memoryEnabled={form.memoryEnabled}
               />
             </TabsContent>
-          </div>
-        </Tabs>
+          </PageContent>
+        </div>
 
-        {error ? (
-          <div className="shrink-0 px-6 pb-3">
-            <p
-              role="alert"
-              className="rounded-lg bg-danger-soft px-3 py-2 text-[12px] text-danger"
-            >
-              {error}
-            </p>
-          </div>
-        ) : null}
-
-        {form.permissionMode === 'autonomous' ? (
-          <div className="shrink-0 px-6 pb-3">
-            <p
-              role="status"
-              className="rounded-lg bg-warning-soft px-3 py-2 text-[12px] leading-relaxed text-warning"
-            >
-              {tc(AUTONOMOUS_MODE_WARNING_KEY)}
-            </p>
-          </div>
-        ) : null}
-
-        <DialogFooter>
-          <Button variant="ghost" onClick={close} disabled={saving || submitting}>
-            {t('common:actions.cancel')}
-          </Button>
-          <Button variant="primary" onClick={() => void submit()} disabled={saving || submitting}>
-            {saving || submitting ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : null}
-            {t('editor.save')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <footer className="shrink-0 border-t border-border/70 bg-background/95">
+          <PageContent className="flex flex-col gap-2 px-6 py-3">
+            {error ? (
+              <p
+                role="alert"
+                className="rounded-lg bg-danger-soft px-3 py-2 text-[12px] text-danger"
+              >
+                {error}
+              </p>
+            ) : null}
+            {form.permissionMode === 'autonomous' ? (
+              <p
+                role="status"
+                className="rounded-lg bg-warning-soft px-3 py-2 text-[12px] leading-relaxed text-warning"
+              >
+                {tc(AUTONOMOUS_MODE_WARNING_KEY)}
+              </p>
+            ) : null}
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={close} disabled={saving || submitting}>
+                {t('common:actions.cancel')}
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => void submit()}
+                disabled={saving || submitting}
+              >
+                {saving || submitting ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : null}
+                {t('editor.save')}
+              </Button>
+            </div>
+          </PageContent>
+        </footer>
+      </Tabs>
+    </div>
   );
 }
 

@@ -4,6 +4,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   getAgentUsage: vi.fn(),
+  getSkills: vi.fn(),
+  listWorkspaces: vi.fn(),
   getUsageStats: vi.fn(),
   listAllAgentRoutines: vi.fn(),
   listAgentUsage: vi.fn(),
@@ -80,6 +82,8 @@ beforeEach(() => {
     settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: false },
   });
   mocks.getAgentUsage.mockResolvedValue(null);
+  mocks.getSkills.mockResolvedValue([]);
+  mocks.listWorkspaces.mockResolvedValue([]);
   mocks.getUsageStats.mockResolvedValue(emptyStats);
   mocks.listAllAgentRoutines.mockResolvedValue([]);
   mocks.listAgentUsage.mockResolvedValue([]);
@@ -153,6 +157,36 @@ describe('AgentWorkspace — right panel', () => {
 
     expect(await screen.findByRole('button', { name: /Restaurar agente/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Abrir painel do agente' })).toBeTruthy();
+  });
+});
+
+describe('AgentWorkspace — agent editor page', () => {
+  it('replaces the current surface and returns to it from edit mode', async () => {
+    useUiStore.setState({ agentEditor: { mode: 'edit', agentId: agent.id } });
+    render(<AgentWorkspace />);
+
+    expect(await screen.findByRole('heading', { name: 'Irineu' })).toBeTruthy();
+    expect(screen.queryByTestId('chat-view')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Abrir painel do agente' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    expect(useUiStore.getState().agentEditor).toBeNull();
+    expect(await screen.findByTestId('chat-view')).toBeTruthy();
+  });
+
+  it('opens creation as a page and returns to the team view', async () => {
+    useUiStore.setState({
+      activeAgentId: null,
+      agentEditor: { mode: 'create' },
+      agentView: 'team',
+    });
+    render(<AgentWorkspace />);
+
+    expect(await screen.findByRole('heading', { name: 'Criar agente' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Equipe' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    expect(await screen.findByRole('heading', { name: 'Equipe' })).toBeTruthy();
   });
 });
 

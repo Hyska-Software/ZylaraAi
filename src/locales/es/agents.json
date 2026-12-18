@@ -1553,17 +1553,19 @@
     "titleCreate": "Crear agente",
     "description": "Identidad, comportamiento, modelo y límites. Las instrucciones no otorgan permisos al agente.",
     "created": "Agente creado",
+    "tabsLabel": "Secciones del editor de agentes",
+    "back": "Volver",
     "tabs": {
-      "templates": "Plantillas",
-      "identity": "Identidad",
-      "avatar": "Avatar",
-      "model": "Modelo",
-      "behavior": "Comportamiento",
-      "capabilities": "Capacidades",
-      "boundaries": "Fronteras",
-      "memory": "Memoria"
+      "overview": "Vista general",
+      "instructions": "Instrucciones",
+      "skills": "Skills",
+      "memory": "Memoria",
+      "access": "Acceso",
+      "settings": "Ajustes",
+      "advanced": "Avanzado"
     },
     "templates": {
+      "title": "Empezar con una plantilla",
       "applied": "Plantilla aplicada — revisa y guarda",
       "note": "Aplicar una plantilla rellena identidad, instrucciones, starters, capacidades, modo de permisos y memoria duradera. El modelo, la reserva, el workspace y Docker se mantienen como están."
     },
