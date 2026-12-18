@@ -232,7 +232,7 @@ export function AgentPanel() {
         return entry ? [entry] : [];
       });
   const activeTab = activeChannelId ? 'data' : tab;
-  const compactTabs = layout.width < 430;
+  const compactTabs = panelWidth < 430;
 
   const selectTab = (next: AgentPanelTab) => {
     setTab(next);

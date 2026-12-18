@@ -446,6 +446,24 @@ describe('AgentPanel — Dados', () => {
     expect(await screen.findByText('1 aberta(s) de 1')).toBeTruthy();
     expect(screen.getByText('Computador')).toBeTruthy();
   });
+
+  it('keeps the data dashboard scrollable and adapts its memory controls', async () => {
+    const { container } = render(<AgentPanelData context={context} />);
+    const scrollArea = container.firstElementChild as HTMLElement;
+    const content = scrollArea.firstElementChild as HTMLElement;
+
+    expect(scrollArea.className).toContain('@container');
+    expect(scrollArea.className).toContain('overflow-y-auto');
+    expect(content.className).toContain('@min-[28rem]:gap-4');
+    expect(content.className).toContain('@min-[28rem]:p-3');
+    expect(content.querySelectorAll('section')).toHaveLength(6);
+
+    const memory = screen.getByText('Memória', { exact: true }).closest('section');
+    expect(memory).not.toBeNull();
+    const memoryPanel = within(memory as HTMLElement).getByRole('tablist').parentElement;
+    expect(memoryPanel?.className).toContain('@container');
+    expect(memoryPanel?.className).not.toContain('max-h-64');
+  });
 });
 
 describe('AgentPanel — canais', () => {
@@ -566,6 +584,26 @@ describe('AgentPanel — ordem das abas', () => {
       'browser',
       'data',
     ]);
+  });
+
+  it('keeps labels visible when the rendered overlay is wider than the compact breakpoint', () => {
+    const previousWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 460,
+    });
+
+    try {
+      render(<AgentPanel />);
+      expect(screen.getByRole('tab', { name: 'Dados' }).textContent).toContain('Dados');
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: previousWidth,
+      });
+    }
   });
 });
 

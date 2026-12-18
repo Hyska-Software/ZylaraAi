@@ -181,7 +181,7 @@ export function AgentMemoryPanel({
   }
 
   return (
-    <div className={cn('space-y-3', className)}>
+    <div className={cn('@container space-y-3', className)}>
       <div className="flex gap-1 rounded-lg bg-surface p-1" role="tablist">
         <button
           type="button"
@@ -245,7 +245,7 @@ export function AgentMemoryPanel({
         </div>
       ) : (
         <>
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-col gap-2 @min-[24rem]:flex-row @min-[24rem]:items-start @min-[24rem]:justify-between @min-[24rem]:gap-3">
         <p className="text-[12px] leading-relaxed text-foreground-muted">
           {memoryEnabled
             ? t('memory.private.enabledNote')
@@ -255,7 +255,7 @@ export function AgentMemoryPanel({
           <Button
             size="sm"
             variant="ghost"
-            className="shrink-0 text-danger"
+            className="w-full text-danger @min-[24rem]:w-auto @min-[24rem]:shrink-0"
             onClick={() => setClearConfirmOpen(true)}
           >
             {t('memory.clear')}
@@ -264,11 +264,11 @@ export function AgentMemoryPanel({
       </div>
 
       <div className="space-y-2 rounded-xl bg-surface p-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col gap-2 @min-[24rem]:flex-row @min-[24rem]:items-center">
           <NativeSelect
             value={draftKind}
             aria-label={t('memory.kindAria')}
-            className="h-8 w-36 text-[12px]"
+            className="h-8 w-full min-w-0 text-[12px] @min-[24rem]:w-36"
             onChange={(event) => setDraftKind(event.target.value as AgentMemoryKind)}
           >
             {KIND_OPTIONS.map((kind) => (
@@ -279,7 +279,7 @@ export function AgentMemoryPanel({
           </NativeSelect>
           <Button
             size="sm"
-            className="ml-auto"
+            className="w-full @min-[24rem]:ml-auto @min-[24rem]:w-auto"
             disabled={saving || !draft.trim()}
             onClick={() => void add()}
           >
@@ -301,18 +301,18 @@ export function AgentMemoryPanel({
         />
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 flex-col gap-2 @min-[24rem]:flex-row">
         <Input
           value={search}
           aria-label={t('memory.searchAria')}
           placeholder={t('memory.searchAria')}
-          className="h-8 min-w-0 flex-1 text-[12px]"
+          className="h-8 w-full min-w-0 text-[12px] @min-[24rem]:flex-1"
           onChange={(event) => setSearch(event.target.value)}
         />
         <NativeSelect
           value={kindFilter}
           aria-label={t('memory.filterKindAria')}
-          className="h-8 w-28 text-[12px]"
+          className="h-8 w-full min-w-0 text-[12px] @min-[24rem]:w-28"
           onChange={(event) => setKindFilter(event.target.value as AgentMemoryKind | 'all')}
         >
           <option value="all">{t('memory.filterAll')}</option>

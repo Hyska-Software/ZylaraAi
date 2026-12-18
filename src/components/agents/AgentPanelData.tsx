@@ -40,6 +40,8 @@ import type { AgentTask, AgentUsage, ArtifactShare, ComputerActionRecord } from 
 
 type Translate = TFunction<'agents'>;
 
+const panelSectionClass = 'min-w-0 rounded-xl bg-surface-hover p-2.5 @min-[28rem]:p-3';
+
 function permissionLabel(mode: string, t: Translate): string {
   switch (mode) {
     case 'read_only':
@@ -150,9 +152,9 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="flex flex-col gap-4 p-3">
-        <section className="rounded-xl bg-surface-hover p-3">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto @container">
+      <div className="flex min-w-0 flex-col gap-3 p-2.5 @min-[28rem]:gap-4 @min-[28rem]:p-3">
+        <section className={panelSectionClass}>
           <div className="flex items-start gap-2">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
               <Bot className="size-4" />
@@ -205,13 +207,13 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
           </div>
         </section>
 
-        <section aria-label={t('panelData.usageAria')} className="rounded-xl bg-surface-hover p-3">
+        <section aria-label={t('panelData.usageAria')} className={panelSectionClass}>
           <div className="flex items-center gap-2">
             <Gauge className="size-4 text-accent" />
             <p className="text-[12px] font-medium text-foreground">{t('panelData.usage')}</p>
             {loading ? <Loader2 className="size-3.5 animate-spin text-foreground-muted" /> : null}
           </div>
-          <dl className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
+          <dl className="mt-2 grid grid-cols-1 gap-2 text-[11px] @min-[24rem]:grid-cols-2">
             <div>
               <dt className="text-foreground-subtle">{t('panelData.fields.turns')}</dt>
               <dd className="font-medium text-foreground">{usage?.turns ?? 0}</dd>
@@ -237,7 +239,7 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
           </dl>
         </section>
 
-        <section aria-label={t('panelData.conversationAria')} className="rounded-xl bg-surface-hover p-3">
+        <section aria-label={t('panelData.conversationAria')} className={panelSectionClass}>
           <div className="flex items-center gap-2">
             <Database className="size-4 text-accent" />
             <p className="text-[12px] font-medium text-foreground">{t('panelData.conversation')}</p>
@@ -281,7 +283,7 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
           )}
         </section>
 
-        <section aria-label={t('panelData.tasksAria')} className="rounded-xl bg-surface-hover p-3">
+        <section aria-label={t('panelData.tasksAria')} className={panelSectionClass}>
           <div className="flex items-center gap-2">
             <ListChecks className="size-4 text-accent" />
             <p className="text-[12px] font-medium text-foreground">{t('panelData.tasks')}</p>
@@ -295,7 +297,7 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
           </Button>
         </section>
 
-        <section aria-label={t('panelData.auditAria')} className="rounded-xl bg-surface-hover p-3">
+        <section aria-label={t('panelData.auditAria')} className={panelSectionClass}>
           <div className="flex items-center gap-2">
             <Activity className="size-4 text-accent" />
             <p className="text-[12px] font-medium text-foreground">{t('panelData.audit')}</p>
@@ -370,7 +372,7 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
           ) : null}
         </section>
 
-        <section aria-label={t('panelData.memoryAria')} className="rounded-xl bg-surface-hover p-3">
+        <section aria-label={t('panelData.memoryAria')} className={panelSectionClass}>
           <div className="flex items-center gap-2">
             <Wrench className="size-4 text-accent" />
             <p className="text-[12px] font-medium text-foreground">{t('panelData.memory')}</p>
@@ -379,7 +381,7 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
             <AgentMemoryPanel
               agentId={agent.id}
               memoryEnabled={agent.memoryEnabled}
-              className="max-h-64"
+              className="min-w-0"
             />
           </div>
         </section>
@@ -390,13 +392,23 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
           </p>
         ) : null}
 
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" onClick={() => openAgentEditor({ mode: 'edit', agentId: agent.id })}>
+        <div className="flex flex-col gap-2 @min-[24rem]:flex-row @min-[24rem]:flex-wrap">
+          <Button
+            size="sm"
+            variant="secondary"
+            className="w-full @min-[24rem]:w-auto"
+            onClick={() => openAgentEditor({ mode: 'edit', agentId: agent.id })}
+          >
             <Pencil className="mr-1.5 size-3.5" />
             {t('panelData.editAgent')}
           </Button>
           {conversation ? (
-            <Button size="sm" variant="ghost" onClick={() => openThread(conversation.id)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="w-full @min-[24rem]:w-auto"
+              onClick={() => openThread(conversation.id)}
+            >
               <Activity className="mr-1.5 size-3.5" />
               {t('panelData.openConversation')}
             </Button>
