@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-18T14:23:57.637Z",
+ "generatedAt": "2026-12-18T20:44:37.905Z",
  "sources": {
   "docs": [
    "https://opencode.ai/v2/docs/console/go/",
@@ -12182,7 +12182,7 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 262144,
+     "maxOutput": 256000,
      "cost": {
       "input": 0.21,
       "output": 0.6,
@@ -12229,7 +12229,7 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 262144,
+     "maxOutput": 256000,
      "cost": {
       "input": 0.105,
       "output": 0.3,
@@ -14655,7 +14655,7 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "OPENROUTER_API_KEY",
-   "defaultModelId": "mistralai/mistral-5-flash",
+   "defaultModelId": "~google/gemini-helium-latest",
    "models": [
     {
      "id": "deepseek/deepseek-v4.1-flash-1214",
@@ -14687,11 +14687,11 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 393216,
+     "maxOutput": 384000,
      "cost": {
       "input": 0.034,
-      "output": 0.5,
-      "cache_read": 0.011
+      "output": 0.55,
+      "cache_read": 0.0135
      },
      "releaseDate": "2026-12-14",
      "knowledge": "2025-05",
@@ -14992,6 +14992,46 @@
      "status": "stable"
     },
     {
+     "id": "nex-agi/nex-ic",
+     "name": "Nex-IC",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "toggle"
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 262144,
+     "maxOutput": 235929,
+     "cost": {
+      "input": 0.6,
+      "output": 2.4,
+      "cache_read": 0.012
+     },
+     "releaseDate": "2026-12-17",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "upstage/solar-mini-4-5",
      "name": "Solar Mini 4.5",
      "family": "default",
@@ -15040,39 +15080,6 @@
      "status": "stable"
     },
     {
-     "id": "scaledown/toolcall:free",
-     "name": "Toolcall (free)",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": false,
-     "reasoningOptions": [],
-     "attachment": false,
-     "modalities": {
-      "input": [
-       "text"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1000000,
-     "maxOutput": 900000,
-     "cost": {
-      "input": 0,
-      "output": 0
-     },
-     "releaseDate": "2026-12-01",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Free provider route for experiments, demos, and cost-sensitive chat workloads",
-     "tags": [
-      "free"
-     ],
-     "status": "free"
-    },
-    {
      "id": "scaledown/toolcall-fast:free",
      "name": "Toolcall Fast (free)",
      "family": "default",
@@ -15106,8 +15113,8 @@
      "status": "free"
     },
     {
-     "id": "~google/gemini-carbon-latest",
-     "name": "Gemini Carbon Latest",
+     "id": "google/gemini-helium",
+     "name": "Gemini Helium",
      "family": "gemini",
      "protocols": [
       "openai-chat"
@@ -15117,9 +15124,64 @@
       {
        "type": "effort",
        "values": [
+        "minimal",
         "low",
         "medium",
-        "high"
+        "high",
+        "xhigh"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video",
+       "audio",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 65536,
+     "cost": {
+      "input": 1.5,
+      "output": 7.5,
+      "reasoning": 7.5,
+      "cache_read": 0.075,
+      "input_audio": 1.5
+     },
+     "releaseDate": "2026-12-18",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Gemini multimodal model for text, image, audio, video, and document tasks",
+     "tags": [
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "~google/gemini-helium-latest",
+     "name": "Gemini Helium Latest",
+     "family": "gemini",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh"
        ]
       }
      ],
@@ -15137,16 +15199,15 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 943718,
+     "maxOutput": 65536,
      "cost": {
-      "input": 4,
-      "output": 20,
-      "reasoning": 20,
-      "cache_read": 0.2,
-      "cache_write": 0.375,
-      "input_audio": 4
+      "input": 1.5,
+      "output": 7.5,
+      "reasoning": 7.5,
+      "cache_read": 0.075,
+      "input_audio": 1.5
      },
-     "releaseDate": "2026-11-30",
+     "releaseDate": "2026-12-18",
      "knowledge": null,
      "openWeights": false,
      "description": "Gemini multimodal model for text, image, audio, video, and document tasks",
@@ -15512,54 +15573,6 @@
       "vision"
      ],
      "status": "stable"
-    },
-    {
-     "id": "stepfun/step-5",
-     "name": "Step 5",
-     "family": "step",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "video"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 65536,
-     "cost": {
-      "input": 1,
-      "output": 2.7,
-      "cache_read": 0.1
-     },
-     "releaseDate": "2026-12-01",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "StepFun flash model for efficient multimodal reasoning, coding, and tool use",
-     "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
     }
    ],
    "category": "aggregator",
@@ -15578,7 +15591,7 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "AI_GATEWAY_API_KEY",
-   "defaultModelId": "mistral/mistral-5-flash",
+   "defaultModelId": "google/gemini-helium",
    "models": [
     {
      "id": "deepseek/deepseek-v4.1-flash-1214",
@@ -15709,8 +15722,10 @@
      "contextWindow": 131072,
      "maxOutput": 65536,
      "cost": {
-      "input": 0,
-      "output": 0
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.4,
+      "cache_write": 5
      },
      "releaseDate": "2026-12-15",
      "knowledge": null,
@@ -15905,56 +15920,6 @@
      "status": "stable"
     },
     {
-     "id": "thinkingmachines/inkling-2-mini",
-     "name": "Inkling 2 Mini",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "minimal",
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 65536,
-     "cost": {
-      "input": 0.075,
-      "output": 0.3,
-      "cache_read": 0.015
-     },
-     "releaseDate": "2026-11-20",
-     "knowledge": "2026-09",
-     "openWeights": true,
-     "description": "Looped MoE reasoning model (26.4B total, 5.4B active with looping) for agentic coding, vision, and knowledge work",
-     "tags": [
-      "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "juice/juice-1",
      "name": "Juice 1",
      "family": "default",
@@ -16062,6 +16027,55 @@
      "openWeights": false,
      "description": "Tool-capable chat model for instruction following and agentic application workflows",
      "tags": [],
+     "status": "stable"
+    },
+    {
+     "id": "google/gemini-helium",
+     "name": "Gemini Helium",
+     "family": "gemini",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 65536,
+     "cost": {
+      "input": 1.5,
+      "output": 7.5,
+      "cache_read": 0.075
+     },
+     "releaseDate": "2026-12-18",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Google's fast, efficient Gemini model for high-volume workloads, parallel subagents and everyday coding, with five thinking levels and a 1M-token context window",
+     "tags": [
+      "fast",
+      "reasoning",
+      "vision"
+     ],
      "status": "stable"
     },
     {
@@ -17040,6 +17054,54 @@
      "status": "stable"
     },
     {
+     "id": "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast",
+     "name": "DeepSeek V4.1 Flash 1214 Fast",
+     "family": "deepseek",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 384000,
+     "cost": {
+      "input": 0.48,
+      "output": 1.92,
+      "cache_read": 0.0096
+     },
+     "releaseDate": "2026-12-14",
+     "knowledge": "2025-05",
+     "openWeights": true,
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
+     "tags": [
+      "open-weights",
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "deepseek-ai/DeepSeek-V4.1-Flash-1214-spot",
      "name": "DeepSeek V4.1 Flash 1214 Spot",
      "family": "deepseek",
@@ -17390,53 +17452,6 @@
      "openWeights": true,
      "description": "A next-generation multimodal productivity model with significantly enhanced Agent and complex task execution capabilities.",
      "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "moonshotai/Kimi-K3",
-     "name": "Kimi K3",
-     "family": "kimi",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "low",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 1048576,
-     "cost": {
-      "input": 3,
-      "output": 15,
-      "cache_read": 0.3
-     },
-     "releaseDate": "2026-07-16",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Multimodal Kimi model with 1M context and always-on thinking for long-horizon agent work",
-     "tags": [
-      "open-weights",
       "reasoning",
       "vision"
      ],
@@ -18238,8 +18253,54 @@
      "status": "stable"
     },
     {
-     "id": "accounts/fireworks/models/ultramarine-1-flash-us",
+     "id": "accounts/fireworks/models/ultramarine-1-flash",
      "name": "Ultramarine 1 Flash",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 131072,
+     "cost": {
+      "input": 0.15,
+      "output": 0.5,
+      "cache_read": 0.03
+     },
+     "releaseDate": "2026-11-12",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Paper Instruments' agentic model for professional knowledge work, RL-trained on GLM-5.3 Flash",
+     "tags": [
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "accounts/fireworks/models/ultramarine-1-flash-us",
+     "name": "Ultramarine 1 Flash (legacy -us ID)",
      "family": "default",
      "protocols": [
       "openai-chat"
@@ -18417,56 +18478,6 @@
       "input": 2,
       "output": 10,
       "cache_read": 0.2
-     },
-     "releaseDate": "2026-10-23",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Multimodal Kimi model with a 1M-token context window and always-on reasoning, for coding, 3D creation and financial research",
-     "tags": [
-      "open-weights",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "accounts/fireworks/routers/kimi-k3p1-pro-us",
-     "name": "Kimi K3.1 Pro (US)",
-     "family": "kimi",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "toggle"
-      },
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 1048576,
-     "cost": {
-      "input": 2.5,
-      "output": 12.5,
-      "cache_read": 0.25
      },
      "releaseDate": "2026-10-23",
      "knowledge": null,
