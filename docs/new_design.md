@@ -52,7 +52,7 @@ preferences page:
 
 | Surface | File(s) | Notes |
 | --- | --- | --- |
-| Agent editor page | `src/components/agents/AgentEditorPage.tsx` | Hero header, 7-tab `AgentTab` strip, `AgentSection`s, capability lists, memory/avatar/boundary panels. |
+| Agent editor page | `src/components/agents/AgentEditorPage.tsx` | Dedicated full-height form with ambient backdrop, responsive hero, 7-tab `AgentTab` strip, scrollable tab body, persistent save footer, `AgentSection`s, capability lists, memory/avatar/boundary panels. See §7.3 for the page-specific composition. |
 | Agent home / profile welcome | `src/components/agents/AgentHome.tsx` | Avatar hero with halo, status pills, starters, recent-thread surface. |
 | Overview dashboard | `src/components/agents/AgentOverviewView.tsx` | Ambient shell, clock surface, stat tile grid, agenda/attention sections. |
 | Statistics page | `src/components/agents/AgentStatsView.tsx` | Ambient shell, period pill group, stat tiles, chart/table sections. |
@@ -717,9 +717,84 @@ other layouts. It renders the avatar without a default background:
   (wash + accent underline + lifted accent icon).
 - Tab bodies: `<TabsContent value="…" className="space-y-4">` inside
   `PageContent px-6 py-5`; the editor footer (Save/Cancel) stays a separate
-  `footer` with a `border-t border-border` divider below the scroll region.
+  `shrink-0` footer with a `border-t border-border/70` divider below the scroll
+  region.
 - Creating mode prepends an accent `AgentSection` with the template gallery
   (`accent` → strong frame).
+
+#### Editor page shell and save footer
+
+The editor is a full-height working surface in the Agents center column, not a
+dialog and not a narrow reading column:
+
+```tsx
+<div className="relative flex h-full min-h-0 flex-col overflow-hidden">
+  <AgentAmbientBackdrop />
+  <Tabs className="relative z-10 flex min-h-0 flex-1 flex-col">
+    <header className="shrink-0">{/* hero + tab strip */}</header>
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <PageContent className="px-6 py-5">{/* active tab */}</PageContent>
+    </div>
+    <footer className="relative z-10 shrink-0 border-t border-border/70 bg-background/90 backdrop-blur-sm">
+      {/* state messages + actions */}
+    </footer>
+  </Tabs>
+</div>
+```
+
+- Keep the ambient backdrop behind the complete page. Header, body and footer
+  sit above it (`z-10`); only the tab body scrolls. Switching tabs returns that
+  shared scroll region to the top.
+- Header spacing is split into two compact bands: hero
+  `PageContent px-6 pb-2 pt-4`, then tabs `PageContent px-6 pb-3`. The body
+  uses `px-6 py-5`; the footer uses `px-6 py-3`. Preserve the full center-column
+  width rather than adding a second max-width wrapper.
+- The footer remains visible while the active tab scrolls. It stacks state
+  messages above a right-aligned action row (`gap-2`): asynchronous/validation
+  errors use the strong danger frame and `role="alert"`; the autonomous-mode
+  notice uses the neutral warning frame and `role="status"`; Cancel is ghost
+  and Save is the sole primary action. The shared button shows a save glyph or
+  spinner and is disabled while saving/submitting.
+- Use the actual state treatment, not a generic banner: the autonomous warning
+  appears only for the autonomous permission mode, while errors can coexist
+  above the footer actions.
+
+#### Tab-specific editor layouts
+
+The seven tabs share the same scrolling surface and `space-y-4` section rhythm;
+their content changes density, not the page chrome:
+
+| Tab | Composition |
+| --- | --- |
+| Overview | In create mode only, the selectable template gallery with the strong accent frame comes first. Below it, avatar and identity sections form `xl:grid-cols-[minmax(0,21rem)_minmax(0,1fr)]`; stack them before `xl`. Identity fields use full-width name/description, with role and department paired at `sm`. |
+| Instructions | System-instructions textarea and starters are separate `AgentSection`s. Put character / item counts in each section's trailing `action`; instructions use a resizable, monospace `Textarea` (`min-h-56`, `text-[12.5px]`, `bg-background/50`), while starters use a shorter resizable field and a separated, wrapping preview of up to three starter pills. |
+| Skills | Use the `CapabilityList` inherit/allowlist recipe in §7.5. |
+| Memory | One root `AgentSurface`; its strong frame and `Brain` tile turn accent only when memory is enabled, otherwise remaining neutral. Keep the switch header separate from the `border-t border-border/60` content and embed `AgentMemoryPanel` with its default `surfaces` appearance (§7.13). |
+| Access | Basic capability switches are framed, staggered rows in a two-column `lg` grid. Connected apps use a separate section and a two-column `sm` grid, with a framed logo-or-initials tile and an accessible switch. |
+| Settings | Model/provider and fallback selectors use paired `sm` columns; reasoning is separated by a subtle top divider. Workspace and permission selectors are paired, followed by the full-width computer-environment selector and its explanatory note. |
+| Advanced | Capability inheritance lists use §7.5; Docker settings remain a regular `AgentSection`; action boundaries use the dedicated form/list pattern below. |
+
+The normal form rhythm is `space-y-1.5` between a label and its shared field,
+`gap-3` between paired fields, and `space-y-4` between field groups. At small
+widths paired fields collapse to one column. `Input`, `NativeSelect`, `Textarea`,
+`Label`, `Switch`, `Button` and `Badge` keep the shared UI primitive's own
+visual states; the editor only supplies layout and narrowly scoped textarea
+classes. Do not redraw their borders or wrap every field in another frame.
+
+#### Boundary rules in the editor
+
+`AgentBoundaryRules` is an independent `AgentSection`, not another card nested
+inside a framed section. Its explanatory hint is a soft neutral frame; the
+rule-creation form is a nested `agent-frame` well (`rounded-2xl`, `bg-surface/50`,
+`p-3.5`) with tool/matcher paired at `sm` and pattern/decision spanning both
+columns. The Add control is a compact shared button. Under a content divider,
+rules are compact `bg-surface/60` rows with a left status rail (success for
+allow, danger for deny), matching icon tile and semantic `Badge`; long tool and
+pattern values truncate rather than stretching the row. Loading uses visible
+status copy plus `AgentSkeleton`; empty state uses the boundary icon; errors use
+the strong danger treatment and `role="alert"`. Before an agent exists, show
+the save-first message in a neutral `AgentSurface` instead of rendering an
+inactive rule form.
 
 ### 7.4 Sections & forms
 
