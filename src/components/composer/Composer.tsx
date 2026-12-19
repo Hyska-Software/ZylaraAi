@@ -71,7 +71,7 @@ import { ToolsToggle } from './ToolsToggle';
 function ComposerCardHost({ children }: Record<string, unknown>) {
   const recipe = useStyleRecipe(
     'chat.composer',
-    'relative rounded-3xl bg-surface-raised shadow-sm transition-colors duration-150',
+    'relative rounded-3xl bg-surface-raised shadow-sm transition-[box-shadow] duration-150 ease-out-soft motion-reduce:transition-none focus-within:ring-1 focus-within:ring-accent/40',
   );
   return (
     <div className={recipe.className} data-variant={recipe.variantId ?? undefined}>
@@ -937,7 +937,7 @@ export function Composer() {
           }}
         >
           <PopoverAnchor asChild>
-            <div className="px-3 pb-1 pt-3">
+            <div className="px-4 pb-2 pt-4">
               {sentHistory && sentHistory.conversationId === activeConversationId ? (
                 <p aria-live="polite" className="mb-2 text-[11px] text-foreground-muted">
                   {t('history.status', {
@@ -961,7 +961,7 @@ export function Composer() {
                           textareaRef.current?.focus();
                         }}
                         className={cn(
-                          'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-accent-soft px-2.5',
+                          'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-accent-soft px-2.5',
                           'text-[12px] font-medium text-foreground',
                           'transition-colors duration-150 hover:bg-accent-soft/80',
                           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
@@ -969,7 +969,7 @@ export function Composer() {
                       >
                         <Target
                           aria-hidden
-                          className="size-3.5 shrink-0 text-accent"
+                          className="size-4 shrink-0 text-accent"
                           strokeWidth={1.75}
                         />
                         /goal
@@ -1059,8 +1059,8 @@ export function Composer() {
                   aria-activedescendant={activeDescendant}
                   aria-autocomplete={slashMenusEnabled ? 'list' : undefined}
                   className={cn(
-                    'block max-h-[220px] w-full resize-none bg-transparent px-1.5 py-0.5',
-                    'text-[15px] leading-relaxed text-foreground placeholder:text-foreground-subtle',
+                    'block max-h-[220px] w-full resize-none bg-transparent px-1.5 py-1',
+                    'text-[15px] leading-relaxed text-foreground placeholder:text-foreground-muted',
                     'focus:outline-none',
                   )}
                 />
@@ -1113,7 +1113,7 @@ export function Composer() {
           </PopoverContent>
         </Popover>
 
-        <div className="@container flex items-center gap-1 px-2 pb-2 pt-1">
+        <div className="@container flex items-center gap-1 px-2.5 pb-2 pt-2">
           <IconButton
             label={t('actions.attach')}
             size="sm"
@@ -1194,66 +1194,50 @@ export function Composer() {
             {isStreaming ? (
               <div className="flex items-center gap-1.5">
                 {canQueue ? (
-                  <button
-                    type="button"
-                    onClick={() => void submit('now')}
-                    aria-label={t('actions.sendNow')}
+                  <IconButton
+                    label={t('actions.sendNow')}
                     title={t('actions.sendNowTitle')}
-                    className={cn(
-                      'flex size-8 shrink-0 items-center justify-center rounded-full transition-colors duration-150',
-                      'bg-surface-active text-foreground hover:bg-surface-hover',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                    )}
+                    size="sm"
+                    variant="subtle"
+                    onClick={() => void submit('now')}
+                    className="rounded-full"
                   >
                     <Zap className="size-4" strokeWidth={2} />
-                  </button>
+                  </IconButton>
                 ) : null}
                 {canQueue ? (
-                  <button
-                    type="button"
-                    onClick={() => void submit('queue')}
-                    aria-label={t('actions.queue')}
+                  <IconButton
+                    label={t('actions.queue')}
                     title={t('actions.queue')}
-                    className={cn(
-                      'flex size-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150',
-                      'bg-linear-to-br from-accent to-accent-hover text-accent-foreground hover:brightness-105',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                      !reduceMotion && 'active:scale-95',
-                    )}
+                    size="sm"
+                    variant="primary"
+                    onClick={() => void submit('queue')}
+                    className="rounded-full"
                   >
                     <ArrowUp className="size-4" strokeWidth={2.25} />
-                  </button>
+                  </IconButton>
                 ) : null}
-                <button
-                  type="button"
+                <IconButton
+                  label={t('actions.stop')}
+                  size="sm"
+                  variant={canQueue ? 'secondary' : 'primary'}
                   onClick={() => void useChatStore.getState().stop()}
-                  aria-label={t('actions.stop')}
-                  className={cn(
-                    'flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background',
-                    'transition-colors duration-150 hover:bg-foreground/90',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                  )}
+                  className="rounded-full"
                 >
-                  <Square className="size-3.5 fill-current" strokeWidth={2} />
-                </button>
+                  <Square className="size-4 fill-current" strokeWidth={2} />
+                </IconButton>
               </div>
             ) : (
-              <button
-                type="button"
+              <IconButton
+                label={t('actions.send')}
+                size="sm"
+                variant="primary"
                 onClick={() => void submit()}
                 disabled={!canSend}
-                aria-label={t('actions.send')}
-                className={cn(
-                  'flex size-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                  canSend
-                    ? 'bg-linear-to-br from-accent to-accent-hover text-accent-foreground hover:brightness-105'
-                    : 'cursor-not-allowed bg-surface-active text-foreground-subtle',
-                  canSend && !reduceMotion && 'active:scale-95',
-                )}
+                className={cn('rounded-full', !canSend && 'cursor-not-allowed')}
               >
                 <ArrowUp className="size-4" strokeWidth={2.25} />
-              </button>
+              </IconButton>
             )}
           </div>
         </div>

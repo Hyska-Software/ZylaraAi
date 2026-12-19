@@ -349,6 +349,26 @@ describe('Composer — variant por layoutMode (Chat | Code)', () => {
     expect(screen.queryByRole('button', { name: 'Modo Plano' })).toBeNull();
   });
 
+  it('usa o sistema de superfícies e botões do app no campo e na barra de ações', () => {
+    render(<Composer />);
+
+    const textarea = screen.getByRole('textbox', { name: 'Mensagem para o Zylara' });
+    expect(textarea.className).toContain('placeholder:text-foreground-muted');
+    expect(textarea.className).not.toContain('placeholder:text-foreground-subtle');
+
+    const card = textarea.closest('.bg-surface-raised');
+    expect(card?.className).toContain('focus-within:ring-1');
+
+    const attach = screen.getByRole('button', { name: 'Anexar arquivos' });
+    expect(attach.className).toContain('rounded-lg');
+    expect(attach.parentElement?.className).not.toContain('border-t');
+
+    const send = sendButton();
+    expect(send.className).toContain('bg-button-primary');
+    expect(send.className).toContain('rounded-full');
+    expect(send.className).not.toContain('bg-linear-to-br');
+  });
+
   it('marca a fileira de controles como container de consulta (colapso responsivo)', () => {
     render(<Composer />);
 

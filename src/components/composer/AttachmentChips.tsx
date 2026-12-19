@@ -98,7 +98,6 @@ export function AttachmentChips({ attachments, onRemove, align = 'start', classN
               label={t('attachments.remove', { name: attachment.name })}
               size="sm"
               variant="ghost"
-              className="size-6 rounded-md"
               onClick={() => onRemove(attachment.id)}
             >
               <X className="size-3.5" />

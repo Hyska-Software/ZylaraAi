@@ -110,7 +110,7 @@ export function PluginModeChips({ conversationId, profile, className }: PluginMo
               disabled={pending === mode.key}
               onClick={() => void toggle(mode)}
               className={cn(
-                'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5',
+                'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5',
                 'text-[12px] font-medium transition-colors duration-150',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                 'disabled:pointer-events-none disabled:opacity-60',
@@ -122,7 +122,7 @@ export function PluginModeChips({ conversationId, profile, className }: PluginMo
             >
               <Icon
                 aria-hidden
-                className={cn('size-3.5 shrink-0', active ? 'text-accent' : 'text-foreground-subtle')}
+                className={cn('size-4 shrink-0', active ? 'text-accent' : 'text-foreground-subtle')}
                 strokeWidth={1.75}
               />
               <span>{label}</span>

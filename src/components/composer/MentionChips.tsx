@@ -41,7 +41,6 @@ export function MentionChips({ mentions, onRemove, className }: MentionChipsProp
             label={t('mentionChips.remove', { path: mention.path })}
             size="sm"
             variant="ghost"
-            className="size-6 rounded-md"
             onClick={() => onRemove(mention.path)}
           >
             <X className="size-3.5" />

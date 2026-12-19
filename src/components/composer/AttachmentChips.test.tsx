@@ -115,7 +115,9 @@ describe('AttachmentChips — tipo explícito e prévia', () => {
     const onRemove = vi.fn();
     render(<AttachmentChips attachments={[attachment()]} onRemove={onRemove} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remover relatorio.pdf' }));
+    const removeButton = screen.getByRole('button', { name: 'Remover relatorio.pdf' });
+    expect(removeButton.className).toContain('size-8');
+    fireEvent.click(removeButton);
 
     expect(onRemove).toHaveBeenCalledWith('att-1');
     expect(mocks.getAttachmentContent).not.toHaveBeenCalled();

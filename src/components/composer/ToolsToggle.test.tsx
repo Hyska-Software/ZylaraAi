@@ -24,6 +24,9 @@ describe('ToolsToggle', () => {
     expect(button.querySelector('svg')).toBeTruthy();
     expect(button.getAttribute('aria-label')).toBe(LABEL);
     expect(button.getAttribute('title')).toBe(LABEL);
+    expect(button.className).toContain('rounded-lg');
+    expect(button.className).toContain('bg-accent-soft');
+    expect(button.className).not.toContain('rounded-full');
   });
 
   it('exposes the active state and toggles on click', () => {
