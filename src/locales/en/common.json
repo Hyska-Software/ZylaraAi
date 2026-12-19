@@ -85,6 +85,13 @@
       "sessions": "Sessions",
       "agents": "Agents"
     },
+    "alphaNotice": {
+      "badge": "Early alpha",
+      "title": "Zylara is in early alpha",
+      "description": "This project is in an early alpha stage, so bugs and instability are expected. You can report issues or contribute improvements on GitHub.",
+      "dontShowAgain": "Don't show again",
+      "openGithub": "Open GitHub"
+    },
     "sidebar": {
       "aria": "Conversations",
       "newChat": "New chat",
