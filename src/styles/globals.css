@@ -155,6 +155,11 @@
   --color-accent-hover: var(--accent-hover);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent-soft: var(--accent-soft);
+  /* A restrained primary-action blend: neutral ink carries the accent instead
+     of switching between a flat black/white button and a fully violet fill. */
+  --color-button-primary: color-mix(in oklab, var(--foreground) 72%, var(--accent) 28%);
+  --color-button-primary-hover: color-mix(in oklab, var(--foreground) 62%, var(--accent) 38%);
+  --color-button-primary-active: color-mix(in oklab, var(--foreground) 52%, var(--accent) 48%);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);

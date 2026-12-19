@@ -45,6 +45,33 @@ Principles:
 
 Rules: never use loose hex values in components — always `bg-background`, `text-foreground-muted`, `divide-border`, etc. **No element draws a solid outline** (`border` without a side, static `outline` or a ring used as a frame): containment comes from the contrast between `background` → `surface` → `surface-hover`/`surface-raised`. `border`/`border-strong` exist only for 1px dividers (`border-t|b|l|r|x|y`, `divide-*`, `hr`, `Separator`), scrollbars, the slider track and the calendar grid. Exceptions: transient `:focus-visible` rings and the composer's animated track. GenUI and Markdown keep the frames they already had. The brand is served as a vector asset (`public/brand/`, see §2): in the built-in Zylara theme the official colors are preserved and, in any other theme, the symbol is recolored by the tokens (`BrandMark` with `tint="theme"` — body in `accent`, cutouts in `background`, eye in `foreground`; `tint="brand"` forces the official artwork, as in the default theme card in Settings › Themes). The active send button and the "thinking" state use only `accent`/`accent-soft`.
 
+### 3.1 Button system
+
+`Button` and `IconButton` share one product-wide visual language across Chat,
+Code, Agents, Settings and the installer. They stay compact and frameless; the
+variant's surface and state color establish hierarchy, not an outline, gradient
+or shadow.
+
+| Variant | Treatment | Role |
+| --- | --- | --- |
+| `primary` | `button-primary` ink blend with `background` text; hover/pressed states move gradually toward `accent` | Main action, with a deliberate midpoint between neutral foreground and saturated accent |
+| `secondary` | `surface-hover` → `surface-active` | Neutral supporting action |
+| `subtle` | `accent-soft` + `accent` text | Low-emphasis, accent-related action |
+| `ghost` | Muted text; surface appears on hover/press | Quiet action, especially in dense toolbars |
+| `outline` | Foreground text on a transparent surface; surface appears on hover/press | Neutral action without a permanent border |
+| `danger` | `danger` fill + theme-aware `background` text | Destructive or dangerous action |
+
+The three `button-primary*` tokens are derived in Oklab from the active theme's
+`foreground` and `accent` (72/28, 62/38 and 52/48). This keeps the primary
+distinct from neutral secondary actions without turning every CTA into a flat
+purple block, and its inverse text stays legible in light and dark themes.
+`IconButton` uses the same variants, defaults to `ghost`, and uses
+`accent-soft`/`accent` for a pressed state. Focus keeps the transient accent
+ring; loading remains a spinner + `aria-busy`, disabled controls remain visibly
+disabled. Existing target sizes stay at 32/36px for text buttons and 32/36/40px
+for icon buttons; small controls use `rounded-lg`, standard controls
+`rounded-xl`, and large icon controls `rounded-2xl`.
+
 ## 4. Typography
 
 - Family: **Inter Variable** (`--font-sans`), Segoe UI fallback; monospace **JetBrains Mono Variable**.

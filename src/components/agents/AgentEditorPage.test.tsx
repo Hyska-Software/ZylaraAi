@@ -89,9 +89,9 @@ describe('AgentEditorPage — criação', () => {
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Pode usar' }));
 
     for (const label of BASIC_ACTIONS) {
-      expect(screen.getByRole('switch', { name: label }).getAttribute('aria-checked')).toBe(
-        'true',
-      );
+      const capabilitySwitch = screen.getByRole('switch', { name: label });
+      expect(capabilitySwitch.getAttribute('aria-checked')).toBe('true');
+      expect(capabilitySwitch.parentElement?.classList.contains('justify-between')).toBe(true);
     }
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Ajustes' }));
@@ -117,6 +117,8 @@ describe('AgentEditorPage — criação', () => {
     const shellSwitch = screen.getByRole('switch', { name: 'Terminal e comandos' });
     expect(codeSwitch.getAttribute('aria-checked')).toBe('true');
     expect(shellSwitch.getAttribute('aria-checked')).toBe('false');
+    expect(codeSwitch.parentElement?.classList.contains('justify-between')).toBe(true);
+    expect(shellSwitch.parentElement?.classList.contains('justify-between')).toBe(true);
 
     fireEvent.click(shellSwitch);
     expect(shellSwitch.getAttribute('aria-checked')).toBe('true');

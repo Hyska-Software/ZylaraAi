@@ -8,20 +8,19 @@ export type ButtonSize = 'sm' | 'md' | 'icon' | 'icon-sm';
 
 export const buttonVariants: Record<ButtonVariant, string> = {
   primary:
-    'bg-foreground text-background hover:bg-foreground/90 active:bg-foreground/85',
-  secondary:
-    'bg-surface-hover text-foreground hover:bg-surface-active',
-  ghost: 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
-  subtle: 'bg-surface-hover text-foreground hover:bg-surface-active',
-  danger: 'bg-danger text-accent-foreground hover:bg-danger/90 active:bg-danger/85',
-  outline:
-    'bg-transparent text-foreground hover:bg-surface-hover',
+    'bg-button-primary text-background font-semibold hover:bg-button-primary-hover active:bg-button-primary-active',
+  secondary: 'bg-surface-hover text-foreground hover:bg-surface-active active:bg-surface-active',
+  ghost:
+    'text-foreground-muted hover:bg-surface-hover hover:text-foreground active:bg-surface-active active:text-foreground',
+  subtle: 'bg-accent-soft text-accent hover:bg-accent-soft/80 active:bg-accent-soft/70',
+  danger: 'bg-danger text-background font-semibold hover:bg-danger/90 active:bg-danger/80',
+  outline: 'bg-transparent text-foreground hover:bg-surface-hover active:bg-surface-active',
 };
 
 export const buttonSizes: Record<ButtonSize, string> = {
   sm: 'h-8 gap-1.5 rounded-lg px-2.5 text-[13px]',
-  md: 'h-9 gap-2 rounded-lg px-3.5 text-sm',
-  icon: 'size-9 rounded-lg p-0',
+  md: 'h-9 gap-2 rounded-xl px-3.5 text-sm',
+  icon: 'size-9 rounded-xl p-0',
   'icon-sm': 'size-8 rounded-lg p-0',
 };
 
@@ -36,9 +35,9 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   rightIcon?: React.ReactNode;
 }
 
-const BASE =
+export const buttonBaseClasses =
   'relative inline-flex shrink-0 select-none items-center justify-center font-medium tracking-tight ' +
-  'transition-[color,background-color,opacity] duration-150 ' +
+  'transition-[color,background-color,opacity] duration-150 ease-out-soft ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background ' +
   'disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress ' +
   '[&_svg]:pointer-events-none [&_svg]:shrink-0 motion-reduce:transition-none';
@@ -59,7 +58,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
   },
   ref,
 ) {
-  const classes = cn(BASE, buttonVariants[variant], buttonSizes[size], className);
+  const classes = cn(buttonBaseClasses, buttonVariants[variant], buttonSizes[size], className);
   const content = (
     <>
       {loading ? <Spinner size={size === 'sm' || size === 'icon-sm' ? 'xs' : 'sm'} /> : leftIcon}

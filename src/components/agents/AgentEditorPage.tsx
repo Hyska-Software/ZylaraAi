@@ -1104,7 +1104,7 @@ export function AgentEditorPage() {
                           label={t(`editor.capabilities.${key}.label` as never)}
                           description={t(`editor.capabilities.${key}.description` as never)}
                           align="start"
-                          className="min-w-0 flex-1 gap-3"
+                          className="min-w-0 flex-1 justify-between gap-3"
                         />
                       </div>
                     );
