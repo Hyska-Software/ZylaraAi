@@ -132,9 +132,20 @@ describe('AgentMemoryPanel', () => {
     expect(screen.getByText(/As memórias ficam preservadas/)).toBeTruthy();
   });
 
-  it('asks for the agent to be saved when there is no id yet', () => {
-    render(<AgentMemoryPanel agentId={null} memoryEnabled />);
+  it('keeps the surfaces container and custom class when the agent is unsaved', () => {
+    const { container } = render(
+      <AgentMemoryPanel agentId={null} memoryEnabled className="memory-panel-extra" />,
+    );
     expect(screen.getByText(/Salve o agente primeiro/)).toBeTruthy();
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.className).toContain('@container');
+    expect(root.className).toContain('memory-panel-extra');
+  });
+
+  it('announces memory-load errors as an alert', async () => {
+    mocks.listAgentMemories.mockRejectedValue(new Error('offline'));
+    render(<AgentMemoryPanel agentId="agent-1" memoryEnabled />);
+    expect(await screen.findByRole('alert')).toBeTruthy();
   });
 
   it('keeps the classic chrome for the right side panel', async () => {

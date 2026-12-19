@@ -1214,6 +1214,7 @@
     "subtitle": "Follow everything your agents are doing, from one place.",
     "refresh": "Refresh",
     "board": "Task board",
+    "loading": "Loading activity…",
     "filtersAria": "Filter work",
     "filters": {
       "all": "All",

@@ -611,9 +611,11 @@ export function AgentEditorPage() {
                   <Cpu aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
                   <span className="truncate">{model?.name || form.modelId || '—'}</span>
                 </span>
-                <span className="agent-frame flex items-center gap-1.5 rounded-full bg-surface-raised/70 px-2.5 py-1 text-[11px] font-medium text-foreground-muted">
+                <span className="agent-frame flex max-w-[17rem] min-w-0 items-center gap-1.5 rounded-full bg-surface-raised/70 px-2.5 py-1 text-[11px] font-medium text-foreground-muted">
                   <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
-                  {t(PERMISSION_LABEL_KEYS[form.permissionMode] as never)}
+                  <span className="min-w-0 truncate">
+                    {t(PERMISSION_LABEL_KEYS[form.permissionMode] as never)}
+                  </span>
                 </span>
               </div>
             </div>

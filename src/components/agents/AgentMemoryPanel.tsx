@@ -205,9 +205,9 @@ export function AgentMemoryPanel({
       );
     }
     return (
-      <AgentEmptyState icon={Brain} className={className}>
-        {t('memory.saveFirst')}
-      </AgentEmptyState>
+      <div className={cn('@container space-y-3', className)}>
+        <AgentEmptyState icon={Brain}>{t('memory.saveFirst')}</AgentEmptyState>
+      </div>
     );
   }
 
@@ -656,7 +656,10 @@ export function AgentMemoryPanel({
               <AgentSkeleton rows={3} />
             </div>
           ) : error ? (
-            <div className="agent-frame-strong flex flex-wrap items-center gap-2 rounded-xl bg-danger-soft px-3 py-2 text-[12px] text-danger">
+            <div
+              role="alert"
+              className="agent-frame-strong flex flex-wrap items-center gap-2 rounded-xl bg-danger-soft px-3 py-2 text-[12px] text-danger"
+            >
               <AlertCircle aria-hidden="true" className="size-3.5 shrink-0" />
               <span>
                 {t('memory.loadError')}

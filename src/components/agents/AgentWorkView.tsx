@@ -6,16 +6,22 @@ import {
   ListChecks,
   MessageSquare,
   RefreshCw,
+  Sparkles,
   Square,
   Timer,
 } from 'lucide-react';
 
 import { AgentAvatar } from './AgentAvatar';
-import { AgentAmbientBackdrop, AgentEmptyState, AgentIconTile } from './AgentSurfaces';
+import {
+  AgentAmbientBackdrop,
+  AgentEmptyState,
+  AgentIconTile,
+  AgentSurface,
+} from './AgentSurfaces';
 import { AgentSuggestionCard } from './AgentSuggestionCard';
 import { TASK_RESUMABLE_STATUSES, taskStatusMeta } from './agentTaskStatus';
 import { PageContent } from '@/components/layout/PageContent';
-import { Badge, Button } from '@/components/ui';
+import { Badge, Button, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
   activityConversationLabel,
@@ -50,6 +56,7 @@ function Row({
   agentId,
   badge,
   action,
+  delay = 0,
 }: {
   icon: React.ReactNode;
   title: string;
@@ -57,15 +64,19 @@ function Row({
   agentId?: string | null;
   badge?: { label: string; tone: 'warning' | 'accent' | 'neutral' | 'success' | 'danger' };
   action?: React.ReactNode;
+  delay?: number;
 }) {
   const agents = useAgentStore((state) => state.agentsById);
   const agent = agentId ? agents[agentId] : undefined;
   return (
-    <article className="agent-frame agent-lift agent-reveal flex items-center gap-3 rounded-xl bg-surface-raised/70 p-3 backdrop-blur-sm transition-colors hover:bg-surface-hover/60">
+    <article
+      style={{ animationDelay: `${Math.min(delay, 210)}ms` }}
+      className="agent-frame agent-lift agent-reveal flex items-center gap-3 rounded-xl bg-surface-raised/70 p-3 backdrop-blur-sm transition-colors hover:bg-surface-hover/60"
+    >
       {agent ? (
         <AgentAvatar avatar={agent.avatar} size="sm" />
       ) : (
-        <span className="agent-frame flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft/60 text-accent">
+        <span aria-hidden="true" className="agent-frame flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft/60 text-accent">
           {icon}
         </span>
       )}
@@ -73,7 +84,7 @@ function Row({
         <p className="truncate text-[13px] font-medium text-foreground">{title}</p>
         {meta ? (
           <p className="flex items-center gap-1.5 truncate text-[11px] text-foreground-muted">
-            <Timer className="size-3 shrink-0" />
+            <Timer aria-hidden="true" className="size-3 shrink-0" />
             {meta}
           </p>
         ) : null}
@@ -100,7 +111,7 @@ export function AgentWorkView() {
   const codeSessions = useCodeStore((state) => state.byConversation);
   const queueByConversation = useMessageQueueStore((state) => state.byConversation);
   const setAgentTaskBoardOpen = useUiStore((state) => state.setAgentTaskBoardOpen);
-  const { tasks, attentionTasks, activeTurns, error, reload } = useAgentActivity(true);
+  const { tasks, attentionTasks, activeTurns, error, isLoading, reload } = useAgentActivity(true);
   const suggestionsByConversation = useAgentSuggestionStore((state) => state.byConversation);
   const loadSuggestions = useAgentSuggestionStore((state) => state.load);
   const agentConversationIds = useMemo(
@@ -162,7 +173,7 @@ export function AgentWorkView() {
   const show = (section: Exclude<WorkFilter, 'all' | 'done'>) =>
     filter === 'all' || filter === section;
 
-  const taskRow = (task: AgentTask) => {
+  const taskRow = (task: AgentTask, index: number) => {
     const meta = taskStatusMeta(task.status);
     const conversationId = task.originConversationId ?? task.conversationId;
     return (
@@ -172,6 +183,7 @@ export function AgentWorkView() {
         title={t('workView.task', { title: task.title })}
         meta={conversationId ? activityConversationLabel(conversations, agents, conversationId) : undefined}
         agentId={task.ownerAgentId}
+        delay={index * 30}
         badge={{ label: t(meta.labelKey as never), tone: meta.badge }}
         action={
           TASK_RESUMABLE_STATUSES.includes(task.status) ? (
@@ -181,7 +193,7 @@ export function AgentWorkView() {
               onClick={() => void api.resumeAgentTask(task.id).then(() => reload())}
               aria-label={t('workView.resume')}
             >
-              <RefreshCw className="mr-1.5 size-3.5" />
+              <RefreshCw aria-hidden="true" className="mr-1.5 size-3.5" />
               {t('workView.resume')}
             </Button>
           ) : undefined
@@ -193,11 +205,11 @@ export function AgentWorkView() {
   return (
     <div className="relative h-full min-h-0 overflow-hidden">
       <AgentAmbientBackdrop />
-      <div className="relative z-10 h-full min-h-0 overflow-y-auto px-6 py-5">
-      <PageContent className="flex flex-col gap-5">
+      <div className="relative z-10 h-full min-h-0 overflow-y-auto">
+      <PageContent className="flex flex-col gap-5 px-6 py-5">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
-            <AgentIconTile icon={ListChecks} size="lg" />
+            <AgentIconTile icon={Sparkles} size="lg" />
             <div className="min-w-0">
               <h1 className="text-lg font-semibold tracking-tight text-foreground">
                 {t('workView.title')}
@@ -205,7 +217,7 @@ export function AgentWorkView() {
               <p className="mt-0.5 text-[12px] text-foreground-muted">{t('workView.subtitle')}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               variant="secondary"
@@ -245,6 +257,16 @@ export function AgentWorkView() {
           ))}
         </div>
 
+        {isLoading ? (
+          <AgentSurface
+            role="status"
+            className="flex min-h-40 flex-col items-center justify-center gap-3 px-4 py-8 text-[13px] text-foreground-muted"
+          >
+            <Spinner size="sm" />
+            <p>{t('workView.loading')}</p>
+          </AgentSurface>
+        ) : (
+          <>
         {error ? (
           <p
             role="alert"
@@ -260,12 +282,13 @@ export function AgentWorkView() {
             <h2 className="text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle">
               {t('workView.sections.attention')}
             </h2>
-            {approvals.map(({ conversationId, approval }) => (
+            {approvals.map(({ conversationId, approval }, index) => (
               <Row
                 key={approval.id}
                 icon={<AlertTriangle className="size-4" />}
                 title={t('workView.approval', { title: approval.title })}
                 meta={activityConversationLabel(conversations, agents, conversationId)}
+                delay={index * 30}
                 badge={{ label: t('workView.review'), tone: 'warning' }}
                 action={
                   <Button size="sm" onClick={() => focus(conversationId)}>
@@ -274,12 +297,13 @@ export function AgentWorkView() {
                 }
               />
             ))}
-            {questions.map(({ conversationId, question }) => (
+            {questions.map(({ conversationId, question }, index) => (
               <Row
                 key={question.id}
                 icon={<MessageSquare className="size-4" />}
                 title={t('workView.question', { text: question.questions[0]?.question ?? '' })}
                 meta={activityConversationLabel(conversations, agents, conversationId)}
+                delay={(approvals.length + index) * 30}
                 badge={{ label: t('workView.answer'), tone: 'accent' }}
                 action={
                   <Button size="sm" onClick={() => focus(conversationId)}>
@@ -307,7 +331,7 @@ export function AgentWorkView() {
             <h2 className="text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle">
               {t('workView.sections.running')}
             </h2>
-            {runningStreams.map((stream) => (
+            {runningStreams.map((stream, index) => (
               <Row
                 key={stream.turnId}
                 icon={<Timer className="size-4" />}
@@ -316,19 +340,20 @@ export function AgentWorkView() {
                 })}
                 meta={t('workView.elapsed', { elapsed: elapsedLabel(stream.startedAt) })}
                 agentId={conversations.find((entry) => entry.id === stream.conversationId)?.agentId}
+                delay={index * 30}
                 action={
                   <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => void stopConversation(stream.conversationId)}
                   >
-                    <Square className="mr-1.5 size-3.5" />
+                    <Square aria-hidden="true" className="mr-1.5 size-3.5" />
                     {t('common:actions.stop')}
                   </Button>
                 }
               />
             ))}
-            {backgroundTurns.map((turn) => (
+            {backgroundTurns.map((turn, index) => (
               <Row
                 key={turn.turnId}
                 icon={<Timer className="size-4" />}
@@ -337,13 +362,14 @@ export function AgentWorkView() {
                 })}
                 meta={t('workView.elapsed', { elapsed: elapsedLabel(turn.startedAt) })}
                 agentId={conversations.find((entry) => entry.id === turn.conversationId)?.agentId}
+                delay={(runningStreams.length + index) * 30}
                 action={
                   <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => void stopConversation(turn.conversationId)}
                   >
-                    <Square className="mr-1.5 size-3.5" />
+                    <Square aria-hidden="true" className="mr-1.5 size-3.5" />
                     {t('common:actions.stop')}
                   </Button>
                 }
@@ -360,7 +386,7 @@ export function AgentWorkView() {
             <h2 className="text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle">
               {t('workView.sections.queued')}
             </h2>
-            {queued.map(([conversationId, items]) => (
+            {queued.map(([conversationId, items], index) => (
               <Row
                 key={conversationId}
                 icon={<MessageSquare className="size-4" />}
@@ -370,6 +396,7 @@ export function AgentWorkView() {
                 })}
                 meta={items[0]?.content}
                 agentId={conversations.find((entry) => entry.id === conversationId)?.agentId}
+                delay={index * 30}
                 action={
                   <Button size="sm" onClick={() => focus(conversationId)}>
                     {t('workView.open')}
@@ -388,12 +415,13 @@ export function AgentWorkView() {
             <h2 className="text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle">
               {t('workView.sections.done')}
             </h2>
-            {recentDone.map((task) => (
+            {recentDone.map((task, index) => (
               <Row
                 key={task.id}
                 icon={<CheckCircle2 className="size-4" />}
                 title={t('workView.task', { title: task.title })}
                 agentId={task.ownerAgentId}
+                delay={index * 30}
                 badge={{
                   label: t(taskStatusMeta(task.status).labelKey as never),
                   tone: taskStatusMeta(task.status).badge,
@@ -404,6 +432,8 @@ export function AgentWorkView() {
               <AgentEmptyState icon={CheckCircle2}>{t('workView.empty')}</AgentEmptyState>
             ) : null}
           </section>
+        )}
+          </>
         )}
       </PageContent>
       </div>

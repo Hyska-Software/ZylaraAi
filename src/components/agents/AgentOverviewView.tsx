@@ -337,7 +337,7 @@ export function AgentOverviewView() {
                                 {item.title}
                               </span>
                               <span className="block truncate text-[11px] text-foreground-muted">
-                                {agent?.name ?? '—'} ·{' '}
+                                {agent?.name ?? t('unknownAgent')} ·{' '}
                                 {item.kind === 'routine'
                                   ? t('overview.agenda.routine')
                                   : t('overview.agenda.task')}
@@ -369,17 +369,18 @@ export function AgentOverviewView() {
                       </AgentEmptyState>
                     ) : (
                       <div className="space-y-1.5">
-                        {recentAgents.map((usage) => {
+                        {recentAgents.map((usage, index) => {
                           const agent = agentsById[usage.agentId];
                           return (
                             <button
                               key={usage.agentId}
                               type="button"
                               onClick={() => openAgent(usage.agentId)}
+                              style={{ animationDelay: `${Math.min(index * 30, 210)}ms` }}
                               aria-label={t('overview.recent.open', {
                                 name: agent?.name ?? usage.agentId,
                               })}
-                              className="agent-frame agent-lift flex w-full items-center gap-3 rounded-xl bg-surface/60 px-3 py-2.5 text-left transition-colors hover:bg-surface-hover/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                              className="agent-frame agent-lift agent-reveal flex w-full items-center gap-3 rounded-xl bg-surface/60 px-3 py-2.5 text-left transition-colors hover:bg-surface-hover/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                             >
                               <AgentAvatar
                                 size="sm"

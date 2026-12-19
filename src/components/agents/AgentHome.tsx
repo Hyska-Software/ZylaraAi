@@ -151,12 +151,14 @@ export function AgentWelcome({
               </span>
             ) : null}
             {usage && usage.turns > 0 ? (
-              <span className="agent-frame flex items-center gap-1.5 rounded-full bg-surface-raised/70 px-3 py-1.5 text-[11px] tabular-nums text-foreground-muted">
+              <span className="agent-frame flex max-w-full min-w-0 items-center gap-1.5 rounded-full bg-surface-raised/70 px-3 py-1.5 text-[11px] tabular-nums text-foreground-muted">
                 <Gauge aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
-                {t('home.tokensCost', {
-                  tokens: formatUsageTokens(usage.totalTokens),
-                  cost: formatUsageCost(usage.cost),
-                })}
+                <span className="min-w-0 truncate">
+                  {t('home.tokensCost', {
+                    tokens: formatUsageTokens(usage.totalTokens),
+                    cost: formatUsageCost(usage.cost),
+                  })}
+                </span>
               </span>
             ) : null}
           </div>

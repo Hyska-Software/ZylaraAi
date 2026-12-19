@@ -1214,6 +1214,7 @@
     "subtitle": "Acompanhe tudo que seus agentes estão fazendo em um só lugar.",
     "refresh": "Atualizar",
     "board": "Quadro de tarefas",
+    "loading": "Carregando atividade…",
     "filtersAria": "Filtrar trabalho",
     "filters": {
       "all": "Tudo",

@@ -331,7 +331,7 @@ export function AgentStatsView() {
                             return (
                               <tr
                                 key={`${row.providerId}:${row.modelId}`}
-                                className="border-t border-border/70 transition-colors hover:bg-surface-hover/40"
+                                className="border-b border-border/60 transition-colors hover:bg-surface-hover/40 last:border-b-0"
                               >
                                 <td className="min-w-40 px-4 py-2.5 align-top sm:px-5">
                                   <span className="block truncate font-medium text-foreground">
