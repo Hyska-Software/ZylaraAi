@@ -382,6 +382,10 @@ mod tests {
         let snapshot = embedded_snapshot();
         assert_eq!(snapshot.version, "1.0.0");
         assert!(snapshot.agents.len() >= 40);
+        assert!(
+            snapshot.agents.iter().all(|agent| agent.id != "agoragentic-acp"),
+            "retired Agoragentic npm entry must stay out of the bundled first-launch snapshot"
+        );
         assert_eq!(validate_manifests(snapshot.agents.clone()).len(), snapshot.agents.len());
         let ids: std::collections::BTreeSet<_> = snapshot.agents.iter().map(|agent| &agent.id).collect();
         assert_eq!(ids.len(), snapshot.agents.len());
