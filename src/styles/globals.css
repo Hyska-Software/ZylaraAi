@@ -328,6 +328,43 @@
   }
 }
 
+/* Agent surfaces: ambient backdrop, reveal and avatar halo. Kept token-driven
+   so every theme (light, dark, installed themes) inherits the same language. */
+@keyframes agent-ambient-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(20px, 16px, 0) scale(1.07);
+  }
+  100% {
+    transform: translate3d(-14px, 22px, 0) scale(0.97);
+  }
+}
+
+@keyframes agent-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes agent-pulse-halo {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.06);
+  }
+}
+
 @keyframes ripple {
   0% {
     transform: scale(0.95);
@@ -518,6 +555,115 @@
   }
   .mask-fade-b {
     mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent 100%);
+  }
+
+  /* Agent surfaces frame: a tokenized hairline drawn with an inset shadow so
+     the design guard (no closed `border` utilities) stays intact while the
+     agent editor, profile and settings keep visible element borders. */
+  .agent-frame {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 88%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent),
+      0 16px 36px -28px hsl(var(--shadow-color) / 0.3);
+  }
+  .agent-frame-strong {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--accent) 46%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
+      0 18px 38px -28px hsl(var(--shadow-color) / 0.42);
+  }
+  .agent-ambient {
+    background:
+      radial-gradient(
+        120% 75% at 8% 0%,
+        color-mix(in oklab, var(--accent) 11%, transparent),
+        transparent 56%
+      ),
+      radial-gradient(
+        90% 65% at 100% 4%,
+        color-mix(in oklab, var(--success) 7%, transparent),
+        transparent 55%
+      ),
+      linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--surface) 62%, var(--background)) 0%,
+        var(--background) 62%
+      );
+  }
+  .agent-grid {
+    background-image: radial-gradient(
+      color-mix(in oklab, var(--border-strong) 55%, transparent) 1px,
+      transparent 1.2px
+    );
+    background-size: 22px 22px;
+    -webkit-mask-image: radial-gradient(85% 55% at 50% 0%, black 0%, transparent 78%);
+    mask-image: radial-gradient(85% 55% at 50% 0%, black 0%, transparent 78%);
+    opacity: 0.55;
+  }
+  .agent-blob {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(52px);
+    opacity: 0.4;
+    animation: agent-ambient-drift 20s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+  .agent-blob-a {
+    top: -13rem;
+    left: -8rem;
+    width: 28rem;
+    height: 28rem;
+    background: color-mix(in oklab, var(--accent) 24%, transparent);
+  }
+  .agent-blob-b {
+    top: -11rem;
+    right: -9rem;
+    width: 24rem;
+    height: 24rem;
+    background: color-mix(in oklab, var(--success) 17%, transparent);
+    animation-duration: 24s;
+    animation-delay: -9s;
+  }
+  .agent-reveal {
+    /* `backwards` (not `both`): the reveal keyframes hold the start state during
+       the stagger delay, then release `transform` so `.agent-lift:hover` can
+       still lift the card after the animation completes. */
+    animation: agent-reveal 260ms var(--ease-out-soft) backwards;
+  }
+  .agent-halo {
+    animation: agent-pulse-halo 4.8s ease-in-out infinite;
+  }
+  .agent-lift {
+    transition:
+      transform 180ms var(--ease-out-soft),
+      box-shadow 180ms var(--ease-out-soft),
+      background-color 180ms ease,
+      color 180ms ease;
+  }
+  .agent-lift:hover {
+    transform: translateY(-1px);
+  }
+  .agent-skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--surface-hover) 20%,
+      var(--surface-active) 50%,
+      var(--surface-hover) 80%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.6s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-blob,
+  .agent-halo,
+  .agent-reveal,
+  .agent-skeleton {
+    animation: none;
+  }
+  .agent-lift:hover {
+    transform: none;
   }
 }
 

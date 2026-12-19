@@ -259,6 +259,7 @@ Option groups are named within dense pages (`SettingsGroupLabel`) without hiding
 | Agent execution (composer) | a light comet orbits the composer perimeter over 5.6s to draw attention to the active state; with `reduceMotion`, the perimeter stays a static accent line |
 | Step timeline | activity row fades in, spinner while running |
 | Drag reordering (lists and tabs) | lifted item (scale 1.03) follows the cursor; destination line fades in; neighbors and dropped item interpolate to the new position in 180ms ease-out-soft |
+| Agent surfaces | ambient backdrop blobs drift slowly (20–24s), cards/rows reveal with a 10px rise + fade (260ms), avatar halos pulse (4.8s), lift on hover (1px, 180ms); `prefers-reduced-motion` disables drift, reveal, halo and skeleton shimmer, keeping the static layout |
 | Streaming caret | blink 1.1s |
 | Button hover | 120ms |
 
@@ -345,6 +346,41 @@ The following are literal pt-BR interface strings; they are kept as product copy
   user reviews, multiple `primary` actions, **colored note boxes
   (`callout`, deprecated)**, emoji, or Markdown in props. Details and limits:
   `docs/GENUI.md`.
+
+## 15.1 Agent surfaces
+
+The Agents layout (editor, home/profile, overview/stats/work dashboards, editor
+memory and avatar panels and Settings → Agents) shares one visual language built
+on `src/components/agents/AgentSurfaces.tsx` and the token-driven utilities in
+`src/styles/globals.css`. The right side panel (`AgentPanel` tabs and Data tab)
+keeps its original compact chrome; `AgentMemoryPanel` renders the editorial
+surfaces by default and the classic chrome with `appearance="classic"` inside
+the right panel's Data tab.
+
+- **Ambient backdrop**: `AgentAmbientBackdrop` layers `.agent-ambient` (accent +
+  success radials over the background), `.agent-grid` (masked dot grid) and two
+  slow `.agent-blob` glows, all `aria-hidden` and non-interactive.
+- **Framed surfaces**: `AgentSurface` / `AgentSection` / `AgentStatTile` use
+  `.agent-frame` (and `.agent-frame-strong` for selected or accent states). The
+  frame is an inset `box-shadow` built from `--border`/`--accent`, not a closed
+  `border` utility: the design guard in `design-borders.test.ts` still forbids
+  four-sided borders, while agent cards keep a visible hairline. Top hairline
+  gradients and card headers are decorative.
+- **Tabs**: `AgentTab` wraps the shared Radix trigger (pill variant) with an
+  accent wash, underline indicator and decorative icon (`aria-hidden`); the
+  accessible name stays the exact locale label. The editor's section tab bar and
+  the avatar picker use `AgentTab`; the editor memory Private/Shared tablist uses
+  the same frame + active accent treatment, and selected items use
+  `agent-frame-strong`.
+- **Cards and rows**: selectable/toggleable items use `.agent-frame` +
+  `.agent-lift` with an accent-tinted `AgentIconTile`; pinned items and active
+  capabilities gain the strong frame; empty/loading states use
+  `AgentEmptyState` and the shimmering `AgentSkeleton`.
+- **Motion**: `.agent-reveal` staggers entry with an `animationDelay`; all motion
+  is disabled under `prefers-reduced-motion` and the `reduceMotion` setting.
+- **Tokens only**: colors, radii and shadows come from design tokens; no loose
+  hex values. Sibling `Settings → Agents` reuses the frame/icon treatment for
+  its intro and warning blocks without changing shared settings primitives.
 
 ## 16. Generative UI in conversation (Chat, Code, and Agents)
 

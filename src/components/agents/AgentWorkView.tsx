@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 
 import { AgentAvatar } from './AgentAvatar';
+import { AgentAmbientBackdrop, AgentEmptyState, AgentIconTile } from './AgentSurfaces';
 import { AgentSuggestionCard } from './AgentSuggestionCard';
 import { TASK_RESUMABLE_STATUSES, taskStatusMeta } from './agentTaskStatus';
 import { PageContent } from '@/components/layout/PageContent';
@@ -30,6 +31,7 @@ import {
 } from '@/lib/store';
 import { useMessageQueueStore } from '@/lib/store/messageQueueStore';
 import type { AgentTask } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 type WorkFilter = 'all' | 'attention' | 'running' | 'queued' | 'done';
 
@@ -59,8 +61,16 @@ function Row({
   const agents = useAgentStore((state) => state.agentsById);
   const agent = agentId ? agents[agentId] : undefined;
   return (
-    <article className="flex items-center gap-3 rounded-lg bg-surface p-3 transition-colors hover:bg-surface-hover/60">
-      {agent ? <AgentAvatar avatar={agent.avatar} size="sm" /> : <span className="text-accent">{icon}</span>}
+    <article className="agent-frame agent-lift agent-reveal flex items-center gap-3 rounded-xl bg-surface-raised/70 p-3 backdrop-blur-sm transition-colors hover:bg-surface-hover/60">
+      {agent ? (
+        <span className="agent-frame flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-hover/70">
+          <AgentAvatar avatar={agent.avatar} size="sm" />
+        </span>
+      ) : (
+        <span className="agent-frame flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft/60 text-accent">
+          {icon}
+        </span>
+      )}
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13px] font-medium text-foreground">{title}</p>
         {meta ? (
@@ -183,42 +193,67 @@ export function AgentWorkView() {
   };
 
   return (
-    <div className="h-full min-h-0 overflow-y-auto px-6 py-5">
+    <div className="relative h-full min-h-0 overflow-hidden">
+      <AgentAmbientBackdrop />
+      <div className="relative z-10 h-full min-h-0 overflow-y-auto px-6 py-5">
       <PageContent className="flex flex-col gap-5">
         <header className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-[13px] font-semibold">{t('workView.title')}</h1>
-            <p className="mt-1 text-[13px] text-foreground-muted">{t('workView.subtitle')}</p>
+          <div className="flex min-w-0 items-start gap-3">
+            <AgentIconTile icon={ListChecks} size="lg" />
+            <div className="min-w-0">
+              <h1 className="text-lg font-semibold tracking-tight text-foreground">
+                {t('workView.title')}
+              </h1>
+              <p className="mt-0.5 text-[12px] text-foreground-muted">{t('workView.subtitle')}</p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="secondary" onClick={() => void reload()}>
-              <RefreshCw className="mr-1.5 size-3.5" />
+            <Button
+              size="sm"
+              variant="secondary"
+              className="agent-frame rounded-xl bg-surface-raised/70"
+              onClick={() => void reload()}
+            >
+              <RefreshCw aria-hidden="true" className="mr-1.5 size-3.5" />
               {t('workView.refresh')}
             </Button>
             <Button size="sm" variant="secondary" onClick={() => setAgentTaskBoardOpen(true)}>
-              <ListChecks className="mr-1.5 size-3.5" />
+              <ListChecks aria-hidden="true" className="mr-1.5 size-3.5" />
               {t('workView.board')}
             </Button>
           </div>
         </header>
 
-        <div role="group" aria-label={t('workView.filtersAria')} className="flex flex-wrap gap-2">
+        <div
+          role="group"
+          aria-label={t('workView.filtersAria')}
+          className="agent-frame flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-surface-raised/70 p-1 backdrop-blur-sm"
+        >
           {FILTERS.map((value) => (
-            <Button
+            <button
               key={value}
-              size="sm"
-              variant={filter === value ? 'primary' : 'ghost'}
+              type="button"
               aria-pressed={filter === value}
               onClick={() => setFilter(value)}
+              className={cn(
+                'h-8 rounded-lg px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                filter === value
+                  ? 'agent-frame-strong bg-accent-soft/60 text-accent'
+                  : 'text-foreground-muted hover:bg-surface-hover/70 hover:text-foreground',
+              )}
             >
               {t(`workView.filters.${value}` as never)}
-            </Button>
+            </button>
           ))}
         </div>
 
         {error ? (
-          <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-[12px] text-danger">
-            {t('workView.error', { error })}
+          <p
+            role="alert"
+            className="agent-frame-strong flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2 text-[12px] text-danger"
+          >
+            <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+            <span>{t('workView.error', { error })}</span>
           </p>
         ) : null}
 
@@ -264,7 +299,7 @@ export function AgentWorkView() {
               attentionTasks.length +
               suggestions.length ===
             0 ? (
-              <p className="text-[12px] text-foreground-muted">{t('workView.empty')}</p>
+              <AgentEmptyState icon={CheckCircle2}>{t('workView.empty')}</AgentEmptyState>
             ) : null}
           </section>
         )}
@@ -317,7 +352,7 @@ export function AgentWorkView() {
               />
             ))}
             {runningStreams.length + backgroundTurns.length === 0 ? (
-              <p className="text-[12px] text-foreground-muted">{t('workView.empty')}</p>
+              <AgentEmptyState icon={Timer}>{t('workView.empty')}</AgentEmptyState>
             ) : null}
           </section>
         )}
@@ -345,7 +380,7 @@ export function AgentWorkView() {
               />
             ))}
             {queued.length === 0 ? (
-              <p className="text-[12px] text-foreground-muted">{t('workView.empty')}</p>
+              <AgentEmptyState icon={MessageSquare}>{t('workView.empty')}</AgentEmptyState>
             ) : null}
           </section>
         )}
@@ -368,11 +403,12 @@ export function AgentWorkView() {
               />
             ))}
             {recentDone.length === 0 ? (
-              <p className="text-[12px] text-foreground-muted">{t('workView.empty')}</p>
+              <AgentEmptyState icon={CheckCircle2}>{t('workView.empty')}</AgentEmptyState>
             ) : null}
           </section>
         )}
       </PageContent>
+      </div>
     </div>
   );
 }

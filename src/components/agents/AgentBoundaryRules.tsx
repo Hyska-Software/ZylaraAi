@@ -1,11 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Loader2, Plus, ShieldBan, ShieldCheck, Trash2 } from 'lucide-react';
+import {
+  AlertCircle,
+  Info,
+  Loader2,
+  Plus,
+  Shield,
+  ShieldBan,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
+import { AgentEmptyState, AgentIconTile, AgentSection, AgentSkeleton, AgentSurface } from './AgentSurfaces';
 import { Badge, Button, IconButton, Input, Label, NativeSelect } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { ApprovalRule } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 type Matcher = 'exact' | 'prefix' | 'glob';
 type Decision = 'approved' | 'denied';
@@ -92,130 +103,165 @@ export function AgentBoundaryRules({ agentId }: { agentId: string | null }) {
   };
 
   if (!agentId) {
-    return <p className="text-[12px] text-foreground-muted">{t('boundaries.saveFirst')}</p>;
+    return (
+      <AgentSurface>
+        <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
+          <AgentIconTile icon={Shield} tone="neutral" />
+          <p className="text-[12px] leading-relaxed text-foreground-muted">
+            {t('boundaries.saveFirst')}
+          </p>
+        </div>
+      </AgentSurface>
+    );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-xl bg-surface p-4">
-        <p className="text-[12px] leading-relaxed text-foreground-muted">
-          {t('boundaries.description')}
-        </p>
-        <p className="mt-2 text-[11px] leading-relaxed text-foreground-subtle">
-          {t('boundaries.hint')}
+    <AgentSection title={t('boundaries.title')} description={t('boundaries.description')} icon={Shield}>
+      <div className="space-y-4">
+        <p className="agent-frame flex items-start gap-2.5 rounded-xl bg-surface/60 px-3 py-2.5 text-[11px] leading-relaxed text-foreground-subtle">
+          <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-accent" />
+          <span>{t('boundaries.hint')}</span>
         </p>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="boundary-tool">{t('boundaries.tool')}</Label>
-            <Input
-              id="boundary-tool"
-              value={tool}
-              onChange={(event) => setTool(event.target.value)}
-              placeholder={t('boundaries.toolPlaceholder')}
-              maxLength={120}
-            />
+        <div className="agent-frame rounded-2xl bg-surface/50 p-3.5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="boundary-tool">{t('boundaries.tool')}</Label>
+              <Input
+                id="boundary-tool"
+                value={tool}
+                onChange={(event) => setTool(event.target.value)}
+                placeholder={t('boundaries.toolPlaceholder')}
+                maxLength={120}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="boundary-matcher">{t('boundaries.matcher')}</Label>
+              <NativeSelect
+                id="boundary-matcher"
+                value={matcher}
+                onChange={(event) => setMatcher(event.target.value as Matcher)}
+              >
+                {MATCHERS.map((value) => (
+                  <option key={value} value={value}>
+                    {t(`boundaries.matchers.${value}` as never)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="boundary-pattern">{t('boundaries.pattern')}</Label>
+              <Input
+                id="boundary-pattern"
+                value={pattern}
+                onChange={(event) => setPattern(event.target.value)}
+                placeholder={t('boundaries.patternPlaceholder')}
+                maxLength={4000}
+              />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="boundary-decision">{t('boundaries.decision')}</Label>
+              <NativeSelect
+                id="boundary-decision"
+                value={decision}
+                onChange={(event) => setDecision(event.target.value as Decision)}
+              >
+                {DECISIONS.map((value) => (
+                  <option key={value} value={value}>
+                    {t(`boundaries.decisions.${value}` as never)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="boundary-matcher">{t('boundaries.matcher')}</Label>
-            <NativeSelect
-              id="boundary-matcher"
-              value={matcher}
-              onChange={(event) => setMatcher(event.target.value as Matcher)}
-            >
-              {MATCHERS.map((value) => (
-                <option key={value} value={value}>
-                  {t(`boundaries.matchers.${value}` as never)}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="boundary-pattern">{t('boundaries.pattern')}</Label>
-            <Input
-              id="boundary-pattern"
-              value={pattern}
-              onChange={(event) => setPattern(event.target.value)}
-              placeholder={t('boundaries.patternPlaceholder')}
-              maxLength={4000}
-            />
-          </div>
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="boundary-decision">{t('boundaries.decision')}</Label>
-            <NativeSelect
-              id="boundary-decision"
-              value={decision}
-              onChange={(event) => setDecision(event.target.value as Decision)}
-            >
-              {DECISIONS.map((value) => (
-                <option key={value} value={value}>
-                  {t(`boundaries.decisions.${value}` as never)}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
+
+          <Button
+            className="mt-3"
+            size="sm"
+            onClick={() => void add()}
+            disabled={busy || !tool.trim() || !pattern.trim()}
+          >
+            {busy ? (
+              <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Plus className="mr-1.5 size-3.5" aria-hidden="true" />
+            )}
+            {t('boundaries.add')}
+          </Button>
         </div>
 
-        <Button
-          className="mt-3"
-          size="sm"
-          onClick={() => void add()}
-          disabled={busy || !tool.trim() || !pattern.trim()}
-        >
-          {busy ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <Plus className="mr-1.5 size-3.5" />}
-          {t('boundaries.add')}
-        </Button>
+        {error ? (
+          <p
+            role="alert"
+            className="agent-frame-strong flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2 text-[12px] text-danger"
+          >
+            <AlertCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+            <span>{error}</span>
+          </p>
+        ) : null}
+
+        <section aria-label={t('boundaries.listAria')} className="space-y-2 border-t border-border/60 pt-4">
+          <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle">
+            {t('boundaries.list')}
+            {rules.length > 0 ? (
+              <span className="agent-frame rounded-full bg-surface/70 px-2 py-0.5 text-[10px] font-medium normal-case tabular-nums text-foreground-muted">
+                {rules.length}
+              </span>
+            ) : null}
+          </h3>
+          {loading ? (
+            <div className="space-y-2">
+              <p className="text-[12px] text-foreground-muted">{t('boundaries.loading')}</p>
+              <AgentSkeleton rows={2} />
+            </div>
+          ) : rules.length === 0 ? (
+            <AgentEmptyState icon={ShieldBan}>{t('boundaries.empty')}</AgentEmptyState>
+          ) : (
+            <ul className="space-y-1.5">
+              {[...rules].reverse().map((rule) => {
+                const approved = rule.decision === 'approved';
+                return (
+                  <li
+                    key={rule.id}
+                    className="agent-frame agent-reveal relative flex items-center gap-2.5 overflow-hidden rounded-xl bg-surface/60 px-3 py-2.5"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'absolute inset-y-2 left-0 w-0.5 rounded-full',
+                        approved ? 'bg-success' : 'bg-danger',
+                      )}
+                    />
+                    <AgentIconTile
+                      icon={approved ? ShieldCheck : ShieldBan}
+                      tone={approved ? 'success' : 'danger'}
+                      size="sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[12px] font-medium text-foreground">
+                        {rule.tool} · {rule.matcher}
+                      </p>
+                      <p className="truncate text-[10px] text-foreground-muted">{rule.pattern}</p>
+                    </div>
+                    <Badge tone={approved ? 'success' : 'danger'}>
+                      {t(`boundaries.decisions.${rule.decision}` as never)}
+                    </Badge>
+                    <IconButton
+                      label={t('boundaries.remove')}
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => void remove(rule.id)}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </IconButton>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       </div>
-
-      {error ? (
-        <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12px] text-danger">
-          {error}
-        </p>
-      ) : null}
-
-      <section aria-label={t('boundaries.listAria')} className="space-y-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle">
-          {t('boundaries.list')}
-        </h3>
-        {loading ? (
-          <p className="text-[12px] text-foreground-muted">{t('boundaries.loading')}</p>
-        ) : rules.length === 0 ? (
-          <p className="text-[12px] text-foreground-muted">{t('boundaries.empty')}</p>
-        ) : (
-          <ul className="space-y-1.5">
-            {[...rules].reverse().map((rule) => (
-              <li
-                key={rule.id}
-                className="flex items-center gap-2 rounded-xl bg-surface-hover px-3 py-2"
-              >
-                {rule.decision === 'approved' ? (
-                  <ShieldCheck aria-hidden className="size-4 shrink-0 text-success" />
-                ) : (
-                  <ShieldBan aria-hidden className="size-4 shrink-0 text-danger" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[12px] text-foreground">
-                    {rule.tool} · {rule.matcher}
-                  </p>
-                  <p className="truncate text-[10px] text-foreground-muted">{rule.pattern}</p>
-                </div>
-                <Badge tone={rule.decision === 'approved' ? 'success' : 'danger'}>
-                  {t(`boundaries.decisions.${rule.decision}` as never)}
-                </Badge>
-                <IconButton
-                  label={t('boundaries.remove')}
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => void remove(rule.id)}
-                >
-                  <Trash2 className="size-3.5" />
-                </IconButton>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
+    </AgentSection>
   );
 }

@@ -1180,6 +1180,7 @@
     "error": "Could not update the suggestion"
   },
   "boundaries": {
+    "title": "Action boundaries",
     "saveFirst": "Save the agent before adding boundaries.",
     "description": "Boundaries are action rules for this persona. They follow the agent across sessions and workspaces, and are enforced by the backend.",
     "hint": "Absence of a rule keeps the normal confirmation policy. Use * as the tool to match every tool; exact/prefix/glob control how the pattern is compared with the action target.",
@@ -1564,6 +1565,11 @@
       "settings": "Settings",
       "advanced": "Advanced"
     },
+    "sections": {
+      "identity": "Identity",
+      "model": "Model and reasoning",
+      "docker": "Docker execution"
+    },
     "templates": {
       "title": "Start with a template",
       "applied": "Template applied — review and save",
@@ -1600,8 +1606,10 @@
     "instructionsPlaceholder": "How this agent talks, what it prioritizes and how it works.",
     "instructionsNote": "Changes apply from the next reply. The base safety prompt stays above these instructions.",
     "starters": "Suggestions to start",
+    "startersPreview": "Preview",
     "startersPlaceholder": "One suggestion per line (up to 3)",
     "basicActions": "Basic actions",
+    "enabledCount": "{{enabled}} of {{total}} enabled",
     "workspace": {
       "title": "Workspace and permissions",
       "description": "Choose a folder for the agent or let the app create a separate internal folder for each conversation. Permissions still apply.",

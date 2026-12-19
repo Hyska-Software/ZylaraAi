@@ -5,6 +5,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { toast } from 'sonner';
 
 import { AgentAvatar } from './AgentAvatar';
+import { AgentTab } from './AgentSurfaces';
 import {
   Button,
   Input,
@@ -12,7 +13,6 @@ import {
   Tabs,
   TabsContent,
   TabsList,
-  TabsTrigger,
 } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
@@ -43,9 +43,11 @@ const LABEL = 'text-[11px] font-semibold uppercase tracking-wider text-foregroun
 
 function tileClass(selected: boolean): string {
   return cn(
-    'flex aspect-square items-center justify-center rounded-xl p-1 transition-colors',
+    'agent-frame agent-lift flex aspect-square items-center justify-center rounded-xl p-1.5 transition-colors',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-    selected ? 'bg-accent-soft/40' : 'bg-surface hover:bg-surface-hover',
+    selected
+      ? 'agent-frame-strong bg-accent-soft/60'
+      : 'bg-surface/60 hover:bg-surface-hover/70',
   );
 }
 
@@ -103,12 +105,17 @@ export function AgentAvatarPicker({
   const hexInvalid = customDraft.trim() !== '' && normalizeHexColor(customDraft) === null;
 
   return (
-    <div className={cn('space-y-5', className)}>
-      <div className="flex items-center justify-end">
+    <div className={cn('space-y-4', className)}>
+      <div className="agent-frame relative overflow-hidden rounded-2xl bg-surface/40 px-3 pb-3 pt-9">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <div className="agent-ambient absolute inset-0 opacity-80" />
+          <div className="agent-grid absolute inset-0" />
+        </div>
         <Button
           size="sm"
           variant="ghost"
           disabled={disabled}
+          className="absolute right-2 top-2 z-10 h-7 rounded-lg px-2 text-[11px] text-foreground-muted hover:bg-surface-hover/70 hover:text-foreground"
           onClick={() => {
             setCustomDraft('');
             onChange(DEFAULT_AGENT_AVATAR);
@@ -116,38 +123,50 @@ export function AgentAvatarPicker({
         >
           {t('avatar.reset')}
         </Button>
-      </div>
 
-      <div className="flex justify-center py-1">
-        <AgentAvatar avatar={value} size="xl" />
-      </div>
+        <div className="relative flex flex-col items-center gap-3">
+          <div className="relative flex items-center justify-center">
+            <span
+              aria-hidden="true"
+              className="agent-halo pointer-events-none absolute size-24 rounded-full bg-accent/25 blur-2xl"
+            />
+            <span className="agent-frame agent-frame-strong relative flex size-28 items-center justify-center rounded-2xl bg-surface-raised/80">
+              <AgentAvatar avatar={value} size="xl" />
+            </span>
+          </div>
 
-      <Button
-        variant="secondary"
-        className="w-full"
-        loading={uploading}
-        disabled={disabled}
-        onClick={() => void pickImage()}
-        leftIcon={<ImagePlus className="size-4" />}
-      >
-        {t('avatar.upload')}
-      </Button>
-      <p className="-mt-3 text-center text-[11px] text-foreground-subtle">
-        {t('avatar.uploadHint')}
-      </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="w-full"
+            loading={uploading}
+            disabled={disabled}
+            onClick={() => void pickImage()}
+            leftIcon={<ImagePlus className="size-4" />}
+          >
+            {t('avatar.upload')}
+          </Button>
+          <p className="text-center text-[11px] text-foreground-subtle">
+            {t('avatar.uploadHint')}
+          </p>
+        </div>
+      </div>
 
       {mascot ? (
         <Tabs defaultValue="body" className="space-y-4">
-          <TabsList className="flex w-full" aria-label={t('avatar.tabsAria')}>
-            <TabsTrigger value="body" className="flex-1">
+          <TabsList
+            className="agent-frame flex w-full gap-1 rounded-xl bg-surface/60 p-1"
+            aria-label={t('avatar.tabsAria')}
+          >
+            <AgentTab value="body" className="flex-1">
               {t('avatar.tabBody')}
-            </TabsTrigger>
-            <TabsTrigger value="color" className="flex-1">
+            </AgentTab>
+            <AgentTab value="color" className="flex-1">
               {t('avatar.tabColor')}
-            </TabsTrigger>
-            <TabsTrigger value="face" className="flex-1">
+            </AgentTab>
+            <AgentTab value="face" className="flex-1">
               {t('avatar.tabFace')}
-            </TabsTrigger>
+            </AgentTab>
           </TabsList>
 
           <TabsContent value="body" className="space-y-2">
@@ -205,11 +224,11 @@ export function AgentAvatarPicker({
               <div className="flex items-center gap-2">
                 <label
                   className={cn(
-                    'relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg p-1 transition-colors',
+                    'agent-frame relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg p-1 transition-colors',
                     'focus-within:ring-2 focus-within:ring-accent/40',
                     customColor !== null
-                      ? 'bg-accent-soft/40'
-                      : 'bg-surface hover:bg-surface-hover',
+                      ? 'agent-frame-strong bg-accent-soft/60'
+                      : 'bg-surface/60 hover:bg-surface-hover/70',
                     disabled && 'pointer-events-none opacity-60',
                   )}
                 >
@@ -274,7 +293,7 @@ export function AgentAvatarPicker({
           </TabsContent>
         </Tabs>
       ) : (
-        <section className="space-y-2">
+        <section className="agent-frame space-y-2 rounded-xl bg-surface/50 p-3">
           <p className={LABEL}>{t('avatar.shape')}</p>
           <SegmentedControl
             options={AGENT_AVATAR_SHAPES.map((option) => ({

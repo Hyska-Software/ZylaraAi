@@ -1180,6 +1180,7 @@
     "error": "Não foi possível atualizar a sugestão"
   },
   "boundaries": {
+    "title": "Limites de ação",
     "saveFirst": "Salve o agente antes de adicionar fronteiras.",
     "description": "Fronteiras são regras de ação desta persona. Elas acompanham o agente entre sessões e workspaces e são aplicadas no backend.",
     "hint": "Sem regra, vale a política de confirmação normal. Use * como ferramenta para casar com todas; exact/prefix/glob definem como o padrão é comparado ao alvo da ação.",
@@ -1564,6 +1565,11 @@
       "settings": "Ajustes",
       "advanced": "Avançado"
     },
+    "sections": {
+      "identity": "Identidade",
+      "model": "Modelo e raciocínio",
+      "docker": "Execução Docker"
+    },
     "templates": {
       "title": "Começar com um template",
       "applied": "Template aplicado — revise e salve",
@@ -1600,8 +1606,10 @@
     "instructionsPlaceholder": "Como este agente fala, o que prioriza e como trabalha.",
     "instructionsNote": "As alterações valem a partir da próxima resposta. O prompt base de segurança continua acima destas instruções.",
     "starters": "Sugestões para começar",
+    "startersPreview": "Prévia",
     "startersPlaceholder": "Uma sugestão por linha (até 3)",
     "basicActions": "Ações básicas",
+    "enabledCount": "{{enabled}} de {{total}} ativadas",
     "workspace": {
       "title": "Workspace e permissões",
       "description": "Escolha uma pasta para o agente ou deixe o aplicativo criar uma pasta interna separada para cada conversa. As permissões continuam aplicáveis.",

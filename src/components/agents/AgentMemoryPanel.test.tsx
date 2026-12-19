@@ -136,4 +136,13 @@ describe('AgentMemoryPanel', () => {
     render(<AgentMemoryPanel agentId={null} memoryEnabled />);
     expect(screen.getByText(/Salve o agente primeiro/)).toBeTruthy();
   });
+
+  it('keeps the classic chrome for the right side panel', async () => {
+    render(<AgentMemoryPanel agentId="agent-1" memoryEnabled appearance="classic" />);
+    await screen.findByText('Prefere respostas curtas.');
+    const tablist = screen.getByRole('tablist');
+    expect(tablist.className).toContain('rounded-lg');
+    expect(tablist.className).not.toContain('agent-frame');
+    expect(document.querySelector('.agent-frame')).toBeNull();
+  });
 });

@@ -1,6 +1,44 @@
 import { useTranslation } from 'react-i18next';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Bot, Loader2, Sparkles } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  BookOpen,
+  Bot,
+  Brain,
+  Clock,
+  Code2,
+  Compass,
+  Cpu,
+  FolderOpen,
+  Globe,
+  Info,
+  LayoutDashboard,
+  LayoutTemplate,
+  LifeBuoy,
+  Loader2,
+  MessageSquare,
+  Monitor,
+  MonitorSmartphone,
+  Package,
+  Palette,
+  PenLine,
+  Plug,
+  Puzzle,
+  Save,
+  ScrollText,
+  Server,
+  ShieldAlert,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Terminal,
+  UserCog,
+  UserRound,
+  Users,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 import { AgentBoundaryRules } from './AgentBoundaryRules';
@@ -9,6 +47,15 @@ import { AgentAvatar } from './AgentAvatar';
 import { AgentAvatarPicker } from './AgentAvatarPicker';
 import { AgentTemplateGallery } from './AgentTemplateGallery';
 import { AgentWorkspacePicker } from './AgentWorkspacePicker';
+import {
+  AgentAmbientBackdrop,
+  AgentEmptyState,
+  AgentIconTile,
+  AgentSection,
+  AgentSkeleton,
+  AgentSurface,
+  AgentTab,
+} from './AgentSurfaces';
 import { inputFromAgent, localizedDepartment } from './agentUtils';
 import { PageContent } from '@/components/layout/PageContent';
 import {
@@ -20,7 +67,6 @@ import {
   Tabs,
   TabsContent,
   TabsList,
-  TabsTrigger,
   Textarea,
 } from '@/components/ui';
 import { ThinkingSelector } from '@/components/models/ThinkingSelector';
@@ -33,6 +79,7 @@ import {
   templateCapabilities,
   type AgentTemplate,
 } from '@/lib/agentTemplates';
+import { formatNumber } from '@/lib/i18n/format';
 import { reasoningForModel } from '@/lib/modelMenu';
 import { AUTONOMOUS_MODE_WARNING_KEY } from '@/lib/permissionModes';
 import { selectAgent, useAgentStore, useAppStore, useChatStore, useUiStore } from '@/lib/store';
@@ -72,6 +119,44 @@ interface FormState {
   /** Plugin template this draft came from (audit only, never editable). */
   template: AgentInput['template'];
 }
+
+type BooleanCapabilityKey =
+  | 'webSearch'
+  | 'fileAccess'
+  | 'codeExecution'
+  | 'shellExecution'
+  | 'delegation'
+  | 'automation'
+  | 'sharedMemory'
+  | 'skillsWrite'
+  | 'createAgents'
+  | 'computerUse'
+  | 'screenCapture'
+  | 'browserUse'
+  | 'dockerExecution';
+
+const BASIC_CAPABILITIES: Array<{ key: BooleanCapabilityKey; icon: LucideIcon }> = [
+  { key: 'webSearch', icon: Globe },
+  { key: 'fileAccess', icon: FolderOpen },
+  { key: 'codeExecution', icon: Code2 },
+  { key: 'shellExecution', icon: Terminal },
+  { key: 'delegation', icon: Users },
+  { key: 'automation', icon: Clock },
+  { key: 'sharedMemory', icon: BookOpen },
+  { key: 'skillsWrite', icon: PenLine },
+  { key: 'createAgents', icon: UserCog },
+  { key: 'computerUse', icon: MonitorSmartphone },
+  { key: 'screenCapture', icon: Monitor },
+  { key: 'browserUse', icon: Compass },
+  { key: 'dockerExecution', icon: Package },
+];
+
+const PERMISSION_LABEL_KEYS: Record<PermissionMode, string> = {
+  read_only: 'editor.permissions.readOnly',
+  review: 'editor.permissions.review',
+  edit: 'editor.permissions.edit',
+  autonomous: 'editor.permissions.autonomous',
+};
 
 function emptyForm(providerId: string, modelId: string): FormState {
   return {
@@ -360,6 +445,19 @@ export function AgentEditorPage() {
     () => providers.find((entry) => entry.id === form.fallbackProviderId),
     [providers, form.fallbackProviderId],
   );
+  const startersPreview = useMemo(
+    () =>
+      form.starters
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .slice(0, 3),
+    [form.starters],
+  );
+  const enabledActionCount = useMemo(
+    () => BASIC_CAPABILITIES.filter(({ key }) => Boolean(form.capabilities[key])).length,
+    [form.capabilities],
+  );
 
   const set = <Key extends keyof FormState>(key: Key, value: FormState[Key]) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -474,54 +572,80 @@ export function AgentEditorPage() {
     t('editor.description');
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
-        <header className="shrink-0 border-b border-border/70">
-          <PageContent className="flex items-center gap-3 px-6 py-4">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={close}
-              disabled={saving || submitting}
-              aria-label={t('editor.back')}
-            >
-              <ArrowLeft className="mr-1.5 size-4" />
-              {t('editor.back')}
-            </Button>
-            <AgentAvatar avatar={form.avatar} size="lg" />
-            <div className="min-w-0 flex-1">
-              <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">
-                {pageTitle}
-              </h1>
-              <p className="truncate text-[13px] text-foreground-muted">{pageSubtitle}</p>
+    <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
+      <AgentAmbientBackdrop />
+      <Tabs value={tab} onValueChange={setTab} className="relative z-10 flex min-h-0 flex-1 flex-col">
+        <header className="shrink-0">
+          <PageContent className="px-6 pb-2 pt-4">
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={close}
+                disabled={saving || submitting}
+                aria-label={t('editor.back')}
+                className="agent-frame h-8 shrink-0 rounded-xl bg-surface-raised/60 px-2.5 text-foreground-muted hover:bg-surface-hover/80 hover:text-foreground"
+              >
+                <ArrowLeft className="size-4 sm:mr-1.5" aria-hidden="true" />
+                <span className="hidden sm:inline">{t('editor.back')}</span>
+              </Button>
+              <div className="relative shrink-0">
+                <span
+                  aria-hidden="true"
+                  className="agent-halo pointer-events-none absolute -inset-2.5 rounded-full bg-accent/25 blur-lg"
+                />
+                <span className="agent-frame agent-frame-strong relative flex size-16 items-center justify-center rounded-2xl bg-surface-raised/90">
+                  <AgentAvatar avatar={form.avatar} size="lg" />
+                </span>
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-accent">
+                  <Sparkles aria-hidden="true" className="size-3" />
+                  {editor?.mode === 'edit' ? t('editor.titleEdit') : t('editor.titleCreate')}
+                </p>
+                <h1 className="mt-0.5 truncate text-2xl font-semibold tracking-tight text-foreground">
+                  {pageTitle}
+                </h1>
+                <p className="mt-0.5 truncate text-[13px] text-foreground-muted">{pageSubtitle}</p>
+              </div>
+              <div className="hidden shrink-0 flex-col items-end gap-1.5 md:flex">
+                <span className="agent-frame flex max-w-[17rem] items-center gap-1.5 rounded-full bg-surface-raised/70 px-2.5 py-1 text-[11px] font-medium text-foreground-muted">
+                  <Cpu aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
+                  <span className="truncate">{model?.name || form.modelId || '—'}</span>
+                </span>
+                <span className="agent-frame flex items-center gap-1.5 rounded-full bg-surface-raised/70 px-2.5 py-1 text-[11px] font-medium text-foreground-muted">
+                  <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
+                  {t(PERMISSION_LABEL_KEYS[form.permissionMode] as never)}
+                </span>
+              </div>
             </div>
           </PageContent>
-          <PageContent className="px-6">
+          <PageContent className="px-6 pb-3">
             <TabsList
               aria-label={t('editor.tabsLabel')}
-              className="h-10 w-full justify-start gap-5 overflow-x-auto rounded-none bg-transparent p-0 scrollbar-none"
+              className="agent-frame h-auto w-full justify-start gap-1 overflow-x-auto rounded-2xl bg-surface-raised/70 p-1 backdrop-blur-sm scrollbar-none"
             >
-              <TabsTrigger value="overview" variant="underline">
+              <AgentTab value="overview" icon={LayoutDashboard}>
                 {t('editor.tabs.overview')}
-              </TabsTrigger>
-              <TabsTrigger value="instructions" variant="underline">
+              </AgentTab>
+              <AgentTab value="instructions" icon={ScrollText}>
                 {t('editor.tabs.instructions')}
-              </TabsTrigger>
-              <TabsTrigger value="skills" variant="underline">
+              </AgentTab>
+              <AgentTab value="skills" icon={Puzzle}>
                 {t('editor.tabs.skills')}
-              </TabsTrigger>
-              <TabsTrigger value="memory" variant="underline">
+              </AgentTab>
+              <AgentTab value="memory" icon={Brain}>
                 {t('editor.tabs.memory')}
-              </TabsTrigger>
-              <TabsTrigger value="access" variant="underline">
+              </AgentTab>
+              <AgentTab value="access" icon={ShieldCheck}>
                 {t('editor.tabs.access')}
-              </TabsTrigger>
-              <TabsTrigger value="settings" variant="underline">
+              </AgentTab>
+              <AgentTab value="settings" icon={SlidersHorizontal}>
                 {t('editor.tabs.settings')}
-              </TabsTrigger>
-              <TabsTrigger value="advanced" variant="underline">
+              </AgentTab>
+              <AgentTab value="advanced" icon={Wrench}>
                 {t('editor.tabs.advanced')}
-              </TabsTrigger>
+              </AgentTab>
             </TabsList>
           </PageContent>
         </header>
@@ -530,204 +654,208 @@ export function AgentEditorPage() {
           ref={bodyRef}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
         >
-          <PageContent className="space-y-4 px-6 py-5">
+          <PageContent className="px-6 py-5">
             <TabsContent value="overview" className="space-y-4">
               {editor?.mode === 'create' ? (
-                <section className="space-y-4 rounded-xl bg-surface p-4">
-                  <div>
-                    <h2 className="text-sm font-semibold text-foreground">
-                      {t('editor.templates.title')}
-                    </h2>
-                    <p className="mt-1 text-[12px] leading-relaxed text-foreground-muted">
-                      {t('templatesDialog.description')}
-                    </p>
-                  </div>
+                <AgentSection
+                  title={t('editor.templates.title')}
+                  description={t('templatesDialog.description')}
+                  icon={LayoutTemplate}
+                  accent
+                >
                   <AgentTemplateGallery onPick={applyTemplate} selectedId={appliedTemplateId} />
-                  <p className="text-[11px] leading-relaxed text-foreground-subtle">
-                    {t('editor.templates.note')}
+                  <p className="mt-3 flex items-start gap-2 text-[11px] leading-relaxed text-foreground-subtle">
+                    <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-accent" />
+                    <span>{t('editor.templates.note')}</span>
                   </p>
-                </section>
+                </AgentSection>
               ) : null}
 
-              <section className="space-y-4 rounded-xl bg-surface p-4">
-                <div className="flex items-center gap-3">
-                  <AgentAvatar avatar={form.avatar} size="md" />
-                  <div className="min-w-0 flex-1">
-                    <h2 className="text-sm font-semibold text-foreground">
-                      {t('editor.avatar.title')}
-                    </h2>
-                    <p className="text-[11px] text-foreground-subtle">
-                      {t('editor.avatar.hint')}
-                    </p>
-                  </div>
-                </div>
-                <AgentAvatarPicker
-                  value={form.avatar}
-                  onChange={(avatar) => set('avatar', avatar)}
-                />
-              </section>
-
-              <section className="space-y-4 rounded-xl bg-surface p-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="agent-name">{t('editor.name')}</Label>
-                  <Input
-                    id="agent-name"
-                    value={form.name}
-                    maxLength={40}
-                    placeholder={t('editor.namePlaceholder')}
-                    onChange={(event) => set('name', event.target.value)}
+              <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,21rem)_minmax(0,1fr)]">
+                <AgentSection
+                  title={t('editor.avatar.title')}
+                  description={t('editor.avatar.hint')}
+                  icon={Palette}
+                  delay={40}
+                >
+                  <AgentAvatarPicker
+                    value={form.avatar}
+                    onChange={(avatar) => set('avatar', avatar)}
                   />
-                </div>
+                </AgentSection>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="agent-role">{t('editor.role')}</Label>
-                    <Input
-                      id="agent-role"
-                      value={form.role}
-                      maxLength={80}
-                      placeholder={t('editor.rolePlaceholder')}
-                      onChange={(event) => set('role', event.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="agent-department">{t('editor.department')}</Label>
-                    <NativeSelect
-                      id="agent-department"
-                      value={creatingDepartment ? CREATE_DEPARTMENT_VALUE : form.department}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        setError(null);
-                        if (value === CREATE_DEPARTMENT_VALUE) {
-                          setCreatingDepartment(true);
-                          setNewDepartment('');
-                          return;
-                        }
-                        setCreatingDepartment(false);
-                        setNewDepartment('');
-                        set('department', value);
-                      }}
-                    >
-                      {departmentOptions.map((department) => (
-                        <option key={department} value={department}>
-                          {department}
-                        </option>
-                      ))}
-                      <option value={CREATE_DEPARTMENT_VALUE}>
-                        {t('editor.departmentCreate')}
-                      </option>
-                    </NativeSelect>
-                    {creatingDepartment ? (
+                <AgentSection
+                  title={t('editor.sections.identity')}
+                  icon={UserRound}
+                  delay={80}
+                >
+                  <div className="space-y-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="agent-name">{t('editor.name')}</Label>
+                      <Input
+                        id="agent-name"
+                        value={form.name}
+                        maxLength={40}
+                        placeholder={t('editor.namePlaceholder')}
+                        onChange={(event) => set('name', event.target.value)}
+                      />
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label htmlFor="agent-department-new">
-                          {t('editor.departmentNewLabel')}
-                        </Label>
+                        <Label htmlFor="agent-role">{t('editor.role')}</Label>
                         <Input
-                          id="agent-department-new"
-                          value={newDepartment}
-                          maxLength={40}
-                          placeholder={t('editor.departmentPlaceholder')}
-                          onChange={(event) => {
-                            setNewDepartment(event.target.value);
-                            setError(null);
-                          }}
+                          id="agent-role"
+                          value={form.role}
+                          maxLength={80}
+                          placeholder={t('editor.rolePlaceholder')}
+                          onChange={(event) => set('role', event.target.value)}
                         />
                       </div>
-                    ) : null}
-                  </div>
-                </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="agent-department">{t('editor.department')}</Label>
+                        <NativeSelect
+                          id="agent-department"
+                          value={creatingDepartment ? CREATE_DEPARTMENT_VALUE : form.department}
+                          onChange={(event) => {
+                            const value = event.target.value;
+                            setError(null);
+                            if (value === CREATE_DEPARTMENT_VALUE) {
+                              setCreatingDepartment(true);
+                              setNewDepartment('');
+                              return;
+                            }
+                            setCreatingDepartment(false);
+                            setNewDepartment('');
+                            set('department', value);
+                          }}
+                        >
+                          {departmentOptions.map((department) => (
+                            <option key={department} value={department}>
+                              {department}
+                            </option>
+                          ))}
+                          <option value={CREATE_DEPARTMENT_VALUE}>
+                            {t('editor.departmentCreate')}
+                          </option>
+                        </NativeSelect>
+                        {creatingDepartment ? (
+                          <div className="agent-reveal space-y-1.5 pt-1">
+                            <Label htmlFor="agent-department-new">
+                              {t('editor.departmentNewLabel')}
+                            </Label>
+                            <Input
+                              id="agent-department-new"
+                              value={newDepartment}
+                              maxLength={40}
+                              placeholder={t('editor.departmentPlaceholder')}
+                              onChange={(event) => {
+                                setNewDepartment(event.target.value);
+                                setError(null);
+                              }}
+                            />
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="agent-description">{t('editor.descriptionField')}</Label>
-                  <Input
-                    id="agent-description"
-                    value={form.description}
-                    maxLength={500}
-                    placeholder={t('editor.descriptionPlaceholder')}
-                    onChange={(event) => set('description', event.target.value)}
-                  />
-                </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="agent-description">{t('editor.descriptionField')}</Label>
+                      <Input
+                        id="agent-description"
+                        value={form.description}
+                        maxLength={500}
+                        placeholder={t('editor.descriptionPlaceholder')}
+                        onChange={(event) => set('description', event.target.value)}
+                      />
+                    </div>
 
-                <div className="rounded-lg bg-surface-hover p-3">
-                  <div className="flex items-center gap-2 text-[12px] text-foreground-muted">
-                    <Bot className="size-4 text-accent" />
-                    {t('editor.identityNote')}
+                    <div className="agent-frame flex items-start gap-2.5 rounded-xl bg-surface/60 px-3 py-2.5 text-[12px] leading-relaxed text-foreground-muted">
+                      <AgentIconTile icon={Bot} size="sm" />
+                      <p className="pt-0.5">{t('editor.identityNote')}</p>
+                    </div>
                   </div>
-                </div>
-              </section>
+                </AgentSection>
+              </div>
             </TabsContent>
 
             <TabsContent value="settings" className="space-y-4">
-              <div className="space-y-4 rounded-xl bg-surface p-4">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="agent-provider">{t('editor.provider')}</Label>
-                    <NativeSelect
-                      id="agent-provider"
-                      value={form.providerId}
-                      onChange={(event) => {
-                        const next = providers.find((entry) => entry.id === event.target.value);
-                        const nextModel = next?.models.find(
-                          (entry) => entry.id === next.defaultModelId,
-                        );
-                        setForm((current) => ({
-                          ...current,
-                          providerId: event.target.value,
-                          modelId: next?.defaultModelId ?? '',
-                          reasoning: reasoningForModel(nextModel, current.reasoning),
-                        }));
-                      }}
-                    >
-                      {providers.map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                          {entry.name}
-                        </option>
-                      ))}
-                    </NativeSelect>
+              <AgentSection title={t('editor.sections.model')} icon={Cpu}>
+                <div className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="agent-provider">{t('editor.provider')}</Label>
+                      <NativeSelect
+                        id="agent-provider"
+                        value={form.providerId}
+                        onChange={(event) => {
+                          const next = providers.find((entry) => entry.id === event.target.value);
+                          const nextModel = next?.models.find(
+                            (entry) => entry.id === next.defaultModelId,
+                          );
+                          setForm((current) => ({
+                            ...current,
+                            providerId: event.target.value,
+                            modelId: next?.defaultModelId ?? '',
+                            reasoning: reasoningForModel(nextModel, current.reasoning),
+                          }));
+                        }}
+                      >
+                        {providers.map((entry) => (
+                          <option key={entry.id} value={entry.id}>
+                            {entry.name}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="agent-model">{t('editor.model')}</Label>
+                      <NativeSelect
+                        id="agent-model"
+                        value={form.modelId}
+                        onChange={(event) => {
+                          const nextModel = provider?.models.find(
+                            (entry) => entry.id === event.target.value,
+                          );
+                          setForm((current) => ({
+                            ...current,
+                            modelId: event.target.value,
+                            reasoning: reasoningForModel(nextModel, current.reasoning),
+                          }));
+                        }}
+                      >
+                        {provider &&
+                        form.modelId &&
+                        !provider.models.some((entry) => entry.id === form.modelId) ? (
+                          <option value={form.modelId}>
+                            {t('editor.modelUnavailable', { model: form.modelId })}
+                          </option>
+                        ) : null}
+                        {(provider?.models ?? []).map((entry) => (
+                          <option key={entry.id} value={entry.id}>
+                            {entry.name}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </div>
                   </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="agent-model">{t('editor.model')}</Label>
-                    <NativeSelect
-                      id="agent-model"
-                      value={form.modelId}
-                      onChange={(event) => {
-                        const nextModel = provider?.models.find(
-                          (entry) => entry.id === event.target.value,
-                        );
-                        setForm((current) => ({
-                          ...current,
-                          modelId: event.target.value,
-                          reasoning: reasoningForModel(nextModel, current.reasoning),
-                        }));
-                      }}
-                    >
-                      {provider &&
-                      form.modelId &&
-                      !provider.models.some((entry) => entry.id === form.modelId) ? (
-                        <option value={form.modelId}>{t('editor.modelUnavailable', { model: form.modelId })}</option>
-                      ) : null}
-                      {(provider?.models ?? []).map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                          {entry.name}
-                        </option>
-                      ))}
-                    </NativeSelect>
+                  <div className="border-t border-border/60 pt-4">
+                    <ThinkingSelector
+                      model={model}
+                      value={form.reasoning}
+                      onChange={(reasoning) => set('reasoning', reasoning)}
+                    />
                   </div>
                 </div>
-                <ThinkingSelector
-                  model={model}
-                  value={form.reasoning}
-                  onChange={(reasoning) => set('reasoning', reasoning)}
-                />
-              </div>
+              </AgentSection>
 
-              <div className="space-y-3 rounded-xl bg-surface p-4">
-                <div>
-                  <p className="text-[12px] font-medium text-foreground">{t('editor.fallback.title')}</p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-subtle">
-                    {t('editor.fallback.description')}
-                  </p>
-                </div>
+              <AgentSection
+                title={t('editor.fallback.title')}
+                description={t('editor.fallback.description')}
+                icon={LifeBuoy}
+                tone="neutral"
+                delay={60}
+              >
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="agent-fallback-provider">{t('editor.fallback.provider')}</Label>
@@ -772,256 +900,269 @@ export function AgentEditorPage() {
                     </NativeSelect>
                   </div>
                 </div>
+              </AgentSection>
+
+              <div className="agent-frame flex items-start gap-2.5 rounded-xl bg-surface/60 px-3 py-2.5 text-[11px] leading-relaxed text-foreground-subtle">
+                <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-accent" />
+                <p>{t('editor.modelNote')}</p>
               </div>
 
-              <p className="text-[11px] leading-relaxed text-foreground-subtle">
-                {t('editor.modelNote')}
-              </p>
-
-              <section className="space-y-3 rounded-xl bg-surface p-4">
-                <div>
-                  <h2 className="text-sm font-semibold text-foreground">
-                    {t('editor.workspace.title')}
-                  </h2>
-                  <p className="mt-1 text-[11px] leading-relaxed text-foreground-subtle">
-                    {t('editor.workspace.description')}
-                  </p>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="agent-workspace">{t('editor.workspace.folder')}</Label>
-                    <NativeSelect
-                      id="agent-workspace"
-                      value={form.workspaceId}
-                      disabled={workspacesLoading}
-                      onChange={(event) => set('workspaceId', event.target.value)}
-                    >
-                      <option value="">{t('editor.workspace.internal')}</option>
-                      {workspaces.map((workspace) => (
-                        <option key={workspace.id} value={workspace.id}>
-                          {workspace.trusted
-                            ? workspace.name
-                            : t('editor.workspace.untrusted', { name: workspace.name })}
-                        </option>
-                      ))}
-                    </NativeSelect>
-                    <AgentWorkspacePicker
-                      onSelected={(workspace) => {
-                        setWorkspaces((current) => [
-                          ...current.filter((item) => item.id !== workspace.id),
-                          workspace,
-                        ]);
-                        set('workspaceId', workspace.id);
-                      }}
-                    />
+              <AgentSection
+                title={t('editor.workspace.title')}
+                description={t('editor.workspace.description')}
+                icon={FolderOpen}
+                delay={120}
+              >
+                <div className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="agent-workspace">{t('editor.workspace.folder')}</Label>
+                      <NativeSelect
+                        id="agent-workspace"
+                        value={form.workspaceId}
+                        disabled={workspacesLoading}
+                        onChange={(event) => set('workspaceId', event.target.value)}
+                      >
+                        <option value="">{t('editor.workspace.internal')}</option>
+                        {workspaces.map((workspace) => (
+                          <option key={workspace.id} value={workspace.id}>
+                            {workspace.trusted
+                              ? workspace.name
+                              : t('editor.workspace.untrusted', { name: workspace.name })}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                      <AgentWorkspacePicker
+                        onSelected={(workspace) => {
+                          setWorkspaces((current) => [
+                            ...current.filter((item) => item.id !== workspace.id),
+                            workspace,
+                          ]);
+                          set('workspaceId', workspace.id);
+                        }}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="agent-permission">{t('editor.permissionsLabel')}</Label>
+                      <NativeSelect
+                        id="agent-permission"
+                        value={form.permissionMode}
+                        onChange={(event) =>
+                          set('permissionMode', event.target.value as PermissionMode)
+                        }
+                      >
+                        <option value="read_only">{t('editor.permissions.readOnly')}</option>
+                        <option value="review">{t('editor.permissions.review')}</option>
+                        <option value="edit">{t('editor.permissions.edit')}</option>
+                        <option value="autonomous">{t('editor.permissions.autonomous')}</option>
+                      </NativeSelect>
+                    </div>
                   </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="agent-permission">{t('editor.permissionsLabel')}</Label>
+                  <div className="space-y-1.5 border-t border-border/60 pt-4">
+                    <Label htmlFor="agent-computer-environment">
+                      {t('editor.environmentLabel')}
+                    </Label>
                     <NativeSelect
-                      id="agent-permission"
-                      value={form.permissionMode}
+                      id="agent-computer-environment"
+                      value={form.computerEnvironment}
                       onChange={(event) =>
-                        set('permissionMode', event.target.value as PermissionMode)
+                        set('computerEnvironment', event.target.value as ComputerEnvironment)
                       }
                     >
-                      <option value="read_only">{t('editor.permissions.readOnly')}</option>
-                      <option value="review">{t('editor.permissions.review')}</option>
-                      <option value="edit">{t('editor.permissions.edit')}</option>
-                      <option value="autonomous">{t('editor.permissions.autonomous')}</option>
+                      <option value="auto">{t('editor.environment.auto')}</option>
+                      <option value="private_desktop">{t('editor.environment.privateDesktop')}</option>
+                      <option value="this_computer">{t('editor.environment.thisComputer')}</option>
+                      <option value="browser">{t('editor.environment.browser')}</option>
+                      <option value="off">{t('editor.environment.off')}</option>
                     </NativeSelect>
+                    <p className="text-[11px] text-foreground-subtle">
+                      {t('editor.environmentNote')}
+                    </p>
                   </div>
+                  {form.workspaceId &&
+                  workspaces.find((workspace) => workspace.id === form.workspaceId)?.trusted ===
+                    false ? (
+                    <p className="flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-2 text-[11px] text-warning">
+                      <AlertCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                      <span>{t('editor.trustFolderWarning')}</span>
+                    </p>
+                  ) : null}
+                  {!form.workspaceId ? (
+                    <p className="text-[11px] text-foreground-subtle">
+                      {t('editor.internalFolderNote')}
+                    </p>
+                  ) : null}
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="agent-computer-environment">
-                    {t('editor.environmentLabel')}
-                  </Label>
-                  <NativeSelect
-                    id="agent-computer-environment"
-                    value={form.computerEnvironment}
-                    onChange={(event) =>
-                      set('computerEnvironment', event.target.value as ComputerEnvironment)
-                    }
-                  >
-                    <option value="auto">{t('editor.environment.auto')}</option>
-                    <option value="private_desktop">{t('editor.environment.privateDesktop')}</option>
-                    <option value="this_computer">{t('editor.environment.thisComputer')}</option>
-                    <option value="browser">{t('editor.environment.browser')}</option>
-                    <option value="off">{t('editor.environment.off')}</option>
-                  </NativeSelect>
-                  <p className="text-[11px] text-foreground-subtle">
-                    {t('editor.environmentNote')}
-                  </p>
-                </div>
-                {form.workspaceId &&
-                workspaces.find((workspace) => workspace.id === form.workspaceId)?.trusted ===
-                  false ? (
-                  <p className="text-[11px] text-warning">
-                    {t('editor.trustFolderWarning')}
-                  </p>
-                ) : null}
-                {!form.workspaceId ? (
-                  <p className="text-[11px] text-foreground-subtle">
-                    {t('editor.internalFolderNote')}
-                  </p>
-                ) : null}
-              </section>
+              </AgentSection>
             </TabsContent>
 
             <TabsContent value="instructions" className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="agent-instructions">{t('editor.instructions')}</Label>
-                <Textarea
-                  id="agent-instructions"
-                  value={form.instructions}
-                  rows={9}
-                  maxLength={32 * 1024}
-                  className="min-h-52 resize-y"
-                  placeholder={t('editor.instructionsPlaceholder')}
-                  onChange={(event) => set('instructions', event.target.value)}
-                />
-                <p className="text-[11px] text-foreground-subtle">
-                  {t('editor.instructionsNote')}
-                </p>
-              </div>
+              <AgentSection
+                title={t('editor.instructions')}
+                icon={ScrollText}
+                action={
+                  <span className="agent-frame rounded-full bg-surface/70 px-2.5 py-0.5 text-[11px] tabular-nums text-foreground-muted">
+                    {formatNumber(form.instructions.length)}
+                  </span>
+                }
+              >
+                <div className="space-y-2">
+                  <Label htmlFor="agent-instructions" className="sr-only">
+                    {t('editor.instructions')}
+                  </Label>
+                  <Textarea
+                    id="agent-instructions"
+                    value={form.instructions}
+                    rows={9}
+                    maxLength={32 * 1024}
+                    className="min-h-56 resize-y bg-background/50 font-mono text-[12.5px] leading-relaxed"
+                    placeholder={t('editor.instructionsPlaceholder')}
+                    onChange={(event) => set('instructions', event.target.value)}
+                  />
+                  <p className="flex items-start gap-2 text-[11px] leading-relaxed text-foreground-subtle">
+                    <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-accent" />
+                    <span>{t('editor.instructionsNote')}</span>
+                  </p>
+                </div>
+              </AgentSection>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="agent-starters">{t('editor.starters')}</Label>
-                <Textarea
-                  id="agent-starters"
-                  value={form.starters}
-                  rows={3}
-                  className="min-h-20 resize-y"
-                  placeholder={t('editor.startersPlaceholder')}
-                  onChange={(event) => set('starters', event.target.value)}
-                />
-              </div>
+              <AgentSection
+                title={t('editor.starters')}
+                icon={MessageSquare}
+                delay={60}
+                action={
+                  <span className="agent-frame rounded-full bg-surface/70 px-2.5 py-0.5 text-[11px] tabular-nums text-foreground-muted">
+                    {startersPreview.length} / 3
+                  </span>
+                }
+              >
+                <div className="space-y-3">
+                  <Label htmlFor="agent-starters" className="sr-only">
+                    {t('editor.starters')}
+                  </Label>
+                  <Textarea
+                    id="agent-starters"
+                    value={form.starters}
+                    rows={3}
+                    className="min-h-20 resize-y bg-background/50"
+                    placeholder={t('editor.startersPlaceholder')}
+                    onChange={(event) => set('starters', event.target.value)}
+                  />
+                  {startersPreview.length > 0 ? (
+                    <div className="border-t border-border/60 pt-3">
+                      <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-foreground-subtle">
+                        <Sparkles aria-hidden="true" className="size-3 text-accent" />
+                        {t('editor.startersPreview')}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {startersPreview.map((starter, index) => (
+                          <span
+                            key={`${starter}-${index}`}
+                            className="agent-frame agent-lift flex max-w-full items-center gap-1.5 rounded-xl bg-surface/70 px-3 py-1.5 text-[12px] text-foreground-muted"
+                          >
+                            <Sparkles
+                              aria-hidden="true"
+                              className="size-3 shrink-0 text-accent"
+                            />
+                            <span className="truncate">{starter}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              </AgentSection>
             </TabsContent>
 
             <TabsContent value="access" className="space-y-4">
-              <div className="space-y-2 rounded-xl bg-surface p-4">
-                <p className="flex items-center gap-1.5 text-[12px] font-medium text-foreground">
-                  <Sparkles className="size-3.5 text-accent" />
-                  {t('editor.basicActions')}
-                </p>
-                <Switch
-                  checked={form.capabilities.webSearch}
-                  onCheckedChange={(checked) => setCapability('webSearch', checked)}
-                  label={t('editor.capabilities.webSearch.label')}
-                  description={t('editor.capabilities.webSearch.description')}
-                />
-                <Switch
-                  checked={form.capabilities.fileAccess}
-                  onCheckedChange={(checked) => setCapability('fileAccess', checked)}
-                  label={t('editor.capabilities.fileAccess.label')}
-                  description={t('editor.capabilities.fileAccess.description')}
-                />
-                <Switch
-                  checked={form.capabilities.codeExecution}
-                  onCheckedChange={(checked) => setCapability('codeExecution', checked)}
-                  label={t('editor.capabilities.codeExecution.label')}
-                  description={t('editor.capabilities.codeExecution.description')}
-                />
-                <Switch
-                  checked={form.capabilities.shellExecution ?? false}
-                  onCheckedChange={(checked) => setCapability('shellExecution', checked)}
-                  label={t('editor.capabilities.shellExecution.label')}
-                  description={t('editor.capabilities.shellExecution.description')}
-                />
-                <Switch
-                  checked={form.capabilities.delegation ?? false}
-                  onCheckedChange={(checked) => setCapability('delegation', checked)}
-                  label={t('editor.capabilities.delegation.label')}
-                  description={t('editor.capabilities.delegation.description')}
-                />
-                <Switch
-                  checked={form.capabilities.automation ?? false}
-                  onCheckedChange={(checked) => setCapability('automation', checked)}
-                  label={t('editor.capabilities.automation.label')}
-                  description={t('editor.capabilities.automation.description')}
-                />
-                <Switch
-                  checked={form.capabilities.sharedMemory ?? false}
-                  onCheckedChange={(checked) => setCapability('sharedMemory', checked)}
-                  label={t('editor.capabilities.sharedMemory.label')}
-                  description={t('editor.capabilities.sharedMemory.description')}
-                />
-                <Switch
-                  checked={form.capabilities.skillsWrite ?? false}
-                  onCheckedChange={(checked) => setCapability('skillsWrite', checked)}
-                  label={t('editor.capabilities.skillsWrite.label')}
-                  description={t('editor.capabilities.skillsWrite.description')}
-                />
-                <Switch
-                  checked={form.capabilities.createAgents ?? false}
-                  onCheckedChange={(checked) => setCapability('createAgents', checked)}
-                  label={t('editor.capabilities.createAgents.label')}
-                  description={t('editor.capabilities.createAgents.description')}
-                />
-                <Switch
-                  checked={form.capabilities.computerUse ?? false}
-                  onCheckedChange={(checked) => setCapability('computerUse', checked)}
-                  label={t('editor.capabilities.computerUse.label')}
-                  description={t('editor.capabilities.computerUse.description')}
-                />
-                <Switch
-                  checked={form.capabilities.screenCapture ?? false}
-                  onCheckedChange={(checked) => setCapability('screenCapture', checked)}
-                  label={t('editor.capabilities.screenCapture.label')}
-                  description={t('editor.capabilities.screenCapture.description')}
-                />
-                <Switch
-                  checked={form.capabilities.browserUse ?? false}
-                  onCheckedChange={(checked) => setCapability('browserUse', checked)}
-                  label={t('editor.capabilities.browserUse.label')}
-                  description={t('editor.capabilities.browserUse.description')}
-                />
-                <Switch
-                  checked={form.capabilities.dockerExecution ?? false}
-                  onCheckedChange={(checked) => setCapability('dockerExecution', checked)}
-                  label={t('editor.capabilities.dockerExecution.label')}
-                  description={t('editor.capabilities.dockerExecution.description')}
-                />
-              </div>
-
-              <div className="space-y-3 rounded-xl bg-surface p-4">
-                <p className="text-sm font-medium text-foreground">
-                  {t('editor.capabilities.composio.label')}
-                </p>
-                {composioLoading ? (
-                  <p className="text-[11px] text-foreground-muted">{t('editor.loading')}</p>
-                ) : connectedComposioApps.length === 0 ? (
-                  <p className="text-[11px] text-foreground-subtle">
-                    {t('editor.capabilities.composio.empty')}
-                  </p>
-                ) : (
-                  <div className="space-y-1.5">
-                    {connectedComposioApps.map((app) => (
+              <AgentSection
+                title={t('editor.basicActions')}
+                icon={ShieldCheck}
+                action={
+                  <span className="agent-frame rounded-full bg-accent-soft/60 px-2.5 py-1 text-[11px] font-medium tabular-nums text-accent">
+                    {t('editor.enabledCount', {
+                      enabled: enabledActionCount,
+                      total: BASIC_CAPABILITIES.length,
+                    })}
+                  </span>
+                }
+              >
+                <div className="grid gap-2 lg:grid-cols-2">
+                  {BASIC_CAPABILITIES.map(({ key, icon }, index) => {
+                    const checked = Boolean(form.capabilities[key]);
+                    return (
                       <div
-                        key={app.slug}
-                        className="flex items-center gap-3 rounded-lg px-3 py-2 transition-colors hover:bg-surface-hover"
+                        key={key}
+                        style={{ animationDelay: `${Math.min(index * 24, 240)}ms` }}
+                        className={cn(
+                          'agent-frame agent-lift agent-reveal flex items-start gap-3 rounded-xl p-3',
+                          checked ? 'bg-surface/75' : 'bg-surface/45',
+                        )}
                       >
-                        <ComposioAppIcon name={app.name} logoUrl={app.logoUrl} />
-                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-                          {app.name}
-                        </span>
+                        <AgentIconTile icon={icon} tone={checked ? 'accent' : 'neutral'} />
                         <Switch
-                          id={`agent-composio-${app.slug}`}
-                          checked={isComposioToolkitEnabled(app.slug)}
-                          onCheckedChange={(checked) => toggleComposioToolkit(app.slug, checked)}
-                          aria-label={t('editor.capabilities.composio.appAccessAria', {
-                            name: app.name,
-                          })}
+                          checked={checked}
+                          onCheckedChange={(next) => setCapability(key, next)}
+                          label={t(`editor.capabilities.${key}.label` as never)}
+                          description={t(`editor.capabilities.${key}.description` as never)}
+                          align="start"
+                          className="min-w-0 flex-1 gap-3"
                         />
                       </div>
-                    ))}
+                    );
+                  })}
+                </div>
+              </AgentSection>
+
+              <AgentSection
+                title={t('editor.capabilities.composio.label')}
+                icon={Plug}
+                delay={80}
+              >
+                {composioLoading ? (
+                  <div className="space-y-2">
+                    <p className="text-[11px] text-foreground-muted">{t('editor.loading')}</p>
+                    <AgentSkeleton rows={2} />
+                  </div>
+                ) : connectedComposioApps.length === 0 ? (
+                  <AgentEmptyState icon={Plug}>
+                    {t('editor.capabilities.composio.empty')}
+                  </AgentEmptyState>
+                ) : (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {connectedComposioApps.map((app) => {
+                      const enabled = isComposioToolkitEnabled(app.slug);
+                      return (
+                        <div
+                          key={app.slug}
+                          className={cn(
+                            'agent-frame agent-lift flex items-center gap-3 rounded-xl p-2.5',
+                            enabled ? 'bg-surface/75' : 'bg-surface/45',
+                          )}
+                        >
+                          <ComposioAppIcon name={app.name} logoUrl={app.logoUrl} />
+                          <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                            {app.name}
+                          </span>
+                          <Switch
+                            id={`agent-composio-${app.slug}`}
+                            checked={enabled}
+                            onCheckedChange={(checked) => toggleComposioToolkit(app.slug, checked)}
+                            aria-label={t('editor.capabilities.composio.appAccessAria', {
+                              name: app.name,
+                            })}
+                          />
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
-              </div>
-
+              </AgentSection>
             </TabsContent>
 
             <TabsContent value="skills" className="space-y-4">
               <CapabilityList
+                icon={Puzzle}
                 title={t('editor.capabilities.skills.title')}
                 description={t('editor.capabilities.skills.description')}
                 inherit={form.capabilities.skills === null}
@@ -1044,6 +1185,7 @@ export function AgentEditorPage() {
 
             <TabsContent value="advanced" className="space-y-4">
               <CapabilityList
+                icon={Wrench}
                 title={t('editor.capabilities.tools.title')}
                 description={t('editor.capabilities.tools.description')}
                 inherit={form.capabilities.tools === null}
@@ -1064,6 +1206,7 @@ export function AgentEditorPage() {
               />
 
               <CapabilityList
+                icon={Server}
                 title={t('editor.capabilities.mcp.title')}
                 description={t('editor.capabilities.mcp.description')}
                 inherit={form.capabilities.mcpServers === null}
@@ -1084,22 +1227,30 @@ export function AgentEditorPage() {
                 }
                 loading={mcpLoading}
                 empty={t('editor.capabilities.mcp.empty')}
+                delay={40}
               />
 
-              <div className="space-y-1.5 rounded-xl bg-surface p-4">
-                <Label htmlFor="agent-docker-image">{t('editor.dockerImage')}</Label>
-                <Input
-                  id="agent-docker-image"
-                  value={form.dockerImage}
-                  maxLength={200}
-                  placeholder={globalDockerImage}
-                  disabled={!form.capabilities.dockerExecution}
-                  onChange={(event) => set('dockerImage', event.target.value)}
-                />
-                <p className="text-[11px] text-foreground-subtle">
-                  {t('editor.dockerImageNote', { image: globalDockerImage })}
-                </p>
-              </div>
+              <AgentSection
+                title={t('editor.sections.docker')}
+                icon={Package}
+                delay={80}
+              >
+                <div className="space-y-1.5">
+                  <Label htmlFor="agent-docker-image">{t('editor.dockerImage')}</Label>
+                  <Input
+                    id="agent-docker-image"
+                    value={form.dockerImage}
+                    maxLength={200}
+                    placeholder={globalDockerImage}
+                    disabled={!form.capabilities.dockerExecution}
+                    onChange={(event) => set('dockerImage', event.target.value)}
+                  />
+                  <p className="flex items-start gap-2 text-[11px] text-foreground-subtle">
+                    <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-accent" />
+                    <span>{t('editor.dockerImageNote', { image: globalDockerImage })}</span>
+                  </p>
+                </div>
+              </AgentSection>
 
               <AgentBoundaryRules
                 agentId={editor?.mode === 'edit' ? editor.agentId : null}
@@ -1107,36 +1258,51 @@ export function AgentEditorPage() {
             </TabsContent>
 
             <TabsContent value="memory" className="space-y-4">
-              <Switch
-                checked={form.memoryEnabled}
-                onCheckedChange={(checked) => set('memoryEnabled', checked)}
-                label={t('editor.memory.label')}
-                description={t('editor.memory.description')}
-              />
-              <AgentMemoryPanel
-                agentId={editor?.mode === 'edit' ? editor.agentId : null}
-                memoryEnabled={form.memoryEnabled}
-              />
+              <AgentSurface accent={form.memoryEnabled}>
+                <div className="flex items-start gap-3 px-4 py-4 sm:px-5">
+                  <AgentIconTile
+                    icon={Brain}
+                    tone={form.memoryEnabled ? 'accent' : 'neutral'}
+                    size="lg"
+                  />
+                  <Switch
+                    checked={form.memoryEnabled}
+                    onCheckedChange={(checked) => set('memoryEnabled', checked)}
+                    label={t('editor.memory.label')}
+                    description={t('editor.memory.description')}
+                    align="start"
+                    className="min-w-0 flex-1 gap-3"
+                  />
+                </div>
+                <div className="border-t border-border/60 px-4 pb-4 pt-4 sm:px-5">
+                  <AgentMemoryPanel
+                    agentId={editor?.mode === 'edit' ? editor.agentId : null}
+                    memoryEnabled={form.memoryEnabled}
+                  />
+                </div>
+              </AgentSurface>
             </TabsContent>
           </PageContent>
         </div>
 
-        <footer className="shrink-0 border-t border-border/70 bg-background/95">
+        <footer className="relative z-10 shrink-0 border-t border-border/70 bg-background/90 backdrop-blur-sm">
           <PageContent className="flex flex-col gap-2 px-6 py-3">
             {error ? (
               <p
                 role="alert"
-                className="rounded-lg bg-danger-soft px-3 py-2 text-[12px] text-danger"
+                className="agent-frame-strong flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2 text-[12px] text-danger"
               >
-                {error}
+                <AlertCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                <span>{error}</span>
               </p>
             ) : null}
             {form.permissionMode === 'autonomous' ? (
               <p
                 role="status"
-                className="rounded-lg bg-warning-soft px-3 py-2 text-[12px] leading-relaxed text-warning"
+                className="agent-frame flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-2 text-[12px] leading-relaxed text-warning"
               >
-                {tc(AUTONOMOUS_MODE_WARNING_KEY)}
+                <ShieldAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                <span>{tc(AUTONOMOUS_MODE_WARNING_KEY)}</span>
               </p>
             ) : null}
             <div className="flex justify-end gap-2">
@@ -1148,7 +1314,11 @@ export function AgentEditorPage() {
                 onClick={() => void submit()}
                 disabled={saving || submitting}
               >
-                {saving || submitting ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : null}
+                {saving || submitting ? (
+                  <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Save className="mr-1.5 size-4" aria-hidden="true" />
+                )}
                 {t('editor.save')}
               </Button>
             </div>
@@ -1176,14 +1346,14 @@ function ComposioAppIcon({
         loading="lazy"
         decoding="async"
         onError={() => setFailed(true)}
-        className="size-9 shrink-0 rounded-lg bg-surface-hover object-contain p-1"
+        className="agent-frame size-10 shrink-0 rounded-xl bg-surface-hover object-contain p-1"
       />
     );
   }
   return (
     <span
       aria-hidden="true"
-      className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-hover text-[11px] font-semibold text-foreground-muted"
+      className="agent-frame flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-hover text-[11px] font-semibold text-foreground-muted"
     >
       {name.slice(0, 2).toUpperCase()}
     </span>
@@ -1191,6 +1361,7 @@ function ComposioAppIcon({
 }
 
 function CapabilityList({
+  icon,
   title,
   description,
   inherit,
@@ -1200,7 +1371,9 @@ function CapabilityList({
   onToggle,
   loading,
   empty,
+  delay = 0,
 }: {
+  icon: LucideIcon;
   title: string;
   description: string;
   inherit: boolean;
@@ -1210,51 +1383,71 @@ function CapabilityList({
   onToggle: (value: string) => void;
   loading: boolean;
   empty: string;
+  delay?: number;
 }) {
   const { t } = useTranslation('agents');
   return (
-    <div className="space-y-3 rounded-xl bg-surface p-4">
-      <Switch
-        checked={inherit}
-        onCheckedChange={onInherit}
-        label={title}
-        description={description}
-      />
-      {inherit ? (
-        <p className="text-[11px] text-foreground-subtle">{t('editor.inheritAll')}</p>
-      ) : loading ? (
-        <p className="text-[11px] text-foreground-muted">{t('editor.loading')}</p>
-      ) : items.length === 0 ? (
-        <p className="text-[11px] text-foreground-subtle">{empty}</p>
-      ) : (
-        <div className="grid gap-1.5 sm:grid-cols-2">
-          {items.map((item) => (
-            <label
-              key={item.value}
-              className={cn(
-                'flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12px]',
-                selected.includes(item.value) ? ' bg-accent-soft/50' : 'bg-surface-hover',
-              )}
-            >
-              <input
-                type="checkbox"
-                checked={selected.includes(item.value)}
-                onChange={() => onToggle(item.value)}
-                className="size-3.5 accent-accent"
-              />
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              {item.hint ? (
-                <span className="shrink-0 text-[10px] text-foreground-subtle">{item.hint}</span>
-              ) : null}
-            </label>
-          ))}
-        </div>
-      )}
-      {!inherit && items.length > 0 && selected.length === 0 ? (
-        <p className="text-[11px] text-warning">
-          {t('editor.noneSelected', { scope: title.toLowerCase() })}
-        </p>
-      ) : null}
-    </div>
+    <AgentSurface delay={delay}>
+      <div className="flex items-start gap-3 px-4 pb-3.5 pt-4 sm:px-5">
+        <AgentIconTile icon={icon} tone={inherit ? 'neutral' : 'accent'} />
+        <Switch
+          checked={inherit}
+          onCheckedChange={onInherit}
+          label={title}
+          description={description}
+          align="start"
+          className="min-w-0 flex-1 gap-3"
+        />
+      </div>
+      <div className="border-t border-border/60 px-4 pb-4 pt-4 sm:px-5">
+        {inherit ? (
+          <p className="agent-frame flex items-center gap-2 rounded-xl bg-surface/60 px-3 py-2 text-[11px] leading-relaxed text-foreground-subtle">
+            <Sparkles aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
+            <span>{t('editor.inheritAll')}</span>
+          </p>
+        ) : loading ? (
+          <div className="space-y-2">
+            <p className="text-[11px] text-foreground-muted">{t('editor.loading')}</p>
+            <AgentSkeleton rows={3} />
+          </div>
+        ) : items.length === 0 ? (
+          <AgentEmptyState>{empty}</AgentEmptyState>
+        ) : (
+          <div className="grid gap-1.5 sm:grid-cols-2 2xl:grid-cols-3">
+            {items.map((item) => {
+              const active = selected.includes(item.value);
+              return (
+                <label
+                  key={item.value}
+                  className={cn(
+                    'agent-frame agent-lift flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-[12px] transition-colors',
+                    active
+                      ? 'bg-accent-soft/50 text-foreground'
+                      : 'bg-surface/60 text-foreground-muted hover:bg-surface-hover/70',
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={active}
+                    onChange={() => onToggle(item.value)}
+                    className="size-3.5 shrink-0 accent-accent"
+                  />
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {item.hint ? (
+                    <span className="shrink-0 text-[10px] text-foreground-subtle">{item.hint}</span>
+                  ) : null}
+                </label>
+              );
+            })}
+          </div>
+        )}
+        {!inherit && items.length > 0 && selected.length === 0 ? (
+          <p className="mt-3 flex items-center gap-1.5 text-[11px] text-warning">
+            <AlertCircle aria-hidden="true" className="size-3.5 shrink-0" />
+            <span>{t('editor.noneSelected', { scope: title.toLowerCase() })}</span>
+          </p>
+        ) : null}
+      </div>
+    </AgentSurface>
   );
 }

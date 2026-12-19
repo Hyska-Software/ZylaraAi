@@ -1180,6 +1180,7 @@
     "error": "No se pudo actualizar la sugerencia"
   },
   "boundaries": {
+    "title": "Límites de acción",
     "saveFirst": "Guarda el agente antes de añadir fronteras.",
     "description": "Las fronteras son reglas de acción para esta persona. Siguen al agente entre sesiones y espacios de trabajo y se aplican en el backend.",
     "hint": "Sin regla se mantiene la política de confirmación normal. Usa * como herramienta para casar con todas; exact/prefix/glob definen cómo se compara el patrón con el objetivo de la acción.",
@@ -1564,6 +1565,11 @@
       "settings": "Ajustes",
       "advanced": "Avanzado"
     },
+    "sections": {
+      "identity": "Identidad",
+      "model": "Modelo y razonamiento",
+      "docker": "Ejecución Docker"
+    },
     "templates": {
       "title": "Empezar con una plantilla",
       "applied": "Plantilla aplicada — revisa y guarda",
@@ -1600,8 +1606,10 @@
     "instructionsPlaceholder": "Cómo habla este agente, qué prioriza y cómo trabaja.",
     "instructionsNote": "Los cambios aplican desde la próxima respuesta. El prompt base de seguridad sigue por encima de estas instrucciones.",
     "starters": "Sugerencias para empezar",
+    "startersPreview": "Vista previa",
     "startersPlaceholder": "Una sugerencia por línea (hasta 3)",
     "basicActions": "Acciones básicas",
+    "enabledCount": "{{enabled}} de {{total}} activadas",
     "workspace": {
       "title": "Espacio de trabajo y permisos",
       "description": "Elige una carpeta para el agente o deja que la aplicación cree una carpeta interna separada para cada conversación. Los permisos siguen aplicando.",

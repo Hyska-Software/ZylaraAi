@@ -804,6 +804,7 @@ Tests specific to this contract:
 - `src/components/agents/AgentWorkView.test.tsx`
 - `src/lib/__tests__/agentFallbackNote.test.ts`
 - `src/components/agents/AgentMemoryPanel.test.tsx`
+- `src/components/agents/AgentSurfaces.test.tsx`
 - `src/components/agents/AgentRevisionDialog.test.tsx`
 - `src/components/agents/TeamView.test.tsx`
 - `src-tauri/src/agents/mod.rs` (prompt, memory, routines, capabilities,

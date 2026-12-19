@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Download, Play } from 'lucide-react';
+import { AlertTriangle, Bot, Download, Play } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { AgentIconTile } from '@/components/agents/AgentSurfaces';
 import { Button, Input, Spinner, Switch } from '@/components/ui';
 import { api } from '@/lib/api';
 import { DEFAULT_COMPUTER_DOCKER_IMAGE, isDockerDaemonError } from '@/lib/computerDocker';
@@ -114,9 +115,16 @@ export function AgentsTab() {
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="rounded-xl bg-surface px-3 py-2 text-[11px] leading-relaxed text-foreground-muted">
-        {t('agents.intro')}
-      </p>
+      <div className="agent-frame agent-reveal relative flex items-start gap-3 overflow-hidden rounded-2xl bg-surface-raised/70 px-4 py-3.5 backdrop-blur-sm">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-6 top-0 h-px bg-linear-to-r from-transparent via-accent/45 to-transparent"
+        />
+        <AgentIconTile icon={Bot} />
+        <p className="min-w-0 flex-1 pt-1 text-[12px] leading-relaxed text-foreground-muted">
+          {t('agents.intro')}
+        </p>
+      </div>
 
       <SettingsGroupLabel>{t('agents.groups.global')}</SettingsGroupLabel>
       <SettingsSection title={t('agents.queue.title')} description={t('agents.queue.description')}>
@@ -545,7 +553,7 @@ export function AgentsTab() {
           </SettingRow>
         </div>
         <SettingsBlock>
-          <div className="flex gap-2.5 rounded-xl bg-warning-soft p-3">
+          <div className="agent-frame flex gap-2.5 rounded-xl bg-warning-soft p-3">
             <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
             <p className="text-[11px] leading-relaxed text-warning">{t('agents.computer.warning')}</p>
           </div>

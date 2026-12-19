@@ -1,7 +1,24 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, RefreshCw } from 'lucide-react';
+import {
+  Activity,
+  ArrowLeft,
+  CircleDollarSign,
+  Coins,
+  Cpu,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react';
 
+import {
+  AgentAmbientBackdrop,
+  AgentEmptyState,
+  AgentIconTile,
+  AgentSection,
+  AgentSkeleton,
+  AgentStatTile,
+  AgentSurface,
+} from './AgentSurfaces';
 import { ChartSvg } from '@/components/genui';
 import { PageContent } from '@/components/layout/PageContent';
 import { Button, IconButton, Spinner } from '@/components/ui';
@@ -9,6 +26,7 @@ import { api } from '@/lib/api';
 import { formatNumber, formatPercent } from '@/lib/i18n/format';
 import { useAppStore, useUiStore } from '@/lib/store';
 import type { UsageStats } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 import { formatUsageCost, formatUsageTokens, modelLabel, relativeTime } from './agentUtils';
 
@@ -39,18 +57,6 @@ function sinceForPeriod(period: UsagePeriod): number | null {
 function dayLabel(day: string): string {
   const [, month, date] = day.split('-');
   return month && date ? `${date}/${month}` : day;
-}
-
-function StatCard({ label, value, detail }: { label: string; value: string; detail: string }) {
-  return (
-    <article className="rounded-lg bg-surface p-3">
-      <p className="text-[11px] font-medium uppercase tracking-wider text-foreground-subtle">
-        {label}
-      </p>
-      <p className="mt-1 truncate text-xl font-semibold tracking-tight text-foreground">{value}</p>
-      <p className="mt-1 truncate text-[11px] text-foreground-muted">{detail}</p>
-    </article>
-  );
 }
 
 export function AgentStatsView() {
@@ -94,18 +100,21 @@ export function AgentStatsView() {
     : '—';
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="shrink-0 border-b border-border bg-surface">
+    <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
+      <AgentAmbientBackdrop />
+      <header className="relative z-10 shrink-0 border-b border-border bg-surface/80 backdrop-blur-sm">
         <PageContent className="flex flex-col gap-3 px-6 py-5">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="ghost"
               size="sm"
-              leftIcon={<ArrowLeft className="size-4" />}
+              className="agent-frame rounded-xl bg-surface-raised/60"
+              leftIcon={<ArrowLeft aria-hidden="true" className="size-4" />}
               onClick={() => setAgentView('team')}
             >
               {t('stats.back')}
             </Button>
+            <AgentIconTile icon={Sparkles} size="lg" />
             <div className="min-w-0 flex-1">
               <h1 className="text-xl font-semibold tracking-tight">{t('stats.title')}</h1>
               <p className="mt-0.5 text-[12px] text-foreground-muted">
@@ -117,22 +126,28 @@ export function AgentStatsView() {
               size="sm"
               disabled={loading}
               onClick={() => setReloadToken((value) => value + 1)}
+              className="agent-frame rounded-xl bg-surface-raised/70"
             >
-              <RefreshCw className="size-4" />
+              <RefreshCw aria-hidden="true" className="size-4" />
             </IconButton>
           </div>
-          <div role="group" aria-label={t('stats.periodAria')} className="flex flex-wrap items-center gap-1">
+          <div
+            role="group"
+            aria-label={t('stats.periodAria')}
+            className="agent-frame flex w-fit max-w-full flex-wrap items-center gap-1 rounded-xl bg-surface-raised/70 p-1 backdrop-blur-sm"
+          >
             {PERIODS.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 aria-pressed={period === item.id}
                 onClick={() => setPeriod(item.id)}
-                className={
+                className={cn(
+                  'h-8 rounded-lg px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                   period === item.id
-                    ? 'h-8 rounded-lg bg-surface-active px-2.5 text-[12px] text-foreground'
-                    : 'h-8 rounded-lg px-2.5 text-[12px] text-foreground-muted hover:bg-surface-hover hover:text-foreground'
-                }
+                    ? 'agent-frame-strong bg-accent-soft/60 text-accent'
+                    : 'text-foreground-muted hover:bg-surface-hover/70 hover:text-foreground',
+                )}
               >
                 {t(item.labelKey as never)}
               </button>
@@ -141,14 +156,15 @@ export function AgentStatsView() {
         </PageContent>
       </header>
 
-      <main className="min-h-0 flex-1 overflow-y-auto">
+      <main className="relative z-10 min-h-0 flex-1 overflow-y-auto">
         <PageContent className="px-6 py-5">
           {error ? (
             <div
               role="alert"
-              className="rounded-lg bg-surface px-4 py-8 text-center"
+              className="agent-frame-strong flex flex-col items-center gap-1 rounded-2xl bg-danger-soft px-4 py-8 text-center"
             >
-              <p className="text-[13px] font-medium text-foreground">
+              <AgentIconTile icon={Activity} tone="danger" />
+              <p className="mt-2 text-[13px] font-medium text-foreground">
                 {t('stats.loadError')}
               </p>
               <p className="mt-1 text-[11px] text-foreground-subtle">{error}</p>
@@ -157,26 +173,26 @@ export function AgentStatsView() {
               </Button>
             </div>
           ) : !stats ? (
-            <div
-              role="status"
-              className="flex min-h-40 items-center justify-center gap-2 text-[13px] text-foreground-muted"
-            >
-              <Spinner size="sm" label={t('stats.loadingAria')} />
-              {t('stats.loading')}
-            </div>
+            <AgentSurface className="px-4 py-6">
+              <div
+                role="status"
+                className="flex min-h-32 items-center justify-center gap-2 text-[13px] text-foreground-muted"
+              >
+                <Spinner size="sm" label={t('stats.loadingAria')} />
+                {t('stats.loading')}
+              </div>
+              <AgentSkeleton rows={3} className="mt-4" />
+            </AgentSurface>
           ) : stats.totals.turns === 0 ? (
-            <div className="rounded-2xl bg-surface-hover px-4 py-10 text-center">
-              <p className="text-[13px] font-medium text-foreground">
-                {t('stats.noUsage')}
-              </p>
-              <p className="mt-1 text-[12px] text-foreground-muted">
-                {t('stats.noUsageHint')}
-              </p>
-            </div>
+            <AgentEmptyState icon={Activity} className="rounded-2xl px-4 py-10">
+              <p className="text-[13px] font-medium text-foreground">{t('stats.noUsage')}</p>
+              <p className="mt-1 text-[12px] text-foreground-muted">{t('stats.noUsageHint')}</p>
+            </AgentEmptyState>
           ) : (
             <>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <StatCard
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <AgentStatTile
+                  icon={Coins}
                   label={t('stats.cards.tokens')}
                   value={formatUsageTokens(stats.totals.totalTokens)}
                   detail={t('stats.cards.tokensDetail', {
@@ -185,7 +201,9 @@ export function AgentStatsView() {
                     reasoning: formatUsageTokens(stats.totals.reasoningTokens),
                   })}
                 />
-                <StatCard
+                <AgentStatTile
+                  icon={CircleDollarSign}
+                  tone="success"
                   label={t('stats.cards.spend')}
                   value={formatUsageCost(stats.totals.cost)}
                   detail={
@@ -195,8 +213,10 @@ export function AgentStatsView() {
                         })
                       : t('stats.cards.noActivity')
                   }
+                  delay={40}
                 />
-                <StatCard
+                <AgentStatTile
+                  icon={Activity}
                   label={t('stats.cards.turns')}
                   value={formatNumber(stats.totals.turns)}
                   detail={t('stats.cards.averageTokens', {
@@ -204,8 +224,11 @@ export function AgentStatsView() {
                       Math.round(stats.totals.totalTokens / Math.max(stats.totals.turns, 1)),
                     ),
                   })}
+                  delay={80}
                 />
-                <StatCard
+                <AgentStatTile
+                  icon={Cpu}
+                  tone="neutral"
                   label={t('stats.cards.topModel')}
                   value={topModelLabel}
                   detail={
@@ -216,17 +239,12 @@ export function AgentStatsView() {
                         })
                       : t('stats.cards.noUsageInPeriod')
                   }
+                  delay={120}
                 />
               </div>
 
               <section aria-labelledby="stats-daily-heading" className="mt-8">
-                <h2
-                  id="stats-daily-heading"
-                  className="text-base font-semibold tracking-tight text-foreground"
-                >
-                  {t('stats.daily')}
-                </h2>
-                <div className="mt-3 rounded-lg bg-surface p-3">
+                <AgentSection titleId="stats-daily-heading" title={t('stats.daily')} icon={Activity}>
                   {stats.byDay.length > 0 ? (
                     <ChartSvg
                       spec={{
@@ -244,104 +262,109 @@ export function AgentStatsView() {
                       {t('stats.noDailyUsage')}
                     </p>
                   )}
-                </div>
+                </AgentSection>
               </section>
 
               <section aria-labelledby="stats-models-heading" className="mt-8">
-                <div className="flex items-end justify-between gap-4">
-                  <h2
-                    id="stats-models-heading"
-                    className="text-base font-semibold tracking-tight text-foreground"
-                  >
-                    {t('stats.byModel')}
-                  </h2>
-                  <span className="text-[11px] text-foreground-subtle">
-                    {t('stats.modelCount', { count: stats.byModel.length })}
-                  </span>
-                </div>
-                {stats.byModel.length === 0 ? (
-                  <p className="mt-3 text-[12px] text-foreground-subtle">{t('stats.noModels')}</p>
-                ) : (
-                  <div className="mt-3 overflow-x-auto rounded-xl ">
-                    <table
-                      aria-label={t('stats.byModelAria')}
-                      className="w-full border-collapse text-left text-[12.5px]"
-                    >
-                      <thead className="bg-surface">
-                        <tr>
-                          <th
-                            scope="col"
-                            className="whitespace-nowrap border-b border-border px-3 py-2 font-semibold text-foreground"
-                          >
-                            {t('stats.columns.model')}
-                          </th>
-                          <th
-                            scope="col"
-                            className="whitespace-nowrap border-b border-border px-3 py-2 text-right font-semibold text-foreground"
-                          >
-                            {t('stats.columns.turns')}
-                          </th>
-                          <th
-                            scope="col"
-                            className="whitespace-nowrap border-b border-border px-3 py-2 text-right font-semibold text-foreground"
-                          >
-                            {t('stats.columns.tokens')}
-                          </th>
-                          <th
-                            scope="col"
-                            className="whitespace-nowrap border-b border-border px-3 py-2 text-right font-semibold text-foreground"
-                          >
-                            {t('stats.columns.share')}
-                          </th>
-                          <th
-                            scope="col"
-                            className="whitespace-nowrap border-b border-border px-3 py-2 text-right font-semibold text-foreground"
-                          >
-                            {t('stats.columns.cost')}
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {stats.byModel.map((row) => {
-                          const share =
-                            stats.totals.totalTokens > 0
-                              ? row.totalTokens / stats.totals.totalTokens
-                              : null;
-                          return (
-                            <tr key={`${row.providerId}:${row.modelId}`} className="border-t border-border">
-                              <td className="min-w-40 px-3 py-2 align-top">
-                                <span className="block truncate font-medium text-foreground">
-                                  {modelLabel(providers, row.providerId, row.modelId) ||
-                                    t('stats.unknownModel')}
-                                </span>
-                                <span className="block truncate text-[11px] text-foreground-subtle">
-                                  {providerName(row.providerId)}
-                                </span>
-                              </td>
-                              <td className="px-3 py-2 text-right align-top tabular-nums text-foreground-muted">
-                                {formatNumber(row.turns)}
-                              </td>
-                              <td className="px-3 py-2 text-right align-top tabular-nums text-foreground-muted">
-                                {formatUsageTokens(row.totalTokens)}
-                              </td>
-                              <td className="px-3 py-2 text-right align-top tabular-nums text-foreground-muted">
-                                {share === null ? '—' : formatPercent(share, 1)}
-                              </td>
-                              <td className="px-3 py-2 text-right align-top tabular-nums text-foreground-muted">
-                                {formatUsageCost(row.cost)}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                <AgentSection
+                  titleId="stats-models-heading"
+                  title={t('stats.byModel')}
+                  icon={Cpu}
+                  tone="neutral"
+                  action={
+                    <span className="agent-frame rounded-full bg-surface/70 px-2.5 py-0.5 text-[11px] tabular-nums text-foreground-muted">
+                      {t('stats.modelCount', { count: stats.byModel.length })}
+                    </span>
+                  }
+                  contentClassName="px-0 pb-0 pt-2 sm:px-0 sm:pb-0"
+                >
+                  {stats.byModel.length === 0 ? (
+                    <AgentEmptyState icon={Cpu} className="mx-4 my-4 sm:mx-5">
+                      {t('stats.noModels')}
+                    </AgentEmptyState>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table
+                        aria-label={t('stats.byModelAria')}
+                        className="w-full border-collapse text-left text-[12.5px]"
+                      >
+                        <thead className="bg-surface/50">
+                          <tr>
+                            <th
+                              scope="col"
+                              className="whitespace-nowrap border-b border-border px-4 py-2.5 font-semibold text-foreground sm:px-5"
+                            >
+                              {t('stats.columns.model')}
+                            </th>
+                            <th
+                              scope="col"
+                              className="whitespace-nowrap border-b border-border px-3 py-2.5 text-right font-semibold text-foreground"
+                            >
+                              {t('stats.columns.turns')}
+                            </th>
+                            <th
+                              scope="col"
+                              className="whitespace-nowrap border-b border-border px-3 py-2.5 text-right font-semibold text-foreground"
+                            >
+                              {t('stats.columns.tokens')}
+                            </th>
+                            <th
+                              scope="col"
+                              className="whitespace-nowrap border-b border-border px-3 py-2.5 text-right font-semibold text-foreground"
+                            >
+                              {t('stats.columns.share')}
+                            </th>
+                            <th
+                              scope="col"
+                              className="whitespace-nowrap border-b border-border px-4 py-2.5 text-right font-semibold text-foreground sm:px-5"
+                            >
+                              {t('stats.columns.cost')}
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {stats.byModel.map((row) => {
+                            const share =
+                              stats.totals.totalTokens > 0
+                                ? row.totalTokens / stats.totals.totalTokens
+                                : null;
+                            return (
+                              <tr
+                                key={`${row.providerId}:${row.modelId}`}
+                                className="border-t border-border/70 transition-colors hover:bg-surface-hover/40"
+                              >
+                                <td className="min-w-40 px-4 py-2.5 align-top sm:px-5">
+                                  <span className="block truncate font-medium text-foreground">
+                                    {modelLabel(providers, row.providerId, row.modelId) ||
+                                      t('stats.unknownModel')}
+                                  </span>
+                                  <span className="block truncate text-[11px] text-foreground-subtle">
+                                    {providerName(row.providerId)}
+                                  </span>
+                                </td>
+                                <td className="px-3 py-2.5 text-right align-top tabular-nums text-foreground-muted">
+                                  {formatNumber(row.turns)}
+                                </td>
+                                <td className="px-3 py-2.5 text-right align-top tabular-nums text-foreground-muted">
+                                  {formatUsageTokens(row.totalTokens)}
+                                </td>
+                                <td className="px-3 py-2.5 text-right align-top tabular-nums text-foreground-muted">
+                                  {share === null ? '-' : formatPercent(share, 1)}
+                                </td>
+                                <td className="px-4 py-2.5 text-right align-top tabular-nums text-foreground-muted sm:px-5">
+                                  {formatUsageCost(row.cost)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </AgentSection>
               </section>
 
-              <p className="mt-8 text-[11px] text-foreground-subtle">
-                {t('stats.footnote')}
-              </p>
+              <p className="mt-8 text-[11px] text-foreground-subtle">{t('stats.footnote')}</p>
             </>
           )}
         </PageContent>

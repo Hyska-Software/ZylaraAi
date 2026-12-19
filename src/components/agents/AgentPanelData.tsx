@@ -382,6 +382,7 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
             <AgentMemoryPanel
               agentId={agent.id}
               memoryEnabled={agent.memoryEnabled}
+              appearance="classic"
               className="min-w-0"
             />
           </div>

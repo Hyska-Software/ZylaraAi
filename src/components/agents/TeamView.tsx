@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
 
 import { AgentAvatar } from './AgentAvatar';
+import { AgentAmbientBackdrop, AgentIconTile } from './AgentSurfaces';
 import { AgentBuilderDialog } from './AgentBuilderDialog';
 import { AgentDialogBody } from './AgentDialogBody';
 import { AgentTemplatesDialog } from './AgentTemplatesDialog';
@@ -55,7 +56,7 @@ function AgentCard({
   const { t } = useTranslation('agents');
   const providers = useAppStore((state) => state.providers);
   return (
-    <article className="group flex min-w-0 flex-col rounded-lg bg-surface p-3 transition-colors hover:bg-surface-hover/60 focus-within:bg-surface-hover/40">
+    <article className="agent-frame agent-lift agent-reveal group relative flex min-w-0 flex-col overflow-hidden rounded-2xl bg-surface-raised/70 p-3 backdrop-blur-sm transition-colors hover:bg-surface-hover/60 focus-within:bg-surface-hover/40">
       <button
         type="button"
         onClick={onOpen}
@@ -272,7 +273,9 @@ export function TeamView() {
     deleteTarget !== null && deleteTarget.archivedAt === null && deleteThreads > 0;
 
   return (
-    <div className="h-full min-h-0 overflow-y-auto">
+    <div className="relative h-full min-h-0 overflow-hidden">
+      <AgentAmbientBackdrop />
+      <div className="relative z-10 h-full min-h-0 overflow-y-auto">
       {agents.length === 0 ? (
         <PageContent className="flex min-h-[70vh] items-center justify-center px-6 py-10">
           <div className="w-full max-w-2xl text-center">
@@ -291,7 +294,7 @@ export function TeamView() {
                     key={template.id}
                     type="button"
                     onClick={() => void createFromTemplate(template)}
-                    className="rounded-lg bg-surface p-3 text-left transition-colors hover:bg-surface-hover/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    className="agent-frame agent-lift agent-reveal rounded-xl bg-surface-raised/70 p-3 text-left backdrop-blur-sm transition-colors hover:bg-surface-hover/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   >
                     <AgentAvatar avatar={template.avatar} size="md" />
                     <span className="mt-2 block text-[13px] font-medium">{localized.name}</span>
@@ -328,11 +331,14 @@ export function TeamView() {
       ) : (
         <PageContent className="px-6 py-5">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="min-w-0">
-              <h1 className="text-[13px] font-semibold">{t('team.title')}</h1>
-              <p className="mt-1 text-[13px] text-foreground-muted">
-                {t('team.subtitle')}
-              </p>
+            <div className="flex min-w-0 items-start gap-3">
+              <AgentIconTile icon={Sparkles} size="lg" />
+              <div className="min-w-0">
+                <h1 className="text-lg font-semibold tracking-tight text-foreground">
+                  {t('team.title')}
+                </h1>
+                <p className="mt-0.5 text-[12px] text-foreground-muted">{t('team.subtitle')}</p>
+              </div>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={() => setAgentView('stats')}>
@@ -396,7 +402,7 @@ export function TeamView() {
               {archived.map((agent) => (
                 <div
                   key={agent.id}
-                  className="flex items-center gap-3 rounded-lg bg-surface p-3 transition-colors hover:bg-surface-hover/60"
+                  className="agent-frame agent-lift flex items-center gap-3 rounded-xl bg-surface/60 p-3 transition-colors hover:bg-surface-hover/60"
                 >
                   <AgentAvatar avatar={agent.avatar} size="sm" />
                   <div className="min-w-0 flex-1">
@@ -419,6 +425,8 @@ export function TeamView() {
           </section>
         </PageContent>
       ) : null}
+
+      </div>
 
       <AgentBuilderDialog open={builderOpen} onOpenChange={setBuilderOpen} />
       <AgentTemplatesDialog
