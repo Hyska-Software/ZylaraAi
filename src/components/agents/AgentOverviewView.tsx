@@ -328,12 +328,10 @@ export function AgentOverviewView() {
                             <span className="agent-frame w-14 shrink-0 rounded-lg bg-accent-soft/60 px-1.5 py-1 text-center text-[12px] font-medium tabular-nums text-accent">
                               {item.timeLabel}
                             </span>
-                            <span className="agent-frame flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-hover/70">
-                              <AgentAvatar
-                                size="xs"
-                                avatar={agent?.avatar ?? DEFAULT_AGENT_AVATAR}
-                              />
-                            </span>
+                            <AgentAvatar
+                              size="xs"
+                              avatar={agent?.avatar ?? DEFAULT_AGENT_AVATAR}
+                            />
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-[13px] font-medium text-foreground">
                                 {item.title}
@@ -383,12 +381,10 @@ export function AgentOverviewView() {
                               })}
                               className="agent-frame agent-lift flex w-full items-center gap-3 rounded-xl bg-surface/60 px-3 py-2.5 text-left transition-colors hover:bg-surface-hover/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                             >
-                              <span className="agent-frame flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-hover/70">
-                                <AgentAvatar
-                                  size="sm"
-                                  avatar={agent?.avatar ?? DEFAULT_AGENT_AVATAR}
-                                />
-                              </span>
+                              <AgentAvatar
+                                size="sm"
+                                avatar={agent?.avatar ?? DEFAULT_AGENT_AVATAR}
+                              />
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate text-[13px] font-medium text-foreground">
                                   {agent?.name ?? usage.agentId}

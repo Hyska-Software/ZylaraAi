@@ -16,7 +16,7 @@ const BOX: Record<AgentAvatarSize, string> = {
   tile: 'size-12 text-[26px]',
 };
 
-const FRAME_RADIUS: Record<Exclude<AgentAvatarShape, 'mascot'>, string> = {
+const SHAPE_RADIUS: Record<Exclude<AgentAvatarShape, 'mascot'>, string> = {
   circle: 'rounded-full',
   rounded: 'rounded-xl',
   square: 'rounded-md',
@@ -29,7 +29,7 @@ function safeAvatar(avatar: AgentAvatarSpec): AgentAvatarSpec {
   return DEFAULT_AGENT_AVATAR;
 }
 
-/** Renders the agent identity in a frame. Decorative: callers own the label. */
+/** Renders a transparent agent identity; non-mascot shapes only clip the avatar. */
 export function AgentAvatar({
   avatar: rawAvatar,
   size = 'md',
@@ -45,10 +45,10 @@ export function AgentAvatar({
   const avatar = safeAvatar(rawAvatar);
   const running = activity === 'running';
   const animated = running && !reduceMotion;
-  const framed = avatar.kind !== 'mascot' && avatar.shape !== 'mascot';
-  const frame =
-    framed && avatar.shape !== 'mascot'
-      ? cn('bg-surface-active/70', FRAME_RADIUS[avatar.shape])
+  const hasClipShape = avatar.kind !== 'mascot' && avatar.shape !== 'mascot';
+  const shapeClass =
+    avatar.kind !== 'mascot' && avatar.shape !== 'mascot'
+      ? SHAPE_RADIUS[avatar.shape]
       : '';
 
   return (
@@ -61,7 +61,7 @@ export function AgentAvatar({
       className={cn(
         'inline-flex shrink-0 items-center justify-center overflow-hidden',
         BOX[size],
-        frame,
+        shapeClass,
         animated && 'agent-avatar-running',
         running && reduceMotion && 'ring-2 ring-accent/40',
         className,
@@ -70,7 +70,7 @@ export function AgentAvatar({
       {avatar.kind === 'mascot' ? (
         <span
           className={
-            framed ? 'flex size-full items-center justify-center p-[10%]' : 'size-full'
+            hasClipShape ? 'flex size-full items-center justify-center p-[10%]' : 'size-full'
           }
         >
           <AgentMascot avatar={avatar} className="size-full" running={animated} />
@@ -80,7 +80,7 @@ export function AgentAvatar({
           src={avatar.dataUrl}
           alt=""
           draggable={false}
-          className={cn('size-full', framed ? 'object-cover' : 'object-contain')}
+          className={cn('size-full', hasClipShape ? 'object-cover' : 'object-contain')}
         />
       ) : (
         <span className="leading-none">{avatar.value}</span>

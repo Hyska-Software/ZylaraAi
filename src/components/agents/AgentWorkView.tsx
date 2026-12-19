@@ -63,9 +63,7 @@ function Row({
   return (
     <article className="agent-frame agent-lift agent-reveal flex items-center gap-3 rounded-xl bg-surface-raised/70 p-3 backdrop-blur-sm transition-colors hover:bg-surface-hover/60">
       {agent ? (
-        <span className="agent-frame flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-hover/70">
-          <AgentAvatar avatar={agent.avatar} size="sm" />
-        </span>
+        <AgentAvatar avatar={agent.avatar} size="sm" />
       ) : (
         <span className="agent-frame flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft/60 text-accent">
           {icon}

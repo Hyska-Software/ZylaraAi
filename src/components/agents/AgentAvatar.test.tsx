@@ -51,18 +51,18 @@ describe('AgentAvatar', () => {
     expect(element.className).not.toContain('bg-surface-active/70');
   });
 
-  it('renderiza imagem com object-cover em formato e object-contain sem moldura', () => {
+  it('mantém o recorte da imagem sem adicionar fundo', () => {
     const dataUrl = 'data:image/png;base64,AAAA';
-    const framed = render(
+    const shaped = render(
       <AgentAvatar avatar={{ kind: 'image', dataUrl, shape: 'circle' }} />,
     );
-    const framedOuter = outer(framed.container);
-    expect(framedOuter.className).toContain('rounded-full');
-    expect(framedOuter.className).toContain('bg-surface-active/70');
-    const framedImage = framed.container.querySelector('img');
-    expect(framedImage?.getAttribute('src')).toBe(dataUrl);
-    expect(framedImage?.className).toContain('object-cover');
-    framed.unmount();
+    const shapedOuter = outer(shaped.container);
+    expect(shapedOuter.className).toContain('rounded-full');
+    expect(shapedOuter.className).not.toContain('bg-surface-active/70');
+    const shapedImage = shaped.container.querySelector('img');
+    expect(shapedImage?.getAttribute('src')).toBe(dataUrl);
+    expect(shapedImage?.className).toContain('object-cover');
+    shaped.unmount();
 
     const bare = render(
       <AgentAvatar avatar={{ kind: 'image', dataUrl, shape: 'mascot' }} />,
@@ -75,7 +75,10 @@ describe('AgentAvatar', () => {
     const { container } = render(
       <AgentAvatar avatar={{ kind: 'emoji', value: '🛠️', shape: 'rounded' }} />,
     );
-    expect(outer(container).textContent).toBe('🛠️');
+    const avatar = outer(container);
+    expect(avatar.textContent).toBe('🛠️');
+    expect(avatar.className).toContain('rounded-xl');
+    expect(avatar.className).not.toContain('bg-surface-active/70');
   });
 
   it('cai no mascote padrão quando o id do corpo é desconhecido', () => {

@@ -48,14 +48,15 @@ export function AgentAvatarStack({
       className={cn('flex shrink-0 items-center', overlap, className)}
     >
       {visible.map((member) => {
-        const framed = member.avatar.kind !== 'mascot' && member.avatar.shape !== 'mascot';
+        const hasClipShape =
+          member.avatar.kind !== 'mascot' && member.avatar.shape !== 'mascot';
         return (
           <AgentAvatar
             key={member.id}
             avatar={member.avatar}
             size={size}
             activity={activity}
-            className={cn('relative', framed && ringClassName, avatarClassName)}
+            className={cn('relative', hasClipShape && ringClassName, avatarClassName)}
           />
         );
       })}

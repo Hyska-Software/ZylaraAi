@@ -130,9 +130,7 @@ export function AgentAvatarPicker({
               aria-hidden="true"
               className="agent-halo pointer-events-none absolute size-24 rounded-full bg-accent/25 blur-2xl"
             />
-            <span className="agent-frame agent-frame-strong relative flex size-28 items-center justify-center rounded-2xl bg-surface-raised/80">
-              <AgentAvatar avatar={value} size="xl" />
-            </span>
+            <AgentAvatar avatar={value} size="xl" className="relative" />
           </div>
 
           <Button

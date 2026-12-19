@@ -55,12 +55,7 @@ export function AgentTemplateGallery({
               )}
             />
             <span className="flex items-center gap-2.5">
-              <span
-                aria-hidden="true"
-                className="agent-frame flex size-9 items-center justify-center rounded-lg bg-surface-raised/80 text-[17px]"
-              >
-                <AgentAvatar avatar={template.avatar} size="sm" />
-              </span>
+              <AgentAvatar avatar={template.avatar} size="sm" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-semibold text-foreground">
                   {localized.name}

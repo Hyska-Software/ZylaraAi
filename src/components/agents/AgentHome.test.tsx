@@ -83,6 +83,31 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('AgentHome — primary conversation', () => {
+  it('renders the unframed agent welcome and recent conversation list', async () => {
+    useChatStore.setState({
+      conversations: [conversation({ id: 'recent', title: 'Recent conversation' })],
+      activeId: null,
+      messagesByConversation: {},
+      streamsByConversation: {},
+      streaming: null,
+      openConversation: vi.fn().mockResolvedValue(undefined),
+    });
+
+    render(<AgentHome agent={{ ...agent, starters: ['Organize my day'] }} />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: agent.name })).toBeTruthy();
+    expect(screen.getByText('Organize my day')).toBeTruthy();
+    expect(screen.getByText('Recent conversation')).toBeTruthy();
+    expect(document.querySelector('.agent-frame.rounded-3xl')).toBeNull();
+    expect(screen.getByRole('list').children).toHaveLength(1);
+    const avatarMark = document.querySelector<HTMLElement>('[data-avatar-kind]');
+    expect(avatarMark?.className).not.toContain('bg-surface-active/70');
+    expect(avatarMark?.parentElement?.className).not.toContain('agent-frame');
+    const ambientLayer = document.querySelector('.agent-ambient')?.parentElement?.parentElement;
+    expect(ambientLayer?.className).toContain('inset-x-0');
+    expect(ambientLayer?.className).not.toContain('max-w-');
+  });
+
   it('keeps the primary out of recents and opens it from the dedicated button', async () => {
     const openConversation = vi.fn().mockResolvedValue(undefined);
     useChatStore.setState({

@@ -594,9 +594,7 @@ export function AgentEditorPage() {
                   aria-hidden="true"
                   className="agent-halo pointer-events-none absolute -inset-2.5 rounded-full bg-accent/25 blur-lg"
                 />
-                <span className="agent-frame agent-frame-strong relative flex size-16 items-center justify-center rounded-2xl bg-surface-raised/90">
-                  <AgentAvatar avatar={form.avatar} size="lg" />
-                </span>
+                <AgentAvatar avatar={form.avatar} size="lg" className="relative" />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-accent">

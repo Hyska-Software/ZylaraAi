@@ -376,6 +376,10 @@ the right panel's Data tab.
   `.agent-lift` with an accent-tinted `AgentIconTile`; pinned items and active
   capabilities gain the strong frame; empty/loading states use
   `AgentEmptyState` and the shimmering `AgentSkeleton`.
+- **Agent avatars**: `AgentAvatar` has no default background; image and legacy
+  emoji shapes clip the artwork but do not add a surface fill. Surrounding
+  backgrounds are reserved for actual controls such as selectable avatar
+  swatches, not for avatar marks in rows, headers or profiles.
 - **Motion**: `.agent-reveal` staggers entry with an `animationDelay`; all motion
   is disabled under `prefers-reduced-motion` and the `reduceMotion` setting.
 - **Tokens only**: colors, radii and shadows come from design tokens; no loose

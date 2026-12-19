@@ -70,10 +70,14 @@ starters, `capabilities_json`, `memory_enabled`, `workspace_id`,
   hex in `colorCustom`, and eyes/mouth automatically use the highest-contrast
   color against the body, with no pupil), `image` (normalized data URL) and
   `emoji` (legacy avatars). The shape is
-  `mascot | circle | rounded | square`; for the `mascot` avatar, the saved
-  shape is always `mascot` and there is no frame. The "Avatar" dialog (clicking the avatar on
-  the home or the sidebar menu) persists immediately; the editor page's Overview section
-  persists avatar changes on Save. Changing the avatar does **not** bump `prompt_version`.
+  `mascot | circle | rounded | square`; it controls clipping for images and
+  legacy emoji without adding a surface fill. For the `mascot` avatar, the saved
+  shape is always `mascot`, with no frame or background. Avatar rendering is
+  transparent by default; backgrounds belong to surrounding controls (such as
+  selectable avatar swatches), not the avatar itself. The "Avatar" dialog
+  (clicking the avatar on the home or the sidebar menu) persists immediately;
+  the editor page's Overview section persists avatar changes on Save. Changing
+  the avatar does **not** bump `prompt_version`.
 - Images: PNG/JPEG are center-cropped and resized to 256×256; animated GIF/WebP
   up to 512 KB preserve the animation; input accepts up to 10 MB.
 

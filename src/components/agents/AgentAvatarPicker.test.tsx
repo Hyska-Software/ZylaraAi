@@ -39,6 +39,9 @@ describe('AgentAvatarPicker', () => {
     expect(screen.getByRole('tab', { name: 'Rosto' })).toBeTruthy();
     expect(screen.queryByRole('radio', { name: 'Quadrado' })).toBeNull();
     expect(screen.queryByRole('radio', { name: 'Preto' })).toBeNull();
+    const avatarMark = document.querySelector<HTMLElement>('[data-avatar-kind]');
+    expect(avatarMark?.className).not.toContain('bg-surface-active/70');
+    expect(avatarMark?.parentElement?.className).not.toContain('agent-frame');
   });
 
   it('troca o corpo para estrela', () => {
