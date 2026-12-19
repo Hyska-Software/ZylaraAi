@@ -85,6 +85,13 @@
       "sessions": "Sessões",
       "agents": "Agentes"
     },
+    "alphaNotice": {
+      "badge": "Alfa inicial",
+      "title": "O Zylara está em alfa inicial",
+      "description": "Este projeto ainda está em uma fase alfa inicial, então bugs e instabilidades são esperados. Você pode relatar problemas ou contribuir com melhorias pelo GitHub.",
+      "dontShowAgain": "Não mostrar novamente",
+      "openGithub": "Abrir GitHub"
+    },
     "sidebar": {
       "aria": "Conversas",
       "newChat": "Novo chat",
