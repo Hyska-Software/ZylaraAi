@@ -21,6 +21,8 @@ import { api } from '@/lib/api';
 import type { ToolCallRecord, ToolImageRef } from '@/lib/types';
 import { cn, copyText, formatDuration } from '@/lib/utils';
 import { chatInteraction } from './interactionMotion';
+import { ChatIconTile, TypingDots } from './ChatPrimitives';
+import { CHAT_CAPSULE_CLASS, CHAT_PANEL_CLASS } from './chatStyles';
 
 export interface ToolCallRowProps {
   tool: ToolCallRecord;
@@ -96,13 +98,12 @@ function ExpandedOutput({
     window.setTimeout(() => setCopied(false), 2_000);
   };
   return (
-    <div
-      id={id}
-      className="mt-1 overflow-hidden rounded-lg bg-surface"
-    >
-      <div className="flex items-center gap-2 border-b border-border px-2.5 py-1">
-        <SquareTerminal aria-hidden className="size-3 shrink-0 text-foreground-subtle" />
-        <span className="min-w-0 flex-1 text-[10.5px] font-medium uppercase tracking-wide text-foreground-subtle">
+    <div id={id} className={cn(CHAT_PANEL_CLASS, 'mt-1')}>
+      <div className="flex items-center gap-2 border-b border-border/70 px-2.5 py-1.5">
+        <ChatIconTile size="xs" tone={error ? 'danger' : 'neutral'}>
+          <SquareTerminal aria-hidden className="size-3" strokeWidth={1.9} />
+        </ChatIconTile>
+        <span className="min-w-0 flex-1 text-[10.5px] font-semibold uppercase tracking-wider text-foreground-subtle">
           {error ? t('tool.outputFailed') : t('tool.output')}
         </span>
         <button
@@ -110,19 +111,19 @@ function ExpandedOutput({
           onClick={() => void copy()}
           aria-label={t('tool.copyOutput')}
           className={cn(
-            'flex size-6 shrink-0 items-center justify-center rounded text-foreground-subtle transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+            'flex size-7 shrink-0 items-center justify-center rounded-lg text-foreground-subtle transition-colors hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             chatInteraction(reduceMotion, '', { press: true }),
           )}
         >
           <Copy
             aria-hidden
-            className={cn('size-3', copied && 'text-success', !reduceMotion && copied && 'animate-scale-in')}
+            className={cn('size-3.5', copied && 'text-success', !reduceMotion && copied && 'animate-scale-in')}
           />
         </button>
       </div>
       <pre
         tabIndex={0}
-        className="max-h-64 overflow-auto whitespace-pre-wrap break-words bg-background p-2.5 font-mono text-[11px] leading-relaxed text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+        className="max-h-64 overflow-auto whitespace-pre-wrap break-words bg-background/50 p-2.5 font-mono text-[11px] leading-relaxed text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
       >
         {body}
       </pre>
@@ -150,7 +151,7 @@ function ToolImageThumb({ image, index }: { image: ToolImageRef; index: number }
   }, [image.path]);
   if (failed) {
     return (
-      <span className="flex h-24 items-center justify-center rounded-lg bg-surface px-2 text-[10px] text-foreground-subtle">
+      <span className="flex h-24 items-center justify-center rounded-xl bg-surface px-2 text-[10px] text-foreground-subtle ring-1 ring-inset ring-border/70">
         {t('tool.imageUnavailable')}
       </span>
     );
@@ -160,7 +161,7 @@ function ToolImageThumb({ image, index }: { image: ToolImageRef; index: number }
       href={src}
       target="_blank"
       rel="noreferrer"
-      className="block overflow-hidden rounded-lg bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+      className="block overflow-hidden rounded-xl bg-background ring-1 ring-inset ring-border/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       aria-label={t('tool.openScreenshot', { index: index + 1 })}
     >
       <img
@@ -170,7 +171,7 @@ function ToolImageThumb({ image, index }: { image: ToolImageRef; index: number }
       />
     </a>
   ) : (
-    <span className="flex h-24 items-center justify-center rounded-lg bg-surface">
+    <span className="flex h-24 items-center justify-center rounded-xl bg-surface ring-1 ring-inset ring-border/70">
       <Spinner size="sm" />
     </span>
   );
@@ -269,7 +270,7 @@ export function ToolCallRow({
         </code>
       ) : null}
       {change ? (
-        <span className="shrink-0 font-mono text-[10.5px] tabular-nums">
+        <span className="shrink-0 rounded-full bg-surface-hover/60 px-1.5 py-0.5 font-mono text-[10px] tabular-nums ring-1 ring-inset ring-border/60">
           <span className="text-success">+{change.added}</span>{' '}
           <span className="text-danger">−{change.removed}</span>
         </span>
@@ -277,8 +278,10 @@ export function ToolCallRow({
       {exitCode != null ? (
         <span
           className={cn(
-            'shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums',
-            exitCode === 0 ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger',
+            'shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums ring-1 ring-inset',
+            exitCode === 0
+              ? 'bg-success-soft text-success ring-success/25'
+              : 'bg-danger-soft text-danger ring-danger/25',
           )}
         >
           exit {exitCode}
@@ -289,7 +292,7 @@ export function ToolCallRow({
           {formatDuration(duration)}
         </span>
       ) : null}
-      {running ? <Spinner size="xs" className="text-foreground-subtle" /> : null}
+      {running ? <TypingDots className="shrink-0" /> : null}
       {failed ? (
         <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-danger" />
       ) : null}
@@ -305,51 +308,55 @@ export function ToolCallRow({
     </div>
   );
 
+  const capsuleBody = (
+    <>
+      <ChatIconTile
+        size="xs"
+        tone={failed ? 'danger' : running ? 'accent' : 'neutral'}
+        className="mt-0.5 self-start"
+      >
+        <Icon aria-hidden className="size-3.5" strokeWidth={1.9} />
+      </ChatIconTile>
+      <div className="min-w-0 flex-1">{header}</div>
+    </>
+  );
+
   return (
     <li aria-label={meta.label} className={cn('min-w-0', className)}>
-      <div
-        className={cn(
-          'flex min-w-0 items-start gap-2.5 rounded-lg px-1.5 py-1 transition-colors',
-          hasDetails && 'hover:bg-surface-hover/60',
-        )}
-      >
-        <Icon
-          aria-hidden
-          className={cn(
-            'mt-0.5 size-3.5 shrink-0',
-            failed ? 'text-danger' : 'text-foreground-subtle',
-          )}
-        />
-        {hasDetails ? (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-controls={detailsId}
-            onClick={() => setExpanded((value) => !value)}
-            className={cn(
-              'min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-              chatInteraction(reduceMotion, '', { press: true }),
-            )}
-          >
-            {header}
-          </button>
-        ) : (
-          <div className="min-w-0 flex-1">{header}</div>
-        )}
-      </div>
+      {hasDetails ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={detailsId}
+          onClick={() => setExpanded((value) => !value)}
+          data-live={running ? 'true' : undefined}
+          data-tone={failed ? 'danger' : undefined}
+          className={cn(CHAT_CAPSULE_CLASS, 'px-2 py-1.5')}
+        >
+          {capsuleBody}
+        </button>
+      ) : (
+        <div
+          data-live={running ? 'true' : undefined}
+          data-tone={failed ? 'danger' : undefined}
+          className={cn(CHAT_CAPSULE_CLASS, 'px-2 py-1.5')}
+        >
+          {capsuleBody}
+        </div>
+      )}
 
       {liveSubagent || subagentConversationId ? (
-        <div className="ml-[26px] mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-foreground-muted">
+        <div className="ui-chat-panel ml-1 mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-xl px-2.5 py-2 text-[11px] text-foreground-muted">
           {liveSubagent ? (
             <>
               <span
                 className={cn(
-                  'rounded-full px-1.5 py-0.5 text-[10px] font-medium',
+                  'rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset',
                   liveSubagent.status === 'running'
-                    ? 'bg-accent-soft text-accent'
+                    ? 'bg-accent-soft text-accent ring-accent/25'
                     : liveSubagent.status === 'error'
-                      ? 'bg-danger-soft text-danger'
-                      : 'bg-success-soft text-success',
+                      ? 'bg-danger-soft text-danger ring-danger/25'
+                      : 'bg-success-soft text-success ring-success/25',
                 )}
               >
                 {liveSubagent.status === 'running'
@@ -385,7 +392,7 @@ export function ToolCallRow({
             <button
               type="button"
               onClick={openSubagentChat}
-              className="ml-auto shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="ui-chat-source-chip ml-auto h-7 shrink-0 rounded-full px-2.5 text-[11px] font-semibold text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               {t('tool.openChat')}
             </button>
@@ -394,7 +401,7 @@ export function ToolCallRow({
       ) : null}
 
       {genuiSource ? (
-        <div className="ml-[26px] mt-1 min-w-0">
+        <div className="ml-1 mt-1.5 min-w-0">
           <GenUIBlock source={genuiSource} />
         </div>
       ) : null}
@@ -402,18 +409,15 @@ export function ToolCallRow({
       {connectLinkPresentation ? (
         <ToolPresentationCard
           presentation={connectLinkPresentation}
-          className="ml-[26px] mt-1 min-w-0"
+          className="ml-1 mt-1.5 min-w-0"
         />
       ) : null}
 
       {expanded && hasDetails ? (
-        <div className={cn('ml-[26px]', !reduceMotion && 'animate-fade-in-up')}>
+        <div className="ml-1 mt-1.5">
           <ToolImages images={tool.images ?? []} />
           {diff ? (
-            <div
-              id={detailsId}
-              className="mt-1 overflow-hidden rounded-lg "
-            >
+            <div id={detailsId} className="mt-1 overflow-hidden rounded-xl">
               <DiffView path={change?.path ?? meta.detail ?? 'diff'} diff={diff} />
             </div>
           ) : body ? (

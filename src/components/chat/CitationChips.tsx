@@ -5,6 +5,7 @@ import { useReduceMotion } from '@/components/layout/hooks';
 import { useUiStore } from '@/lib/store';
 import type { Citation } from '@/lib/types';
 import { cn, truncate } from '@/lib/utils';
+import { ChatIconTile } from './ChatPrimitives';
 import { openExternalUrl } from './external';
 import { chatInteraction } from './interactionMotion';
 
@@ -38,16 +39,20 @@ export function CitationChips({ citations, className }: CitationChipsProps) {
             onClick={() => void openExternalUrl(citation.url)}
             title={citation.title || domain}
             className={cn(
-              'group flex h-6 max-w-60 items-center gap-1.5 rounded-full bg-surface px-2',
-              'text-[11px] text-foreground-muted transition-colors duration-150',
-              ' hover:bg-surface-hover hover:text-foreground',
+              'ui-chat-source-chip group flex h-8 max-w-64 items-center gap-1.5 rounded-full px-2',
+              'text-[11.5px] text-foreground-muted',
+              'hover:text-foreground',
               chatInteraction(reduceMotion, '', { press: true }),
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             )}
           >
-            <span className="flex size-3.5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[9px] font-semibold uppercase leading-none text-accent">
+            <ChatIconTile
+              tone="accent"
+              size="xs"
+              className="rounded-full text-[9px] font-semibold uppercase leading-none"
+            >
               {domain.charAt(0) || '•'}
-            </span>
+            </ChatIconTile>
             <span className="min-w-0 truncate font-medium">{domain}</span>
             {citation.title ? (
               <>
@@ -67,14 +72,14 @@ export function CitationChips({ citations, className }: CitationChipsProps) {
           onClick={() => useUiStore.getState().openSourcesPanel()}
           aria-label={t('citations.openHidden', { count: hidden })}
           className={cn(
-            'flex h-6 items-center gap-1 rounded-full border-dashed bg-transparent px-2',
-            'text-[11px] font-medium text-foreground-subtle transition-colors duration-150',
-            ' hover:text-foreground',
+            'ui-chat-source-chip flex h-8 items-center gap-1.5 rounded-full px-2.5',
+            'text-[11.5px] font-medium text-foreground-subtle',
+            'hover:text-accent',
             chatInteraction(reduceMotion, '', { press: true }),
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
           )}
         >
-          <Plus aria-hidden className="size-3" />
+          <Plus aria-hidden className="size-3.5" />
           {t('citations.hidden', { count: hidden })}
         </button>
       ) : null}

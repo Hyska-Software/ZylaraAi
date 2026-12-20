@@ -18,6 +18,7 @@ import { cn, copyText, formatDuration, formatTokens } from '@/lib/utils';
 import { AgentAvatar } from '@/components/agents/AgentAvatar';
 import { hasTraceText } from '@/lib/agentTrace';
 import { chatInteraction } from './interactionMotion';
+import { ChatActionDock, ChatIconTile, TypingDots } from './ChatPrimitives';
 import { CitationChips } from './CitationChips';
 import { BrandMark } from './BrandMark';
 import { GoalRoundDivider } from './GoalRoundDivider';
@@ -39,8 +40,8 @@ const KEY_ERROR_CODES: Record<string, true> = {
 
 /** Entrance animation shared by every message (Clesson UI: rise + settle). */
 const MESSAGE_MOTION = {
-  initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0 },
+  initial: { opacity: 0, y: 12, scale: 0.992 },
+  animate: { opacity: 1, y: 0, scale: 1 },
   transition: { duration: 0.34, ease: [0.2, 0.8, 0.2, 1] as [number, number, number, number] },
 };
 
@@ -143,7 +144,7 @@ const UserMessageItem = memo(function UserMessageItem({
 
         <Slot name="chat.message.body.frame" owner={owner}>
           {editing ? (
-            <div className="w-72 max-w-[70vw] rounded-2xl bg-surface-raised p-2 shadow-sm">
+            <div className="ui-chat-edit-card w-72 max-w-[70vw] rounded-2xl p-2">
               <textarea
                 autoFocus
                 value={draft}
@@ -182,18 +183,12 @@ const UserMessageItem = memo(function UserMessageItem({
       </div>
 
       {!editing ? (
-        <div
-          className={cn(
-            'mt-1 flex items-center gap-0.5 opacity-0 transition-[opacity,transform] duration-150 focus-within:opacity-100 group-hover/message:opacity-100',
-            !reduceMotion &&
-              'translate-y-1 focus-within:translate-y-0 group-hover/message:translate-y-0',
-          )}
-        >
+        <ChatActionDock align="end">
           <IconButton
             label={copied ? t('message.copied') : t('message.copy')}
             size="sm"
             variant="ghost"
-            className={cn('size-8', chatInteraction(reduceMotion, '', { press: true }))}
+            className={cn('size-8 rounded-full', chatInteraction(reduceMotion, '', { press: true }))}
             onClick={() => void copy(message.content)}
           >
             {copied ? (
@@ -212,14 +207,14 @@ const UserMessageItem = memo(function UserMessageItem({
               label={t('message.edit')}
               size="sm"
               variant="ghost"
-              className={cn('size-8', chatInteraction(reduceMotion, '', { press: true }))}
+              className={cn('size-8 rounded-full', chatInteraction(reduceMotion, '', { press: true }))}
               disabled={isStreaming}
               onClick={startEditing}
             >
               <Pencil className="size-3.5" />
             </IconButton>
           ) : null}
-        </div>
+        </ChatActionDock>
       ) : null}
     </motion.div>
   );
@@ -350,7 +345,11 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
         />
       ) : null}
 
-      <div className={assistant.className} data-variant={assistant.variantId ?? undefined}>
+      <div
+        className={cn(assistant.className, 'ui-chat-turn')}
+        data-variant={assistant.variantId ?? undefined}
+        data-streaming={isStreaming ? 'true' : undefined}
+      >
         <Slot name="chat.message.body.frame" owner={owner}>
         {reasoning || reasoningActive || toolCalls.length > 0 || hasTraceText(message.trace) ? (
           <AgentSteps
@@ -370,15 +369,23 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
         ) : null}
 
         {awaitingText ? (
-          <div className="flex items-center gap-2 py-1 text-[13px] text-foreground-subtle">
-            <Spinner size="xs" />
+          <div
+            role="status"
+            data-live="true"
+            className="ui-chat-capsule mt-1 inline-flex w-auto max-w-full items-center gap-2 rounded-full px-2.5 py-1.5 text-[12.5px] text-foreground-muted"
+          >
+            <TypingDots />
             <span>{phase === 'queued' ? t('message.queued') : t('message.generating')}</span>
           </div>
         ) : null}
 
         {isStreaming && phase === 'retrying' ? (
-          <div className="flex items-center gap-2 py-1 text-[13px] text-foreground-subtle">
-            <Spinner size="xs" />
+          <div
+            role="status"
+            data-live="true"
+            className="ui-chat-capsule mt-1 inline-flex w-auto max-w-full items-center gap-2 rounded-full px-2.5 py-1.5 text-[12.5px] text-foreground-muted"
+          >
+            <Spinner size="xs" className="text-accent" />
             <span>
               {retryInfo?.reason === 'auth_refresh'
                 ? t('message.retryAuth')
@@ -392,25 +399,31 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
         ) : null}
 
         {failed ? (
-          <div role="alert" className="mt-2 rounded-xl bg-danger-soft p-3 ring-1 ring-inset ring-danger/25">
-            <div className="flex items-start gap-2">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" />
+          <div role="alert" data-tone="danger" className="ui-chat-alert mt-2 rounded-2xl p-3">
+            <div className="flex items-start gap-2.5">
+              <ChatIconTile tone="danger" size="md">
+                <TriangleAlert className="size-4" strokeWidth={1.9} />
+              </ChatIconTile>
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium text-foreground">{t('message.failedTitle')}</p>
+                <p className="text-[13px] font-semibold tracking-tight text-foreground">
+                  {t('message.failedTitle')}
+                </p>
                 {failureText ? (
-                  <p className="mt-1 whitespace-pre-wrap break-words text-[12.5px] text-foreground-muted">
+                  <p className="mt-1 whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-foreground-muted">
                     {failureText}
                   </p>
                 ) : (
-                  <p className="mt-1 text-[12.5px] text-foreground-muted">{t('message.failedHint')}</p>
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-foreground-muted">
+                    {t('message.failedHint')}
+                  </p>
                 )}
                 {(failure?.attempts ?? 0) > 1 ? (
-                  <p className="mt-1 text-[11.5px] text-foreground-subtle">
+                  <p className="mt-1 text-[11.5px] tabular-nums text-foreground-subtle">
                     {t('message.attempts', { count: failure?.attempts })}
                   </p>
                 ) : null}
                 {!readOnly ? (
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                     {resumeAction}
                     {canRetry ? (
                       <Button
@@ -457,15 +470,19 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
         ) : null}
 
         {message.status === 'cancelled' ? (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <Badge tone="neutral">{t('message.cancelled')}</Badge>
+          <div className="ui-chat-capsule mt-2 inline-flex w-auto max-w-full flex-wrap items-center gap-1.5 rounded-full px-2 py-1">
+            <Badge tone="neutral" size="md">
+              {t('message.cancelled')}
+            </Badge>
             {resumeAction}
           </div>
         ) : null}
 
         {message.status === 'incomplete' ? (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <Badge tone="warning">{t('message.incomplete')}</Badge>
+          <div className="ui-chat-capsule mt-2 inline-flex w-auto max-w-full flex-wrap items-center gap-1.5 rounded-full px-2 py-1">
+            <Badge tone="warning" size="md">
+              {t('message.incomplete')}
+            </Badge>
             {resumeAction}
           </div>
         ) : null}
@@ -482,18 +499,12 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
         {!isStreaming &&
         message.status !== 'error' &&
         (message.content || messageArtifacts.length > 0) ? (
-          <div
-            className={cn(
-              'mt-2 flex flex-wrap items-center gap-0.5 text-foreground-subtle opacity-0 transition-[opacity,transform] duration-150 focus-within:opacity-100 group-hover/message:opacity-100',
-              !reduceMotion &&
-                'translate-y-1 focus-within:translate-y-0 group-hover/message:translate-y-0',
-            )}
-          >
+          <ChatActionDock className="flex-wrap gap-y-1 text-foreground-subtle">
             <IconButton
               label={copied ? t('message.responseCopied') : t('message.copyResponse')}
               size="sm"
               variant="ghost"
-              className={cn('size-8', chatInteraction(reduceMotion, '', { press: true }))}
+              className={cn('size-8 rounded-full', chatInteraction(reduceMotion, '', { press: true }))}
               disabled={!message.content}
               onClick={() => void copy(message.content)}
             >
@@ -514,7 +525,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
                   label={t('message.regenerate')}
                   size="sm"
                   variant="ghost"
-                  className={cn('size-8', chatInteraction(reduceMotion, '', { press: true }))}
+                  className={cn('size-8 rounded-full', chatInteraction(reduceMotion, '', { press: true }))}
                   disabled={anyStreaming}
                   onClick={regenerate}
                 >
@@ -524,7 +535,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
                   label={t('message.useful')}
                   size="sm"
                   variant="ghost"
-                  className={cn('size-8', chatInteraction(reduceMotion, '', { press: true }))}
+                  className={cn('size-8 rounded-full', chatInteraction(reduceMotion, '', { press: true }))}
                   active={feedback === 'up'}
                   aria-pressed={feedback === 'up'}
                   onClick={() => setFeedback((current) => (current === 'up' ? null : 'up'))}
@@ -535,7 +546,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
                   label={t('message.notUseful')}
                   size="sm"
                   variant="ghost"
-                  className={cn('size-8', chatInteraction(reduceMotion, '', { press: true }))}
+                  className={cn('size-8 rounded-full', chatInteraction(reduceMotion, '', { press: true }))}
                   active={feedback === 'down'}
                   aria-pressed={feedback === 'down'}
                   onClick={() => setFeedback((current) => (current === 'down' ? null : 'down'))}
@@ -554,10 +565,12 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
                     <span aria-hidden className="mx-1 h-3 w-px bg-border" />
                   ) : null}
                   {model ? (
-                    <span className="px-1 text-[11px] text-foreground-subtle">{model}</span>
+                    <span className="rounded-full bg-surface-hover/70 px-2 py-0.5 text-[11px] text-foreground-subtle ring-1 ring-inset ring-border/60">
+                      {model}
+                    </span>
                   ) : null}
                   {showTokenUsage && totalTokens ? (
-                    <span className="text-[11px] tabular-nums text-foreground-subtle">
+                    <span className="px-1.5 text-[11px] tabular-nums text-foreground-subtle">
                       {usage?.durationMs
                         ? t('message.tokensAndDuration', {
                             tokens: formatTokens(totalTokens),
@@ -570,7 +583,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
               }
             />
             <Slot name="chat.message.usage.actions" owner={owner} />
-          </div>
+          </ChatActionDock>
         ) : null}
         </Slot>
       </div>
@@ -685,7 +698,7 @@ function MessageRole(props: MessageItemProps) {
 
 function SystemMessageHost({ message }: { message?: ChatMessage }) {
   return (
-    <div className="mt-4 text-center text-[12px] italic text-foreground-subtle">
+    <div className="ui-chat-system-note mx-auto mt-4 w-fit max-w-full rounded-full px-3 py-1 text-center text-[12px] text-foreground-subtle">
       {message?.content}
     </div>
   );

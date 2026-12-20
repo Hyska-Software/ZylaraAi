@@ -16,9 +16,10 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Minimize2, TriangleAlert } from 'lucide-react';
 
-import { Badge, Spinner } from '@/components/ui';
+import { Badge } from '@/components/ui';
 import type { ChatMessage, CompactionMark, CompactionMethod } from '@/lib/types';
 import { cn, formatTokens } from '@/lib/utils';
+import { TranscriptDivider } from './ChatPrimitives';
 
 export type CompactionDividerState = 'active' | 'done' | 'failed';
 
@@ -120,21 +121,18 @@ export function CompactionDivider({
     const ariaLabel = t('compaction.ariaDone', { summary: detail });
 
     return (
-      <div
-        role="separator"
-        aria-label={ariaLabel}
+      <TranscriptDivider
+        icon={Minimize2}
+        tone="accent"
+        variant="block"
+        tileSize="sm"
+        ariaLabel={ariaLabel}
         title={ariaLabel}
-        className={cn('my-4 flex min-w-0 items-center gap-3', className)}
+        className={cn('my-4', className)}
+        capsuleClassName="items-start px-3.5 py-2.5"
       >
-        <span aria-hidden className="h-px min-w-4 flex-1 bg-border" />
-        <div className="flex min-w-0 max-w-full flex-col items-center gap-1 rounded-2xl bg-surface-raised px-3 py-2 text-center shadow-sm ring-1 ring-inset ring-border">
-          <div className="flex min-w-0 flex-wrap items-center justify-center gap-1.5">
-            <span
-              aria-hidden
-              className="flex size-5 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent"
-            >
-              <Minimize2 className="size-3.5" strokeWidth={1.9} />
-            </span>
+        <div className="flex min-w-0 flex-col items-start gap-1 text-left">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="text-[11.5px] font-semibold tracking-tight text-foreground">
               {t('compaction.done')}
             </span>
@@ -144,43 +142,42 @@ export function CompactionDivider({
               </Badge>
             ) : null}
           </div>
-          <p className="max-w-full text-[11px] leading-snug text-foreground-subtle tabular-nums">
+          <p className="max-w-full text-[11px] leading-snug tabular-nums text-foreground-subtle">
             {summary}
           </p>
           {fallback ? (
             <p className="max-w-full text-[10.5px] leading-snug text-warning">{fallback}</p>
           ) : null}
         </div>
-        <span aria-hidden className="h-px min-w-4 flex-1 bg-border" />
-      </div>
+      </TranscriptDivider>
     );
   }
 
   if (state === 'active') {
     const ariaLabel = t('compaction.activeAria');
     return (
-      <div
+      <TranscriptDivider
+        icon={Minimize2}
+        tone="accent"
+        busy
+        tileSize="sm"
         role="status"
-        aria-live="polite"
-        aria-busy="true"
-        aria-label={ariaLabel}
+        ariaLive="polite"
+        ariaBusy
+        ariaLabel={ariaLabel}
         title={ariaLabel}
-        className={cn('my-4 flex min-w-0 items-center gap-3', className)}
+        className={cn('my-4', className)}
+        capsuleClassName="px-3 py-2"
       >
-        <span aria-hidden className="h-px min-w-4 flex-1 bg-border" />
-        <div className="flex min-w-0 max-w-full items-center gap-2 rounded-2xl bg-accent-soft px-3 py-2 ring-1 ring-inset ring-accent/20">
-          <Spinner size="xs" className="text-accent" />
-          <div className="min-w-0 text-left">
-            <p className="text-[11.5px] font-medium leading-snug text-accent">
-              {t('compaction.active')}
-            </p>
-            <p className="text-[10.5px] leading-snug text-foreground-muted">
-              {t('compaction.activeHint')}
-            </p>
-          </div>
+        <div className="min-w-0 text-left">
+          <p className="text-[11.5px] font-medium leading-snug text-accent">
+            {t('compaction.active')}
+          </p>
+          <p className="text-[10.5px] leading-snug text-foreground-muted">
+            {t('compaction.activeHint')}
+          </p>
         </div>
-        <span aria-hidden className="h-px min-w-4 flex-1 bg-border" />
-      </div>
+      </TranscriptDivider>
     );
   }
 
@@ -189,39 +186,34 @@ export function CompactionDivider({
     ? t('compaction.failedAria', { message: failureMessage })
     : t('compaction.failed');
   return (
-    <div
+    <TranscriptDivider
+      icon={TriangleAlert}
+      tone="warning"
+      variant="block"
+      tileSize="sm"
       role="status"
-      aria-live="polite"
-      aria-label={ariaLabel}
+      ariaLive="polite"
+      ariaLabel={ariaLabel}
       title={failureMessage ?? ariaLabel}
-      className={cn('my-4 flex min-w-0 items-center gap-3', className)}
+      className={cn('my-4', className)}
+      capsuleClassName="items-start px-3.5 py-2.5"
     >
-      <span aria-hidden className="h-px min-w-4 flex-1 bg-border" />
-      <div className="flex min-w-0 max-w-full items-start gap-2 rounded-2xl bg-warning-soft px-3 py-2 text-left ring-1 ring-inset ring-warning/25">
-        <span
-          aria-hidden
-          className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md text-warning"
-        >
-          <TriangleAlert className="size-3.5" strokeWidth={1.9} />
-        </span>
-        <div className="min-w-0">
-          <p className="text-[11.5px] font-semibold leading-snug text-warning">
-            {t('compaction.failed')}
+      <div className="flex min-w-0 flex-col items-start gap-0.5 text-left">
+        <p className="text-[11.5px] font-semibold leading-snug text-warning">
+          {t('compaction.failed')}
+        </p>
+        {failureMessage ? (
+          <p
+            className="max-w-full truncate text-[10.5px] leading-snug text-foreground-muted"
+            title={failureMessage}
+          >
+            {failureMessage}
           </p>
-          {failureMessage ? (
-            <p
-              className="max-w-full truncate text-[10.5px] leading-snug text-foreground-muted"
-              title={failureMessage}
-            >
-              {failureMessage}
-            </p>
-          ) : null}
-          <p className="text-[10.5px] leading-snug text-foreground-muted">
-            {t('compaction.failedHint')}
-          </p>
-        </div>
+        ) : null}
+        <p className="text-[10.5px] leading-snug text-foreground-muted">
+          {t('compaction.failedHint')}
+        </p>
       </div>
-      <span aria-hidden className="h-px min-w-4 flex-1 bg-border" />
-    </div>
+    </TranscriptDivider>
   );
 }

@@ -312,9 +312,8 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
                 onClick={() => scrollToEnd(reduceMotion ? 'auto' : 'smooth')}
                 aria-label={t('chatView.jumpToLatest')}
                 className={cn(
-                  'pointer-events-auto flex size-9 items-center justify-center rounded-full',
-                  'bg-surface-raised text-foreground-muted shadow-md',
-                  'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
+                  'ui-chat-jump pointer-events-auto flex size-9 items-center justify-center rounded-full',
+                  'text-foreground-muted',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                   !reduceMotion && 'animate-fade-in-up',
                   chatInteraction(reduceMotion, '', { press: true }),

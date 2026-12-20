@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ExternalLink, KeyRound, ShieldAlert, TriangleAlert, X } from 'lucide-react';
 import { Button, IconButton } from '@/components/ui';
+import { ChatIconTile } from './ChatPrimitives';
 import { openExternalUrl } from './external';
 import {
   AUTH_REQUIRED_BODY,
@@ -64,18 +65,22 @@ export function TurnErrorBanner({
     : hint?.trim() ||
       t(isPlanNotEligible ? PLAN_NOT_ELIGIBLE_BODY : AUTH_REQUIRED_BODY);
   const target = usageUrl?.trim() || CHATGPT_USAGE_URL;
+  const tone = kind === 'auth-required' ? 'danger' : 'warning';
 
   return (
     <div
       role="alert"
-      className="mb-2 flex flex-wrap items-start gap-x-2.5 gap-y-2 rounded-xl bg-warning-soft px-3 py-2.5 ring-1 ring-inset ring-warning/25"
+      data-tone={tone}
+      className="ui-chat-alert mb-2 flex flex-wrap items-start gap-3 rounded-2xl p-3"
     >
-      <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" strokeWidth={2} />
+      <ChatIconTile tone={tone} size="md">
+        <Icon aria-hidden className="size-4" strokeWidth={2} />
+      </ChatIconTile>
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-medium text-foreground">{title}</p>
+        <p className="text-[13px] font-semibold tracking-tight text-foreground">{title}</p>
         <p className="mt-0.5 text-[12px] leading-relaxed text-foreground-muted">{body}</p>
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex shrink-0 flex-wrap items-center gap-1">
         {isPlanLimit ? (
           <Button
             variant="primary"
@@ -94,6 +99,7 @@ export function TurnErrorBanner({
           label={t('turnError.dismiss')}
           size="sm"
           variant="ghost"
+          className="rounded-full"
           onClick={() => setDismissed(signature)}
         >
           <X className="size-4" strokeWidth={1.75} />

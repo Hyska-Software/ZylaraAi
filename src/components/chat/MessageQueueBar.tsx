@@ -9,6 +9,7 @@ import {
   type MessageQueueItem,
 } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import { ChatIconTile } from './ChatPrimitives';
 
 /** Stable fallback: a fresh `[]` on every selector call would loop React. */
 const EMPTY_QUEUE: MessageQueueItem[] = [];
@@ -43,17 +44,24 @@ export function MessageQueueBar({
 
   if (items.length === 0) return null;
 
+  const active = streaming && !paused;
+
   return (
     <div
       className={cn(
-        'mb-2 rounded-xl bg-surface-hover px-2.5 py-2',
+        'ui-chat-queue-tray relative mb-2 overflow-hidden rounded-2xl px-3 py-2.5',
         className,
       )}
       aria-label={t('queue.aria')}
     >
+      {active ? (
+        <span aria-hidden className="ui-progress-accent absolute inset-x-0 top-0 h-0.5" />
+      ) : null}
       <div className="flex items-center gap-2">
-        <ListOrdered aria-hidden className="size-3.5 shrink-0 text-accent" />
-        <p className="min-w-0 flex-1 text-[11px] font-medium text-foreground-muted">
+        <ChatIconTile size="sm" tone={paused ? 'warning' : 'accent'}>
+          <ListOrdered aria-hidden className="size-3.5" strokeWidth={1.9} />
+        </ChatIconTile>
+        <p className="min-w-0 flex-1 text-[12px] font-semibold tracking-tight text-foreground">
           {paused
             ? t('queue.titlePaused', { count: items.length })
             : t('queue.title', { count: items.length })}
@@ -62,6 +70,7 @@ export function MessageQueueBar({
           label={paused ? t('queue.resume') : t('queue.pause')}
           size="sm"
           variant="ghost"
+          className="size-7 rounded-full"
           onClick={() => {
             pause(conversationId, !paused);
             if (paused) void processQueue(conversationId);
@@ -72,7 +81,8 @@ export function MessageQueueBar({
         {!paused ? (
           <Button
             size="sm"
-            variant="ghost"
+            variant="subtle"
+            className="h-7 rounded-full px-2.5 text-[11px]"
             onClick={() => {
               if (streaming) void sendQueuedNow(conversationId, items[0].id);
               else void processQueue(conversationId);
@@ -85,47 +95,50 @@ export function MessageQueueBar({
           label={t('queue.clear')}
           size="sm"
           variant="ghost"
+          className="size-7 rounded-full"
           onClick={() => clear(conversationId)}
         >
           <Trash2 className="size-3.5" />
         </IconButton>
       </div>
-      <ul className="mt-1.5 space-y-1">
+      <ul className="mt-2 space-y-1">
         {items.slice(0, 3).map((item, index) => (
           <li
             key={item.id}
-            className="flex min-w-0 items-center gap-2 rounded-lg bg-surface px-2 py-1"
+            className="ui-chat-source-card flex min-w-0 items-center gap-2 rounded-xl px-2 py-1.5"
           >
-            <span className="w-4 shrink-0 text-center text-[10px] tabular-nums text-foreground-subtle">
+            <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-surface-hover text-[10px] font-semibold tabular-nums text-foreground-subtle ring-1 ring-inset ring-border/60">
               {index + 1}
             </span>
-            <span className="min-w-0 flex-1 truncate text-[11px] text-foreground-muted">
+            <span className="min-w-0 flex-1 truncate text-[11.5px] text-foreground-muted">
               {item.content || t('queue.attachments', { count: item.attachments.length })}
             </span>
             <IconButton
               label={t('queue.sendNow')}
               size="sm"
               variant="ghost"
+              className="size-7 rounded-full"
               onClick={() => {
                 void sendQueuedNow(conversationId, item.id);
               }}
             >
-              <Zap className="size-3" />
+              <Zap className="size-3.5" />
             </IconButton>
             <IconButton
               label={t('queue.remove')}
               size="sm"
               variant="ghost"
+              className="size-7 rounded-full"
               onClick={() => {
                 remove(conversationId, item.id);
               }}
             >
-              <X className="size-3" />
+              <X className="size-3.5" />
             </IconButton>
           </li>
         ))}
         {items.length > 3 ? (
-          <li className="pl-6 text-[10px] text-foreground-subtle">
+          <li className="pl-7 text-[10.5px] tabular-nums text-foreground-subtle">
             {t('queue.more', { count: items.length - 3 })}
           </li>
         ) : null}

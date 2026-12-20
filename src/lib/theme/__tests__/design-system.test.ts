@@ -119,6 +119,22 @@ describe('Clesson-derived design-system tokens', () => {
       '.ui-context-section',
       '.ui-context-bar',
       '.ui-user-bubble',
+      '.ui-chat-action-dock',
+      '.ui-chat-capsule',
+      '.ui-chat-panel',
+      '.ui-chat-divider-line',
+      '.ui-chat-divider-capsule',
+      '.ui-chat-typing-dot',
+      '.ui-chat-code-card',
+      '.ui-chat-alert',
+      '.ui-chat-edit-card',
+      '.ui-chat-queue-tray',
+      '.ui-chat-source-chip',
+      '.ui-chat-source-card',
+      '.ui-chat-jump',
+      '.ui-chat-skeleton',
+      '.ui-chat-system-note',
+      '.ui-chat-turn',
       '.ui-switch',
     ]) {
       const block = firstBlock(css, selector);
@@ -213,6 +229,37 @@ describe('Clesson-derived design-system tokens', () => {
       /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-sidebar\s+\.ui-nav-active::before/,
     );
     expect(css).toMatch(/html\.reduce-motion\s+\.ui-sidebar button\.ui-sidebar-row:active/);
+  });
+
+  it('ships the chat transcript surfaces with tokenized keyframes and reduced-motion neutralization', () => {
+    const css = readCss();
+    const theme = firstBlock(css, '@theme inline');
+
+    for (const token of [
+      '--animate-chat-panel-in:',
+      '--animate-chat-divider-in:',
+      '--animate-chat-alert-in:',
+      '--animate-chat-live-pulse:',
+    ]) {
+      expect(theme).toContain(token);
+    }
+    for (const name of [
+      'chat-dot-bounce',
+      'chat-panel-in',
+      'chat-divider-in',
+      'chat-alert-in',
+      'chat-live-pulse',
+    ]) {
+      expect(css).toContain(`@keyframes ${name}`);
+    }
+
+    expect(css).toMatch(/html\.reduce-motion\s+button\.ui-chat-capsule:hover:not\(:disabled\)/);
+    expect(css).toMatch(/html\.reduce-motion\s+\.ui-chat-jump:hover svg/);
+    expect(css).toMatch(/html\.reduce-motion\s+\.ui-chat-skeleton\s*\{[^}]*background-image:\s*none/);
+    expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-chat-typing-dot/);
+    expect(css).toMatch(
+      /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-chat-turn\[data-streaming='true'\]::before/,
+    );
   });
 
   it('keeps the Settings rail tabs without the left-edge indicator', () => {

@@ -15,7 +15,7 @@ import { ArrowRightLeft } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { findModel, getModel, providerLabel } from '@/lib/catalog';
 import type { ChatMessage } from '@/lib/types';
-import { cn } from '@/lib/utils';
+import { TranscriptDivider } from './ChatPrimitives';
 
 /** Rota de modelo de uma resposta: provedor (quando conhecido) + modelo. */
 export interface ModelRoute {
@@ -109,18 +109,16 @@ export function ModelSwitchDivider({ route, className }: ModelSwitchDividerProps
   const { text, title } = modelSwitchLabel(route);
 
   return (
-    <div
-      role="separator"
-      aria-label={title}
+    <TranscriptDivider
+      icon={ArrowRightLeft}
+      tone="neutral"
+      ariaLabel={title}
       title={title}
-      className={cn('my-3 flex min-w-0 items-center gap-3', className)}
+      className={className}
     >
-      <span aria-hidden className="h-px min-w-4 flex-1 bg-border" />
-      <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-foreground-subtle">
-        <ArrowRightLeft aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
+      <span className="flex min-w-0 items-center text-[11px] font-medium text-foreground-subtle">
         <span className="truncate">{text}</span>
       </span>
-      <span aria-hidden className="h-px min-w-4 flex-1 bg-border" />
-    </div>
+    </TranscriptDivider>
   );
 }

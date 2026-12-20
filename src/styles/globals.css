@@ -210,6 +210,10 @@
   --animate-tooltip-in: tooltip-in 180ms var(--ease-swift);
   --animate-menu-in: menu-in 200ms var(--ease-swift);
   --animate-menu-out: menu-out 140ms var(--ease-swift);
+  --animate-chat-panel-in: chat-panel-in 180ms var(--ease-swift);
+  --animate-chat-divider-in: chat-divider-in 260ms var(--ease-out-soft);
+  --animate-chat-alert-in: chat-alert-in 220ms var(--ease-out-soft);
+  --animate-chat-live-pulse: chat-live-pulse 1.8s ease-in-out infinite;
   --animate-shimmer: shimmer 2s linear infinite;
   --animate-blink: blink 1.1s steps(2, start) infinite;
   --animate-spin-slow: spin 2.4s linear infinite;
@@ -361,6 +365,64 @@
   }
   to {
     background-position: 200% 0;
+  }
+}
+
+/* Chat transcript surfaces (Clesson): typing dots, expandable panels and
+   event dividers. The loops only mark live states and stop under reduced motion. */
+@keyframes chat-dot-bounce {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0) scale(0.9);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1);
+  }
+}
+
+@keyframes chat-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes chat-divider-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes chat-alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes chat-live-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
   }
 }
 
@@ -1135,6 +1197,376 @@
     box-shadow:
       inset 0 0 0 1px color-mix(in oklab, var(--accent) 24%, transparent),
       0 8px 20px -14px var(--ui-accent-shadow);
+  }
+  /* Chat transcript surfaces (Clesson). The reading column stays frameless;
+     only controls, tools, code, alerts and metadata get glass hairlines. */
+  .ui-chat-action-dock {
+    background-color: color-mix(in oklab, var(--surface-raised) 88%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 6%, transparent),
+      transparent
+    );
+    backdrop-filter: blur(10px);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 8%, transparent),
+      0 10px 24px -18px hsl(var(--shadow-color) / 0.45);
+  }
+  .ui-chat-capsule {
+    background-color: color-mix(in oklab, var(--surface-hover) 36%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 4%, transparent),
+      transparent
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 72%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 5%, transparent);
+    transition:
+      background-color 180ms ease,
+      color 160ms ease,
+      box-shadow 200ms var(--ease-out-soft),
+      transform 160ms var(--ease-out-soft);
+  }
+  button.ui-chat-capsule:hover:not(:disabled) {
+    background-color: color-mix(in oklab, var(--accent-soft) 52%, var(--surface-hover));
+    background-image: none;
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--accent) 30%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent),
+      0 10px 22px -18px var(--ui-accent-shadow);
+  }
+  button.ui-chat-capsule:active:not(:disabled) {
+    transform: scale(0.995);
+  }
+  .ui-chat-capsule[data-live='true'] {
+    background-color: color-mix(in oklab, var(--accent-soft) 64%, var(--surface));
+    background-image:
+      radial-gradient(
+        120% 140% at 0% 0%,
+        color-mix(in oklab, var(--accent) 16%, transparent),
+        transparent 68%
+      ),
+      linear-gradient(180deg, color-mix(in oklab, var(--accent) 7%, transparent), transparent);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--accent) 30%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
+      0 12px 26px -20px var(--ui-accent-shadow-strong);
+  }
+  button.ui-chat-capsule[data-live='true']:hover:not(:disabled) {
+    background-color: color-mix(in oklab, var(--accent-soft) 78%, var(--surface));
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--accent) 40%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 8%, transparent),
+      0 12px 26px -18px var(--ui-accent-shadow-strong);
+  }
+  .ui-chat-capsule[data-tone='danger'] {
+    background-color: color-mix(in oklab, var(--danger-soft) 60%, var(--surface));
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--danger) 6%, transparent),
+      transparent
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--danger) 28%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+  }
+  .ui-chat-panel {
+    background-color: color-mix(in oklab, var(--surface) 72%, var(--background));
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 3%, transparent),
+      transparent 48%
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 78%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 5%, transparent);
+    animation: chat-panel-in 180ms var(--ease-swift);
+  }
+  .ui-chat-divider-line {
+    height: 1px;
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--border-strong) 78%, transparent) 35%,
+      color-mix(in oklab, var(--accent) 22%, var(--border-strong)) 50%,
+      color-mix(in oklab, var(--border-strong) 78%, transparent) 65%,
+      transparent
+    );
+  }
+  .ui-chat-divider-capsule {
+    background-color: color-mix(in oklab, var(--surface-raised) 82%, transparent);
+    background-image:
+      linear-gradient(
+        90deg,
+        transparent,
+        color-mix(in oklab, var(--accent) 35%, transparent),
+        transparent
+      ),
+      linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--foreground) 5%, transparent),
+        transparent
+      );
+    background-position: top, center;
+    background-repeat: no-repeat;
+    background-size: 100% 1px, 100% 100%;
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent),
+      0 8px 20px -20px hsl(var(--shadow-color) / 0.35);
+    animation: chat-divider-in 260ms var(--ease-out-soft);
+  }
+  .ui-chat-divider-capsule[data-tone='accent'] {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--accent) 24%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent),
+      0 10px 22px -20px var(--ui-accent-shadow);
+  }
+  .ui-chat-divider-capsule[data-tone='warning'] {
+    background-color: color-mix(in oklab, var(--warning-soft) 58%, var(--surface-raised));
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--warning) 28%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+  }
+  .ui-chat-divider-capsule[data-tone='danger'] {
+    background-color: color-mix(in oklab, var(--danger-soft) 58%, var(--surface-raised));
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--danger) 30%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+  }
+  .ui-chat-divider-capsule[data-tone='success'] {
+    background-color: color-mix(in oklab, var(--success-soft) 46%, var(--surface-raised));
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--success) 26%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+  }
+  .ui-chat-typing-dot {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    background-color: var(--accent);
+    opacity: 0.35;
+    animation: chat-dot-bounce 1.05s ease-in-out infinite;
+  }
+  .ui-chat-typing-dot:nth-child(2) {
+    animation-delay: 150ms;
+  }
+  .ui-chat-typing-dot:nth-child(3) {
+    animation-delay: 300ms;
+  }
+  .ui-chat-code-card {
+    background-color: color-mix(in oklab, var(--surface-raised) 78%, var(--surface));
+    background-image:
+      linear-gradient(
+        90deg,
+        transparent,
+        color-mix(in oklab, var(--accent) 45%, transparent),
+        transparent
+      ),
+      linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--surface-raised) 88%, transparent),
+        color-mix(in oklab, var(--surface) 82%, transparent)
+      );
+    background-position: top, center;
+    background-repeat: no-repeat;
+    background-size: 100% 1px, 100% 100%;
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 84%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent),
+      0 14px 30px -26px hsl(var(--shadow-color) / 0.45);
+  }
+  .ui-chat-alert {
+    background-color: color-mix(in oklab, var(--surface-raised) 82%, transparent);
+    background-image:
+      radial-gradient(
+        120% 140% at 0% 0%,
+        color-mix(in oklab, var(--warning) 12%, transparent),
+        transparent 62%
+      ),
+      linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--surface-raised) 92%, transparent),
+        color-mix(in oklab, var(--surface) 84%, transparent)
+      );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--warning) 24%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent);
+    animation: chat-alert-in 220ms var(--ease-out-soft);
+  }
+  .ui-chat-alert[data-tone='danger'] {
+    background-image:
+      radial-gradient(
+        120% 140% at 0% 0%,
+        color-mix(in oklab, var(--danger) 13%, transparent),
+        transparent 62%
+      ),
+      linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--surface-raised) 92%, transparent),
+        color-mix(in oklab, var(--surface) 84%, transparent)
+      );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--danger) 28%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent);
+  }
+  .ui-chat-edit-card {
+    background-color: var(--surface-raised);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--surface-raised) 94%, var(--accent) 6%),
+      var(--surface-raised)
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 86%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
+      0 14px 30px -24px hsl(var(--shadow-color) / 0.4);
+    transition: box-shadow 180ms var(--ease-out-soft);
+  }
+  .ui-chat-edit-card:focus-within {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 8%, transparent),
+      0 0 0 3px color-mix(in oklab, var(--accent) 12%, transparent),
+      0 16px 32px -22px var(--ui-accent-shadow);
+  }
+  .ui-chat-queue-tray {
+    background-color: color-mix(in oklab, var(--surface-raised) 76%, transparent);
+    background-image:
+      linear-gradient(
+        90deg,
+        transparent,
+        color-mix(in oklab, var(--accent) 38%, transparent),
+        transparent
+      ),
+      linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--surface-raised) 90%, transparent),
+        color-mix(in oklab, var(--surface) 84%, transparent)
+      );
+    background-position: top, center;
+    background-repeat: no-repeat;
+    background-size: 100% 1px, 100% 100%;
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent),
+      0 14px 30px -24px hsl(var(--shadow-color) / 0.42);
+    animation: chat-alert-in 220ms var(--ease-out-soft);
+  }
+  .ui-chat-source-chip {
+    background-color: color-mix(in oklab, var(--surface) 72%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 4%, transparent),
+      transparent
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 5%, transparent);
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      box-shadow 180ms var(--ease-out-soft);
+  }
+  .ui-chat-source-chip:hover:not(:disabled) {
+    background-color: var(--accent-soft);
+    background-image: none;
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--accent) 30%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent),
+      0 8px 18px -14px var(--ui-accent-shadow);
+  }
+  .ui-chat-source-card {
+    background-color: color-mix(in oklab, var(--surface) 55%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--border) 62%, transparent);
+    transition:
+      background-color 170ms ease,
+      box-shadow 200ms var(--ease-out-soft),
+      transform 170ms var(--ease-out-soft);
+  }
+  .ui-chat-source-card:hover,
+  .ui-chat-source-card:focus-visible {
+    background-color: color-mix(in oklab, var(--accent-soft) 46%, var(--surface));
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--accent) 26%, var(--border)),
+      0 10px 22px -18px var(--ui-accent-shadow);
+  }
+  .ui-chat-jump {
+    background-color: color-mix(in oklab, var(--surface-raised) 86%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 6%, transparent),
+      transparent
+    );
+    backdrop-filter: blur(10px);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 84%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
+      0 12px 26px -16px hsl(var(--shadow-color) / 0.45);
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      box-shadow 180ms var(--ease-out-soft);
+  }
+  .ui-chat-jump:hover:not(:disabled) {
+    background-color: var(--accent-soft);
+    background-image: none;
+    color: var(--accent);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--accent) 34%, var(--border)),
+      0 10px 24px -12px var(--ui-accent-shadow);
+  }
+  .ui-chat-jump svg {
+    transition: transform 180ms var(--ease-swift);
+  }
+  .ui-chat-jump:hover svg {
+    transform: translateY(1px);
+  }
+  .ui-chat-skeleton {
+    background-color: var(--surface-hover);
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in oklab, var(--surface-raised) 55%, transparent) 48%,
+      transparent 100%
+    );
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation: shimmer 1.7s linear infinite;
+  }
+  .ui-chat-system-note {
+    background-color: color-mix(in oklab, var(--surface) 55%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--border) 56%, transparent);
+  }
+  .ui-chat-turn {
+    position: relative;
+  }
+  .ui-chat-turn[data-streaming='true']::before {
+    content: '';
+    position: absolute;
+    left: -0.625rem;
+    top: 0.2rem;
+    bottom: 0.2rem;
+    width: 2px;
+    border-radius: 9999px;
+    background-image: linear-gradient(
+      180deg,
+      transparent,
+      var(--accent) 16%,
+      var(--accent) 74%,
+      transparent
+    );
+    box-shadow: 0 0 12px var(--ui-accent-shadow-strong);
+    animation: chat-live-pulse 1.8s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @media (hover: none) {
+    [data-chat-action-dock] {
+      opacity: 1 !important;
+      transform: none !important;
+    }
   }
   .ui-switch {
     background-color: var(--surface-hover);
@@ -2046,6 +2478,26 @@ html.reduce-motion .ui-context-trigger:active:not(:disabled) {
   transform: none;
 }
 
+html.reduce-motion button.ui-chat-capsule:hover:not(:disabled),
+html.reduce-motion button.ui-chat-capsule:active:not(:disabled),
+html.reduce-motion .ui-chat-jump:hover svg {
+  transform: none;
+}
+
+html.reduce-motion .ui-chat-panel,
+html.reduce-motion .ui-chat-divider-capsule,
+html.reduce-motion .ui-chat-alert,
+html.reduce-motion .ui-chat-queue-tray,
+html.reduce-motion .ui-chat-skeleton,
+html.reduce-motion .ui-chat-typing-dot,
+html.reduce-motion .ui-chat-turn[data-streaming='true']::before {
+  animation: none !important;
+}
+
+html.reduce-motion .ui-chat-skeleton {
+  background-image: none;
+}
+
 html.reduce-motion .ui-tabs-indicator,
 html.reduce-motion .ui-segmented-indicator {
   transition-duration: 0.01ms !important;
@@ -2104,6 +2556,26 @@ html.reduce-motion .ui-segmented-indicator {
 
   .ui-context-trigger:active:not(:disabled) {
     transform: none;
+  }
+
+  button.ui-chat-capsule:hover:not(:disabled),
+  button.ui-chat-capsule:active:not(:disabled),
+  .ui-chat-jump:hover svg {
+    transform: none;
+  }
+
+  .ui-chat-panel,
+  .ui-chat-divider-capsule,
+  .ui-chat-alert,
+  .ui-chat-queue-tray,
+  .ui-chat-skeleton,
+  .ui-chat-typing-dot,
+  .ui-chat-turn[data-streaming='true']::before {
+    animation: none !important;
+  }
+
+  .ui-chat-skeleton {
+    background-image: none;
   }
 
   .ui-tabs-indicator,

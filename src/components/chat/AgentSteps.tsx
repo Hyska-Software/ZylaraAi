@@ -61,6 +61,8 @@ import { useAppStore, useUiStore } from '@/lib/store';
 import type { ChatMessage } from '@/lib/types';
 import { cn, formatDuration, formatThinkingDuration, truncate } from '@/lib/utils';
 import { AutoFollowScrollArea } from './AutoFollowScrollArea';
+import { ChatIconTile, TypingDots } from './ChatPrimitives';
+import { CHAT_CAPSULE_CLASS, CHAT_PANEL_CLASS } from './chatStyles';
 import { openExternalUrl } from './external';
 import { Markdown } from './Markdown';
 import { ToolCallRow } from './ToolCallRow';
@@ -188,34 +190,33 @@ function ReasoningRow({ text, streaming, label, durationMs = null }: ReasoningRo
   return (
     <li className="min-w-0">
       <Collapsible.Root open={open} onOpenChange={setOpen}>
-        <div className="flex min-w-0 items-start gap-2.5 rounded-lg px-1.5 py-1 transition-colors hover:bg-surface-hover/60">
-          <Brain
-            aria-hidden
-            className="mt-0.5 size-3.5 shrink-0 text-foreground-subtle"
-          />
-          <Collapsible.Trigger asChild>
-            <button
-              type="button"
-              className="flex min-w-0 flex-1 items-center gap-x-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-            >
-              <span className="text-[12px] font-semibold text-foreground">
-                {duration
-                  ? t('trace.labelWithDuration', { label: title, duration })
-                  : title}
-              </span>
-              {streaming ? <Spinner size="xs" className="text-foreground-subtle" /> : null}
-              <ChevronDown
-                aria-hidden
-                className={cn(
-                  'ml-auto size-3.5 shrink-0 text-foreground-subtle transition-transform duration-150',
-                  open && 'rotate-180',
-                )}
-              />
-            </button>
-          </Collapsible.Trigger>
-        </div>
+        <Collapsible.Trigger asChild>
+          <button
+            type="button"
+            data-live={streaming ? 'true' : undefined}
+            className={cn(CHAT_CAPSULE_CLASS, 'px-2 py-1')}
+          >
+            <ChatIconTile tone={streaming ? 'accent' : 'neutral'} size="xs">
+              <Brain aria-hidden className="size-3.5" strokeWidth={1.9} />
+            </ChatIconTile>
+            <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-foreground">
+              {duration
+                ? t('trace.labelWithDuration', { label: title, duration })
+                : title}
+            </span>
+            {streaming ? <TypingDots /> : null}
+            <ChevronDown
+              aria-hidden
+              className={cn(
+                'size-3.5 shrink-0 text-foreground-subtle transition-transform duration-150',
+                streaming ? 'ml-0' : 'ml-auto',
+                open && 'rotate-180',
+              )}
+            />
+          </button>
+        </Collapsible.Trigger>
         <Collapsible.Content>
-          <div className="ml-[26px] mt-1">
+          <div className={cn(CHAT_PANEL_CLASS, 'ml-1 mt-1.5 p-2.5')}>
             <Slot name="chat.reasoning.body.frame" owner={{ text, streaming }}>
               <Markdown content={text} variant="thinking" streaming={streaming} />
             </Slot>
@@ -302,10 +303,21 @@ function TraceEntryRows({
 
         return (
           <Slot key={`tools-${index}`} name="chat.message.tool.group.frame" owner={{ group: entry.group }}>
-            <li className="flex min-w-0 items-start gap-2.5 rounded-lg px-1.5 py-1">
-              <span className="mt-0.5 flex size-3.5 shrink-0 items-center justify-center">
+            <li className="ui-chat-panel flex min-w-0 items-start gap-2.5 rounded-xl px-2 py-1.5">
+              <ChatIconTile
+                size="xs"
+                decorative={!entry.group.toolkitHints?.length}
+                tone={
+                  entry.group.status === 'running'
+                    ? 'accent'
+                    : entry.group.status === 'error'
+                      ? 'danger'
+                      : 'neutral'
+                }
+                className="mt-0.5"
+              >
                 <ToolMarker group={entry.group} />
-              </span>
+              </ChatIconTile>
               <ToolActivity group={entry.group} />
             </li>
           </Slot>
@@ -322,18 +334,14 @@ function CompactToolRow({ row }: { row: Extract<CompactTurnRow, { kind: 'tool' }
   const failed = row.status === 'error';
   return (
     <li aria-label={row.label} className="min-w-0">
-      <div className="flex min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-0.5">
-        <Icon
-          aria-hidden
-          className={cn(
-            'size-3.5 shrink-0',
-            running
-              ? 'text-accent'
-              : failed
-                ? 'text-danger'
-                : 'text-foreground-subtle',
-          )}
-        />
+      <div
+        data-live={running ? 'true' : undefined}
+        data-tone={failed ? 'danger' : undefined}
+        className={cn(CHAT_CAPSULE_CLASS, 'px-2 py-1.5')}
+      >
+        <ChatIconTile tone={running ? 'accent' : failed ? 'danger' : 'neutral'} size="xs">
+          <Icon aria-hidden className="size-3.5" strokeWidth={1.9} />
+        </ChatIconTile>
         <span className="shrink-0 text-[12px] font-semibold text-foreground">
           {row.verb}
         </span>
@@ -345,9 +353,7 @@ function CompactToolRow({ row }: { row: Extract<CompactTurnRow, { kind: 'tool' }
             {row.detail}
           </code>
         ) : null}
-        {running ? (
-          <Spinner size="xs" className="ml-auto shrink-0 text-foreground-subtle" />
-        ) : null}
+        {running ? <TypingDots className="ml-auto" /> : null}
         {failed ? (
           <TriangleAlert
             aria-hidden
@@ -552,68 +558,63 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
   return (
     <div className={className}>
       <Collapsible.Root open={open} onOpenChange={setOpen} className="mb-3">
-      <Collapsible.Trigger asChild>
-        <button
-          type="button"
-          className={cn(
-            'group/steps flex items-center gap-1.5 rounded-md py-0.5 text-left text-[13px] font-medium text-foreground-muted',
-            'transition-colors duration-150 hover:text-foreground',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-          )}
-        >
-          <Brain
-            aria-hidden
+        <Collapsible.Trigger asChild>
+          <button
+            type="button"
+            data-live={working ? 'true' : undefined}
+            className={cn(CHAT_CAPSULE_CLASS, 'px-2.5 py-1.5')}
+          >
+            <ChatIconTile tone={working ? 'accent' : 'neutral'} size="sm">
+              <Brain aria-hidden className="size-3.5" strokeWidth={1.9} />
+            </ChatIconTile>
+            <span
+              className={cn(
+                'min-w-0 truncate text-[13px] font-semibold text-foreground-muted',
+                shimmer && 'animate-chat-live-pulse',
+              )}
+            >
+              {title}
+            </span>
+            {working && liveElapsed !== null ? (
+              <span className="shrink-0 text-[12px] font-normal tabular-nums text-foreground-subtle">
+                · {formatDuration(liveElapsed)}
+              </span>
+            ) : null}
+            {working ? <TypingDots className="ml-auto" /> : null}
+            <ChevronDown
+              aria-hidden
+              className={cn(
+                'size-3.5 shrink-0 text-foreground-subtle transition-transform duration-150',
+                working ? 'ml-0' : 'ml-auto',
+                open && 'rotate-180',
+              )}
+            />
+          </button>
+        </Collapsible.Trigger>
+
+        <Collapsible.Content>
+          <AutoFollowScrollArea
+            role={compact ? 'region' : undefined}
+            ariaLabel={compact ? title : undefined}
             className={cn(
-              'size-3.5 shrink-0',
-              streaming ? 'text-accent' : 'text-foreground-subtle',
-            )}
-          />
-          <span
-            className={cn(
-              shimmer &&
-                'bg-linear-to-r from-foreground-muted via-foreground to-foreground-muted bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer',
+              'ui-chat-panel mt-2.5 rounded-2xl p-1.5',
+              compact || !streaming
+                ? 'max-h-80 overflow-y-auto overscroll-contain pr-1'
+                : 'overflow-hidden',
             )}
           >
-            {title}
-          </span>
-          {working && liveElapsed !== null ? (
-            <span className="text-[12px] font-normal tabular-nums text-foreground-subtle">
-              · {formatDuration(liveElapsed)}
-            </span>
-          ) : null}
-          <ChevronDown
-            aria-hidden
-            className={cn(
-              'size-3.5 shrink-0 text-foreground-subtle transition-transform duration-150',
-              open && 'rotate-180',
+            {compact ? (
+              <CompactTraceRows rows={compactRows} streaming={streaming} phase={phase} />
+            ) : (
+              <TraceEntryRows
+                entries={entries}
+                streaming={streaming}
+                phase={phase}
+                parentConversationId={message.conversationId}
+              />
             )}
-          />
-        </button>
-      </Collapsible.Trigger>
-
-      <Collapsible.Content>
-        <AutoFollowScrollArea
-          role={compact ? 'region' : undefined}
-          ariaLabel={compact ? title : undefined}
-          className={cn(
-            'mt-2.5 pl-0.5',
-            compact || !streaming
-              ? 'max-h-80 overflow-y-auto overscroll-contain pr-1'
-              : null,
-          )}
-        >
-          {compact ? (
-            <CompactTraceRows rows={compactRows} streaming={streaming} phase={phase} />
-          ) : (
-            <TraceEntryRows
-              entries={entries}
-              streaming={streaming}
-              phase={phase}
-              parentConversationId={message.conversationId}
-            />
-          )}
-        </AutoFollowScrollArea>
-      </Collapsible.Content>
+          </AutoFollowScrollArea>
+        </Collapsible.Content>
       </Collapsible.Root>
     </div>
   );
@@ -755,34 +756,32 @@ function ExecutionGroup({
           <button
             type="button"
             aria-controls={detailsId}
-            className={cn(
-              'group/execution flex w-full min-w-0 items-center gap-1.5 rounded-md py-0.5 text-left text-[13px] font-medium text-foreground-muted',
-              'transition-colors duration-150 hover:text-foreground',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            )}
+            data-live={live ? 'true' : undefined}
+            className={cn(CHAT_CAPSULE_CLASS, 'px-2.5 py-1.5 text-[13px]')}
           >
-            {live ? (
-              ActiveIcon ? (
-                <ActiveIcon
-                  aria-hidden
-                  className={cn(
-                    'size-3.5 shrink-0',
-                    running ? 'text-accent' : 'text-foreground-subtle',
-                  )}
-                />
+            <ChatIconTile tone={live || running ? 'accent' : 'neutral'} size="sm">
+              {live ? (
+                ActiveIcon ? (
+                  <ActiveIcon
+                    aria-hidden
+                    className={cn(
+                      'size-3.5',
+                      running ? 'text-accent' : 'text-foreground-subtle',
+                    )}
+                  />
+                ) : (
+                  <Spinner size="xs" className="text-accent" />
+                )
+              ) : hasTools ? (
+                <Wrench aria-hidden className="size-3.5" strokeWidth={1.9} />
               ) : (
-                <Spinner size="xs" className="text-accent" />
-              )
-            ) : hasTools ? (
-              <Wrench aria-hidden className="size-3.5 shrink-0 text-foreground-subtle" />
-            ) : (
-              <Brain aria-hidden className="size-3.5 shrink-0 text-foreground-subtle" />
-            )}
+                <Brain aria-hidden className="size-3.5" strokeWidth={1.9} />
+              )}
+            </ChatIconTile>
             <span
               className={cn(
-                'shrink-0',
-                shimmer &&
-                  'bg-linear-to-r from-foreground-muted via-foreground to-foreground-muted bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer',
+                'shrink-0 font-semibold text-foreground-muted',
+                shimmer && 'animate-chat-live-pulse',
               )}
             >
               {label}
@@ -797,10 +796,12 @@ function ExecutionGroup({
                 </span>
               </>
             ) : null}
+            {live ? <TypingDots className="ml-auto" /> : null}
             <ChevronDown
               aria-hidden
               className={cn(
-                'ml-auto size-3.5 shrink-0 text-foreground-subtle transition-transform duration-150',
+                'size-3.5 shrink-0 text-foreground-subtle transition-transform duration-150',
+                live ? 'ml-0' : 'ml-auto',
                 open && 'rotate-180',
               )}
             />
@@ -810,7 +811,7 @@ function ExecutionGroup({
         <Collapsible.Content>
           <AutoFollowScrollArea
             id={detailsId}
-            className="mt-2.5 max-h-80 overflow-y-auto overscroll-contain pl-0.5 pr-1"
+            className="ui-chat-panel mt-2.5 max-h-80 overflow-y-auto overscroll-contain rounded-2xl p-2"
           >
             <TraceEntryRows
               entries={entries}
@@ -840,7 +841,7 @@ function AppStepGlyph({ group, Fallback }: { group: ToolGroup; Fallback: LucideI
         alt={toolkit?.name || toolkit?.slug || 'app'}
         title={toolkit?.name || toolkit?.slug || undefined}
         onError={() => setFailed(true)}
-        className="mt-0.5 size-3.5 shrink-0 rounded-sm object-contain"
+        className="size-3.5 shrink-0 rounded-sm object-contain"
       />
     );
   }
@@ -896,12 +897,12 @@ function DomainSources({ domains }: { domains: string[] }) {
       aria-label={t('trace.sourcesAria', { domains: domains.join(', ') })}
       className="flex items-center gap-1"
     >
-      <span aria-hidden className="flex items-center -space-x-1">
+      <span aria-hidden className="flex items-center -space-x-1.5">
         {visible.map((domain) => (
           <span
             key={domain}
             title={domain}
-            className="flex size-4 items-center justify-center rounded-full bg-accent-soft text-[8px] font-semibold uppercase leading-none text-accent"
+            className="flex size-[18px] items-center justify-center rounded-full bg-accent-soft text-[8px] font-semibold uppercase leading-none text-accent ring-2 ring-inset ring-accent/20"
           >
             {domain.charAt(0)}
           </span>
@@ -929,16 +930,15 @@ function PageLinks({ pages }: { pages: PageLink[] }) {
           title={page.url}
           aria-label={t('trace.openPageAria', { title: page.title })}
           className={cn(
-            'group/page flex max-w-full items-center gap-1 border-b border-dashed border-border-strong pb-px text-left',
-            'text-[12px] font-medium text-foreground-muted transition-colors duration-150',
-            ' hover:text-foreground',
-            'focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+            'group/page ui-chat-source-chip flex h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 text-left',
+            'text-[12px] font-medium text-foreground-muted',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
           )}
         >
           <span className="min-w-0 truncate">{truncate(page.title, 72)}</span>
           <ArrowUpRight
             aria-hidden
-            className="size-3 shrink-0 opacity-60 transition-opacity group-hover/page:opacity-100"
+            className="size-3 shrink-0 text-foreground-subtle transition-[opacity,transform] duration-150 group-hover/page:-translate-y-px group-hover/page:opacity-100 motion-reduce:transform-none"
           />
         </button>
       ))}
@@ -959,9 +959,9 @@ function FileChips({ files }: { files: string[] }) {
         <span
           key={file}
           title={file}
-          className="flex h-6 max-w-60 items-center gap-1.5 rounded-full bg-surface px-2 text-[11px] text-foreground-muted"
+          className="ui-chat-source-chip flex h-7 max-w-60 items-center gap-1.5 rounded-full px-2 text-[11px] text-foreground-muted"
         >
-          <FileText aria-hidden className="size-3 shrink-0 text-foreground-subtle" />
+          <FileText aria-hidden className="size-3 shrink-0 text-accent" strokeWidth={1.9} />
           <span className="truncate">{truncate(file, 48)}</span>
         </span>
       ))}
