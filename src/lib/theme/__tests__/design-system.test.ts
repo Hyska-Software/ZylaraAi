@@ -114,6 +114,10 @@ describe('Clesson-derived design-system tokens', () => {
       '.ui-sidebar-footer',
       '.ui-sidebar-workspace-current',
       '.ui-sidebar-workspace-scrim',
+      '.ui-context-trigger',
+      '.ui-context-popover',
+      '.ui-context-section',
+      '.ui-context-bar',
       '.ui-user-bubble',
       '.ui-switch',
     ]) {
@@ -209,5 +213,18 @@ describe('Clesson-derived design-system tokens', () => {
       /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-sidebar\s+\.ui-nav-active::before/,
     );
     expect(css).toMatch(/html\.reduce-motion\s+\.ui-sidebar button\.ui-sidebar-row:active/);
+  });
+
+  it('ships the Clesson context trigger, popover, hero sections and bars with tokenized reduced-motion states', () => {
+    const css = readCss();
+
+    expect(css).toMatch(/\.ui-context-trigger\s*\{[^}]*color-mix\(/);
+    expect(css).toMatch(/\.ui-context-trigger\[data-tier='critical'\]\s*\{[^}]*var\(--danger-soft\)/);
+    expect(css).toMatch(/\.ui-context-section\s*\{[^}]*color-mix\(/);
+    expect(css).toMatch(/\.ui-context-bar\s*\{[^}]*var\(--surface-active\)/);
+    expect(css).toMatch(/html\.reduce-motion\s+\.ui-context-trigger:active:not\(:disabled\)/);
+    expect(css).toMatch(
+      /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-context-trigger:active:not\(:disabled\)/,
+    );
   });
 });

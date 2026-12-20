@@ -58,10 +58,12 @@ describe('ChatContextMeterChip', () => {
     // Trilho + arco do anel; o arco é decorativo e o botão é o gatilho acessível.
     expect(container.querySelectorAll('circle')).toHaveLength(2);
     expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(button.className).toContain('ui-context-trigger');
     expect(button.className).toContain('h-8');
 
     fireEvent.click(button);
     const dialog = await screen.findByRole('dialog', { name: 'Detalhes do contexto' });
+    expect(dialog.className).toContain('ui-context-popover');
     expect(within(dialog).getByText('2% do contexto usado')).toBeTruthy();
     expect(within(dialog).getByRole('progressbar', { name: 'Contexto usado' })).toBeTruthy();
     expect(within(dialog).queryByText(/Cache de prompt/)).toBeNull();

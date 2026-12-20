@@ -27,7 +27,6 @@ export function ChatContextMeterChip({ conversationId }: { conversationId: strin
           ? t('context.compactionFailed', { message: compactionWarning })
           : null
       }
-      className="rounded-lg hover:bg-accent-soft hover:text-foreground active:bg-accent-soft"
     />
   );
 }

@@ -1040,6 +1040,90 @@
   .ui-sidebar-row:has([data-state='open']) > .ui-sidebar-workspace-scrim {
     background-image: linear-gradient(to left, var(--surface-hover) 0%, transparent 100%);
   }
+  /* Context manager / prompt-cache Clesson surfaces. All colors derive from the
+     semantic palette so Light/Dark/installed themes recolor the trigger, cards,
+     bars and pills without a parallel stylesheet. */
+  .ui-context-trigger {
+    background-color: color-mix(in oklab, var(--surface-hover) 64%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 5%, transparent),
+      transparent
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      box-shadow 180ms var(--ease-out-soft),
+      transform 150ms var(--ease-out-soft);
+  }
+  .ui-context-trigger:hover:not(:disabled) {
+    background-color: var(--accent-soft);
+    background-image: none;
+    color: var(--accent);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--accent) 30%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent);
+  }
+  .ui-context-trigger:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .ui-context-trigger[data-tier='warning'] {
+    background-color: var(--warning-soft);
+    color: var(--warning);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--warning) 28%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+  }
+  .ui-context-trigger[data-tier='critical'] {
+    background-color: var(--danger-soft);
+    color: var(--danger);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--danger) 32%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+  }
+  .ui-context-trigger[data-tier='warning']:hover:not(:disabled) {
+    background-color: var(--warning-soft);
+    color: var(--warning);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--warning) 42%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent);
+  }
+  .ui-context-trigger[data-tier='critical']:hover:not(:disabled) {
+    background-color: var(--danger-soft);
+    color: var(--danger);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--danger) 44%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent);
+  }
+  .ui-context-popover {
+    overflow-x: hidden;
+    overflow-y: auto;
+    background-image: radial-gradient(
+      70% 55% at 82% 0%,
+      color-mix(in oklab, var(--accent) 9%, transparent),
+      transparent 72%
+    );
+  }
+  .ui-context-section {
+    background-color: color-mix(in oklab, var(--surface) 58%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--surface-raised) 72%, transparent),
+      transparent
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 76%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 4%, transparent);
+  }
+  .ui-context-bar {
+    background-color: var(--surface-active);
+    box-shadow:
+      inset 0 1px 2px hsl(var(--shadow-color) / 0.2),
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 62%, transparent);
+  }
   .ui-user-bubble {
     background-color: var(--user-bubble);
     background-image: linear-gradient(
@@ -1951,6 +2035,10 @@ html.reduce-motion .ui-sidebar .ui-sidebar-row[data-active='true']::before {
   animation: none !important;
 }
 
+html.reduce-motion .ui-context-trigger:active:not(:disabled) {
+  transform: none;
+}
+
 html.reduce-motion .ui-tabs-indicator,
 html.reduce-motion .ui-segmented-indicator {
   transition-duration: 0.01ms !important;
@@ -2005,6 +2093,10 @@ html.reduce-motion .ui-segmented-indicator {
   .ui-sidebar .ui-nav-active::before,
   .ui-sidebar .ui-sidebar-row[data-active='true']::before {
     animation: none !important;
+  }
+
+  .ui-context-trigger:active:not(:disabled) {
+    transform: none;
   }
 
   .ui-tabs-indicator,
