@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bot } from 'lucide-react';
+import { AlertTriangle, Bot, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { subagentTypeLabel } from '@/components/agents/agentUtils';
@@ -9,33 +9,52 @@ import { api } from '@/lib/api';
 import { useChatStore, useUiStore, type CodeSubagentTab } from '@/lib/store';
 import type { Conversation } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { ConversationRowStatusChip } from './ConversationRowStatusChip';
 import {
   conversationSubagentRows,
   type ConversationSubagentRow,
   type ConversationSubagentStatus,
 } from './conversationSubagentRows';
-import type { ConversationRowStatus, ConversationRowTone } from './conversationRowMeta';
 
 export interface ConversationSubagentsProps {
   conversationId: string;
   className?: string;
 }
 
-const STATUS_META: Record<
-  ConversationSubagentStatus,
-  { key: string; tone: ConversationRowTone; spinner: boolean }
-> = {
-  starting: { key: 'common:shell.sidebar.rowStatusRunning', tone: 'accent', spinner: true },
-  running: { key: 'agents:subagent.status.running', tone: 'accent', spinner: true },
-  done: { key: 'agents:subagent.status.done', tone: 'success', spinner: false },
-  error: { key: 'agents:subagent.status.error', tone: 'danger', spinner: false },
-  cancelled: { key: 'agents:subagent.status.cancelled', tone: 'muted', spinner: false },
+const STATUS_META: Record<ConversationSubagentStatus, { key: string; spinner: boolean }> = {
+  starting: { key: 'common:shell.sidebar.rowStatusRunning', spinner: true },
+  running: { key: 'agents:subagent.status.running', spinner: true },
+  done: { key: 'agents:subagent.status.done', spinner: false },
+  error: { key: 'agents:subagent.status.error', spinner: false },
+  cancelled: { key: 'agents:subagent.status.cancelled', spinner: false },
 };
 
+/** Soft semantic pills (Clesson badges) for the subagent status column. */
+const STATUS_TONE_CLASS: Record<ConversationSubagentStatus, string> = {
+  starting: 'bg-accent-soft/80 text-accent',
+  running: 'bg-accent-soft/80 text-accent',
+  done: 'bg-success-soft/80 text-success',
+  error: 'bg-danger-soft text-danger',
+  cancelled: 'bg-surface-hover/80 text-foreground-subtle',
+};
+
+/** Tonal 24px icon tiles matching the Clesson info-card recipe. */
+const ICON_TONE_CLASS: Record<ConversationSubagentStatus, string> = {
+  starting: 'bg-accent-soft text-accent ring-accent/20',
+  running: 'bg-accent-soft text-accent ring-accent/20',
+  done: 'bg-surface-hover/70 text-foreground-muted ring-border/60',
+  error: 'bg-danger-soft text-danger ring-danger/20',
+  cancelled: 'bg-surface-hover/55 text-foreground-subtle ring-border/50',
+};
+
+const PANEL_CLASS = 'mb-1.5 ml-1.5 mr-0.5 mt-0.5 rounded-2xl';
+
 /**
- * Expandable sub-level of a Chat conversation row: retained child sessions in
- * launch order, overlaid with the live progress of the current turn.
+ * Expandable sub-level of a Chat/Code conversation row: retained child sessions
+ * in launch order, overlaid with the live progress of the current turn.
+ *
+ * Presented as an inset, frameless list below the parent row: a quiet header,
+ * tonal icon tiles, a two-line title/type+model body and a soft semantic status
+ * pill (spinner while running). No card background, header rail or guide border.
  */
 export function ConversationSubagents({ conversationId, className }: ConversationSubagentsProps) {
   const { t } = useTranslation(['common', 'agents', 'chat']);
@@ -100,72 +119,148 @@ export function ConversationSubagents({ conversationId, className }: Conversatio
     return (
       <div
         role="status"
-        className={cn('flex items-center gap-1.5 px-2.5 py-1 text-[11px] text-foreground-subtle', className)}
+        aria-busy="true"
+        className={cn(
+          PANEL_CLASS,
+          'flex items-center gap-2 px-2.5 py-2 text-[10.5px] text-foreground-subtle',
+          className,
+        )}
       >
         <Spinner size="xs" />
-        {t('common:shell.sidebar.subagentsLoading')}
+        <span className="min-w-0 truncate">{t('common:shell.sidebar.subagentsLoading')}</span>
       </div>
     );
   }
 
   if (error) {
     return (
-      <p className={cn('px-2.5 py-1 text-[11px] text-danger', className)}>
-        {t('common:shell.sidebar.subagentsError')}
-      </p>
+      <div
+        role="alert"
+        className={cn(
+          PANEL_CLASS,
+          'flex items-center gap-2 px-2.5 py-2 text-[10.5px] leading-relaxed text-danger',
+          className,
+        )}
+      >
+        <span
+          aria-hidden
+          className="flex size-6 shrink-0 items-center justify-center rounded-lg bg-danger-soft text-danger ring-1 ring-inset ring-danger/20"
+        >
+          <AlertTriangle className="size-3" strokeWidth={1.75} />
+        </span>
+        <span className="min-w-0 break-words">
+          {t('common:shell.sidebar.subagentsError')}
+        </span>
+      </div>
     );
   }
 
   if (rows.length === 0) {
     return (
-      <p className={cn('px-2.5 py-1 text-[11px] text-foreground-subtle', className)}>
-        {t('common:shell.sidebar.subagentsEmpty')}
-      </p>
+      <div
+        className={cn(
+          PANEL_CLASS,
+          'flex items-center gap-2 px-2.5 py-2 text-[10.5px] leading-relaxed text-foreground-subtle',
+          className,
+        )}
+      >
+        <span
+          aria-hidden
+          className="flex size-6 shrink-0 items-center justify-center rounded-lg bg-surface-hover/70 text-foreground-subtle ring-1 ring-inset ring-border/60"
+        >
+          <Bot className="size-3.5" strokeWidth={1.75} />
+        </span>
+        <span className="min-w-0 break-words">
+          {t('common:shell.sidebar.subagentsEmpty')}
+        </span>
+      </div>
     );
   }
 
   return (
-    <div className={cn('mb-1 mt-0.5 flex flex-col gap-0.5 border-l border-border/80 pl-2', className)}>
-      <p className="px-1.5 pt-0.5 text-[10px] font-medium text-foreground-subtle">
-        {t('common:shell.sidebar.subagentsTitle', { count: rows.length })}
-      </p>
+    <div
+      className={cn(
+        PANEL_CLASS,
+        'animate-fade-in p-1 motion-reduce:animate-none',
+        className,
+      )}
+    >
+      <div className="flex items-center px-1.5 pb-1 pt-1">
+        <p className="min-w-0 flex-1 truncate text-[10.5px] font-semibold tracking-[0.01em] text-foreground-subtle">
+          {t('common:shell.sidebar.subagentsTitle', { count: rows.length })}
+        </p>
+      </div>
       <ul className="flex flex-col gap-0.5">
         {rows.map((row) => {
           const meta = STATUS_META[row.status];
-          const status: ConversationRowStatus = {
-            label: t(meta.key),
-            tone: meta.tone,
-            spinner: meta.spinner,
-          };
           const key = row.conversationId || row.taskCallId;
+          const label = row.description || row.conversationId || '';
           return (
             <li key={key}>
               <button
                 type="button"
                 onClick={() => openSubagent(row)}
                 aria-label={`${t('chat:tool.openChat')}: ${row.description}`}
+                title={label}
                 className={cn(
-                  'ui-sidebar-row flex w-full min-w-0 items-center gap-1.5 rounded-xl px-1.5 py-1 text-left',
-                  'hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                  'ui-sidebar-row flex w-full min-w-0 items-center gap-2 rounded-xl px-1.5 py-1.5 text-left',
+                  'hover:bg-surface-hover/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                 )}
               >
-                <Bot aria-hidden className="size-3.5 shrink-0 text-foreground-subtle" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[11px] font-medium text-foreground">
-                    {row.description || row.conversationId}
+                <span
+                  aria-hidden
+                  className={cn(
+                    'flex size-6 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset transition-colors',
+                    ICON_TONE_CLASS[row.status],
+                  )}
+                >
+                  <Bot className="size-3.5" strokeWidth={1.75} />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col justify-center">
+                  <span className="truncate text-[11.5px] font-medium leading-4 text-foreground">
+                    {label}
                   </span>
-                  <span className="block truncate text-[10px] text-foreground-subtle">
-                    {subagentTypeLabel(row.subagentType)}
-                    {row.modelId ? ` · ${row.modelId}` : ''}
+                  <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[10px] leading-3 text-foreground-subtle">
+                    <span className="shrink-0">{subagentTypeLabel(row.subagentType)}</span>
+                    {row.modelId ? (
+                      <>
+                        <span aria-hidden className="shrink-0 opacity-60">
+                          ·
+                        </span>
+                        <code className="min-w-0 flex-1 truncate font-mono text-[9.5px]">
+                          {row.modelId}
+                        </code>
+                      </>
+                    ) : null}
                   </span>
                   {row.live && (row.steps > 0 || row.tokens != null) ? (
-                    <span className="flex gap-1.5 text-[10px] tabular-nums text-foreground-subtle">
-                      {row.steps > 0 ? t('chat:tool.steps', { count: row.steps }) : null}
-                      {row.tokens != null ? t('chat:tool.tokens', { tokens: row.tokens }) : null}
+                    <span className="mt-0.5 flex items-center gap-1.5 text-[9.5px] leading-3 tabular-nums text-foreground-subtle">
+                      {row.steps > 0 ? (
+                        <span>{t('chat:tool.steps', { count: row.steps })}</span>
+                      ) : null}
+                      {row.tokens != null ? (
+                        <span>{t('chat:tool.tokens', { tokens: row.tokens })}</span>
+                      ) : null}
                     </span>
                   ) : null}
                 </span>
-                <ConversationRowStatusChip status={status} />
+                <span
+                  className={cn(
+                    'inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[9.5px] font-medium leading-3',
+                    STATUS_TONE_CLASS[row.status],
+                  )}
+                >
+                  {meta.spinner ? (
+                    <Loader2
+                      aria-hidden
+                      className="size-2.5 animate-spin motion-reduce:animate-none"
+                      strokeWidth={2}
+                    />
+                  ) : (
+                    <span aria-hidden className="size-1.5 rounded-full bg-current" />
+                  )}
+                  <span className="whitespace-nowrap">{t(meta.key)}</span>
+                </span>
               </button>
             </li>
           );
