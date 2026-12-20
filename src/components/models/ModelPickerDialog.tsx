@@ -456,12 +456,12 @@ function ModelPickerDialogBody({ onClose }: ModelPickerDialogBodyProps) {
                   title={option.title}
                   onClick={() => toggleFilter(option.value)}
                   className={cn(
-                    'inline-flex h-8 items-center rounded-full px-3 text-[12px] font-medium',
+                    'ui-composer-chip inline-flex h-8 items-center rounded-full px-3 text-[12px] font-semibold ring-1 ring-inset',
                     'transition-colors duration-150 motion-reduce:transition-none',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                     pressed
-                      ? ' bg-accent-soft text-accent'
-                      : ' bg-transparent text-foreground-muted hover:bg-surface-hover hover:text-foreground',
+                      ? 'bg-accent-soft text-accent ring-accent/40'
+                      : 'bg-transparent text-foreground-muted ring-border hover:bg-accent-soft/60 hover:text-foreground',
                   )}
                 >
                   {option.label}
@@ -535,7 +535,7 @@ function ModelPickerDialogBody({ onClose }: ModelPickerDialogBodyProps) {
 
         <aside
           aria-label={t('picker.detailsAria')}
-          className="w-[300px] shrink-0 border-l border-border bg-surface"
+          className="w-[300px] shrink-0 border-l border-border bg-surface/80"
         >
           <ModelDetailPanel
             entry={previewEntry}
@@ -635,7 +635,7 @@ function ModelLockedDialog({
           <DialogDescription>{copy.description}</DialogDescription>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl bg-surface px-3 py-2.5">
+        <div className="flex items-center gap-3 rounded-xl bg-surface px-3 py-2.5 ring-1 ring-inset ring-border">
           <FamilyAvatar family={model?.family} name={modelName} size={32} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13px] font-semibold text-foreground" title={modelName}>

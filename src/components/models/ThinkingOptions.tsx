@@ -113,35 +113,35 @@ export function ThinkingOptions({
 
   return (
     <div className={cn('flex flex-col', className)}>
-      <div className="flex items-center gap-1.5 px-1 pb-1.5">
+      <div className="flex items-center gap-2 px-1 pb-2 pt-1">
         {onBack ? (
           <button
             type="button"
             aria-label={t('thinking.backToList')}
             onClick={onBack}
             className={cn(
-              'flex size-8 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
-              'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
+              'flex size-8 shrink-0 items-center justify-center rounded-lg text-foreground-subtle',
+              'transition-colors duration-150 hover:bg-accent-soft hover:text-accent',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
               'motion-reduce:transition-none',
             )}
           >
-            <ChevronLeft aria-hidden className="size-3.5" />
+            <ChevronLeft aria-hidden className="size-4" strokeWidth={1.75} />
           </button>
         ) : null}
         <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-medium leading-tight text-foreground">
+          <p className="text-[12.5px] font-semibold leading-tight text-foreground">
             {t('thinking.modeLabel')}
           </p>
           <p className="truncate text-[11px] text-foreground-subtle" title={model.name}>
             {model.name}
           </p>
         </div>
-        <Sparkles aria-hidden className="size-3.5 shrink-0 text-accent" />
+        <Sparkles aria-hidden className="size-4 shrink-0 text-accent" strokeWidth={1.75} />
       </div>
 
       {note ? (
-        <p className="mx-1 mb-1.5 rounded-md bg-surface px-2 py-1 text-[10.5px] leading-relaxed text-foreground-muted">
+        <p className="mx-1 mb-2 rounded-lg bg-surface px-2.5 py-1.5 text-[10.5px] leading-relaxed text-foreground-muted ring-1 ring-inset ring-border">
           {note}
         </p>
       ) : null}
@@ -177,18 +177,23 @@ export function ThinkingOptions({
               onMouseEnter={() => onActiveChange(option.id)}
               onClick={() => onSelect(option)}
               className={cn(
-                'flex cursor-default select-none items-start gap-2 rounded-lg px-2 py-1.5',
+                'flex cursor-default select-none items-start gap-2 rounded-lg px-2.5 py-2',
                 'transition-colors duration-150 motion-reduce:transition-none',
-                active ? 'bg-surface-hover' : 'hover:bg-surface-hover/60',
+                active ? 'bg-accent-soft' : 'hover:bg-accent-soft/60',
               )}
             >
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
-                  <span className="truncate text-[12.5px] font-medium text-foreground">
+                  <span
+                    className={cn(
+                      'truncate text-[12.5px] font-semibold',
+                      option.current ? 'text-accent' : 'text-foreground',
+                    )}
+                  >
                     {option.label}
                   </span>
                   {option.current ? (
-                    <Check aria-hidden className="size-3 shrink-0 text-accent" strokeWidth={2.5} />
+                    <Check aria-hidden className="size-3.5 shrink-0 text-accent" strokeWidth={2.25} />
                   ) : null}
                 </span>
                 <span className="mt-0.5 block text-[10.5px] leading-relaxed text-foreground-subtle">

@@ -687,8 +687,8 @@
   .ui-composer-card:focus-within {
     box-shadow:
       inset 0 0 0 1px color-mix(in oklab, var(--accent) 58%, var(--border)),
-      0 0 0 3px color-mix(in oklab, var(--accent) 16%, transparent),
-      0 0 44px -14px color-mix(in oklab, var(--accent) 55%, transparent),
+      0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent),
+      0 0 40px -10px color-mix(in oklab, var(--accent) 55%, transparent),
       var(--ui-elevation-shadow);
   }
   .ui-btn-primary {
@@ -718,6 +718,92 @@
   .ui-btn-primary:active:not(:disabled) {
     background-position: 70% 50%;
     transform: scale(0.97);
+  }
+  .ui-composer-tool {
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      box-shadow 160ms ease,
+      transform 150ms var(--ease-out-soft);
+  }
+  .ui-composer-tool:hover:not(:disabled):not([aria-pressed='true']):not([data-active='true']) {
+    background-color: var(--accent-soft);
+    color: var(--foreground);
+  }
+  .ui-composer-tool[aria-pressed='true'],
+  .ui-composer-tool[data-active='true'] {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+  }
+  .ui-composer-tool[data-tone='accent'] {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+  }
+  .ui-composer-tool[data-tone='warning'] {
+    background-color: var(--warning-soft);
+    color: var(--warning);
+  }
+  .ui-composer-tool[data-tone='danger'] {
+    background-color: var(--danger-soft);
+    color: var(--danger);
+  }
+  .ui-composer-tool[data-tone='success'] {
+    background-color: var(--success-soft);
+    color: var(--success);
+  }
+  .ui-composer-tool[data-tone='accent']:hover:not(:disabled) {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+  }
+  .ui-composer-tool[data-tone='warning']:hover:not(:disabled) {
+    background-color: var(--warning-soft);
+    color: var(--warning);
+  }
+  .ui-composer-tool[data-tone='danger']:hover:not(:disabled) {
+    background-color: var(--danger-soft);
+    color: var(--danger);
+  }
+  .ui-composer-tool[data-tone='success']:hover:not(:disabled) {
+    background-color: var(--success-soft);
+    color: var(--success);
+  }
+  .ui-composer-tool:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+  .ui-composer-tool:disabled {
+    cursor: not-allowed;
+  }
+  .ui-composer-chip {
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      box-shadow 160ms ease;
+  }
+  .ui-composer-chip:hover:not(:disabled):not([aria-pressed='true']) {
+    background-color: var(--accent-soft);
+    color: var(--foreground);
+  }
+  .ui-composer-chip[aria-pressed='true'] {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+  }
+  .ui-composer-send {
+    width: 34px;
+    height: 34px;
+  }
+  .ui-composer-send:not(:disabled):hover {
+    transform: translateY(-1px) scale(1.06);
+  }
+  .ui-composer-send:not(:disabled):active {
+    transform: scale(0.92);
+  }
+  .ui-composer-send:disabled {
+    opacity: 1;
+    background-color: color-mix(in oklab, var(--accent) 42%, var(--surface-hover));
+    background-image: none;
+    box-shadow: none;
+    color: var(--foreground-muted);
+    cursor: not-allowed;
   }
   .ui-nav-active {
     background-color: transparent;
@@ -1509,6 +1595,12 @@ html.reduce-motion .ui-btn-primary:active:not(:disabled) {
   transform: none;
 }
 
+html.reduce-motion .ui-composer-tool:active,
+html.reduce-motion .ui-composer-send:not(:disabled):hover,
+html.reduce-motion .ui-composer-send:not(:disabled):active {
+  transform: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1528,6 +1620,12 @@ html.reduce-motion .ui-btn-primary:active:not(:disabled) {
   .ui-progress-accent {
     animation: none;
     background-size: 100% 100%;
+  }
+
+  .ui-composer-tool:active,
+  .ui-composer-send:not(:disabled):hover,
+  .ui-composer-send:not(:disabled):active {
+    transform: none;
   }
 }
 

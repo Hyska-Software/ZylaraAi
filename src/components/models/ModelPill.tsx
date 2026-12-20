@@ -726,11 +726,11 @@ export function ModelPill({
       <PopoverAnchor asChild>
         <div
           className={cn(
-            'no-drag inline-flex h-8 min-w-0 items-stretch overflow-hidden rounded-full bg-surface-hover ring-1 ring-inset ring-border',
+            'no-drag inline-flex h-9 min-w-0 items-stretch gap-0.5 overflow-hidden rounded-xl bg-background ring-1 ring-inset ring-border',
             'text-[13px] font-medium text-foreground transition-colors duration-150',
             'focus-within:ring-2 focus-within:ring-accent/40 focus-within:ring-offset-2 focus-within:ring-offset-background',
             disabled && 'pointer-events-none opacity-60',
-            compact && 'h-7 text-xs',
+            compact ? 'h-8 p-0.5 text-xs' : 'p-[3px]',
             className,
           )}
         >
@@ -745,43 +745,51 @@ export function ModelPill({
             title={locked ? lockCopy?.description : name}
             onClick={handleModelSegment}
             className={cn(
-              'flex min-w-0 items-center gap-1.5 rounded-l-full pl-1 pr-1.5',
-              'transition-colors duration-150 focus-visible:outline-none',
+              'flex min-w-0 items-center gap-1.5 rounded-lg px-2',
+              'transition-colors duration-150 ease-out-soft focus-visible:outline-none',
               'motion-reduce:transition-none disabled:cursor-not-allowed',
+              compact ? 'h-7 gap-1 px-1.5' : 'h-[30px]',
               locked
                 ? 'cursor-not-allowed text-foreground-subtle'
-                : 'hover:bg-accent-soft',
-              compact && 'gap-1 pl-0.5 pr-1',
+                : 'hover:bg-accent-soft hover:text-foreground',
               !locked && open && stage === 'model' && 'bg-accent-soft text-accent',
             )}
           >
             <FamilyAvatar
               family={model?.family}
               name={name}
-              size={compact ? 18 : 20}
-              className={locked ? 'opacity-70' : undefined}
+              size={compact ? 18 : 22}
+              className={cn('ring-1 ring-inset ring-border/50', locked && 'opacity-70')}
             />
             <span
               className={cn(
-                'truncate',
+                'truncate font-bold',
                 compact ? 'max-w-24' : 'max-w-36',
                 // Narrow composer: keep only the model icon; the full name
                 // stays in the segment's aria-label and title.
                 '@max-[42rem]:hidden',
-                locked && 'text-foreground-subtle',
+                locked
+                  ? 'text-foreground-subtle'
+                  : open && stage === 'model'
+                    ? 'text-accent'
+                    : 'text-foreground',
               )}
               title={locked ? lockCopy?.description : name}
             >
               {name}
             </span>
             {locked ? (
-              <Lock aria-hidden className="size-3 shrink-0 text-foreground-subtle" />
+              <Lock aria-hidden className="size-3.5 shrink-0 text-foreground-subtle" />
             ) : (
-              <ChevronDown aria-hidden className="size-3 shrink-0 text-foreground-subtle" />
+              <ChevronDown
+                aria-hidden
+                className={cn(
+                  'size-3.5 shrink-0 transition-transform duration-150 ease-out-soft motion-reduce:transition-none',
+                  open && stage === 'model' ? 'rotate-180 text-accent' : 'text-foreground-subtle',
+                )}
+              />
             )}
           </button>
-
-          <span aria-hidden className="my-1.5 w-px shrink-0 bg-border" />
 
           <button
             ref={thinkingTriggerRef}
@@ -792,24 +800,31 @@ export function ModelPill({
             title={reasoningSupported ? effortText : t('thinking.noReasoningHint')}
             onClick={handleThinkingSegment}
             className={cn(
-              'flex min-w-0 items-center gap-1 rounded-r-full px-1.5',
-              'transition-colors duration-150 hover:bg-accent-soft focus-visible:outline-none',
+              'flex min-w-0 items-center gap-1.5 rounded-lg px-2',
+              'transition-colors duration-150 ease-out-soft focus-visible:outline-none',
               'motion-reduce:transition-none disabled:cursor-not-allowed disabled:hover:bg-transparent',
-              compact && 'px-1',
-              open && stage === 'thinking' && 'bg-accent-soft text-accent',
+              compact ? 'h-7 gap-1 px-1.5' : 'h-[30px]',
+              !disabled &&
+                (open && stage === 'thinking'
+                  ? 'bg-accent-soft text-accent'
+                  : 'hover:bg-accent-soft hover:text-foreground'),
             )}
           >
             <Sparkles
               aria-hidden
               className={cn(
-                'size-3 shrink-0',
+                'size-3.5 shrink-0',
                 reasoningSupported ? 'text-accent' : 'text-foreground-subtle',
               )}
             />
             <span
               className={cn(
-                'max-w-32 truncate text-[12px] font-normal',
-                reasoningSupported ? 'text-foreground-muted' : 'text-foreground-subtle',
+                'max-w-32 truncate text-[12px] font-medium',
+                open && stage === 'thinking'
+                  ? 'text-accent'
+                  : reasoningSupported
+                    ? 'text-foreground-muted'
+                    : 'text-foreground-subtle',
                 compact && 'hidden',
                 // Narrow composer: keep only the ✦ icon (effort stays in the
                 // segment's aria-label/title).
@@ -818,7 +833,13 @@ export function ModelPill({
             >
               {effortText}
             </span>
-            <ChevronDown aria-hidden className="size-3 shrink-0 text-foreground-subtle" />
+            <ChevronDown
+              aria-hidden
+              className={cn(
+                'size-3.5 shrink-0 transition-transform duration-150 ease-out-soft motion-reduce:transition-none',
+                open && stage === 'thinking' ? 'rotate-180 text-accent' : 'text-foreground-subtle',
+              )}
+            />
           </button>
         </div>
       </PopoverAnchor>
@@ -827,7 +848,10 @@ export function ModelPill({
         ref={contentRef}
         role="dialog"
         aria-label={t('picker.selectModel')}
+        side="top"
         align="end"
+        sideOffset={8}
+        collisionPadding={12}
         className={cn(
           'p-0',
           showingThinking
@@ -942,7 +966,7 @@ export function ModelPill({
                 onMouseLeave={scheduleDetailsHide}
                 className={cn(
                   'absolute z-30 w-[17rem] max-h-[min(20rem,calc(100dvh-4rem))] overflow-y-auto overscroll-contain',
-                  'rounded-xl bg-surface-raised shadow-xl',
+                  'rounded-2xl bg-surface-raised ring-1 ring-inset ring-border shadow-popover',
                 )}
               >
                 <ModelDetailPanel
@@ -958,7 +982,7 @@ export function ModelPill({
                   variant="compact"
                   reasoning={
                     reasoningUi(activeEntry.model).supported ? (
-                      <div className="flex items-start gap-1.5 rounded-md bg-surface px-2 py-1.5 text-[10.5px] leading-relaxed text-foreground-muted">
+                      <div className="flex items-start gap-1.5 rounded-lg bg-surface px-2 py-1.5 text-[10.5px] leading-relaxed text-foreground-muted ring-1 ring-inset ring-border">
                         <Sparkles aria-hidden className="mt-0.5 size-3 shrink-0 text-accent" />
                         <span>{thinkingHeadline(activeEntry.model, panelReasoning)}</span>
                       </div>
@@ -985,8 +1009,8 @@ export function ModelPill({
                 type="button"
                 onClick={openFullPicker}
                 className={cn(
-                  'flex min-h-8 items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-medium text-foreground-muted',
-                  'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
+                  'flex min-h-8 items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-semibold text-foreground-muted',
+                  'transition-colors duration-150 hover:bg-accent-soft hover:text-accent',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                   'motion-reduce:transition-none',
                 )}

@@ -26,6 +26,7 @@ import {
   Popover,
   PopoverAnchor,
   PopoverContent,
+  Spinner,
   Tooltip,
 } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -55,6 +56,13 @@ import { CodeSessionControls } from './CodeSessionControls';
 import { CreatorModeChip } from './CreatorModeChip';
 import { filterSlashCommands, type SlashCommand, type SlashCommandView } from './commands';
 import { ComposerActivity } from './ComposerActivity';
+import {
+  COMPOSER_CHIP_ACTIVE_CLASS,
+  COMPOSER_CHIP_CLASS,
+  COMPOSER_SEND_CLASS,
+  COMPOSER_TOOL_CLASS,
+  COMPOSER_TOOL_ICON_CLASS,
+} from './composerStyles';
 import { MentionChips } from './MentionChips';
 import {
   MENTION_LISTBOX_ID,
@@ -250,7 +258,7 @@ export function Composer() {
     if (!element) return;
     element.style.height = '0px';
     const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight) || 22;
-    const maxHeight = lineHeight * MAX_LINES;
+    const maxHeight = Math.min(lineHeight * MAX_LINES, 200);
     const nextHeight = Math.min(element.scrollHeight, maxHeight);
     element.style.height = `${nextHeight}px`;
     element.style.overflowY = element.scrollHeight > maxHeight ? 'auto' : 'hidden';
@@ -897,7 +905,7 @@ export function Composer() {
         <div
           id="composer-credential-notice"
           role="status"
-          className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl bg-warning-soft px-3 py-2"
+          className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl bg-warning-soft px-3 py-2 ring-1 ring-inset ring-warning/25"
         >
           <TriangleAlert aria-hidden className="size-4 shrink-0 text-warning" strokeWidth={2} />
           <span className="min-w-0 flex-1 text-[12px] leading-relaxed text-foreground-muted">
@@ -937,7 +945,7 @@ export function Composer() {
           }}
         >
           <PopoverAnchor asChild>
-            <div className="px-4 pb-2 pt-4">
+            <div className="px-4 pb-1 pt-4">
               {sentHistory && sentHistory.conversationId === activeConversationId ? (
                 <p aria-live="polite" className="mb-2 text-[11px] text-foreground-muted">
                   {t('history.status', {
@@ -960,16 +968,11 @@ export function Composer() {
                           setGoalIntent(false);
                           textareaRef.current?.focus();
                         }}
-                        className={cn(
-                          'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-accent-soft px-2.5',
-                          'text-[12px] font-medium text-foreground',
-                          'transition-colors duration-150 hover:bg-accent-soft/80',
-                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                        )}
+                        className={cn(COMPOSER_CHIP_CLASS, COMPOSER_CHIP_ACTIVE_CLASS)}
                       >
                         <Target
                           aria-hidden
-                          className="size-4 shrink-0 text-accent"
+                          className="size-3.5 shrink-0"
                           strokeWidth={1.75}
                         />
                         /goal
@@ -1059,8 +1062,8 @@ export function Composer() {
                   aria-activedescendant={activeDescendant}
                   aria-autocomplete={slashMenusEnabled ? 'list' : undefined}
                   className={cn(
-                    'block max-h-[220px] w-full resize-none bg-transparent px-1.5 py-1',
-                    'text-[15px] leading-relaxed text-foreground placeholder:text-foreground-muted',
+                    'block min-h-12 max-h-[200px] w-full resize-none bg-transparent px-0.5 py-0',
+                    'text-[15px] leading-[1.5] text-foreground placeholder:text-foreground-muted',
                     'focus:outline-none',
                   )}
                 />
@@ -1113,59 +1116,66 @@ export function Composer() {
           </PopoverContent>
         </Popover>
 
-        <div className="@container flex items-center gap-1 px-2.5 pb-2 pt-2">
-          <IconButton
-            label={t('actions.attach')}
-            size="sm"
-            variant="ghost"
-            loading={attaching}
-            onClick={() => void handleAttach()}
-          >
-            <Paperclip className="size-4" />
-          </IconButton>
+        <div className="@container flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3.5 pb-3 pt-2.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-0.5">
+            <button
+              type="button"
+              aria-label={t('actions.attach')}
+              disabled={attaching}
+              aria-busy={attaching || undefined}
+              onClick={() => void handleAttach()}
+              className={cn(COMPOSER_TOOL_CLASS, COMPOSER_TOOL_ICON_CLASS)}
+            >
+              {attaching ? (
+                <Spinner size="sm" />
+              ) : (
+                <Paperclip aria-hidden className="size-4" strokeWidth={1.75} />
+              )}
+            </button>
 
-          {sessionControlsId ? (
-            <CodeSessionControls
-              conversationId={sessionControlsId}
-              goalIntent={goalIntent}
-              onToggleGoalIntent={() => setGoalIntent((current) => !current)}
-              draft={
-                agentDraft
-                  ? {
-                      permissionMode: agentDraft.permissionMode,
-                      onChangePermissionMode: changeAgentPermissionMode,
-                    }
-                  : undefined
-              }
+            {sessionControlsId ? (
+              <CodeSessionControls
+                conversationId={sessionControlsId}
+                goalIntent={goalIntent}
+                onToggleGoalIntent={() => setGoalIntent((current) => !current)}
+                draft={
+                  agentDraft
+                    ? {
+                        permissionMode: agentDraft.permissionMode,
+                        onChangePermissionMode: changeAgentPermissionMode,
+                      }
+                    : undefined
+                }
+              />
+            ) : isCodeLayout || isAgentLayout ? null : (
+              <>
+                <ToolsToggle
+                  icon={Globe}
+                  label={t('tools.webSearch')}
+                  active={webSearchEnabled}
+                  onToggle={toggleWebSearch}
+                />
+                <ToolsToggle
+                  icon={FilePlus}
+                  label={t('tools.fileCreation')}
+                  active={fileCreationEnabled}
+                  onToggle={toggleFileCreation}
+                />
+              </>
+            )}
+
+            <PluginSlot
+              slot="chat.composer.toolbar"
+              context={{
+                conversationId: activeConversationId,
+                profile: layoutMode,
+                draft: value,
+              }}
+              compact
             />
-          ) : isCodeLayout || isAgentLayout ? null : (
-            <>
-              <ToolsToggle
-                icon={Globe}
-                label={t('tools.webSearch')}
-                active={webSearchEnabled}
-                onToggle={toggleWebSearch}
-              />
-              <ToolsToggle
-                icon={FilePlus}
-                label={t('tools.fileCreation')}
-                active={fileCreationEnabled}
-                onToggle={toggleFileCreation}
-              />
-            </>
-          )}
+          </div>
 
-          <PluginSlot
-            slot="chat.composer.toolbar"
-            context={{
-              conversationId: activeConversationId,
-              profile: layoutMode,
-              draft: value,
-            }}
-            compact
-          />
-
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
             <Slot
               name="chat.composer.actions"
               owner={{
@@ -1200,7 +1210,7 @@ export function Composer() {
                     size="sm"
                     variant="subtle"
                     onClick={() => void submit('now')}
-                    className="rounded-full"
+                    className="size-[34px] rounded-full"
                   >
                     <Zap className="size-4" strokeWidth={2} />
                   </IconButton>
@@ -1212,9 +1222,9 @@ export function Composer() {
                     size="sm"
                     variant="primary"
                     onClick={() => void submit('queue')}
-                    className="rounded-full"
+                    className={COMPOSER_SEND_CLASS}
                   >
-                    <ArrowUp className="size-4" strokeWidth={2.25} />
+                    <ArrowUp className="size-[18px]" strokeWidth={2.25} />
                   </IconButton>
                 ) : null}
                 <IconButton
@@ -1222,7 +1232,10 @@ export function Composer() {
                   size="sm"
                   variant={canQueue ? 'secondary' : 'primary'}
                   onClick={() => void useChatStore.getState().stop()}
-                  className="rounded-full"
+                  className={cn(
+                    'size-[34px] rounded-full',
+                    !canQueue && COMPOSER_SEND_CLASS,
+                  )}
                 >
                   <Square className="size-4 fill-current" strokeWidth={2} />
                 </IconButton>
@@ -1234,9 +1247,9 @@ export function Composer() {
                 variant="primary"
                 onClick={() => void submit()}
                 disabled={!canSend}
-                className={cn('rounded-full', !canSend && 'cursor-not-allowed')}
+                className={cn(COMPOSER_SEND_CLASS, !canSend && 'cursor-not-allowed')}
               >
-                <ArrowUp className="size-4" strokeWidth={2.25} />
+                <ArrowUp className="size-[18px]" strokeWidth={2.25} />
               </IconButton>
             )}
           </div>

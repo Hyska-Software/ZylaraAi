@@ -80,13 +80,13 @@ export function ModelList({
           <div
             aria-hidden
             className={cn(
-              'sticky top-0 z-10 bg-surface-raised/95 px-2.5 py-1.5 text-[10px] font-medium uppercase tracking-wider',
+              'sticky top-0 z-10 bg-surface-raised/95 px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em]',
               'text-foreground-subtle backdrop-blur',
             )}
           >
             {group.label}
           </div>
-          <div className="px-1">
+          <div className="px-1.5">
             {group.items.map((entry) => {
               const key = entryKey(entry);
               return (

@@ -361,10 +361,12 @@ describe('Composer — variant por layoutMode (Chat | Code)', () => {
 
     const attach = screen.getByRole('button', { name: 'Anexar arquivos' });
     expect(attach.className).toContain('rounded-lg');
+    expect(attach.className).toContain('ui-composer-tool');
     expect(attach.parentElement?.className).not.toContain('border-t');
 
     const send = sendButton();
     expect(send.className).toContain('ui-btn-primary');
+    expect(send.className).toContain('ui-composer-send');
     expect(send.className).toContain('rounded-full');
     expect(send.className).not.toContain('bg-linear-to-br');
   });
@@ -374,7 +376,9 @@ describe('Composer — variant por layoutMode (Chat | Code)', () => {
 
     // The pill/permission labels collapse with container variants, so the row
     // must be the query container for them to react to the chat width.
-    const row = screen.getByRole('button', { name: 'Anexar arquivos' }).parentElement;
+    const row = screen
+      .getByRole('button', { name: 'Anexar arquivos' })
+      .closest('[class~="@container"]');
     expect(row?.className).toContain('@container');
   });
 

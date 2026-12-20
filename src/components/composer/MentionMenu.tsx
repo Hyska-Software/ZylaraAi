@@ -87,7 +87,7 @@ export function MentionMenu({
                 className={cn(
                   'flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left',
                   'transition-colors duration-100',
-                  active ? 'bg-surface-active text-foreground' : 'text-foreground-muted hover:bg-surface-hover',
+                  active ? 'bg-accent-soft text-foreground' : 'text-foreground-muted hover:bg-accent-soft/70',
                 )}
               >
                 <FileCode aria-hidden className="size-4 shrink-0 text-foreground-subtle" strokeWidth={1.75} />

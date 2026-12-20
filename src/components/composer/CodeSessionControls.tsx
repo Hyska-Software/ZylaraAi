@@ -28,6 +28,11 @@ import { AUTONOMOUS_MODE_WARNING_KEY, AUTONOMOUS_MODE_WARNING_TITLE_KEY } from '
 import { effectivePlanMode, useChatStore, useCodeStore, useUiStore } from '@/lib/store';
 import type { PermissionMode } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import {
+  COMPOSER_TOOL_ACTIVE_CLASS,
+  COMPOSER_TOOL_CLASS,
+  COMPOSER_TOOL_ICON_CLASS,
+} from './composerStyles';
 import { GoalControls } from './GoalControls';
 
 /** Translation keys of the session permission labels (WORKBENCH §4/§6). */
@@ -57,16 +62,14 @@ const PERMISSION_ICONS: Record<PermissionMode, LucideIcon> = {
 const PERMISSION_ORDER: PermissionMode[] = ['read_only', 'review', 'edit', 'autonomous'];
 
 /** Estilo base dos pills de sessão (tokens do design system). */
-const PILL_CLASS_NAME =
-  'flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-medium text-foreground-muted transition-colors duration-150 hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-60';
+const PILL_CLASS_NAME = COMPOSER_TOOL_CLASS;
 
 /**
  * Toggle do modo Plano **somente ícone** (pedido de produto): mesma geometria
- * do botão do objetivo do `GoalControls` (size-8 circular), estado comunicado
- * por cor + `aria-pressed`/`aria-label`/tooltip.
+ * do botão do objetivo do `GoalControls` (32px, raio de tema), estado
+ * comunicado por cor + `aria-pressed`/`aria-label`/tooltip.
  */
-const PLAN_ICON_BUTTON_CLASS_NAME =
-  'flex size-8 shrink-0 items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-60';
+const PLAN_ICON_BUTTON_CLASS_NAME = cn(COMPOSER_TOOL_CLASS, COMPOSER_TOOL_ICON_CLASS);
 
 const PLAN_TITLE_ON_KEY = 'session.planTitleOn';
 const PLAN_TITLE_OFF_KEY = 'session.planTitleOff';
@@ -207,12 +210,12 @@ export function CodeSessionControls({
             disabled={permissionBusy}
             className={cn(
               PILL_CLASS_NAME,
-              'bg-transparent',
+              'gap-1.5',
               // Narrow composer: icon-only chip, like the Plano/goal toggles.
               '@max-[42rem]:w-8 @max-[42rem]:justify-center @max-[42rem]:px-0',
             )}
           >
-            <PermissionIcon aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
+            <PermissionIcon aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
             <span className="truncate @max-[42rem]:hidden">{permissionLabel}</span>
           </button>
         </DropdownMenuTrigger>
@@ -257,16 +260,11 @@ export function CodeSessionControls({
           aria-pressed={planMode}
           disabled={planBusy}
           onClick={() => void togglePlanMode()}
-          className={cn(
-            PLAN_ICON_BUTTON_CLASS_NAME,
-            planMode
-              ? 'bg-accent-soft'
-              : 'bg-transparent text-foreground-muted hover:bg-surface-hover hover:text-foreground',
-          )}
+          className={cn(PLAN_ICON_BUTTON_CLASS_NAME, planMode && COMPOSER_TOOL_ACTIVE_CLASS)}
         >
           <ListChecks
             aria-hidden
-            className={cn('size-3.5 shrink-0', planMode ? 'text-accent' : undefined)}
+            className={cn('size-4 shrink-0', planMode ? 'text-accent' : undefined)}
             strokeWidth={1.75}
           />
         </button>
@@ -288,9 +286,9 @@ export function CodeSessionControls({
             type="button"
             aria-label={tc('session.planTitle')}
             title={tc('session.planTitle')}
-            className={cn(PILL_CLASS_NAME, 'justify-center bg-transparent px-2')}
+            className={cn(PILL_CLASS_NAME, 'gap-1 px-2')}
           >
-            <ListTodo aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
+            <ListTodo aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
             {todos.length > 0 ? (
               <span className="text-[11px] tabular-nums text-foreground-muted">
                 {todos.filter((todo) => todo.status === 'completed').length}/{todos.length}

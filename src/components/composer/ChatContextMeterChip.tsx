@@ -10,5 +10,10 @@ import { useCodeStore } from '@/lib/store';
 export function ChatContextMeterChip({ conversationId }: { conversationId: string }) {
   const stats = useCodeStore((state) => state.byConversation[conversationId]?.context ?? null);
   if (!stats) return null;
-  return <ContextMeter stats={stats} />;
+  return (
+    <ContextMeter
+      stats={stats}
+      className="rounded-lg hover:bg-accent-soft hover:text-foreground active:bg-accent-soft"
+    />
+  );
 }

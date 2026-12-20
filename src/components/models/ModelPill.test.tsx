@@ -292,8 +292,22 @@ describe('ModelPill (closed state)', () => {
     );
 
     expect(html).toContain('GLM-5.3-Flash');
+    expect(html).toContain('h-8');
     expect(html).toContain('h-7');
-    expect(html).not.toContain('h-8');
+    expect(html).not.toMatch(/class="[^"]*\bh-9\b/);
+  });
+
+  it('groups model and effort in one tokenized Clesson switcher without a divider', () => {
+    const html = closedMarkup(<ModelPill providerId={GO} modelId={CURRENT_MODEL} />);
+
+    expect(html).toContain('rounded-xl');
+    expect(html).toContain('bg-background');
+    expect(html).toContain('h-9');
+    expect(html).toContain('h-[30px]');
+    expect(html).toContain('font-bold');
+    expect(html).not.toContain('rounded-l-full');
+    expect(html).not.toContain('rounded-r-full');
+    expect(html).not.toContain('w-px');
   });
 });
 

@@ -100,6 +100,9 @@ describe('Clesson-derived design-system tokens', () => {
       '.ui-card',
       '.ui-composer-card',
       '.ui-btn-primary',
+      '.ui-composer-tool',
+      '.ui-composer-chip',
+      '.ui-composer-send',
       '.ui-nav-active',
       '.ui-user-bubble',
       '.ui-switch',
@@ -123,5 +126,19 @@ describe('Clesson-derived design-system tokens', () => {
     const css = readCss();
     expect(css).toMatch(/html\.reduce-motion\s+\.ui-btn-primary[^{]*\{[^}]*transform:\s*none/);
     expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-btn-primary/);
+  });
+
+  it('neutralizes composer tool/send transforms and keeps their states tokenized', () => {
+    const css = readCss();
+    expect(css).toMatch(/html\.reduce-motion\s+\.ui-composer-tool:active[^{]*\{[^}]*transform:\s*none/);
+    expect(css).toMatch(/html\.reduce-motion\s+\.ui-composer-send:not\(:disabled\):hover/);
+    expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-composer-tool:active/);
+    expect(css).toMatch(/\.ui-composer-tool:active:not\(:disabled\)\s*\{[^}]*scale\(0\.94\)/);
+    expect(css).toMatch(/\.ui-composer-send:not\(:disabled\):hover\s*\{[^}]*scale\(1\.06\)/);
+    expect(css).toMatch(/\.ui-composer-send:not\(:disabled\):active\s*\{[^}]*scale\(0\.92\)/);
+    // Disabled send uses only semantic tokens, never a gray/white literal.
+    const disabled = firstBlock(css, '.ui-composer-send:disabled');
+    expect(disabled).toContain('color-mix(');
+    expect(disabled).not.toMatch(FIXED_COLOR);
   });
 });
