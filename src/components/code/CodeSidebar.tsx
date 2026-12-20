@@ -515,8 +515,8 @@ function WorkspaceRow({
       <div
         className={cn(
           'group ui-sidebar-row relative flex h-9 min-w-0 items-center gap-0.5 rounded-2xl px-1',
-          'hover:bg-surface-hover/75 focus-within:bg-surface-hover/75',
-          active && 'bg-accent-soft/35',
+          'hover:bg-surface-hover focus-within:bg-surface-hover has-[[data-state=open]]:bg-surface-hover',
+          active && 'ui-sidebar-workspace-current',
         )}
       >
         <IconButton
@@ -596,16 +596,26 @@ function WorkspaceRow({
           </span>
         </button>
 
-        <WorkspaceMenu
-          workspace={workspace}
-          onNewSession={onNewSession}
-          onOpenTerminal={onOpenTerminal}
-          onEdit={onEdit}
-          onOpenExplorer={onOpenExplorer}
-          onCopyPath={onCopyPath}
-          onRefresh={onRefresh}
-          onRemove={onRemove}
+        <span
+          aria-hidden
+          className={cn(
+            'ui-sidebar-workspace-scrim pointer-events-none absolute inset-y-0.5 right-0 z-0 w-11 rounded-xl',
+            'opacity-100 transition-opacity duration-150 motion-reduce:transition-none lg:opacity-0',
+            'lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:group-has-[[data-state=open]]:opacity-100',
+          )}
         />
+        <div className="absolute right-1 top-1/2 z-10 -translate-y-1/2">
+          <WorkspaceMenu
+            workspace={workspace}
+            onNewSession={onNewSession}
+            onOpenTerminal={onOpenTerminal}
+            onEdit={onEdit}
+            onOpenExplorer={onOpenExplorer}
+            onCopyPath={onCopyPath}
+            onRefresh={onRefresh}
+            onRemove={onRemove}
+          />
+        </div>
       </div>
 
       {expanded && canExpand ? (

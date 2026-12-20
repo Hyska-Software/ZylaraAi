@@ -2,9 +2,10 @@
  * Shared session/conversation row for the Chat and Code sidebars.
  *
  * The row is a single Clesson list item: optional disclosure toggle, a two-line
- * button (title/time + model/activity/status) and a sibling options trigger.
- * Because the trigger is a flex sibling instead of an absolute overlay, it never
- * covers the title, preview or status; its 28px slot is simply reserved.
+ * button (title/time + model/activity/status) and a right-edge action overlay.
+ * Like the original sidebar, the options trigger appears only on hover/focus
+ * (always visible below `lg`) above a tokenized opacity scrim that hides the
+ * time/status behind it, so the row content keeps its full width at rest.
  */
 import type { ReactNode } from 'react';
 import { MessageSquare, Pin } from 'lucide-react';
@@ -117,7 +118,21 @@ export function SidebarSessionRow({
             <ConversationRowStatusChip status={status} />
           </span>
         </button>
-        {menu}
+        {menu ? (
+          <>
+            <span
+              aria-hidden
+              className={cn(
+                'pointer-events-none absolute inset-y-1 right-0 z-0 w-11 rounded-xl bg-linear-to-l to-transparent transition-opacity duration-150 motion-reduce:transition-none',
+                'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:group-has-[[data-state=open]]:opacity-100',
+                active
+                  ? 'from-surface'
+                  : 'from-surface group-hover:from-surface-hover group-focus-within:from-surface-hover group-has-[[data-state=open]]:from-surface-hover',
+              )}
+            />
+            <div className="absolute right-1 top-1/2 z-10 -translate-y-1/2">{menu}</div>
+          </>
+        ) : null}
       </div>
       {nested}
     </div>

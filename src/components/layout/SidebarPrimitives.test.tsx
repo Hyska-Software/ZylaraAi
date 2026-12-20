@@ -5,6 +5,7 @@ import { AlertTriangle, FolderOpen } from 'lucide-react';
 import type { SortableListApi } from '@/components/ui';
 import { SidebarEmptyState, SidebarFooter, SidebarSectionHeader } from './SidebarPrimitives';
 import { SidebarSessionRow } from './SidebarSessionRow';
+import { SIDEBAR_MENU_TRIGGER_CLASS } from './sidebarStyles';
 import { useUiStore } from '@/lib/store';
 import type { ConversationRowStatus } from './conversationRowMeta';
 
@@ -46,7 +47,11 @@ describe('SidebarSessionRow', () => {
         sortable={sortableStub()}
         onSelect={vi.fn()}
         toggle={<button type="button">Mostrar subagentes</button>}
-        menu={<button type="button">Opções da conversa</button>}
+        menu={
+          <button type="button" className={SIDEBAR_MENU_TRIGGER_CLASS}>
+            Opções da conversa
+          </button>
+        }
         sharedLabel="Do Chat"
         sharedTitle="Sessão compartilhada com o Chat"
       />,
@@ -65,8 +70,18 @@ describe('SidebarSessionRow', () => {
 
     const trigger = screen.getByRole('button', { name: 'Opções da conversa' });
     expect(shell.contains(trigger)).toBe(true);
-    expect(trigger.className).not.toContain('absolute');
-    expect(shell.querySelector('.bg-linear-to-l')).toBeNull();
+    expect(trigger.parentElement?.className).toContain('absolute');
+    expect(trigger.className).toContain('lg:opacity-0');
+    expect(trigger.className).toContain('lg:group-hover:opacity-100');
+    const scrim = shell.querySelector('.bg-linear-to-l');
+    expect(scrim).not.toBeNull();
+    expect(scrim?.getAttribute('aria-hidden')).toBe('true');
+    expect(scrim?.className).toContain('pointer-events-none');
+    expect(scrim?.className).toContain('absolute');
+    expect(scrim?.className).toContain('opacity-100');
+    expect(scrim?.className).toContain('lg:opacity-0');
+    expect(scrim?.className).toContain('lg:group-hover:opacity-100');
+    expect(scrim?.className).toContain('from-surface');
     expect(screen.getByTitle('Sessão compartilhada com o Chat').textContent).toContain('Do Chat');
     expect(row.textContent).toContain('Lendo arquivos');
     expect(row.textContent).toContain('Concluída');

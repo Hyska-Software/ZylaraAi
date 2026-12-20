@@ -112,6 +112,8 @@ describe('Clesson-derived design-system tokens', () => {
       '.ui-sidebar-row',
       '.ui-sidebar-cta',
       '.ui-sidebar-footer',
+      '.ui-sidebar-workspace-current',
+      '.ui-sidebar-workspace-scrim',
       '.ui-user-bubble',
       '.ui-switch',
     ]) {

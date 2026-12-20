@@ -565,10 +565,17 @@ describe('Sidebar — mais informações nas linhas de conversa', () => {
     expect(within(row).getByTitle('DeepSeek V4.1 Flash')).toBeTruthy();
     expect(row.className).not.toContain('pr-8');
     const shell = row.parentElement;
-    expect(shell?.querySelector('.bg-linear-to-l')).toBeNull();
+    const scrim = shell?.querySelector('.bg-linear-to-l');
+    expect(scrim).not.toBeNull();
+    expect(scrim?.className).toContain('pointer-events-none');
+    expect(scrim?.className).toContain('lg:opacity-0');
+    expect(scrim?.className).toContain('lg:group-hover:opacity-100');
+    expect(shell?.querySelector('.w-11')).toBe(scrim);
     const trigger = screen.getByRole('button', { name: 'Opções da conversa' });
     expect(shell?.contains(trigger)).toBe(true);
-    expect(trigger.className).not.toContain('absolute');
+    expect(trigger.parentElement?.className).toContain('absolute');
+    expect(trigger.className).toContain('lg:opacity-0');
+    expect(trigger.className).toContain('lg:group-hover:opacity-100');
   });
 
   it('mostra a ferramenta ativa e o status em execução durante um turno', () => {

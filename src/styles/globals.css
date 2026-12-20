@@ -1022,6 +1022,24 @@
   .ui-sidebar-footer {
     box-shadow: inset 0 1px 0 0 color-mix(in oklab, var(--border) 80%, transparent);
   }
+  .ui-sidebar-workspace-current {
+    background-color: color-mix(in oklab, var(--accent-soft) 35%, var(--surface));
+  }
+  .ui-sidebar-workspace-scrim {
+    background-image: linear-gradient(to left, var(--surface) 0%, transparent 100%);
+  }
+  .ui-sidebar-workspace-current .ui-sidebar-workspace-scrim {
+    background-image: linear-gradient(
+      to left,
+      color-mix(in oklab, var(--accent-soft) 35%, var(--surface)) 0%,
+      transparent 100%
+    );
+  }
+  .ui-sidebar-row:hover > .ui-sidebar-workspace-scrim,
+  .ui-sidebar-row:focus-within > .ui-sidebar-workspace-scrim,
+  .ui-sidebar-row:has([data-state='open']) > .ui-sidebar-workspace-scrim {
+    background-image: linear-gradient(to left, var(--surface-hover) 0%, transparent 100%);
+  }
   .ui-user-bubble {
     background-color: var(--user-bubble);
     background-image: linear-gradient(

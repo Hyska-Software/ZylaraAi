@@ -41,11 +41,11 @@ export const SIDEBAR_SCROLLER_CLASS =
 
 /** Two-line session row shell; hover/focus states cover toggle, label and menu. */
 export const SIDEBAR_SESSION_ROW_CLASS =
-  'ui-sidebar-row relative flex min-w-0 items-center gap-0.5 rounded-2xl px-1.5 py-1 hover:bg-surface-hover/75 focus-within:bg-surface-hover/75 has-[[data-state=open]]:bg-surface-hover/75';
+  'ui-sidebar-row relative flex min-w-0 items-center gap-0.5 rounded-2xl px-1.5 py-1 hover:bg-surface-hover focus-within:bg-surface-hover has-[[data-state=open]]:bg-surface-hover';
 
 /**
- * Ellipsis trigger: reserves its 28px slot on desktop (no gradient overlay over
- * the row text) and fades in on hover, focus-within or while its menu is open.
+ * Ellipsis trigger over the right-edge scrim: hidden on desktop until the row
+ * is hovered/focused or its menu is open (always visible below `lg`).
  */
 export const SIDEBAR_MENU_TRIGGER_CLASS =
   'size-7 shrink-0 rounded-xl opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:group-has-[[data-state=open]]:opacity-100';

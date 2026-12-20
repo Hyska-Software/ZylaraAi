@@ -432,7 +432,7 @@ describe('CodeSidebar — linhas alinhadas à borda esquerda', () => {
     const workspaceButton = await screen.findByRole('button', { name: 'zylara-core' });
     expect(workspaceButton.getAttribute('aria-current')).toBe('true');
     const workspaceShell = workspaceButton.parentElement;
-    expect(workspaceShell?.className).toContain('bg-accent-soft/35');
+    expect(workspaceShell?.className).toContain('ui-sidebar-workspace-current');
     // Compact one-line project item with a plain glyph (no tile background/hairline).
     expect(workspaceShell?.className).toContain('h-9');
     expect(workspaceButton.className).toContain('h-8');
@@ -440,6 +440,20 @@ describe('CodeSidebar — linhas alinhadas à borda esquerda', () => {
     expect(glyphHost?.className).not.toMatch(/(^|\s)bg-/);
     expect(glyphHost?.className).not.toContain('ring-');
     expect(glyphHost?.className).not.toContain('rounded-');
+
+    // Project card uses the same right-edge hover/focus overlay + scrim as sessions.
+    const scrim = workspaceShell?.querySelector('.ui-sidebar-workspace-scrim');
+    expect(scrim).not.toBeNull();
+    expect(scrim?.getAttribute('aria-hidden')).toBe('true');
+    expect(scrim?.className).toContain('pointer-events-none');
+    expect(scrim?.className).toContain('w-11');
+    expect(scrim?.className).toContain('lg:opacity-0');
+    expect(scrim?.className).toContain('lg:group-hover:opacity-100');
+    const menuTrigger = screen.getByRole('button', { name: 'Opções do workspace zylara-core' });
+    expect(workspaceShell?.contains(menuTrigger)).toBe(true);
+    expect(menuTrigger.parentElement?.className).toContain('absolute');
+    expect(menuTrigger.className).toContain('lg:opacity-0');
+    expect(menuTrigger.className).toContain('lg:group-hover:opacity-100');
 
     const session = screen.getByRole('button', { name: 'Sessão ativa' });
     expect(session.parentElement?.getAttribute('data-active')).toBe('true');
@@ -555,10 +569,16 @@ describe('CodeSidebar — Workspaces reais', () => {
     expect(within(row).getByTitle('DeepSeek V4.1 Flash')).toBeTruthy();
     expect(row.className).not.toContain('pr-8');
     const shell = row.parentElement;
-    expect(shell?.querySelector('.bg-linear-to-l')).toBeNull();
+    const scrim = shell?.querySelector('.bg-linear-to-l');
+    expect(scrim).not.toBeNull();
+    expect(scrim?.className).toContain('pointer-events-none');
+    expect(scrim?.className).toContain('lg:opacity-0');
+    expect(scrim?.className).toContain('lg:group-hover:opacity-100');
     const trigger = screen.getByRole('button', { name: 'Opções de Visão geral do projeto' });
     expect(shell?.contains(trigger)).toBe(true);
-    expect(trigger.className).not.toContain('absolute');
+    expect(trigger.parentElement?.className).toContain('absolute');
+    expect(trigger.className).toContain('lg:opacity-0');
+    expect(trigger.className).toContain('lg:group-hover:opacity-100');
   });
 
   it('mostra a ferramenta ativa na linha de atividade da sessão', async () => {
