@@ -37,11 +37,11 @@ const KEY_ERROR_CODES: Record<string, true> = {
   auth_required: true,
 };
 
-/** Entrance animation shared by every message (DESIGN §11: fade-in-up 260ms). */
+/** Entrance animation shared by every message (Clesson UI: rise + settle). */
 const MESSAGE_MOTION = {
-  initial: { opacity: 0, y: 8 },
+  initial: { opacity: 0, y: 10 },
   animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.26, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] },
+  transition: { duration: 0.34, ease: [0.2, 0.8, 0.2, 1] as [number, number, number, number] },
 };
 
 /** Blinking caret is rendered by `.zylara-prose--streaming` in globals.css. */

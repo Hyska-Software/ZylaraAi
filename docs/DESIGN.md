@@ -93,7 +93,7 @@ surfaces without importing its standalone HTML/CSS or changing shared APIs.
 | Gradient CTA, icon buttons, hover elevation and pressed scaling | Use the shared `Button`/`IconButton` variants (§3.1), 32–40px targets and transient states. `.ui-btn-primary` carries the token-derived gradient, glow, 1px lift and 0.97 press; active icon buttons get `accent-soft` plus a small token glow. No pointer-tracking spotlights or raw gradient definitions. |
 | Pill badges, status dots and semantic colors | Use existing `Badge`/status components as compact pills (`rounded-full`) with `accent`, `success`, `warning` and `danger` semantics plus inset semantic hairlines. Motion in a status dot is optional decoration and must have a static equivalent; color is never the sole status signal. |
 | Inputs, selects, textarea, checkbox/radio, switch and range | Shared `Input`/`Textarea`/`NativeSelect` use 40px controls, `surface-hover` fill and transparent → `border` hover → accent focus hairline; `Label` is semibold. Native checkboxes/radios use the token gradient check (Markdown task-list boxes keep their class), `Switch` uses `.ui-switch` (40×23, gradient checked track) and `Slider` uses an accent thumb ring. Labels stay visible; checked/on, disabled, invalid and help states stay explicit. |
-| Sliding tabs, segmented control, filters and selection cards | Use Radix `Tabs`/`ToggleGroup` and the existing selectable-row patterns. Default tab lists use a `background` + inset-border track; active pills get `surface-hover`/accent ring/glow, underline tabs glow accent, and the sidebar variant uses `.ui-nav-item`. `SegmentedControl` raises the checked item with a hairline; keyboard/ARIA behavior is unchanged. |
+| Sliding tabs, segmented control, filters and selection cards | Use Radix `Tabs`/`ToggleGroup` and the existing selectable-row patterns. Default tab lists use a `background` + inset-border track with one decorative `.ui-tabs-indicator` pill that slides between triggers (accent wash, inset ring and upward glow, 420ms `--ease-swift`); the sidebar variant uses `.ui-nav-item`. Active tabs pop their icon and emit a short radial glow (`.ui-tab-trigger-animated`), hovered icons nudge up 1px, and the active `TabsContent` enters from the swap side (±28px, 6px rise, 5px blur; `.ui-tab-panel`). `SegmentedControl` uses a matching raised `.ui-segmented-indicator` (380ms slide); both indicators are `aria-hidden` and resolve measured geometry so keyboard/ARIA behavior stays with Radix. |
 | Pixel-art mascot picker | Use the app's agent avatar model and `AgentAvatarPicker`; transparent avatar art stays unframed outside actual selection controls. Keep upload size/type constraints and localized names from the existing contract. Never use the Clesson sprite as Zylara branding. |
 | Alerts, toast, modal, tooltip and dropdown | Use shared alert/notice styles, Sonner, Radix Dialog/Popover/Tooltip and existing menu primitives. Dialogs use `.ui-card` + blurred backdrop; menus/popovers/tooltips use inset hairlines + `shadow-popover`/`shadow-elevated`; Sonner toasts map to tokens with an inset hairline and elevation; highlighted menu items use `accent-soft`. Keyboard dismissal and focus return remain mandatory. |
 | Progress, spinner and skeleton | Reuse shared progress/loading primitives. Accent progress uses a token gradient with motion-safe shimmer; pair progress with a label/value, keep skeleton dimensions representative, and provide reduced-motion/static states. |
@@ -308,10 +308,10 @@ Option groups are named within dense pages (`SettingsGroupLabel`) without hiding
 
 | Element | Animation |
 | --- | --- |
-| New message | fade-in-up 260ms |
-| Dialogs | fade + scale 0.97→1 on entry (180ms), fade + scale 1→0.97 on exit (150ms) |
-| Model-picker popover | fade + scale 0.97→1 on entry (180ms), scale-out on exit (150ms) |
-| Dropdown menus and tooltips | fade in on open and fade out on close (160ms) |
+| New message | rise + fade 340ms (`--ease-swift`), matching the Clesson `up` entrance |
+| Dialogs | fade + rise/scale 0.96→1 on entry (200ms `--ease-swift`), fade + scale 1→0.97 on exit (150ms) |
+| Model-picker popover | fade + rise/scale 0.96→1 on entry (200ms `--ease-swift`), scale-out on exit (150ms) |
+| Dropdown menus and tooltips | menus rise/scale in (200ms) and out (140ms); tooltips rise + fade in (180ms) and fade out (160ms) |
 | Central views (Library, Skills, Code diff/file/terminal, etc.) | fade + 6px vertical shift on entry (180ms), fade on exit; the conversation stays mounted |
 | Sidebar | width/translate 220ms ease-out-soft |
 | Chat/Code selector | active pill slides between segments in 180ms ease-out-soft; with `reduceMotion`, only the color changes |
@@ -326,12 +326,12 @@ Option groups are named within dense pages (`SettingsGroupLabel`) without hiding
 | Drag reordering (lists and tabs) | lifted item (scale 1.03) follows the cursor; destination line fades in; neighbors and dropped item interpolate to the new position in 180ms ease-out-soft |
 | Agent surfaces | ambient backdrop blobs drift slowly (20–24s), cards/rows reveal with a 10px rise + fade (260ms), avatar halos pulse (4.8s), lift on hover (1px, 180ms); `prefers-reduced-motion` disables drift, reveal, halo and skeleton shimmer, keeping the static layout |
 | Streaming caret | blink 1.1s |
-| Tabs and segmented controls | active surface/hairline/ring transitions in 150–180ms; no overshoot and no JS sliding indicator; keyboard behavior is unchanged |
+| Tabs and segmented controls | `.ui-tabs-indicator` (420ms) and `.ui-segmented-indicator` (380ms) slide between triggers with measured geometry and `--ease-swift`; active tab icons pop (520ms), emit a short glow (720ms) and hover icons lift 1px; the active panel enters from the swap direction (28px horizontal + 6px vertical + 5px blur, 380ms). Initial placement skips the slide transition; `reduceMotion`/`prefers-reduced-motion` disable the indicator, icon and panel animations, keeping state/color changes instant, and Radix keyboard behavior is unchanged |
 | Selectable cards and dashboard tiles | tokenized hairline/elevation transitions; no cursor-following spotlight |
 | Toggle and slider state | 150–200ms visual transition; value updates remain immediate and accessible |
 | Ambient canvas and cards | static radial washes/card gradient; no continuous background animation |
 | Progress | accent gradient shimmer while active; `reduceMotion`/`prefers-reduced-motion` keep a static gradient |
-| Button hover | 120–150ms; the primary action also animates gradient background-position (450ms) with a 1px lift/0.97 press, both removed when disabled or under reduced motion |
+| Button hover | 120–150ms; non-primary buttons use `.ui-btn-motion` for a 1px lift and 0.97 press; the primary action also animates gradient background-position (450ms) with the same lift/press, both removed when disabled or under reduced motion |
 | Composer tools and send | `.ui-composer-tool`/`.ui-composer-chip` transition color/background in 160ms and press to 0.94 in 150ms; the 34px send button lifts 1px + scales to 1.06 on hover and 0.92 on press; chevrons rotate 180° in 150ms; the slider thumb/track transition in 150ms. `html.reduce-motion` and `prefers-reduced-motion` neutralize every transform while keeping the color states |
 
 With `reduceMotion` (setting or media query), remove transforms and shimmer; keep
@@ -440,12 +440,13 @@ the right panel's Data tab.
   `border` utility: the design guard in `design-borders.test.ts` still forbids
   four-sided borders, while agent cards keep a visible hairline. Top hairline
   gradients and card headers are decorative.
-- **Tabs**: `AgentTab` wraps the shared Radix trigger (pill variant) with an
-  accent wash, underline indicator and decorative icon (`aria-hidden`); the
-  accessible name stays the exact locale label. The editor's section tab bar and
-  the avatar picker use `AgentTab`; the editor memory Private/Shared tablist uses
-  the same frame + active accent treatment, and selected items use
-  `agent-frame-strong`.
+- **Tabs**: `AgentTab` wraps the shared Radix trigger (pill variant) and lets
+  the shared `.ui-tabs-indicator` pill slide behind it, with an icon pop and
+  short radial glow on activation; its icon stays decorative (`aria-hidden`) so
+  the accessible name stays the exact locale label. The editor's section tab bar
+  and the avatar picker use `AgentTab` (panels enter from the swap direction via
+  `.ui-tab-panel`); the editor memory Private/Shared tablist uses the same frame
+  + active accent treatment, and selected items use `agent-frame-strong`.
 - **Cards and rows**: selectable/toggleable items use `.agent-frame` +
   `.agent-lift` with an accent-tinted `AgentIconTile`; pinned items and active
   capabilities gain the strong frame; empty/loading states use

@@ -47,7 +47,7 @@ describe('overlay motion', () => {
     );
 
     const content = screen.getByRole('menu');
-    expect(content.className).toContain('data-[state=open]:animate-fade-in');
-    expect(content.className).toContain('data-[state=closed]:animate-fade-out');
+    expect(content.className).toContain('data-[state=open]:animate-menu-in');
+    expect(content.className).toContain('data-[state=closed]:animate-menu-out');
   });
 });

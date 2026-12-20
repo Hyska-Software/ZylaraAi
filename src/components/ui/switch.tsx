@@ -33,7 +33,7 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(function 
       <SwitchPrimitive.Thumb
         className={cn(
           'pointer-events-none block size-[17px] rounded-full bg-surface-raised shadow-sm ring-0',
-          'transition-transform duration-150 data-[state=checked]:translate-x-[17px] data-[state=unchecked]:translate-x-0 motion-reduce:transition-none',
+          'transition-transform duration-200 ease-out-soft data-[state=checked]:translate-x-[17px] data-[state=unchecked]:translate-x-0 motion-reduce:transition-none',
         )}
       />
     </SwitchPrimitive.Root>

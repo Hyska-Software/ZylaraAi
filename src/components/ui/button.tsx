@@ -9,15 +9,15 @@ export type ButtonSize = 'sm' | 'md' | 'icon' | 'icon-sm';
 export const buttonVariants: Record<ButtonVariant, string> = {
   primary: 'ui-btn-primary text-accent-foreground font-semibold',
   secondary:
-    'bg-surface-hover text-foreground ring-1 ring-inset ring-border hover:bg-surface-active hover:ring-accent/45 active:bg-surface-active',
+    'ui-btn-motion bg-surface-hover text-foreground ring-1 ring-inset ring-border hover:bg-surface-active hover:ring-accent/45 active:bg-surface-active',
   ghost:
-    'text-foreground-muted hover:bg-accent-soft hover:text-accent active:bg-accent-soft active:text-accent',
+    'ui-btn-motion text-foreground-muted hover:bg-accent-soft hover:text-accent active:bg-accent-soft active:text-accent',
   subtle:
-    'bg-accent-soft text-accent ring-1 ring-inset ring-accent/20 hover:bg-accent-soft/80 active:bg-accent-soft/70',
+    'ui-btn-motion bg-accent-soft text-accent ring-1 ring-inset ring-accent/20 hover:bg-accent-soft/80 active:bg-accent-soft/70',
   danger:
-    'bg-danger/10 text-danger font-semibold ring-1 ring-inset ring-danger/30 hover:bg-danger/15 active:bg-danger/20',
+    'ui-btn-motion bg-danger/10 text-danger font-semibold ring-1 ring-inset ring-danger/30 hover:bg-danger/15 active:bg-danger/20',
   outline:
-    'bg-transparent text-foreground ring-1 ring-inset ring-border hover:bg-surface-hover hover:ring-accent/45 active:bg-surface-active',
+    'ui-btn-motion bg-transparent text-foreground ring-1 ring-inset ring-border hover:bg-surface-hover hover:ring-accent/45 active:bg-surface-active',
 };
 
 export const buttonSizes: Record<ButtonSize, string> = {

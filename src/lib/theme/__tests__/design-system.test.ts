@@ -101,9 +101,12 @@ describe('Clesson-derived design-system tokens', () => {
       '.ui-info-card',
       '.ui-composer-card',
       '.ui-btn-primary',
+      '.ui-btn-motion',
       '.ui-composer-tool',
       '.ui-composer-chip',
       '.ui-composer-send',
+      '.ui-tabs-indicator',
+      '.ui-segmented-indicator',
       '.ui-nav-active',
       '.ui-user-bubble',
       '.ui-switch',
@@ -146,5 +149,39 @@ describe('Clesson-derived design-system tokens', () => {
   it('keeps the composer card free of an accent perimeter on focus', () => {
     const css = readCss();
     expect(css).not.toContain('.ui-composer-card:focus-within');
+  });
+
+  it('ships the Clesson tab, selector and press-keyframe motion with tokenized colors', () => {
+    const css = readCss();
+    const theme = firstBlock(css, '@theme inline');
+
+    for (const token of [
+      '--ease-swift:',
+      '--animate-tab-icon-pop:',
+      '--animate-tab-glow:',
+      '--animate-tab-panel-enter:',
+      '--animate-tooltip-in:',
+      '--animate-menu-in:',
+      '--animate-menu-out:',
+    ]) {
+      expect(theme).toContain(token);
+    }
+    for (const name of ['tab-icon-pop', 'tab-glow', 'tab-panel-enter', 'tooltip-in', 'menu-in', 'menu-out']) {
+      expect(css).toContain(`@keyframes ${name}`);
+    }
+
+    for (const selector of ['.ui-btn-motion', '.ui-tabs-indicator', '.ui-segmented-indicator']) {
+      const block = firstBlock(css, selector);
+      expect(block.trim().length, `${selector} is not empty`).toBeGreaterThan(0);
+      expect(block, `${selector} raw color`).not.toMatch(FIXED_COLOR);
+      expect(block, `${selector} closed border`).not.toMatch(/(^|[;{\s])border(-[a-z]+)?\s*:/);
+    }
+
+    expect(css).toMatch(/\.ui-tabs-indicator,[\s\S]{0,160}top:\s*0;/);
+    expect(css).toMatch(/\.ui-tabs-indicator\[data-ready='true'\][^{]*\{[^}]*transition:/);
+    expect(css).toMatch(/\.ui-segmented-indicator\[data-ready='true'\][^{]*\{[^}]*transition:/);
+    expect(css).toMatch(/html\.reduce-motion\s+\.ui-tab-panel[^{]*\{[^}]*animation:\s*none/);
+    expect(css).toMatch(/html\.reduce-motion\s+\.ui-btn-motion:hover/);
+    expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-tab-panel/);
   });
 });

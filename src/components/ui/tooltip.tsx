@@ -57,7 +57,7 @@ export function Tooltip({
             className={cn(
               'z-[70] max-w-64 select-none rounded-xl bg-surface-raised px-2.5 py-1.5 ring-1 ring-inset ring-border',
               'text-xs leading-relaxed text-foreground shadow-elevated',
-              'data-[state=delayed-open]:animate-fade-in data-[state=instant-open]:animate-fade-in data-[state=closed]:animate-fade-out motion-reduce:animate-none',
+              'data-[state=delayed-open]:animate-tooltip-in data-[state=instant-open]:animate-tooltip-in data-[state=closed]:animate-fade-out motion-reduce:animate-none',
               className,
             )}
           >
