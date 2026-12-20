@@ -33,7 +33,9 @@ describe('JobsBar', () => {
       />,
     );
 
-    expect(screen.getByRole('region', { name: 'Trabalhos em segundo plano' })).toBeTruthy();
+    const region = screen.getByRole('region', { name: 'Trabalhos em segundo plano' });
+    expect(region).toBeTruthy();
+    expect(region.className).toContain('ui-info-card');
     expect(screen.getByText('npm run dev')).toBeTruthy();
     expect(screen.getByText('cargo watch')).toBeTruthy();
     expect(screen.getByText('1 rodando')).toBeTruthy();

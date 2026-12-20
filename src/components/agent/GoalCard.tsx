@@ -27,6 +27,17 @@ import {
 } from '@/lib/goalRunner';
 import type { GoalRound, GoalStatus, GoalView } from '@/lib/types';
 import { cn, formatCost, formatDuration, formatTokens, relativeTime } from '@/lib/utils';
+import {
+  AGENT_INFO_BODY,
+  AGENT_INFO_CARD,
+  AGENT_INFO_HEADER,
+  AGENT_INFO_META,
+  AGENT_INFO_NOTE,
+  AGENT_INFO_TILE,
+  AGENT_INFO_TILE_TONES,
+  AGENT_INFO_TITLE,
+  type AgentInfoTone,
+} from './agentInfoStyles';
 
 /** Ações que o card pode emitir para o host aplicar via `codeStore`/`update_goal`. */
 export type GoalCardAction =
@@ -55,11 +66,11 @@ export interface GoalCardProps {
   onOpen?: () => void;
 }
 
-const STATUS_ICON_TONE: Record<GoalStatus, string> = {
-  active: 'text-accent',
-  paused: 'text-warning',
-  completed: 'text-success',
-  blocked: 'text-danger',
+const STATUS_ICON_TONE: Record<GoalStatus, AgentInfoTone> = {
+  active: 'accent',
+  paused: 'warning',
+  completed: 'success',
+  blocked: 'danger',
 };
 
 interface ActionSpec {
@@ -252,46 +263,45 @@ export function GoalCard({
     onAction?.(action);
   };
 
+  const tileTone = STATUS_ICON_TONE[goal.status];
+
   return (
     <section
       aria-labelledby={titleId}
       aria-busy={busy || undefined}
-      className={cn(
-        'flex min-w-0 flex-col rounded-xl bg-surface',
-        compact ? 'gap-1 px-3 py-2' : 'gap-2.5 p-3',
-        className,
-      )}
+      className={cn(AGENT_INFO_CARD, className)}
     >
-      <header className="flex min-w-0 flex-wrap items-center gap-2">
-        <Target
+      <header className={AGENT_INFO_HEADER}>
+        <span
           aria-hidden
-          className={cn('size-4 shrink-0', STATUS_ICON_TONE[goal.status])}
-          strokeWidth={1.75}
-        />
+          className={cn(AGENT_INFO_TILE, AGENT_INFO_TILE_TONES[tileTone])}
+        >
+          <Target className="size-4" strokeWidth={1.75} />
+        </span>
         <h3
           id={titleId}
           title={title}
           className={cn(
-            'min-w-0 flex-1 text-[13px] font-medium text-foreground',
-            compact ? 'truncate' : 'break-words',
+            AGENT_INFO_TITLE,
+            compact ? 'truncate text-[12.5px]' : 'break-words',
           )}
         >
           {title}
         </h3>
         <Badge variant={statusTone}>{statusLabel}</Badge>
         {readOnly && !compact ? <Badge variant="outline">{t('goal.readOnly')}</Badge> : null}
-        <span className="shrink-0 text-[11px] tabular-nums text-foreground-muted">{roundLabel}</span>
+        <span className={cn(AGENT_INFO_META, 'shrink-0')}>{roundLabel}</span>
       </header>
 
       {compact ? (
         lastNote ? (
-          <p className="min-w-0 break-words text-[11px] leading-relaxed text-foreground-muted">
-            <span className="font-medium">{t('goal.lastNoteLabel')} </span>
+          <p className="min-w-0 break-words px-3.5 pb-3 text-[11px] leading-relaxed text-foreground-muted">
+            <span className="font-semibold text-foreground">{t('goal.lastNoteLabel')} </span>
             {lastNote}
           </p>
         ) : null
       ) : (
-        <>
+        <div className={AGENT_INFO_BODY}>
           {goal.objective.trim() ? (
             <p className="line-clamp-3 min-w-0 whitespace-pre-wrap break-words text-[12px] leading-relaxed text-foreground-muted">
               {goal.objective}
@@ -301,14 +311,15 @@ export function GoalCard({
           <ProgressBar
             value={progressValue}
             max={maxRounds}
-            size="xs"
+            size="sm"
+            className="h-1.5"
             tone={goal.status === 'completed' ? 'success' : 'accent'}
             label={t('goal.progressAria')}
           />
 
           {goal.status === 'paused' ? (
-            <div className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-warning-soft px-2.5 py-1.5">
-              <p className="text-[11px] font-medium text-warning">
+            <div className="flex min-w-0 flex-col gap-1 rounded-xl bg-warning-soft/75 px-3 py-2 ring-1 ring-inset ring-warning/20">
+              <p className="text-[11px] font-semibold text-warning">
                 {goalPauseReasonLabel(goal.pauseReason) ?? t('goal.pausedFallback')}
               </p>
               {goal.pauseDetail?.trim() ? (
@@ -325,8 +336,8 @@ export function GoalCard({
           ) : null}
 
           {goal.status === 'blocked' ? (
-            <div className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-danger-soft px-2.5 py-1.5">
-              <p className="text-[11px] font-medium text-danger">
+            <div className="flex min-w-0 flex-col gap-1 rounded-xl bg-danger-soft/75 px-3 py-2 ring-1 ring-inset ring-danger/20">
+              <p className="text-[11px] font-semibold text-danger">
                 {t('goal.blockedLabel', { count: goal.blockerStreak ?? 1 })}
               </p>
               {goal.blockerReason?.trim() ? (
@@ -338,14 +349,14 @@ export function GoalCard({
           ) : null}
 
           {goal.status === 'completed' ? (
-            <p className="min-w-0 break-words rounded-lg bg-success-soft px-2.5 py-1.5 text-[11px] leading-relaxed text-success">
+            <p className="min-w-0 break-words rounded-xl bg-success-soft/80 px-3 py-2 text-[11px] leading-relaxed text-success ring-1 ring-inset ring-success/20">
               {completedLabel(goal.completedAt)}
             </p>
           ) : null}
 
           {lastNote ? (
-            <div className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-background px-2.5 py-1.5">
-              <p className="text-[11px] font-medium text-foreground-muted">{t('goal.lastNote')}</p>
+            <div className={cn(AGENT_INFO_NOTE, 'flex flex-col gap-0.5')}>
+              <p className="text-[11px] font-semibold text-foreground-muted">{t('goal.lastNote')}</p>
               <p className="min-w-0 break-words text-[11px] leading-relaxed text-foreground-muted">
                 {lastNote}
               </p>
@@ -361,39 +372,39 @@ export function GoalCard({
               ))}
             </p>
           ) : null}
-        </>
-      )}
 
-      {showActions ? (
-        <div className="flex flex-wrap items-center gap-2">
-          {actions.map((spec) => (
-            <Button
-              key={`${spec.action}-${spec.labelKey}`}
-              size="sm"
-              variant={spec.variant}
-              aria-label={t(spec.ariaKey as never)}
-              disabled={busy}
-              onClick={() => act(spec.action)}
-            >
-              {t(spec.labelKey as never)}
-            </Button>
-          ))}
-          {showOpen ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label={t('goal.actions.openAria')}
-              disabled={busy}
-              onClick={() => {
-                if (busy) return;
-                onOpen?.();
-              }}
-            >
-              {t('goal.actions.open')}
-            </Button>
+          {showActions ? (
+            <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
+              {actions.map((spec) => (
+                <Button
+                  key={`${spec.action}-${spec.labelKey}`}
+                  size="sm"
+                  variant={spec.variant}
+                  aria-label={t(spec.ariaKey as never)}
+                  disabled={busy}
+                  onClick={() => act(spec.action)}
+                >
+                  {t(spec.labelKey as never)}
+                </Button>
+              ))}
+              {showOpen ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={t('goal.actions.openAria')}
+                  disabled={busy}
+                  onClick={() => {
+                    if (busy) return;
+                    onOpen?.();
+                  }}
+                >
+                  {t('goal.actions.open')}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </div>
-      ) : null}
+      )}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bot } from 'lucide-react';
+import { Bot, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Spinner } from '@/components/ui';
@@ -12,6 +12,14 @@ import {
   subagentDescription,
   subagentTypeLabel,
 } from '@/components/agents/agentUtils';
+import {
+  AGENT_INFO_CARD,
+  AGENT_INFO_HEADER_DIVIDER,
+  AGENT_INFO_SUBTLE,
+  AGENT_INFO_TILE,
+  AGENT_INFO_TILE_TONES,
+  AGENT_INFO_TITLE,
+} from './agentInfoStyles';
 
 export interface SubagentListProps {
   conversationId: string;
@@ -21,6 +29,7 @@ export interface SubagentListProps {
 /**
  * Audit list of retained child sessions for a parent Code session. Hidden from
  * the sidebar, but all outcomes (done/error/cancelled) remain inspectable.
+ * Styled as a Clesson info card with a Bot tile header and actionable rows.
  */
 export function SubagentList({ conversationId, className }: SubagentListProps) {
   const { t } = useTranslation('agents');
@@ -48,61 +57,110 @@ export function SubagentList({ conversationId, className }: SubagentListProps) {
 
   if (loading) {
     return (
-      <div className={cn('flex items-center gap-2 px-1 text-[11px] text-foreground-subtle', className)}>
-        <Spinner size="xs" /> {t('subagent.loading')}
-      </div>
+      <section
+        aria-busy="true"
+        className={cn(AGENT_INFO_CARD, className)}
+      >
+        <div className="flex items-center gap-2.5 px-3.5 py-3 text-[11px] font-medium text-foreground-muted">
+          <span
+            aria-hidden
+            className={cn(AGENT_INFO_TILE, AGENT_INFO_TILE_TONES.accent)}
+          >
+            <Spinner size="sm" />
+          </span>
+          <span>{t('subagent.loading')}</span>
+        </div>
+      </section>
     );
   }
+
   if (items.length === 0) {
     return (
-      <p className={cn('px-1 text-[12px] leading-relaxed text-foreground-muted', className)}>
-        {t('subagent.empty')}
-      </p>
+      <section className={cn(AGENT_INFO_CARD, className)}>
+        <div className="flex items-center gap-2.5 px-3.5 py-3 text-[12px] leading-relaxed text-foreground-muted">
+          <span
+            aria-hidden
+            className={cn(AGENT_INFO_TILE, AGENT_INFO_TILE_TONES.neutral)}
+          >
+            <Bot className="size-4" strokeWidth={1.75} />
+          </span>
+          <p className="min-w-0">{t('subagent.empty')}</p>
+        </div>
+      </section>
     );
   }
 
   return (
-    <div className={cn('flex flex-col gap-1', className)}>
-      <p className="px-1 text-[11px] font-medium text-foreground-muted">
-        {t('subagent.titleCount', { count: items.length })}
-      </p>
-      <ul className="flex flex-col gap-1">
-        {items.map((item) => (
-          <li key={item.id}>
-            <button
-              type="button"
-              onClick={() => {
-                const result = useUiStore.getState().openCodeSubagent({
-                  conversationId: item.id,
-                  taskCallId: item.subagentTaskCallId ?? '',
-                  subagentType: item.subagentType ?? 'general',
-                  description: subagentDescription(item.title),
-                  providerId: item.providerId,
-                  modelId: item.modelId,
-                  effort: null,
-                  prompt: null,
-                });
-                if (result === 'exists') {
-                  toast.info(t('subagent.alreadyOpen'));
-                }
-              }}
-              className="flex w-full min-w-0 items-center gap-2 rounded-lg bg-background px-2 py-1.5 text-left transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-            >
-              <Bot aria-hidden className="size-3.5 shrink-0 text-foreground-subtle" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[11.5px] font-medium text-foreground">
-                  {item.title}
+    <section className={cn(AGENT_INFO_CARD, className)}>
+      <header className={AGENT_INFO_HEADER_DIVIDER}>
+        <span
+          aria-hidden
+          className={cn(AGENT_INFO_TILE, AGENT_INFO_TILE_TONES.accent)}
+        >
+          <Bot className="size-4" strokeWidth={1.75} />
+        </span>
+        <h3 className={cn(AGENT_INFO_TITLE, 'flex-1')}>
+          {t('subagent.titleCount', { count: items.length })}
+        </h3>
+      </header>
+
+      <div className="p-2.5">
+        <ul className="flex min-w-0 flex-col gap-1.5">
+          {items.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  const result = useUiStore.getState().openCodeSubagent({
+                    conversationId: item.id,
+                    taskCallId: item.subagentTaskCallId ?? '',
+                    subagentType: item.subagentType ?? 'general',
+                    description: subagentDescription(item.title),
+                    providerId: item.providerId,
+                    modelId: item.modelId,
+                    effort: null,
+                    prompt: null,
+                  });
+                  if (result === 'exists') {
+                    toast.info(t('subagent.alreadyOpen'));
+                  }
+                }}
+                className={cn(
+                  'group flex w-full min-w-0 items-center gap-2.5 rounded-xl bg-background/45 px-2.5 py-2 text-left',
+                  'ring-1 ring-inset ring-border/60 transition-colors duration-150',
+                  'hover:bg-accent-soft/30 hover:ring-accent/25',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                  'motion-reduce:transition-none',
+                )}
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    'flex size-7 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset',
+                    AGENT_INFO_TILE_TONES.accent,
+                  )}
+                >
+                  <Bot className="size-3.5" strokeWidth={1.75} />
                 </span>
-                <span className="block truncate text-[10.5px] text-foreground-subtle">
-                  {subagentTypeLabel(item.subagentType ?? 'general')}{' '}
-                  · {item.providerId}/{item.modelId}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[12px] font-semibold leading-snug text-foreground">
+                    {item.title}
+                  </span>
+                  <span className={cn('mt-0.5 block truncate', AGENT_INFO_SUBTLE)}>
+                    {subagentTypeLabel(item.subagentType ?? 'general')}{' '}
+                    · {item.providerId}/{item.modelId}
+                  </span>
                 </span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
+                <ChevronRight
+                  aria-hidden
+                  className="size-3.5 shrink-0 text-foreground-subtle transition-transform duration-150 ease-out-soft group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+                />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
 }
 

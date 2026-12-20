@@ -389,6 +389,13 @@ describe('CodeSessionControls — popover de plano e tarefas', () => {
       '.overflow-y-auto',
     );
     expect(scrollArea).toBeTruthy();
+    const infoCards = Array.from(scrollArea!.querySelectorAll('.ui-info-card'));
+    expect(infoCards.length).toBeGreaterThan(0);
+    // Cards live inside a flex-column scroll surface: they must never shrink
+    // to fit (which clipped the plan card and removed the scrollable overflow).
+    for (const card of infoCards) {
+      expect(card.className).toContain('shrink-0');
+    }
     // The plan and the task list do not create their own scroll areas: the
     // wheel over them keeps scrolling the whole panel.
     expect(scrollArea!.querySelector('.overflow-y-auto')).toBeNull();

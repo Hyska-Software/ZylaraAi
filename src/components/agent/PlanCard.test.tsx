@@ -24,6 +24,7 @@ describe('PlanCard — gate interativo', () => {
     render(<PlanCard plan={makePlan()} onAction={vi.fn()} />);
 
     const dialog = screen.getByRole('alertdialog', { name: 'Plano proposto' });
+    expect(dialog.className).toContain('ui-info-card');
     expect(dialog.getAttribute('aria-busy')).toBeNull();
     expect(screen.getByText('Objetivo')).toBeTruthy();
     expect(screen.getByText('Criar o módulo')).toBeTruthy();
@@ -171,6 +172,7 @@ describe('PlanCard — estados sem ação', () => {
     render(<PlanCard plan={makePlan({ state: 'approved' })} readOnly />);
 
     expect(screen.getByText('Plano aprovado')).toBeTruthy();
+    expect(screen.getByText('Plano aprovado').closest('.ui-info-card')).toBeTruthy();
     expect(screen.queryByText('Objetivo')).toBeNull();
 
     const toggle = screen.getByRole('button', { name: 'Ver plano' });

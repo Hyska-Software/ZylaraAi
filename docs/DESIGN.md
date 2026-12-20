@@ -48,7 +48,7 @@ The Clesson sample's separate pixel-art character is **not** the Zylara logo. Ag
 
 These are the built-in Zylara values, not a palette to duplicate in components. `data/theme-tokens.json` and `docs/THEMES.md` define the complete token contract, including optional context and terminal colors, radii, and `ui-font`. Installed themes may override them. Map the reference's violet to `accent`/`accent-soft`, green to `success`/`success-soft`, and status yellow/red to `warning`/`danger` pairs; don't add Clesson-specific tokens or hard-code `#8b5cf6`, `#34d399`, or `rgba()` values.
 
-Rules: use semantic utilities such as `bg-background`, `text-foreground-muted`, `divide-border`, `bg-accent-soft` and `text-success`; do not use loose hex values in components. **Closed CSS `border` utilities stay forbidden** (`design-borders.test.ts` enforces it): hierarchy comes from tonal surfaces plus tokenized inset hairlines (`ring-1 ring-inset`, `.ui-card`/`.agent-frame` box-shadows built from `--border`/`--accent`), replacing the reference's four-sided strokes. `border`/`border-strong` remain for 1px dividers (`border-t|b|l|r|x|y`, `divide-*`, `hr`, `Separator`), scrollbars, slider tracks and calendar grids. Transient `:focus-visible` rings, the composer's animated track, and existing Markdown/GenUI frames are also allowed. All Clesson-derived helpers (`--ui-*`, `.ui-ambient-canvas`, `.ui-card`, `.ui-composer-card`, `.ui-btn-primary`, `.ui-composer-tool`, `.ui-composer-chip`, `.ui-composer-send`, `.ui-nav-active`, `.ui-user-bubble`, `.ui-switch`) reference semantic tokens with `var()`/`color-mix`, so Light/Dark and installed themes recolor them automatically. The brand is served by vector assets (`public/brand/`, §2): `BrandMark tint="theme"` follows tokens; `tint="brand"` forces official artwork. The active send and thinking states use the accent palette (`accent`, `accent-soft`, and `accent-foreground` where contrast requires).
+Rules: use semantic utilities such as `bg-background`, `text-foreground-muted`, `divide-border`, `bg-accent-soft` and `text-success`; do not use loose hex values in components. **Closed CSS `border` utilities stay forbidden** (`design-borders.test.ts` enforces it): hierarchy comes from tonal surfaces plus tokenized inset hairlines (`ring-1 ring-inset`, `.ui-card`/`.agent-frame` box-shadows built from `--border`/`--accent`), replacing the reference's four-sided strokes. `border`/`border-strong` remain for 1px dividers (`border-t|b|l|r|x|y`, `divide-*`, `hr`, `Separator`), scrollbars, slider tracks and calendar grids. Transient `:focus-visible` rings, the composer's animated track, and existing Markdown/GenUI frames are also allowed. All Clesson-derived helpers (`--ui-*`, `.ui-ambient-canvas`, `.ui-card`, `.ui-info-card`, `.ui-composer-card`, `.ui-btn-primary`, `.ui-composer-tool`, `.ui-composer-chip`, `.ui-composer-send`, `.ui-nav-active`, `.ui-user-bubble`, `.ui-switch`) reference semantic tokens with `var()`/`color-mix`, so Light/Dark and installed themes recolor them automatically. The brand is served by vector assets (`public/brand/`, §2): `BrandMark tint="theme"` follows tokens; `tint="brand"` forces official artwork. The active send and thinking states use the accent palette (`accent`, `accent-soft`, and `accent-foreground` where contrast requires).
 
 ### 3.1 Button system
 
@@ -456,6 +456,19 @@ the right panel's Data tab.
   swatches, not for avatar marks in rows, headers or profiles.
 - **Motion**: `.agent-reveal` staggers entry with an `animationDelay`; all motion
   is disabled under `prefers-reduced-motion` and the `reduceMotion` setting.
+- **Session info cards** (`PlanCard`, `TodoCard`, `JobsBar`, `SubagentList`,
+  `GoalCard` and empty states): use `.ui-info-card` (tokenized surface gradient,
+  top accent glint, inset hairline, no host-level elevation) with the shared
+  `agentInfoStyles.ts` header tiles, 13px semibold titles, 11–12px muted body,
+  semantic soft notices and inset semantic rings, and status rows with rounded
+  status markers and tabular metrics. Plan approval uses a success tile; tasks
+  use a 6px accent progress track and completion tiles; jobs collapse from a
+  header toggle and keep command/time/actions in bounded rows; subagents show a
+  Bot tile header with actionable rows; goals keep compact/full variants and
+  their read-only rules. The composer popovers own the single scroll surface
+  (cards pass `scrollable={false}` and carry `shrink-0` so the flex-column
+  scroller overflows and scrolls instead of clipping its cards), and all motion
+  is reduced-motion-safe.
 - **Tokens only**: colors, radii and shadows come from design tokens; no loose
   hex values. Sibling `Settings → Agents` reuses the frame/icon treatment for
   its intro and warning blocks without changing shared settings primitives.

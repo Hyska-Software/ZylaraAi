@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   FileSearch,
   ListChecks,
@@ -24,6 +24,10 @@ import {
   Tooltip,
 } from '@/components/ui';
 import { JobsBar, PlanCard, SubagentList, TodoCard } from '@/components/agent';
+import {
+  AGENT_INFO_TILE,
+  AGENT_INFO_TILE_TONES,
+} from '@/components/agent/agentInfoStyles';
 import { AUTONOMOUS_MODE_WARNING_KEY, AUTONOMOUS_MODE_WARNING_TITLE_KEY } from '@/lib/permissionModes';
 import { effectivePlanMode, useChatStore, useCodeStore, useUiStore } from '@/lib/store';
 import type { PermissionMode } from '@/lib/types';
@@ -73,6 +77,27 @@ const PLAN_ICON_BUTTON_CLASS_NAME = cn(COMPOSER_TOOL_CLASS, COMPOSER_TOOL_ICON_C
 
 const PLAN_TITLE_ON_KEY = 'session.planTitleOn';
 const PLAN_TITLE_OFF_KEY = 'session.planTitleOff';
+
+/** Quiet Clesson note used when one of the info sections has no entries yet. */
+function SessionEmptyInfo({
+  icon: Icon,
+  children,
+}: {
+  icon: LucideIcon;
+  children: ReactNode;
+}) {
+  return (
+    <div className="ui-info-card relative flex min-w-0 shrink-0 items-center gap-2.5 overflow-hidden rounded-2xl px-3.5 py-3">
+      <span
+        aria-hidden
+        className={cn(AGENT_INFO_TILE, AGENT_INFO_TILE_TONES.neutral)}
+      >
+        <Icon className="size-4" strokeWidth={1.75} />
+      </span>
+      <p className="min-w-0 text-[12px] leading-relaxed text-foreground-muted">{children}</p>
+    </div>
+  );
+}
 
 export interface CodeSessionControlsProps {
   conversationId: string;
@@ -308,13 +333,28 @@ export function CodeSessionControls({
             ) : null}
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-80">
-          <div className="flex max-h-96 flex-col gap-2 overflow-y-auto overscroll-contain p-2">
+        <PopoverContent
+          align="start"
+          side="top"
+          sideOffset={8}
+          collisionPadding={12}
+          className="w-[22rem] max-w-[calc(100vw-2rem)] p-0"
+        >
+          <div className="flex max-h-[min(32rem,calc(100dvh-10rem))] flex-col gap-2.5 overflow-y-auto overscroll-contain p-3">
             {planStateLabel ? (
-              <p className="px-1 text-[11px] font-medium text-foreground-muted">
-                {tc('session.planWithState', { state: planStateLabel })}
-              </p>
+              <div className="flex min-w-0 shrink-0 items-center gap-2 px-0.5">
+                <span
+                  aria-hidden
+                  className="flex size-5 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent ring-1 ring-inset ring-accent/25"
+                >
+                  <ListChecks className="size-3" strokeWidth={1.75} />
+                </span>
+                <p className="min-w-0 flex-1 break-words text-[11px] font-semibold leading-snug text-foreground-muted">
+                  {tc('session.planWithState', { state: planStateLabel })}
+                </p>
+              </div>
             ) : null}
+
             {plan ? (
               <PlanCard
                 plan={plan}
@@ -335,39 +375,30 @@ export function CodeSessionControls({
                 }}
               />
             ) : (
-              <p className="px-1 text-[12px] leading-relaxed text-foreground-muted">
-                {tc('session.noPlan')}
-              </p>
+              <SessionEmptyInfo icon={ListChecks}>{tc('session.noPlan')}</SessionEmptyInfo>
             )}
+
             {todos.length > 0 ? (
               <TodoCard todos={todos} scrollable={false} />
             ) : (
-              <p className="px-1 text-[12px] leading-relaxed text-foreground-muted">
-                {tc('session.noTasks')}
-              </p>
+              <SessionEmptyInfo icon={ListTodo}>{tc('session.noTasks')}</SessionEmptyInfo>
             )}
-            <div className="border-t border-border pt-2">
-              {jobs.length > 0 ? (
-                <JobsBar
-                  jobs={jobs}
-                  onKill={(jobId) => {
-                    void killJob(conversationId, jobId);
-                  }}
-                  onOpen={() => {
-                    void refreshJobs(conversationId);
-                  }}
-                />
-              ) : (
-                <p className="px-1 text-[12px] leading-relaxed text-foreground-muted">
-                  {tc('session.noJobs')}
-                </p>
-              )}
-            </div>
-            {draft ? null : (
-              <div className="border-t border-border pt-2">
-                <SubagentList conversationId={conversationId} />
-              </div>
+
+            {jobs.length > 0 ? (
+              <JobsBar
+                jobs={jobs}
+                onKill={(jobId) => {
+                  void killJob(conversationId, jobId);
+                }}
+                onOpen={() => {
+                  void refreshJobs(conversationId);
+                }}
+              />
+            ) : (
+              <SessionEmptyInfo icon={SquareTerminal}>{tc('session.noJobs')}</SessionEmptyInfo>
             )}
+
+            {draft ? null : <SubagentList conversationId={conversationId} />}
           </div>
         </PopoverContent>
       </Popover>

@@ -98,6 +98,7 @@ describe('Clesson-derived design-system tokens', () => {
     for (const selector of [
       '.ui-ambient-canvas',
       '.ui-card',
+      '.ui-info-card',
       '.ui-composer-card',
       '.ui-btn-primary',
       '.ui-composer-tool',

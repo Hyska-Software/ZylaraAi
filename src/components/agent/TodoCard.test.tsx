@@ -16,7 +16,11 @@ describe('TodoCard', () => {
   it('renderiza a lista com contadores e rótulos de status acessíveis', () => {
     render(<TodoCard todos={TODOS} />);
 
-    expect(screen.getByRole('region', { name: 'Tarefas do agente' })).toBeTruthy();
+    const region = screen.getByRole('region', { name: 'Tarefas do agente' });
+    expect(region).toBeTruthy();
+    expect(region.className).toContain('ui-info-card');
+    expect(region.className).toContain('shrink-0');
+    expect(region.className).toContain('rounded-2xl');
     expect(screen.getByText('Tarefas')).toBeTruthy();
     expect(screen.getByText(/1 de 3 concluídas/)).toBeTruthy();
     expect(screen.getByText(/1 em andamento/)).toBeTruthy();

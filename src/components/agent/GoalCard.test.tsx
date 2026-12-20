@@ -51,7 +51,9 @@ describe('GoalCard — estado ativo', () => {
   it('mostra título, objetivo, badge automático e progresso de rodadas', () => {
     render(<GoalCard goal={makeGoal()} />);
 
-    expect(screen.getByRole('region', { name: 'Refatorar o pipeline de build' })).toBeTruthy();
+    const region = screen.getByRole('region', { name: 'Refatorar o pipeline de build' });
+    expect(region).toBeTruthy();
+    expect(region.className).toContain('ui-info-card');
     expect(screen.getByText('Automático')).toBeTruthy();
     expect(screen.getByText('Rodada 2 de 25')).toBeTruthy();
     expect(screen.getByText(/menos de 2 minutos/)).toBeTruthy();

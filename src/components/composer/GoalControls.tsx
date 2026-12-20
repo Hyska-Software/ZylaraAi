@@ -317,12 +317,12 @@ export function GoalControls({
         >
           <div
             aria-busy={busy || running || undefined}
-            className="flex max-h-[min(70vh,34rem)] flex-col gap-2 overflow-y-auto overscroll-contain p-2"
+            className="flex max-h-[min(70vh,34rem)] flex-col gap-2.5 overflow-y-auto overscroll-contain p-3"
           >
             {running ? (
               <p
                 role="status"
-                className="flex items-center gap-1.5 rounded-lg bg-accent-soft px-2.5 py-1.5 text-[11px] font-medium leading-relaxed text-foreground"
+                className="flex items-center gap-2 rounded-xl bg-accent-soft px-3 py-2 text-[11.5px] font-medium leading-relaxed text-foreground ring-1 ring-inset ring-accent/25"
               >
                 <Spinner size="xs" className="shrink-0 text-accent" />
                 <span className="min-w-0 break-words">{t('goal.running')}</span>
@@ -340,7 +340,7 @@ export function GoalControls({
             {confirmComplete ? (
               <div
                 role="status"
-                className="flex flex-col gap-2 rounded-lg bg-surface px-2.5 py-2"
+                className="flex flex-col gap-2.5 rounded-xl bg-surface px-3 py-2.5 ring-1 ring-inset ring-border/70"
               >
                 <p className="text-[12px] leading-relaxed text-foreground">
                   {t('goal.confirmBody')}
@@ -369,7 +369,7 @@ export function GoalControls({
             ) : null}
 
             {running ? (
-              <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
+              <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
                 <Button
                   size="sm"
                   variant="secondary"
@@ -384,7 +384,7 @@ export function GoalControls({
                 </span>
               </div>
             ) : goal.status === 'active' && goal.autoContinue ? (
-              <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
+              <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
                 <Button
                   size="sm"
                   variant="secondary"
