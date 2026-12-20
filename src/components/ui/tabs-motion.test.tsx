@@ -95,7 +95,8 @@ describe('Tabs motion', () => {
     });
   });
 
-  it('omits the sliding pill for the sidebar variant and keeps the accessible trigger', () => {
+  it('omits the sliding pill for the sidebar variant and keeps the accessible trigger', async () => {
+    const user = userEvent.setup();
     render(
       <Tabs defaultValue="general">
         <TabsList variant="sidebar" aria-label="Settings">
@@ -115,6 +116,17 @@ describe('Tabs motion', () => {
     const tab = screen.getByRole('tab', { name: 'General' });
     expect(tab.getAttribute('aria-selected')).toBe('true');
     expect(tab.className).toContain('ui-tab-trigger-sidebar');
+    expect(tab.className).toContain('ui-sidebar-row');
+    expect(tab.className).toContain('ui-nav-active');
+
+    const about = screen.getByRole('tab', { name: 'About' });
+    expect(about.className).toContain('ui-sidebar-row');
+    expect(about.className).not.toContain('ui-nav-active');
+
+    await user.click(about);
+    expect(about.getAttribute('aria-selected')).toBe('true');
+    expect(about.className).toContain('ui-nav-active');
+    expect(tab.className).not.toContain('ui-nav-active');
   });
 
   it('also derives direction for controlled value changes triggered outside the list', async () => {

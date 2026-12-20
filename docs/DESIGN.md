@@ -245,7 +245,7 @@ Chat, Code and Agents mount the same shared views (Library exists only in Chat).
 
 ## 9. Settings (dialog)
 
-A 224px vertical rail with four labeled groups and scrollable content on the right. Order and labels are in `src/lib/settingsTabs.ts` (`SETTINGS_TAB_GROUPS`); plugin tabs go under Extensions:
+A 224px vertical rail with four labeled groups and scrollable content on the right. The rail follows the shared Clesson sidebar recipe (`.ui-sidebar`): 12px gutter, 36px `rounded-2xl` rows (`TabsTrigger variant="sidebar"` with `ui-sidebar-row`), the active `ui-nav-active` tab using the accent wash without the left-edge rail indicator, `ui-sidebar-nav-icon` icons with hover nudge/active glow, sentence-case 11px group labels and a `.ui-sidebar-footer` hairline above the Close button. Order and labels are in `src/lib/settingsTabs.ts` (`SETTINGS_TAB_GROUPS`); plugin tabs go under Extensions:
 
 - **Appearance and language**: General, Themes, Terminal, Editor.
 - **Assistant and agents**: Providers, Model & context, Instructions, Tools, Agents.

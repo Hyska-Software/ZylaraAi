@@ -1267,15 +1267,22 @@
     transition:
       color 160ms ease,
       background-color 160ms ease,
-      box-shadow 160ms ease;
+      box-shadow 160ms ease,
+      transform 150ms var(--ease-out-soft);
   }
   .ui-tab-trigger[data-tab-variant='sidebar'] > svg {
     transition:
       color 200ms ease,
-      transform 250ms var(--ease-swift);
+      transform 250ms var(--ease-swift),
+      filter 180ms ease;
   }
   .ui-tab-trigger[data-tab-variant='sidebar']:hover:not([data-state='active']) > svg {
     transform: translateY(-1px);
+  }
+  /* Settings rail tabs keep the active accent wash without the left-edge rail
+     indicator used by the Chat/Code sidebar rows. */
+  .ui-sidebar .ui-tab-trigger[data-tab-variant='sidebar']::before {
+    content: none;
   }
 
   /* Agent surfaces frame: a tokenized hairline drawn with an inset shadow so

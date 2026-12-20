@@ -59,13 +59,13 @@ type SettingsTabs = ReturnType<typeof usePluginRegistry>['settingsTabs'];
 function SettingsRail({ pluginTabs }: { pluginTabs: SettingsTabs }) {
   const { t } = useTranslation('settings');
   return (
-    <TabsList variant="sidebar" className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+    <TabsList variant="sidebar" className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
       <Slot name="settings.rail.before" />
       {SETTINGS_TAB_GROUPS.map((group) => (
         <Fragment key={group.id}>
           <div
             role="presentation"
-            className="px-2.5 pb-0.5 pt-3 text-[10px] font-semibold uppercase tracking-wide text-foreground-subtle"
+            className="px-2.5 pb-1 pt-3 text-[11px] font-semibold tracking-[0.01em] text-foreground-subtle"
           >
             {t(group.labelKey)}
           </div>
@@ -73,7 +73,7 @@ function SettingsRail({ pluginTabs }: { pluginTabs: SettingsTabs }) {
             const Icon = SETTINGS_TAB_ICONS[id];
             return (
               <TabsTrigger key={id} value={id} variant="sidebar">
-                <Icon aria-hidden className="size-4" />
+                <Icon aria-hidden className="ui-sidebar-nav-icon size-4" strokeWidth={1.75} />
                 {t(labelKey)}
               </TabsTrigger>
             );
@@ -87,7 +87,7 @@ function SettingsRail({ pluginTabs }: { pluginTabs: SettingsTabs }) {
                     value={`plugin:${entry.key}`}
                     variant="sidebar"
                   >
-                    <Icon aria-hidden className="size-4" />
+                    <Icon aria-hidden className="ui-sidebar-nav-icon size-4" strokeWidth={1.75} />
                     {pluginLabel(entry.plugin, entry.tab.titleKey, entry.tab.title)}
                   </TabsTrigger>
                 );
@@ -151,7 +151,7 @@ export function SettingsDialog() {
           orientation="vertical"
           className="flex min-h-0 flex-1"
         >
-          <div className="flex w-56 shrink-0 flex-col border-r border-border bg-surface">
+          <div className="ui-sidebar flex w-56 shrink-0 flex-col bg-surface">
             <div className="px-4 pb-3 pt-5">
               <DialogTitle className="text-[15px]">{t('dialog.title')}</DialogTitle>
               <DialogDescription className="mt-0.5 text-[11px]">
@@ -163,7 +163,7 @@ export function SettingsDialog() {
               fallback={SettingsRail as unknown as PluginComponent}
               props={{ pluginTabs: pluginTabs as SettingsTabs }}
             />
-            <div className="border-t border-border p-2">
+            <div className="ui-sidebar-footer shrink-0 p-2">
               <Button variant="ghost" size="sm" className="w-full justify-center" onClick={() => setOpen(false)}>
                 {common('actions.close')}
               </Button>

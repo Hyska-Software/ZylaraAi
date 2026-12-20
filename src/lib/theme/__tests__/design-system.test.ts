@@ -215,6 +215,14 @@ describe('Clesson-derived design-system tokens', () => {
     expect(css).toMatch(/html\.reduce-motion\s+\.ui-sidebar button\.ui-sidebar-row:active/);
   });
 
+  it('keeps the Settings rail tabs without the left-edge indicator', () => {
+    const css = readCss();
+
+    expect(css).toMatch(
+      /\.ui-sidebar\s+\.ui-tab-trigger\[data-tab-variant='sidebar'\]::before\s*\{[^}]*content:\s*none/,
+    );
+  });
+
   it('ships the Clesson context trigger, popover, hero sections and bars with tokenized reduced-motion states', () => {
     const css = readCss();
 

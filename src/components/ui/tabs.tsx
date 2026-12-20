@@ -183,6 +183,7 @@ export const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>
   const registerTrigger = context?.registerTrigger;
   const unregisterTrigger = context?.unregisterTrigger;
   const triggerValue = props.value;
+  const sidebarActive = variant === 'sidebar' && context?.activeValue === triggerValue;
   React.useEffect(() => {
     if (!registerTrigger || !unregisterTrigger || !triggerValue) return undefined;
     registerTrigger(triggerValue, triggerRef.current);
@@ -195,17 +196,18 @@ export const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>
       data-tab-variant={variant}
       className={cn(
         'ui-tab-trigger inline-flex select-none items-center gap-2 whitespace-nowrap text-[13px] font-medium',
-        'text-foreground-muted transition-colors duration-150 hover:text-foreground',
+        'text-foreground-muted hover:text-foreground',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
         'disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none',
         '[&_svg]:size-4 [&_svg]:shrink-0',
-        variant !== 'sidebar' && 'ui-tab-trigger-animated overflow-hidden',
+        variant !== 'sidebar' && 'ui-tab-trigger-animated overflow-hidden transition-colors duration-150',
         variant === 'pill' &&
           'h-8 justify-center rounded-xl px-3 data-[state=active]:text-foreground data-[state=active]:[&_svg]:text-accent',
         variant === 'underline' &&
           'relative h-8 justify-center rounded-none px-2 data-[state=active]:text-foreground data-[state=active]:after:absolute data-[state=active]:after:inset-x-1 data-[state=active]:after:-bottom-px data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-accent data-[state=active]:after:shadow-[0_0_8px_var(--accent)] data-[state=active]:after:transition-[box-shadow] data-[state=active]:[&_svg]:text-accent',
         variant === 'sidebar' &&
-          'ui-tab-trigger-sidebar ui-nav-item justify-start rounded-lg px-2.5 py-2 text-left hover:bg-surface-hover',
+          'ui-tab-trigger-sidebar ui-nav-item ui-sidebar-row h-9 justify-start gap-2.5 rounded-2xl px-2.5 text-left hover:bg-surface-hover',
+        sidebarActive && 'ui-nav-active',
         className,
       )}
       {...props}
