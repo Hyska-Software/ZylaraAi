@@ -202,8 +202,10 @@ function PillEmptyState({ query, onClear }: PillEmptyStateProps) {
  * "Ver todos os modelos…" at the bottom opens the full dialog.
  *
  * Responsive: inside a `@container` ancestor (the composer controls row), the
- * model name and thinking label collapse to their icons below 42rem; the full
- * text stays available through `aria-label`/`title`.
+ * model name and thinking label collapse to their icons below 42rem — and
+ * below 52rem while the row flags the queue actions (`data-composer-queue`),
+ * which add ~5rem to the right group. The full text stays available through
+ * `aria-label`/`title`.
  */
 export function ModelPill({
   providerId,
@@ -765,8 +767,11 @@ export function ModelPill({
                 'truncate font-bold',
                 compact ? 'max-w-24' : 'max-w-36',
                 // Narrow composer: keep only the model icon; the full name
-                // stays in the segment's aria-label and title.
+                // stays in the segment's aria-label and title. With the queue
+                // actions on the row the labels collapse a bit earlier so the
+                // toolbar stays on a single line.
                 '@max-[42rem]:hidden',
+                '@max-[52rem]:[[data-composer-queue]_&]:hidden',
                 locked
                   ? 'text-foreground-subtle'
                   : open && stage === 'model'
@@ -826,8 +831,10 @@ export function ModelPill({
                     : 'text-foreground-subtle',
                 compact && 'hidden',
                 // Narrow composer: keep only the ✦ icon (effort stays in the
-                // segment's aria-label/title).
+                // segment's aria-label/title); collapses at 52rem when the
+                // queue actions are visible.
                 '@max-[42rem]:hidden',
+                '@max-[52rem]:[[data-composer-queue]_&]:hidden',
               )}
             >
               {effortText}

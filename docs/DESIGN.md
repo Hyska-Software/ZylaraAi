@@ -209,7 +209,7 @@ Chat, Code and Agents mount the same shared views (Library exists only in Chat).
 
 - **Reusable primitives** (`src/components/chat/ChatPrimitives.tsx`, recipes in `chatStyles.ts`): `ChatIconTile` (xs/sm/md borderless tonal tiles; decorative by default, `decorative={false}` for meaningful media such as connected app logos), `ChatActionDock` (borderless action dock under messages) and `TranscriptDivider` (shared separator/status frame). Live/running indicators use the standard circular `Spinner` (`LoaderCircle` with `animate-spin`). Geometry stays in Tailwind utilities; colors, glows and keyframes live in token-driven `.ui-chat-*` utilities in `src/styles/globals.css`.
 - **Thinking, tools and execution**: thinking headers and tool/activity rows use `.ui-chat-capsule` (`data-live='true'` for running, `data-tone='danger'` for errors); expanded reasoning, command output, diffs and subagent rows use `.ui-chat-panel`. Both are borderless and transparent; nested content inside a panel never adds another card surface. There is no vertical streaming rail beside the assistant turn.
-- **Transparent, borderless transcript surfaces**: capsules, panels, dividers, code cards, the queue tray, source chips/cards, system notes and the action dock have **no background fill and no border/hairline at rest**, so the chat canvas shows through as before. Hierarchy and the current look come from tonal icon tiles, spacing, radii, typography and motion; only hover/live/focus states add transient tint or glow (a live capsule uses an accent glow, not a fill or border). Semantic or floating surfaces (user bubble, alerts, inline editor, jump button, skeletons) keep their own fill without an inset outline.
+- **Transparent, borderless transcript surfaces**: capsules, panels, dividers, code cards, the queue tray, source chips/cards, system notes and the action dock have **no background fill and no border/hairline at rest**, so the chat canvas shows through as before. Hierarchy and the current look come from tonal icon tiles, spacing, radii, typography and motion; only hover/focus states add transient tint (a live capsule uses the accent tile and spinner, with no fill, border or shadow). Semantic or floating surfaces (user bubble, alerts, inline editor, jump button, skeletons) keep their own fill without an inset outline.
 - **Reading column**: prose remains unframed (`Markdown` contract unchanged); animated live labels use a subtle opacity pulse (`chat-live-pulse`), never gradient text. Headers, messages and meta keep the existing copy, roles, plugin slots and i18n keys.
 - **Guardrails**: every `.ui-chat-*` utility derives colors from semantic tokens (`var()`/`color-mix`), avoids pointer-tracking spotlights, and is covered by the design-system test and `design-borders.test.ts`. Transient `focus-visible` rings remain for keyboard accessibility. `reduceMotion`/`prefers-reduced-motion` remove transforms, live pulses, divider/panel entries and skeleton shimmer, keeping static color states and layout.
 
@@ -373,6 +373,9 @@ and reordering.
 - Composer uses **container queries** (the control row's own width, not the
   window width): below **42rem**, the model name and reasoning label disappear
   (glyph + ✦ remain), and the Code permission chip shows only the shield.
+  While the queue/send-now actions are on the row (`data-composer-queue`, draft
+  during streaming), they add ~5rem to the right group, so the labels collapse
+  below **52rem** instead to keep the toolbar on a single line.
   `aria-label`/`title` preserve the full text. This also responds when the
   right panel or artifact panel narrows the conversation.
 - Artifact panel: in overlay mode it occupies up to `92vw` on small screens

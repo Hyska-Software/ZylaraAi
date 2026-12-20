@@ -228,6 +228,26 @@ function ReasoningRow({ text, streaming, label, durationMs = null }: ReasoningRo
 }
 
 /**
+ * True while the last reasoning block of a streaming turn is still the active
+ * step. Mirrors the running indicator used by tool rows: it stays on during
+ * reasoning (including transitions where the phase is not yet/any longer
+ * `reasoning`) and turns off once text or a tool takes over.
+ */
+function isLiveReasoningRow(
+  streaming: boolean,
+  phase: AgentStepsPhase | null,
+  index: number,
+  lastReasoningIndex: number,
+): boolean {
+  return (
+    streaming &&
+    index === lastReasoningIndex &&
+    phase !== 'text' &&
+    phase !== 'tool'
+  );
+}
+
+/**
  * Rows of a trace block: reasoning lines (collapsed Markdown) interleaved with
  * one row per harness tool call or an aggregated row for Chat tools.
  */
@@ -271,7 +291,7 @@ function TraceEntryRows({
                 text: entry.text,
                 label: showReasoningDuration ? t('trace.reasoning') : undefined,
                 durationMs: showReasoningDuration ? (entry.durationMs ?? null) : null,
-                streaming: streaming && phase === 'reasoning' && index === lastReasoningIndex,
+                streaming: isLiveReasoningRow(streaming, phase, index, lastReasoningIndex),
               }}
             />
           );
@@ -391,7 +411,7 @@ function CompactTraceRows({
             props={{
               text: row.text,
               durationMs: null,
-              streaming: streaming && phase === 'reasoning' && index === lastReasoningIndex,
+              streaming: isLiveReasoningRow(streaming, phase, index, lastReasoningIndex),
             }}
           />
         ) : (

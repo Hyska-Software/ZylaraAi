@@ -1117,7 +1117,13 @@ export function Composer() {
           </PopoverContent>
         </Popover>
 
-        <div className="@container flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3.5 pb-3 pt-2.5">
+        {/* Container query: the queue/send-now actions add ~5rem to the right
+            group while a turn streams with a draft; flag that state so the
+            controls collapse their labels before the row wraps. */}
+        <div
+          data-composer-queue={canQueue ? 'true' : undefined}
+          className="@container flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3.5 pb-3 pt-2.5"
+        >
           <div className="flex min-w-0 flex-wrap items-center gap-0.5">
             <button
               type="button"
@@ -1203,7 +1209,7 @@ export function Composer() {
             )}
 
             {isStreaming ? (
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 {canQueue ? (
                   <IconButton
                     label={t('actions.sendNow')}

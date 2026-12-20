@@ -538,6 +538,27 @@ describe('Composer — indicador de execução', () => {
     await waitFor(() => expect(send).toHaveBeenCalled());
   });
 
+  it('marca a fileira como fila ativa somente quando há rascunho durante o streaming', () => {
+    useChatStore.setState({ streaming: streamingState(), activeId: 'conv-1' });
+    render(<Composer />);
+
+    const row = () =>
+      screen
+        .getByRole('button', { name: 'Parar resposta' })
+        .closest('[class~="@container"]');
+    expect(row()?.getAttribute('data-composer-queue')).toBeNull();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Mensagem para o Zylara' }), {
+      target: { value: 'Na fila' },
+    });
+    expect(row()?.getAttribute('data-composer-queue')).toBe('true');
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Mensagem para o Zylara' }), {
+      target: { value: '   ' },
+    });
+    expect(row()?.getAttribute('data-composer-queue')).toBeNull();
+  });
+
   it('oferece Fila e Enviar agora no Chat durante o streaming', async () => {
     useUiStore.setState({ layoutMode: 'chat' });
     useChatStore.setState({ streaming: streamingState(), activeId: 'conv-1' });

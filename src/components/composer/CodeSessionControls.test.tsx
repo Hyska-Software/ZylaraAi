@@ -159,6 +159,11 @@ describe('CodeSessionControls — fallback e snapshot da sessão', () => {
     const trigger = permissionTrigger();
     expect(trigger.querySelector('span')?.className).toContain('@max-[42rem]:hidden');
     expect(trigger.className).toContain('@max-[42rem]:w-8');
+    // With the queue actions on the row the chip collapses earlier (52rem).
+    expect(trigger.querySelector('span')?.className).toContain(
+      '@max-[52rem]:[[data-composer-queue]_&]:hidden',
+    );
+    expect(trigger.className).toContain('@max-[52rem]:[[data-composer-queue]_&]:w-8');
     // The full label stays available without visible text.
     expect(trigger.getAttribute('aria-label')).toBe('Modo de permissão: Revisar');
     expect(trigger.getAttribute('title')).toBe(

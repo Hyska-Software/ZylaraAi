@@ -1204,17 +1204,18 @@
     transform: scale(0.995);
   }
   .ui-chat-capsule[data-live='true'] {
-    box-shadow: 0 12px 26px -20px var(--ui-accent-shadow-strong);
+    box-shadow: none;
   }
   button.ui-chat-capsule[data-live='true']:hover:not(:disabled) {
     background-color: color-mix(in oklab, var(--accent-soft) 62%, transparent);
-    box-shadow: 0 12px 26px -18px var(--ui-accent-shadow-strong);
+    box-shadow: none;
   }
   .ui-chat-capsule[data-tone='danger'] {
-    box-shadow: 0 10px 22px -20px color-mix(in oklab, var(--danger) 30%, transparent);
+    box-shadow: none;
   }
   button.ui-chat-capsule[data-tone='danger']:hover:not(:disabled) {
     background-color: color-mix(in oklab, var(--danger-soft) 58%, transparent);
+    box-shadow: none;
   }
   .ui-chat-panel {
     animation: chat-panel-in 180ms var(--ease-swift);

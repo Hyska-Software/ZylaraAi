@@ -247,9 +247,13 @@ describe('ModelPill (closed state)', () => {
     const nameSpan = screen.getByText('DeepSeek V4.1 Flash');
     expect(nameSpan.className).toContain('max-w-36');
     expect(nameSpan.className).toContain('@max-[42rem]:hidden');
+    // The queue/send-now actions widen the row by ~5rem, so the labels also
+    // collapse below 52rem while the toolbar flags queue actions.
+    expect(nameSpan.className).toContain('@max-[52rem]:[[data-composer-queue]_&]:hidden');
     const effortSpan = screen.getByText('Máximo');
     expect(effortSpan.className).toContain('max-w-32');
     expect(effortSpan.className).toContain('@max-[42rem]:hidden');
+    expect(effortSpan.className).toContain('@max-[52rem]:[[data-composer-queue]_&]:hidden');
     expect(modelTrigger().getAttribute('title')).toBe('DeepSeek V4.1 Flash');
     expect(thinkingTrigger().getAttribute('title')).toBe('Máximo');
   });

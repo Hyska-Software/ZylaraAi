@@ -238,10 +238,15 @@ export function CodeSessionControls({
               'gap-1.5',
               // Narrow composer: icon-only chip, like the Plano/goal toggles.
               '@max-[42rem]:w-8 @max-[42rem]:justify-center @max-[42rem]:px-0',
+              // The queue actions add ~5rem to the row while a draft waits
+              // during streaming, so collapse the label a bit earlier.
+              '@max-[52rem]:[[data-composer-queue]_&]:w-8 @max-[52rem]:[[data-composer-queue]_&]:justify-center @max-[52rem]:[[data-composer-queue]_&]:px-0',
             )}
           >
             <PermissionIcon aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
-            <span className="truncate @max-[42rem]:hidden">{permissionLabel}</span>
+            <span className="truncate @max-[42rem]:hidden @max-[52rem]:[[data-composer-queue]_&]:hidden">
+              {permissionLabel}
+            </span>
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-[min(18rem,calc(100vw-2rem))]">

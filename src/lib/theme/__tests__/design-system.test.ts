@@ -275,6 +275,10 @@ describe('Clesson-derived design-system tokens', () => {
     expect(css).not.toContain('chat-dot-bounce');
     expect(css).not.toContain('.ui-chat-turn[data-streaming');
     expect(css).not.toMatch(/\.ui-chat-(capsule|panel|divider-capsule|source-chip|source-card|queue-tray)[^{]*\{[^}]*box-shadow\s*:[^;]*inset/);
+    expect(css).toMatch(/\.ui-chat-capsule\[data-live='true'\]\s*\{[^}]*box-shadow:\s*none/);
+    expect(css).toMatch(
+      /button\.ui-chat-capsule\[data-live='true'\]:hover:not\(:disabled\)\s*\{[^}]*box-shadow:\s*none/,
+    );
   });
 
   it('keeps the Settings rail tabs without the left-edge indicator', () => {
