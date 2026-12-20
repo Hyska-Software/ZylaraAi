@@ -684,13 +684,6 @@
       var(--ui-elevation-shadow);
     transition: box-shadow 180ms var(--ease-out-soft);
   }
-  .ui-composer-card:focus-within {
-    box-shadow:
-      inset 0 0 0 1px color-mix(in oklab, var(--accent) 58%, var(--border)),
-      0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent),
-      0 0 40px -10px color-mix(in oklab, var(--accent) 55%, transparent),
-      var(--ui-elevation-shadow);
-  }
   .ui-btn-primary {
     background-color: var(--accent);
     background-image: linear-gradient(

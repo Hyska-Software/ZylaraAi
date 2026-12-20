@@ -297,7 +297,7 @@ describe('ModelPill (closed state)', () => {
     expect(html).not.toMatch(/class="[^"]*\bh-9\b/);
   });
 
-  it('groups model and effort in one tokenized Clesson switcher without a divider', () => {
+  it('groups model and effort in one borderless tokenized Clesson switcher without a divider', () => {
     const html = closedMarkup(<ModelPill providerId={GO} modelId={CURRENT_MODEL} />);
 
     expect(html).toContain('rounded-xl');
@@ -308,6 +308,12 @@ describe('ModelPill (closed state)', () => {
     expect(html).not.toContain('rounded-l-full');
     expect(html).not.toContain('rounded-r-full');
     expect(html).not.toContain('w-px');
+
+    renderPill(<ModelPill providerId={GO} modelId={CURRENT_MODEL} />);
+    const switcher = modelTrigger().parentElement as HTMLElement;
+    expect(switcher.className).not.toContain('ring-1');
+    expect(switcher.className).not.toContain('ring-border');
+    expect(switcher.className).not.toContain('focus-within:ring');
   });
 });
 

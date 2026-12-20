@@ -141,4 +141,9 @@ describe('Clesson-derived design-system tokens', () => {
     expect(disabled).toContain('color-mix(');
     expect(disabled).not.toMatch(FIXED_COLOR);
   });
+
+  it('keeps the composer card free of an accent perimeter on focus', () => {
+    const css = readCss();
+    expect(css).not.toContain('.ui-composer-card:focus-within');
+  });
 });

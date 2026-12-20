@@ -726,9 +726,8 @@ export function ModelPill({
       <PopoverAnchor asChild>
         <div
           className={cn(
-            'no-drag inline-flex h-9 min-w-0 items-stretch gap-0.5 overflow-hidden rounded-xl bg-background ring-1 ring-inset ring-border',
+            'no-drag inline-flex h-9 min-w-0 items-stretch gap-0.5 overflow-hidden rounded-xl bg-background',
             'text-[13px] font-medium text-foreground transition-colors duration-150',
-            'focus-within:ring-2 focus-within:ring-accent/40 focus-within:ring-offset-2 focus-within:ring-offset-background',
             disabled && 'pointer-events-none opacity-60',
             compact ? 'h-8 p-0.5 text-xs' : 'p-[3px]',
             className,
