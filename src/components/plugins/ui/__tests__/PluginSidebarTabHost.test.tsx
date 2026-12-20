@@ -144,6 +144,18 @@ describe('PluginSidebarTabStrip', () => {
     expect(container.childElementCount).toBe(0);
   });
 
+  it('supports the inset appearance for the Chat/Code sidebars and keeps the default for Agents', () => {
+    const { rerender } = render(<PluginSidebarTabStrip layout="chat" />);
+    const defaultList = screen.getByRole('tablist');
+    expect(defaultList.className).toContain('px-2');
+    expect(defaultList.className).not.toContain('bg-surface-hover/55');
+
+    rerender(<PluginSidebarTabStrip layout="chat" appearance="inset" />);
+    const insetList = screen.getByRole('tablist');
+    expect(insetList.className).toContain('bg-surface-hover/55');
+    expect(insetList.className).toContain('rounded-2xl');
+  });
+
   it('reorders plugin tabs with Alt+Arrow and persists the order per layout', () => {
     setPluginSnapshot({
       plugins: [record(), secondRecord()],
@@ -184,5 +196,16 @@ describe('PluginSidebarTabHost', () => {
     const { container } = render(<PluginSidebarTabHost layout="chat" />);
     useUiStore.getState().setPluginSidebarTab('chat', TAB_KEY);
     await waitFor(() => expect(container.querySelector('iframe')).toBeTruthy());
+  });
+
+  it('frames the host with the inset appearance when requested', async () => {
+    const { container, rerender } = render(<PluginSidebarTabHost layout="chat" />);
+    useUiStore.getState().setPluginSidebarTab('chat', TAB_KEY);
+    await waitFor(() => expect(container.querySelector('iframe')).toBeTruthy());
+    expect(container.firstElementChild?.className).not.toContain('ui-info-card');
+
+    rerender(<PluginSidebarTabHost layout="chat" appearance="inset" />);
+    expect(container.firstElementChild?.className).toContain('ui-info-card');
+    expect(container.firstElementChild?.className).toContain('rounded-2xl');
   });
 });

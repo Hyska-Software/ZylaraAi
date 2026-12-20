@@ -4,12 +4,14 @@ import {
   emptyCodeSession,
   fromSnapshot,
   isCodeEvent,
+  mergeCompactionMarks,
   type CodeSessionUi,
 } from '../codeStore';
 import type {
   ApprovalRequest,
   AskUserRequest,
   CodeSessionState,
+  CompactionMark,
   ContextStats,
   FileChange,
   GoalView,
@@ -246,6 +248,106 @@ describe('codeStore reducer', () => {
     });
     expect(state.compacting).toBe(false);
     expect(state.compactionWarning).toBeNull();
+  });
+
+  it('registra a marca de compactação no evento e deduplica por id estável', () => {
+    let state = emptyCodeSession('conv-1');
+    state = applyCodeEvent(state, {
+      type: 'compaction_started',
+      reason: 'threshold',
+    });
+    state = applyCodeEvent(state, {
+      type: 'compacted',
+      messages: 12,
+      tokensFreed: 3_400,
+      method: 'anthropic',
+      fallbackFrom: 'openai-responses',
+      markId: 'compaction-3',
+      afterMessageId: 'user-2',
+      createdAt: 123,
+    });
+    expect(state.compacting).toBe(false);
+    expect(state.compactions).toEqual([
+      {
+        id: 'compaction-3',
+        messages: 12,
+        tokensFreed: 3_400,
+        method: 'anthropic',
+        fallbackFrom: 'openai-responses',
+        afterMessageId: 'user-2',
+        createdAt: 123,
+      },
+    ]);
+    // Replay do mesmo evento (reconexão/retry) não duplica o divisor.
+    state = applyCodeEvent(state, {
+      type: 'compacted',
+      messages: 12,
+      tokensFreed: 3_400,
+      method: 'anthropic',
+      fallbackFrom: 'openai-responses',
+      markId: 'compaction-3',
+      afterMessageId: 'user-2',
+      createdAt: 123,
+    });
+    expect(state.compactions).toHaveLength(1);
+
+    // Evento sem markId (persistência falhou) ganha id determinístico.
+    state = applyCodeEvent(state, {
+      type: 'compacted',
+      messages: 5,
+      tokensFreed: 100,
+    });
+    expect(state.compactions).toHaveLength(2);
+    expect(state.compactions[1].method).toBe('local');
+    expect(state.compactions[1].afterMessageId).toBeNull();
+    expect(state.compactions[1].id).toContain('compacted-end-5-100');
+  });
+
+  it('mergeCompactionMarks ordena, funde por id e ignora marcas inválidas', () => {
+    const first: CompactionMark = {
+      id: 'compaction-2',
+      messages: 20,
+      tokensFreed: 3_000,
+      method: 'local',
+      createdAt: 200,
+    };
+    const earlier: CompactionMark = {
+      id: 'compaction-1',
+      messages: 10,
+      tokensFreed: 1_000,
+      method: 'local',
+      createdAt: 100,
+    };
+    const updated: CompactionMark = { ...first, messages: 22, fallbackFrom: 'anthropic' };
+    const invalid: CompactionMark = { ...first, id: 'compaction-9', messages: 0 };
+
+    const merged = mergeCompactionMarks([first], [earlier, updated, invalid]);
+    expect(merged.map((mark) => mark.id)).toEqual(['compaction-1', 'compaction-2']);
+    expect(merged[1]).toEqual(updated);
+    expect(mergeCompactionMarks(merged, [])).toEqual(merged);
+  });
+
+  it('fromSnapshot preserva as marcas de compactação já carregadas', () => {
+    const mark: CompactionMark = {
+      id: 'compaction-4',
+      messages: 8,
+      tokensFreed: 500,
+      method: 'local',
+      createdAt: 10,
+    };
+    const previous = { ...emptyCodeSession('conv-1'), compactions: [mark] };
+    const next = fromSnapshot(
+      {
+        conversationId: 'conv-1',
+        permissionMode: 'edit',
+        planMode: false,
+        todos: [],
+        jobs: [],
+        approvals: [],
+      },
+      previous,
+    );
+    expect(next.compactions).toEqual([mark]);
   });
 
   it('mirrors profile changes and ignores chat events', () => {

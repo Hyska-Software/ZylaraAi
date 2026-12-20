@@ -12,7 +12,7 @@ export function ConversationRowStatusChip({ status }: ConversationRowStatusChipP
     <span
       title={status.label}
       className={cn(
-        'inline-flex shrink-0 items-center gap-1 text-[11px]',
+        'inline-flex shrink-0 items-center gap-1 text-[10.5px] font-medium leading-4',
         CONVERSATION_ROW_TONE_CLASS[status.tone],
       )}
     >

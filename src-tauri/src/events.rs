@@ -170,6 +170,15 @@ pub enum TurnEvent {
         /// Lane nativa que falhou antes do fallback local.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fallback_from: Option<String>,
+        /// Id estável da marca persistida (`compaction-<seq>`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        mark_id: Option<String>,
+        /// Mensagem após a qual o divisor aparece no transcript (âncora visual).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after_message_id: Option<String>,
+        /// Timestamp do evento persistido em `code_events`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        created_at: Option<i64>,
     },
     /// Um job de processo em background mudou de estado.
     JobUpdated {
@@ -346,6 +355,9 @@ mod tests {
             tokens_freed: 3_400,
             method: "anthropic".to_string(),
             fallback_from: Some("openai-responses".to_string()),
+            mark_id: Some("compaction-7".to_string()),
+            after_message_id: Some("user-1".to_string()),
+            created_at: Some(1_700_000_000_000),
         })
         .expect("serialize compacted");
         assert_eq!(
@@ -356,18 +368,27 @@ mod tests {
                 "tokensFreed": 3_400,
                 "method": "anthropic",
                 "fallbackFrom": "openai-responses",
+                "markId": "compaction-7",
+                "afterMessageId": "user-1",
+                "createdAt": 1_700_000_000_000_i64,
             })
         );
 
-        // A compactação sem fallback omite a chave (payload enxuto).
+        // A compactação sem fallback/âncora omite as chaves (payload enxuto).
         let local = serde_json::to_value(TurnEvent::Compacted {
             messages: 2,
             tokens_freed: 10,
             method: "local".to_string(),
             fallback_from: None,
+            mark_id: None,
+            after_message_id: None,
+            created_at: None,
         })
         .expect("serialize local compacted");
         assert_eq!(local.get("fallbackFrom"), None);
+        assert_eq!(local.get("markId"), None);
+        assert_eq!(local.get("afterMessageId"), None);
+        assert_eq!(local.get("createdAt"), None);
     }
 }
 

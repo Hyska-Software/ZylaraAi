@@ -630,6 +630,26 @@ export interface ContextBreakdown {
 /** Lane que gerou a compactação de contexto (`local` = resumo local). */
 export type CompactionMethod = 'local' | 'openai-responses' | 'anthropic';
 
+/**
+ * Marca persistida de compactação de contexto (`context/compacted`).
+ *
+ * `afterMessageId` é a âncora visual no transcript (o divisor aparece logo
+ * depois dela); `messages` é o total de mensagens cobertas pelo resumo.
+ */
+export interface CompactionMark {
+  /** Id estável (`compaction-<seq>`) para upsert entre evento ao vivo e reload. */
+  id: string;
+  messages: number;
+  tokensFreed: number;
+  /** Ausente em eventos legados anteriores à persistência do método. */
+  method?: CompactionMethod;
+  /** Lane nativa que falhou antes do fallback local. */
+  fallbackFrom?: string | null;
+  /** Ausente em eventos legados; o divisor cai para a contagem de mensagens. */
+  afterMessageId?: string | null;
+  createdAt: number;
+}
+
 /** Medidor de contexto do turno/sessão. */
 export interface ContextStats {
   used: number;
@@ -2185,6 +2205,8 @@ export interface Conversation {
 export interface ConversationDetail {
   conversation: Conversation;
   messages: ChatMessage[];
+  /** Marcas de compactação persistidas (mais antiga → mais recente). */
+  compactions?: CompactionMark[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -2433,6 +2455,11 @@ export type TurnEvent =
       tokensFreed: number;
       method?: CompactionMethod;
       fallbackFrom?: string;
+      /** Id estável da marca persistida (`compaction-<seq>`). */
+      markId?: string | null;
+      /** Mensagem após a qual o divisor aparece no transcript. */
+      afterMessageId?: string | null;
+      createdAt?: number | null;
     }
   | { type: 'compaction_started'; reason: 'threshold' | 'overflow' }
   | { type: 'compaction_failed'; reason: string; message: string }

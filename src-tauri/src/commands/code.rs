@@ -1276,7 +1276,8 @@ fn project_context(
 
 /// Projeta o `/compact` manual nos eventos canônicos (D25): grava
 /// `context/compacted` com o **mesmo payload da compactação automática**
-/// (`{messages, tokensFreed}`) via [`compaction::record_compaction`].
+/// (`{messages, tokensFreed, method, afterMessageId}`) via
+/// [`compaction::record_compaction`].
 ///
 /// Nunca gravar payload parcial em `context/stats`: o fold daquele kind
 /// desserializa um `ContextStats` inteiro e um payload inválido fazia o
@@ -1286,10 +1287,24 @@ fn record_manual_compaction(
     conversation_id: &str,
     covered_messages: u32,
     tokens_freed: u32,
+    after_message_id: Option<&str>,
+    method: Option<&str>,
 ) -> anyhow::Result<()> {
     use crate::harness::code::compaction;
     // O comando manual não roda dentro de um turno: `""` vira `None` no evento.
-    compaction::record_compaction(db, conversation_id, "", covered_messages, tokens_freed)
+    compaction::record_compaction(
+        db,
+        conversation_id,
+        "",
+        covered_messages,
+        tokens_freed,
+        compaction::CompactionMarkMeta {
+            after_message_id,
+            method,
+            fallback_from: None,
+        },
+    )
+    .map(|_| ())
 }
 
 /// Compactação manual do contexto (`/compact`): resume o trecho antigo da
@@ -1385,11 +1400,15 @@ pub async fn compact_session(
     )
     .map_err(map_err)?;
     // Projeção canônica da UI (D25): `context/compacted`, nunca `context/stats`.
+    // A âncora visual do divisor é a última mensagem estável do transcript.
+    let anchor_message_id = messages.last().map(|message| message.id.clone());
     record_manual_compaction(
         &state.db,
         &conversation_id,
         outcome.covered,
         outcome.tokens_freed,
+        anchor_message_id.as_deref(),
+        Some(outcome.method),
     )
     .map_err(map_err)?;
     Ok(true)
@@ -2177,7 +2196,8 @@ mod tests {
         assert_eq!(before.compacted, 0);
 
         // `/compact` manual grava só a projeção canônica (`context/compacted`).
-        record_manual_compaction(&db, &conversation_id, 7, 900).expect("compactação manual");
+        record_manual_compaction(&db, &conversation_id, 7, 900, Some("user-7"), Some("local"))
+            .expect("compactação manual");
 
         // D25: o fold do medidor continua lendo o `ContextStats` completo; antes
         // do fix o payload parcial em `context/stats` zerava o `context`.
@@ -2202,8 +2222,14 @@ mod tests {
         );
 
         // Um segundo `/compact` atualiza a projeção (último evento vence).
-        record_manual_compaction(&db, &conversation_id, 9, 500).expect("segunda compactação");
+        record_manual_compaction(&db, &conversation_id, 9, 500, Some("user-9"), Some("local"))
+            .expect("segunda compactação");
         assert_eq!(session::compacted_messages(&db, &conversation_id), 9);
+        let marks = session::compaction_marks(&db, &conversation_id).expect("marcas");
+        assert_eq!(marks.len(), 2);
+        assert_eq!(marks[0].after_message_id.as_deref(), Some("user-7"));
+        assert_eq!(marks[1].after_message_id.as_deref(), Some("user-9"));
+        assert_eq!(marks[1].method.as_deref(), Some("local"));
 
         // Resumo da compactação manual: `to_seq` = mensagens cobertas.
         db.insert_session_summary(crate::db::NewSessionSummary {

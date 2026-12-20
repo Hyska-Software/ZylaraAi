@@ -150,6 +150,24 @@
     "label": "Goal continuation — round in progress",
     "labelWithTime": "Goal continuation — {{when}}"
   },
+  "compaction": {
+    "active": "Compacting context…",
+    "activeAria": "Compacting context",
+    "activeHint": "Summarizing older messages to free up space",
+    "done": "Context compacted",
+    "messages_one": "{{count}} message summarized",
+    "messages_other": "{{count}} messages summarized",
+    "tokensFreed": "~{{tokens}} tokens freed",
+    "ariaDone": "Context compacted — {{summary}}",
+    "method": {
+      "local": "Local summary",
+      "provider": "Provider compaction"
+    },
+    "fallback": "Local fallback after provider failure",
+    "failed": "Context compaction failed",
+    "failedHint": "The agent continues with the full history",
+    "failedAria": "Context compaction failed: {{message}}"
+  },
   "trace": {
     "thought": "Thought",
     "reasoning": "Reasoning",

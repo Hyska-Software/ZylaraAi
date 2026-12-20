@@ -1055,6 +1055,29 @@ describe('chatStore other actions', () => {
     expect(useUiStore.getState().artifacts[0].name).toBe('relatorio.md');
   });
 
+  it('openConversation seeds persisted compaction marks into codeStore', async () => {
+    const marks = [
+      {
+        id: 'compaction-2',
+        messages: 12,
+        tokensFreed: 3_400,
+        method: 'anthropic' as const,
+        afterMessageId: 'user-1',
+        createdAt: 50,
+      },
+    ];
+    const detail: ConversationDetail = {
+      conversation: conversation({ messageCount: 2 }),
+      messages: [userMessage(), assistantMessage()],
+      compactions: marks,
+    };
+    mocks.api.getConversation.mockResolvedValue(detail);
+
+    await useChatStore.getState().openConversation('conv-1');
+
+    expect(useCodeStore.getState().byConversation['conv-1']?.compactions).toEqual(marks);
+  });
+
   it('keeps the live agent execution details when reopening a streaming conversation', async () => {
     const liveConversation = conversation({
       id: 'conv-1',

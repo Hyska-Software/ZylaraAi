@@ -14,7 +14,9 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::db::{Db, StoredCodeEvent};
-use crate::domain::{ContextBreakdown, ContextStats, PlanState, PlanView, TodoItem, TodoStatus};
+use crate::domain::{
+    CompactionMark, ContextBreakdown, ContextStats, PlanState, PlanView, TodoItem, TodoStatus,
+};
 
 pub const KIND_APPROVAL_DECIDED: &str = "approval/decided";
 pub const KIND_PERMISSION_MODE: &str = "permission/mode";
@@ -108,9 +110,18 @@ struct TodosPayload {
 }
 
 #[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct CompactedPayload {
     #[serde(default)]
     messages: u32,
+    #[serde(default)]
+    tokens_freed: u32,
+    #[serde(default)]
+    method: Option<String>,
+    #[serde(default)]
+    fallback_from: Option<String>,
+    #[serde(default)]
+    after_message_id: Option<String>,
 }
 
 /// Modo Plano está ativo nesta sessão? (leitura viva; usada pela política e
@@ -498,6 +509,38 @@ pub fn compacted_messages(db: &Db, conversation_id: &str) -> u32 {
         .flatten()
         .map(|payload| payload.messages)
         .unwrap_or(0)
+}
+
+/// Histórico de compactações para os divisores do transcript (mais antiga →
+/// mais recente). O `id` deriva do `seq` do evento para casar com o `markId`
+/// emitido ao vivo; payloads antigos (`{messages, tokensFreed}`) decodificam
+/// com os campos novos ausentes.
+pub fn compaction_marks(db: &Db, conversation_id: &str) -> anyhow::Result<Vec<CompactionMark>> {
+    const MAX_MARKS: usize = 50;
+    let mut events =
+        db.list_code_events_by_kinds(conversation_id, &[KIND_CONTEXT_COMPACTED], Some(MAX_MARKS))?;
+    // A query devolve `seq DESC` (mais recente primeiro); o transcript precisa
+    // da ordem cronológica.
+    events.reverse();
+    let mut marks = Vec::with_capacity(events.len());
+    for event in events {
+        let Some(payload) = decode::<CompactedPayload>(&event) else {
+            continue;
+        };
+        if payload.messages == 0 {
+            continue;
+        }
+        marks.push(CompactionMark {
+            id: format!("compaction-{}", event.seq),
+            messages: payload.messages,
+            tokens_freed: payload.tokens_freed,
+            method: payload.method,
+            fallback_from: payload.fallback_from,
+            after_message_id: payload.after_message_id,
+            created_at: event.created_at,
+        });
+    }
+    Ok(marks)
 }
 
 /// Persiste o uso de contexto do passo (chamado no fim de cada passo).
@@ -972,6 +1015,59 @@ mod tests {
         let stats: ContextStats = serde_json::from_str(legacy).expect("payload legado");
         assert_eq!(stats.used, 12_000);
         assert_eq!(stats.breakdown, ContextBreakdown::default());
+    }
+
+    #[test]
+    fn compaction_marks_list_chronologically_with_legacy_defaults() {
+        let db = db();
+        append(
+            &db,
+            "conv-1",
+            Some("turn-1"),
+            KIND_CONTEXT_COMPACTED,
+            &serde_json::json!({ "messages": 12, "tokensFreed": 900 }),
+        )
+        .expect("legado");
+        append(
+            &db,
+            "conv-1",
+            Some("turn-2"),
+            KIND_CONTEXT_COMPACTED,
+            &serde_json::json!({
+                "messages": 20,
+                "tokensFreed": 3_400,
+                "method": "anthropic",
+                "fallbackFrom": "openai-responses",
+                "afterMessageId": "user-2",
+            }),
+        )
+        .expect("novo");
+        // Payload inválido/sem mensagens não vira marca.
+        append(
+            &db,
+            "conv-1",
+            None,
+            KIND_CONTEXT_COMPACTED,
+            &serde_json::json!({ "tokensFreed": 1 }),
+        )
+        .expect("vazio");
+
+        let marks = compaction_marks(&db, "conv-1").expect("marcas");
+        assert_eq!(marks.len(), 2);
+        assert_eq!(marks[0].id, "compaction-1");
+        assert_eq!(marks[0].messages, 12);
+        assert_eq!(marks[0].tokens_freed, 900);
+        assert_eq!(marks[0].method, None);
+        assert_eq!(marks[0].fallback_from, None);
+        assert_eq!(marks[0].after_message_id, None);
+        assert!(marks[0].created_at > 0);
+        assert_eq!(marks[1].id, "compaction-2");
+        assert_eq!(marks[1].messages, 20);
+        assert_eq!(marks[1].tokens_freed, 3_400);
+        assert_eq!(marks[1].method.as_deref(), Some("anthropic"));
+        assert_eq!(marks[1].fallback_from.as_deref(), Some("openai-responses"));
+        assert_eq!(marks[1].after_message_id.as_deref(), Some("user-2"));
+        assert!(compaction_marks(&db, "outra").expect("vazio").is_empty());
     }
 
     #[test]

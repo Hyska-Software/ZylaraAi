@@ -405,7 +405,7 @@ describe('Composer — comandos /', () => {
     expect(screen.queryByRole('option', { name: /\/commit/ })).toBeNull();
   });
 
-  it('/compact chama a API e mostra erro honesto quando ainda não disponível', async () => {
+  it('/compact chama a API e mostra erro honesto quando a compactação falha', async () => {
     render(<Composer />);
 
     typeInComposer('/compact');
@@ -419,6 +419,29 @@ describe('Composer — comandos /', () => {
         expect.objectContaining({ description: expect.stringContaining('Compactação') }),
       ),
     );
+  });
+
+  it('/compact confirma o sucesso depois de atualizar o snapshot', async () => {
+    mocks.compactSession.mockResolvedValue(true);
+    mocks.getCodeSessionState.mockResolvedValue({
+      conversationId: 'c-1',
+      permissionMode: 'edit',
+      planMode: false,
+      todos: [],
+      jobs: [],
+      approvals: [],
+    });
+    render(<Composer />);
+
+    typeInComposer('/compact');
+    await screen.findByRole('option', { name: /\/compact/ });
+    fireEvent.keyDown(textarea(), { key: 'Enter' });
+
+    await waitFor(() => expect(mocks.compactSession).toHaveBeenCalledWith('c-1'));
+    await waitFor(() =>
+      expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Contexto compactado'),
+    );
+    expect(mocks.getCodeSessionState).toHaveBeenCalledWith('c-1');
   });
 
   it('/commit abre o painel Alterações', async () => {

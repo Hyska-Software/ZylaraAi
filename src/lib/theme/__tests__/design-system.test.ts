@@ -108,6 +108,10 @@ describe('Clesson-derived design-system tokens', () => {
       '.ui-tabs-indicator',
       '.ui-segmented-indicator',
       '.ui-nav-active',
+      '.ui-sidebar',
+      '.ui-sidebar-row',
+      '.ui-sidebar-cta',
+      '.ui-sidebar-footer',
       '.ui-user-bubble',
       '.ui-switch',
     ]) {
@@ -183,5 +187,25 @@ describe('Clesson-derived design-system tokens', () => {
     expect(css).toMatch(/html\.reduce-motion\s+\.ui-tab-panel[^{]*\{[^}]*animation:\s*none/);
     expect(css).toMatch(/html\.reduce-motion\s+\.ui-btn-motion:hover/);
     expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-tab-panel/);
+  });
+
+  it('ships the Clesson sidebar rail with tokenized active glow and reduced-motion neutralization', () => {
+    const css = readCss();
+
+    expect(css).toContain('@keyframes sidebar-rail-in');
+    expect(css).toMatch(
+      /\.ui-sidebar\s+\.ui-nav-active,[\s\S]{0,240}\.ui-sidebar\s+\.ui-sidebar-row\[data-active='true'\][^{]*\{[^}]*background-image:\s*linear-gradient/,
+    );
+    expect(css).toMatch(
+      /\.ui-sidebar\s+\.ui-nav-active::before,[\s\S]{0,240}\.ui-sidebar\s+\.ui-sidebar-row\[data-active='true'\]::before[^{]*\{[^}]*left:\s*calc\(-1 \* var\(--ui-sidebar-gutter\)\)/,
+    );
+    expect(css).toMatch(
+      /\.ui-sidebar\s+\.ui-nav-active::before,[\s\S]{0,420}box-shadow:\s*0 0 12px var\(--ui-accent-shadow-strong\)/,
+    );
+    expect(css).toMatch(/html\.reduce-motion\s+\.ui-sidebar\s+\.ui-nav-active::before/);
+    expect(css).toMatch(
+      /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-sidebar\s+\.ui-nav-active::before/,
+    );
+    expect(css).toMatch(/html\.reduce-motion\s+\.ui-sidebar button\.ui-sidebar-row:active/);
   });
 });

@@ -312,7 +312,7 @@ describe('CodeSidebar — chrome e ações', () => {
     expect(
       newAgent.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(newAgent.className).toContain('size-6');
+    expect(newAgent.className).toContain('size-7');
     expect(newAgent.className).not.toContain('w-full');
     expect(plugins.compareDocumentPosition(skills) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Abrir pasta' })).toBeNull();
@@ -389,7 +389,7 @@ describe('CodeSidebar — chrome e ações', () => {
 });
 
 describe('CodeSidebar — linhas alinhadas à borda esquerda', () => {
-  it('keeps the workspace list flush left with symmetric padding inside session rows', async () => {
+  it('keeps workspaces and sessions on the same 12px gutter with inset rows', async () => {
     mocks.listWorkspaces.mockResolvedValue([workspace()]);
     useChatStore.setState({
       conversations: [
@@ -397,16 +397,53 @@ describe('CodeSidebar — linhas alinhadas à borda esquerda', () => {
       ],
     });
     renderSidebar();
+    await screen.findByRole('button', { name: 'zylara-core' });
 
-    const row = await screen.findByRole('button', { name: 'Corrigir o build' });
-    expect(row.className).toContain('pl-2');
-    expect(row.className).toContain('pr-2');
+    const row = screen.getByRole('button', { name: 'Corrigir o build' });
+    expect(row.className).toContain('min-w-0');
+    expect(row.className).toContain('px-1.5');
+    const shell = row.parentElement;
+    expect(shell?.className).toContain('ui-sidebar-row');
+    expect(shell?.className).toContain('rounded-2xl');
+    expect(shell?.className).not.toContain('ml-2');
 
     const workspaces = screen.getByRole('region', { name: 'Workspaces' });
     expect(workspaces.className).not.toMatch(/(^|\s)(px|pl)-\d/);
-    expect(workspaces.className).toContain('pr-2');
+    const scroller = workspaces.querySelector('.overflow-y-auto');
+    expect(scroller?.classList.contains('scrollbar-none')).toBe(true);
+    expect(scroller?.className).not.toMatch(/(^|\s)(px|pl|pr)-\d/);
     expect(workspaces.querySelector('.ml-4')).toBeNull();
     expect(workspaces.querySelector('.pl-1\\.5')).toBeNull();
+
+    const aside = screen.getByRole('complementary', { name: 'Sessões' });
+    expect(aside.className).toContain('ui-sidebar');
+    expect(row.closest('.px-3')).not.toBeNull();
+  });
+
+  it('highlights the active workspace with a soft current tone and the active session with the rail', async () => {
+    mocks.listWorkspaces.mockResolvedValue([workspace()]);
+    useChatStore.setState({
+      conversations: [conversation({ id: 'c-1', title: 'Sessão ativa', workspaceId: 'ws-1' })],
+      activeId: 'c-1',
+    });
+    useUiStore.setState({ activeWorkspaceId: 'ws-1' });
+    renderSidebar();
+
+    const workspaceButton = await screen.findByRole('button', { name: 'zylara-core' });
+    expect(workspaceButton.getAttribute('aria-current')).toBe('true');
+    const workspaceShell = workspaceButton.parentElement;
+    expect(workspaceShell?.className).toContain('bg-accent-soft/35');
+    // Compact one-line project item with a plain glyph (no tile background/hairline).
+    expect(workspaceShell?.className).toContain('h-9');
+    expect(workspaceButton.className).toContain('h-8');
+    const glyphHost = workspaceButton.querySelector('svg')?.parentElement;
+    expect(glyphHost?.className).not.toMatch(/(^|\s)bg-/);
+    expect(glyphHost?.className).not.toContain('ring-');
+    expect(glyphHost?.className).not.toContain('rounded-');
+
+    const session = screen.getByRole('button', { name: 'Sessão ativa' });
+    expect(session.parentElement?.getAttribute('data-active')).toBe('true');
+    expect(session.parentElement?.querySelector('.ui-sidebar-nav-icon')).toBeNull();
   });
 });
 
@@ -509,14 +546,19 @@ describe('CodeSidebar — Workspaces reais', () => {
       activeId: 'c-done',
     });
     renderSidebar();
+    await screen.findByRole('button', { name: 'zylara-core' });
 
-    const row = await screen.findByRole('button', { name: 'Visão geral do projeto' });
+    const row = screen.getByRole('button', { name: 'Visão geral do projeto' });
     expect(within(row).getByText('App desktop local-first (Tauri 2 +...)')).toBeTruthy();
     expect(within(row).getByText('Concluída')).toBeTruthy();
     expect(within(row).getByText('00:01')).toBeTruthy();
     expect(within(row).getByTitle('DeepSeek V4.1 Flash')).toBeTruthy();
     expect(row.className).not.toContain('pr-8');
-    expect(row.parentElement?.querySelector('.bg-linear-to-l')).toBeTruthy();
+    const shell = row.parentElement;
+    expect(shell?.querySelector('.bg-linear-to-l')).toBeNull();
+    const trigger = screen.getByRole('button', { name: 'Opções de Visão geral do projeto' });
+    expect(shell?.contains(trigger)).toBe(true);
+    expect(trigger.className).not.toContain('absolute');
   });
 
   it('mostra a ferramenta ativa na linha de atividade da sessão', async () => {
@@ -1261,25 +1303,23 @@ describe('CodeSidebar — compact activity bar', () => {
     expect(screen.queryByRole('button', { name: 'Modo do aplicativo' })).toBeNull();
   });
 
-  it('keeps the rail inset above the workspaces header when nothing sits above it', () => {
+  it('keeps the workspaces section without a divider above it when the rail owns the top', () => {
     useAppStore.setState({ settings: settings({ legacyLayoutEnabled: false }) });
     renderSidebar();
 
     const workspaces = screen.getByRole('region', { name: 'Workspaces' });
-    expect(workspaces.className).toContain('pr-2');
-    // Same 8px inset the compact rail uses on its own column.
-    expect(workspaces.className).toContain('pt-2');
-    expect(workspaces.className).not.toContain('pt-3');
     expect(workspaces.className).not.toContain('border-t');
+    expect(workspaces.parentElement?.className).not.toContain('mt-1.5');
+    expect(workspaces.closest('.px-3')).not.toBeNull();
   });
 
-  it('keeps the separation above the workspaces header in the classic layout', () => {
+  it('adds breathing space above the workspaces section in the classic layout', () => {
     useAppStore.setState({ settings: settings({ legacyLayoutEnabled: true }) });
     renderSidebar();
 
     const workspaces = screen.getByRole('region', { name: 'Workspaces' });
-    expect(workspaces.className).toContain('pt-3');
-    expect(workspaces.className).toContain('border-t');
+    expect(workspaces.className).not.toContain('border-t');
+    expect(workspaces.parentElement?.className).toContain('mt-1.5');
     // The settings row still owns the footer in the classic layout.
     expect(screen.getByRole('button', { name: /Configurações/ })).toBeTruthy();
   });
@@ -1289,7 +1329,7 @@ describe('CodeSidebar — compact activity bar', () => {
     renderSidebar();
 
     const aside = screen.getByRole('complementary', { name: 'Sessões' });
-    expect(aside.querySelector('.border-t.py-2')).toBeNull();
+    expect(aside.querySelector('.ui-sidebar-footer')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Configurações' })).toBeNull();
   });
 });

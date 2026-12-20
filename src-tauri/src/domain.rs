@@ -100,11 +100,38 @@ fn default_agent_kind() -> String {
     "zylara".to_string()
 }
 
+/// Marca persistida de uma compactação de contexto (`context/compacted`).
+///
+/// O `id` é estável (`compaction-<seq>` do evento) e permite ao renderer fazer
+/// upsert entre o evento ao vivo e o histórico recarregado. `afterMessageId` é
+/// a âncora visual no transcript (mensagem após a qual o divisor é desenhado);
+/// `messages` continua sendo o total de mensagens cobertas pelo resumo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompactionMark {
+    pub id: String,
+    #[serde(default)]
+    pub messages: u32,
+    #[serde(default)]
+    pub tokens_freed: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback_from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after_message_id: Option<String>,
+    #[serde(default)]
+    pub created_at: i64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConversationDetail {
     pub conversation: Conversation,
     pub messages: Vec<ChatMessage>,
+    /// Marcas de compactação persistidas (mais antiga → mais recente).
+    #[serde(default)]
+    pub compactions: Vec<CompactionMark>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

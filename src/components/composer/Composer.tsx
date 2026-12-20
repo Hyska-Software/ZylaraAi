@@ -549,12 +549,13 @@ export function Composer() {
             });
             return;
           }
-          void api
-            .compactSession(conversationId)
-            .then(() => toast.success(t('toasts.compacted')))
+          void useCodeStore
+            .getState()
+            .compact(conversationId)
+            .then((ok) => {
+              if (ok) toast.success(t('toasts.compacted'));
+            })
             .catch((error: unknown) => {
-              // O backend do harness ainda não implementa `/compact`: o toast
-              // precisa ser honesto em vez de fingir que a compactação ocorreu.
               toast.error(t('toasts.compactUnavailable'), {
                 description: describeError(error),
               });

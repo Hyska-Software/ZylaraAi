@@ -8,7 +8,7 @@ import { useReduceMotion } from '@/components/layout/hooks';
 import { providerSupportsPlan } from '@/lib/catalog';
 import { isConversationVisibleIn } from '@/lib/conversations';
 import { selectActiveMessages, useAppStore, useChatStore, useCodeStore, useUiStore } from '@/lib/store';
-import type { ChatMessage } from '@/lib/types';
+import type { ChatMessage, CompactionMark } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { MessageList } from './MessageList';
@@ -25,6 +25,8 @@ import { useAutoFollowScroll } from './useAutoFollowScroll';
 
 /** Stable empty list for the hidden/stale-session guard (avoids new arrays). */
 const NO_MESSAGES: ChatMessage[] = [];
+/** Stable empty list for conversations without compaction marks. */
+const NO_COMPACTIONS: CompactionMark[] = [];
 
 /** True when the turn that produced the last assistant message ended in error. */
 function lastAssistantFailed(messages: ChatMessage[]): boolean {
@@ -125,6 +127,17 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
     activeConversation === undefined ||
     isConversationVisibleIn(activeConversation, layoutMode);
   const messages = activeVisible ? activeMessages : NO_MESSAGES;
+  const compactions = useCodeStore((state) =>
+    activeId
+      ? (state.byConversation[activeId]?.compactions ?? NO_COMPACTIONS)
+      : NO_COMPACTIONS,
+  );
+  const compacting = useCodeStore((state) =>
+    activeId ? (state.byConversation[activeId]?.compacting ?? false) : false,
+  );
+  const compactionWarning = useCodeStore((state) =>
+    activeId ? (state.byConversation[activeId]?.compactionWarning ?? null) : null,
+  );
   const selectedProvider = useAppStore((state) =>
     state.providers.find((provider) => provider.id === state.selection.providerId),
   );
@@ -174,7 +187,7 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
   /* Follow content growth while the user is parked at the bottom. */
   useLayoutEffect(() => {
     notifyContentChanged();
-  }, [messages, pendingGateCount, notifyContentChanged]);
+  }, [messages, pendingGateCount, compactions, compacting, compactionWarning, notifyContentChanged]);
 
   /* Always start a conversation at its latest message. */
   useEffect(() => {
@@ -233,7 +246,15 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
         ) : (
           <div className="mx-auto w-full max-w-3xl px-6 pb-10 pt-6">
             <Slot name="chat.messages.before" owner={owner} />
-            {messages.length > 0 ? <MessageList messages={messages} streaming={streaming} /> : null}
+            {messages.length > 0 ? (
+              <MessageList
+                messages={messages}
+                streaming={streaming}
+                compactions={compactions}
+                compacting={compacting}
+                compactionWarning={compactionWarning}
+              />
+            ) : null}
             <Slot name="chat.messages.after" owner={owner} />
             {activeId && (layoutMode === 'code' || pendingGateCount > 0) ? (
               // Aprovação/pergunta pendente deve continuar visível e operável

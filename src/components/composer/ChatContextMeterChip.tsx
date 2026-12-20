@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { ContextMeter } from '@/components/agent';
 import { useCodeStore } from '@/lib/store';
 
@@ -8,11 +10,23 @@ import { useCodeStore } from '@/lib/store';
  * stats into the shared meter.
  */
 export function ChatContextMeterChip({ conversationId }: { conversationId: string }) {
-  const stats = useCodeStore((state) => state.byConversation[conversationId]?.context ?? null);
+  const { t } = useTranslation('agents');
+  const session = useCodeStore((state) => state.byConversation[conversationId]);
+  const stats = session?.context ?? null;
+  const compacting = session?.compacting ?? false;
+  const compactionMethod = session?.lastCompactionMethod;
+  const compactionWarning = session?.compactionWarning ?? null;
   if (!stats) return null;
   return (
     <ContextMeter
       stats={stats}
+      compacting={compacting}
+      compactionMethod={compactionMethod}
+      compactionWarning={
+        compactionWarning
+          ? t('context.compactionFailed', { message: compactionWarning })
+          : null
+      }
       className="rounded-lg hover:bg-accent-soft hover:text-foreground active:bg-accent-soft"
     />
   );

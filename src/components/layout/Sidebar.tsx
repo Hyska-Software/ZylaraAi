@@ -1,17 +1,16 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
   ChevronDown,
   ChevronRight,
   Code,
   Download,
   Ellipsis,
+  MessageSquare,
   Pencil,
   Pin,
   PinOff,
   Search,
-  Settings,
   SquarePen,
   Trash,
   Unlink,
@@ -29,12 +28,9 @@ import {
   conversationRowStatus,
   conversationRowTime,
 } from './conversationRowMeta';
-import { ConversationRowStatusChip } from './ConversationRowStatusChip';
 import { ConversationSubagents } from './ConversationSubagents';
 import { runningSubagentCount } from './conversationSubagentRows';
 import { useConversationSubagentCount } from './useConversationSubagentCount';
-import { LayoutModeSwitch } from './LayoutModeSwitch';
-import { FamilyAvatar } from '@/components/models/FamilyAvatar';
 import { PluginSlot } from '@/components/plugins/PluginHosts';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { ComponentSlot } from '@/components/plugins/ui/Slot';
@@ -55,41 +51,39 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  IconButton,
   Kbd,
   SortableList,
   sortableDropClass,
 } from '@/components/ui';
 import type { SortableListApi } from '@/components/ui';
 import { useIsCompact } from './hooks';
+import { SidebarSessionRow } from './SidebarSessionRow';
+import {
+  SidebarBody,
+  SidebarEmptyState,
+  SidebarFooter,
+  SidebarSectionHeader,
+} from './SidebarPrimitives';
+import {
+  SIDEBAR_ASIDE_CLASS,
+  SIDEBAR_CHROME_CLASS,
+  SIDEBAR_CTA_CLASS,
+  SIDEBAR_MENU_TRIGGER_CLASS,
+  SIDEBAR_NAV_CLASS,
+  SIDEBAR_NAV_ICON_CLASS,
+  SIDEBAR_SCROLLER_CLASS,
+} from './sidebarStyles';
 
 export interface SidebarProps {
   className?: string;
   /** Present when the sidebar is rendered as an overlay drawer (< 1024px). */
   onClose?: () => void;
-}
-
-interface MenuEntryProps {
-  icon: ReactNode;
-  children: ReactNode;
-  danger?: boolean;
-  onSelect: () => void;
-}
-
-function MenuEntry({ icon, children, danger, onSelect }: MenuEntryProps) {
-  return (
-    <DropdownMenu.Item
-      onSelect={() => onSelect()}
-      className={cn(
-        'flex cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] outline-none',
-        danger
-          ? 'text-danger data-[highlighted]:bg-danger-soft'
-          : 'text-foreground data-[highlighted]:bg-surface-hover',
-      )}
-    >
-      <span className={cn('shrink-0', danger ? 'text-danger' : 'text-foreground-subtle')}>{icon}</span>
-      {children}
-    </DropdownMenu.Item>
-  );
 }
 
 interface ConversationRowProps {
@@ -143,7 +137,7 @@ function ConversationRow({
     return (
       <div
         {...sortable.dropProps(conversation.id)}
-        className={cn('relative flex items-center', subagentCount > 0 && '-ml-2', sortableDropClass)}
+        className={cn('relative flex items-center rounded-2xl px-2 py-1', sortableDropClass)}
       >
         <input
           autoFocus
@@ -164,8 +158,8 @@ function ConversationRow({
           }}
           aria-label={t('shell.sidebar.renameAria')}
           className={cn(
-            'h-8 w-full min-w-0 rounded-lg bg-background px-2',
-            'text-[13px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-accent/30',
+            'h-9 w-full min-w-0 rounded-xl bg-surface-raised px-2.5 text-[13px] text-foreground outline-none',
+            'ring-1 ring-inset ring-border focus:ring-2 focus:ring-accent/40',
           )}
         />
       </div>
@@ -173,137 +167,111 @@ function ConversationRow({
   }
 
   const nestedId = `conversation-subagents-${conversation.id}`;
+  const toggle =
+    subagentCount > 0 ? (
+      <IconButton
+        label={
+          expanded
+            ? t('shell.sidebar.collapseSubagents')
+            : t('shell.sidebar.expandSubagents')
+        }
+        size="sm"
+        variant="ghost"
+        aria-expanded={expanded}
+        aria-controls={nestedId}
+        onClick={onToggleExpanded}
+        className="relative size-6 shrink-0 rounded-lg"
+      >
+        {expanded ? (
+          <ChevronDown className="size-3.5" />
+        ) : (
+          <ChevronRight className="size-3.5" />
+        )}
+        {liveSubagentCount > 0 ? (
+          <span
+            title={t('shell.sidebar.runningSubagentsTitle', { count: liveSubagentCount })}
+            className="absolute -right-1 -top-1 rounded-full bg-accent-soft px-1 text-[9px] font-medium leading-4 text-accent"
+          >
+            {liveSubagentCount}
+          </span>
+        ) : null}
+      </IconButton>
+    ) : undefined;
+
+  const menu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton
+          label={t('shell.sidebar.optionsAria')}
+          size="sm"
+          variant="ghost"
+          onClick={(event) => event.stopPropagation()}
+          className={SIDEBAR_MENU_TRIGGER_CLASS}
+        >
+          <Ellipsis className="size-4" />
+        </IconButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuItem
+          icon={
+            conversation.pinned ? (
+              <PinOff className="size-3.5" />
+            ) : (
+              <Pin className="size-3.5" />
+            )
+          }
+          onSelect={onTogglePin}
+        >
+          {conversation.pinned ? t('shell.menu.unpin') : t('shell.menu.pin')}
+        </DropdownMenuItem>
+        <DropdownMenuItem icon={<Pencil className="size-3.5" />} onSelect={onStartRename}>
+          {t('shell.menu.rename')}
+        </DropdownMenuItem>
+        <DropdownMenuItem icon={<Download className="size-3.5" />} onSelect={onExport}>
+          {t('shell.menu.export')}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          icon={
+            conversation.codeLinked ? (
+              <Unlink className="size-3.5" />
+            ) : (
+              <Code className="size-3.5" />
+            )
+          }
+          onSelect={onToggleCodeLink}
+        >
+          {conversation.codeLinked ? t('shell.menu.removeFromCode') : t('shell.menu.useInCode')}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="danger" icon={<Trash className="size-3.5" />} onSelect={onDelete}>
+          {t('actions.delete')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 
   return (
-    <div
-      {...sortable.dropProps(conversation.id)}
-      className={cn('group relative', subagentCount > 0 && '-ml-2', sortableDropClass)}
-    >
-      <div className="relative flex items-center">
-        {subagentCount > 0 ? (
-          <button
-            type="button"
-            aria-label={expanded ? t('shell.sidebar.collapseSubagents') : t('shell.sidebar.expandSubagents')}
-            aria-expanded={expanded}
-            aria-controls={nestedId}
-            onClick={onToggleExpanded}
-            className={cn(
-              'relative flex size-5 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
-              'transition-colors hover:bg-surface-hover hover:text-foreground',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            )}
-          >
-            {expanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
-            {liveSubagentCount > 0 ? (
-              <span
-                title={t('shell.sidebar.runningSubagentsTitle', { count: liveSubagentCount })}
-                className="absolute -right-1 -top-1 rounded-full bg-accent-soft px-1 text-[9px] font-medium leading-4 text-accent"
-              >
-                {liveSubagentCount}
-              </span>
-            ) : null}
-          </button>
-        ) : null}
-        <button
-          type="button"
-          {...sortable.itemProps(conversation.id)}
-          onClick={onSelect}
-          aria-current={active ? 'true' : undefined}
-          aria-label={conversation.title}
-          title={conversation.title}
-          className={cn(
-            'flex min-h-[52px] w-full min-w-0 flex-col gap-1 rounded-lg py-1.5 pl-2 pr-2 text-left',
-            'transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            !sortable.disabled && 'cursor-grab active:cursor-grabbing',
-            active
-              ? 'ui-nav-active'
-              : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
-          )}
-        >
-          <span className="flex min-w-0 items-center gap-1.5">
-            {conversation.pinned ? (
-              <Pin className="size-3.5 shrink-0 text-foreground-subtle" aria-hidden />
-            ) : null}
-            <span className="truncate text-xs font-medium">{conversation.title}</span>
-            <span className="ml-auto shrink-0 text-[11px] tabular-nums text-foreground-subtle">
-              {time}
-            </span>
-          </span>
-          <span className="flex min-w-0 items-center gap-1.5">
-            <FamilyAvatar family={model.family} name={model.name} size={12} title={model.name} />
-            <span className="min-w-0 flex-1 truncate text-[11px] text-foreground-muted">
-              {activity}
-            </span>
-            <ConversationRowStatusChip status={status} />
-          </span>
-        </button>
-
-        <span
-          aria-hidden
-          className={cn(
-            'pointer-events-none absolute inset-y-1 right-0 z-0 w-11 rounded-lg bg-linear-to-l to-transparent transition-opacity duration-150',
-            'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:group-has-[[data-state=open]]:opacity-100',
-            active ? 'from-surface' : 'from-surface group-hover:from-surface-hover',
-          )}
-        />
-
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
-            <button
-              type="button"
-              aria-label={t('shell.sidebar.optionsAria')}
-              onClick={(event) => event.stopPropagation()}
-              className={cn(
-                'absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md',
-                'text-foreground-subtle transition-colors duration-150 hover:bg-surface-active hover:text-foreground',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 lg:data-[state=open]:opacity-100',
-              )}
-            >
-              <Ellipsis className="size-4" />
-            </button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              align="end"
-              sideOffset={4}
-              className={cn(
-                'z-50 min-w-44 rounded-xl bg-surface-raised p-1 shadow-lg animate-fade-in',
-              )}
-            >
-              <MenuEntry
-                icon={conversation.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
-                onSelect={onTogglePin}
-              >
-                {conversation.pinned ? t('shell.menu.unpin') : t('shell.menu.pin')}
-              </MenuEntry>
-              <MenuEntry icon={<Pencil className="size-3.5" />} onSelect={onStartRename}>
-                {t('shell.menu.rename')}
-              </MenuEntry>
-              <MenuEntry icon={<Download className="size-3.5" />} onSelect={onExport}>
-                {t('shell.menu.export')}
-              </MenuEntry>
-              <MenuEntry
-                icon={conversation.codeLinked ? <Unlink className="size-3.5" /> : <Code className="size-3.5" />}
-                onSelect={onToggleCodeLink}
-              >
-                {conversation.codeLinked ? t('shell.menu.removeFromCode') : t('shell.menu.useInCode')}
-              </MenuEntry>
-              <DropdownMenu.Separator className="my-1 h-px bg-border" />
-              <MenuEntry icon={<Trash className="size-3.5" />} danger onSelect={onDelete}>
-                {t('actions.delete')}
-              </MenuEntry>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
-      </div>
-
-      {expanded && subagentCount > 0 ? (
-        <div id={nestedId}>
-          <ConversationSubagents conversationId={conversation.id} />
-        </div>
-      ) : null}
-    </div>
+    <SidebarSessionRow
+      conversationId={conversation.id}
+      title={conversation.title}
+      active={active}
+      pinned={conversation.pinned}
+      time={time}
+      activity={activity}
+      model={model}
+      status={status}
+      sortable={sortable}
+      onSelect={onSelect}
+      toggle={toggle}
+      menu={menu}
+      nested={
+        expanded && subagentCount > 0 ? (
+          <div id={nestedId}>
+            <ConversationSubagents conversationId={conversation.id} />
+          </div>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -428,151 +396,146 @@ export function Sidebar({ className, onClose }: SidebarProps) {
   };
 
   return (
-    <aside
-      aria-label={t('shell.sidebar.aria')}
-      className={cn('flex h-full w-full min-w-0 flex-col bg-surface', className)}
-    >
-      <SidebarChromeRow onClose={onClose} />
+    <aside aria-label={t('shell.sidebar.aria')} className={cn(SIDEBAR_ASIDE_CLASS, className)}>
+      <SidebarChromeRow onClose={onClose} className={SIDEBAR_CHROME_CLASS} />
 
-      <div className="flex items-center gap-1.5 px-3 pb-1.5 pt-2">
+      <SidebarBody>
         <Button
           variant="secondary"
           size="md"
           onClick={handleNewChat}
-          leftIcon={<SquarePen className="size-4" />}
-          className="h-9 flex-1 justify-start rounded-xl px-3 text-[13px] font-medium"
+          leftIcon={<SquarePen className="size-4 text-accent" strokeWidth={1.75} />}
+          className={SIDEBAR_CTA_CLASS}
         >
           {t('shell.sidebar.newChat')}
         </Button>
-      </div>
 
-      {/* Order comes from the plugin navigation registry (host entries first). */}
-      <PluginSlot slot="chat.sidebar.header" className="px-3" compact />
-      <Slot name="sidebar.nav.before" owner={{ layout: 'chat' }} />
-      {nav.map((entry) => {
-        const active =
-          entry.source === 'plugin'
-            ? pluginPages?.pluginId === entry.pluginId && pluginPages.pageId === entry.page
-            : !pluginPages && activeView === entry.page;
-        return (
-          <SidebarNavItem
-            key={entry.key}
-            entry={entry}
-            active={active}
-            onSelect={() => {
-              openNavTarget(entry);
-              if (isCompact) onClose?.();
-            }}
-          />
-        );
-      })}
-      <Slot name="sidebar.nav.after" owner={{ layout: 'chat' }} />
-      <PluginSidebarTabStrip layout="chat" />
-      <PluginSidebarTabHost layout="chat" />
+        {/* Order comes from the plugin navigation registry (host entries first). */}
+        <PluginSlot slot="chat.sidebar.header" className="min-w-0" compact />
+        <Slot name="sidebar.nav.before" owner={{ layout: 'chat' }} />
+        {nav.map((entry) => {
+          const active =
+            entry.source === 'plugin'
+              ? pluginPages?.pluginId === entry.pluginId && pluginPages.pageId === entry.page
+              : !pluginPages && activeView === entry.page;
+          return (
+            <SidebarNavItem
+              key={entry.key}
+              entry={entry}
+              active={active}
+              onSelect={() => {
+                openNavTarget(entry);
+                if (isCompact) onClose?.();
+              }}
+            />
+          );
+        })}
+        <Slot name="sidebar.nav.after" owner={{ layout: 'chat' }} />
+        <PluginSidebarTabStrip layout="chat" appearance="inset" />
+        <PluginSidebarTabHost layout="chat" appearance="inset" />
 
-      <button
-        type="button"
-        onClick={() => setCommandPaletteOpen(true)}
-        className={cn(
-          'mx-3 mt-1 flex h-8 items-center gap-2 rounded-lg px-2 text-[13px] text-foreground-muted',
-          'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-        )}
-      >
-        <Search className="size-4 shrink-0" />
-        <span className="min-w-0 truncate">{t('shell.sidebar.search')}</span>
-        <span className="ml-auto flex shrink-0 items-center gap-0.5">
-          <Kbd>{modKey}</Kbd>
-          <Kbd>K</Kbd>
-        </span>
-      </button>
+        <button
+          type="button"
+          onClick={() => setCommandPaletteOpen(true)}
+          className={SIDEBAR_NAV_CLASS}
+        >
+          <Search aria-hidden className={SIDEBAR_NAV_ICON_CLASS} strokeWidth={1.75} />
+          <span className="min-w-0 flex-1 truncate">{t('shell.sidebar.search')}</span>
+          <span className="ml-auto flex shrink-0 items-center gap-0.5">
+            <Kbd>{modKey}</Kbd>
+            <Kbd>K</Kbd>
+          </span>
+        </button>
 
-      <div className="mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-2 pb-2">
-        {conversationsLoading && conversations.length === 0 ? (
-          <div className="flex flex-col gap-2 px-1 py-3" role="status" aria-label={t('shell.sidebar.loading')}>
-            {[0, 1, 2, 3].map((index) => (
-              <div key={index} className="h-7 animate-pulse rounded-lg bg-surface-hover motion-reduce:animate-none" />
-            ))}
-          </div>
-        ) : groups.length === 0 ? (
-          <p className="px-2 py-6 text-center text-xs leading-relaxed text-foreground-subtle">
-            {t('shell.sidebar.emptyTitle')}
-            <br />
-            {t('shell.sidebar.emptyHint')}
-          </p>
-        ) : (
-          groups.map((group) => (
-            <section key={group.id} aria-label={group.label} className="mb-1">
-              <h2 className="pb-1 pl-2 pt-3 text-[11px] font-medium text-foreground-subtle">{group.label}</h2>
-              <SortableList
-                ids={group.conversations.map((conversation) => conversation.id)}
-                label={group.label}
-                itemLabel={(id) => group.conversations.find((conversation) => conversation.id === id)?.title ?? id}
-                onReorder={(ids) => void useChatStore.getState().reorderConversations(ids)}
-              >
-                {(sortable) => (
-                  <div ref={sortable.containerRef} className="flex flex-col gap-0.5">
-                    {group.conversations.map((conversation) => (
-                      <Slot
-                        key={conversation.id}
-                        name="sidebar.conversation.row.frame"
-                        owner={{ conversation, active: conversation.id === activeId }}
-                      >
-                        <ComponentSlot
-                          name="sidebar.conversation.row"
-                          fallback={ConversationRow as unknown as PluginComponent}
-                          props={{
-                            conversation,
-                            active: conversation.id === activeId,
-                            renaming: renamingId === conversation.id,
-                            renameValue,
-                            expanded: expandedIds.has(conversation.id),
-                            onToggleExpanded: () => handleToggleExpanded(conversation.id),
-                            sortable,
-                            onSelect: () => handleSelect(conversation.id),
-                            onStartRename: () => handleStartRename(conversation),
-                            onRenameValueChange: setRenameValue,
-                            onCommitRename: handleCommitRename,
-                            onCancelRename: handleCancelRename,
-                            onTogglePin: () => handleTogglePin(conversation),
-                            onToggleCodeLink: () => void handleToggleCodeLink(conversation),
-                            onExport: () => void handleExport(conversation),
-                            onDelete: () => setDeleteTarget(conversation),
-                          }}
-                        />
-                      </Slot>
-                    ))}
-                  </div>
-                )}
-              </SortableList>
-            </section>
-          ))
-        )}
-      </div>
-
-      <div className="border-t border-border px-2 py-2">
-        <PluginSlot slot="chat.sidebar.footer" className="mb-1 px-1" compact />
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              setSettingsOpen(true);
-              if (isCompact) onClose?.();
-            }}
-            className={cn(
-              'flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-[13px] text-foreground-muted',
-              'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            )}
-          >
-            <Settings className="size-4" />
-            <span className="truncate">{t('shell.sidebar.settings')}</span>
-          </button>
-          <LayoutModeSwitch onSelect={onClose} />
+        <div className={SIDEBAR_SCROLLER_CLASS}>
+          {conversationsLoading && conversations.length === 0 ? (
+            <div
+              className="flex flex-col gap-1 py-2"
+              role="status"
+              aria-label={t('shell.sidebar.loading')}
+            >
+              {[0, 1, 2, 3].map((index) => (
+                <div
+                  key={index}
+                  className="h-[46px] animate-pulse rounded-2xl bg-surface-hover/70 motion-reduce:animate-none"
+                />
+              ))}
+            </div>
+          ) : groups.length === 0 ? (
+            <SidebarEmptyState
+              icon={MessageSquare}
+              title={t('shell.sidebar.emptyTitle')}
+              description={t('shell.sidebar.emptyHint')}
+              className="mt-1"
+            />
+          ) : (
+            groups.map((group) => (
+              <section key={group.id} aria-label={group.label} className="mb-1">
+                <SidebarSectionHeader label={group.label} className="pb-1 pt-1.5" />
+                <SortableList
+                  ids={group.conversations.map((conversation) => conversation.id)}
+                  label={group.label}
+                  itemLabel={(id) =>
+                    group.conversations.find((conversation) => conversation.id === id)?.title ?? id
+                  }
+                  onReorder={(ids) => void useChatStore.getState().reorderConversations(ids)}
+                >
+                  {(sortable) => (
+                    <div ref={sortable.containerRef} className="flex flex-col gap-0.5">
+                      {group.conversations.map((conversation) => (
+                        <Slot
+                          key={conversation.id}
+                          name="sidebar.conversation.row.frame"
+                          owner={{ conversation, active: conversation.id === activeId }}
+                        >
+                          <ComponentSlot
+                            name="sidebar.conversation.row"
+                            fallback={ConversationRow as unknown as PluginComponent}
+                            props={{
+                              conversation,
+                              active: conversation.id === activeId,
+                              renaming: renamingId === conversation.id,
+                              renameValue,
+                              expanded: expandedIds.has(conversation.id),
+                              onToggleExpanded: () => handleToggleExpanded(conversation.id),
+                              sortable,
+                              onSelect: () => handleSelect(conversation.id),
+                              onStartRename: () => handleStartRename(conversation),
+                              onRenameValueChange: setRenameValue,
+                              onCommitRename: handleCommitRename,
+                              onCancelRename: handleCancelRename,
+                              onTogglePin: () => handleTogglePin(conversation),
+                              onToggleCodeLink: () => void handleToggleCodeLink(conversation),
+                              onExport: () => void handleExport(conversation),
+                              onDelete: () => setDeleteTarget(conversation),
+                            }}
+                          />
+                        </Slot>
+                      ))}
+                    </div>
+                  )}
+                </SortableList>
+              </section>
+            ))
+          )}
         </div>
-      </div>
 
-      <Dialog open={deleteTarget !== null} onOpenChange={(open) => (open ? undefined : setDeleteTarget(null))}>
+        <SidebarFooter
+          settingsLabel={t('shell.sidebar.settings')}
+          onOpenSettings={() => {
+            setSettingsOpen(true);
+            if (isCompact) onClose?.();
+          }}
+          onSelectLayout={onClose}
+        >
+          <PluginSlot slot="chat.sidebar.footer" className="px-0" compact />
+        </SidebarFooter>
+      </SidebarBody>
+
+      <Dialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => (open ? undefined : setDeleteTarget(null))}
+      >
         <DialogContent size="sm">
           <DialogHeader>
             <DialogTitle>{t('shell.deleteDialog.title')}</DialogTitle>

@@ -100,7 +100,7 @@ export function ConversationSubagents({ conversationId, className }: Conversatio
     return (
       <div
         role="status"
-        className={cn('flex items-center gap-1.5 px-3 py-1 text-[11px] text-foreground-subtle', className)}
+        className={cn('flex items-center gap-1.5 px-2.5 py-1 text-[11px] text-foreground-subtle', className)}
       >
         <Spinner size="xs" />
         {t('common:shell.sidebar.subagentsLoading')}
@@ -110,7 +110,7 @@ export function ConversationSubagents({ conversationId, className }: Conversatio
 
   if (error) {
     return (
-      <p className={cn('px-3 py-1 text-[11px] text-danger', className)}>
+      <p className={cn('px-2.5 py-1 text-[11px] text-danger', className)}>
         {t('common:shell.sidebar.subagentsError')}
       </p>
     );
@@ -118,15 +118,15 @@ export function ConversationSubagents({ conversationId, className }: Conversatio
 
   if (rows.length === 0) {
     return (
-      <p className={cn('px-3 py-1 text-[11px] text-foreground-subtle', className)}>
+      <p className={cn('px-2.5 py-1 text-[11px] text-foreground-subtle', className)}>
         {t('common:shell.sidebar.subagentsEmpty')}
       </p>
     );
   }
 
   return (
-    <div className={cn('mb-1 flex flex-col gap-0.5 border-l border-border pl-2', className)}>
-      <p className="px-1 pt-0.5 text-[10px] font-medium text-foreground-subtle">
+    <div className={cn('mb-1 mt-0.5 flex flex-col gap-0.5 border-l border-border/80 pl-2', className)}>
+      <p className="px-1.5 pt-0.5 text-[10px] font-medium text-foreground-subtle">
         {t('common:shell.sidebar.subagentsTitle', { count: rows.length })}
       </p>
       <ul className="flex flex-col gap-0.5">
@@ -145,8 +145,8 @@ export function ConversationSubagents({ conversationId, className }: Conversatio
                 onClick={() => openSubagent(row)}
                 aria-label={`${t('chat:tool.openChat')}: ${row.description}`}
                 className={cn(
-                  'flex w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-left',
-                  'transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                  'ui-sidebar-row flex w-full min-w-0 items-center gap-1.5 rounded-xl px-1.5 py-1 text-left',
+                  'hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                 )}
               >
                 <Bot aria-hidden className="size-3.5 shrink-0 text-foreground-subtle" />
