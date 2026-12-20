@@ -2,14 +2,15 @@
 
 ## 1. Direction
 
-Zylara is a **calm, precise and premium** AI chat, inspired by ChatGPT's hierarchy and Claude's visual restraint, with its own identity: the Zylara brand — a violet rodent mascot `#5E34FB` with a lilac snout `#EADFFC` — used only at brand moments (logo, assistant avatar, splash, About). In the Windows and Linux icons the symbol appears on a transparent background; the light-graphite tile `#EBEBEB` is reserved for the favicon, the installer UI and the macOS icon.
+Zylara is a calm, precise desktop assistant with an **ambient violet identity**, the restrained glow and crisp component states of the Clesson UI reference, and Zylara's own visual grammar. The reference is a source of patterns, not a stylesheet to copy: its purple role maps to the active theme's `accent`, its green role to `success`, and its neutral layers to the Zylara surface tokens. Never paste its raw CSS colors, exact gradient definitions, or mascot into the product.
 
 Principles:
-- **Content first**: the conversation occupies the center, with no heavy frames. Neutral surfaces, **no closed outlines** (separation comes from surface contrast), 1px dividers only between content, and soft shadows on floating layers.
-- **Discreet motion**: 150–260ms transitions, ease-out; no exaggerated bounce. Respect `prefers-reduced-motion`.
-- **Comfortable density**: 1.7 text line height, 12–20px breathing blocks; maximum reading width 768px.
-- **Immediate feedback**: every action has a state (hover, active, loading, streaming, error).
-- **Accessibility**: visible focus, full keyboard navigation, ARIA in dialogs/menus, AA contrast.
+- **Content first, atmosphere second**: use tonal surface depth and selective, low-opacity ambient light; keep conversation and work surfaces quiet, avoid decorative frames, and preserve the 768px reading measure.
+- **Theme-aware by default**: every visual effect must work in Light, Dark, System, and installed themes through semantic tokens. The Clesson sample is dark-first, but Zylara does not force a dark palette.
+- **Hierarchy through tone and state**: use surface contrast for grouping, accent for active/primary states, and success/warning/danger only for their semantic feedback.
+- **Discreet motion**: most transitions are 150–260ms ease-out; compact hover feedback may be 120ms. Use subtle lift or fade only where useful, never exaggerated bounce. Respect both `prefers-reduced-motion` and the in-app `reduceMotion` preference.
+- **Comfortable density**: 1.7 text line height, 12–20px breathing blocks, compact controls and a maximum reading width of 768px.
+- **Immediate, accessible feedback**: every action has hover, pressed, focus, loading, streaming, disabled and error states as applicable; keyboard navigation, ARIA and AA contrast are mandatory.
 
 ## 2. Identity
 
@@ -23,60 +24,95 @@ Principles:
 | Theme | in the built-in **Zylara** theme (light and dark) the symbol keeps the official colors; in any other theme it takes the primary color (`accent` on the body, `background` in the snout/ears/paw cutouts and `foreground` on the eye). The tile, the favicon and the OS icons are never recolored |
 | Voice | Brazilian Portuguese, direct, without excess exclamation marks; technical terms in English when established |
 
+The Clesson sample's separate pixel-art character is **not** the Zylara logo. Agent avatars may use Zylara's existing pixel-art avatar system (`AgentAvatar`/`agentAvatar.ts`), but remain distinct from the official `BrandMark`, transparent by default, and governed by `docs/AGENTS.md` and `docs/new_design.md`.
+
 ## 3. Palette (tokens in `src/styles/globals.css`)
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| background | `#ffffff` | `#17171a` |
-| surface (sidebar) | `#f7f7f8` | `#101012` |
-| surface-raised | `#ffffff` | `#1e1e22` |
-| surface-hover | `#f0f0f2` | `#242429` |
-| foreground | `#0e0e11` | `#ececf1` |
-| foreground-muted | `#5f6066` | `#a1a1ab` |
-| foreground-subtle | `#8b8c93` | `#6f6f7a` |
-| border | `#e8e8ec` | `#28282e` |
-| border-strong | `#d9d9e0` | `#3a3a43` |
-| accent | `#6b4eff` | `#8b7bff` |
-| accent-soft | `#f1edff` | `#221d3a` |
-| success | `#16a34a` | `#4ade80` |
-| warning | `#b45309` | `#fbbf24` |
-| danger | `#dc2626` | `#f87171` |
-| user-bubble | `#f2f2f4` | `#242429` |
+| `background` | `#ffffff` | `#17171a` |
+| `surface` | `#f7f7f8` | `#101012` |
+| `surface-raised` | `#ffffff` | `#1e1e22` |
+| `surface-hover` | `#f0f0f2` | `#242429` |
+| `surface-active` | `#e9e9ed` | `#2b2b31` |
+| `foreground` | `#0e0e11` | `#ececf1` |
+| `foreground-muted` | `#5f6066` | `#a1a1ab` |
+| `foreground-subtle` | `#8b8c93` | `#6f6f7a` |
+| `border` / `border-strong` | `#e8e8ec` / `#d9d9e0` | `#28282e` / `#3a3a43` |
+| `accent` / `accent-hover` | `#6b4eff` / `#5a3df0` | `#8b7bff` / `#9b8dff` |
+| `accent-foreground` / `accent-soft` | `#ffffff` / `#f1edff` | `#121016` / `#221d3a` |
+| `success` / `success-soft` | `#16a34a` / `#eafaf0` | `#4ade80` / `#10231a` |
+| `warning` / `warning-soft` | `#b45309` / `#fff7e6` | `#fbbf24` / `#2a2110` |
+| `danger` / `danger-soft` | `#dc2626` / `#fef2f2` | `#f87171` / `#2b1313` |
+| `user-bubble` / `code-bg` | `#f2f2f4` / `#f7f7f8` | `#242429` / `#1c1c20` |
 
-Rules: never use loose hex values in components — always `bg-background`, `text-foreground-muted`, `divide-border`, etc. **No element draws a solid outline** (`border` without a side, static `outline` or a ring used as a frame): containment comes from the contrast between `background` → `surface` → `surface-hover`/`surface-raised`. `border`/`border-strong` exist only for 1px dividers (`border-t|b|l|r|x|y`, `divide-*`, `hr`, `Separator`), scrollbars, the slider track and the calendar grid. Exceptions: transient `:focus-visible` rings and the composer's animated track. GenUI and Markdown keep the frames they already had. The brand is served as a vector asset (`public/brand/`, see §2): in the built-in Zylara theme the official colors are preserved and, in any other theme, the symbol is recolored by the tokens (`BrandMark` with `tint="theme"` — body in `accent`, cutouts in `background`, eye in `foreground`; `tint="brand"` forces the official artwork, as in the default theme card in Settings › Themes). The active send button and the "thinking" state use only `accent`/`accent-soft`.
+These are the built-in Zylara values, not a palette to duplicate in components. `data/theme-tokens.json` and `docs/THEMES.md` define the complete token contract, including optional context and terminal colors, radii, and `ui-font`. Installed themes may override them. Map the reference's violet to `accent`/`accent-soft`, green to `success`/`success-soft`, and status yellow/red to `warning`/`danger` pairs; don't add Clesson-specific tokens or hard-code `#8b5cf6`, `#34d399`, or `rgba()` values.
+
+Rules: use semantic utilities such as `bg-background`, `text-foreground-muted`, `divide-border`, `bg-accent-soft` and `text-success`; do not use loose hex values in components. **Closed CSS `border` utilities stay forbidden** (`design-borders.test.ts` enforces it): hierarchy comes from tonal surfaces plus tokenized inset hairlines (`ring-1 ring-inset`, `.ui-card`/`.agent-frame` box-shadows built from `--border`/`--accent`), replacing the reference's four-sided strokes. `border`/`border-strong` remain for 1px dividers (`border-t|b|l|r|x|y`, `divide-*`, `hr`, `Separator`), scrollbars, slider tracks and calendar grids. Transient `:focus-visible` rings, the composer's animated track, and existing Markdown/GenUI frames are also allowed. All Clesson-derived helpers (`--ui-*`, `.ui-ambient-canvas`, `.ui-card`, `.ui-composer-card`, `.ui-btn-primary`, `.ui-nav-active`, `.ui-user-bubble`, `.ui-switch`) reference semantic tokens with `var()`/`color-mix`, so Light/Dark and installed themes recolor them automatically. The brand is served by vector assets (`public/brand/`, §2): `BrandMark tint="theme"` follows tokens; `tint="brand"` forces official artwork. The active send and thinking states use the accent palette (`accent`, `accent-soft`, and `accent-foreground` where contrast requires).
 
 ### 3.1 Button system
 
 `Button` and `IconButton` share one product-wide visual language across Chat,
-Code, Agents, Settings and the installer. They stay compact and frameless; the
-variant's surface and state color establish hierarchy, not an outline, gradient
-or shadow.
+Code, Agents, Settings and the installer. The Clesson gradient primary, tinted
+danger button and state glow are translated into the shared, theme-aware variants
+through token-derived utilities — never hard-coded colors. Do not fork the
+primitive; the variant's surface and state still establish hierarchy.
 
 | Variant | Treatment | Role |
 | --- | --- | --- |
-| `primary` | `button-primary` ink blend with `background` text; hover/pressed states move gradually toward `accent` | Main action, with a deliberate midpoint between neutral foreground and saturated accent |
-| `secondary` | `surface-hover` → `surface-active` | Neutral supporting action |
-| `subtle` | `accent-soft` + `accent` text | Low-emphasis, accent-related action |
-| `ghost` | Muted text; surface appears on hover/press | Quiet action, especially in dense toolbars |
-| `outline` | Foreground text on a transparent surface; surface appears on hover/press | Neutral action without a permanent border |
-| `danger` | `danger` fill + theme-aware `background` text | Destructive or dangerous action |
+| `primary` | `.ui-btn-primary`: `accent` → `accent-hover` gradient with `accent-foreground` text, token glow, background-position hover, 1px lift and 0.97 press (disabled/reduced-motion neutralize the motion) | Main action |
+| `secondary` | `surface-hover` + inset `border` hairline; hover `surface-active` and `accent` hairline | Neutral supporting action |
+| `subtle` | `accent-soft` + `accent` text + inset `accent/20` hairline | Low-emphasis, accent-related action |
+| `ghost` | Muted text; hover/press `accent-soft` + `accent` | Quiet action, especially in dense toolbars |
+| `outline` | Transparent foreground text + inset `border` hairline; hover `surface-hover`/`accent` | Neutral action without a permanent filled surface |
+| `danger` | Tinted `danger/10` fill + `danger` text + inset `danger/30` hairline; hover/press deepen the tint | Destructive or dangerous action |
 
-The three `button-primary*` tokens are derived in Oklab from the active theme's
-`foreground` and `accent` (72/28, 62/38 and 52/48). This keeps the primary
-distinct from neutral secondary actions without turning every CTA into a flat
-purple block, and its inverse text stays legible in light and dark themes.
-`IconButton` uses the same variants, defaults to `ghost`, and uses
-`accent-soft`/`accent` for a pressed state. Focus keeps the transient accent
-ring; loading remains a spinner + `aria-busy`, disabled controls remain visibly
-disabled. Existing target sizes stay at 32/36px for text buttons and 32/36/40px
-for icon buttons; small controls use `rounded-lg`, standard controls
-`rounded-xl`, and large icon controls `rounded-2xl`.
+The legacy `button-primary*` theme variables stay defined for compatibility, but
+the primary variant uses `.ui-btn-primary`: every stop and glow is derived from
+the active theme's `accent`/`accent-hover`/`accent-foreground`, so Light, Dark
+and installed themes recolor it automatically. `IconButton` uses the same
+variants, defaults to `ghost`, and adds `accent-soft`/`accent` plus a small token
+glow when `active`. Focus keeps the transient accent ring; loading remains a
+spinner + `aria-busy`; disabled controls remain visibly disabled. Existing
+target sizes stay at 32/36px for text buttons and 32/36/40px for icon buttons;
+small controls use `rounded-lg`, standard controls `rounded-xl`, and large icon
+controls `rounded-2xl`. Reduced motion removes the primary lift, press and
+background-position movement while preserving its gradient and glow.
+
+### 3.2 Clesson UI patterns, adapted to Zylara
+
+Use the following mapping as the component-level design reference. It adopts the
+library's violet ambient lighting, clear states, compact controls and rounded
+surfaces without importing its standalone HTML/CSS or changing shared APIs.
+
+| Reference pattern | Zylara adaptation |
+| --- | --- |
+| Dark canvas with violet and green radial light | `AppShell` gives `<main>` the `.ui-ambient-canvas` radial washes derived from `--ui-ambient-accent`/`--ui-ambient-success` (stronger in dark, subtle in light) without touching the optional body wallpaper. Agent ambient layers remain owned by `AgentSurfaces`. |
+| Layered cards, 16–18px radii, fine strokes and top glint | Use `.ui-card`/`.ui-composer-card`: tokenized surface gradient, top accent glint, inset `border` hairline and theme-aware elevation, paired with existing theme radii. No closed `border` utility; avoid stacking framed cards. |
+| Inter labels/headings and JetBrains Mono code | Keep the existing Inter Variable / JetBrains Mono Variable stack and type scale (§4). Use `tabular-nums` for metrics and `text-foreground-subtle` for secondary metadata; reserve mono for code, paths and technical values. |
+| Gradient CTA, icon buttons, hover elevation and pressed scaling | Use the shared `Button`/`IconButton` variants (§3.1), 32–40px targets and transient states. `.ui-btn-primary` carries the token-derived gradient, glow, 1px lift and 0.97 press; active icon buttons get `accent-soft` plus a small token glow. No pointer-tracking spotlights or raw gradient definitions. |
+| Pill badges, status dots and semantic colors | Use existing `Badge`/status components as compact pills (`rounded-full`) with `accent`, `success`, `warning` and `danger` semantics plus inset semantic hairlines. Motion in a status dot is optional decoration and must have a static equivalent; color is never the sole status signal. |
+| Inputs, selects, textarea, checkbox/radio, switch and range | Shared `Input`/`Textarea`/`NativeSelect` use 40px controls, `surface-hover` fill and transparent → `border` hover → accent focus hairline; `Label` is semibold. Native checkboxes/radios use the token gradient check (Markdown task-list boxes keep their class), `Switch` uses `.ui-switch` (40×23, gradient checked track) and `Slider` uses an accent thumb ring. Labels stay visible; checked/on, disabled, invalid and help states stay explicit. |
+| Sliding tabs, segmented control, filters and selection cards | Use Radix `Tabs`/`ToggleGroup` and the existing selectable-row patterns. Default tab lists use a `background` + inset-border track; active pills get `surface-hover`/accent ring/glow, underline tabs glow accent, and the sidebar variant uses `.ui-nav-item`. `SegmentedControl` raises the checked item with a hairline; keyboard/ARIA behavior is unchanged. |
+| Pixel-art mascot picker | Use the app's agent avatar model and `AgentAvatarPicker`; transparent avatar art stays unframed outside actual selection controls. Keep upload size/type constraints and localized names from the existing contract. Never use the Clesson sprite as Zylara branding. |
+| Alerts, toast, modal, tooltip and dropdown | Use shared alert/notice styles, Sonner, Radix Dialog/Popover/Tooltip and existing menu primitives. Dialogs use `.ui-card` + blurred backdrop; menus/popovers/tooltips use inset hairlines + `shadow-popover`/`shadow-elevated`; Sonner toasts map to tokens with an inset hairline and elevation; highlighted menu items use `accent-soft`. Keyboard dismissal and focus return remain mandatory. |
+| Progress, spinner and skeleton | Reuse shared progress/loading primitives. Accent progress uses a token gradient with motion-safe shimmer; pair progress with a label/value, keep skeleton dimensions representative, and provide reduced-motion/static states. |
+| Sortable table, search, selection and pagination | Keep compact table typography, a fixed/clear header, row hover/selected tones, sortable header affordance, accessible bulk selection and pagination. Put overflow on the table wrapper, not the app window; do not force `white-space: nowrap` where it harms narrow layouts. |
+| Collapsible sidebar, navigation rail and dashboard cards | Preserve the single 40px Tauri chrome row and current Chat/Code/Agents navigation. Active navigation in Chat, Code and Agents uses `.ui-nav-active` (accent gradient wash + inset left bar + accent text); collapse/resizing has visible focus and drag states. Dashboard cards (welcome suggestions, settings sections, theme cards) use `.ui-card`; layout width rules stay unchanged. |
+| Accordion, dropdown menus, drag reorder and file drop | Use Radix disclosure/menu where available; expose expanded/selected state. Dragging has a visible source and target, and file-drop targets announce supported formats, limits, hover, rejection and completion. Provide keyboard/non-drag alternatives for reordering and uploads. |
+| Chat bubbles, tool activity, code blocks and task composer | Keep Zylara's assistant transcript hierarchy and streaming semantics (§6–7). User messages use `.ui-user-bubble` (gradient derived from `user-bubble` + `accent`, asymmetric top corner); assistant text stays unframed. Composer uses `.ui-composer-card` with focus accent ring/glow; model pill gets a hairline and accent active states; code uses `code-bg` and JetBrains Mono. |
+
+The sample includes browser safe-area insets and a sticky documentation navigation;
+these are not copied into the desktop shell. Use the app's Tauri chrome, window
+constraints and responsive drawer rules (§5, §13). All visible copy remains
+localized through the existing locale files; the reference's uppercase eyebrow
+labels become concise sentence-case labels in the product.
 
 ## 4. Typography
 
 - Family: **Inter Variable** (`--font-sans`), Segoe UI fallback; monospace **JetBrains Mono Variable**.
 - The theme can switch the interface family with the `ui-font: mono` token (**Phosphor** theme): `<html>` receives `data-ui-font="mono"`, `--theme-ui-font` starts pointing to `--font-mono` and Inter's stylistic features (`cv11`/`ss01`/`ss03`) are turned off. The px scale does not change; without the token the UI stays in Inter.
-- Scale: 12 (meta) / 13 (labels) / 14.5 (UI) / 15 (chat body) / 17 (dialog title) / 20–24 (screen titles) / 32 (hero).
+- Scale: 12 (meta) / 13 (labels) / 14.5 (UI) / 15 (chat body) / 17 (dialog title) / 20–24 (screen titles) / 32 (hero). The Clesson sample's 11px uppercase overlines and 14px body are references for density, not new global sizes or copy casing.
 - Titles with `tracking-tight` (-0.011em); body 1.7; tables 13px.
 - Tabular numbers in metrics (`tabular-nums`).
 
@@ -99,7 +135,7 @@ for icon buttons; small controls use `rounded-lg`, standard controls
 - **Update available**: when there is a newer stable release, the sidebar chrome row shows a **28px pill** (`UpdateChip`) in the right slot, before the drawer close button: `ArrowUpCircle` icon + `v<version> available` (accent-soft, accent text; below 1024px only the icon) + chevron. It is both the persistent notice and the feedback: `Downloading 42%` with a 2px bar at the base, `Checking…`, `Install vX` (success-soft) and `Update failed` (danger-soft). Clicking opens a 360px popover with **What's new** (plain text, scrollable, link to GitHub), platform/size/SHA-256, progress in bytes/speed with Cancel, "Download verified", **Install now** / **Open folder**, "Not now" and "Skip this version". The button disappears when there is no update, when the version was skipped or during the silent automatic check; the manual check shows `Checking…`. Installation is never silent: on Windows it opens the existing installer wizard, on macOS it opens the DMG and on Linux it opens the package/AppImage. The same state and the same actions appear in **Settings → Updates**.
 - **Sidebar**: 272px (default), `bg-surface` (no divider border on the right), collapsible (⌘/Ctrl+B) and **resizable** by dragging the right edge (220–480px, persisted width; double click restores 272px; focus on the divider + ←/→ move 16px, Home/End go to the limits). Contains: "New chat" button (pill filled with `surface-raised`), **"Library"** item (opens the files page in place of the chat; always visible), **"Skills"** item right **below** Library (opens the management view in place of the chat; hidden when the panel is disabled in settings), search, grouped list (Pinned, Today, Yesterday, 7 days, 30 days, Older), footer with a settings shortcut and the layout selector (button with only the current mode icon that opens a simple list with icon and text).
 - **Chat**: `bg-background` panel (`rounded-tl-lg`) that hosts the `max-w-3xl` center column (768px), 24px padding, 28px spacing between messages.
-- **Composer**: sticky at the footer with a fade gradient; `rounded-3xl` container, `surface-raised` background, subtle shadow (no outline); grows up to 10 lines.
+- **Composer**: sticky at the footer with a fade gradient; `rounded-3xl` container using `.ui-composer-card` (`surface-raised` gradient, top glint, inset hairline and token elevation) that gains an accent hairline + 3px accent ring + outer glow on `:focus-within`; grows up to 10 lines. The toolbar stays compact with clear control states.
 - **Artifact panel**: side panel on the right, **resizable** by dragging the left edge (360–900px, default 480px; persisted width; double click restores 480px; focusable divider + ←/→/Home/End) and with **two modes** toggled by the header button (persisted preference): **overlay** (default — floats over the chat, 240ms slide-in, width limited to `92vw`) and **fixed/docked** (shares the row with the chat, which reflows and keeps at least 480px; available in windows ≥1120px — below that it automatically falls back to overlay; no shadow/slide). In both modes the width is re-clamped to the available space when the window resizes. With two content modes controlled by `uiStore`: **list** — "Artifacts" header with a counter, compact cards per artifact (type, name and size) and a discreet empty state — and **preview** — header with name, type, actions (View list, previous/next, Save as…, Open, Delete, Close) and scrollable content. The chat "+" button opens the panel on the list; clicking a card ("Open") opens the preview; "View list" returns to the list. The preview is type-specific (v1.5): **image/SVG** with a format bar + dimensions, zoom (−/+, fit to window, actual size), checkerboard background for transparency and pan by dragging; **PDF** with page navigation and zoom; **audio/video** with a native player and discreet metadata; **ZIP** with a summary and entry list (icon, name, size); **binary** with detected format and a collapsible hexdump (offset + ASCII); **Markdown** with a Document/Code toggle; **JSON** with a Tree/Code toggle (collapsible tree); **CSV/TSV** in a grid with a fixed header; **code/text** with syntax highlight, line numbers, line count and a line-wrap toggle. The panel header shows type (badge), size and language. Loading/error states have a spinner and "Try again"; unsupported formats fall back to the card with "Save as…"/"Open" and the reason.
 - **Sources panel**: the same side panel (same resizable width and same overlay/fixed modes, toggled by the same header button), opened by the **+ N sources** button on the citation chips; "Sources" header with a counter, a list of all sources used in the conversation (domain letter/initial, domain and truncated title) that open in the default browser, an empty state and a footer with the count. It is mutually exclusive with the artifact panel (opening one closes the other).
 - **Library page** (`activeView: 'library'`, in place of the chat column, opened by the sidebar "Library" item): header with "Back to chat", **Library** title and a short description; on the right, **search** (pill with icon and clear button), **sorting** (Recent/Oldest/Name/Size), **grid/list** toggle and primary **Upload files** button (multiple native picker; drag & drop with the page open). Below, the **pill filters** row: All · Favorites · Images · Documents · Code · Media · Others, with counts. The content is a **grid** of cards (`auto-fill`, 180px minimum) or a **list** of rows: card with the type tile in design system colors, truncated name (up to 2 lines), favorite star, actions menu (Rename, Favorite, Save as…, Open, Delete), **thumbnail** for images (PNG ≤512 px generated in the backend) or large type icon, and footer with `type · size`, date and origin ("Library" or conversation title). Clicking opens the **preview in a dialog** (same renderers as the artifact panel) with previous/next navigation, favorite, inline rename, save/open/delete and an "X of N" footer. States: loading (skeleton), error with "Try again", empty library (Upload files CTA) and filter with no results ("Clear filters"). No heavy frames, no bureaucratic table; same visual system and tokens as the rest of the app.
@@ -131,12 +167,12 @@ Chat, Code and Agents mount the same shared views (Library exists only in Chat).
 ### 6.1 Welcome (empty)
 
 - 64px brand mark with a soft glow, 32px title “Como posso ajudar?” and a muted subtitle.
-- A 2×2 grid of suggestion cards (icon, title, short description) that fill the composer.
+- A 2×2 grid of suggestion cards (`.ui-card`, icon, title, short description) that fill the composer.
 - Shortcut hint below (`⌘K` for commands, `⌘B` for the sidebar).
 
 ### 6.2 User message
 
-- Right-aligned `bg-user-bubble` bubble with `rounded-3xl` and `px-4 py-2.5`, up to 80% wide.
+- Right-aligned `.ui-user-bubble` bubble (`bg-user-bubble` fallback, token-derived `user-bubble` + `accent` gradient, inset accent hairline and soft shadow) with `rounded-3xl rounded-tr-lg` and `px-4 py-2.5`, up to 80% wide.
 - Attachments appear as chips above the text (type icon, truncated name, size).
 - Hover actions: copy and edit.
 
@@ -177,7 +213,7 @@ Chat, Code and Agents mount the same shared views (Library exists only in Chat).
 ```
 
 - Enter sends / Shift+Enter inserts a line break (configurable; Ctrl+Enter is an alternative).
-- Send button: 32px circle, `bg-foreground` in light/dark mode, `ArrowUp` icon; disabled when empty; changes to `Square` (stop) during streaming.
+- Send button: 32px circle using the shared primary variant (`.ui-btn-primary`: token-derived `accent` → `accent-hover` gradient, `accent-foreground` icon, token glow) when enabled, and a muted token surface when disabled; `ArrowUp` icon; disabled when empty; changes to `Square` (stop) during streaming. Disabled and reduced-motion states remove lift/press/background movement.
 - Attach: native file picker (`@tauri-apps/plugin-dialog`), with drag and drop on the window too.
 - **Chat tool toggles**: `Busca web` and `Criar arquivos` on/off (accent-soft when on), **icon only**; `aria-label`/`title` keep the full label. In Code layout, these controls give way to the **session controls** (below).
 - **Code variant**: the same control row replaces tool toggles with **session controls** — a **permission-mode chip** (`Leitura`/`Revisar`/`Editar`/`Autônomo`; new sessions inherit the default from Settings → Tools → Code sessions, initially **Autônomo**; menu explains each mode and updates optimistically with rollback) and an **icon-only Plan toggle** (`aria-pressed`; accent-soft when active). With Plan enabled, the field shows an **accent badge with an icon and “Plano” label** (`aria-label="Desativar modo Plano"` and tooltip) in the chip area beside `/goal`; clicking it disables the mode. The **goal button** follows the same pattern: toggles the `/goal` chip (accent and `aria-pressed` when armed; clicking the chip disables the intent) and opens the goal popover when a persistent goal exists. These controls sit beside the attachment button, before the model picker. `Busca web`/`Criar arquivos` remain in the Chat composer and Settings → Tools.
@@ -288,7 +324,12 @@ Option groups are named within dense pages (`SettingsGroupLabel`) without hiding
 | Drag reordering (lists and tabs) | lifted item (scale 1.03) follows the cursor; destination line fades in; neighbors and dropped item interpolate to the new position in 180ms ease-out-soft |
 | Agent surfaces | ambient backdrop blobs drift slowly (20–24s), cards/rows reveal with a 10px rise + fade (260ms), avatar halos pulse (4.8s), lift on hover (1px, 180ms); `prefers-reduced-motion` disables drift, reveal, halo and skeleton shimmer, keeping the static layout |
 | Streaming caret | blink 1.1s |
-| Button hover | 120ms |
+| Tabs and segmented controls | active surface/hairline/ring transitions in 150–180ms; no overshoot and no JS sliding indicator; keyboard behavior is unchanged |
+| Selectable cards and dashboard tiles | tokenized hairline/elevation transitions; no cursor-following spotlight |
+| Toggle and slider state | 150–200ms visual transition; value updates remain immediate and accessible |
+| Ambient canvas and cards | static radial washes/card gradient; no continuous background animation |
+| Progress | accent gradient shimmer while active; `reduceMotion`/`prefers-reduced-motion` keep a static gradient |
+| Button hover | 120–150ms; the primary action also animates gradient background-position (450ms) with a 1px lift/0.97 press, both removed when disabled or under reduced motion |
 
 With `reduceMotion` (setting or media query), remove transforms and shimmer; keep
 only fades. The setting adds `html.reduce-motion`, which also disables CSS
@@ -355,15 +396,18 @@ The following are literal pt-BR interface strings; they are kept as product copy
 
 ## 15. Forbidden anti-patterns
 
-- Gradients on regular buttons/text, colored shadows, neon borders.
+- Copying the Clesson sample's literal hex/rgba or exact gradient definitions, applying a fixed radial wallpaper to every view, gradients on **text**, pointer-tracking spotlights, or neon borders. The token-derived `.ui-ambient-canvas`, `.ui-card`/`.ui-composer-card` glints and `.ui-btn-primary` gradient/glow are the sanctioned recipes; every stop/shadow must come from semantic tokens (`var()`/`color-mix`) so Light, Dark and installed themes recolor them.
 - Excessive decorative emoji (only where the model's content includes them).
 - Cards inside cards without hierarchy.
 - Animations longer than 300ms for interactions.
 - Light gray text on a light background, or `opacity` as a substitute for color.
-- **Closed frames**: no element uses a four-sided `border`, static ring, or
-  `outline` as a frame — hierarchy comes from surfaces and spacing.
-  **Asymmetric dividers** are allowed only as uniform 1px lines between content
-  (`divide-y`, `border-b`, `hr`), never as a partial frame on one side.
+- **Closed CSS `border` utilities**: no TSX class list may draw a four-sided
+  `border` (the guard in `design-borders.test.ts` enforces it). Tokenized inset
+  hairlines/elevation are allowed as the Clesson surface recipe (`ring-1
+  ring-inset` or box-shadow utilities such as `.ui-card`, `.ui-btn-primary` and
+  `.agent-frame`), replacing the reference's four-sided strokes.
+  **Asymmetric dividers** remain uniform 1px content lines (`divide-y`,
+  `border-b`, `hr`), never a partial frame on one side.
 - **Markdown alert/tip boxes** (`> [!TIP]`, etc.): alerts render as neutral
   blocks (icon + label + text, without a box/background/border). Quotes are
   also unframed text.

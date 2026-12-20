@@ -16,7 +16,8 @@ export const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(function
     <TabsPrimitive.List
       ref={ref}
       className={cn(
-        variant === 'default' && 'inline-flex h-9 items-center gap-1 rounded-xl bg-surface p-1',
+        variant === 'default' &&
+          'inline-flex h-10 items-center gap-1 rounded-2xl bg-background p-1 ring-1 ring-inset ring-border',
         variant === 'sidebar' && 'flex flex-col items-stretch gap-0.5',
         className,
       )}
@@ -43,11 +44,11 @@ export const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>
         'disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none',
         '[&_svg]:size-4 [&_svg]:shrink-0',
         variant === 'pill' &&
-          'h-8 justify-center rounded-xl px-3 data-[state=active]:bg-surface-raised data-[state=active]:text-foreground data-[state=active]:shadow-sm',
+          'h-8 justify-center rounded-xl px-3 data-[state=active]:bg-surface-hover data-[state=active]:text-foreground data-[state=active]:shadow-glow-sm data-[state=active]:ring-1 data-[state=active]:ring-inset data-[state=active]:ring-accent/30 data-[state=active]:[&_svg]:text-accent',
         variant === 'underline' &&
-          'relative h-8 justify-center rounded-none px-2 data-[state=active]:text-foreground data-[state=active]:after:absolute data-[state=active]:after:inset-x-1 data-[state=active]:after:-bottom-px data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-accent',
+          'relative h-8 justify-center rounded-none px-2 data-[state=active]:text-foreground data-[state=active]:after:absolute data-[state=active]:after:inset-x-1 data-[state=active]:after:-bottom-px data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-accent data-[state=active]:after:shadow-[0_0_8px_var(--accent)] data-[state=active]:after:transition-[box-shadow] data-[state=active]:[&_svg]:text-accent',
         variant === 'sidebar' &&
-          'justify-start rounded-lg px-2.5 py-2 text-left data-[state=active]:bg-accent-soft data-[state=active]:text-accent hover:data-[state=inactive]:bg-surface-hover',
+          'ui-nav-item justify-start rounded-lg px-2.5 py-2 text-left hover:bg-surface-hover',
         className,
       )}
       {...props}

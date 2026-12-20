@@ -74,7 +74,7 @@ export function AgentSidebarFooter({
               'transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
               'motion-reduce:transition-none',
               current
-                ? 'bg-surface-active text-foreground'
+                ? 'ui-nav-active'
                 : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
             )}
           >

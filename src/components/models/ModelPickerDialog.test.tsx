@@ -206,7 +206,7 @@ describe('ModelPickerDialog', () => {
     const listbox = screen.getByRole('listbox', { name: 'Modelos do provedor' });
     expect(search.getAttribute('aria-controls')).toBe(listbox.id);
 
-    const current = screen.getByRole('option', { name: /DeepSeek V4\.1 Flash/ });
+    const current = screen.getByRole('option', { name: /DeepSeek V4\.1 Flash/, selected: true });
     expect(current.getAttribute('aria-selected')).toBe('true');
     expect(current.getAttribute('aria-disabled')).toBeNull();
     expect(search.getAttribute('aria-activedescendant')).toBe(current.id);

@@ -216,7 +216,7 @@ function ConversationRow({
             'transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             !sortable.disabled && 'cursor-grab active:cursor-grabbing',
             active
-              ? 'bg-surface-active text-foreground'
+              ? 'ui-nav-active'
               : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
           )}
         >
@@ -243,7 +243,7 @@ function ConversationRow({
           className={cn(
             'pointer-events-none absolute inset-y-1 right-0 z-0 w-11 rounded-lg bg-linear-to-l to-transparent transition-opacity duration-150',
             'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:group-has-[[data-state=open]]:opacity-100',
-            active ? 'from-surface-active' : 'from-surface group-hover:from-surface-hover',
+            active ? 'from-surface' : 'from-surface group-hover:from-surface-hover',
           )}
         />
 

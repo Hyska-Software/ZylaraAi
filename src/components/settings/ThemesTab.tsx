@@ -257,7 +257,7 @@ export function ThemesTab() {
                     key={entry.id}
                     data-theme-id={entry.id}
                     className={cn(
-                      'flex min-w-0 flex-col gap-3 rounded-xl p-3 transition-colors',
+                      'ui-card flex min-w-0 flex-col gap-3 rounded-2xl p-3 transition-colors',
                       active
                         ? ' bg-accent-soft/30'
                         : ' bg-surface-hover ',

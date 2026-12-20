@@ -7,14 +7,17 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'subtle' | 'dang
 export type ButtonSize = 'sm' | 'md' | 'icon' | 'icon-sm';
 
 export const buttonVariants: Record<ButtonVariant, string> = {
-  primary:
-    'bg-button-primary text-background font-semibold hover:bg-button-primary-hover active:bg-button-primary-active',
-  secondary: 'bg-surface-hover text-foreground hover:bg-surface-active active:bg-surface-active',
+  primary: 'ui-btn-primary text-accent-foreground font-semibold',
+  secondary:
+    'bg-surface-hover text-foreground ring-1 ring-inset ring-border hover:bg-surface-active hover:ring-accent/45 active:bg-surface-active',
   ghost:
-    'text-foreground-muted hover:bg-surface-hover hover:text-foreground active:bg-surface-active active:text-foreground',
-  subtle: 'bg-accent-soft text-accent hover:bg-accent-soft/80 active:bg-accent-soft/70',
-  danger: 'bg-danger text-background font-semibold hover:bg-danger/90 active:bg-danger/80',
-  outline: 'bg-transparent text-foreground hover:bg-surface-hover active:bg-surface-active',
+    'text-foreground-muted hover:bg-accent-soft hover:text-accent active:bg-accent-soft active:text-accent',
+  subtle:
+    'bg-accent-soft text-accent ring-1 ring-inset ring-accent/20 hover:bg-accent-soft/80 active:bg-accent-soft/70',
+  danger:
+    'bg-danger/10 text-danger font-semibold ring-1 ring-inset ring-danger/30 hover:bg-danger/15 active:bg-danger/20',
+  outline:
+    'bg-transparent text-foreground ring-1 ring-inset ring-border hover:bg-surface-hover hover:ring-accent/45 active:bg-surface-active',
 };
 
 export const buttonSizes: Record<ButtonSize, string> = {
@@ -37,7 +40,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 export const buttonBaseClasses =
   'relative inline-flex shrink-0 select-none items-center justify-center font-medium tracking-tight ' +
-  'transition-[color,background-color,opacity] duration-150 ease-out-soft ' +
+  'transition-[color,background-color,opacity,box-shadow,transform] duration-150 ease-out-soft ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background ' +
   'disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress ' +
   '[&_svg]:pointer-events-none [&_svg]:shrink-0 motion-reduce:transition-none';

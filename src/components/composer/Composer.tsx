@@ -71,7 +71,7 @@ import { ToolsToggle } from './ToolsToggle';
 function ComposerCardHost({ children }: Record<string, unknown>) {
   const recipe = useStyleRecipe(
     'chat.composer',
-    'relative rounded-3xl bg-surface-raised shadow-sm transition-[box-shadow] duration-150 ease-out-soft motion-reduce:transition-none focus-within:ring-1 focus-within:ring-accent/40',
+    'ui-composer-card relative rounded-3xl bg-surface-raised transition-[box-shadow] duration-150 ease-out-soft motion-reduce:transition-none',
   );
   return (
     <div className={recipe.className} data-variant={recipe.variantId ?? undefined}>

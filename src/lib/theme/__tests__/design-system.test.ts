@@ -1,0 +1,127 @@
+// @vitest-environment node
+/**
+ * Design-system source guards for the Clesson-derived visual language.
+ *
+ * Themes override semantic palette tokens inline on <html> and toggle `.dark`,
+ * so every new ambient/glow/hairline utility must be derived from those tokens
+ * with `var()`/`color-mix` instead of carrying a fixed palette of its own.
+ */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+import themeTokens from '@data/theme-tokens.json';
+
+const CSS_PATH = resolve(process.cwd(), 'src/styles/globals.css');
+
+function readCss(): string {
+  return readFileSync(CSS_PATH, 'utf8');
+}
+
+/** First declaration block that starts at `selector {`, brace-matched. */
+function firstBlock(css: string, selector: string): string {
+  const start = css.indexOf(`${selector} {`);
+  expect(start, `missing rule ${selector}`).toBeGreaterThan(-1);
+  const open = css.indexOf('{', start);
+  let depth = 0;
+  let close = css.length;
+  for (let index = open; index < css.length; index += 1) {
+    if (css[index] === '{') depth += 1;
+    else if (css[index] === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        close = index;
+        break;
+      }
+    }
+  }
+  return css.slice(open + 1, close);
+}
+
+const FIXED_COLOR = /(#[0-9a-f]{3,8}\b|rgba?\(\s*\d|hsla?\(\s*\d)/i;
+
+describe('Clesson-derived design-system tokens', () => {
+  it('keeps every required palette token in both built-in modes', () => {
+    const css = readCss();
+    const light = firstBlock(css, ':root');
+    const dark = firstBlock(css, '.dark');
+
+    for (const token of themeTokens.required) {
+      expect(light, `light --${token}`).toContain(`--${token}:`);
+      expect(dark, `dark --${token}`).toContain(`--${token}:`);
+    }
+  });
+
+  it('derives ambient, glow and shadow tokens from semantic palette tokens', () => {
+    const css = readCss();
+    const light = firstBlock(css, ':root');
+    const dark = firstBlock(css, '.dark');
+
+    for (const token of [
+      '--ui-ambient-accent',
+      '--ui-ambient-success',
+      '--ui-accent-shadow',
+      '--ui-accent-shadow-strong',
+    ]) {
+      expect(light, `light ${token}`).toContain(`${token}:`);
+      expect(dark, `dark ${token}`).toContain(`${token}:`);
+      expect(light, `light ${token} uses var()`).toMatch(new RegExp(`${token}:[^;]*var\\(--`));
+      expect(dark, `dark ${token} uses var()`).toMatch(new RegExp(`${token}:[^;]*var\\(--`));
+    }
+
+    const derivedLines = [light, dark]
+      .map((block) =>
+        block
+          .split('\n')
+          .filter((line) => /--ui-(ambient|accent|elevation|popover)/.test(line))
+          .join('\n'),
+      )
+      .join('\n');
+    expect(derivedLines).toContain('color-mix(');
+    expect(derivedLines).not.toMatch(FIXED_COLOR);
+  });
+
+  it('exposes theme-aware shadow utilities through Tailwind theme variables', () => {
+    const css = readCss();
+    const theme = firstBlock(css, '@theme inline');
+
+    expect(theme).toContain('--shadow-glow:');
+    expect(theme).toContain('--shadow-glow-strong:');
+    expect(theme).toContain('--shadow-elevated:');
+    expect(theme).toContain('--shadow-popover:');
+    expect(theme).toMatch(/--shadow-glow:[^;]*var\(--ui-accent-shadow\)/);
+    expect(theme).toMatch(/--shadow-elevated:[^;]*var\(--ui-elevation-shadow\)/);
+  });
+
+  it('ships the Clesson utilities without raw colors or closed borders', () => {
+    const css = readCss();
+    for (const selector of [
+      '.ui-ambient-canvas',
+      '.ui-card',
+      '.ui-composer-card',
+      '.ui-btn-primary',
+      '.ui-nav-active',
+      '.ui-user-bubble',
+      '.ui-switch',
+    ]) {
+      const block = firstBlock(css, selector);
+      expect(block.trim().length, `${selector} is not empty`).toBeGreaterThan(0);
+      expect(block, `${selector} raw color`).not.toMatch(FIXED_COLOR);
+      expect(block, `${selector} closed border`).not.toMatch(/(^|[;{\s])border(-[a-z]+)?\s*:/);
+    }
+  });
+
+  it('styles native checkbox and radio controls with themes while sparing Markdown task lists', () => {
+    const css = readCss();
+    expect(css).toContain("input[type='checkbox']:not(.zylara-task-checkbox)");
+    expect(css).toContain("input[type='radio']:not(.zylara-task-checkbox)");
+    expect(css).toMatch(/input\[type='checkbox'\][^{]*:checked/);
+    expect(css).toMatch(/input\[type='checkbox'\][^{]*:checked::after/);
+  });
+
+  it('neutralizes the new primary-button motion under the in-app reduce-motion setting', () => {
+    const css = readCss();
+    expect(css).toMatch(/html\.reduce-motion\s+\.ui-btn-primary[^{]*\{[^}]*transform:\s*none/);
+    expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-btn-primary/);
+  });
+});

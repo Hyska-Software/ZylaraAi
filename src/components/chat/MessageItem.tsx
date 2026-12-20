@@ -112,7 +112,7 @@ const UserMessageItem = memo(function UserMessageItem({
   };
   const bubble = useStyleRecipe(
     'chat.message.user',
-    'whitespace-pre-wrap break-words rounded-3xl bg-user-bubble px-4 py-2.5 text-[15px] leading-relaxed text-foreground',
+    'ui-user-bubble whitespace-pre-wrap break-words rounded-3xl rounded-tr-lg bg-user-bubble px-4 py-2.5 text-[15px] leading-relaxed text-foreground',
   );
 
   const startEditing = () => {
@@ -392,7 +392,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
         ) : null}
 
         {failed ? (
-          <div role="alert" className="mt-2 rounded-xl bg-danger-soft p-3">
+          <div role="alert" className="mt-2 rounded-xl bg-danger-soft p-3 ring-1 ring-inset ring-danger/25">
             <div className="flex items-start gap-2">
               <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" />
               <div className="min-w-0 flex-1">

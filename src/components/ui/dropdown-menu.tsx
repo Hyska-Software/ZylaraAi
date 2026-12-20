@@ -25,7 +25,7 @@ export const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenu
           align={align}
           collisionPadding={8}
           className={cn(
-            'z-[65] min-w-44 overflow-hidden rounded-xl bg-surface-raised p-1 text-foreground shadow-xl',
+            'z-[65] min-w-44 overflow-hidden rounded-2xl bg-surface-raised p-1 text-foreground shadow-popover ring-1 ring-inset ring-border',
             'data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out motion-reduce:animate-none',
             className,
           )}
@@ -53,7 +53,7 @@ export const DropdownMenuItem = React.forwardRef<HTMLDivElement, DropdownMenuIte
         data-variant={variant}
         className={cn(
           'relative flex cursor-default select-none items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] outline-none',
-          'transition-colors data-[highlighted]:bg-surface-hover data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+          'transition-colors data-[highlighted]:bg-accent-soft data-[highlighted]:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
           'data-[variant=danger]:text-danger data-[variant=danger]:data-[highlighted]:bg-danger-soft',
           '[&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-foreground-subtle',
           'data-[variant=danger]:[&_svg]:text-danger',
@@ -78,7 +78,7 @@ export const DropdownMenuSubTrigger = React.forwardRef<
       ref={ref}
       className={cn(
         'relative flex cursor-default select-none items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] outline-none',
-        'transition-colors data-[highlighted]:bg-surface-hover data-[state=open]:bg-surface-hover',
+        'transition-colors data-[highlighted]:bg-accent-soft data-[state=open]:bg-accent-soft',
         'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className,
       )}
@@ -101,7 +101,7 @@ export const DropdownMenuSubContent = React.forwardRef<
         sideOffset={sideOffset}
         collisionPadding={8}
         className={cn(
-          'z-[65] min-w-44 overflow-hidden rounded-xl bg-surface-raised p-1 text-foreground shadow-xl',
+          'z-[65] min-w-44 overflow-hidden rounded-2xl bg-surface-raised p-1 text-foreground shadow-popover ring-1 ring-inset ring-border',
           'data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out motion-reduce:animate-none',
           className,
         )}
@@ -120,7 +120,7 @@ export const DropdownMenuCheckboxItem = React.forwardRef<
       ref={ref}
       className={cn(
         'relative flex cursor-default select-none items-center gap-2 rounded-lg py-1.5 pl-7 pr-2 text-[13px] outline-none',
-        'transition-colors data-[highlighted]:bg-surface-hover data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'transition-colors data-[highlighted]:bg-accent-soft data-[highlighted]:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className,
       )}
       {...props}
@@ -143,7 +143,7 @@ export const DropdownMenuRadioItem = React.forwardRef<
       ref={ref}
       className={cn(
         'relative flex cursor-default select-none items-center gap-2 rounded-lg py-1.5 pl-7 pr-2 text-[13px] outline-none',
-        'transition-colors data-[highlighted]:bg-surface-hover data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'transition-colors data-[highlighted]:bg-accent-soft data-[highlighted]:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className,
       )}
       {...props}

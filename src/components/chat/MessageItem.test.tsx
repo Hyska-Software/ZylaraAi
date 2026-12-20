@@ -191,6 +191,7 @@ describe('MessageItem — mensagem normal do usuário (regressão)', () => {
     renderMessage(message());
 
     expect(screen.getByText('Ajuste os arquivos.')).toBeTruthy();
+    expect(screen.getByText('Ajuste os arquivos.').className).toContain('ui-user-bubble');
     expect(screen.getByRole('button', { name: 'Copiar mensagem' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Editar mensagem' })).toBeTruthy();
     expect(screen.queryByRole('separator')).toBeNull();

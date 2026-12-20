@@ -126,7 +126,7 @@ function SidebarAction({
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
         'disabled:pointer-events-none disabled:opacity-50',
         current
-          ? 'bg-surface-active text-foreground'
+          ? 'ui-nav-active'
           : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
       )}
     >
@@ -280,7 +280,7 @@ function SessionRowContent({
             'transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             !sortable.disabled && 'cursor-grab active:cursor-grabbing',
             active
-              ? 'bg-surface-active text-foreground'
+              ? 'ui-nav-active'
               : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
           )}
         >

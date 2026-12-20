@@ -136,7 +136,7 @@ export function AgentSidebarAgentRow({
         className={cn(
           'group/agent relative flex items-center rounded-xl pl-1 pr-1',
           'transition-colors duration-150 motion-reduce:transition-none',
-          active ? 'bg-surface-active' : 'hover:bg-surface-hover',
+          active ? 'ui-nav-active' : 'hover:bg-surface-hover',
         )}
       >
         <button

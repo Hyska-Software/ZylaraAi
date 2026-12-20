@@ -84,7 +84,7 @@ export function AgentSidebarChannelRow({
           'motion-reduce:transition-none',
           !sortable.disabled && 'cursor-grab active:cursor-grabbing',
           active
-            ? 'bg-surface-active text-foreground'
+            ? 'ui-nav-active'
             : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
         )}
       >

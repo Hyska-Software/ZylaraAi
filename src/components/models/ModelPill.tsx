@@ -726,7 +726,7 @@ export function ModelPill({
       <PopoverAnchor asChild>
         <div
           className={cn(
-            'no-drag inline-flex h-8 min-w-0 items-stretch overflow-hidden rounded-full bg-surface-hover',
+            'no-drag inline-flex h-8 min-w-0 items-stretch overflow-hidden rounded-full bg-surface-hover ring-1 ring-inset ring-border',
             'text-[13px] font-medium text-foreground transition-colors duration-150',
             'focus-within:ring-2 focus-within:ring-accent/40 focus-within:ring-offset-2 focus-within:ring-offset-background',
             disabled && 'pointer-events-none opacity-60',
@@ -750,9 +750,9 @@ export function ModelPill({
               'motion-reduce:transition-none disabled:cursor-not-allowed',
               locked
                 ? 'cursor-not-allowed text-foreground-subtle'
-                : 'hover:bg-surface-hover',
+                : 'hover:bg-accent-soft',
               compact && 'gap-1 pl-0.5 pr-1',
-              !locked && open && stage === 'model' && 'bg-surface-hover',
+              !locked && open && stage === 'model' && 'bg-accent-soft text-accent',
             )}
           >
             <FamilyAvatar
@@ -793,10 +793,10 @@ export function ModelPill({
             onClick={handleThinkingSegment}
             className={cn(
               'flex min-w-0 items-center gap-1 rounded-r-full px-1.5',
-              'transition-colors duration-150 hover:bg-surface-hover focus-visible:outline-none',
+              'transition-colors duration-150 hover:bg-accent-soft focus-visible:outline-none',
               'motion-reduce:transition-none disabled:cursor-not-allowed disabled:hover:bg-transparent',
               compact && 'px-1',
-              open && stage === 'thinking' && 'bg-surface-hover',
+              open && stage === 'thinking' && 'bg-accent-soft text-accent',
             )}
           >
             <Sparkles

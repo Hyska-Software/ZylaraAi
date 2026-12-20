@@ -124,7 +124,7 @@ export function WelcomeScreen() {
               whileHover={reduceMotion ? undefined : { y: -1 }}
               whileTap={reduceMotion ? undefined : { scale: 0.98 }}
               className={cn(
-                'group flex items-start gap-3 rounded-2xl bg-surface px-4 py-3.5 text-left',
+                'ui-card group flex items-start gap-3 rounded-2xl bg-surface px-4 py-3.5 text-left',
                 'transition-colors duration-150 hover:bg-surface-hover',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
               )}

@@ -17,7 +17,7 @@ export const DialogOverlay = React.forwardRef<
     <DialogPrimitive.Overlay
       ref={ref}
       className={cn(
-        'fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]',
+        'fixed inset-0 z-50 bg-black/50 backdrop-blur-sm',
         'data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out motion-reduce:animate-none',
         className,
       )}
@@ -54,7 +54,7 @@ export const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps
           ref={ref}
           className={cn(
             'pointer-events-auto relative flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden',
-            'rounded-2xl bg-surface-raised text-foreground shadow-2xl outline-none',
+            'ui-card rounded-2xl bg-surface-raised text-foreground outline-none',
             'data-[state=open]:animate-scale-in data-[state=closed]:animate-scale-out motion-reduce:animate-none',
             SIZES[size],
             className,
@@ -67,7 +67,7 @@ export const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps
               aria-label={t('actions.close')}
               className={cn(
                 'absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-lg text-foreground-subtle',
-                'transition-colors hover:bg-surface-hover hover:text-foreground',
+                'transition-colors hover:bg-accent-soft hover:text-accent',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
               )}
             >

@@ -40,7 +40,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(f
         buttonVariants[variant],
         SIZES[size],
         active &&
-          'bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent active:bg-accent-soft active:text-accent',
+          'bg-accent-soft text-accent shadow-glow-sm ring-1 ring-inset ring-accent/25 hover:bg-accent-soft hover:text-accent active:bg-accent-soft active:text-accent',
         className,
       )}
       {...props}

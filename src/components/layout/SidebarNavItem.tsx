@@ -32,7 +32,7 @@ export function NavItemHost({ icon, label, ariaLabel, active, badge, onSelect }:
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
         recipe.className,
         active
-          ? 'bg-surface-active text-foreground'
+          ? 'ui-nav-active'
           : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
       )}
     >

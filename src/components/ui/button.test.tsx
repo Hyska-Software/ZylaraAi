@@ -7,11 +7,10 @@ import { IconButton } from './icon-button';
 afterEach(() => cleanup());
 
 describe('button design system', () => {
-  it('uses a restrained accent blend for the primary action', () => {
-    expect(buttonVariants.primary).toContain('bg-button-primary');
-    expect(buttonVariants.primary).toContain('hover:bg-button-primary-hover');
-    expect(buttonVariants.primary).toContain('active:bg-button-primary-active');
-    expect(buttonVariants.primary).not.toContain('bg-accent ');
+  it('uses the token-derived gradient treatment for the primary action', () => {
+    expect(buttonVariants.primary).toContain('ui-btn-primary');
+    expect(buttonVariants.primary).toContain('text-accent-foreground');
+    expect(buttonVariants.primary).not.toContain('bg-linear-to-br');
   });
 
   it('keeps the semantic variants visually distinct and token-based', () => {

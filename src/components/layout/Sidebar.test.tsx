@@ -277,7 +277,7 @@ describe('Sidebar — item Skills', () => {
 
     const skills = skillsButton();
     expect(skills?.getAttribute('aria-current')).toBe('page');
-    expect(skills?.className).toContain('bg-surface-active');
+    expect(skills?.className).toContain('ui-nav-active');
 
     // "Novo chat" is not an active page.
     expect(
@@ -373,7 +373,7 @@ describe('Sidebar — item Biblioteca', () => {
 
     const library = libraryButton();
     expect(library?.getAttribute('aria-current')).toBe('page');
-    expect(library?.className).toContain('bg-surface-active');
+    expect(library?.className).toContain('ui-nav-active');
 
     // Neither the chat entry nor Skills is the current page.
     expect(

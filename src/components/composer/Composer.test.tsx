@@ -357,14 +357,14 @@ describe('Composer — variant por layoutMode (Chat | Code)', () => {
     expect(textarea.className).not.toContain('placeholder:text-foreground-subtle');
 
     const card = textarea.closest('.bg-surface-raised');
-    expect(card?.className).toContain('focus-within:ring-1');
+    expect(card?.className).toContain('ui-composer-card');
 
     const attach = screen.getByRole('button', { name: 'Anexar arquivos' });
     expect(attach.className).toContain('rounded-lg');
     expect(attach.parentElement?.className).not.toContain('border-t');
 
     const send = sendButton();
-    expect(send.className).toContain('bg-button-primary');
+    expect(send.className).toContain('ui-btn-primary');
     expect(send.className).toContain('rounded-full');
     expect(send.className).not.toContain('bg-linear-to-br');
   });

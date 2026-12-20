@@ -22,7 +22,7 @@ export function SettingsSection({
           <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">{description}</p>
         ) : null}
       </div>
-      <div className="rounded-xl bg-surface px-4 py-2">
+      <div className="ui-card rounded-2xl bg-surface px-4 py-2">
         {children}
       </div>
     </section>
@@ -75,7 +75,7 @@ export function CollapsibleSettingsSection({
           />
         </button>
       </h3>
-      <div id={contentId} hidden={!open} className="rounded-xl bg-surface px-4 py-2">
+      <div id={contentId} hidden={!open} className="ui-card rounded-2xl bg-surface px-4 py-2">
         {children}
       </div>
     </section>
