@@ -107,7 +107,7 @@ export function MessageQueueBar({
             key={item.id}
             className="ui-chat-source-card flex min-w-0 items-center gap-2 rounded-xl px-2 py-1.5"
           >
-            <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-surface-hover text-[10px] font-semibold tabular-nums text-foreground-subtle ring-1 ring-inset ring-border/60">
+            <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-surface-hover text-[10px] font-semibold tabular-nums text-foreground-subtle">
               {index + 1}
             </span>
             <span className="min-w-0 flex-1 truncate text-[11.5px] text-foreground-muted">

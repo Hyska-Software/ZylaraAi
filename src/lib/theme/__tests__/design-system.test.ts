@@ -119,13 +119,10 @@ describe('Clesson-derived design-system tokens', () => {
       '.ui-context-section',
       '.ui-context-bar',
       '.ui-user-bubble',
-      '.ui-chat-action-dock',
       '.ui-chat-capsule',
       '.ui-chat-panel',
       '.ui-chat-divider-line',
       '.ui-chat-divider-capsule',
-      '.ui-chat-typing-dot',
-      '.ui-chat-code-card',
       '.ui-chat-alert',
       '.ui-chat-edit-card',
       '.ui-chat-queue-tray',
@@ -133,8 +130,6 @@ describe('Clesson-derived design-system tokens', () => {
       '.ui-chat-source-card',
       '.ui-chat-jump',
       '.ui-chat-skeleton',
-      '.ui-chat-system-note',
-      '.ui-chat-turn',
       '.ui-switch',
     ]) {
       const block = firstBlock(css, selector);
@@ -244,7 +239,6 @@ describe('Clesson-derived design-system tokens', () => {
       expect(theme).toContain(token);
     }
     for (const name of [
-      'chat-dot-bounce',
       'chat-panel-in',
       'chat-divider-in',
       'chat-alert-in',
@@ -256,10 +250,31 @@ describe('Clesson-derived design-system tokens', () => {
     expect(css).toMatch(/html\.reduce-motion\s+button\.ui-chat-capsule:hover:not\(:disabled\)/);
     expect(css).toMatch(/html\.reduce-motion\s+\.ui-chat-jump:hover svg/);
     expect(css).toMatch(/html\.reduce-motion\s+\.ui-chat-skeleton\s*\{[^}]*background-image:\s*none/);
-    expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-chat-typing-dot/);
-    expect(css).toMatch(
-      /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-chat-turn\[data-streaming='true'\]::before/,
-    );
+    expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-chat-jump:hover svg/);
+  });
+
+  it('keeps transcript capsules, panels and cards transparent and borderless', () => {
+    const css = readCss();
+    for (const selector of [
+      '.ui-chat-capsule',
+      '.ui-chat-panel',
+      '.ui-chat-divider-capsule',
+      '.ui-chat-queue-tray',
+      '.ui-chat-source-chip',
+      '.ui-chat-source-card',
+    ]) {
+      const block = firstBlock(css, selector);
+      expect(block, `${selector} keeps no background fill`).not.toMatch(
+        /(^|[;{\s])background(-[a-z]+)?\s*:/,
+      );
+      expect(block, `${selector} keeps no inset hairline`).not.toMatch(
+        /(^|[;{\s])box-shadow\s*:[^;]*inset/,
+      );
+    }
+    expect(css).not.toContain('.ui-chat-typing-dot');
+    expect(css).not.toContain('chat-dot-bounce');
+    expect(css).not.toContain('.ui-chat-turn[data-streaming');
+    expect(css).not.toMatch(/\.ui-chat-(capsule|panel|divider-capsule|source-chip|source-card|queue-tray)[^{]*\{[^}]*box-shadow\s*:[^;]*inset/);
   });
 
   it('keeps the Settings rail tabs without the left-edge indicator', () => {

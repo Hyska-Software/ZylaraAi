@@ -49,8 +49,8 @@ export function CodeBlock({ code, language = 'text', label, className }: CodeBlo
   };
 
   return (
-    <div className={cn('ui-chat-code-card my-3 overflow-hidden rounded-2xl', className)}>
-      <div className="flex items-center gap-2 border-b border-border/70 px-3 py-2">
+    <div className={cn('my-3 overflow-hidden rounded-2xl', className)}>
+      <div className="flex items-center gap-2 px-3 py-2">
         <ChatIconTile size="xs" tone="neutral">
           <Code2 aria-hidden className="size-3" strokeWidth={1.9} />
         </ChatIconTile>

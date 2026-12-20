@@ -18,7 +18,7 @@ import { cn, copyText, formatDuration, formatTokens } from '@/lib/utils';
 import { AgentAvatar } from '@/components/agents/AgentAvatar';
 import { hasTraceText } from '@/lib/agentTrace';
 import { chatInteraction } from './interactionMotion';
-import { ChatActionDock, ChatIconTile, TypingDots } from './ChatPrimitives';
+import { ChatActionDock, ChatIconTile } from './ChatPrimitives';
 import { CitationChips } from './CitationChips';
 import { BrandMark } from './BrandMark';
 import { GoalRoundDivider } from './GoalRoundDivider';
@@ -345,11 +345,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
         />
       ) : null}
 
-      <div
-        className={cn(assistant.className, 'ui-chat-turn')}
-        data-variant={assistant.variantId ?? undefined}
-        data-streaming={isStreaming ? 'true' : undefined}
-      >
+      <div className={assistant.className} data-variant={assistant.variantId ?? undefined}>
         <Slot name="chat.message.body.frame" owner={owner}>
         {reasoning || reasoningActive || toolCalls.length > 0 || hasTraceText(message.trace) ? (
           <AgentSteps
@@ -374,7 +370,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
             data-live="true"
             className="ui-chat-capsule mt-1 inline-flex w-auto max-w-full items-center gap-2 rounded-full px-2.5 py-1.5 text-[12.5px] text-foreground-muted"
           >
-            <TypingDots />
+            <Spinner size="xs" className="text-accent" />
             <span>{phase === 'queued' ? t('message.queued') : t('message.generating')}</span>
           </div>
         ) : null}
@@ -565,9 +561,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
                     <span aria-hidden className="mx-1 h-3 w-px bg-border" />
                   ) : null}
                   {model ? (
-                    <span className="rounded-full bg-surface-hover/70 px-2 py-0.5 text-[11px] text-foreground-subtle ring-1 ring-inset ring-border/60">
-                      {model}
-                    </span>
+                    <span className="px-1 text-[11px] text-foreground-subtle">{model}</span>
                   ) : null}
                   {showTokenUsage && totalTokens ? (
                     <span className="px-1.5 text-[11px] tabular-nums text-foreground-subtle">
@@ -698,7 +692,7 @@ function MessageRole(props: MessageItemProps) {
 
 function SystemMessageHost({ message }: { message?: ChatMessage }) {
   return (
-    <div className="ui-chat-system-note mx-auto mt-4 w-fit max-w-full rounded-full px-3 py-1 text-center text-[12px] text-foreground-subtle">
+    <div className="mx-auto mt-4 w-fit max-w-full rounded-full px-3 py-1 text-center text-[12px] text-foreground-subtle">
       {message?.content}
     </div>
   );

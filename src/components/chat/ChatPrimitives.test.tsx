@@ -4,12 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { Brain } from 'lucide-react';
 
 import { useAppStore } from '@/lib/store';
-import {
-  ChatActionDock,
-  ChatIconTile,
-  TranscriptDivider,
-  TypingDots,
-} from './ChatPrimitives';
+import { ChatActionDock, ChatIconTile, TranscriptDivider } from './ChatPrimitives';
 
 function setReducedMotion(value: boolean): void {
   useAppStore.setState((state) => ({
@@ -33,7 +28,7 @@ describe('ChatIconTile', () => {
     expect(tile.getAttribute('aria-hidden')).toBe('true');
     expect(tile.className).toContain('size-8');
     expect(tile.className).toContain('bg-accent-soft');
-    expect(tile.className).toContain('ring-accent/25');
+    expect(tile.className).not.toContain('ring-');
   });
 
   it('keeps meaningful media exposed when decorative is false', () => {
@@ -47,15 +42,6 @@ describe('ChatIconTile', () => {
   });
 });
 
-describe('TypingDots', () => {
-  it('renders three decorative Clesson dots', () => {
-    const { container } = render(<TypingDots />);
-    const root = container.firstElementChild as HTMLElement;
-    expect(root.getAttribute('aria-hidden')).toBe('true');
-    expect(root.querySelectorAll('.ui-chat-typing-dot')).toHaveLength(3);
-  });
-});
-
 describe('ChatActionDock', () => {
   it('keeps the action dock hidden until hover/focus with slide motion only when allowed', () => {
     setReducedMotion(false);
@@ -66,7 +52,7 @@ describe('ChatActionDock', () => {
     );
     const dock = container.firstElementChild as HTMLElement;
     expect(dock.getAttribute('data-chat-action-dock')).not.toBeNull();
-    expect(dock.className).toContain('ui-chat-action-dock');
+    expect(dock.className).not.toContain('ring-');
     expect(dock.className).toContain('translate-y-1');
     expect(dock.className).toContain('group-hover/message:translate-y-0');
     unmount();

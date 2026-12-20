@@ -21,7 +21,7 @@ import { api } from '@/lib/api';
 import type { ToolCallRecord, ToolImageRef } from '@/lib/types';
 import { cn, copyText, formatDuration } from '@/lib/utils';
 import { chatInteraction } from './interactionMotion';
-import { ChatIconTile, TypingDots } from './ChatPrimitives';
+import { ChatIconTile } from './ChatPrimitives';
 import { CHAT_CAPSULE_CLASS, CHAT_PANEL_CLASS } from './chatStyles';
 
 export interface ToolCallRowProps {
@@ -99,7 +99,7 @@ function ExpandedOutput({
   };
   return (
     <div id={id} className={cn(CHAT_PANEL_CLASS, 'mt-1')}>
-      <div className="flex items-center gap-2 border-b border-border/70 px-2.5 py-1.5">
+      <div className="flex items-center gap-2 px-2.5 py-1.5">
         <ChatIconTile size="xs" tone={error ? 'danger' : 'neutral'}>
           <SquareTerminal aria-hidden className="size-3" strokeWidth={1.9} />
         </ChatIconTile>
@@ -123,7 +123,7 @@ function ExpandedOutput({
       </div>
       <pre
         tabIndex={0}
-        className="max-h-64 overflow-auto whitespace-pre-wrap break-words bg-background/50 p-2.5 font-mono text-[11px] leading-relaxed text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+        className="max-h-64 overflow-auto whitespace-pre-wrap break-words p-2.5 font-mono text-[11px] leading-relaxed text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
       >
         {body}
       </pre>
@@ -151,7 +151,7 @@ function ToolImageThumb({ image, index }: { image: ToolImageRef; index: number }
   }, [image.path]);
   if (failed) {
     return (
-      <span className="flex h-24 items-center justify-center rounded-xl bg-surface px-2 text-[10px] text-foreground-subtle ring-1 ring-inset ring-border/70">
+      <span className="flex h-24 items-center justify-center rounded-xl bg-surface px-2 text-[10px] text-foreground-subtle">
         {t('tool.imageUnavailable')}
       </span>
     );
@@ -161,7 +161,7 @@ function ToolImageThumb({ image, index }: { image: ToolImageRef; index: number }
       href={src}
       target="_blank"
       rel="noreferrer"
-      className="block overflow-hidden rounded-xl bg-background ring-1 ring-inset ring-border/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+      className="block overflow-hidden rounded-xl bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       aria-label={t('tool.openScreenshot', { index: index + 1 })}
     >
       <img
@@ -171,7 +171,7 @@ function ToolImageThumb({ image, index }: { image: ToolImageRef; index: number }
       />
     </a>
   ) : (
-    <span className="flex h-24 items-center justify-center rounded-xl bg-surface ring-1 ring-inset ring-border/70">
+    <span className="flex h-24 items-center justify-center rounded-xl bg-surface">
       <Spinner size="sm" />
     </span>
   );
@@ -270,7 +270,7 @@ export function ToolCallRow({
         </code>
       ) : null}
       {change ? (
-        <span className="shrink-0 rounded-full bg-surface-hover/60 px-1.5 py-0.5 font-mono text-[10px] tabular-nums ring-1 ring-inset ring-border/60">
+        <span className="shrink-0 rounded-full bg-surface-hover/60 px-1.5 py-0.5 font-mono text-[10px] tabular-nums">
           <span className="text-success">+{change.added}</span>{' '}
           <span className="text-danger">−{change.removed}</span>
         </span>
@@ -278,10 +278,8 @@ export function ToolCallRow({
       {exitCode != null ? (
         <span
           className={cn(
-            'shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums ring-1 ring-inset',
-            exitCode === 0
-              ? 'bg-success-soft text-success ring-success/25'
-              : 'bg-danger-soft text-danger ring-danger/25',
+            'shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums',
+            exitCode === 0 ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger',
           )}
         >
           exit {exitCode}
@@ -292,7 +290,7 @@ export function ToolCallRow({
           {formatDuration(duration)}
         </span>
       ) : null}
-      {running ? <TypingDots className="shrink-0" /> : null}
+      {running ? <Spinner size="xs" className="shrink-0 text-accent" /> : null}
       {failed ? (
         <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-danger" />
       ) : null}
@@ -351,12 +349,12 @@ export function ToolCallRow({
             <>
               <span
                 className={cn(
-                  'rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset',
+                  'rounded-full px-1.5 py-0.5 text-[10px] font-semibold',
                   liveSubagent.status === 'running'
-                    ? 'bg-accent-soft text-accent ring-accent/25'
+                    ? 'bg-accent-soft text-accent'
                     : liveSubagent.status === 'error'
-                      ? 'bg-danger-soft text-danger ring-danger/25'
-                      : 'bg-success-soft text-success ring-success/25',
+                      ? 'bg-danger-soft text-danger'
+                      : 'bg-success-soft text-success',
                 )}
               >
                 {liveSubagent.status === 'running'

@@ -387,7 +387,7 @@ describe('MessageItem — falha persistida', () => {
 });
 
 describe('MessageItem — superfícies Clesson', () => {
-  it('usa cápsula viva com TypingDots enquanto a resposta é gerada', () => {
+  it('usa cápsula viva com spinner circular enquanto a resposta é gerada', () => {
     render(
       <MessageItem
         message={message({
@@ -405,7 +405,8 @@ describe('MessageItem — superfícies Clesson', () => {
     const status = screen.getByRole('status');
     expect(status.className).toContain('ui-chat-capsule');
     expect(status.getAttribute('data-live')).toBe('true');
-    expect(status.querySelectorAll('.ui-chat-typing-dot')).toHaveLength(3);
+    expect(status.querySelector('svg.animate-spin')).not.toBeNull();
+    expect(status.querySelector('.ui-chat-typing-dot')).toBeNull();
     expect(status.textContent).toContain('Gerando resposta');
   });
 

@@ -116,7 +116,7 @@ function MarkdownPre({ children }: { children?: ReactNode }) {
   if (nodes.length === 0) return null;
   if (isBlockPreChild(nodes)) return <>{children}</>;
   return (
-    <pre className="my-3 overflow-x-auto rounded-xl bg-surface p-3 font-mono text-[12.5px] leading-6 text-foreground ring-1 ring-inset ring-border">
+    <pre className="my-3 overflow-x-auto rounded-xl p-3 font-mono text-[12.5px] leading-6 text-foreground">
       {children}
     </pre>
   );

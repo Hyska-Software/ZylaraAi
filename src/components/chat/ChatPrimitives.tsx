@@ -50,17 +50,6 @@ export function ChatIconTile({
   );
 }
 
-/** Clesson-style three-dot live indicator; purely decorative. */
-export function TypingDots({ className }: { className?: string }) {
-  return (
-    <span aria-hidden className={cn('inline-flex shrink-0 items-center gap-1', className)}>
-      <span className="ui-chat-typing-dot rounded-full" />
-      <span className="ui-chat-typing-dot rounded-full" />
-      <span className="ui-chat-typing-dot rounded-full" />
-    </span>
-  );
-}
-
 export interface ChatActionDockProps {
   children: ReactNode;
   align?: 'start' | 'end';
@@ -68,9 +57,10 @@ export interface ChatActionDockProps {
 }
 
 /**
- * Compact glass action dock under user and assistant messages. It stays out of
- * the reading flow at rest and surfaces smoothly on message hover or keyboard
- * focus-within; coarse pointers keep it visible through `[data-chat-action-dock]`.
+ * Compact borderless action dock under user and assistant messages. It stays
+ * out of the reading flow at rest and surfaces smoothly on message hover or
+ * keyboard focus-within; coarse pointers keep it visible through
+ * `[data-chat-action-dock]`.
  */
 export function ChatActionDock({ children, align = 'start', className }: ChatActionDockProps) {
   const reduceMotion = useReduceMotion();
@@ -112,9 +102,9 @@ export interface TranscriptDividerProps {
 }
 
 /**
- * Shared Clesson event divider: fading hairlines framing a glass capsule with a
- * tonal icon tile. Keeps the accessible role/label on the outer element so the
- * visible copy and the ARIA summary stay in sync.
+ * Shared Clesson event divider: fading rail lines framing a borderless capsule
+ * with a tonal icon tile. Keeps the accessible role/label on the outer element
+ * so the visible copy and the ARIA summary stay in sync.
  */
 export function TranscriptDivider({
   icon: Icon,

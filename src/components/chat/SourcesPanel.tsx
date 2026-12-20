@@ -55,7 +55,7 @@ function SourceRow({ citation }: { citation: Citation }) {
           </span>
         </span>
 
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-hover/60 text-foreground-subtle opacity-0 ring-1 ring-inset ring-border/60 transition-opacity duration-150 group-hover/source:opacity-100 group-focus-visible/source:opacity-100 motion-reduce:transition-none">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-hover/60 text-foreground-subtle opacity-0 transition-opacity duration-150 group-hover/source:opacity-100 group-focus-visible/source:opacity-100 motion-reduce:transition-none">
           <ExternalLink aria-hidden className="size-3.5" />
         </span>
       </button>

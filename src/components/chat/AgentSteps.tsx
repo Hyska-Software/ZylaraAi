@@ -61,7 +61,7 @@ import { useAppStore, useUiStore } from '@/lib/store';
 import type { ChatMessage } from '@/lib/types';
 import { cn, formatDuration, formatThinkingDuration, truncate } from '@/lib/utils';
 import { AutoFollowScrollArea } from './AutoFollowScrollArea';
-import { ChatIconTile, TypingDots } from './ChatPrimitives';
+import { ChatIconTile } from './ChatPrimitives';
 import { CHAT_CAPSULE_CLASS, CHAT_PANEL_CLASS } from './chatStyles';
 import { openExternalUrl } from './external';
 import { Markdown } from './Markdown';
@@ -204,7 +204,7 @@ function ReasoningRow({ text, streaming, label, durationMs = null }: ReasoningRo
                 ? t('trace.labelWithDuration', { label: title, duration })
                 : title}
             </span>
-            {streaming ? <TypingDots /> : null}
+            {streaming ? <Spinner size="xs" className="shrink-0 text-accent" /> : null}
             <ChevronDown
               aria-hidden
               className={cn(
@@ -353,7 +353,7 @@ function CompactToolRow({ row }: { row: Extract<CompactTurnRow, { kind: 'tool' }
             {row.detail}
           </code>
         ) : null}
-        {running ? <TypingDots className="ml-auto" /> : null}
+        {running ? <Spinner size="xs" className="ml-auto shrink-0 text-accent" /> : null}
         {failed ? (
           <TriangleAlert
             aria-hidden
@@ -580,7 +580,7 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
                 · {formatDuration(liveElapsed)}
               </span>
             ) : null}
-            {working ? <TypingDots className="ml-auto" /> : null}
+            {working ? <Spinner size="xs" className="ml-auto shrink-0 text-accent" /> : null}
             <ChevronDown
               aria-hidden
               className={cn(
@@ -796,7 +796,7 @@ function ExecutionGroup({
                 </span>
               </>
             ) : null}
-            {live ? <TypingDots className="ml-auto" /> : null}
+            {live ? <Spinner size="xs" className="ml-auto shrink-0 text-accent" /> : null}
             <ChevronDown
               aria-hidden
               className={cn(

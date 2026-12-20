@@ -20,14 +20,15 @@ afterEach(() => {
 });
 
 describe('CodeBlock — surfaces Clesson', () => {
-  it('uses the hairline code card, numbered lines and copies only the code', async () => {
+  it('uses a borderless code card, numbered lines and copies only the code', async () => {
     const code = 'const a = 1;\nconst b = 2;';
     const { container } = render(<CodeBlock code={code} language="ts" />);
 
-    const card = container.querySelector('.ui-chat-code-card') as HTMLElement;
-    expect(card).toBeTruthy();
-    expect(card.className).not.toContain('border-border');
+    const card = container.firstElementChild as HTMLElement;
+    expect(card.className).toContain('rounded-2xl');
+    expect(card.className).not.toMatch(/(^|\s)border(-\w+)?(\s|$)/);
     expect(card.textContent).toContain('ts');
+    expect(card.querySelector('.border-b')).toBeNull();
 
     const lineNumbers = card.querySelectorAll('pre [aria-hidden="true"]');
     expect(lineNumbers).toHaveLength(2);
