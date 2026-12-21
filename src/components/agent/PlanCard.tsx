@@ -291,7 +291,7 @@ export function PlanCard({
               className={cn(
                 'min-w-0',
                 scrollable &&
-                  'rounded-xl bg-background/40 p-2.5 ring-1 ring-inset ring-border/50 overflow-y-auto overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                  'rounded-xl bg-background/40 p-2.5 overflow-y-auto overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                 scrollable && (interactive ? 'max-h-80' : expanded ? 'max-h-72' : 'max-h-32'),
               )}
             >

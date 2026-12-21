@@ -107,6 +107,8 @@ describe('Clesson-derived design-system tokens', () => {
       '.ui-composer-send',
       '.ui-tabs-indicator',
       '.ui-segmented-indicator',
+      '.ui-code-tab-indicator',
+      '.ui-code-tab-trigger',
       '.ui-nav-active',
       '.ui-sidebar',
       '.ui-sidebar-row',
@@ -191,7 +193,13 @@ describe('Clesson-derived design-system tokens', () => {
       expect(css).toContain(`@keyframes ${name}`);
     }
 
-    for (const selector of ['.ui-btn-motion', '.ui-tabs-indicator', '.ui-segmented-indicator']) {
+    for (const selector of [
+      '.ui-btn-motion',
+      '.ui-tabs-indicator',
+      '.ui-segmented-indicator',
+      '.ui-code-tab-indicator',
+      '.ui-code-tab-trigger',
+    ]) {
       const block = firstBlock(css, selector);
       expect(block.trim().length, `${selector} is not empty`).toBeGreaterThan(0);
       expect(block, `${selector} raw color`).not.toMatch(FIXED_COLOR);
@@ -201,6 +209,16 @@ describe('Clesson-derived design-system tokens', () => {
     expect(css).toMatch(/\.ui-tabs-indicator,[\s\S]{0,160}top:\s*0;/);
     expect(css).toMatch(/\.ui-tabs-indicator\[data-ready='true'\][^{]*\{[^}]*transition:/);
     expect(css).toMatch(/\.ui-segmented-indicator\[data-ready='true'\][^{]*\{[^}]*transition:/);
+    expect(css).toMatch(/\.ui-code-tab-indicator\[data-ready='true'\][^{]*\{[^}]*transition:/);
+    expect(css).toMatch(
+      /\.ui-code-tab-trigger\[aria-selected='true'\][^{]*>\s*svg[^{]*\{[^}]*animation:\s*tab-icon-pop/,
+    );
+    expect(css).toMatch(
+      /html\.reduce-motion\s+\.ui-tabs-indicator,[\s\S]{0,180}html\.reduce-motion\s+\.ui-code-tab-indicator[^{]*\{[^}]*transition-duration:\s*0\.01ms/,
+    );
+    expect(css).toMatch(
+      /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-code-tab-indicator\s*\{[^}]*transition:\s*none/,
+    );
     expect(css).toMatch(/html\.reduce-motion\s+\.ui-tab-panel[^{]*\{[^}]*animation:\s*none/);
     expect(css).toMatch(/html\.reduce-motion\s+\.ui-btn-motion:hover/);
     expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-tab-panel/);

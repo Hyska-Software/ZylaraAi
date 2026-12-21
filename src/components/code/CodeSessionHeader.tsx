@@ -1,4 +1,5 @@
 import {
+  isValidElement,
   useEffect,
   useMemo,
   useRef,
@@ -33,6 +34,7 @@ import {
 import { toast } from 'sonner';
 import {
   Badge,
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -47,6 +49,7 @@ import {
 } from '@/components/ui';
 import { PluginSlot } from '@/components/plugins/PluginHosts';
 import { Slot } from '@/components/plugins/ui/Slot';
+import { useSlidingIndicator } from '@/components/ui/sliding-indicator';
 import { LayoutTopRow } from '@/components/layout/LayoutTopRow';
 import { RecipeDiv } from '@/lib/plugins/ui/recipe';
 import type { SortableListApi } from '@/components/ui';
@@ -176,12 +179,22 @@ function codeFileTabName(tab: CodeFileTab): string {
  */
 const SESSION_PANEL_ID = 'code-session-panel';
 
-const chipClassName =
-  'inline-flex h-7 max-w-60 shrink-0 items-center gap-1.5 rounded-full bg-surface px-2.5 ' +
-  'text-[11.5px] text-foreground-muted transition-colors duration-150 ' +
-  'hover:bg-surface-hover hover:text-foreground ' +
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ' +
-  'disabled:pointer-events-none disabled:opacity-60';
+/** Very short labels fall back to the in-flow close slot (old layout, new look). */
+const SMALL_TAB_TEXT_MAX = 10;
+
+function tabVisibleText(node: ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(tabVisibleText).join('');
+  if (isValidElement<{ children?: ReactNode }>(node)) {
+    return tabVisibleText(node.props.children);
+  }
+  return '';
+}
+
+function isSmallTabText(text: string): boolean {
+  const length = text.trim().length;
+  return length > 0 && length <= SMALL_TAB_TEXT_MAX;
+}
 
 interface SessionTab {
   id: string;
@@ -194,12 +207,6 @@ function sessionTitle(conversations: Conversation[], id: string): string {
     t('code:header.newSession')
   );
 }
-
-const GOAL_BADGE_TONE = {
-  accent: 'bg-accent-soft text-accent',
-  warning: 'bg-warning-soft text-warning',
-  danger: 'bg-danger-soft text-danger',
-} as const;
 
 interface GoalBadgeProps {
   goal: GoalView;
@@ -215,7 +222,7 @@ interface GoalBadgeProps {
  */
 function GoalBadge({ goal, running, onOpen }: GoalBadgeProps) {
   const { t } = useTranslation('code');
-  const tone =
+  const variant =
     goal.status === 'paused' ? 'warning' : goal.status === 'blocked' ? 'danger' : 'accent';
   const pauseLabel = goalPauseReasonLabel(goal.pauseReason);
   const ariaLabel = running
@@ -245,19 +252,20 @@ function GoalBadge({ goal, running, onOpen }: GoalBadgeProps) {
       aria-label={ariaLabel}
       title={ariaLabel}
       onClick={onOpen}
-      className={cn(
-        'inline-flex h-7 max-w-36 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium',
-        'transition-opacity duration-150 hover:opacity-90 motion-reduce:transition-none',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-        GOAL_BADGE_TONE[tone],
-      )}
+      className="group inline-flex max-w-36 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
     >
-      {running ? (
-        <Spinner size="xs" />
-      ) : (
-        <Target aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
-      )}
-      <span className="truncate tabular-nums">{visible}</span>
+      <Badge
+        variant={variant}
+        size="md"
+        className="h-7 max-w-36 gap-1.5 px-2.5 text-[11.5px] font-medium transition-opacity duration-150 group-hover:opacity-90 motion-reduce:transition-none"
+      >
+        {running ? (
+          <Spinner size="xs" />
+        ) : (
+          <Target aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
+        )}
+        <span className="truncate tabular-nums">{visible}</span>
+      </Badge>
     </button>
   );
 }
@@ -298,8 +306,9 @@ function WorkspaceChip({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           aria-haspopup="menu"
           aria-label={
             workspace
@@ -316,7 +325,7 @@ function WorkspaceChip({
               : t('code:header.workspace.ariaNone')
           }
           title={workspace?.path ?? t('code:header.workspace.openFolderTitle')}
-          className={chipClassName}
+          className="h-7 max-w-60 shrink-0 gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium text-foreground-muted"
         >
           <Icon aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
           <span className="truncate">{label}</span>
@@ -334,7 +343,7 @@ function WorkspaceChip({
               className="size-1.5 shrink-0 rounded-full bg-warning"
             />
           ) : null}
-        </button>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-60">
         {workspace ? (
@@ -569,6 +578,69 @@ export function CodeSessionHeader() {
       ...contextTabIds,
     ],
     codeTabOrder,
+  );
+
+  /** Single source of truth for the selected tab (renderers + sliding indicator). */
+  const isStripTabSelected = (id: string): boolean => {
+    if (tabs.some((tab) => tab.id === id)) {
+      return codeView === 'session' && activeId === id;
+    }
+    if (centerTerminals.tabs.some((terminalTab) => terminalTab.id === id)) {
+      return codeView === 'terminal' && centerTerminals.activeId === id;
+    }
+    if (id.startsWith(CODE_SUBAGENT_TAB_PREFIX)) {
+      const target = findCodeSubagentTab(id);
+      return (
+        codeView === 'subagent' &&
+        codeSubagentTab !== null &&
+        target !== null &&
+        codeSubagentTabKey(codeSubagentTab) === codeSubagentTabKey(target)
+      );
+    }
+    if (id.startsWith(CODE_FILE_TAB_PREFIX)) {
+      const target = findCodeFileTab(id);
+      return (
+        codeView === 'file' &&
+        codeFileTab !== null &&
+        target !== null &&
+        codeFileTabKey(codeFileTab) === codeFileTabKey(target)
+      );
+    }
+    if (id === CODE_PLAN_TAB_ID) return codeView === 'plan';
+    if (id === CODE_GOAL_TAB_ID) return codeView === 'goal';
+    if (id === CODE_DIFF_TAB_ID) return codeView === 'diff';
+    if (id === CODE_COMMITS_TAB_ID) return codeView === 'commits';
+    if (id === CODE_PULL_REQUESTS_TAB_ID) return codeView === 'prs';
+    if (id.startsWith(CODE_PULL_REQUEST_TAB_PREFIX)) {
+      const target = findCodePullRequestTab(id);
+      return (
+        codeView === 'pr' &&
+        codePullRequestTab !== null &&
+        target !== null &&
+        codeRepoItemTabKey(codePullRequestTab) === codeRepoItemTabKey(target)
+      );
+    }
+    if (id === CODE_ISSUES_TAB_ID) return codeView === 'issues';
+    if (id.startsWith(CODE_ISSUE_TAB_PREFIX)) {
+      const target = findCodeIssueTab(id);
+      return (
+        codeView === 'issue' &&
+        codeIssueTab !== null &&
+        target !== null &&
+        codeRepoItemTabKey(codeIssueTab) === codeRepoItemTabKey(target)
+      );
+    }
+    return false;
+  };
+  const selectedStripId = showNewSessionTab
+    ? NEW_SESSION_ID
+    : (stripIds.find((id) => isStripTabSelected(id)) ?? null);
+  // Order is part of the key so opening/closing/reordering tabs re-measures the pill.
+  const stripIndicatorKey = `${selectedStripId ?? ''}\u0000${stripIds.join('\u0000')}`;
+  const stripIndicator = useSlidingIndicator(
+    tabStripRef,
+    '[data-code-tab-selected="true"]',
+    stripIndicatorKey,
   );
 
   const stripItemLabel = (id: string): string => {
@@ -965,7 +1037,7 @@ export function CodeSessionHeader() {
     <IconButton
       label={panelLabel}
       size="sm"
-      active={codePanelOpen}
+      variant={codePanelOpen ? 'subtle' : 'ghost'}
       aria-pressed={codePanelOpen}
       disabled={!canDock}
       onClick={toggleCodePanel}
@@ -974,21 +1046,75 @@ export function CodeSessionHeader() {
     </IconButton>
   );
 
+  /** Shared close affordance for every tab: overlays the title end and fades in on tab hover/focus like the sidebar action trigger (always visible below lg). */
+  const closeButtonClass = cn(
+    'flex size-7 shrink-0 items-center justify-center rounded-lg text-foreground-subtle',
+    'opacity-100 transition-[opacity,background-color,color] duration-150 hover:bg-surface-hover hover:text-foreground motion-reduce:transition-none',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+    'lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100',
+  );
+
+  /**
+   * Close affordance for every closable tab. Regular tabs overlay the title end
+   * with a tokenized right-edge scrim (like the sidebar action overlay); very
+   * short tabs keep the old in-flow slot so the button never covers the whole
+   * label, while sharing the same pill, hover reveal and motion.
+   */
+  const tabCloseOverlay = (closeLabel: string, onClose: () => void, compact: boolean) => {
+    if (compact) {
+      return (
+        <button
+          type="button"
+          aria-label={closeLabel}
+          tabIndex={-1}
+          onClick={onClose}
+          className={cn(closeButtonClass, 'mr-0.5 shrink-0')}
+        >
+          <X aria-hidden className="size-3.5" />
+        </button>
+      );
+    }
+    return (
+      <>
+        <span
+          aria-hidden
+          data-code-tab-scrim=""
+          className={cn(
+            'pointer-events-none absolute inset-y-0 right-0 z-[2] w-9 rounded-r-xl bg-linear-to-l from-surface-hover to-transparent',
+            'opacity-100 transition-opacity duration-150 motion-reduce:transition-none',
+            'lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100',
+          )}
+        />
+        <div className="absolute right-0.5 top-1/2 z-10 -translate-y-1/2">
+          <button
+            type="button"
+            aria-label={closeLabel}
+            tabIndex={-1}
+            onClick={onClose}
+            className={closeButtonClass}
+          >
+            <X aria-hidden className="size-3.5" />
+          </button>
+        </div>
+      </>
+    );
+  };
+
   /** Movable session tab of the strip (drag-and-drop reorders `codeTabOrder`). */
   const renderSessionTab = (tab: SessionTab, sortable: SortableListApi) => {
-    const selected = tab.id === activeId && codeView === 'session';
+    const selected = isStripTabSelected(tab.id);
+    const compact = isSmallTabText(tab.title);
     const itemProps = sortable.itemProps(tab.id);
     return (
       <div
         key={tab.id}
         role="presentation"
+        data-code-tab-selected={selected ? 'true' : undefined}
         {...middleClickClose(tab.id)}
         {...sortable.dropProps(tab.id)}
         className={cn(
-          'group flex h-8 max-w-44 shrink-0 items-center rounded-lg transition-colors duration-150',
-          selected
-            ? 'bg-surface-active text-foreground'
-            : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
+          'group relative z-[1] flex h-8 w-max max-w-44 shrink-0 animate-fade-in items-center rounded-xl transition-colors duration-150 motion-reduce:animate-none',
+          selected ? 'text-foreground' : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
           sortableDropClassHorizontal,
         )}
       >
@@ -1011,26 +1137,19 @@ export function CodeSessionHeader() {
             if (!event.defaultPrevented) handleTabKeyDown(event, tab.id);
           }}
           className={cn(
-            'h-full min-w-0 flex-1 cursor-pointer select-none rounded-l-lg pl-2.5 text-left text-[12px]',
+            'ui-code-tab-trigger flex h-full min-w-0 flex-1 cursor-pointer select-none items-center gap-1.5 text-left text-[12px] font-medium',
+            compact ? 'rounded-l-xl pl-2.5 pr-1' : 'rounded-xl px-2.5',
             'outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             !sortable.disabled && 'cursor-grab active:cursor-grabbing',
           )}
         >
           <span className="block truncate">{tab.title}</span>
         </button>
-        <button
-          type="button"
-          aria-label={t('code:header.closeTab', { title: tab.title })}
-          tabIndex={-1}
-          onClick={() => closeTab(tab.id)}
-          className={cn(
-            'mr-0.5 flex size-7 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
-            'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-          )}
-        >
-          <X aria-hidden className="size-3.5" />
-        </button>
+        {tabCloseOverlay(
+          t('code:header.closeTab', { title: tab.title }),
+          () => closeTab(tab.id),
+          compact,
+        )}
       </div>
     );
   };
@@ -1038,19 +1157,19 @@ export function CodeSessionHeader() {
   /** Movable center-terminal tab, ordered together with the session tabs. */
   const renderTerminalTab = (terminalTab: TerminalTabInfo, sortable: SortableListApi) => {
     const label = terminalTabLabel(terminalTab);
-    const selected = codeView === 'terminal' && centerTerminals.activeId === terminalTab.id;
+    const selected = isStripTabSelected(terminalTab.id);
+    const compact = isSmallTabText(label);
     const itemProps = sortable.itemProps(terminalTab.id);
     return (
       <div
         key={terminalTab.id}
         role="presentation"
+        data-code-tab-selected={selected ? 'true' : undefined}
         {...middleClickClose(terminalTab.id)}
         {...sortable.dropProps(terminalTab.id)}
         className={cn(
-          'group flex h-8 max-w-44 shrink-0 items-center rounded-lg transition-colors duration-150',
-          selected
-            ? 'bg-surface-active text-foreground'
-            : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
+          'group relative z-[1] flex h-8 w-max max-w-44 shrink-0 animate-fade-in items-center rounded-xl transition-colors duration-150 motion-reduce:animate-none',
+          selected ? 'text-foreground' : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
           sortableDropClassHorizontal,
         )}
       >
@@ -1081,7 +1200,8 @@ export function CodeSessionHeader() {
             if (!event.defaultPrevented) handleTabKeyDown(event, terminalTab.id);
           }}
           className={cn(
-            'flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-l-lg pl-2.5 text-left text-[12px]',
+            'ui-code-tab-trigger flex h-full min-w-0 flex-1 items-center gap-1.5 text-left text-[12px] font-medium',
+            compact ? 'rounded-l-xl pl-2.5 pr-1' : 'rounded-xl px-2.5',
             'outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             !sortable.disabled && 'cursor-grab active:cursor-grabbing',
           )}
@@ -1102,19 +1222,11 @@ export function CodeSessionHeader() {
             />
           ) : null}
         </button>
-        <button
-          type="button"
-          aria-label={t('code:header.closeTab', { title: label })}
-          tabIndex={-1}
-          onClick={() => closeTab(terminalTab.id)}
-          className={cn(
-            'mr-0.5 flex size-7 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
-            'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-          )}
-        >
-          <X aria-hidden className="size-3.5" />
-        </button>
+        {tabCloseOverlay(
+          t('code:header.closeTab', { title: label }),
+          () => closeTab(terminalTab.id),
+          compact,
+        )}
       </div>
     );
   };
@@ -1136,17 +1248,19 @@ export function CodeSessionHeader() {
       maxWidth?: string;
     }): ReactNode => {
       const itemProps = sortable.itemProps(options.id);
+      const compact = isSmallTabText(tabVisibleText(options.content));
       return (
         <div
           key={options.id}
           role="presentation"
+          data-code-tab-selected={options.selected ? 'true' : undefined}
           {...middleClickClose(options.id)}
           {...sortable.dropProps(options.id)}
           className={cn(
-            'group flex h-8 shrink-0 items-center rounded-lg transition-colors duration-150',
+            'group relative z-[1] flex h-8 w-max shrink-0 animate-fade-in items-center rounded-xl transition-colors duration-150 motion-reduce:animate-none',
             options.maxWidth ?? 'max-w-44',
             options.selected
-              ? 'bg-surface-active text-foreground'
+              ? 'text-foreground'
               : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
             sortableDropClassHorizontal,
           )}
@@ -1170,7 +1284,8 @@ export function CodeSessionHeader() {
               if (!event.defaultPrevented) handleTabKeyDown(event, options.id);
             }}
             className={cn(
-              'flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-l-lg pl-2.5 text-left text-[12px]',
+              'ui-code-tab-trigger flex h-full min-w-0 flex-1 items-center gap-1.5 text-left text-[12px] font-medium',
+              compact ? 'rounded-l-xl pl-2.5 pr-1' : 'rounded-xl px-2.5',
               'outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
               !sortable.disabled && 'cursor-grab active:cursor-grabbing',
             )}
@@ -1178,19 +1293,7 @@ export function CodeSessionHeader() {
             {options.icon}
             {options.content}
           </button>
-          <button
-            type="button"
-            aria-label={options.closeLabel}
-            tabIndex={-1}
-            onClick={() => closeTab(options.id)}
-            className={cn(
-              'mr-0.5 flex size-7 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
-              'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            )}
-          >
-            <X aria-hidden className="size-3.5" />
-          </button>
+          {tabCloseOverlay(options.closeLabel, () => closeTab(options.id), compact)}
         </div>
       );
     };
@@ -1198,10 +1301,7 @@ export function CodeSessionHeader() {
     if (id.startsWith(CODE_SUBAGENT_TAB_PREFIX)) {
       const target = findCodeSubagentTab(id);
       if (!target) return null;
-      const selected =
-        codeView === 'subagent' &&
-        codeSubagentTab !== null &&
-        codeSubagentTabKey(codeSubagentTab) === codeSubagentTabKey(target);
+      const selected = isStripTabSelected(id);
       const label = t('code:header.subagent.tabLabel', { description: target.description });
       const live = liveSubagents?.[target.taskCallId];
       return shell({
@@ -1240,10 +1340,7 @@ export function CodeSessionHeader() {
       if (!target) return null;
       const name = codeFileTabName(target);
       const dirty = dirtyKeys.includes(editorBufferKey(target.workspaceId, target.path));
-      const selected =
-        codeView === 'file' &&
-        codeFileTab !== null &&
-        codeFileTabKey(codeFileTab) === codeFileTabKey(target);
+      const selected = isStripTabSelected(id);
       const git = deriveGitFileState(gitStatus, target.path);
       const presentation = git ? gitStatusPresentation(git.kind) : null;
       const gitLabel = git
@@ -1304,7 +1401,7 @@ export function CodeSessionHeader() {
         id,
         label: t('code:header.planTab.label'),
         closeLabel: t('code:header.planTab.close'),
-        selected: codeView === 'plan',
+        selected: isStripTabSelected(id),
         ariaControls: 'code-plan-panel',
         icon: <FileIcon path={t('code:plan.previewPath')} className="size-3.5 shrink-0" />,
         content: (
@@ -1320,7 +1417,7 @@ export function CodeSessionHeader() {
         id,
         label: t('code:header.goalTab.label'),
         closeLabel: t('code:header.goalTab.close'),
-        selected: codeView === 'goal',
+        selected: isStripTabSelected(id),
         ariaControls: 'code-goal-panel',
         icon: <Target aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />,
         content: <span className="truncate">{t('code:header.goalTab.visible')}</span>,
@@ -1332,7 +1429,7 @@ export function CodeSessionHeader() {
         id,
         label: t('code:header.diffTab.label', { path: codeDiffTab?.path ?? '' }),
         closeLabel: t('code:header.diffTab.close', { path: codeDiffTab?.path ?? '' }),
-        selected: codeView === 'diff',
+        selected: isStripTabSelected(id),
         ariaControls: 'code-diff-panel',
         icon: <FileDiff aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />,
         content: <span className="truncate">{t('code:header.diffTab.visible')}</span>,
@@ -1344,7 +1441,7 @@ export function CodeSessionHeader() {
         id,
         label: t('code:header.commitsTab.label'),
         closeLabel: t('code:header.commitsTab.close'),
-        selected: codeView === 'commits',
+        selected: isStripTabSelected(id),
         ariaControls: 'code-commits-panel',
         icon: <History aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />,
         content: <span className="truncate">{t('code:header.commitsTab.visible')}</span>,
@@ -1356,7 +1453,7 @@ export function CodeSessionHeader() {
         id,
         label: t('code:header.pullRequestsTab.label'),
         closeLabel: t('code:header.pullRequestsTab.close'),
-        selected: codeView === 'prs',
+        selected: isStripTabSelected(id),
         ariaControls: 'code-prs-panel',
         icon: <GitPullRequest aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />,
         content: <span className="truncate">{t('code:header.pullRequestsTab.visible')}</span>,
@@ -1366,10 +1463,7 @@ export function CodeSessionHeader() {
     if (id.startsWith(CODE_PULL_REQUEST_TAB_PREFIX)) {
       const target = findCodePullRequestTab(id);
       if (!target) return null;
-      const selected =
-        codeView === 'pr' &&
-        codePullRequestTab !== null &&
-        codeRepoItemTabKey(codePullRequestTab) === codeRepoItemTabKey(target);
+      const selected = isStripTabSelected(id);
       const label = `#${target.number} ${target.title}`;
       return shell({
         id,
@@ -1394,7 +1488,7 @@ export function CodeSessionHeader() {
         id,
         label: t('code:header.issuesTab.label'),
         closeLabel: t('code:header.issuesTab.close'),
-        selected: codeView === 'issues',
+        selected: isStripTabSelected(id),
         ariaControls: 'code-issues-panel',
         icon: <CircleDot aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />,
         content: <span className="truncate">{t('code:header.issuesTab.visible')}</span>,
@@ -1404,10 +1498,7 @@ export function CodeSessionHeader() {
     if (id.startsWith(CODE_ISSUE_TAB_PREFIX)) {
       const target = findCodeIssueTab(id);
       if (!target) return null;
-      const selected =
-        codeView === 'issue' &&
-        codeIssueTab !== null &&
-        codeRepoItemTabKey(codeIssueTab) === codeRepoItemTabKey(target);
+      const selected = isStripTabSelected(id);
       const label = `#${target.number} ${target.title}`;
       return shell({
         id,
@@ -1435,7 +1526,7 @@ export function CodeSessionHeader() {
           actions before the app chrome cluster (global actions + window
           controls) on the right. The old title bar's height is gone. */}
       <LayoutTopRow
-        className="border-b border-border px-3"
+        className="px-3"
         leading={
           <div className="flex min-w-0 items-center gap-2">
             <h2
@@ -1504,8 +1595,8 @@ export function CodeSessionHeader() {
 
       <div className="flex h-10 shrink-0 items-center gap-1 px-2">
         <Slot name="code.tabs.before" owner={{ layout: 'code', workspaceId: workspace?.id ?? null }} />
-        {/* Active tabs use a neutral fill instead of a raised surface + shadow:
-            on the white header the shadow reads as a glow in light mode. */}
+        {/* One quiet tonal indicator slides behind the active tab; the tab
+            buttons paint only text and glyphs, so no theme gets an outer glow. */}
         <SortableList
           ids={stripIds}
           label={t('code:header.tabsTablist')}
@@ -1527,8 +1618,25 @@ export function CodeSessionHeader() {
                 // Suppress WebView2 autoscroll on middle click.
                 if (event.button === 1) event.preventDefault();
               }}
-              className="scrollbar-none flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-0.5"
+              className="scrollbar-none relative flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-0.5"
             >
+              <span
+                aria-hidden="true"
+                data-code-tab-indicator=""
+                data-ready={stripIndicator.ready ? 'true' : 'false'}
+                className="ui-code-tab-indicator"
+                style={
+                  stripIndicator.placed
+                    ? {
+                        width: stripIndicator.width,
+                        height: stripIndicator.height,
+                        transform: `translate3d(${stripIndicator.left}px, ${stripIndicator.top}px, 0)`,
+                        borderRadius: stripIndicator.radius || undefined,
+                        opacity: 1,
+                      }
+                    : { opacity: 0 }
+                }
+              />
               {showNewSessionTab ? (
                 <div
                   role="tab"
@@ -1537,12 +1645,18 @@ export function CodeSessionHeader() {
                   aria-controls={SESSION_PANEL_ID}
                   title={t('code:header.newSession')}
                   tabIndex={0}
+                  data-code-tab-selected="true"
                   className={cn(
-                    'flex h-8 max-w-44 shrink-0 select-none items-center rounded-lg',
-                    'bg-surface-active pl-2.5 pr-2 text-[12px] text-foreground',
-                    'outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                    'ui-code-tab-trigger relative z-[1] flex h-8 max-w-44 shrink-0 select-none items-center gap-1.5',
+                    'animate-fade-in rounded-xl pl-2.5 pr-2 text-[12px] font-medium text-foreground',
+                    'outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:animate-none',
                   )}
                 >
+                  <SquarePen
+                    aria-hidden
+                    className="size-3.5 shrink-0 text-foreground-subtle"
+                    strokeWidth={1.75}
+                  />
                   <span className="truncate">{t('code:header.newSession')}</span>
                 </div>
               ) : null}

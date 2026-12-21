@@ -1494,6 +1494,47 @@
     content: none;
   }
 
+  /* Code center tab strip: a quiet tonal pill slides between tabs instead of the
+     glowing accent indicator used by generic Tabs. The active glyph carries the
+     accent color and the tab-icon-pop motion; no gradients or outer glow. */
+  .ui-code-tab-indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform, width, height;
+    background-color: var(--surface-hover);
+  }
+  .ui-code-tab-indicator[data-ready='true'] {
+    opacity: 1;
+    transition:
+      transform 380ms var(--ease-swift),
+      width 380ms var(--ease-swift),
+      height 200ms var(--ease-out-soft),
+      border-radius 200ms var(--ease-out-soft),
+      opacity 160ms ease;
+  }
+  .ui-code-tab-trigger {
+    position: relative;
+    z-index: 1;
+  }
+  .ui-code-tab-trigger > svg:not(.animate-spin):not(.text-warning):not(.text-danger):not(.text-success) {
+    transition:
+      transform 250ms var(--ease-swift),
+      color 200ms ease;
+  }
+  .ui-code-tab-trigger:hover:not([aria-selected='true'])
+    > svg:not(.animate-spin):not(.text-warning):not(.text-danger):not(.text-success) {
+    transform: translateY(-1px);
+  }
+  .ui-code-tab-trigger[aria-selected='true']
+    > svg:not(.animate-spin):not(.text-warning):not(.text-danger):not(.text-success) {
+    color: var(--accent);
+    animation: tab-icon-pop 520ms var(--ease-swift);
+  }
+
   /* Agent surfaces frame: a tokenized hairline drawn with an inset shadow so
      the design guard (no closed `border` utilities) stays intact while the
      agent editor, profile and settings keep visible element borders. */
@@ -2230,11 +2271,13 @@ html.reduce-motion .ui-composer-send:not(:disabled):active {
 
 html.reduce-motion .ui-btn-motion:hover:not(:disabled),
 html.reduce-motion .ui-btn-motion:active:not(:disabled),
-html.reduce-motion .ui-tab-trigger:hover > svg {
+html.reduce-motion .ui-tab-trigger:hover > svg,
+html.reduce-motion .ui-code-tab-trigger:hover > svg {
   transform: none;
 }
 
 html.reduce-motion .ui-tab-trigger > svg,
+html.reduce-motion .ui-code-tab-trigger > svg,
 html.reduce-motion .ui-tab-trigger-animated::after,
 html.reduce-motion .ui-tab-panel {
   animation: none !important;
@@ -2274,7 +2317,8 @@ html.reduce-motion .ui-chat-skeleton {
 }
 
 html.reduce-motion .ui-tabs-indicator,
-html.reduce-motion .ui-segmented-indicator {
+html.reduce-motion .ui-segmented-indicator,
+html.reduce-motion .ui-code-tab-indicator {
   transition-duration: 0.01ms !important;
 }
 
@@ -2307,11 +2351,13 @@ html.reduce-motion .ui-segmented-indicator {
 
   .ui-btn-motion:hover:not(:disabled),
   .ui-btn-motion:active:not(:disabled),
-  .ui-tab-trigger:hover > svg {
+  .ui-tab-trigger:hover > svg,
+  .ui-code-tab-trigger:hover > svg {
     transform: none;
   }
 
   .ui-tab-trigger > svg,
+  .ui-code-tab-trigger > svg,
   .ui-tab-trigger-animated::after,
   .ui-tab-panel {
     animation: none !important;
@@ -2352,7 +2398,8 @@ html.reduce-motion .ui-segmented-indicator {
   }
 
   .ui-tabs-indicator,
-  .ui-segmented-indicator {
+  .ui-segmented-indicator,
+  .ui-code-tab-indicator {
     transition: none !important;
   }
 }
