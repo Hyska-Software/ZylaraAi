@@ -164,7 +164,7 @@ The Apps page is the design reference for every catalog/management surface shown
 - `grid gap-2 md:grid-cols-2` lists of compact tiles: `rounded-lg bg-surface px-3 py-2.5`, 32px `rounded-md` glyph, 13px medium title, 11px muted description, Badge status and trailing actions, with `hover:bg-surface-hover/60` and a visible focus ring.
 - Shared notice and empty-state panels (`bg-surface`, `danger-soft`, `warning-soft`) replace ad-hoc banners; recovery CTAs keep their existing i18n labels.
 
-Chat, Code and Agents mount the same shared views (Library exists only in Chat). Agent-specific catalog/management pages keep `AgentTopBar` as their only chrome row and follow the same padding, width, radius and typography tokens for cards and lists. The Equipe page (`TeamView`), its template gallery (`AgentTemplateGallery`) and the templates/AI builder dialogs follow the same Clesson catalog recipe: flat `background` canvas, `.ui-card` header/roster/template cards, `.ui-info-card` loading/error/empty/notice states, and accent wash plus left rail (no persistent `ring`) for pinned or selected items. Working surfaces (conversation, diffs, files, terminal, GitHub lists) keep their own compact tool layout.
+Chat, Code and Agents mount the same shared views (Library exists only in Chat). Agent-specific catalog/management pages keep `AgentTopBar` as their only chrome row and follow the same padding, width, radius and typography tokens for cards and lists. The Equipe page (`TeamView`), its template gallery (`AgentTemplateGallery`) and the templates/AI builder dialogs follow the same Clesson catalog recipe: flat `background` canvas, `.ui-card` header/roster/template cards, `.ui-info-card` loading/error/empty/notice states, and accent wash plus left rail (no persistent `ring`) for pinned or selected items. The Overview dashboard (`AgentOverviewView`) joins the same Clesson surface language: flat `background` canvas, `.ui-card` header/clock/stat/section cards and `.ui-info-card` loading/error panels; inline empty states are tonal wells inside the sections. Working surfaces (conversation, diffs, files, terminal, GitHub lists) keep their own compact tool layout.
 ## 6. Conversation states
 
 ### 6.1 Welcome (empty)
@@ -448,7 +448,7 @@ The following are literal pt-BR interface strings; they are kept as product copy
 
 ## 15.1 Agent surfaces
 
-The Agents layout (editor, home/profile, overview/stats/work dashboards, editor
+The Agents layout (editor, home/profile, stats/work dashboards, editor
 memory and avatar panels and Settings → Agents) shares one visual language built
 on `src/components/agents/AgentSurfaces.tsx` and the token-driven utilities in
 `src/styles/globals.css`. The right side panel (`AgentPanel` tabs and Data tab)
@@ -456,14 +456,19 @@ keeps its original compact chrome; `AgentMemoryPanel` renders the editorial
 surfaces by default and the classic chrome with `appearance="classic"` inside
 the right panel's Data tab.
 
-**Clesson catalog exception**: the Equipe page (`TeamView`), `AgentTemplateGallery`
-and the template/AI builder dialogs no longer use the ambient backdrop or
-`.agent-frame`. They sit on a flat `background` canvas with a `.ui-card` content
-header, `.ui-card` roster/template/archived cards and `.ui-info-card`
-loading/error/empty/notice panels; pinned agents and the selected template get an
-`accent-soft` wash, a left accent rail and a badge/accent title. `AgentTopBar`
-remains their only chrome row. The rest of this section documents the surfaces
-that still use `AgentSurfaces`.
+**Clesson catalog and dashboard exception**: the Equipe page (`TeamView`),
+`AgentTemplateGallery`, the templates/AI builder dialogs and the Overview
+dashboard (`AgentOverviewView`) no longer use the ambient backdrop or
+`.agent-frame`. Catalog surfaces sit on a flat `background` canvas with a
+`.ui-card` content header, `.ui-card` roster/template/archived cards and
+`.ui-info-card` loading/error/empty/notice panels; pinned agents and the
+selected template get an `accent-soft` wash, a left accent rail and a
+badge/accent title. The Overview dashboard sits on the same flat canvas with
+`.ui-card` header, clock, non-interactive stat tiles and section cards,
+`.ui-info-card` loading/error panels and tonal wells (`bg-surface/60`) for
+inline empty states; its stacked rows stay unframed and do not lift on hover.
+`AgentTopBar` remains the only chrome row. The rest of this section documents
+the surfaces that still use `AgentSurfaces`.
 
 - **Ambient backdrop**: `AgentAmbientBackdrop` layers `.agent-ambient` (accent +
   success radials over the background), `.agent-grid` (masked dot grid) and two

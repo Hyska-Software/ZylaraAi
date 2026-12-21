@@ -54,7 +54,7 @@ preferences page:
 | --- | --- | --- |
 | Agent editor page | `src/components/agents/AgentEditorPage.tsx` | Dedicated full-height form with ambient backdrop, responsive hero, 7-tab `AgentTab` strip, scrollable tab body, persistent save footer, `AgentSection`s, capability lists, memory/avatar/boundary panels. See §7.3 for the page-specific composition. |
 | Agent home / profile welcome | `src/components/agents/AgentHome.tsx` | Flat dot-grid welcome (no ambient glow/halo), unframed 64px avatar hero, status pills, `ui-card` starters, recent-thread surface. |
-| Overview dashboard | `src/components/agents/AgentOverviewView.tsx` | Ambient shell, clock surface, stat tile grid, agenda/attention sections. |
+| Overview dashboard | `src/components/agents/AgentOverviewView.tsx` | **Migrated to Clesson** (`docs/DESIGN.md` §5.1/§15.1): flat canvas, `.ui-card` header/clock/stat/section cards, `.ui-info-card` loading/error panels, tonal empty-state wells inside sections. |
 | Statistics page | `src/components/agents/AgentStatsView.tsx` | Ambient shell, period pill group, stat tiles, chart/table sections. |
 | Work view | `src/components/agents/AgentWorkView.tsx` | Ambient shell, filter pill group, section rows (`Row`). |
 | Team / roster + archived | `src/components/agents/TeamView.tsx` | **Migrated to Clesson** (`docs/DESIGN.md` §5.1): flat canvas, `.ui-card` header/roster/archived cards, `.ui-info-card` loading/error/empty states, accent wash + rail for pinned agents; `AgentTopBar` remains the only chrome row. |
@@ -211,7 +211,8 @@ Agent surfaces stay within the global Inter/JetBrains stack (`docs/DESIGN.md`
 
 | Role | Classes |
 | --- | --- |
-| Page title (overview/team/work) | `text-lg font-semibold tracking-tight text-foreground` |
+| Page title (Clesson header: overview/team) | `text-[15px] font-semibold tracking-tight text-foreground` |
+| Page title (legacy `AgentSurface` dashboard: work) | `text-lg font-semibold tracking-tight text-foreground` |
 | Page title (stats, editor, home) | `text-xl`/`text-2xl font-semibold tracking-tight` |
 | Editor kicker overline | `text-[10.5px] font-semibold uppercase tracking-[0.16em] text-accent` |
 | Section title (`AgentSection`) | `text-sm font-semibold tracking-tight text-foreground` (`h2`) |
@@ -390,7 +391,7 @@ raw color classes, to `AgentIconTile`, `AgentSection`, and `AgentStatTile`.
 - Non-interactive, hidden from assistive tech, fills the nearest positioned
   ancestor (`relative`). Content must sit above it (`relative z-10`) when the
   backdrop is a direct sibling of interactive UI.
-- Used on full-page shells: editor, overview, stats, work, team; on the full
+- Used on full-page shells: editor, stats, work; on the full
   available width of the `AgentWelcome` center panel (content remains
   `max-w-3xl`); and on the avatar-picker preview (`agent-ambient` + `agent-grid`
   inline, without blobs).
@@ -471,7 +472,7 @@ Anatomy:
 ```
 
 - `titleId` is how the surrounding `<section aria-labelledby="…">` links to the
-  `h2` (see Overview agenda/activity, Stats daily/models).
+  `h2` (see Stats daily/models; Overview now uses its own Clesson section card).
 - `action` hosts compact trailing controls or count pills:
   - accent count pill: `agent-frame rounded-full bg-accent-soft/60 px-2.5 py-1 text-[11px] font-medium tabular-nums text-accent`
   - neutral count pill: `agent-frame rounded-full bg-surface/70 px-2.5 py-0.5 text-[11px] tabular-nums text-foreground-muted`
@@ -628,7 +629,7 @@ other layouts. It renders the avatar without a default background:
 
 ### 7.2 Page headers
 
-**Dashboard header (Overview / Work / Team / Stats):**
+**Legacy dashboard header (Work / Stats):**
 
 ```tsx
 <header className="flex flex-wrap items-start justify-between gap-3">
@@ -651,6 +652,9 @@ other layouts. It renders the avatar without a default background:
   `PageContent.flex.flex-col.gap-3.px-6.py-5`.
 - Back buttons are framed ghost controls:
   `agent-frame h-8 rounded-xl bg-surface-raised/60 px-2.5 text-foreground-muted hover:bg-surface-hover/80 hover:text-foreground`.
+- Overview and Team use the Clesson header band instead: `.ui-card rounded-2xl
+  bg-surface` with an `AgentIconTile`, 15px semibold title, 11.5px muted
+  subtitle and borderless ghost actions (no framed refresh button).
 
 **Editor hero header:**
 
@@ -1027,28 +1031,35 @@ Memory items (default surfaces) and boundary rules share the "rail" pattern:
 
 ### 7.9 Dashboards (Overview & Stats)
 
-- **Overview** (`AgentOverviewView`):
-  - Ambient shell + header (Sparkles lg tile, title/subtitle, framed refresh
-    `IconButton`).
-  - Clock banner: `AgentSurface` (`mt-4 px-4 py-3.5 sm:px-5`) containing
-    `role="timer"` with `aria-label`; `agent-frame-strong size-10 rounded-xl
-    bg-accent-soft text-accent` clock tile, `text-2xl sm:text-3xl tabular-nums`
-    time and muted date.
-  - Load error alert:
-    `role="alert" agent-frame-strong mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-danger-soft px-4 py-3`
-    with danger `AgentIconTile`, message, and ghost Retry button.
-  - First-load state: `role="status"` wrapper with
-    `AgentSurface className="flex min-h-40 flex-col items-center justify-center gap-3 px-4 py-8 text-[13px] text-foreground-muted"`,
-    `Spinner size="sm"`, loading label.
-  - Stat grid: 4 `AgentStatTile`s (delays 0/40/80/120); attention tone switches
-    to `warning` when count > 0, else `neutral`.
-  - Agenda / agents / activity: `<section aria-labelledby="...">` wrapping
-    `AgentSection` with `titleId`, `AgentEmptyState` for empty, and full-width
-    rows (`agent-frame agent-lift` etc.) or agenda entries with a time chip
-    (`agent-frame w-14 rounded-lg bg-accent-soft/60 px-1.5 py-1 text-center
-    text-[12px] font-medium tabular-nums text-accent`) and icon tile.
-  - Footer strip: `agent-frame mt-7 flex flex-wrap gap-2 rounded-2xl
-    bg-surface-raised/60 px-3 py-2.5 backdrop-blur-sm`.
+- **Overview** (`AgentOverviewView`, migrated to Clesson — `docs/DESIGN.md` §15.1):
+  - Flat `background` canvas (no ambient backdrop, dot grid or blur); header
+    band `.ui-card rounded-2xl bg-surface` with a `size-9` `AgentIconTile`,
+    15px title, 11.5px subtitle and a ghost refresh `IconButton` (no
+    `agent-frame`).
+  - Clock card `.ui-card mt-4 rounded-2xl bg-surface` with `role="timer"` and
+    `aria-label`, `AgentIconTile icon={Clock} size="lg"`, 2xl/3xl tabular time
+    and muted date.
+  - Load error: `.ui-info-card mt-4 ... rounded-2xl bg-surface/80` with
+    `role="alert"`, danger `AgentIconTile`, wrap-safe danger message and a
+    secondary Retry button.
+  - First load: `role="status"` wrapper with a `.ui-info-card bg-surface/80`
+    strip (`Spinner size="sm"` + loading label) and an `aria-hidden` grid of
+    four `.ui-card bg-surface` metric skeletons using `.agent-skeleton`.
+  - Stat grid `grid gap-3 sm:grid-cols-2 xl:grid-cols-4`: four non-interactive
+    `.ui-card agent-reveal rounded-2xl bg-surface` tiles (delays 0/40/80/120,
+    no `agent-lift`); tokens `accent`, spend/agents `neutral`, attention
+    `warning` only when count > 0, else `neutral`.
+  - Agenda / recent / activity are `.ui-card overflow-hidden rounded-2xl
+    bg-surface` sections with a 13px heading linked via `aria-labelledby`, a
+    `border-t border-border/60` body divider and empty states as tonal wells
+    (`rounded-xl bg-surface/60`) with a neutral `AgentIconTile` — never a
+    nested card/frame. Rows are full-width tonal buttons (`rounded-xl
+    bg-surface/60 px-3 py-2.5 hover:bg-surface-hover/70`), `agent-reveal`
+    staggered up to 210ms, with no `agent-frame`/`agent-lift`; agenda time
+    chips are neutral (`bg-surface-hover/70`).
+  - Activity uses a primary `Button` (`Abrir Trabalho`); footer shortcuts sit
+    on an unframed `nav` separated by a 1px top divider
+    (`border-t border-border/60 pt-4`).
 - **Stats** (`AgentStatsView`):
   - Ambient page with visible `header` band (`border-b border-border
     bg-surface/80 backdrop-blur-sm`) containing back button, lg tile, title,
@@ -1108,7 +1119,7 @@ as they are; only the intro and warning wrappers adopt `agent-frame`.
 | Empty list | `<AgentEmptyState icon={…}>{copy}</AgentEmptyState>` | Reads as plain text; icon decorative |
 | Empty search/filter result | `AgentEmptyState icon={Search}` with the distinct "no matches" copy | Same |
 | Async/action error | danger alert frame (see §7.10) with optional Retry button (`variant="ghost"`, `px-0` inside inline alert) | `role="alert"` when it announces live failure |
-| Page load error | centered strong-framed danger panel + retry button (`Stats`) or inline danger alert with `AgentIconTile tone="danger"` (`Overview`) | `role="alert"` |
+| Page load error | inline `.ui-info-card bg-surface/80` alert with danger `AgentIconTile` + secondary retry (`Overview`) or centered strong-framed danger panel + retry button (`Stats`) | `role="alert"` |
 | Disabled/off state | neutral icon tile + explanatory footnote | No color-only meaning |
 
 Never show a spinner without text/label; never leave a section blank while
@@ -1351,7 +1362,7 @@ Reduced motion (two layers, both required):
 | `src/styles/globals.css` | `.agent-frame`, `.agent-frame-strong`, `.agent-ambient`, `.agent-grid`, `.agent-blob*`, `.agent-reveal`, `.agent-halo`, `.agent-lift`, `.agent-skeleton`; keyframes `agent-ambient-drift`, `agent-reveal`, `agent-pulse-halo`; reduced-motion rules. |
 | `src/components/agents/AgentEditorPage.tsx` | Editor hero, ambient backdrop, `AgentSection`s, 7-tab `AgentTab` strip, capability lists, memory/access/settings/advanced tabs. |
 | `src/components/agents/AgentHome.tsx` | Flat dot-grid agent welcome (unframed 64px avatar hero, status pills, primary CTA, `ui-card` starters) and recent threads `AgentSurface`. |
-| `src/components/agents/AgentOverviewView.tsx` | Overview dashboard: clock surface, stat tiles, agenda/attention/activity sections. |
+| `src/components/agents/AgentOverviewView.tsx` | Clesson Overview dashboard: flat canvas, `.ui-card` header/clock/stat/section cards, `.ui-info-card` loading/error panels, tonal empty-state wells and page-local components (`OverviewHeader`, `OverviewClockCard`, `OverviewStatCard`, `OverviewSection`, `OverviewEmptyState`, `OverviewLoadingState`, `OverviewRowButton`). |
 | `src/components/agents/AgentStatsView.tsx` | Stats dashboard: header band, period pills, tiles, chart/table sections. |
 | `src/components/agents/AgentWorkView.tsx` | Work dashboard: ambient shell, filter pills, `Row` components, sections. |
 | `src/components/agents/TeamView.tsx` | Clesson roster: flat canvas, `.ui-card` header/agent/archived cards, `.ui-info-card` loading/error/empty states, accent wash + rail for pinned agents. |
