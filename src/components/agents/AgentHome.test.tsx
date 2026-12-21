@@ -83,7 +83,7 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('AgentHome — primary conversation', () => {
-  it('renders the unframed agent welcome and recent conversation list', async () => {
+  it('renders the Clesson agent welcome with dot grid, unframed hero and ui-card starters', async () => {
     useChatStore.setState({
       conversations: [conversation({ id: 'recent', title: 'Recent conversation' })],
       activeId: null,
@@ -98,14 +98,26 @@ describe('AgentHome — primary conversation', () => {
     expect(await screen.findByRole('heading', { level: 1, name: agent.name })).toBeTruthy();
     expect(screen.getByText('Organize my day')).toBeTruthy();
     expect(screen.getByText('Recent conversation')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Comece com|Start with/i })).toBeTruthy();
+
+    const grid = document.querySelector('.agent-grid');
+    expect(grid?.closest('[aria-hidden="true"]')).toBeTruthy();
+    expect(document.querySelector('.agent-ambient')).toBeNull();
+    expect(document.querySelector('.agent-blob')).toBeNull();
+    expect(document.querySelector('.agent-halo')).toBeNull();
     expect(document.querySelector('.agent-frame.rounded-3xl')).toBeNull();
-    expect(screen.getByRole('list').children).toHaveLength(1);
+
     const avatarMark = document.querySelector<HTMLElement>('[data-avatar-kind]');
     expect(avatarMark?.className).not.toContain('bg-surface-active/70');
     expect(avatarMark?.parentElement?.className).not.toContain('agent-frame');
-    const ambientLayer = document.querySelector('.agent-ambient')?.parentElement?.parentElement;
-    expect(ambientLayer?.className).toContain('inset-x-0');
-    expect(ambientLayer?.className).not.toContain('max-w-');
+
+    const starter = screen.getByRole('button', { name: /Organize my day/ });
+    expect(starter.className).toContain('ui-card');
+    expect(starter.className).toContain('agent-reveal');
+    expect(screen.getByRole('list').children).toHaveLength(1);
+
+    const newConversation = screen.getByRole('button', { name: /Nova conversa|New conversation/i });
+    expect(newConversation.className).toContain('ui-btn-primary');
   });
 
   it('keeps the primary out of recents and opens it from the dedicated button', async () => {

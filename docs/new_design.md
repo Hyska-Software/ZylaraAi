@@ -53,7 +53,7 @@ preferences page:
 | Surface | File(s) | Notes |
 | --- | --- | --- |
 | Agent editor page | `src/components/agents/AgentEditorPage.tsx` | Dedicated full-height form with ambient backdrop, responsive hero, 7-tab `AgentTab` strip, scrollable tab body, persistent save footer, `AgentSection`s, capability lists, memory/avatar/boundary panels. See §7.3 for the page-specific composition. |
-| Agent home / profile welcome | `src/components/agents/AgentHome.tsx` | Avatar hero with halo, status pills, starters, recent-thread surface. |
+| Agent home / profile welcome | `src/components/agents/AgentHome.tsx` | Flat dot-grid welcome (no ambient glow/halo), unframed 64px avatar hero, status pills, `ui-card` starters, recent-thread surface. |
 | Overview dashboard | `src/components/agents/AgentOverviewView.tsx` | Ambient shell, clock surface, stat tile grid, agenda/attention sections. |
 | Statistics page | `src/components/agents/AgentStatsView.tsx` | Ambient shell, period pill group, stat tiles, chart/table sections. |
 | Work view | `src/components/agents/AgentWorkView.tsx` | Ambient shell, filter pill group, section rows (`Row`). |
@@ -609,20 +609,21 @@ other layouts. It renders the avatar without a default background:
   `min-h-0 flex-1 overflow-y-auto` region; keep content `relative z-10`.
 - The backdrop is fixed behind the scroll area (`absolute inset-0`); content
   scrolls over it.
-- `AgentWelcome` separates the full-width ambient backdrop from its constrained
-  content column:
+- `AgentWelcome` shares the flat empty-state recipe of Chat/Code (no ambient
+  backdrop): a full-width decorative layer holding **only** `.agent-grid`
+  (masked dot grid), above the constrained `max-w-2xl` content column:
   ```tsx
-  <div className="relative mx-auto flex w-full flex-col items-center …">
-    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-16 bottom-0 overflow-hidden">
-      <AgentAmbientBackdrop className="opacity-80" />
+  <div className="relative isolate flex min-h-full w-full flex-col items-center justify-center self-stretch overflow-hidden">
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div className="agent-grid absolute inset-0" />
     </div>
-    <div className="relative mx-auto w-full max-w-3xl px-5 sm:px-6">
+    <div className="relative z-10 mx-auto flex w-full max-w-2xl flex-col items-center px-5 pb-10 pt-6 text-center sm:px-6 sm:pt-10">
       {/* hero, starters and recent conversations */}
     </div>
   </div>
   ```
-  The backdrop spans the entire available center panel width; only content is
-  constrained. The wrapper is decorative and non-interactive.
+  The dot grid spans the entire available center panel width; only the content is
+  constrained.
 
 ### 7.2 Page headers
 
@@ -662,34 +663,42 @@ other layouts. It renders the avatar without a default background:
   `agent-frame flex max-w-[17rem] items-center gap-1.5 rounded-full bg-surface-raised/70 px-2.5 py-1 text-[11px] font-medium text-foreground-muted`
   with a `size-3.5` accent icon (`Cpu` for model, `ShieldCheck` for permission).
 
-**Home / profile welcome (`AgentWelcome`):**
+**Home / empty-conversation welcome (`AgentWelcome`):**
 
-- Centered column `w-full max-w-3xl`, padded `px-5 pb-10 pt-6 sm:px-6 sm:pt-10`,
-  over a clipped ambient backdrop (`-top-16`) that spans the entire available
-  center panel width (`inset-x-0`). The hero, starters and recent list remain
-  inside the narrower `max-w-3xl` content column.
+- Centered column `w-full max-w-2xl`, padded `px-5 pb-10 pt-6 sm:px-6 sm:pt-10`,
+  over a full-width decorative layer holding **only** the masked dot grid
+  (`.agent-grid`); no `.agent-ambient`, blobs, avatar halo or glow layers. This
+  matches the flat Clesson empty-state recipe of `WelcomeScreen` and
+  `CodeWelcomeScreen` (`docs/DESIGN.md` §6.1). Content sits at `relative z-10`.
 - The identity/actions hero is deliberately unframed:
-  `relative flex w-full flex-col items-center py-7 text-center sm:py-9`.
-  Let the ambient backdrop and spacing establish the grouping; do not add a
-  card behind the avatar, identity, metadata or action buttons.
-- Centered `AgentAvatar size="lg"` button with no backing tile (`.agent-halo`
-  behind it and hover/focus-visible pencil badge bottom-right),
-  then the agent name (`text-2xl sm:text-3xl`, `break-words`), role/department,
-  and optional description (`max-w-xl`, `text-[14px] leading-relaxed`).
-- Status pills: model (neutral frame + accent `Cpu`), workspace/permission
-  (`agent-frame-strong bg-accent-soft/70 text-accent` + `Pin`), usage
-  (`agent-frame bg-surface-raised/70 tabular-nums` + accent `Gauge`); each
-  uses `px-3 py-1.5`, wraps, and truncates long labels.
-- Actions follow the metadata with 24px separation: primary "new conversation"
-  + secondary "main conversation" (only when a main thread exists) + ghost edit.
-- Starters are a separate section, not nested in the hero: centered section
-  label with a small `AgentIconTile` (`Sparkles`) + 11px uppercase title, then
-  buttons
-  `agent-frame agent-lift agent-reveal max-w-full rounded-xl bg-surface-raised/70 px-3.5 py-2.5 text-left text-[12px] text-foreground-muted hover:bg-surface-hover hover:text-foreground`,
-  staggered `animationDelay: min(index * 35, 210)ms`.
-- Recent conversations are another section: neutral `MessageSquare` icon tile +
-  uppercase section title + visible count, then an
-  `AgentSurface className="overflow-hidden rounded-2xl"` containing semantic
+  `agent-reveal flex w-full flex-col items-center`. Do not add a card behind the
+  avatar, identity, metadata or action buttons.
+- Centered avatar button with no backing tile or halo: `AgentAvatar size="lg"`
+  rendered at 64px (`className="size-16 text-[34px]"`) with a hover/focus-visible
+  pencil badge (`size-7 rounded-xl bg-surface-raised text-foreground-muted ring-1 ring-inset ring-border`),
+  then the agent name (`text-[32px] font-semibold leading-tight tracking-tight`,
+  `break-words`), a `role · department` line (omitted when both are empty) and the
+  optional description (`max-w-xl`, `text-[15px] leading-relaxed`).
+- Status pills: model and usage use the neutral framed pill
+  (`agent-frame ... rounded-full bg-surface-raised/70 px-3 py-1.5 text-[11px] font-medium text-foreground-muted backdrop-blur-sm`)
+  with accent `Cpu`/`Gauge` icons (`strokeWidth={1.75}`); workspace/permission
+  uses `agent-frame-strong bg-accent-soft/70 text-accent` with `Pin`; each wraps,
+  truncates long labels and keeps tabular numbers on usage.
+- Actions follow the hero with 24px separation and `size="md"` (36px) buttons via
+  `leftIcon`: the primary gradient **New conversation** (`variant="primary"`),
+  secondary **Main conversation** (only when a main thread exists) and ghost
+  **Edit agent**.
+- Starters are a separate section (`mt-8`, `aria-labelledby`): centered label with
+  a small accent `AgentIconTile` (`Sparkles`, `size="sm"`) + 11px uppercase title,
+  then a `grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-2` of
+  `.ui-card agent-reveal group rounded-2xl bg-surface px-4 py-3.5` cards with an
+  accent `AgentIconTile`, 13.5px medium text (`line-clamp-2`) and a trailing
+  `ArrowUpRight` that nudges/colorizes on hover. Stagger header at 70ms and cards
+  at `110 + index * 45ms`; hover uses `.agent-lift` and icon scale only when
+  `reduceMotion` is off.
+- Recent conversations are another section (`mt-8`, `aria-labelledby`): neutral
+  `MessageSquare` icon tile + uppercase section title + neutral count pill, then
+  an `AgentSurface className="overflow-hidden rounded-2xl"` containing semantic
   `<ul>/<li>` full-width rows separated by
   `border-b border-border/60 last:border-b-0`, `min-h-14`, muted preview,
   `hover:bg-surface-hover/70`, time hidden below `sm`, and trailing
@@ -1332,7 +1341,7 @@ Reduced motion (two layers, both required):
 | `src/components/agents/AgentSurfaces.tsx` | Source of truth for `AgentTone`, `AgentAmbientBackdrop`, `AgentIconTile`, `AgentSurface`, `AgentSection`, `AgentTab`, `AgentEmptyState`, `AgentSkeleton`, `AgentStatTile`. |
 | `src/styles/globals.css` | `.agent-frame`, `.agent-frame-strong`, `.agent-ambient`, `.agent-grid`, `.agent-blob*`, `.agent-reveal`, `.agent-halo`, `.agent-lift`, `.agent-skeleton`; keyframes `agent-ambient-drift`, `agent-reveal`, `agent-pulse-halo`; reduced-motion rules. |
 | `src/components/agents/AgentEditorPage.tsx` | Editor hero, ambient backdrop, `AgentSection`s, 7-tab `AgentTab` strip, capability lists, memory/access/settings/advanced tabs. |
-| `src/components/agents/AgentHome.tsx` | Welcome hero with halo avatar, status pills, starters, recent threads `AgentSurface`. |
+| `src/components/agents/AgentHome.tsx` | Flat dot-grid agent welcome (unframed 64px avatar hero, status pills, primary CTA, `ui-card` starters) and recent threads `AgentSurface`. |
 | `src/components/agents/AgentOverviewView.tsx` | Overview dashboard: clock surface, stat tiles, agenda/attention/activity sections. |
 | `src/components/agents/AgentStatsView.tsx` | Stats dashboard: header band, period pills, tiles, chart/table sections. |
 | `src/components/agents/AgentWorkView.tsx` | Work dashboard: ambient shell, filter pills, `Row` components, sections. |

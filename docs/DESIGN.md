@@ -174,6 +174,7 @@ Chat, Code and Agents mount the same shared views (Library exists only in Chat).
 - Labelled “Sugestões” section (small accent `AgentIconTile` + 11px uppercase label) with a 2×2 grid of `.ui-card` suggestion buttons (accent `AgentIconTile`, title, short description, trailing `ArrowUpRight` that nudges on hover) that fill the composer; entry uses staggered `.agent-reveal` and hover uses `.agent-lift`, neutralized under reduced motion.
 - Quiet shortcut pills below (`⌘K` commands, `⌘B` sidebar, `Enter` send) using the framed pill recipe.
 - Plugin slots (`chat.welcome.suggestions`, `chat.welcome.actions`) and the `chat.welcome` style recipe keep their positions.
+- The Agents empty-conversation / home welcome (`AgentWelcome`) shares the same flat recipe: full-width masked dot grid only (no ambient backdrop, blobs or halo), centered `max-w-2xl` column, unframed 64px transparent `AgentAvatar` button, 32px name, `role · department` and description, neutral model/usage pills plus optional accent workspace/permission pill, the primary gradient **New conversation** CTA with secondary **Main conversation** and ghost **Edit agent**, and a 2-up grid of `.ui-card` starter cards; recent threads keep the `AgentSurface` list.
 - The Code layout empty state (`CodeWelcomeScreen`) shares the same dot-grid backdrop (no glow) and centered `max-w-2xl` column: unframed hero with the neutral-framed workspace tile, workspace/branch/dirty and path pills, a labelled 3-up grid of `.ui-card` suggestion cards, and the recent-workspace list in an `AgentSurface` with divider rows; the no-workspace state uses the shared primary CTA, a framed danger alert, and neutral notes.
 
 ### 6.2 User message
@@ -458,6 +459,11 @@ the right panel's Data tab.
 - **Ambient backdrop**: `AgentAmbientBackdrop` layers `.agent-ambient` (accent +
   success radials over the background), `.agent-grid` (masked dot grid) and two
   slow `.agent-blob` glows, all `aria-hidden` and non-interactive.
+- **Agent welcome empty state**: `AgentWelcome` intentionally does **not** use the
+  ambient backdrop; it follows the flat Clesson empty-state recipe above — only
+  `.agent-grid`, an unframed 64px transparent avatar (no halo), 32px name,
+  neutral status pills, a primary gradient **New conversation** CTA and starters
+  as 2-up `.ui-card` cards, with recent threads in an `AgentSurface`.
 - **Framed surfaces**: `AgentSurface` / `AgentSection` / `AgentStatTile` use
   `.agent-frame` (and `.agent-frame-strong` for selected or accent states). The
   frame is an inset `box-shadow` built from `--border`/`--accent`, not a closed
