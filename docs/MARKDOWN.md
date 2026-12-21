@@ -188,6 +188,9 @@ contract) + existing tests.
 - [x] `docs/DESIGN.md` and `docs/ARCHITECTURE.md` updated.
 - [x] Independent verification executed (matrix + 3,696 security vectors,
       0 security failures; 1 known limitation documented in §8.1).
+- [x] Visual layer restyled on the Clesson design system (§11): inset-hairline
+      surfaces, tonal alert glyphs, borderless code/table, reduced-motion
+      neutralization and GenUI isolation kept green.
 
 ## 8. Risks and mitigation
 
@@ -351,3 +354,62 @@ syntax contract as §4** — there is no reduced dialect in Thinking.
   `AgentSteps.test.tsx` (rendering, Chat × Code differences, inert XSS) and
   `src/components/code/CodeTranscriptThinking.test.tsx` (real Code layout
   transcript).
+
+## 11. Visual design — Clesson surfaces
+
+The renderer's presentation layer follows the Clesson-derived design system
+(`docs/DESIGN.md` §3, §6.3, §15, §16; token recipes in `docs/new_design.md`
+§4.3/§5). Parsing, sanitization, DOM semantics, class hooks and the syntax
+contract (§4) are unchanged — only `.zylara-prose` CSS and the presentational
+Markdown components changed.
+
+**Rules**
+
+- **Tokens only**: every color/radius/shadow comes from semantic tokens
+  (`var(--border)`, `var(--accent)`, `var(--surface)`, `var(--code-bg)`,
+  `--theme-radius-*`, `hsl(var(--shadow-color) / …)`) or
+  `color-mix(in oklab, var(--token) N%, transparent)`. No loose hex/rgb/hsl.
+- **No closed borders**: surfaces draw their 1px hairline with an inset
+  `box-shadow` (`--md-hairline` = `border` at 88%, plus a 6% top highlight and
+  `--md-elevation`), like `.genui-card`/`.ui-card`. 1px content dividers
+  (`border-bottom` in `th/td`, `border-top` in footnotes, the open `summary`
+  divider) stay. Quotes and GitHub alerts stay unframed.
+- **Local tokens**: `.zylara-prose` defines `--md-hairline`, `--md-surface-top`,
+  `--md-surface-bottom`, `--md-inset-bg` and `--md-elevation`; the thinking
+  variant inherits them.
+- **Motion is feedback only**: no entry animation on prose (it streams token by
+  token). `summary` chevron (180ms `--ease-out-soft`), `summary`/link/task
+  checkbox/table-row transitions are ≤180ms and neutralized under both
+  `prefers-reduced-motion` and `html.reduce-motion` (including the streaming
+  caret).
+
+**Per-element recipes**
+
+| Element | Treatment |
+| --- | --- |
+| Headings | 600 weight, `-0.011em` tracking, `text-wrap: balance`; h6 is an 11px-class uppercase micro-label in `foreground-subtle`. |
+| Strong / del / mark | `strong` in `foreground` 600; `del` muted; `mark` on `warning-soft` with an inset `warning` underline (theme radius `xs`). |
+| Inline code | Borderless tonal chip: `--md-inset-bg` fill, inset hairline (`border` 72%), `--theme-radius-md`, mono `.86em`. |
+| `kbd` | Keycap on `surface-raised` with inset hairline (`border-strong`), bottom inset line and 1px token depth; `--theme-radius-md`. |
+| Lists / task lists | Subtle markers, tabular ordered markers; task checkbox mirrors the app checkbox recipe (tokenized ring, accent gradient when checked, `::after` check) while keeping `.zylara-task-checkbox` exempt from the global rule. |
+| `details` / `summary` | Inset surface (tonal gradient + hairline + elevation, `--theme-radius-xl`), custom chevron via `::before` `clip-path` rotating 90° on open, tonal hover, 1px divider when open, `focus-visible` accent outline. |
+| Links | Accent with a 40% underline mix that fills on hover, `focus-visible` accent outline; footnote refs are `accent-soft` pills with an accent hairline. |
+| Blockquotes | Unframed italic `foreground-muted`; nested quotes `foreground-subtle` (never an asymmetric border). |
+| GitHub alerts | Neutral block without box/background/border; fill-free Lucide glyph tinted by kind (`note` muted, `tip` success, `important` accent, `warning` warning, `caution` danger), label in `foreground` (the label stays the accessible signal). |
+| Footnotes | 1px `border`-80% top divider, muted `0.875em`, `accent-soft` `:target` highlight, accent backrefs. |
+| `hr` | 1px fading gradient hairline with an accent glint (same recipe as `.ui-chat-divider-line`), no `border-top`. |
+| Tables | Surface lives on `.zylara-table-wrap` (tonal gradient + inset hairline + elevation, `--theme-radius-xl`, scrolls via `overflow-x-auto`); `table` is borderless/transparent; `thead` tonal band; `th` 1px divider; `td` `border`-72% dividers, `surface-hover` hover tint; caption muted below. GenUI tables (`.genui-card`) no longer inherit prose table styles. |
+| Images / fallback | Image: `--theme-radius-xl` + outer 1px `--md-hairline` ring (`box-shadow`), `surface` backing. Fallback: `.zylara-md-fallback` tonal inset surface, fill-free `ImageOff` glyph, no dashed border. |
+| Raw `<pre>` | Same borderless code surface as `CodeBlock`: transparent, `rounded-2xl`, mono 12.5px/1.5rem. |
+| Math | KaTeX display scrolls horizontally; `.katex-error` forced to `danger` mono. |
+| Streaming caret | Rounded `accent` bar; animation disabled under reduced motion. |
+
+**GenUI isolation**: `.zylara-prose .zylara-genui` resets now also neutralize
+`details` `box-shadow`/`background-image`, `summary` `display`/`gap` and its
+`::before` chevron, `hr` background image, `img` shadow and inline-code shadow,
+keeping the declarative UI unaffected by the prose surfaces.
+
+**Tests**: `Markdown.test.tsx` "design system (Clesson)" (CSS surface guards,
+alert tones, image/fallback/pre classes, reduced-motion rules, GenUI resets) and
+`src/lib/theme/__tests__/design-system.test.ts` (prose section uses tokens only,
+no raw colors and no closed borders).

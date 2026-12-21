@@ -453,4 +453,41 @@ describe('Clesson-derived design-system tokens', () => {
       /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-context-trigger:active:not\(:disabled\)/,
     );
   });
+
+  it('ships the Clesson Markdown prose with tokenized surfaces and no closed borders', () => {
+    const css = readCss();
+    const start = css.indexOf('/* Markdown / prose');
+    const end = css.indexOf('/* Streaming caret', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const prose = css.slice(start, end);
+    expect(prose, 'prose raw color').not.toMatch(FIXED_COLOR);
+
+    const base = firstBlock(css, '.zylara-prose');
+    expect(base).toContain('--md-hairline: color-mix(');
+    expect(base).toContain('--md-surface-top:');
+    expect(base).toContain('--md-elevation:');
+
+    for (const selector of [
+      '.zylara-prose details',
+      '.zylara-prose .zylara-table-wrap',
+      '.zylara-prose .zylara-table-wrap table',
+      '.zylara-prose kbd',
+      '.zylara-prose :not(pre) > code',
+      '.zylara-prose .zylara-md-fallback',
+      '.zylara-prose .zylara-task-checkbox',
+    ]) {
+      const block = firstBlock(css, selector);
+      expect(block.trim().length, `${selector} is not empty`).toBeGreaterThan(0);
+      expect(block, `${selector} raw color`).not.toMatch(FIXED_COLOR);
+      expect(block, `${selector} closed border`).not.toMatch(/[;{]\s*border\s*:\s*(?![0\s]|none\b)/);
+    }
+
+    expect(firstBlock(css, '.zylara-prose details')).toContain('inset 0 0 0 1px var(--md-hairline)');
+    expect(firstBlock(css, '.zylara-prose .zylara-table-wrap')).toContain(
+      'inset 0 0 0 1px var(--md-hairline)',
+    );
+    expect(firstBlock(css, '.zylara-prose hr')).toContain('background-image: linear-gradient(');
+    expect(firstBlock(css, '.zylara-prose hr')).not.toMatch(/border-top/);
+  });
 });

@@ -2681,12 +2681,18 @@ html.reduce-motion [data-genui-anim='draw'] {
 }
 }
 
-/* Markdown / prose tuning used by the chat renderer */
-/* Contract: docs/MARKDOWN.md §4 — only design tokens are used here.
+/* Markdown / prose — Clesson surfaces (docs/MARKDOWN.md §11).
+   Contract: docs/MARKDOWN.md §4 — only design tokens are used here; surfaces
+   draw their hairline with an inset box-shadow instead of a closed border.
    Fica em `components` para que utilitários Tailwind (usados pela UI generativa)
    vençam estes defaults sem herdar o estilo de elementos do Markdown. */
 @layer components {
 .zylara-prose {
+  --md-hairline: color-mix(in oklab, var(--border) 88%, transparent);
+  --md-surface-top: color-mix(in oklab, var(--surface-raised) 88%, transparent);
+  --md-surface-bottom: color-mix(in oklab, var(--surface) 76%, transparent);
+  --md-inset-bg: color-mix(in oklab, var(--code-bg) 82%, var(--surface));
+  --md-elevation: 0 14px 32px -28px hsl(var(--shadow-color) / 0.28);
   font-size: 0.9375rem;
   line-height: 1.7;
   color: var(--foreground);
@@ -2701,6 +2707,10 @@ html.reduce-motion [data-genui-anim='draw'] {
 .zylara-prose p {
   margin-block: 0.75em;
 }
+.zylara-prose strong {
+  font-weight: 600;
+  color: var(--foreground);
+}
 
 /* Headings — h5/h6 were missing before (audit §2 item 2). */
 .zylara-prose h1,
@@ -2713,6 +2723,7 @@ html.reduce-motion [data-genui-anim='draw'] {
   letter-spacing: -0.011em;
   line-height: 1.3;
   margin-block: 1.35em 0.6em;
+  text-wrap: balance;
 }
 .zylara-prose h1 {
   font-size: 1.375em;
@@ -2730,10 +2741,10 @@ html.reduce-motion [data-genui-anim='draw'] {
   font-size: 0.95em;
 }
 .zylara-prose h6 {
-  font-size: 0.9em;
-  color: var(--foreground-muted);
+  font-size: 0.75em;
+  color: var(--foreground-subtle);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
 }
 
 /* Lists */
@@ -2755,6 +2766,9 @@ html.reduce-motion [data-genui-anim='draw'] {
 .zylara-prose li::marker {
   color: var(--foreground-subtle);
 }
+.zylara-prose ol > li::marker {
+  font-variant-numeric: tabular-nums;
+}
 .zylara-prose li > ul,
 .zylara-prose li > ol {
   margin-block: 0.35em;
@@ -2772,13 +2786,39 @@ html.reduce-motion [data-genui-anim='draw'] {
 .zylara-prose li.task-list-item::marker {
   content: none;
 }
+/* Tokenized Clesson check (mirrors the app checkbox recipe); the class keeps
+   task lists exempt from the global native-control rule. */
 .zylara-prose .zylara-task-checkbox {
-  width: 0.95em;
-  height: 0.95em;
-  margin-inline-end: 0.45em;
-  vertical-align: -0.1em;
-  accent-color: var(--accent);
-  cursor: default;
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  margin-inline-end: 0.5em;
+  vertical-align: -0.14em;
+  background-color: transparent;
+  border-radius: var(--theme-radius-sm);
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+  transition:
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+}
+.zylara-prose .zylara-task-checkbox:checked {
+  background-color: var(--accent);
+  background-image: linear-gradient(135deg, var(--accent), var(--accent-hover));
+  box-shadow:
+    inset 0 0 0 1px transparent,
+    0 0 10px -2px var(--ui-accent-shadow-strong);
+}
+.zylara-prose .zylara-task-checkbox:checked::after {
+  content: '';
+  width: 0.55em;
+  height: 0.3em;
+  border: 2px solid var(--accent-foreground);
+  border-top: 0;
+  border-right: 0;
+  transform: rotate(-45deg) translate(1px, -1px);
 }
 
 /* Inline extras: del, mark, kbd, sup/sub, abbr. */
@@ -2787,20 +2827,26 @@ html.reduce-motion [data-genui-anim='draw'] {
   color: var(--foreground-muted);
 }
 .zylara-prose mark {
-  padding: 0.05em 0.25em;
-  border-radius: 0.25em;
-  background: var(--warning-soft);
+  padding: 0.04em 0.28em;
+  border-radius: var(--theme-radius-xs);
+  background-color: var(--warning-soft);
   color: var(--foreground);
+  box-shadow: inset 0 -1px 0 0 color-mix(in oklab, var(--warning) 42%, transparent);
 }
 .zylara-prose kbd {
-  padding: 0.12em 0.4em;
-  border: 1px solid var(--border-strong);
-  border-bottom-width: 2px;
-  border-radius: 0.375rem;
-  background: var(--surface);
+  display: inline-block;
+  padding: 0.1em 0.42em;
+  border-radius: var(--theme-radius-md);
+  background-color: var(--surface-raised);
+  background-image: linear-gradient(180deg, color-mix(in oklab, var(--foreground) 5%, transparent), transparent 60%);
+  box-shadow:
+    inset 0 0 0 1px var(--border-strong),
+    inset 0 -1px 0 0 color-mix(in oklab, var(--border-strong) 80%, transparent),
+    0 1px 0 0 color-mix(in oklab, var(--border) 70%, transparent);
   color: var(--foreground);
   font-family: var(--font-mono);
-  font-size: 0.82em;
+  font-size: 0.8em;
+  line-height: 1.35;
   white-space: nowrap;
 }
 .zylara-prose sup,
@@ -2822,25 +2868,57 @@ html.reduce-motion [data-genui-anim='draw'] {
   text-underline-offset: 2px;
 }
 
-/* <details>/<summary> from safe raw HTML. */
+/* <details>/<summary> from safe raw HTML: Clesson inset surface. */
 .zylara-prose details {
   margin-block: 0.9em;
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--surface);
+  border: 0;
+  border-radius: var(--theme-radius-xl);
+  background-color: color-mix(in oklab, var(--surface) 62%, transparent);
+  background-image: linear-gradient(180deg, var(--md-surface-top), var(--md-surface-bottom));
+  box-shadow:
+    inset 0 0 0 1px var(--md-hairline),
+    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent),
+    var(--md-elevation);
   overflow: hidden;
 }
 .zylara-prose summary {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
   padding: 0.55em 0.85em;
   cursor: pointer;
   font-weight: 500;
-  list-style-position: inside;
+  color: var(--foreground);
+  list-style: none;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+.zylara-prose summary::-webkit-details-marker {
+  display: none;
+}
+.zylara-prose summary::before {
+  content: '';
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  background-color: currentColor;
+  opacity: 0.65;
+  clip-path: polygon(28% 12%, 48% 12%, 86% 50%, 48% 88%, 28% 88%, 66% 50%);
+  transition: transform 180ms var(--ease-out-soft);
+}
+.zylara-prose details[open] > summary::before {
+  transform: rotate(90deg);
 }
 .zylara-prose summary:hover {
-  background: var(--surface-hover);
+  background-color: color-mix(in oklab, var(--surface-hover) 70%, transparent);
+}
+.zylara-prose summary:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--accent) 55%, transparent);
+  outline-offset: -2px;
 }
 .zylara-prose details[open] > summary {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 72%, transparent);
 }
 .zylara-prose details > :not(summary) {
   margin-inline: 0.85em;
@@ -2854,12 +2932,32 @@ html.reduce-motion [data-genui-anim='draw'] {
   text-decoration-thickness: 1px;
   text-decoration-color: color-mix(in oklab, var(--accent) 40%, transparent);
   font-weight: 500;
+  border-radius: var(--theme-radius-xs);
+  transition:
+    color 150ms ease,
+    text-decoration-color 150ms ease;
 }
 .zylara-prose a:hover {
   text-decoration-color: var(--accent);
 }
+.zylara-prose a:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--accent) 55%, transparent);
+  outline-offset: 2px;
+}
 .zylara-prose a[data-footnote-ref] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5em;
+  height: 1.5em;
+  padding-inline: 0.3em;
+  border-radius: 9999px;
+  background-color: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 24%, transparent);
+  color: var(--accent);
+  font-size: 0.95em;
   font-weight: 600;
+  line-height: 1;
   text-decoration: none;
 }
 
@@ -2877,17 +2975,18 @@ html.reduce-motion [data-genui-anim='draw'] {
   color: var(--foreground-subtle);
 }
 
-/* GitHub alerts (`> [!NOTE]`, `> [!TIP]`…): bloco neutro com rótulo + ícone,
-   SEM caixa, fundo colorido ou borda — o produto não usa caixas de destaque. */
+/* GitHub alerts (`> [!NOTE]`, `> [!TIP]`…): bloco neutro com rótulo + ícone
+   tonal (fill-free), SEM caixa, fundo colorido ou borda — o produto não usa
+   caixas de destaque. */
 .zylara-prose .zylara-alert {
   margin-block: 0.9em;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--foreground-muted);
+  color: var(--foreground);
 }
 .zylara-prose .zylara-alert-header {
-  margin-bottom: 0.15em;
+  margin-bottom: 0.2em;
   color: var(--foreground);
   font-size: 0.875em;
 }
@@ -2901,8 +3000,8 @@ html.reduce-motion [data-genui-anim='draw'] {
 /* GFM footnotes: localized, styled and anchored inside the message. */
 .zylara-prose .zylara-footnotes {
   margin-top: 1.75em;
-  padding-top: 0.6em;
-  border-top: 1px solid var(--border);
+  padding-top: 0.65em;
+  border-top: 1px solid color-mix(in oklab, var(--border) 80%, transparent);
   color: var(--foreground-muted);
   font-size: 0.875em;
 }
@@ -2925,8 +3024,8 @@ html.reduce-motion [data-genui-anim='draw'] {
   text-decoration: underline;
 }
 .zylara-prose .zylara-footnotes :target {
-  border-radius: 0.25em;
-  background: var(--accent-soft);
+  border-radius: var(--theme-radius-sm);
+  background-color: var(--accent-soft);
 }
 
 /* Hidden heading generated for the footnote section: Tailwind does not emit
@@ -2943,25 +3042,36 @@ html.reduce-motion [data-genui-anim='draw'] {
   border: 0;
 }
 
+/* Thematic break: fading hairline with an accent glint (same recipe as the
+   transcript dividers), never a four-sided frame. */
 .zylara-prose hr {
-  margin-block: 1.5em;
+  margin-block: 1.6em;
+  height: 1px;
   border: 0;
-  border-top: 1px solid var(--border);
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--border-strong) 78%, transparent) 22%,
+    color-mix(in oklab, var(--accent) 24%, var(--border-strong)) 50%,
+    color-mix(in oklab, var(--border-strong) 78%, transparent) 78%,
+    transparent
+  );
 }
 .zylara-prose :not(pre) > code {
   font-family: var(--font-mono);
   font-size: 0.86em;
   padding: 0.16em 0.4em;
-  border-radius: 0.375rem;
-  background: var(--code-bg);
-  border: 1px solid var(--border);
+  border-radius: var(--theme-radius-md);
+  background-color: var(--md-inset-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--border) 72%, transparent);
   white-space: break-spaces;
 }
 .zylara-prose pre {
   margin: 0;
 }
 
-/* Tables: the wrapper scrolls horizontally; captions sit below the table.
+/* Tables: the wrapper scrolls horizontally and draws the Clesson surface
+   (tonal gradient + inset hairline); captions sit below the table.
    Both Markdown and GenUI emit `<colgroup>` widths from the same sizing helper;
    `table-layout: fixed` makes those widths authoritative and the minimum keeps
    short columns legible on narrow containers. */
@@ -2975,45 +3085,70 @@ html.reduce-motion [data-genui-anim='draw'] {
 }
 .zylara-prose .zylara-table-wrap {
   margin-block: 1em;
+  border-radius: var(--theme-radius-xl);
+  background-color: color-mix(in oklab, var(--surface) 60%, transparent);
+  background-image: linear-gradient(180deg, var(--md-surface-top), var(--md-surface-bottom));
+  box-shadow:
+    inset 0 0 0 1px var(--md-hairline),
+    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent),
+    var(--md-elevation);
 }
-.zylara-prose table {
+.zylara-prose .zylara-table-wrap table {
   width: 100%;
+  margin-block: 0;
+  border: 0;
+  border-radius: 0;
   border-collapse: separate;
   border-spacing: 0;
-  margin-block: 0;
+  background-color: transparent;
   font-size: 0.875em;
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  overflow: hidden;
 }
-.zylara-prose caption {
-  padding-top: 0.5em;
+.zylara-prose .zylara-table-wrap caption {
+  padding: 0.55em 0.85em;
   caption-side: bottom;
   color: var(--foreground-subtle);
   font-size: 0.8125em;
   text-align: start;
 }
-.zylara-prose thead {
-  background: var(--surface);
+.zylara-prose .zylara-table-wrap thead {
+  background-color: color-mix(in oklab, var(--surface-raised) 62%, transparent);
 }
-.zylara-prose th {
-  padding: 0.5em 0.85em;
+.zylara-prose .zylara-table-wrap th {
+  padding: 0.55em 0.85em;
   border-bottom: 1px solid var(--border);
+  color: var(--foreground);
   text-align: left;
   font-weight: 600;
   vertical-align: bottom;
 }
-.zylara-prose td {
-  padding: 0.5em 0.85em;
-  border-bottom: 1px solid var(--border);
+.zylara-prose .zylara-table-wrap td {
+  padding: 0.55em 0.85em;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 72%, transparent);
+  color: var(--foreground);
   vertical-align: top;
+  transition: background-color 150ms ease;
 }
-.zylara-prose tr:last-child td {
+.zylara-prose .zylara-table-wrap tbody tr:hover td {
+  background-color: color-mix(in oklab, var(--surface-hover) 55%, transparent);
+}
+.zylara-prose .zylara-table-wrap tr:last-child td {
   border-bottom: 0;
 }
 .zylara-prose img {
   max-width: 100%;
-  border-radius: 0.75rem;
+  border-radius: var(--theme-radius-xl);
+  background-color: var(--surface);
+  box-shadow: 0 0 0 1px var(--md-hairline);
+}
+/* Fallback for broken/unsafe images (MarkdownImage): tonal inset surface. */
+.zylara-prose .zylara-md-fallback {
+  border-radius: var(--theme-radius-xl);
+  background-color: color-mix(in oklab, var(--surface) 78%, transparent);
+  background-image: linear-gradient(180deg, var(--md-surface-top), var(--md-surface-bottom));
+  box-shadow:
+    inset 0 0 0 1px var(--md-hairline),
+    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 5%, transparent);
+  color: var(--foreground-muted);
 }
 .zylara-prose .katex-display {
   margin-block: 1em;
@@ -3133,7 +3268,12 @@ html.reduce-motion [data-genui-anim='draw'] {
   margin-block: 0.65em;
 }
 .zylara-prose--thinking summary {
+  gap: 0.45em;
   padding: 0.4em 0.65em;
+}
+.zylara-prose--thinking summary::before {
+  width: 0.42em;
+  height: 0.42em;
 }
 .zylara-prose--thinking details > :not(summary) {
   margin-inline: 0.65em;
@@ -3146,11 +3286,11 @@ html.reduce-motion [data-genui-anim='draw'] {
 .zylara-prose--thinking .zylara-table-wrap {
   margin-block: 0.6em;
 }
-.zylara-prose--thinking table {
+.zylara-prose--thinking .zylara-table-wrap table {
   font-size: 0.95em;
 }
-.zylara-prose--thinking th,
-.zylara-prose--thinking td {
+.zylara-prose--thinking .zylara-table-wrap th,
+.zylara-prose--thinking .zylara-table-wrap td {
   padding: 0.35em 0.6em;
 }
 
@@ -3193,16 +3333,23 @@ html.reduce-motion [data-genui-anim='draw'] {
   margin-block: 0;
   border: 0;
   border-radius: 0;
-  background: transparent;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
   overflow: visible;
 }
 .zylara-prose .zylara-genui summary {
+  display: block;
+  gap: 0;
   padding: 0;
   font-weight: inherit;
   list-style: none;
 }
+.zylara-prose .zylara-genui summary::before {
+  content: none;
+}
 .zylara-prose .zylara-genui summary:hover {
-  background: transparent;
+  background-color: transparent;
 }
 .zylara-prose .zylara-genui details[open] > summary {
   border-bottom: 0;
@@ -3227,14 +3374,17 @@ html.reduce-motion [data-genui-anim='draw'] {
 }
 .zylara-prose .zylara-genui img {
   border-radius: 0;
+  box-shadow: none;
 }
 .zylara-prose .zylara-genui hr {
   margin-block: 0;
+  background-image: none;
 }
 .zylara-prose .zylara-genui :not(pre) > code {
   border: 0;
   background: transparent;
   padding: 0;
+  box-shadow: none;
 }
 }
 
@@ -3248,7 +3398,7 @@ html.reduce-motion [data-genui-anim='draw'] {
   width: 0.5em;
   height: 1.05em;
   margin-left: 0.12em;
-  border-radius: 1px;
+  border-radius: 9999px;
   background: var(--accent);
   vertical-align: -0.15em;
   animation: blink 1.1s steps(2, start) infinite;
@@ -3259,6 +3409,25 @@ html.reduce-motion [data-genui-anim='draw'] {
   .zylara-prose--streaming > .zylara-alert:last-child .zylara-alert-body > :is(p, h1, h2, h3, h4, h5, h6, li):last-child::after {
     animation: none;
   }
+  .zylara-prose summary,
+  .zylara-prose summary::before,
+  .zylara-prose .zylara-task-checkbox,
+  .zylara-prose a,
+  .zylara-prose .zylara-table-wrap td {
+    transition: none;
+  }
+}
+html.reduce-motion .zylara-prose summary,
+html.reduce-motion .zylara-prose summary::before,
+html.reduce-motion .zylara-prose .zylara-task-checkbox,
+html.reduce-motion .zylara-prose a,
+html.reduce-motion .zylara-prose .zylara-table-wrap td {
+  transition: none;
+}
+html.reduce-motion .zylara-prose--streaming > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
+html.reduce-motion .zylara-prose--streaming > blockquote:last-child > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
+html.reduce-motion .zylara-prose--streaming > .zylara-alert:last-child .zylara-alert-body > :is(p, h1, h2, h3, h4, h5, h6, li):last-child::after {
+  animation: none;
 }
 
 /* Blinking caret used while streaming */
