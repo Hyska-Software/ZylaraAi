@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
-import { Activity, Bot, ChevronRight, MessageSquarePlus, Pin, Plus, Sparkles, Trash2 } from 'lucide-react';
+import {
+  Activity,
+  AlertTriangle,
+  Bot,
+  ChevronRight,
+  MessageSquarePlus,
+  Pin,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
@@ -18,7 +29,6 @@ import { AgentSidebarSearch } from './sidebar/AgentSidebarSearch';
 import { AgentSidebarSection } from './sidebar/AgentSidebarSection';
 import { AgentSidebarAgentRow } from './sidebar/AgentSidebarAgentRow';
 import { AgentSidebarChannelRow } from './sidebar/AgentSidebarChannelRow';
-import { AgentSidebarEmptyState } from './sidebar/AgentSidebarEmptyState';
 import { AgentSidebarFooter } from './sidebar/AgentSidebarFooter';
 import { AgentSidebarThreadRow } from './sidebar/AgentSidebarThreadRow';
 import { departmentKey, localizedDepartment } from './agentUtils';
@@ -58,6 +68,13 @@ import {
   sortStableByOrder,
 } from '@/lib/utils';
 import { SidebarChromeRow } from '@/components/layout/SidebarChromeRow';
+import { SidebarBody, SidebarEmptyState } from '@/components/layout/SidebarPrimitives';
+import {
+  SIDEBAR_ASIDE_CLASS,
+  SIDEBAR_CHROME_CLASS,
+  SIDEBAR_CTA_CLASS,
+  SIDEBAR_SCROLLER_CLASS,
+} from '@/components/layout/sidebarStyles';
 
 const runChannelReorder = createSerialRunner();
 
@@ -543,21 +560,23 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
   );
 
   return (
-    <aside className={cn('flex h-full min-h-0 flex-col bg-surface', className)}>
-      {compactRailEnabled ? null : <SidebarChromeRow onClose={onClose} />}
+    <aside aria-label={t('sidebar.header')} className={cn(SIDEBAR_ASIDE_CLASS, className)}>
+      {compactRailEnabled ? null : (
+        <SidebarChromeRow onClose={onClose} className={SIDEBAR_CHROME_CLASS} />
+      )}
 
-      <AgentSidebarMasthead
-        agentCount={agents.length}
-        showActions={!compactRailEnabled}
-        onOpenTaskBoard={() => setAgentTaskBoardOpen(true)}
-        onNewAgent={() => openEditor({ mode: 'create' })}
-      />
+      <SidebarBody>
+        <AgentSidebarMasthead
+          agentCount={agents.length}
+          showActions={!compactRailEnabled}
+          onOpenTaskBoard={() => setAgentTaskBoardOpen(true)}
+          onNewAgent={() => openEditor({ mode: 'create' })}
+        />
 
-      <div className="px-3 pb-1.5">
         <Button
           variant="secondary"
           size="md"
-          className="h-9 w-full justify-start rounded-xl px-3 text-[13px] font-medium"
+          className={SIDEBAR_CTA_CLASS}
           disabled={!activeAgentId}
           title={
             activeAgentId ? t('sidebar.newConversationTitle') : t('sidebar.selectAgentTitle')
@@ -568,81 +587,91 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
               onClose?.();
             }
           }}
-          leftIcon={<MessageSquarePlus className="size-4" />}
+          leftIcon={<MessageSquarePlus className="size-4 text-accent" strokeWidth={1.75} />}
         >
           {t('sidebar.newConversation')}
         </Button>
-      </div>
 
-      <Slot name="agent.sidebar.header" owner={{ layout: 'agent' }} />
+        <Slot name="agent.sidebar.header" owner={{ layout: 'agent' }} />
 
-      {!compactRailEnabled ? (
-        <div className="px-3">
+        {!compactRailEnabled ? (
           <AgentSidebarSearch
             label={t('sidebar.searchAria')}
             shortcut={`${modKey}+K`}
             onOpen={() => setCommandPaletteOpen(true)}
           />
-        </div>
-      ) : null}
+        ) : null}
 
-      {activeTurnCount > 0 ? (
-        <div className="px-3 pt-1.5">
+        {activeTurnCount > 0 ? (
           <button
             type="button"
             onClick={() => setActivityOpen(true)}
             aria-label={t('sidebar.activityAria', { count: activeTurnCount })}
             className={cn(
-              'flex h-8 w-full items-center gap-2 rounded-lg bg-accent-soft px-2 text-[11px] font-medium text-accent',
-              'transition-colors duration-150 hover:bg-accent-soft/80',
+              'ui-sidebar-row relative flex h-9 w-full min-w-0 shrink-0 items-center gap-2.5 rounded-2xl px-2.5 text-left text-[12px] font-medium text-accent',
+              'bg-accent-soft/70 ring-1 ring-inset ring-accent/20 hover:bg-accent-soft',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none',
             )}
           >
-            <Activity aria-hidden className="size-3.5" />
-            <span className="min-w-0 truncate">
+            <Activity aria-hidden className="ui-sidebar-nav-icon size-4 shrink-0" strokeWidth={1.75} />
+            <span className="min-w-0 flex-1 truncate">
               {t('sidebar.activeRuns', { count: activeTurnCount })}
             </span>
-            <ChevronRight aria-hidden className="ml-auto size-3.5" />
+            <ChevronRight aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
           </button>
-        </div>
-      ) : null}
+        ) : null}
 
-      <div className="scrollbar-none mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
+        <div className={SIDEBAR_SCROLLER_CLASS}>
         {status === 'loading' && agents.length === 0 ? (
-          <div className="space-y-1 px-1 py-2" role="status" aria-label={t('sidebar.loadingAgents')}>
+          <div
+            className="flex flex-col gap-1.5 py-1"
+            role="status"
+            aria-label={t('sidebar.loadingAgents')}
+          >
             {[0, 1, 2].map((index) => (
-              <div key={index} className="flex items-center gap-2 px-1 py-1.5">
-                <div className="size-7 animate-pulse rounded-lg bg-surface-active motion-reduce:animate-none" />
-                <div className="flex-1 space-y-1.5">
-                  <div className="h-2.5 w-2/3 animate-pulse rounded bg-surface-active motion-reduce:animate-none" />
-                  <div className="h-2 w-1/3 animate-pulse rounded bg-surface-hover motion-reduce:animate-none" />
-                </div>
-              </div>
+              <div
+                key={index}
+                className="h-[46px] animate-pulse rounded-2xl bg-surface-hover/70 motion-reduce:animate-none"
+              />
             ))}
           </div>
         ) : null}
 
         {status === 'error' ? (
-          <div className="px-2 py-3 text-[12px] text-foreground-muted">
-            <p>{t('sidebar.loadError')}</p>
-            {storeError ? (
-              <p className="mt-1 line-clamp-2 text-[11px] text-foreground-subtle">{storeError}</p>
-            ) : null}
-            <Button size="sm" variant="ghost" className="mt-2 px-0" onClick={() => void refresh()}>
-              {t('sidebar.retry')}
-            </Button>
-          </div>
+          <SidebarEmptyState
+            icon={AlertTriangle}
+            tone="danger"
+            role="alert"
+            title={t('sidebar.loadError')}
+            description={storeError ?? t('sidebar.loadErrorHint')}
+            action={
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<RefreshCw className="size-3.5" aria-hidden />}
+                onClick={() => void refresh()}
+              >
+                {t('sidebar.retry')}
+              </Button>
+            }
+          />
         ) : null}
 
         {status === 'ready' && agents.length === 0 ? (
-          <AgentSidebarEmptyState
-            icon={<Bot className="size-4" />}
+          <SidebarEmptyState
+            icon={Bot}
             title={t('sidebar.noAgents')}
-            hint={t('sidebar.emptyHint')}
-            action={{
-              label: t('sidebar.createAgent'),
-              onSelect: () => openEditor({ mode: 'create' }),
-            }}
+            description={t('sidebar.emptyHint')}
+            action={
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<Plus className="size-3.5" aria-hidden />}
+                onClick={() => openEditor({ mode: 'create' })}
+              >
+                {t('sidebar.createAgent')}
+              </Button>
+            }
           />
         ) : null}
 
@@ -650,7 +679,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
           <AgentSidebarSection
             label={t('sidebar.pinned')}
             count={visiblePinned.length}
-            icon={<Pin className="size-3" />}
+            icon={<Pin className="size-3.5" strokeWidth={1.75} />}
           >
             <SortableList
               ids={visiblePinned.map((agent) => agent.id)}
@@ -660,7 +689,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
               onReorder={handleReorderAgents}
             >
               {(sortable) => (
-                <div ref={sortable.containerRef} className="space-y-0.5">
+                <div ref={sortable.containerRef} className="flex flex-col gap-0.5">
                   {visiblePinned.map((agent) => renderAgentRow(agent, sortable))}
                 </div>
               )}
@@ -713,7 +742,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
                             onReorder={handleReorderAgents}
                           >
                             {(sortable) => (
-                              <div ref={sortable.containerRef} className="space-y-0.5">
+                              <div ref={sortable.containerRef} className="flex flex-col gap-0.5">
                                 {group.agents.map((agent) => renderAgentRow(agent, sortable))}
                               </div>
                             )}
@@ -729,82 +758,83 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
         ) : null}
 
         <AgentSidebarSection
-            label={t('sidebar.channels')}
-            count={visibleChannels.length}
-            action={{
-              label: t('sidebar.newChannel'),
-              icon: <Plus className="size-3.5" />,
-              onSelect: () => {
-                setEditingChannel(null);
-                setChannelDialogOpen(true);
-              },
-            }}
-            secondaryAction={{
-              label: t('sidebar.newChannelFromTemplate'),
-              icon: <Sparkles className="size-3.5" />,
-              onSelect: () => setChannelTemplateDialogOpen(true),
-            }}
-          >
-            {visibleChannels.length === 0 ? (
-              <p className="px-2 py-1 text-[11px] text-foreground-subtle">
-                {t('sidebar.noChannels')}
-              </p>
-            ) : (
-              <SortableList
-                ids={visibleChannels.map((channel) => channel.id)}
-                label={t('sidebar.channels')}
-                itemLabel={(id) => {
-                  const channel = visibleChannels.find((item) => item.id === id);
-                  return channel ? channelLabel(channel) : id;
-                }}
-                disabled={false}
-                onReorder={handleReorderChannels}
-              >
-                {(sortable) => (
-                  <div ref={sortable.containerRef} className="space-y-0.5">
-                    {visibleChannels.map((channel) => (
-                      <Slot
-                        key={channel.id}
-                        name="agent.channel.row.frame"
-                        owner={{ channel, active: activeChannelId === channel.id }}
-                      >
-                        <AgentSidebarChannelRow
-                          channel={channel}
-                          members={channel.memberIds
-                            .map((id) => agentsById[id])
-                            .filter((member): member is Agent => Boolean(member))}
-                          active={activeChannelId === channel.id}
-                          label={channelLabel(channel)}
-                          pending={inboxCounts[channel.id] ?? 0}
-                          sortable={sortable}
-                          onSelect={() => selectChannel(channel)}
-                          onTogglePin={() => void toggleChannelPin(channel)}
-                          onDelete={() => setDeleteChannelTarget(channel)}
-                          onEdit={() => {
-                            setEditingChannel(channel);
-                            setChannelDialogOpen(true);
-                          }}
-                        />
-                      </Slot>
-                    ))}
-                  </div>
-                )}
-              </SortableList>
-            )}
-          </AgentSidebarSection>
-      </div>
+          label={t('sidebar.channels')}
+          count={visibleChannels.length}
+          action={{
+            label: t('sidebar.newChannel'),
+            icon: <Plus className="size-3.5" strokeWidth={1.75} />,
+            onSelect: () => {
+              setEditingChannel(null);
+              setChannelDialogOpen(true);
+            },
+          }}
+          secondaryAction={{
+            label: t('sidebar.newChannelFromTemplate'),
+            icon: <Sparkles className="size-3.5" strokeWidth={1.75} />,
+            onSelect: () => setChannelTemplateDialogOpen(true),
+          }}
+        >
+          {visibleChannels.length === 0 ? (
+            <p className="px-2.5 py-1 text-[11.5px] text-foreground-subtle">
+              {t('sidebar.noChannels')}
+            </p>
+          ) : (
+            <SortableList
+              ids={visibleChannels.map((channel) => channel.id)}
+              label={t('sidebar.channels')}
+              itemLabel={(id) => {
+                const channel = visibleChannels.find((item) => item.id === id);
+                return channel ? channelLabel(channel) : id;
+              }}
+              disabled={false}
+              onReorder={handleReorderChannels}
+            >
+              {(sortable) => (
+                <div ref={sortable.containerRef} className="flex flex-col gap-0.5">
+                  {visibleChannels.map((channel) => (
+                    <Slot
+                      key={channel.id}
+                      name="agent.channel.row.frame"
+                      owner={{ channel, active: activeChannelId === channel.id }}
+                    >
+                      <AgentSidebarChannelRow
+                        channel={channel}
+                        members={channel.memberIds
+                          .map((id) => agentsById[id])
+                          .filter((member): member is Agent => Boolean(member))}
+                        active={activeChannelId === channel.id}
+                        label={channelLabel(channel)}
+                        pending={inboxCounts[channel.id] ?? 0}
+                        sortable={sortable}
+                        onSelect={() => selectChannel(channel)}
+                        onTogglePin={() => void toggleChannelPin(channel)}
+                        onDelete={() => setDeleteChannelTarget(channel)}
+                        onEdit={() => {
+                          setEditingChannel(channel);
+                          setChannelDialogOpen(true);
+                        }}
+                      />
+                    </Slot>
+                  ))}
+                </div>
+              )}
+            </SortableList>
+          )}
+        </AgentSidebarSection>
+        </div>
 
-      <AgentSidebarFooter
-        entries={agentNav}
-        pluginPages={pluginPages}
-        activeAgentId={activeAgentId}
-        activeChannelId={activeChannelId}
-        agentView={agentView}
-        compactRailEnabled={compactRailEnabled}
-        onSelectEntry={handleSelectNav}
-        onOpenSettings={() => openSettings()}
-        onClose={onClose}
-      />
+        <AgentSidebarFooter
+          entries={agentNav}
+          pluginPages={pluginPages}
+          activeAgentId={activeAgentId}
+          activeChannelId={activeChannelId}
+          agentView={agentView}
+          compactRailEnabled={compactRailEnabled}
+          onSelectEntry={handleSelectNav}
+          onOpenSettings={() => openSettings()}
+          onClose={onClose}
+        />
+      </SidebarBody>
 
       <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <DialogContent className="max-w-md">

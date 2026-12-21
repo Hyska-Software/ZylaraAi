@@ -711,33 +711,48 @@ Full contract: `docs/DOCKER.md`.
 
 ## 9.5 Agent left sidebar
 
-- `AgentSidebar` (`src/components/agents/**`) composes, from top to bottom:
-  `SidebarChromeRow` (when the compact rail does not take over the chrome), masthead with
-  the **Agents** title, persona counter and action cluster (task board,
-  new agent), **New conversation** button (disabled without an active persona), `agent.sidebar.header`
-  slot, integrated search trigger, activity strip (`accent-soft`)
-  shown only with streams and the footer with the host pages
-  (Team/Routines/Plugins), the pages contributed by plugins, Settings and
-  the layout switcher. The button to collapse/open the right panel does **not** live
+- `AgentSidebar` (`src/components/agents/**`) sits on the shared Clesson rail
+  (`.ui-sidebar` via `SIDEBAR_ASIDE_CLASS`): `SidebarChromeRow` with the 12px inset
+  (when the compact rail does not take over the chrome) and a `SidebarBody`
+  (`px-3`) composing, from top to bottom: compact 32px masthead with the
+  **Agents** title, neutral persona counter and grouped action cluster (task board,
+  new agent; hidden when the compact rail owns them); raised `.ui-sidebar-cta`
+  **New conversation** button (disabled without an active persona); `agent.sidebar.header`
+  slot; integrated search trigger (shared `ui-sidebar-row` with `Kbd` shortcut;
+  hidden with the compact rail); accent activity strip shown only with streams; the
+  scrollable sections (`SIDEBAR_SCROLLER_CLASS`, no lateral padding); and the shared
+  `SidebarFooter` (inset `.ui-sidebar-footer` hairline) with `SidebarNavItem` host
+  pages (Team/Routines/Plugins), plugin-contributed pages, Settings and the layout
+  switcher. The button to collapse/open the right panel does **not** live
   here: it is in the layout's chrome row (`AgentTopBar`), present on every surface
   (thread, home, team, routines, statistics and channel) and the single toggle point.
-- Sections in the order **Pinned → departments → Channels**; each header has
-  11 px, sentence case label, counter and a single action (the channels' `+`).
+- Sections in the order **Pinned → departments → Channels**; each 32px header has
+  a semantic `<h2>` with an 11px semibold sentence-case label, neutral counter pill
+  and grouped 28px `IconButton` actions (the channels' `+` and template action).
+  Loading uses 46px pulsing rows; the empty and error states use the shared
+  `SidebarEmptyState` (`.ui-info-card`, error with `role="alert"` and retry).
   Departments are disclosure (`aria-expanded`/`aria-controls`) and remain
   collapsible during search. Search is done in the integrated modal; it does not
   filter the sidebar or change reordering, channels or expansion.
   Department groups are also reorderable by dragging the header
   (and Alt+↑/↓), with the order persisted in `uiStore.agentDepartmentOrder`; new
   groups enter the natural alphabetical position.
-- The agent row has two lines (avatar, name, role, capabilities and conversation
-  total) and hover actions (**+** new conversation and **…** menu). The nested
-  thread (28 px) keeps time/status, queue counter and Stop in the menu.
+- The agent row is a 46px two-line `rounded-2xl` shell on the rail (`data-active`
+  drives the rail/accent wash; avatar, name, role, capabilities and neutral
+  conversation count) with hover-only 28px `IconButton` actions (**+** new
+  conversation and **…** menu) over a `w-16` tokenized scrim. Nested threads are
+  32px `rounded-2xl` rows with their active rail on a shell separate from the
+  SortableList drop container, keeping time/status, queue badge, options menu with
+  Stop and a `w-11` scrim. Channels are 36px single-line `rounded-2xl` rows with
+  the member avatar stack, pin, unread accent badge, `w-11` scrim and hover menu.
 - Reordering by drag and Alt+↑/↓ continues in agents, threads and channels; the
   `agent.sidebar.header`, `agent.thread.row.frame`, `agent.channel.row.frame`,
   `agent.sidebar.footer` and `sidebar.nav.before|after` slots are preserved.
-- With `CompactRail` active (`legacyLayoutEnabled: false`) the chrome and
-  footer controls leave the sidebar: the rail takes over the host pages, the layout
-  switcher and Settings, and the footer keeps only the plugin pages.
+- With `CompactRail` active (`legacyLayoutEnabled: false`) the chrome, masthead
+  actions, search and footer controls leave the sidebar: the rail takes over the
+  host pages, the layout switcher and Settings, and the footer keeps only the
+  plugin pages. The masthead keeps only the title and counter, and **New
+  conversation** stays in the sidebar.
 - Integrated search uses the `CommandPalette` modal: the classic sidebar shows a
   trigger and `Ctrl+K`/`⌘K` remains available in all layouts. In the Agents
   layout, "Chats" gathers personas and thread/message results from all

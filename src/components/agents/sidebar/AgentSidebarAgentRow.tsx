@@ -26,10 +26,16 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  IconButton,
   SortableList,
   sortableDropClass,
 } from '@/components/ui';
 import type { SortableListApi } from '@/components/ui';
+import {
+  SIDEBAR_MENU_TRIGGER_CLASS,
+  SIDEBAR_MORE_CLASS,
+  SIDEBAR_SESSION_ROW_CLASS,
+} from '@/components/layout/sidebarStyles';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { useChatStore } from '@/lib/store';
 import type { Agent, Conversation } from '@/lib/types';
@@ -72,9 +78,10 @@ export interface AgentSidebarAgentRowProps {
 }
 
 /**
- * Agent row of the Agentes sidebar: two lines (name + role), a larger avatar,
- * and hover-only quick actions. Clicking the row opens the main conversation and
- * toggles the nested conversation list.
+ * Agent row of the Agentes sidebar on the Clesson rail: a 46px two-line
+ * rounded-2xl shell (avatar, name/role, conversation count) with hover-only
+ * quick actions over a tokenized scrim. Clicking the row opens the main
+ * conversation and toggles the nested conversation list.
  */
 export function AgentSidebarAgentRow({
   agent,
@@ -133,11 +140,8 @@ export function AgentSidebarAgentRow({
   return (
     <div {...sortable.dropProps(agent.id)} className={sortableDropClass}>
       <div
-        className={cn(
-          'group/agent relative flex items-center rounded-xl pl-1 pr-1',
-          'transition-colors duration-150 motion-reduce:transition-none',
-          active ? 'ui-nav-active' : 'hover:bg-surface-hover',
-        )}
+        data-active={active ? 'true' : undefined}
+        className={cn('group', SIDEBAR_SESSION_ROW_CLASS)}
       >
         <button
           type="button"
@@ -145,37 +149,63 @@ export function AgentSidebarAgentRow({
           onClick={onSelect}
           aria-current={active ? 'true' : undefined}
           className={cn(
-            'flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-1 py-1 text-left',
+            'flex min-h-[46px] min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 py-1 text-left',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             !sortable.disabled && 'cursor-grab active:cursor-grabbing',
           )}
         >
           <AgentAvatar avatar={agent.avatar} size="md" activity={busy ? 'running' : 'idle'} />
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1.5">
-              <span className="truncate text-[13px] font-medium text-foreground">{agent.name}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span
+                className={cn(
+                  'min-w-0 truncate text-[12.5px] font-medium leading-4',
+                  active ? 'text-accent' : 'text-foreground',
+                )}
+              >
+                {agent.name}
+              </span>
               {busy ? <AgentActivityDots label={t('activity.responding')} /> : null}
               {agent.pinned ? (
-                <Pin aria-hidden className="size-2.5 shrink-0 text-foreground-subtle" />
+                <Pin
+                  aria-hidden
+                  className="size-3 shrink-0 text-foreground-subtle"
+                  strokeWidth={1.75}
+                />
+              ) : null}
+              {hasThreads ? (
+                <span
+                  title={t('sidebar.threadCount', { count: threads.length })}
+                  className={cn(
+                    'ml-auto hidden shrink-0 rounded-full bg-surface-hover/70 px-1.5 text-[10px] font-medium leading-4 tabular-nums text-foreground-subtle lg:inline-flex',
+                    'transition-opacity duration-150 motion-reduce:transition-none',
+                    'lg:group-hover:opacity-0 lg:group-focus-within:opacity-0',
+                  )}
+                >
+                  {threads.length}
+                </span>
               ) : null}
             </span>
-            <span className="flex min-w-0 items-center gap-1 text-[11px] text-foreground-muted">
+            <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] leading-4 text-foreground-muted">
               <span className="truncate">{agent.role}</span>
               {showComputerGlyph ? (
                 agent.computerEnvironment === 'off' ? (
                   <Power
                     aria-label={computerLabel}
                     className="size-3 shrink-0 text-foreground-subtle"
+                    strokeWidth={1.75}
                   />
                 ) : agent.computerEnvironment === 'browser' ? (
                   <Globe2
                     aria-label={computerLabel}
                     className="size-3 shrink-0 text-foreground-subtle"
+                    strokeWidth={1.75}
                   />
                 ) : (
                   <Monitor
                     aria-label={computerLabel}
                     className="size-3 shrink-0 text-foreground-subtle"
+                    strokeWidth={1.75}
                   />
                 )
               ) : null}
@@ -183,59 +213,41 @@ export function AgentSidebarAgentRow({
           </span>
         </button>
 
-        {hasThreads ? (
-          <span
-            title={t('sidebar.threadCount', { count: threads.length })}
-            className={cn(
-              'hidden shrink-0 pr-1 text-[10px] tabular-nums text-foreground-subtle lg:block',
-              'transition-opacity duration-150 motion-reduce:transition-none',
-              'lg:group-hover/agent:opacity-0 lg:group-focus-within/agent:opacity-0',
-            )}
-          >
-            {threads.length}
-          </span>
-        ) : null}
-
         <span
           aria-hidden
           className={cn(
-            'pointer-events-none absolute inset-y-1 right-1 z-0 w-16 rounded-lg bg-linear-to-l to-transparent',
+            'pointer-events-none absolute inset-y-1 right-0 z-0 w-16 rounded-xl bg-linear-to-l to-transparent',
             'transition-opacity duration-150 motion-reduce:transition-none',
-            'opacity-100 lg:opacity-0 lg:group-hover/agent:opacity-100 lg:group-focus-within/agent:opacity-100',
-            active ? 'from-surface-active' : 'from-surface group-hover/agent:from-surface-hover',
+            'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:group-has-[[data-state=open]]:opacity-100',
+            active
+              ? 'from-surface'
+              : 'from-surface group-hover:from-surface-hover group-focus-within:from-surface-hover group-has-[[data-state=open]]:from-surface-hover',
           )}
         />
 
         <div className="absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5">
-          <button
-            type="button"
-            aria-label={t('sidebar.newThreadAria', { name: agent.name })}
+          <IconButton
+            label={t('sidebar.newThreadAria', { name: agent.name })}
             title={t('sidebar.newThreadAria', { name: agent.name })}
+            size="sm"
+            variant="ghost"
             onClick={onNewThread}
-            className={cn(
-              'flex size-6 items-center justify-center rounded-md text-foreground-subtle',
-              'transition-[color,background-color,opacity] duration-150 hover:bg-surface-active hover:text-foreground',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none',
-              'opacity-100 lg:opacity-0 lg:group-hover/agent:opacity-100 lg:focus-visible:opacity-100',
-            )}
+            className={SIDEBAR_MENU_TRIGGER_CLASS}
           >
-            <Plus aria-hidden className="size-3.5" />
-          </button>
+            <Plus aria-hidden className="size-3.5" strokeWidth={1.75} />
+          </IconButton>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                aria-label={t('sidebar.agentOptions', { name: agent.name })}
+              <IconButton
+                label={t('sidebar.agentOptions', { name: agent.name })}
+                title={t('sidebar.agentOptions', { name: agent.name })}
+                size="sm"
+                variant="ghost"
                 onClick={(event) => event.stopPropagation()}
-                className={cn(
-                  'flex size-6 items-center justify-center rounded-md text-foreground-subtle',
-                  'transition-[color,background-color,opacity] duration-150 hover:bg-surface-active hover:text-foreground',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none',
-                  'opacity-100 lg:opacity-0 lg:group-hover/agent:opacity-100 lg:focus-visible:opacity-100 lg:data-[state=open]:opacity-100',
-                )}
+                className={SIDEBAR_MENU_TRIGGER_CLASS}
               >
-                <Ellipsis aria-hidden className="size-4" />
-              </button>
+                <Ellipsis aria-hidden className="size-4" strokeWidth={1.75} />
+              </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-48">
               <DropdownMenuItem
@@ -302,7 +314,7 @@ export function AgentSidebarAgentRow({
               onReorder={onReorderThreads}
             >
               {(threadSortable) => (
-                <div ref={threadSortable.containerRef} className="space-y-0.5">
+                <div ref={threadSortable.containerRef} className="flex flex-col gap-0.5">
                   {shown.map((thread) => (
                     <Slot
                       key={thread.id}
@@ -331,19 +343,15 @@ export function AgentSidebarAgentRow({
             <button
               type="button"
               onClick={onShowAllThreads}
-              className={cn(
-                'flex h-7 w-full items-center gap-1.5 rounded-lg pl-2 pr-2 text-left text-[11px] text-foreground-muted',
-                'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none',
-              )}
+              className={cn(SIDEBAR_MORE_CLASS, 'px-2.5')}
             >
               <span aria-hidden className="w-5 shrink-0" />
-              <ListTree aria-hidden className="size-3 shrink-0 text-foreground-subtle" />
+              <ListTree aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
               {t('sidebar.showAllThreads', { count: threads.length })}
             </button>
           ) : null}
           {threads.length === 0 ? (
-            <p className="py-1 pl-7 text-[11px] text-foreground-subtle">{t('sidebar.noThreads')}</p>
+            <p className="px-2.5 py-1 text-[11.5px] text-foreground-subtle">{t('sidebar.noThreads')}</p>
           ) : null}
         </div>
       ) : null}

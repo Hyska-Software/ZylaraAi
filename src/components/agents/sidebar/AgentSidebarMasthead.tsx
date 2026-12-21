@@ -1,7 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import { Plus, SquareKanban } from 'lucide-react';
 
-import { Badge, IconButton } from '@/components/ui';
+import { IconButton } from '@/components/ui';
+import {
+  SIDEBAR_ICON_BUTTON_CLASS,
+  SIDEBAR_SECTION_ACTIONS_CLASS,
+} from '@/components/layout/sidebarStyles';
 
 export interface AgentSidebarMastheadProps {
   /** Number of active personas shown in the count badge. */
@@ -13,11 +17,10 @@ export interface AgentSidebarMastheadProps {
 }
 
 /**
- * Masthead of the Agentes sidebar: title, persona count and a single grouped
- * action cluster (task board, new agent) — the right panel toggle lives in the
- * layout's chrome row (`AgentTopBar`). It replaces the old uppercase label with
- * floating icon buttons; with the compact rail active the cluster moves there
- * and only the title and the count stay behind.
+ * Masthead of the Agentes sidebar on the Clesson rail: compact title, neutral
+ * persona counter and one grouped action cluster (task board, new agent). The
+ * right panel toggle lives in the layout's chrome row (`AgentTopBar`). With the
+ * compact rail active the cluster moves there and only the title/count stay.
  */
 export function AgentSidebarMasthead({
   agentCount,
@@ -27,25 +30,37 @@ export function AgentSidebarMasthead({
 }: AgentSidebarMastheadProps) {
   const { t } = useTranslation('agents');
   return (
-    <div className="flex h-10 shrink-0 items-center gap-2 px-3">
-      <span className="min-w-0 truncate text-[13px] font-semibold tracking-tight text-foreground">
+    <div className="flex min-h-8 shrink-0 items-center gap-1.5 px-2">
+      <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-tight text-foreground">
         {t('sidebar.header')}
-      </span>
-      <Badge size="sm" className="tabular-nums" title={t('sidebar.agentCount', { count: agentCount })}>
+      </h2>
+      <span
+        title={t('sidebar.agentCount', { count: agentCount })}
+        className="shrink-0 rounded-full bg-surface-hover/70 px-1.5 text-[10px] font-medium leading-4 tabular-nums text-foreground-subtle"
+      >
         {agentCount}
-      </Badge>
+      </span>
       {showActions ? (
-        <div className="ml-auto flex shrink-0 items-center gap-0.5 rounded-lg bg-surface-hover/60 p-0.5">
+        <div className={SIDEBAR_SECTION_ACTIONS_CLASS}>
           <IconButton
             label={t('sidebar.taskBoard')}
+            title={t('sidebar.taskBoard')}
             size="sm"
             variant="ghost"
             onClick={onOpenTaskBoard}
+            className={SIDEBAR_ICON_BUTTON_CLASS}
           >
-            <SquareKanban className="size-4" />
+            <SquareKanban className="size-4" strokeWidth={1.75} />
           </IconButton>
-          <IconButton label={t('sidebar.newAgent')} size="sm" variant="ghost" onClick={onNewAgent}>
-            <Plus className="size-4" />
+          <IconButton
+            label={t('sidebar.newAgent')}
+            title={t('sidebar.newAgent')}
+            size="sm"
+            variant="ghost"
+            onClick={onNewAgent}
+            className={SIDEBAR_ICON_BUTTON_CLASS}
+          >
+            <Plus className="size-4" strokeWidth={1.75} />
           </IconButton>
         </div>
       ) : null}

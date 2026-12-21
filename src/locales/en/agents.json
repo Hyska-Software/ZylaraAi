@@ -2121,6 +2121,7 @@
     "clearSearch": "Clear search",
     "loadingAgents": "Loading agents",
     "loadError": "Could not load your agents.",
+    "loadErrorHint": "Check the connection and try again.",
     "retry": "Try again",
     "channels": "Channels",
     "newChannel": "New channel",

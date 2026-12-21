@@ -965,9 +965,8 @@
     background-color: transparent;
     color: var(--accent);
   }
-  /* Sidebars (Chat/Code): Clesson list rail. Scoped under .ui-sidebar so the
-     Agents sidebar keeps its existing navigation treatment. The active rail
-     sits on the 12px body gutter and glows with the accent shadow token. */
+  /* Sidebars (Chat/Code/Agents): Clesson list rail. The active rail sits on the
+     12px body gutter and glows with the accent shadow token. */
   .ui-sidebar {
     --ui-sidebar-gutter: 12px;
   }

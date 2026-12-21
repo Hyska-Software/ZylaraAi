@@ -2121,6 +2121,7 @@
     "clearSearch": "Limpiar búsqueda",
     "loadingAgents": "Cargando agentes",
     "loadError": "No se pudieron cargar tus agentes.",
+    "loadErrorHint": "Revisa la conexión e inténtalo de nuevo.",
     "retry": "Intentar de nuevo",
     "channels": "Canales",
     "newChannel": "Nuevo canal",

@@ -184,26 +184,34 @@ afterEach(() => {
   cleanup();
 });
 
-describe('AgentSidebar — gutters laterais simétricos', () => {
-  it('keeps equal gutters on the list and symmetric padding inside thread and channel rows', async () => {
+describe('AgentSidebar — gutter e rail do design system', () => {
+  it('uses the shared 12px body gutter and rounded-2xl rows', async () => {
     mocks.listAgentChannels.mockResolvedValue([channel()]);
     render(<AgentSidebar />);
 
+    const aside = screen.getByRole('complementary', { name: 'Agentes' });
+    expect(aside.className).toContain('ui-sidebar');
+
     const label = await screen.findByText('Planejamento');
     const threadRow = label.closest('button');
-    expect(threadRow?.className).toContain('pl-2');
-    expect(threadRow?.className).toContain('pr-8');
+    expect(threadRow?.className).toContain('ui-sidebar-row');
+    expect(threadRow?.className).toContain('rounded-2xl');
+    expect(threadRow?.className).toContain('pr-9');
 
     const channelRow = await screen.findByRole('button', { name: 'Lançamento' });
-    expect(channelRow.className).toContain('pl-2');
-    expect(channelRow.className).toContain('pr-8');
+    expect(channelRow.className).toContain('ui-sidebar-row');
+    expect(channelRow.className).toContain('rounded-2xl');
+    expect(channelRow.className).toContain('pr-9');
 
-    // The scroller owns the symmetric gutter, so row backgrounds never touch an
-    // edge and the left inset matches the right one.
+    // The gutter belongs to SidebarBody (px-3), so the scroller has no lateral
+    // padding and the active rail lands flush on the sidebar edge.
     const scroller = threadRow?.closest('.overflow-y-auto');
     expect(scroller).not.toBeNull();
-    expect(scroller?.className).toContain('px-3');
+    expect(scroller?.className).not.toContain('px-3');
     expect(scroller?.className).not.toMatch(/\bpr-2\b/);
+    const body = scroller?.parentElement;
+    expect(body?.className).toContain('px-3');
+    expect(body?.parentElement?.className).toContain('ui-sidebar');
   });
 });
 
@@ -831,7 +839,7 @@ describe('AgentSidebar — footer layout selector', () => {
     const settings = screen.getByRole('button', { name: 'Configurações' });
     const selector = screen.getByRole('button', { name: 'Modo do aplicativo' });
     expect(settings.compareDocumentPosition(selector) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(selector.className).toContain('size-8');
+    expect(selector.className).toContain('size-9');
   });
 });
 
@@ -959,5 +967,92 @@ describe('AgentSidebar — novo desenho', () => {
     expect(await screen.findByText('Nenhum agente ainda.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Criar agente' }));
     expect(useUiStore.getState().agentEditor).toEqual({ mode: 'create' });
+  });
+});
+
+describe('AgentSidebar — Clesson rail design system', () => {
+  it('adopts ui-sidebar, the raised CTA, the nav search row and the active agent shell', async () => {
+    render(<AgentSidebar />);
+    await screen.findByText('Planejamento');
+
+    const aside = screen.getByRole('complementary', { name: 'Agentes' });
+    expect(aside.className).toContain('ui-sidebar');
+
+    const cta = screen.getByRole('button', { name: 'Nova conversa' });
+    expect(cta.className).toContain('ui-sidebar-cta');
+    expect(cta.className).toContain('rounded-2xl');
+
+    const search = screen.getByRole('button', { name: 'Buscar agentes ou conversas' });
+    expect(search.className).toContain('ui-sidebar-row');
+    expect(search.querySelectorAll('kbd').length).toBeGreaterThanOrEqual(2);
+
+    const agentButton = screen.getByRole('button', { name: /^Irineu/ });
+    const shell = agentButton.parentElement as HTMLElement;
+    expect(shell.className).toContain('ui-sidebar-row');
+    expect(shell.className).toContain('rounded-2xl');
+    expect(shell.getAttribute('data-active')).toBe('true');
+  });
+
+  it('keeps the active rail on the thread and channel shells, separate from the drop container', async () => {
+    mocks.listAgentChannels.mockResolvedValue([channel()]);
+    useChatStore.setState({ conversations: [thread()], activeId: 'thread-1' });
+    useUiStore.setState({ activeChannelId: 'channel-1' });
+    render(<AgentSidebar />);
+
+    const label = await screen.findByText('Planejamento');
+    const threadButton = label.closest('button') as HTMLElement;
+    const threadShell = threadButton.parentElement as HTMLElement;
+    expect(threadShell.className).toContain('ui-sidebar-row');
+    expect(threadShell.getAttribute('data-active')).toBe('true');
+    expect(threadButton.className).toContain('text-accent');
+    const dropContainer = threadShell.parentElement as HTMLElement;
+    expect(dropContainer.className).not.toContain('ui-sidebar-row');
+    expect(dropContainer.getAttribute('data-active')).toBeNull();
+
+    const channelButton = await screen.findByRole('button', { name: 'Lançamento' });
+    const channelShell = channelButton.parentElement as HTMLElement;
+    expect(channelShell.className).toContain('ui-sidebar-row');
+    expect(channelShell.getAttribute('data-active')).toBe('true');
+    expect(channelButton.className).toContain('text-accent');
+  });
+
+  it('uses the shared footer, grouped section actions and neutral counters', async () => {
+    useUiStore.setState({
+      enabledLayouts: { chat: true, code: true, agent: true },
+      layoutMode: 'agent',
+    });
+    mocks.listAgentChannels.mockResolvedValue([channel()]);
+    render(<AgentSidebar />);
+    await screen.findByText('Planejamento');
+
+    const settings = screen.getByRole('button', { name: 'Configurações' });
+    expect(settings.className).toContain('ui-sidebar-row');
+    const footer = settings.closest('.ui-sidebar-footer');
+    expect(footer).not.toBeNull();
+    expect(footer?.className).not.toContain('border-t');
+
+    const host = screen.getByRole('button', { name: 'Equipe' });
+    expect(host.className).toContain('ui-sidebar-row');
+
+    const newChannel = screen.getByRole('button', { name: 'Novo canal' });
+    const cluster = newChannel.parentElement as HTMLElement;
+    expect(cluster.className).toContain('bg-surface-hover/55');
+    expect(cluster.parentElement?.querySelector('h2')?.textContent).toContain('Canais');
+  });
+
+  it('shows the shared framed empty state for the empty sidebar', async () => {
+    useAgentStore.setState({
+      agentsById: {},
+      orderedIds: [],
+      status: 'ready',
+      error: null,
+      mutationById: {},
+      initialized: true,
+    });
+    useChatStore.setState({ conversations: [], activeId: null });
+    render(<AgentSidebar />);
+
+    const title = await screen.findByText('Nenhum agente ainda.');
+    expect(title.closest('.ui-info-card')).not.toBeNull();
   });
 });
