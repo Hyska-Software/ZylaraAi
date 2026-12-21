@@ -129,6 +129,46 @@ describe('Tabs motion', () => {
     expect(tab.className).not.toContain('ui-nav-active');
   });
 
+  it('styles icon-only rail tabs with the context surface and no sliding pill', async () => {
+    const user = userEvent.setup();
+    render(
+      <Tabs defaultValue="files">
+        <TabsList variant="rail" aria-label="Rail panels">
+          <TabsTrigger value="files" variant="rail" aria-label="Files">
+            <svg aria-hidden="true" />
+          </TabsTrigger>
+          <TabsTrigger value="search" variant="rail" aria-label="Search">
+            <svg aria-hidden="true" />
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="files">Files panel</TabsContent>
+        <TabsContent value="search">Search panel</TabsContent>
+      </Tabs>,
+    );
+
+    const list = screen.getByRole('tablist', { name: 'Rail panels' });
+    expect(list.className).toContain('flex-col');
+    expect(list.className).not.toContain('bg-background');
+    expect(list.querySelector('[data-tabs-indicator]')).toBeNull();
+
+    const files = screen.getByRole('tab', { name: 'Files' });
+    expect(files.getAttribute('data-tab-variant')).toBe('rail');
+    expect(files.className).toContain('ui-rail-item');
+    expect(files.className).toContain('size-9');
+    expect(files.className).not.toContain('ui-tab-trigger-animated');
+    expect(files.getAttribute('data-state')).toBe('active');
+    expect(files.querySelector('svg')).toBeTruthy();
+
+    const search = screen.getByRole('tab', { name: 'Search' });
+    expect(search.className).toContain('ui-rail-item');
+    expect(search.getAttribute('data-state')).toBe('inactive');
+
+    await user.click(search);
+    expect(search.getAttribute('data-state')).toBe('active');
+    expect(files.getAttribute('data-state')).toBe('inactive');
+    expect(await screen.findByText('Search panel')).toBeTruthy();
+  });
+
   it('also derives direction for controlled value changes triggered outside the list', async () => {
     function ControlledDemo() {
       const [value, setValue] = React.useState('one');

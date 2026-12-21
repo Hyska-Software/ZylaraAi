@@ -287,7 +287,7 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
       aria-label={t('shell.rail.aria')}
       data-rail-layout={layout}
       data-rail-width={RAIL_WIDTH}
-      className="flex h-full w-11 shrink-0 flex-col items-center bg-background py-2"
+      className="ui-compact-rail flex h-full w-11 shrink-0 flex-col items-center bg-background py-2"
     >
       <div
         data-rail-top={layout}
@@ -318,6 +318,7 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
                 disabled={item.disabled}
                 data-rail-fixed={item.id}
                 onClick={item.onSelect}
+                className="ui-rail-item"
               >
                 <item.icon aria-hidden className="size-4" />
               </IconButton>
@@ -358,11 +359,14 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
                       label={item.label}
                       size="md"
                       variant="ghost"
-                      active={item.active}
+                      aria-pressed={item.active || undefined}
                       disabled={item.disabled}
                       data-rail-item={id}
                       onClick={item.onSelect}
-                      className={cn(!sortable.disabled && 'cursor-grab active:cursor-grabbing')}
+                      className={cn(
+                        'ui-rail-item',
+                        !sortable.disabled && 'cursor-grab active:cursor-grabbing',
+                      )}
                     >
                       <item.icon aria-hidden className="size-4" />
                     </IconButton>
@@ -393,7 +397,12 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
                 data-rail-fixed={item.id}
                 className="flex size-9 items-center justify-center"
               >
-                <LayoutModeSwitch size="sm" showTitle={false} onSelect={onClose} />
+                <LayoutModeSwitch
+                  size="sm"
+                  showTitle={false}
+                  onSelect={onClose}
+                  className="ui-rail-item"
+                />
               </div>
             </Tooltip>
           ) : (
@@ -411,6 +420,7 @@ export function CompactRail({ layout, onClose }: CompactRailProps) {
                 disabled={item.disabled}
                 data-rail-fixed={item.id}
                 onClick={item.onSelect}
+                className="ui-rail-item"
               >
                 <item.icon aria-hidden className="size-4" />
               </IconButton>

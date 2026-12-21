@@ -311,6 +311,41 @@ describe('CompactRail', () => {
   });
 });
 
+describe('CompactRail — selected item', () => {
+  it('marks the active item with the context-style selected state instead of a sliding indicator', () => {
+    useUiStore.setState({ codeView: 'plugins' });
+    render(<CompactRail layout="code" />);
+
+    const container = document.querySelector<HTMLElement>('[data-rail-container="code"]');
+    expect(container).not.toBeNull();
+    expect(container?.querySelector('[data-rail-indicator]')).toBeNull();
+
+    const plugins = screen.getByRole('button', { name: 'Plugins' });
+    expect(plugins.className).toContain('ui-rail-item');
+    expect(plugins.getAttribute('aria-pressed')).toBe('true');
+    const tokens = plugins.className.split(/\s+/);
+    expect(tokens).not.toContain('bg-accent-soft');
+    expect(tokens).not.toContain('shadow-glow-sm');
+
+    expect(screen.getByRole('button', { name: 'Skills' }).getAttribute('aria-pressed')).toBeNull();
+  });
+
+  it('leaves every movable item unpressed when no page is active', () => {
+    render(<CompactRail layout="code" />);
+
+    expect(document.querySelector('[data-rail-item][aria-pressed="true"]')).toBeNull();
+  });
+
+  it('applies the rail item motion class to fixed and movable controls', () => {
+    render(<CompactRail layout="code" />);
+
+    for (const name of ['Toggle sidebar', 'Settings', 'Application mode']) {
+      expect(screen.getByRole('button', { name }).className).toContain('ui-rail-item');
+    }
+    expect(screen.getByRole('button', { name: 'Plugins' }).className).toContain('ui-rail-item');
+  });
+});
+
 describe('CompactRail — Agents sidebar actions', () => {
   it('shows the search, task board and new agent controls', () => {
     render(<CompactRail layout="agent" />);

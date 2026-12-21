@@ -102,7 +102,7 @@ export const Tabs = React.forwardRef<
 });
 
 export interface TabsListProps extends React.ComponentPropsWithoutRef<typeof TabsPrimitive.List> {
-  variant?: 'default' | 'sidebar';
+  variant?: 'default' | 'sidebar' | 'rail';
 }
 
 export const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(function TabsList(
@@ -133,11 +133,12 @@ export const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(function
         variant === 'default' &&
           'relative inline-flex h-10 items-center gap-1 rounded-2xl bg-background p-1 ring-1 ring-inset ring-border',
         variant === 'sidebar' && 'flex flex-col items-stretch gap-0.5',
+        variant === 'rail' && 'flex flex-col items-center gap-1',
         className,
       )}
       {...props}
     >
-      {variant !== 'sidebar' ? (
+      {variant === 'default' ? (
         <span
           aria-hidden="true"
           data-tabs-indicator=""
@@ -162,7 +163,7 @@ export const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(function
 });
 
 export interface TabsTriggerProps extends React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger> {
-  variant?: 'pill' | 'underline' | 'sidebar';
+  variant?: 'pill' | 'underline' | 'sidebar' | 'rail';
 }
 
 export const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>(function TabsTrigger(
@@ -200,13 +201,17 @@ export const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
         'disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none',
         '[&_svg]:size-4 [&_svg]:shrink-0',
-        variant !== 'sidebar' && 'ui-tab-trigger-animated overflow-hidden transition-colors duration-150',
+        variant !== 'sidebar' &&
+          variant !== 'rail' &&
+          'ui-tab-trigger-animated overflow-hidden transition-colors duration-150',
         variant === 'pill' &&
           'h-8 justify-center rounded-xl px-3 data-[state=active]:text-foreground data-[state=active]:[&_svg]:text-accent',
         variant === 'underline' &&
           'relative h-8 justify-center rounded-none px-2 data-[state=active]:text-foreground data-[state=active]:after:absolute data-[state=active]:after:inset-x-1 data-[state=active]:after:-bottom-px data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-accent data-[state=active]:after:shadow-[0_0_8px_var(--accent)] data-[state=active]:after:transition-[box-shadow] data-[state=active]:[&_svg]:text-accent',
         variant === 'sidebar' &&
           'ui-tab-trigger-sidebar ui-nav-item ui-sidebar-row h-9 justify-start gap-2.5 rounded-2xl px-2.5 text-left hover:bg-surface-hover',
+        variant === 'rail' &&
+          'ui-rail-item size-9 justify-center rounded-xl p-0 hover:bg-accent-soft hover:text-accent',
         sidebarActive && 'ui-nav-active',
         className,
       )}

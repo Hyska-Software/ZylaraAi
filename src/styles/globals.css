@@ -1535,6 +1535,61 @@
     animation: tab-icon-pop 520ms var(--ease-swift);
   }
 
+  /* CompactRail items and icon-only vertical rail tabs share the context-trigger
+     selected surface (translucent surface-hover fill, top highlight and inset
+     border hairline; accent-soft hover with an accent-mixed hairline) while the
+     glyph takes accent + tab-icon-pop. Hovered glyphs nudge up 1px and pressed
+     glyphs scale to 0.9; item boxes keep their 36px size. */
+  .ui-rail-item {
+    position: relative;
+    z-index: 1;
+  }
+  .ui-rail-item > svg {
+    transition:
+      transform 250ms var(--ease-swift),
+      color 200ms ease,
+      filter 180ms ease;
+  }
+  .ui-rail-item:hover:not(:active):not(:disabled):not([aria-pressed='true']):not([data-state='active']) > svg {
+    transform: translateY(-1px);
+  }
+  .ui-rail-item:active:not(:disabled) > svg {
+    transform: scale(0.9);
+  }
+  .ui-rail-item[aria-pressed='true'],
+  .ui-tab-trigger[data-tab-variant='rail'][data-state='active'] {
+    background-color: color-mix(in oklab, var(--surface-hover) 64%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 5%, transparent),
+      transparent
+    );
+    color: var(--accent);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+  }
+  .ui-rail-item[aria-pressed='true']:hover,
+  .ui-rail-item[aria-pressed='true']:active,
+  .ui-tab-trigger[data-tab-variant='rail'][data-state='active']:hover,
+  .ui-tab-trigger[data-tab-variant='rail'][data-state='active']:active {
+    background-color: var(--accent-soft);
+    background-image: none;
+    color: var(--accent);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--accent) 30%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent);
+  }
+  .ui-rail-item[aria-pressed='true'] > svg,
+  .ui-tab-trigger[data-tab-variant='rail'][data-state='active'] > svg {
+    color: var(--accent);
+    animation: tab-icon-pop 520ms var(--ease-swift);
+  }
+  .ui-rail-item.ui-btn-motion:hover:not(:disabled),
+  .ui-rail-item.ui-btn-motion:active:not(:disabled) {
+    transform: none;
+  }
+
   /* Agent surfaces frame: a tokenized hairline drawn with an inset shadow so
      the design guard (no closed `border` utilities) stays intact while the
      agent editor, profile and settings keep visible element borders. */
@@ -2322,6 +2377,16 @@ html.reduce-motion .ui-code-tab-indicator {
   transition-duration: 0.01ms !important;
 }
 
+html.reduce-motion .ui-rail-item > svg {
+  animation: none !important;
+  transition: none !important;
+}
+
+html.reduce-motion .ui-rail-item:hover > svg,
+html.reduce-motion .ui-rail-item:active > svg {
+  transform: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -2401,6 +2466,16 @@ html.reduce-motion .ui-code-tab-indicator {
   .ui-segmented-indicator,
   .ui-code-tab-indicator {
     transition: none !important;
+  }
+
+  .ui-rail-item > svg {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .ui-rail-item:hover > svg,
+  .ui-rail-item:active > svg {
+    transform: none;
   }
 }
 

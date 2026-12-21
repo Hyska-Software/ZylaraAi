@@ -109,6 +109,7 @@ describe('Clesson-derived design-system tokens', () => {
       '.ui-segmented-indicator',
       '.ui-code-tab-indicator',
       '.ui-code-tab-trigger',
+      '.ui-rail-item',
       '.ui-nav-active',
       '.ui-sidebar',
       '.ui-sidebar-row',
@@ -306,6 +307,26 @@ describe('Clesson-derived design-system tokens', () => {
     expect(css).toMatch(
       /\.ui-sidebar\s+\.ui-tab-trigger\[data-tab-variant='sidebar'\]::before\s*\{[^}]*content:\s*none/,
     );
+  });
+
+  it('styles the selected CompactRail item and rail tabs with the context trigger surface and tokenized motion', () => {
+    const css = readCss();
+
+    expect(css).not.toContain('.ui-rail-indicator');
+    expect(css).toMatch(
+      /\.ui-rail-item\[aria-pressed='true'\],[\s\S]{0,140}\.ui-tab-trigger\[data-tab-variant='rail'\]\[data-state='active'\][^{]*\{[^}]*color-mix\([^}]*var\(--surface-hover\)/,
+    );
+    expect(css).toMatch(
+      /\.ui-rail-item\[aria-pressed='true'\],[\s\S]{0,140}\.ui-tab-trigger\[data-tab-variant='rail'\]\[data-state='active'\][^{]*\{[^}]*var\(--border\)/,
+    );
+    expect(css).toMatch(
+      /\.ui-rail-item\[aria-pressed='true'\]:hover,[\s\S]{0,400}\.ui-tab-trigger\[data-tab-variant='rail'\]\[data-state='active'\]:hover,[\s\S]{0,160}\{[^}]*background-color:\s*var\(--accent-soft\)/,
+    );
+    expect(css).toMatch(
+      /\.ui-rail-item\[aria-pressed='true'\][^{]*>\s*svg,[\s\S]{0,160}\.ui-tab-trigger\[data-tab-variant='rail'\]\[data-state='active'\][^{]*>\s*svg[^{]*\{[^}]*animation:\s*tab-icon-pop/,
+    );
+    expect(css).toMatch(/html\.reduce-motion\s+\.ui-rail-item\s*>\s*svg/);
+    expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-rail-item\s*>\s*svg/);
   });
 
   it('ships the Clesson context trigger, popover, hero sections and bars with tokenized reduced-motion states', () => {
