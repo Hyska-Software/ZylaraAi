@@ -13,11 +13,11 @@ one-time download of the local model files (verified with SHA-256).
 | Models | `src-tauri/src/audio/models.rs` | Multilingual Whisper q5_1 models + Silero VAD, sizes, SHA-256, `<app-data>/audio/{models,vad}` paths. |
 | Download | `src-tauri/src/audio/download.rs` | Cancellable download with `.partial`, incremental SHA-256, size checks and atomic rename; progress through a Tauri `Channel`. |
 | Capture | `src-tauri/src/audio/capture.rs` | `cpal` default input device (WASAPI/CoreAudio/ALSA); converts f32/i16/u16/i32/f64 to mono f32 and sends blocks through a bounded channel. |
-| DSP | `src-tauri/src/audio/dsp.rs` | Mono downmix, streaming resampling to 16 kHz (`rubato::Fft`) and the logarithmic RMS level meter that feeds the composer waveform. |
-| Streaming | `src-tauri/src/audio/stream.rs` | Pure state machine: VAD gating, script-aware **LocalAgreement-2**, finalization on silence/25 s/stop. |
+| DSP | `src-tauri/src/audio/dsp.rs` | Mono downmix, streaming resampling to 16 kHz (`rubato::Fft`), 50 ms logarithmic RMS level meter and the 100 ms PCM chunker for the pump → worker pipeline. |
+| Streaming | `src-tauri/src/audio/stream.rs` | Pure state machine: VAD gating, script-aware **LocalAgreement-2**, adaptive partial pacing, finalization on silence/25 s/stop. |
 | Transcription | `src-tauri/src/audio/transcriber.rs` | `whisper-rs` (whisper.cpp) greedy decoder and Silero VAD (`WhisperVadContext`). |
-| Runtime | `src-tauri/src/audio/mod.rs`, `src-tauri/src/commands/audio.rs` | Single active session, `Channel` events (including live audio levels), download lock, shutdown/cancel, Tauri commands. |
-| UI | `src/components/composer/{AudioDictationButton.tsx,AudioDictationBar.tsx,useAudioDictation.ts,dictationDraft.ts}`, `src/components/settings/VoiceTab.tsx`, `src/lib/store/audioStore.ts` | Mic button + first-use popover, active voice bar (elapsed timer, reactive waveform bars, stop button), live insertion into the draft, Settings → Voice tab. |
+| Runtime | `src-tauri/src/audio/mod.rs`, `src-tauri/src/commands/audio.rs` | Two threads per session: capture pump (mic → resample → levels → 100 ms PCM queue) and transcription worker (VAD/Whisper/LocalAgreement-2). Single active session, `Channel` events, download lock, shutdown/cancel, Tauri commands. |
+| UI | `src/components/composer/{AudioDictationButton.tsx,AudioDictationBar.tsx,useAudioDictation.ts,dictationDraft.ts}`, `src/components/settings/VoiceTab.tsx`, `src/lib/store/audioStore.ts` | Mic button + first-use popover, active voice bar (elapsed timer, rAF waveform bars updated outside React, stop button), live insertion into the draft, Settings → Voice tab. |
 
 ### IPC
 
@@ -59,8 +59,11 @@ serialized; `delete_audio_model` refuses a model in use by an active session.
 
 - Sample rate 16 kHz mono; pre-roll 300 ms; VAD window 800 ms, threshold 0.5,
   min speech 250 ms, min silence 700 ms.
-- Partial decodes at most every 600 ms (first after 1 s of utterance); a slow
-  decode skips the next tick instead of queueing.
+- Partial decodes: the first after 1 s of utterance; after each partial, the
+  next one only when at least
+  `max(600 ms, 2 × duration of the previous decode)` of new audio has arrived.
+  A slow decode therefore cannot trigger back-to-back decodes (partial decode
+  duty cycle stays around 1/3 at most) while the first partial latency is kept.
 - LocalAgreement-2 commits only the prefix where two consecutive normalized
   hypotheses agree. Case/punctuation are preserved from the current hypothesis.
 - Final decode when silence reaches 700 ms, when an utterance reaches 25 s, or
@@ -71,19 +74,30 @@ serialized; `delete_audio_model` refuses a model in use by an active session.
   hypothesis replaces the provisional LocalAgreement text of the current
   utterance, so early partial mistakes and duplicate boundaries are corrected
   before `done`.
-- Whisper params: greedy `best_of=1`, `n_threads=min(4, CPUs)`, `no_context`,
-  `no_timestamps`, `suppress_blank`, `suppress_nst`, temperature 0 with no
-  fallback, short prompt from committed text, raw C abort callback bound to the
-  cancel flag (whisper-rs 0.16's `set_abort_callback_safe` double-boxes the
-  closure and aborts decoding with error -9). Model context is loaded per
-  session and released on stop.
-- Live visual level: `LevelMeter` folds the resampled 16 kHz PCM into 512-sample
-  windows (~32 ms) and emits `level` events with the RMS mapped logarithmically
-  from -55 dBFS to -5 dBFS into 0..1000. Levels are sent before each decode in
-  the worker loop, so the composer waveform still reflects captured audio while
-  a partial decode is running. The composer keeps the last ~56 levels in memory
-  to animate its bars and discards them when the session ends; it is visual
-  feedback only and never persisted.
+- Whisper params: greedy `best_of=1`, `n_threads=clamp(CPUs / 2, 1, 4)` (at most
+  half the logical cores, so the WebView and text streaming keep CPU),
+  `no_context`, `no_timestamps`, `suppress_blank`, `suppress_nst`, temperature
+  0 with no fallback, short prompt from committed text, raw C abort callback
+  bound to the cancel flag (whisper-rs 0.16's `set_abort_callback_safe`
+  double-boxes the closure and aborts decoding with error -9). Model context is
+  loaded per session and released on stop.
+- Live visual level: `LevelMeter` folds the resampled 16 kHz PCM into
+  800-sample windows (50 ms, ~20 events/s) and emits `level` events with the
+  RMS mapped logarithmically from -55 dBFS to -5 dBFS into 0..1000. The capture
+  pump emits them on its own thread, independent of Whisper decodes; the
+  composer keeps the last 56 levels (~2.8 s) in memory and animates its bars
+  imperatively via `requestAnimationFrame` (no React state or CSS transitions
+  per level), stopping the frame loop once the bars settle. Visual feedback
+  only; never persisted.
+- Capture pump / transcription worker separation: the pump owns the microphone,
+  resampler, level meter and a 100 ms PCM chunker. It never runs a decode, so
+  the capture callback's bounded channel is drained continuously and no audio is
+  dropped while Whisper is busy; resampled PCM is queued in memory (16 kHz mono
+  f32 ≈ 64 KB/s) through an unbounded channel to the worker that owns the
+  `StreamEngine` and Whisper. On `stop` the pump drains queued capture blocks,
+  drops the microphone and sends `Stopped`; the worker pauses partial decodes
+  as soon as it sees `stop`, consumes remaining PCM and runs a single final
+  decode. On `cancel` both exit promptly via the cancel flag/abort callback.
 - No GPU features are enabled; both models run on CPU.
 
 ## Privacy and lifecycle
@@ -138,6 +152,7 @@ opt-in `#[ignore]` smoke tests that use real local files and hardware
 
 After downloading a model in the app, a manual check is still recommended:
 dictate in Portuguese and in a non-Latin language (for example `ja` or `zh`),
-confirm that the active voice bar shows the elapsed timer and bars moving with
-your voice, that partials/commit on pause work, that Esc restores the draft and
-that `Settings → Voice` lists all 20 languages.
+confirm that the active voice bar shows the elapsed timer with smoothly moving
+bars, that partials stay stable and responsive over a 15–20 s utterance while
+typing/streaming text remains fluid, that pausing/stopping commits the text,
+that Esc restores the draft and that `Settings → Voice` lists all 20 languages.

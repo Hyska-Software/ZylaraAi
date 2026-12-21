@@ -6,7 +6,8 @@
 //! - `dsp` / `capture`: downmix, reamostragem para 16 kHz e captura via `cpal`;
 //! - `stream`: máquina de estados pura (VAD, LocalAgreement-2, finalização);
 //! - `transcriber`: adaptador whisper-rs + VAD Silero;
-//! - `runtime` (em `mod.rs`): sessão única, worker e ciclo de vida.
+//! - `runtime` (em `mod.rs`): sessão única, pump de captura + worker de
+//!   transcrição e ciclo de vida.
 //!
 //! Nenhum áudio é persistido nem enviado a lugar algum: a única rede usada é o
 //! download dos modelos, verificado por tamanho e SHA-256.
@@ -21,7 +22,9 @@ pub mod transcriber;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::Arc;
+use std::thread::JoinHandle;
 use std::time::Duration;
 
 use parking_lot::Mutex;
@@ -29,7 +32,8 @@ use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use uuid::Uuid;
 
-use crate::audio::dsp::{LevelMeter, StreamResampler};
+use crate::audio::capture::CaptureSession;
+use crate::audio::dsp::{LevelMeter, PcmChunker, StreamResampler};
 use crate::audio::languages::AudioLanguageInfo;
 use crate::audio::models::{AudioModelInfo, AudioModelSpec};
 use crate::audio::stream::{StreamEngine, TranscriptUpdate};
@@ -220,7 +224,8 @@ impl AudioRuntime {
     /* -------- sessão de ditado -------- */
 
     /// Inicia uma sessão (uma por vez). A thread de trabalho carrega VAD +
-    /// Whisper, abre o microfone e emite `status`/`transcript`/`done`/`error`
+    /// Whisper e consome o PCM de um thread de captura dedicado (que drena o
+    /// microfone e emite níveis), enviando `status`/`transcript`/`done`/`error`
     /// pelo `Channel` até terminar.
     pub fn start(
         &self,
@@ -343,28 +348,138 @@ fn emit_updates(events: &Channel<AudioDictationEvent>, updates: &[TranscriptUpda
     }
 }
 
-fn process_audio_block(
-    resampler: &mut StreamResampler,
-    meter: &mut LevelMeter,
-    engine: &mut StreamEngine,
-    block: &[f32],
-    updates: &mut Vec<TranscriptUpdate>,
-    events: &Channel<AudioDictationEvent>,
-) -> anyhow::Result<()> {
-    let mut pcm = Vec::new();
-    resampler.push(block, &mut pcm)?;
-    if pcm.is_empty() {
-        return Ok(());
+/// Eventos do thread de captura (pump) para o worker de transcrição.
+#[derive(Debug)]
+enum PumpEvent {
+    /// Bloco de PCM 16 kHz mono (até 100 ms) pronto para o `StreamEngine`.
+    Pcm(Vec<f32>),
+    /// Captura drenada e microfone fechado após `stop`.
+    Stopped,
+    /// Erro fatal assíncrono do backend de áudio (detalhe da mensagem).
+    InputLost(String),
+    /// Canal de captura encerrou sem `stop`/`cancel`.
+    InputClosed,
+    /// Falha ao reamostrar o áudio capturado.
+    ProcessingFailed(String),
+}
+
+/// Núcleo puro do pump: reamostra para 16 kHz, mede o nível e agrupa o PCM em
+/// blocos de 100 ms. Separado da captura para ser testável sem microfone.
+struct AudioPumpCore {
+    resampler: StreamResampler,
+    meter: LevelMeter,
+    chunker: PcmChunker,
+}
+
+impl AudioPumpCore {
+    fn new(input_rate: u32) -> anyhow::Result<Self> {
+        Ok(Self {
+            resampler: StreamResampler::new(input_rate)?,
+            meter: LevelMeter::new(),
+            chunker: PcmChunker::new(),
+        })
     }
-    // O nível sai antes do decode: mesmo que um parcial demore, a waveform
-    // reflete o áudio já capturado.
-    if let Some(level) = meter.push(&pcm) {
-        let _ = events.send(AudioDictationEvent::Level { level });
+
+    fn push(
+        &mut self,
+        block: &[f32],
+        mut on_level: impl FnMut(u16),
+        mut on_pcm: impl FnMut(Vec<f32>),
+    ) -> anyhow::Result<()> {
+        let mut pcm = Vec::new();
+        self.resampler.push(block, &mut pcm)?;
+        if pcm.is_empty() {
+            return Ok(());
+        }
+        self.meter.push_each(&pcm, &mut on_level);
+        self.chunker.push(&pcm, &mut on_pcm);
+        Ok(())
     }
-    updates.clear();
-    engine.feed(&pcm, updates)?;
-    emit_updates(events, updates);
-    Ok(())
+
+    fn flush(&mut self, mut on_pcm: impl FnMut(Vec<f32>)) {
+        self.chunker.flush(&mut on_pcm);
+    }
+}
+
+fn join_pump(pump: &mut Option<JoinHandle<()>>) {
+    if let Some(handle) = pump.take() {
+        let _ = handle.join();
+    }
+}
+
+/// Thread de captura: drena o microfone continuamente, emite níveis para a
+/// waveform e enfileira PCM 16 kHz para o worker de transcrição. Nunca executa
+/// decode, então o Whisper não bloqueia captura, níveis nem liberação do mic.
+fn run_capture_pump(
+    capture: CaptureSession,
+    mut core: AudioPumpCore,
+    stop: Arc<AtomicBool>,
+    cancel: Arc<AtomicBool>,
+    events: Channel<AudioDictationEvent>,
+    tx: Sender<PumpEvent>,
+) {
+    loop {
+        if cancel.load(Ordering::SeqCst) {
+            drop(capture);
+            return;
+        }
+        if stop.load(Ordering::SeqCst) {
+            break;
+        }
+        if let Some(detail) = capture.take_error() {
+            drop(capture);
+            let _ = tx.send(PumpEvent::InputLost(detail));
+            return;
+        }
+        match capture.recv_timeout(Duration::from_millis(40)) {
+            Ok(Some(block)) => {
+                let result = core.push(
+                    &block,
+                    |level| {
+                        let _ = events.send(AudioDictationEvent::Level { level });
+                    },
+                    |pcm| {
+                        let _ = tx.send(PumpEvent::Pcm(pcm));
+                    },
+                );
+                if let Err(error) = result {
+                    drop(capture);
+                    let _ = tx.send(PumpEvent::ProcessingFailed(format!("{error:#}")));
+                    return;
+                }
+            }
+            Ok(None) => {}
+            Err(()) => {
+                drop(capture);
+                let _ = tx.send(PumpEvent::InputClosed);
+                return;
+            }
+        }
+    }
+
+    // `stop`: drena o que já estava na fila, fecha o microfone e só então
+    // avisa o worker para o decode final (que pode levar centenas de ms).
+    while let Some(block) = capture.try_recv() {
+        if cancel.load(Ordering::SeqCst) {
+            drop(capture);
+            return;
+        }
+        if let Err(error) = core.push(&block, |_| {}, |pcm| {
+            let _ = tx.send(PumpEvent::Pcm(pcm));
+        }) {
+            drop(capture);
+            let _ = tx.send(PumpEvent::ProcessingFailed(format!("{error:#}")));
+            return;
+        }
+    }
+    drop(capture);
+    if cancel.load(Ordering::SeqCst) {
+        return;
+    }
+    core.flush(|pcm| {
+        let _ = tx.send(PumpEvent::Pcm(pcm));
+    });
+    let _ = tx.send(PumpEvent::Stopped);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -422,8 +537,8 @@ fn run_worker(
             return;
         }
     };
-    let mut resampler = match StreamResampler::new(capture.input_rate()) {
-        Ok(resampler) => resampler,
+    let core = match AudioPumpCore::new(capture.input_rate()) {
+        Ok(core) => core,
         Err(error) => {
             fail_session(
                 &guard,
@@ -436,64 +551,85 @@ fn run_worker(
     };
 
     let mut engine = StreamEngine::new(Box::new(transcriber), Box::new(gate));
-    let mut meter = LevelMeter::new();
+    let (pump_tx, pump_rx) = mpsc::channel::<PumpEvent>();
+    let pump_events = events.clone();
+    let pump_stop = Arc::clone(&stop);
+    let pump_cancel = Arc::clone(&cancel);
     let _ = events.send(AudioDictationEvent::Status {
         phase: AudioDictationPhase::Listening,
     });
-
-    let mut updates: Vec<TranscriptUpdate> = Vec::new();
-
-    loop {
-        if cancel.load(Ordering::SeqCst) {
-            finish_cancelled(&guard, &events);
-            return;
-        }
-        if stop.load(Ordering::SeqCst) {
-            break;
-        }
-        if let Some(detail) = capture.take_error() {
+    let pump = std::thread::Builder::new()
+        .name("zylara-audio-pump".into())
+        .spawn(move || {
+            run_capture_pump(capture, core, pump_stop, pump_cancel, pump_events, pump_tx);
+        });
+    let mut pump = match pump {
+        Ok(handle) => Some(handle),
+        Err(error) => {
             fail_session(
                 &guard,
                 &events,
                 "AUDIO_INPUT_ERROR",
-                crate::i18n::t_args("audio.errors.inputLost", &[("detail", &detail)]),
+                crate::i18n::t_args(
+                    "audio.errors.workerStartFailed",
+                    &[("error", &error.to_string())],
+                ),
             );
             return;
         }
-        match capture.recv_timeout(Duration::from_millis(40)) {
-            Ok(Some(block)) => {
-                if let Err(error) = process_audio_block(
-                    &mut resampler,
-                    &mut meter,
-                    &mut engine,
-                    &block,
-                    &mut updates,
-                    &events,
-                ) {
+    };
+
+    let mut updates: Vec<TranscriptUpdate> = Vec::new();
+    let mut stopping_announced = false;
+
+    loop {
+        if cancel.load(Ordering::SeqCst) {
+            join_pump(&mut pump);
+            finish_cancelled(&guard, &events);
+            return;
+        }
+        // O `stop` pode chegar enquanto o worker está ocupado; anunciar e
+        // pausar os parciais antes de drenar o PCM enfileirado evita decodes
+        // extras durante a finalização.
+        if stop.load(Ordering::SeqCst) && !stopping_announced {
+            stopping_announced = true;
+            let _ = events.send(AudioDictationEvent::Status {
+                phase: AudioDictationPhase::Stopping,
+            });
+            engine.pause_partials();
+        }
+        match pump_rx.recv_timeout(Duration::from_millis(40)) {
+            Ok(PumpEvent::Pcm(pcm)) => {
+                updates.clear();
+                if let Err(error) = engine.feed(&pcm, &mut updates) {
+                    join_pump(&mut pump);
                     if cancel.load(Ordering::SeqCst) {
                         finish_cancelled(&guard, &events);
-                        return;
+                    } else {
+                        fail_session(
+                            &guard,
+                            &events,
+                            "AUDIO_TRANSCRIPTION_FAILED",
+                            format!("{error:#}"),
+                        );
                     }
-                    fail_session(
-                        &guard,
-                        &events,
-                        "AUDIO_TRANSCRIPTION_FAILED",
-                        format!("{error:#}"),
-                    );
                     return;
                 }
-                // `stop` pode ter chegado durante um decode: o próximo ciclo
-                // do loop detecta e sai para a finalização.
+                emit_updates(&events, &updates);
             }
-            Ok(None) => {}
-            Err(()) => {
-                if cancel.load(Ordering::SeqCst) {
-                    finish_cancelled(&guard, &events);
-                    return;
-                }
-                if stop.load(Ordering::SeqCst) {
-                    break;
-                }
+            Ok(PumpEvent::Stopped) => break,
+            Ok(PumpEvent::InputLost(detail)) => {
+                join_pump(&mut pump);
+                fail_session(
+                    &guard,
+                    &events,
+                    "AUDIO_INPUT_ERROR",
+                    crate::i18n::t_args("audio.errors.inputLost", &[("detail", &detail)]),
+                );
+                return;
+            }
+            Ok(PumpEvent::InputClosed) => {
+                join_pump(&mut pump);
                 fail_session(
                     &guard,
                     &events,
@@ -502,46 +638,41 @@ fn run_worker(
                 );
                 return;
             }
-        }
-    }
-
-    let _ = events.send(AudioDictationEvent::Status {
-        phase: AudioDictationPhase::Stopping,
-    });
-    // A partir daqui o áudio já capturado é só acumulado; um único decode
-    // final confirma a fala (sem parciais extras durante a drenagem).
-    engine.pause_partials();
-
-    // Drena o que já estava enfileirado antes de parar e libera o microfone
-    // antes do decode final (o `done` pode levar algumas centenas de ms).
-    while let Some(block) = capture.try_recv() {
-        if cancel.load(Ordering::SeqCst) {
-            finish_cancelled(&guard, &events);
-            return;
-        }
-        if let Err(error) = process_audio_block(
-            &mut resampler,
-            &mut meter,
-            &mut engine,
-            &block,
-            &mut updates,
-            &events,
-        ) {
-            if cancel.load(Ordering::SeqCst) {
-                finish_cancelled(&guard, &events);
+            Ok(PumpEvent::ProcessingFailed(detail)) => {
+                join_pump(&mut pump);
+                fail_session(
+                    &guard,
+                    &events,
+                    "AUDIO_TRANSCRIPTION_FAILED",
+                    detail,
+                );
                 return;
             }
-            fail_session(
-                &guard,
-                &events,
-                "AUDIO_TRANSCRIPTION_FAILED",
-                format!("{error:#}"),
-            );
-            return;
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => {
+                join_pump(&mut pump);
+                if cancel.load(Ordering::SeqCst) {
+                    finish_cancelled(&guard, &events);
+                } else {
+                    fail_session(
+                        &guard,
+                        &events,
+                        "AUDIO_INPUT_ERROR",
+                        crate::i18n::t("audio.errors.inputClosed"),
+                    );
+                }
+                return;
+            }
         }
     }
-    drop(capture);
+    join_pump(&mut pump);
 
+    if !stopping_announced {
+        let _ = events.send(AudioDictationEvent::Status {
+            phase: AudioDictationPhase::Stopping,
+        });
+        engine.pause_partials();
+    }
     if cancel.load(Ordering::SeqCst) {
         finish_cancelled(&guard, &events);
         return;
@@ -572,6 +703,7 @@ fn run_worker(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::audio::stream::GATE_HOP_SAMPLES;
     use std::path::Path;
     use tauri::ipc::{InvokeResponseBody, Channel};
 
@@ -592,6 +724,39 @@ mod tests {
         std::fs::create_dir_all(vad.parent().expect("parent")).expect("dir");
         let file = std::fs::File::create(&vad).expect("vad");
         file.set_len(models::VAD_MODEL.size_bytes).expect("tamanho do vad");
+    }
+
+    #[test]
+    fn pump_core_resamples_meters_and_chunks_without_losing_samples() {
+        let rate = 48_000u32;
+        let mut core = AudioPumpCore::new(rate).expect("pump core");
+        let input: Vec<f32> = (0..rate as usize)
+            .map(|i| (2.0 * std::f32::consts::PI * 440.0 * i as f32 / rate as f32).sin() * 0.5)
+            .collect();
+        let mut levels = Vec::new();
+        let mut chunks: Vec<Vec<f32>> = Vec::new();
+        for block in input.chunks(480) {
+            core.push(block, |level| levels.push(level), |pcm| chunks.push(pcm))
+                .expect("push");
+        }
+        core.flush(|pcm| chunks.push(pcm));
+
+        let total: usize = chunks.iter().map(Vec::len).sum();
+        assert!((15_000..=16_100).contains(&total), "amostras: {total}");
+        assert!(chunks.len() > 2);
+        assert!(chunks[..chunks.len() - 1]
+            .iter()
+            .all(|chunk| chunk.len() == GATE_HOP_SAMPLES));
+        assert!(chunks
+            .last()
+            .is_some_and(|chunk| !chunk.is_empty() && chunk.len() <= GATE_HOP_SAMPLES));
+        // ~20 níveis por segundo; o FFT retém parte do último bloco.
+        assert!(
+            (17..=20).contains(&levels.len()),
+            "níveis: {}",
+            levels.len()
+        );
+        assert!(levels.iter().all(|&level| level > 0));
     }
 
     fn sink() -> (Channel<AudioDictationEvent>, Arc<Mutex<Vec<AudioDictationEvent>>>) {

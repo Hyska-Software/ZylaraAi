@@ -36,6 +36,7 @@ import { useAgentStore, useAppStore, useAudioStore, useChatStore, useCodeStore, 
 import { initialAudioState } from '@/lib/store/audioStore';
 import type { StreamingState } from '@/lib/store/chatStore';
 import { Composer } from './Composer';
+import { waveformScale } from './AudioDictationBar';
 
 function audioStatus(overrides: Partial<AudioDictationStatus> = {}): AudioDictationStatus {
   return {
@@ -207,10 +208,12 @@ describe('Composer — ditado por voz local', () => {
       const all = screen.getAllByTestId('audio-waveform-bar');
       return all[all.length - 1];
     };
-    const before = lastBar().style.transform;
+    // O nível chega ao DOM na hora (dataset) e a barra é animada via rAF.
     emit({ kind: 'level', level: 900 });
     await waitFor(() => expect(lastBar().dataset.level).toBe('900'));
-    expect(lastBar().style.transform).not.toBe(before);
+    await waitFor(() =>
+      expect(lastBar().style.transform).toBe(`scaleY(${waveformScale(0.9)})`),
+    );
 
     // Nível acima da faixa é limitado no hook e não quebra a animação.
     emit({ kind: 'level', level: 4_000 });

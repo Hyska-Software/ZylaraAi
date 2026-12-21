@@ -3,11 +3,13 @@
  * de áudio e botão de parar. Entra no lugar da linha de status enquanto o
  * ditado está ativo.
  *
- * Os níveis chegam do backend (~31 Hz, 0..1000, RMS em escala logarítmica) e
- * viram um histórico rolante local; o componente é isolado do `Composer` para
- * que cada atualização de nível não re-renderize o composer inteiro.
+ * Os níveis chegam do backend (~20 Hz, 0..1000, RMS em escala logarítmica) e
+ * alimentam um histórico rolante em refs. A waveform é desenhada fora do React
+ * (rAF sob demanda + `style.transform` direto nas barras), então cada nível não
+ * gera re-render nem transições CSS; o rAF para sozinho quando as barras
+ * assentam.
  */
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Square } from 'lucide-react';
 
@@ -16,10 +18,14 @@ import { cn } from '@/lib/utils';
 
 export type AudioDictationBarPhase = 'starting' | 'listening' | 'stopping';
 
-/** Quantidade de barras visíveis na waveform (≈ 1,8 s de histórico a ~31 Hz). */
+/** Quantidade de barras visíveis (~2,8 s de histórico a ~20 Hz). */
 export const AUDIO_WAVEFORM_BARS = 56;
 /** Escala mínima das barras: vira um ponto quando o nível é zero. */
 const BAR_MIN_SCALE = 0.12;
+/** Constante de tempo da suavização exponencial da altura das barras. */
+const SMOOTHING_TAU_MS = 45;
+/** Diferença abaixo da qual a barra é considerada assentada no alvo. */
+const SETTLED_EPSILON = 0.002;
 
 /** Formata milissegundos como `m:ss` (ex.: `0:18`, `1:05`). */
 export function formatDictationElapsed(elapsedMs: number): string {
@@ -54,23 +60,105 @@ interface AudioWaveformProps {
   reduceMotion: boolean;
 }
 
-function AudioWaveform({ phase, subscribeLevel, reduceMotion }: AudioWaveformProps) {
-  const [levels, setLevels] = useState<number[]>(() =>
-    new Array<number>(AUDIO_WAVEFORM_BARS).fill(0),
+function AudioWaveformImpl({ phase, subscribeLevel, reduceMotion }: AudioWaveformProps) {
+  const barsRef = useRef<Array<HTMLSpanElement | null>>([]);
+  /** Escalas-alvo (já convertidas por `waveformScale`) do histórico rolante. */
+  const targetsRef = useRef<number[]>(
+    new Array<number>(AUDIO_WAVEFORM_BARS).fill(BAR_MIN_SCALE),
   );
+  /** Escalas exibidas no DOM, interpoladas a cada frame. */
+  const displayedRef = useRef<number[]>(
+    new Array<number>(AUDIO_WAVEFORM_BARS).fill(BAR_MIN_SCALE),
+  );
+  const frameRef = useRef<number | null>(null);
+  const lastFrameRef = useRef(0);
 
   useEffect(() => {
     if (phase !== 'listening') return;
-    return subscribeLevel((level) => {
+
+    const applyScale = (index: number, scale: number) => {
+      const bar = barsRef.current[index];
+      if (bar) bar.style.transform = `scaleY(${scale})`;
+    };
+
+    const drawAll = () => {
+      for (let index = 0; index < AUDIO_WAVEFORM_BARS; index += 1) {
+        const bar = barsRef.current[index];
+        if (!bar) continue;
+        bar.style.transform = `scaleY(${displayedRef.current[index] ?? BAR_MIN_SCALE})`;
+        bar.dataset.level = '0';
+      }
+    };
+
+    const stopLoop = () => {
+      if (frameRef.current !== null) {
+        window.cancelAnimationFrame(frameRef.current);
+        frameRef.current = null;
+      }
+    };
+
+    const tick = (now: number) => {
+      frameRef.current = null;
+      const previous = lastFrameRef.current || now;
+      lastFrameRef.current = now;
+      const dt = Math.min(64, Math.max(0, now - previous));
+      const alpha = 1 - Math.exp(-dt / SMOOTHING_TAU_MS);
+      const targets = targetsRef.current;
+      const displayed = displayedRef.current;
+      let settled = true;
+      for (let index = 0; index < AUDIO_WAVEFORM_BARS; index += 1) {
+        const target = targets[index] ?? BAR_MIN_SCALE;
+        const current = displayed[index] ?? BAR_MIN_SCALE;
+        const next = current + (target - current) * alpha;
+        if (Math.abs(target - next) < SETTLED_EPSILON) {
+          displayed[index] = target;
+          applyScale(index, target);
+        } else {
+          displayed[index] = next;
+          applyScale(index, next);
+          settled = false;
+        }
+      }
+      if (!settled) {
+        frameRef.current = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const schedule = () => {
+      if (frameRef.current !== null) return;
+      lastFrameRef.current = 0;
+      frameRef.current = window.requestAnimationFrame(tick);
+    };
+
+    // Cada assinatura começa do silêncio; o histórico é local à escuta.
+    targetsRef.current = new Array<number>(AUDIO_WAVEFORM_BARS).fill(BAR_MIN_SCALE);
+    displayedRef.current = new Array<number>(AUDIO_WAVEFORM_BARS).fill(BAR_MIN_SCALE);
+    drawAll();
+
+    const unsubscribe = subscribeLevel((level) => {
       const normalized = clampLevel(level);
-      setLevels((previous) => {
-        const next = previous.slice(-(AUDIO_WAVEFORM_BARS - 1));
-        next.push(normalized);
-        while (next.length < AUDIO_WAVEFORM_BARS) next.unshift(0);
-        return next;
-      });
+      const targets = targetsRef.current;
+      targets.shift();
+      targets.push(waveformScale(normalized));
+      const newestBar = barsRef.current[AUDIO_WAVEFORM_BARS - 1];
+      if (newestBar) newestBar.dataset.level = String(Math.round(normalized * 1000));
+      if (reduceMotion) {
+        // Movimento reduzido: aplica o alvo direto, sem rAF nem interpolação.
+        displayedRef.current = targets.slice();
+        for (let index = 0; index < AUDIO_WAVEFORM_BARS; index += 1) {
+          applyScale(index, displayedRef.current[index] ?? BAR_MIN_SCALE);
+        }
+        return;
+      }
+      schedule();
     });
-  }, [phase, subscribeLevel]);
+
+    return () => {
+      unsubscribe();
+      stopLoop();
+      lastFrameRef.current = 0;
+    };
+  }, [phase, subscribeLevel, reduceMotion]);
 
   const starting = phase === 'starting';
 
@@ -83,7 +171,7 @@ function AudioWaveform({ phase, subscribeLevel, reduceMotion }: AudioWaveformPro
         phase === 'stopping' && 'opacity-60',
       )}
     >
-      {levels.map((level, index) => {
+      {Array.from({ length: AUDIO_WAVEFORM_BARS }, (_, index) => {
         const recency = AUDIO_WAVEFORM_BARS > 1 ? index / (AUDIO_WAVEFORM_BARS - 1) : 1;
         const idleAnimated = starting && !reduceMotion;
         return (
@@ -92,16 +180,23 @@ function AudioWaveform({ phase, subscribeLevel, reduceMotion }: AudioWaveformPro
             className="flex h-8 min-w-0 flex-1 items-center justify-center"
           >
             <span
+              ref={(element) => {
+                barsRef.current[index] = element;
+                // Evita um frame com a barra em altura total antes do efeito
+                // inicial (o React não controla `transform` em listening).
+                if (element && !element.style.transform) {
+                  element.style.transform = `scaleY(${BAR_MIN_SCALE})`;
+                }
+              }}
               data-testid="audio-waveform-bar"
-              data-level={Math.round(clampLevel(level) * 1000)}
+              data-level="0"
               className={cn(
                 'block h-[26px] w-[3px] origin-center rounded-full bg-accent',
-                !reduceMotion && phase === 'listening' && 'transition-transform duration-100 ease-out',
                 idleAnimated && 'audio-dictation-bar-idle',
               )}
               style={{
-                transform: `scaleY(${starting ? BAR_MIN_SCALE : waveformScale(level)})`,
                 opacity: 0.35 + 0.65 * recency,
+                ...(starting ? { transform: `scaleY(${BAR_MIN_SCALE})` } : {}),
                 ...(idleAnimated
                   ? { animationDelay: `-${(index * 48) % 1200}ms` }
                   : {}),
@@ -113,6 +208,8 @@ function AudioWaveform({ phase, subscribeLevel, reduceMotion }: AudioWaveformPro
     </div>
   );
 }
+
+const AudioWaveform = memo(AudioWaveformImpl);
 
 export function AudioDictationBar({
   phase,

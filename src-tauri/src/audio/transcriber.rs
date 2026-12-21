@@ -23,6 +23,13 @@ use crate::audio::stream::{
 /// Threads máximas usadas pelo Whisper (deixa CPU livre para a UI).
 pub const WHISPER_THREADS_MAX: usize = 4;
 
+/// Threads do Whisper para uma máquina com `cpus` núcleos lógicos: no máximo
+/// metade deles (entre 1 e `WHISPER_THREADS_MAX`) para que a WebView e o
+/// streaming de texto continuem responsivos durante os decodes.
+pub fn whisper_thread_count(cpus: usize) -> i32 {
+    (cpus / 2).clamp(1, WHISPER_THREADS_MAX) as i32
+}
+
 /// Callback de cancelamento para o whisper.cpp. Recebe o ponteiro do
 /// `AtomicBool` de cancelamento (mantido vivo pelo `Arc` durante `full`).
 unsafe extern "C" fn abort_on_cancel(user_data: *mut std::ffi::c_void) -> bool {
@@ -72,10 +79,10 @@ impl WhisperTranscriber {
         } else {
             Some(requested)
         };
-        let threads = std::thread::available_parallelism()
+        let cpus = std::thread::available_parallelism()
             .map(|value| value.get())
-            .unwrap_or(4)
-            .clamp(1, WHISPER_THREADS_MAX) as i32;
+            .unwrap_or(4);
+        let threads = whisper_thread_count(cpus);
         Ok(Self {
             _ctx: ctx,
             state,
@@ -234,6 +241,18 @@ impl SpeechGate for SileroGate {
 mod tests {
     use super::*;
     use crate::audio::dsp::StreamResampler;
+
+    #[test]
+    fn whisper_thread_count_uses_at_most_half_the_cpus() {
+        assert_eq!(whisper_thread_count(0), 1);
+        assert_eq!(whisper_thread_count(1), 1);
+        assert_eq!(whisper_thread_count(2), 1);
+        assert_eq!(whisper_thread_count(3), 1);
+        assert_eq!(whisper_thread_count(4), 2);
+        assert_eq!(whisper_thread_count(6), 3);
+        assert_eq!(whisper_thread_count(8), 4);
+        assert_eq!(whisper_thread_count(32), WHISPER_THREADS_MAX as i32);
+    }
 
     /// Lê um WAV PCM 16-bit (mono ou estéreo, qualquer taxa) e devolve mono
     /// f32 a 16 kHz. Suficiente para os fixtures de fala dos testes reais.

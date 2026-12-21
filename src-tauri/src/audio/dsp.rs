@@ -11,13 +11,15 @@ use anyhow::{anyhow, bail, Result};
 use audioadapter_buffers::direct::InterleavedSlice;
 use rubato::{Fft, FixedSync, Resampler};
 
+use crate::audio::stream::GATE_HOP_SAMPLES;
+
 /// Taxa de saída exigida pelo Whisper e pelo motor de streaming.
 pub const TARGET_SAMPLE_RATE: u32 = 16_000;
 /// Tamanho do bloco de entrada do reamostrador FFT (frames por canal).
 const RESAMPLER_CHUNK_FRAMES: usize = 1024;
-/// Janela mínima de áudio por evento de nível (512 amostras a 16 kHz ≈ 32 ms,
-/// ~31 atualizações por segundo para a waveform do composer).
-pub const LEVEL_WINDOW_SAMPLES: usize = 512;
+/// Janela de um evento de nível: 800 amostras a 16 kHz = 50 ms (~20 níveis/s),
+/// cadência suficiente para a waveform interpolada no composer.
+pub const LEVEL_WINDOW_SAMPLES: usize = 800;
 /// Piso e faixa dinâmica (dBFS) usados para normalizar o nível visual 0..1000.
 const LEVEL_FLOOR_DB: f32 = -55.0;
 const LEVEL_RANGE_DB: f32 = 50.0;
@@ -46,22 +48,55 @@ impl LevelMeter {
         Self::default()
     }
 
-    /// Acumula o bloco e devolve `Some(level)` (0..=1000) quando a janela fecha.
-    pub fn push(&mut self, samples: &[f32]) -> Option<u16> {
+    /// Acumula amostras e emite um nível (0..=1000) a cada janela fechada.
+    /// Blocos maiores que a janela geram vários níveis e a sobra é preservada
+    /// para a janela seguinte; amostras não finitas são ignoradas.
+    pub fn push_each(&mut self, samples: &[f32], mut emit: impl FnMut(u16)) {
         for &sample in samples {
-            if sample.is_finite() {
-                let value = f64::from(sample);
-                self.energy += value * value;
-                self.samples += 1;
+            if !sample.is_finite() {
+                continue;
+            }
+            let value = f64::from(sample);
+            self.energy += value * value;
+            self.samples += 1;
+            if self.samples == LEVEL_WINDOW_SAMPLES {
+                let rms = (self.energy / self.samples as f64).sqrt() as f32;
+                emit(level_from_rms(rms));
+                self.energy = 0.0;
+                self.samples = 0;
             }
         }
-        if self.samples < LEVEL_WINDOW_SAMPLES {
-            return None;
+    }
+}
+
+/// Agrupa PCM 16 kHz em blocos de 100 ms (um hop do VAD) para atravessar o
+/// canal pump → motor sem uma mensagem por callback do dispositivo.
+#[derive(Debug, Default)]
+pub struct PcmChunker {
+    pending: Vec<f32>,
+}
+
+impl PcmChunker {
+    pub fn new() -> Self {
+        Self {
+            pending: Vec::with_capacity(GATE_HOP_SAMPLES * 2),
         }
-        let rms = (self.energy / self.samples as f64).sqrt() as f32;
-        self.energy = 0.0;
-        self.samples = 0;
-        Some(level_from_rms(rms))
+    }
+
+    /// Acrescenta amostras e entrega blocos completos de `GATE_HOP_SAMPLES`.
+    pub fn push(&mut self, samples: &[f32], mut emit: impl FnMut(Vec<f32>)) {
+        self.pending.extend_from_slice(samples);
+        while self.pending.len() >= GATE_HOP_SAMPLES {
+            let chunk: Vec<f32> = self.pending.drain(..GATE_HOP_SAMPLES).collect();
+            emit(chunk);
+        }
+    }
+
+    /// Entrega o resto acumulado ao encerrar a captura; o chunker fica vazio.
+    pub fn flush(&mut self, mut emit: impl FnMut(Vec<f32>)) {
+        if !self.pending.is_empty() {
+            emit(std::mem::take(&mut self.pending));
+        }
     }
 }
 
@@ -266,21 +301,92 @@ mod tests {
     }
 
     #[test]
-    fn level_meter_emits_one_level_per_window_and_ignores_non_finite() {
+    fn level_meter_emits_per_window_and_preserves_leftover() {
         let mut meter = LevelMeter::new();
-        let half = vec![0.5_f32; LEVEL_WINDOW_SAMPLES / 2];
-        assert_eq!(meter.push(&half), None);
-        let level = meter.push(&half).expect("fecha a janela");
-        assert!((950..=1000).contains(&level), "meia escala: {level}");
-        // A janela seguinte recomeça do zero: silêncio → 0.
-        assert_eq!(meter.push(&vec![0.0; LEVEL_WINDOW_SAMPLES]), Some(0));
 
-        let mut only_nan = LevelMeter::new();
-        assert_eq!(
-            only_nan.push(&vec![f32::NAN; LEVEL_WINDOW_SAMPLES]),
-            None,
-            "amostras não finitas não contam para fechar a janela"
+        // Duas janelas cheias + meia janela: emite 2 níveis e guarda a sobra.
+        let mut levels = Vec::new();
+        let block = vec![0.5_f32; LEVEL_WINDOW_SAMPLES * 2 + LEVEL_WINDOW_SAMPLES / 2];
+        meter.push_each(&block, |level| levels.push(level));
+        assert_eq!(levels.len(), 2);
+        assert!(levels.iter().all(|&level| (950..=1000).contains(&level)));
+
+        // Completar a janela com silêncio mistura metade 0,5 + metade 0.
+        levels.clear();
+        meter.push_each(&vec![0.0; LEVEL_WINDOW_SAMPLES / 2], |level| {
+            levels.push(level)
+        });
+        assert_eq!(levels.len(), 1);
+        assert!(
+            (850..=980).contains(&levels[0]),
+            "metade da energia: {}",
+            levels[0]
         );
-        assert_eq!(only_nan.push(&vec![0.0; LEVEL_WINDOW_SAMPLES]), Some(0));
+
+        // Janela seguinte começa zerada: silêncio → 0.
+        levels.clear();
+        meter.push_each(&vec![0.0; LEVEL_WINDOW_SAMPLES], |level| levels.push(level));
+        assert_eq!(levels, vec![0]);
+
+        // Blocos pequenos acumulam até fechar a janela.
+        let mut small = LevelMeter::new();
+        let mut emitted = Vec::new();
+        small.push_each(&vec![0.5; LEVEL_WINDOW_SAMPLES / 2], |level| {
+            emitted.push(level)
+        });
+        assert!(emitted.is_empty());
+        small.push_each(&vec![0.5; LEVEL_WINDOW_SAMPLES / 2], |level| {
+            emitted.push(level)
+        });
+        assert_eq!(emitted.len(), 1);
+
+        // Amostras não finitas não contam e não fecham a janela.
+        let mut only_nan = LevelMeter::new();
+        let mut nan_levels = Vec::new();
+        only_nan.push_each(&vec![f32::NAN; LEVEL_WINDOW_SAMPLES], |level| {
+            nan_levels.push(level)
+        });
+        assert!(nan_levels.is_empty());
+        only_nan.push_each(&vec![0.0; LEVEL_WINDOW_SAMPLES], |level| {
+            nan_levels.push(level)
+        });
+        assert_eq!(nan_levels, vec![0]);
+    }
+
+    #[test]
+    fn pcm_chunker_emits_100ms_chunks_and_flushes_the_remainder() {
+        let mut chunker = PcmChunker::new();
+        let mut chunks: Vec<Vec<f32>> = Vec::new();
+
+        let first = vec![0.25_f32; GATE_HOP_SAMPLES / 2];
+        let second = vec![-0.25_f32; GATE_HOP_SAMPLES + 400];
+        chunker.push(&first, |chunk| chunks.push(chunk));
+        assert!(chunks.is_empty(), "meio bloco ainda não pode sair");
+        chunker.push(&second, |chunk| chunks.push(chunk));
+        assert_eq!(chunks.len(), 1);
+        assert_eq!(chunks[0].len(), GATE_HOP_SAMPLES);
+        assert!(chunks[0][..GATE_HOP_SAMPLES / 2]
+            .iter()
+            .all(|&sample| sample == 0.25));
+        assert!(chunks[0][GATE_HOP_SAMPLES / 2..]
+            .iter()
+            .all(|&sample| sample == -0.25));
+
+        chunker.flush(|chunk| chunks.push(chunk));
+        assert_eq!(chunks.len(), 2);
+        assert_eq!(chunks[1].len(), 1200);
+        assert!(chunks[1].iter().all(|&sample| sample == -0.25));
+        chunker.flush(|chunk| chunks.push(chunk));
+        assert_eq!(chunks.len(), 2, "flush sem sobra não emite nada");
+
+        // Um bloco maior que vários hops gera todos os chunks cheios + resto.
+        let mut bulk = PcmChunker::new();
+        let mut bulk_chunks = Vec::new();
+        bulk.push(&vec![0.1; GATE_HOP_SAMPLES * 2 + 123], |chunk| {
+            bulk_chunks.push(chunk)
+        });
+        bulk.flush(|chunk| bulk_chunks.push(chunk));
+        let sizes: Vec<usize> = bulk_chunks.iter().map(Vec::len).collect();
+        assert_eq!(sizes, vec![GATE_HOP_SAMPLES, GATE_HOP_SAMPLES, 123]);
     }
 }

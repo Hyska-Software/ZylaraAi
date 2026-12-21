@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Profiler } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 import {
@@ -10,9 +11,66 @@ import {
   type AudioDictationBarPhase,
 } from './AudioDictationBar';
 
+const originalRaf = window.requestAnimationFrame;
+const originalCancelRaf = window.cancelAnimationFrame;
+
+/** Fila manual de rAF: dá controle determinístico sobre a animação por frame. */
+function installFrameQueue() {
+  let nextId = 1;
+  let now = 0;
+  const queue = new Map<number, FrameRequestCallback>();
+  const request = vi.fn((callback: FrameRequestCallback) => {
+    const id = nextId++;
+    queue.set(id, callback);
+    return id;
+  });
+  const cancel = vi.fn((id: number) => {
+    queue.delete(id);
+  });
+  Object.defineProperty(window, 'requestAnimationFrame', {
+    value: request,
+    configurable: true,
+    writable: true,
+  });
+  Object.defineProperty(window, 'cancelAnimationFrame', {
+    value: cancel,
+    configurable: true,
+    writable: true,
+  });
+
+  const flush = (maxFrames = 300, step = 16) => {
+    let frames = 0;
+    while (queue.size > 0 && frames < maxFrames) {
+      now += step;
+      const pending = [...queue.values()];
+      queue.clear();
+      for (const callback of pending) callback(now);
+      frames += 1;
+    }
+    return frames;
+  };
+
+  return { queue, request, cancel, flush };
+}
+
+beforeEach(() => {
+  vi.useRealTimers();
+});
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
+  Object.defineProperty(window, 'requestAnimationFrame', {
+    value: originalRaf,
+    configurable: true,
+    writable: true,
+  });
+  Object.defineProperty(window, 'cancelAnimationFrame', {
+    value: originalCancelRaf,
+    configurable: true,
+    writable: true,
+  });
 });
 
 function renderBar(
@@ -84,7 +142,8 @@ describe('AudioDictationBar', () => {
     expect(timer().textContent).toBe('0:18');
   });
 
-  it('reflete os níveis recebidos nas barras e mantém o histórico rolante', () => {
+  it('reflete os níveis nas barras via rAF sob demanda e mantém o histórico', () => {
+    const frames = installFrameQueue();
     let listener: ((level: number) => void) | null = null;
     const unsubscribe = vi.fn();
     const subscribeLevel = vi.fn((next: (level: number) => void) => {
@@ -95,31 +154,60 @@ describe('AudioDictationBar', () => {
 
     expect(subscribeLevel).toHaveBeenCalledTimes(1);
     expect(bars()).toHaveLength(AUDIO_WAVEFORM_BARS);
-    expect(bars().every((bar) => bar.dataset.level === '0')).toBe(true);
-    expect(bars()[0].style.transform).toBe(`scaleY(${waveformScale(0)})`);
+    expect(bars().every((bar) => bar.style.transform === `scaleY(${waveformScale(0)})`)).toBe(true);
+    // Em silêncio nada agenda rAF: não há loop contínuo.
+    expect(frames.request).not.toHaveBeenCalled();
 
     act(() => {
       listener?.(1);
     });
     expect(bars()[AUDIO_WAVEFORM_BARS - 1].dataset.level).toBe('1000');
-    expect(bars()[AUDIO_WAVEFORM_BARS - 1].style.transform).toBe(`scaleY(${waveformScale(1)})`);
+    expect(frames.queue.size).toBe(1);
+    frames.flush();
+    expect(frames.queue.size).toBe(0);
+    expect(bars()[AUDIO_WAVEFORM_BARS - 1].style.transform).toBe(
+      `scaleY(${waveformScale(1)})`,
+    );
+    expect(bars()[0].style.transform).toBe(`scaleY(${waveformScale(0)})`);
 
     act(() => {
       listener?.(0.25);
     });
-    expect(bars()[AUDIO_WAVEFORM_BARS - 2].dataset.level).toBe('1000');
     expect(bars()[AUDIO_WAVEFORM_BARS - 1].dataset.level).toBe('250');
-    expect(bars()[0].dataset.level).toBe('0');
+    frames.flush();
+    expect(bars()[AUDIO_WAVEFORM_BARS - 1].style.transform).toBe(
+      `scaleY(${waveformScale(0.25)})`,
+    );
+    expect(bars()[AUDIO_WAVEFORM_BARS - 2].style.transform).toBe(
+      `scaleY(${waveformScale(1)})`,
+    );
+    expect(bars()[0].style.transform).toBe(`scaleY(${waveformScale(0)})`);
+    expect(frames.queue.size).toBe(0);
 
     // Valores fora da faixa são limitados; NaN vira silêncio.
     act(() => {
       listener?.(2);
+    });
+    frames.flush();
+    expect(bars()[AUDIO_WAVEFORM_BARS - 1].style.transform).toBe(
+      `scaleY(${waveformScale(1)})`,
+    );
+    act(() => {
       listener?.(Number.NaN);
     });
-    expect(bars()[AUDIO_WAVEFORM_BARS - 1].dataset.level).toBe('0');
-    expect(bars()[AUDIO_WAVEFORM_BARS - 2].dataset.level).toBe('1000');
+    frames.flush();
+    expect(bars()[AUDIO_WAVEFORM_BARS - 1].style.transform).toBe(
+      `scaleY(${waveformScale(0)})`,
+    );
+    expect(bars()[AUDIO_WAVEFORM_BARS - 2].style.transform).toBe(
+      `scaleY(${waveformScale(1)})`,
+    );
+    expect(bars()[AUDIO_WAVEFORM_BARS - 3].style.transform).toBe(
+      `scaleY(${waveformScale(0.25)})`,
+    );
 
     // Ao entrar em stopping a assinatura termina e o histórico permanece.
+    const frozen = bars()[AUDIO_WAVEFORM_BARS - 2].style.transform;
     rerender(
       <AudioDictationBar
         phase="stopping"
@@ -129,7 +217,54 @@ describe('AudioDictationBar', () => {
       />,
     );
     expect(unsubscribe).toHaveBeenCalledTimes(1);
-    expect(bars()[AUDIO_WAVEFORM_BARS - 2].dataset.level).toBe('1000');
+    expect(bars()[AUDIO_WAVEFORM_BARS - 2].style.transform).toBe(frozen);
+  });
+
+  it('aplica os níveis direto com movimento reduzido, sem agendar rAF', () => {
+    const frames = installFrameQueue();
+    let listener: ((level: number) => void) | null = null;
+    const subscribeLevel = vi.fn((next: (level: number) => void) => {
+      listener = next;
+      return () => {};
+    });
+    renderBar('listening', { subscribeLevel, reduceMotion: true });
+
+    act(() => {
+      listener?.(0.5);
+    });
+    expect(frames.request).not.toHaveBeenCalled();
+    expect(bars()[AUDIO_WAVEFORM_BARS - 1].style.transform).toBe(
+      `scaleY(${waveformScale(0.5)})`,
+    );
+  });
+
+  it('não re-renderiza o React a cada nível de áudio', () => {
+    vi.useFakeTimers();
+    const frames = installFrameQueue();
+    let listener: ((level: number) => void) | null = null;
+    const subscribeLevel = vi.fn((next: (level: number) => void) => {
+      listener = next;
+      return () => {};
+    });
+    const commits = vi.fn();
+    render(
+      <Profiler id="voice-bar" onRender={commits}>
+        <AudioDictationBar
+          phase="listening"
+          subscribeLevel={subscribeLevel}
+          reduceMotion={false}
+          onStop={() => {}}
+        />
+      </Profiler>,
+    );
+    commits.mockClear();
+
+    act(() => {
+      for (let index = 0; index < 12; index += 1) listener?.(index / 12);
+    });
+    frames.flush();
+
+    expect(commits).not.toHaveBeenCalled();
   });
 
   it('habilita o botão de parar apenas durante a escuta', () => {
@@ -182,7 +317,7 @@ describe('AudioDictationBar', () => {
 
     rerender(view(true));
     expect(first.className).not.toContain('audio-dictation-bar-idle');
-    expect(first.className).not.toContain('transition-transform');
     expect(first.style.animationDelay).toBe('');
+    expect(first.style.transform).toBe(`scaleY(${waveformScale(0)})`);
   });
 });

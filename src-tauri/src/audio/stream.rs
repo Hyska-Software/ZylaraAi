@@ -12,6 +12,7 @@
 //! que o acordo funcione também em idiomas não latinos.
 
 use std::collections::VecDeque;
+use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use unicode_segmentation::UnicodeSegmentation;
@@ -39,6 +40,44 @@ pub const MAX_UTTERANCE_MS: usize = 25_000;
 pub const MAX_UTTERANCE_SAMPLES: usize = SAMPLE_RATE * MAX_UTTERANCE_MS / 1000;
 /// Contexto máximo (caracteres) enviado como prompt ao Whisper.
 pub const PROMPT_TAIL_CHARS: usize = 200;
+/// Fator de backoff do próximo parcial em relação à duração do decode anterior.
+pub const PARTIAL_BACKOFF_FACTOR: f64 = 2.0;
+
+/// Intervalo mínimo de áudio novo antes do próximo parcial: nunca menos que
+/// `DECODE_INTERVAL_SAMPLES` e pelo menos `2×` o tempo gasto no último decode,
+/// limitando o duty cycle do Whisper em falas longas.
+pub fn partial_interval_samples(decode_elapsed: Duration) -> usize {
+    let backoff = (decode_elapsed.as_secs_f64() * SAMPLE_RATE as f64 * PARTIAL_BACKOFF_FACTOR) as usize;
+    DECODE_INTERVAL_SAMPLES.max(backoff)
+}
+
+/// Agenda dos decodes parciais: guarda o tamanho mínimo da fala (em amostras)
+/// para o próximo parcial. Depois de um decode lento, afasta o próximo parcial
+/// em vez de emendar decodes em sequência.
+#[derive(Debug, Clone, Copy)]
+struct PartialPacer {
+    next_len: usize,
+}
+
+impl PartialPacer {
+    fn new() -> Self {
+        Self {
+            next_len: MIN_DECODE_SAMPLES,
+        }
+    }
+
+    fn reset(&mut self) {
+        self.next_len = MIN_DECODE_SAMPLES;
+    }
+
+    fn ready(&self, utterance_len: usize) -> bool {
+        utterance_len >= self.next_len.max(MIN_DECODE_SAMPLES)
+    }
+
+    fn on_decode(&mut self, utterance_len: usize, elapsed: Duration) {
+        self.next_len = utterance_len.saturating_add(partial_interval_samples(elapsed));
+    }
+}
 
 /// Atualização de transcrição emitida pelo motor.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,7 +107,7 @@ pub struct StreamEngine {
     utterance: Vec<f32>,
     speaking: bool,
     silence_ms: usize,
-    last_decode_len: usize,
+    pacer: PartialPacer,
     session_committed: String,
     utterance_committed: String,
     previous_tail: String,
@@ -88,7 +127,7 @@ impl StreamEngine {
             utterance: Vec::with_capacity(MAX_UTTERANCE_SAMPLES),
             speaking: false,
             silence_ms: 0,
-            last_decode_len: 0,
+            pacer: PartialPacer::new(),
             session_committed: String::new(),
             utterance_committed: String::new(),
             previous_tail: String::new(),
@@ -169,7 +208,7 @@ impl StreamEngine {
             // bloco atual) para não cortar a primeira sílaba.
             self.speaking = true;
             self.silence_ms = 0;
-            self.last_decode_len = 0;
+            self.pacer.reset();
             self.utterance.clear();
             self.utterance.extend(self.pre_roll.iter().copied());
             self.utterance_committed.clear();
@@ -218,17 +257,14 @@ impl StreamEngine {
             return Ok(());
         }
         let len = self.utterance.len();
-        if len < MIN_DECODE_SAMPLES {
+        if !self.pacer.ready(len) {
             return Ok(());
         }
-        if self.last_decode_len > 0 && len.saturating_sub(self.last_decode_len) < DECODE_INTERVAL_SAMPLES
-        {
-            return Ok(());
-        }
-        self.last_decode_len = len;
 
         let prompt = self.prompt();
+        let started = Instant::now();
         let raw = self.transcriber.transcribe(&self.utterance, prompt.as_deref())?;
+        self.pacer.on_decode(len, started.elapsed());
         let hypothesis = sanitize_hypothesis(&raw);
         let tail = strip_committed_prefix(&hypothesis, &self.utterance_committed);
 
@@ -287,7 +323,7 @@ impl StreamEngine {
         self.previous_tail.clear();
         self.speaking = false;
         self.silence_ms = 0;
-        self.last_decode_len = 0;
+        self.pacer.reset();
     }
 
     fn prompt(&self) -> Option<String> {
@@ -565,6 +601,40 @@ mod tests {
 
     fn latest(out: &[TranscriptUpdate]) -> &TranscriptUpdate {
         out.last().expect("uma atualização")
+    }
+
+    #[test]
+    fn partial_interval_backs_off_after_slow_decodes() {
+        assert_eq!(
+            partial_interval_samples(Duration::ZERO),
+            DECODE_INTERVAL_SAMPLES
+        );
+        assert_eq!(
+            partial_interval_samples(Duration::from_millis(100)),
+            DECODE_INTERVAL_SAMPLES
+        );
+        // 750 ms de decode → próximo parcial só depois de 1,5 s de áudio novo.
+        assert_eq!(partial_interval_samples(Duration::from_millis(750)), 24_000);
+        assert_eq!(partial_interval_samples(Duration::from_secs(1)), 32_000);
+
+        let mut pacer = PartialPacer::new();
+        assert!(!pacer.ready(MIN_DECODE_SAMPLES - 1));
+        assert!(pacer.ready(MIN_DECODE_SAMPLES));
+
+        // Decode lento (900 ms): backoff de 1,8 s impede emendar o próximo.
+        pacer.on_decode(MIN_DECODE_SAMPLES, Duration::from_millis(900));
+        assert!(!pacer.ready(MIN_DECODE_SAMPLES + 28_799));
+        assert!(pacer.ready(MIN_DECODE_SAMPLES + 28_800));
+
+        // Decode rápido: vale a cadência base de 600 ms.
+        let next = MIN_DECODE_SAMPLES + 28_800;
+        pacer.on_decode(next, Duration::from_millis(40));
+        assert!(!pacer.ready(next + DECODE_INTERVAL_SAMPLES - 1));
+        assert!(pacer.ready(next + DECODE_INTERVAL_SAMPLES));
+
+        pacer.reset();
+        assert!(pacer.ready(MIN_DECODE_SAMPLES));
+        assert!(!pacer.ready(MIN_DECODE_SAMPLES - 1));
     }
 
     #[test]
