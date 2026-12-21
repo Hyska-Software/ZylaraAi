@@ -1,10 +1,11 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { asStringArray, propArray, propObjectArray, propString, type GenUIValue } from '@/lib/genui';
 import { runGenUIAction } from '@/lib/genui/actions';
 import { Button, ProgressBar } from '@/components/ui';
+import { useSlidingIndicator } from '@/components/ui/sliding-indicator';
 import { genUIIcon } from './icons';
 
 export interface GenUIChoicesProps {
@@ -53,6 +54,12 @@ export function GenUIChoices({ props }: GenUIChoicesProps) {
     const unique = Array.from(new Set(defaults));
     return mode === 'single' ? unique.slice(0, 1) : unique;
   });
+  const trackRef = useRef<HTMLDivElement>(null);
+  const indicator = useSlidingIndicator(
+    trackRef,
+    '[role="radio"][aria-checked="true"]',
+    layout === 'segmented' ? (selected[0] ?? null) : null,
+  );
 
   if (!options.length) return null;
 
@@ -89,25 +96,25 @@ export function GenUIChoices({ props }: GenUIChoicesProps) {
         aria-checked={isSelected}
         onClick={() => toggle(option.label)}
         className={cn(
-          'flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-150',
-          'hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-          'motion-reduce:transition-none',
+          'genui-option genui-reveal flex w-full items-start gap-2.5 px-2.5 py-2 text-left',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
         )}
       >
         <span
           aria-hidden
-          className={cn(
-            'mt-0.5 flex size-4 shrink-0 items-center justify-center border',
-            mode === 'single' ? 'rounded-full' : 'rounded-[4px]',
-            isSelected
-              ? 'border-accent bg-accent text-accent-foreground'
-              : 'border-border-strong bg-background text-transparent',
-          )}
+          data-shape={mode === 'single' ? 'round' : 'square'}
+          className="genui-option-mark mt-0.5 size-4"
         >
           {isSelected ? <Check className="size-3" strokeWidth={2.5} /> : null}
         </span>
         {OptionIcon ? (
-          <OptionIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-foreground-muted" />
+          <span
+            aria-hidden
+            data-tone={isSelected ? 'accent' : 'neutral'}
+            className="genui-icon-tile mt-0.5 size-6"
+          >
+            <OptionIcon className="size-3.5" strokeWidth={1.8} />
+          </span>
         ) : null}
         <span className="min-w-0 flex-1">
           <span
@@ -134,7 +141,7 @@ export function GenUIChoices({ props }: GenUIChoicesProps) {
       aria-labelledby={label ? labelId : undefined}
       aria-label={label ? undefined : t('choices.group')}
       data-selected-count={selectedCount}
-      className="flex min-w-0 flex-col gap-2.5"
+      className="genui-choices genui-reveal flex min-w-0 flex-col gap-2.5"
     >
       {label ? (
         <p id={labelId} className="text-[12.5px] font-semibold tracking-tight text-foreground">
@@ -143,10 +150,27 @@ export function GenUIChoices({ props }: GenUIChoicesProps) {
       ) : null}
 
       {layout === 'list' ? (
-        <div className="flex flex-col gap-0.5">{options.map(renderListOption)}</div>
+        <div className="genui-stagger flex flex-col gap-1">{options.map(renderListOption)}</div>
       ) : (
-        <div className="flex flex-col gap-1.5">
-          <div className="flex flex-wrap items-center gap-0.5 rounded-lg border border-border bg-surface p-0.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <div ref={trackRef} className="genui-segmented flex-wrap">
+            <span
+              aria-hidden
+              data-genui-indicator=""
+              data-ready={indicator.ready ? 'true' : 'false'}
+              className="genui-segmented-indicator"
+              style={
+                indicator.placed
+                  ? {
+                      width: indicator.width,
+                      height: indicator.height,
+                      transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
+                      borderRadius: indicator.radius || undefined,
+                      opacity: 1,
+                    }
+                  : { opacity: 0 }
+              }
+            />
             {options.map((option) => {
               const isSelected = selected.includes(option.label);
               const OptionIcon = genUIIcon(option.icon);
@@ -158,15 +182,19 @@ export function GenUIChoices({ props }: GenUIChoicesProps) {
                   aria-checked={isSelected}
                   onClick={() => toggle(option.label)}
                   className={cn(
-                    'flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 text-[12.5px] font-medium',
+                    'genui-segmented-item flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium',
                     'transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                     'motion-reduce:transition-none',
-                    isSelected
-                      ? 'bg-surface-raised text-foreground shadow-sm'
-                      : 'text-foreground-muted hover:text-foreground',
+                    isSelected ? 'text-foreground' : 'text-foreground-muted hover:text-foreground',
                   )}
                 >
-                  {OptionIcon ? <OptionIcon aria-hidden className="size-4 shrink-0" /> : null}
+                  {OptionIcon ? (
+                    <OptionIcon
+                      aria-hidden
+                      className={cn('size-4 shrink-0', isSelected ? 'text-accent' : undefined)}
+                      strokeWidth={1.8}
+                    />
+                  ) : null}
                   <span className="truncate">{option.label}</span>
                 </button>
               );

@@ -7,12 +7,14 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { i18n } from '@/lib/i18n';
+import { TONE_TEXT, type GenUIStatusTone } from '../genuiTone';
 
 /**
  * Semântica visual dos estados usados por `checklist` e pelos itens de `list`.
  *
  * O texto (`label`) é obrigatório para leitores de tela: nenhum estado pode ser
- * comunicado apenas pela cor. A cor vem de tokens do design system.
+ * comunicado apenas pela cor. A cor vem do design system (tons unificados em
+ * `genuiTone.ts`).
  */
 export type GenUIStatus = 'done' | 'active' | 'pending' | 'disabled' | 'error';
 
@@ -30,20 +32,21 @@ interface GenUIStatusMeta {
   label: string;
   icon: LucideIcon;
   className: string;
+  tone: GenUIStatusTone;
 }
 
 interface GenUIStatusDefinition {
   labelKey: GenUIStatusKey;
   icon: LucideIcon;
-  className: string;
+  tone: GenUIStatusTone;
 }
 
 const STATUS_META: Record<GenUIStatus, GenUIStatusDefinition> = {
-  done: { labelKey: 'status.done', icon: CheckCircle2, className: 'text-success' },
-  active: { labelKey: 'status.active', icon: CircleDot, className: 'text-accent' },
-  pending: { labelKey: 'status.pending', icon: Circle, className: 'text-foreground-subtle' },
-  disabled: { labelKey: 'status.disabled', icon: CircleDashed, className: 'text-foreground-subtle' },
-  error: { labelKey: 'status.error', icon: AlertCircle, className: 'text-danger' },
+  done: { labelKey: 'status.done', icon: CheckCircle2, tone: 'success' },
+  active: { labelKey: 'status.active', icon: CircleDot, tone: 'accent' },
+  pending: { labelKey: 'status.pending', icon: Circle, tone: 'neutral' },
+  disabled: { labelKey: 'status.disabled', icon: CircleDashed, tone: 'neutral' },
+  error: { labelKey: 'status.error', icon: AlertCircle, tone: 'danger' },
 };
 
 /** Normaliza um status vindo de props; desconhecido cai no default `pending`. */
@@ -58,6 +61,12 @@ export function statusKey(status: string | undefined): GenUIStatus {
  * O rótulo é resolvido a cada chamada para acompanhar a troca de idioma.
  */
 export function statusMeta(status: string | undefined): GenUIStatusMeta {
-  const meta = STATUS_META[statusKey(status)];
-  return { label: t(meta.labelKey), icon: meta.icon, className: meta.className };
+  const key = statusKey(status);
+  const meta = STATUS_META[key];
+  return {
+    label: t(meta.labelKey),
+    icon: meta.icon,
+    className: key === 'pending' || key === 'disabled' ? 'text-foreground-subtle' : TONE_TEXT[meta.tone],
+    tone: meta.tone,
+  };
 }

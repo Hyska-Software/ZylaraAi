@@ -150,6 +150,69 @@ describe('Clesson-derived design-system tokens', () => {
     expect(css).toMatch(/input\[type='checkbox'\][^{]*:checked::after/);
   });
 
+  it('ships the GenUI visual system with three surface profiles and tokenized utilities', () => {
+    const css = readCss();
+
+    for (const selector of [
+      '.genui-root',
+      ".genui-root[data-genui-surface='chat']",
+      ".genui-root[data-genui-surface='code']",
+      ".genui-root[data-genui-surface='agent']",
+      '.genui-card',
+      '.genui-tile',
+      '.genui-inset',
+      '.genui-icon-tile',
+      '.genui-empty',
+      '.genui-media',
+      '.genui-chip',
+      '.genui-list-frame',
+      '.genui-tone-rail',
+      '.genui-code-block',
+      '.genui-card-header',
+      '.genui-card-body',
+      '.genui-option',
+      '.genui-option-mark',
+      '.genui-segmented',
+      '.genui-segmented-indicator',
+      '.genui-reveal-frame',
+      '.genui-flashcard-inner',
+      '.genui-panel-enter',
+      '.genui-live-dot',
+      '.genui-skeleton',
+      '.genui-grid',
+      '.genui-lift',
+    ]) {
+      const block = firstBlock(css, selector);
+      expect(block.trim().length, `${selector} is not empty`).toBeGreaterThan(0);
+      expect(block, `${selector} raw color`).not.toMatch(FIXED_COLOR);
+      expect(block, `${selector} closed border`).not.toMatch(/(^|[;{\s])border(?!-radius)(-[a-z]+)?\s*:/);
+    }
+
+    for (const keyframe of [
+      'genui-rise',
+      'genui-glint',
+      'genui-body-in',
+      'genui-panel-in',
+      'genui-pop',
+      'genui-pop-in',
+      'genui-live',
+      'genui-grow-y',
+      'genui-grow-x',
+      'genui-draw',
+      'genui-fade',
+    ]) {
+      expect(css).toContain(`@keyframes ${keyframe}`);
+    }
+
+    expect(css).toContain('@container (min-width: 24rem)');
+    expect(css).toContain('@container (min-width: 40rem)');
+    expect(css).toMatch(/html\.reduce-motion\s+\.genui-reveal/);
+    expect(css).toMatch(/html\.reduce-motion\s+\.genui-lift:hover/);
+    expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.genui-reveal/);
+    expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.genui-skeleton\s*\{[^}]*animation:\s*none/);
+    expect(css).toMatch(/\[data-genui-anim='draw'\]\s*\{[^}]*stroke-dasharray:\s*1/);
+  });
+
   it('neutralizes the new primary-button motion under the in-app reduce-motion setting', () => {
     const css = readCss();
     expect(css).toMatch(/html\.reduce-motion\s+\.ui-btn-primary[^{]*\{[^}]*transform:\s*none/);

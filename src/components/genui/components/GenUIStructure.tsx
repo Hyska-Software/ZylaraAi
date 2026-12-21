@@ -23,13 +23,13 @@ export function GenUISection({ props, children }: GenUINodeProps) {
   const hasHeader = Boolean(icon || eyebrow || title || description);
 
   return (
-    <section className="flex min-w-0 flex-col gap-3">
+    <section className="genui-section genui-reveal flex min-w-0 flex-col gap-3">
       {hasHeader ? (
         <header className="flex min-w-0 items-start gap-2.5">
           <GenUIIconBadge icon={icon} />
           <div className="min-w-0 flex-1">
             {eyebrow ? (
-              <p className="text-[10.5px] font-medium uppercase tracking-wider text-foreground-subtle">{eyebrow}</p>
+              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-accent">{eyebrow}</p>
             ) : null}
             {title ? (
               <h3 className="text-sm font-semibold tracking-tight text-foreground">{title}</h3>
@@ -40,8 +40,8 @@ export function GenUISection({ props, children }: GenUINodeProps) {
           </div>
         </header>
       ) : null}
-      {children ? <div className="flex min-w-0 flex-col gap-3">{children}</div> : null}
-      {divider ? <hr className="border-0 border-t border-border" /> : null}
+      {children ? <div className="genui-stack flex min-w-0 flex-col gap-3">{children}</div> : null}
+      {divider ? <hr className="genui-divider" /> : null}
     </section>
   );
 }
@@ -69,11 +69,10 @@ export function GenUIText({ props }: GenUINodeProps) {
 
 /* ------------------------------- source ------------------------------- */
 
-const SOURCE_SQUARE =
-  'flex size-[18px] shrink-0 items-center justify-center rounded-[5px] bg-surface-active text-[10px] font-semibold uppercase text-foreground-muted';
+const SOURCE_SQUARE = 'genui-source-mark';
 const SOURCE_BASE =
-  'inline-flex h-8 max-w-full items-center gap-1.5 rounded-lg border border-border bg-surface px-2 ' +
-  'text-[12.5px] font-medium text-foreground transition-colors duration-150 motion-reduce:transition-none';
+  'genui-chip inline-flex h-8 max-w-full items-center gap-1.5 px-2 ' +
+  'text-[12.5px] font-medium text-foreground';
 
 /** Chip de fonte/link externo: quadrado com a inicial do domínio + label. */
 export function GenUISource({ props }: GenUINodeProps) {
@@ -91,7 +90,10 @@ export function GenUISource({ props }: GenUINodeProps) {
         {initial || '?'}
       </span>
       <span className="min-w-0 truncate">{label}</span>
-      <ExternalLink aria-hidden className="size-3 shrink-0 text-foreground-subtle" />
+      <ExternalLink
+        aria-hidden
+        className="size-3 shrink-0 text-foreground-subtle transition-transform duration-150 group-hover/source:translate-x-0.5 group-hover/source:-translate-y-0.5"
+      />
     </>
   );
 
@@ -109,7 +111,7 @@ export function GenUISource({ props }: GenUINodeProps) {
       onClick={() => void openExternal(safeHref)}
       className={cn(
         SOURCE_BASE,
-        'hover:bg-surface-hover hover:underline',
+        'genui-lift group/source hover:text-accent',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
       )}
     >
@@ -127,7 +129,7 @@ export function GenUIChecklist({ props }: GenUINodeProps) {
   if (!items.length) return null;
 
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="genui-stagger flex flex-col gap-2">
       {items.map((item, index) => {
         const label = propString(item, 'label', propString(item, 'title'));
         if (!label) return null;
@@ -137,11 +139,14 @@ export function GenUIChecklist({ props }: GenUINodeProps) {
         const customIcon = genUIIcon(propString(item, 'icon'));
         const Icon = customIcon ?? meta.icon;
         return (
-          <li key={index} data-status={status} className="flex items-start gap-2.5">
-            <Icon
+          <li key={index} data-status={status} className="genui-reveal flex items-start gap-2.5">
+            <span
               aria-hidden
-              className={cn('mt-0.5 size-4 shrink-0', customIcon ? 'text-foreground-muted' : meta.className)}
-            />
+              data-tone={customIcon ? 'neutral' : meta.tone}
+              className="genui-icon-tile mt-px size-6 shrink-0"
+            >
+              <Icon aria-hidden className="size-3.5" strokeWidth={1.9} />
+            </span>
             <div className="min-w-0">
               <p
                 className={cn(

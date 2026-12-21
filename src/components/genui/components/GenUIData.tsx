@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { asStringArray, chartFromProps, propArray, propString, type GenUIValue } from '@/lib/genui/schema';
+import { numericColumns } from '../genuiVariants';
 import { tableColumnLayout } from '@/lib/tableLayout';
 import { ChartSvg } from '../ChartSvg';
 import type { GenUINodeProps } from './GenUILayout';
@@ -16,9 +17,9 @@ export function GenUITable({ props }: GenUINodeProps) {
 
   if (!columns.length || !rows.length) {
     return (
-      <p className="rounded-xl border border-border bg-surface px-3 py-2.5 text-xs text-foreground-subtle">
+      <div className="genui-empty genui-reveal px-3 py-2.5 text-xs">
         {t('table.empty')}
-      </p>
+      </div>
     );
   }
 
@@ -31,9 +32,10 @@ export function GenUITable({ props }: GenUINodeProps) {
   ];
   const layout = tableColumnLayout(textRows, header.length);
   const style = { '--zylara-table-cols': layout.columns } as CSSProperties;
+  const numeric = numericColumns(textRows.slice(1), header.length);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border">
+    <div className="genui-card genui-reveal overflow-hidden">
       <div className="max-h-[420px] overflow-auto">
         <table
           className="zylara-table-balanced table-fixed w-full border-collapse text-left text-[12.5px]"
@@ -53,7 +55,10 @@ export function GenUITable({ props }: GenUINodeProps) {
                 <th
                   key={`${column}-${index}`}
                   scope="col"
-                  className="break-words border-b border-border px-3 py-2 font-semibold text-foreground"
+                  className={cn(
+                    'break-words border-b border-border px-3 py-2 font-semibold text-foreground',
+                    numeric[index] && 'text-right',
+                  )}
                 >
                   {column}
                 </th>
@@ -62,11 +67,18 @@ export function GenUITable({ props }: GenUINodeProps) {
           </thead>
           <tbody>
             {textRows.slice(1).map((cells, rowIndex) => (
-              <tr key={rowIndex} className="odd:bg-surface-raised even:bg-surface/50">
+              <tr
+                key={rowIndex}
+                style={{ '--genui-index': Math.min(rowIndex, 10) } as CSSProperties}
+                className="genui-table-row odd:bg-surface-raised even:bg-surface/50 hover:bg-accent-soft/35"
+              >
                 {header.map((_, cellIndex) => (
                   <td
                     key={cellIndex}
-                    className="break-words border-b border-border px-3 py-2 align-top text-foreground-muted last:border-b-0"
+                    className={cn(
+                      'break-words border-b border-border px-3 py-2 align-top text-foreground-muted last:border-b-0',
+                      numeric[cellIndex] && 'genui-table-meta text-right tabular-nums text-foreground',
+                    )}
                   >
                     {cells[cellIndex] ?? ''}
                   </td>
@@ -89,16 +101,18 @@ export function GenUIChart({ props }: GenUINodeProps) {
 
   if (!chart) {
     return (
-      <div className="rounded-xl border border-border bg-surface px-3 py-2.5 text-xs text-foreground-subtle">
+      <div className="genui-empty genui-reveal px-3 py-2.5 text-xs">
         {error ?? t('chart.invalid')}
       </div>
     );
   }
 
   return (
-    <div className={cn('rounded-xl border border-border bg-surface-raised p-3.5')}>
-      {title ? <h4 className="mb-3 text-[12.5px] font-semibold tracking-tight text-foreground">{title}</h4> : null}
-      <ChartSvg spec={{ ...chart, title: chart.title ?? title }} />
+    <div className="genui-card genui-reveal genui-viz">
+      <div className="genui-card-body flex flex-col gap-3.5">
+        {title ? <h4 className="text-[12.5px] font-semibold tracking-tight text-foreground">{title}</h4> : null}
+        <ChartSvg spec={{ ...chart, title: chart.title ?? title }} />
+      </div>
     </div>
   );
 }

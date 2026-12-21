@@ -10,43 +10,9 @@ import {
   type GenUIValue,
 } from '@/lib/genui';
 import { Badge } from '@/components/ui';
+import { badgeTone, isLiveStatus, type GenUITone } from '../genuiTone';
 import type { GenUINodeProps } from './GenUILayout';
 import { ExternalButton, uiText } from './GenUIMedia';
-
-type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'outline';
-
-const TASK_TONES: Record<string, Tone> = {
-  queued: 'outline',
-  accepted: 'accent',
-  running: 'accent',
-  waiting_input: 'warning',
-  waiting_approval: 'warning',
-  review: 'warning',
-  handoff_pending: 'warning',
-  done: 'success',
-  cancelled: 'neutral',
-  failed: 'danger',
-  declined: 'danger',
-};
-
-const SIMPLE_TONES: Record<string, Tone> = {
-  pending: 'warning',
-  accepted: 'accent',
-  done: 'success',
-  declined: 'danger',
-  queued: 'outline',
-  running: 'accent',
-  ok: 'success',
-  error: 'danger',
-  blocked: 'warning',
-  retry: 'warning',
-  never: 'outline',
-  idle: 'neutral',
-  waiting: 'warning',
-  offline: 'outline',
-  needs_connection: 'warning',
-  needs_approval: 'warning',
-};
 
 const TASK_ORDER = [
   'running',
@@ -65,17 +31,26 @@ const TASK_ORDER = [
 /** Status label comes from the genui namespace; unknown values degrade to text. */
 function StatusBadge({ group, status }: { group: string; status: string }) {
   const { t } = useTranslation('genui');
-  const tone = TASK_TONES[status] ?? SIMPLE_TONES[status] ?? 'neutral';
+  const tone = badgeTone(status);
   const label = uiText(t(`agentSurfaces.${group}.${status}`, { defaultValue: status }));
-  return <Badge tone={tone} size="sm">{label}</Badge>;
+  return (
+    <Badge tone={tone} size="sm">
+      {isLiveStatus(status) ? <span aria-hidden className="genui-live-dot" /> : null}
+      {label}
+    </Badge>
+  );
 }
 
 function Meta({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-foreground-subtle">
+    <div className="genui-meta flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-foreground-subtle">
       {children}
     </div>
   );
+}
+
+function ToneRail({ tone }: { tone: GenUITone }) {
+  return <span aria-hidden data-tone={tone} className="genui-tone-rail" />;
 }
 
 /* -------------------------------- taskCard ------------------------------- */
@@ -85,6 +60,7 @@ export function GenUITaskCard({ props, children }: GenUINodeProps) {
   const title = propString(props, 'title');
   if (!title) return null;
   const status = propString(props, 'status', 'queued');
+  const tone = badgeTone(status);
   const taskId = propString(props, 'taskId');
   const owner = propString(props, 'owner');
   const priority = propNumber(props, 'priority');
@@ -94,9 +70,11 @@ export function GenUITaskCard({ props, children }: GenUINodeProps) {
 
   return (
     <section
-      className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-surface-raised p-3"
+      data-tone={tone}
+      className="genui-card genui-reveal genui-pad relative flex min-w-0 flex-col gap-2"
       aria-label={title}
     >
+      <ToneRail tone={tone} />
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <h4 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">{title}</h4>
         <StatusBadge group="taskStatus" status={status} />
@@ -139,31 +117,40 @@ export function GenUITaskBoard({ props }: GenUINodeProps) {
   for (const status of groups.keys()) {
     if (!ordered.includes(status)) ordered.push(status);
   }
+  const visible = ordered.slice(0, 6);
 
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={title || uiText(t('agentSurfaces.labels.board'))}>
+    <section className="genui-section genui-reveal flex min-w-0 flex-col gap-2.5" aria-label={title || uiText(t('agentSurfaces.labels.board'))}>
       {title ? <h4 className="text-[12px] font-semibold uppercase tracking-wide text-foreground-muted">{title}</h4> : null}
-      <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {ordered.slice(0, 6).map((status) => (
-          <div key={status} className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-surface p-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <StatusBadge group="taskStatus" status={status} />
-              <span className="text-[10.5px] tabular-nums text-foreground-subtle">{groups.get(status)?.length}</span>
-            </div>
-            {groups.get(status)?.map((item, index) => (
-              <div key={index} className="flex min-w-0 flex-col gap-0.5 border-t border-border pt-1.5">
-                <span className="min-w-0 truncate text-[11.5px] font-medium text-foreground">
-                  {propString(item, 'title')}
-                </span>
-                {propString(item, 'owner') || propString(item, 'note') ? (
-                  <span className="min-w-0 truncate text-[10.5px] text-foreground-muted">
-                    {[propString(item, 'owner'), propString(item, 'note')].filter(Boolean).join(' · ')}
-                  </span>
-                ) : null}
+      <div className="genui-grid min-w-0" data-columns={Math.min(3, Math.max(2, visible.length))} data-gap="sm">
+        {visible.map((status) => {
+          const tone = badgeTone(status);
+          const bucket = groups.get(status) ?? [];
+          return (
+            <div
+              key={status}
+              data-tone={tone}
+              className="genui-tile genui-reveal flex min-w-0 flex-col gap-1.5 p-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <StatusBadge group="taskStatus" status={status} />
+                <span className="text-[10.5px] tabular-nums text-foreground-subtle">{bucket.length}</span>
               </div>
-            ))}
-          </div>
-        ))}
+              {bucket.map((item, index) => (
+                <div key={index} className="flex min-w-0 flex-col gap-0.5 border-t border-border/60 pt-1.5">
+                  <span className="min-w-0 truncate text-[11.5px] font-medium text-foreground">
+                    {propString(item, 'title')}
+                  </span>
+                  {propString(item, 'owner') || propString(item, 'note') ? (
+                    <span className="min-w-0 truncate text-[10.5px] text-foreground-muted">
+                      {[propString(item, 'owner'), propString(item, 'note')].filter(Boolean).join(' · ')}
+                    </span>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          );
+        })}
       </div>
     </section>
   );
@@ -181,9 +168,15 @@ export function GenUIHandoffCard({ props }: GenUINodeProps) {
   const task = propString(props, 'task');
   const at = propString(props, 'at');
   const status = propString(props, 'status', 'pending');
+  const tone = badgeTone(status);
 
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-surface-raised p-3" aria-label={from}>
+    <section
+      data-tone={tone}
+      className="genui-card genui-reveal genui-pad relative flex min-w-0 flex-col gap-2"
+      aria-label={from}
+    >
+      <ToneRail tone={tone} />
       <div className="flex min-w-0 flex-wrap items-center gap-2 text-[12px]">
         <span className="font-semibold text-foreground">{from}</span>
         <span aria-hidden className="text-accent">→</span>
@@ -218,7 +211,10 @@ export function GenUIAgentMessage({ props }: GenUINodeProps) {
   const mentionText = asStringArray(propArray(props, 'mentions'));
 
   return (
-    <section className="flex min-w-0 flex-col gap-1.5 rounded-lg border-l-2 border-accent/40 bg-surface px-3 py-2" aria-label={from}>
+    <section
+      className="genui-inset genui-reveal flex min-w-0 flex-col gap-1.5 border-l-2 border-accent/50 px-3 py-2.5"
+      aria-label={from}
+    >
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="text-[11.5px] font-semibold text-foreground">{from}</span>
         <Badge tone="outline" size="sm">
@@ -252,9 +248,15 @@ export function GenUIRoutineCard({ props }: GenUINodeProps) {
   const nextRun = propString(props, 'nextRun');
   const lastRun = propString(props, 'lastRun');
   const href = propString(props, 'href');
+  const tone = badgeTone(lastStatus);
 
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-surface-raised p-3" aria-label={title}>
+    <section
+      data-tone={tone}
+      className="genui-card genui-reveal genui-pad relative flex min-w-0 flex-col gap-2"
+      aria-label={title}
+    >
+      <ToneRail tone={tone} />
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <h4 className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-foreground">{title}</h4>
         <StatusBadge group="routineStatus" status={lastStatus} />
@@ -295,11 +297,11 @@ export function GenUIRoutineRuns({ props }: GenUINodeProps) {
   const routine = propString(props, 'routine');
 
   return (
-    <section className="flex min-w-0 flex-col gap-1.5" aria-label={routine || uiText(t('agentSurfaces.labels.runs'))}>
+    <section className="genui-section genui-reveal flex min-w-0 flex-col gap-2" aria-label={routine || uiText(t('agentSurfaces.labels.runs'))}>
       {routine ? <h4 className="text-[12px] font-semibold uppercase tracking-wide text-foreground-muted">{routine}</h4> : null}
-      <ul className="flex min-w-0 flex-col gap-1">
+      <ul className="genui-inset genui-stagger flex min-w-0 flex-col divide-y divide-border/60 overflow-hidden">
         {runs.map((run, index) => (
-          <li key={index} className="flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-border bg-surface px-2.5 py-1.5">
+          <li key={index} className="genui-reveal flex min-w-0 flex-wrap items-center gap-2 px-2.5 py-2">
             <StatusBadge group="runStatus" status={propString(run, 'status', 'queued')} />
             <span className="text-[10.5px] tabular-nums text-foreground-muted">{propString(run, 'at')}</span>
             <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">{propString(run, 'summary')}</span>
@@ -321,15 +323,29 @@ export function GenUIAppCall({ props }: GenUINodeProps) {
   if (!app) return null;
   const tool = propString(props, 'tool');
   const status = propString(props, 'status', 'pending');
+  const tone = badgeTone(status);
   const title = propString(props, 'title');
   const summary = propString(props, 'summary');
   const details = propObjectArray(props, 'details');
   const result = propString(props, 'result');
   const href = propString(props, 'href');
+  const initial = app.trim().charAt(0).toUpperCase() || '?';
 
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-surface-raised p-3" aria-label={app}>
+    <section
+      data-tone={tone}
+      className="genui-card genui-reveal genui-pad relative flex min-w-0 flex-col gap-2.5"
+      aria-label={app}
+    >
+      <ToneRail tone={tone} />
       <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <span
+          aria-hidden
+          data-tone="accent"
+          className="genui-icon-tile size-7 text-[11px] font-semibold"
+        >
+          {initial}
+        </span>
         <span className="text-[12.5px] font-semibold text-foreground">{app}</span>
         {tool ? <span className="font-mono text-[10.5px] text-foreground-muted">{tool}</span> : null}
         <span className="ml-auto"><StatusBadge group="appStatus" status={status} /></span>
@@ -337,7 +353,7 @@ export function GenUIAppCall({ props }: GenUINodeProps) {
       {title ? <h4 className="min-w-0 text-[12px] font-medium text-foreground">{title}</h4> : null}
       {summary ? <p className="text-[11.5px] leading-relaxed text-foreground-muted">{summary}</p> : null}
       {details.length ? (
-        <dl className="grid min-w-0 grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[10.5px]">
+        <dl className="genui-inset grid min-w-0 grid-cols-[auto_1fr] gap-x-3 gap-y-1 p-2.5 text-[10.5px]">
           {details.map((detail, index) => (
             <div key={index} className="col-span-2 flex min-w-0 gap-2">
               <dt className="shrink-0 text-foreground-subtle">{propString(detail, 'label')}</dt>
@@ -346,7 +362,9 @@ export function GenUIAppCall({ props }: GenUINodeProps) {
           ))}
         </dl>
       ) : null}
-      {result ? <p className="min-w-0 break-words text-[11px] text-foreground">{result}</p> : null}
+      {result ? (
+        <p className="genui-inset min-w-0 break-words px-2.5 py-2 text-[11px] text-foreground">{result}</p>
+      ) : null}
       {href ? (
         <ExternalButton
           href={href}
@@ -368,25 +386,37 @@ export function GenUITeamPulse({ props }: GenUINodeProps) {
   const focus = propString(props, 'focus');
 
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={focus || uiText(t('agentSurfaces.labels.team'))}>
+    <section className="genui-section genui-reveal flex min-w-0 flex-col gap-2" aria-label={focus || uiText(t('agentSurfaces.labels.team'))}>
       {focus ? <h4 className="text-[12px] font-semibold uppercase tracking-wide text-foreground-muted">{focus}</h4> : null}
-      <ul className="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">
-        {agents.map((agent, index) => (
-          <li key={index} className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-surface-raised px-2.5 py-2">
-            <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium text-foreground">
-              {propString(agent, 'name')}
-            </span>
-            {propString(agent, 'role') ? (
-              <span className="min-w-0 truncate text-[10.5px] text-foreground-muted">{propString(agent, 'role')}</span>
-            ) : null}
-            {propNumber(agent, 'queue') !== undefined ? (
-              <span className="text-[10.5px] tabular-nums text-foreground-subtle">
-                {uiText(t('agentSurfaces.labels.queue'))} {propNumber(agent, 'queue')}
+      <ul className="genui-stagger grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">
+        {agents.map((agent, index) => {
+          const status = propString(agent, 'status', 'idle');
+          const tone = badgeTone(status);
+          return (
+            <li
+              key={index}
+              data-tone={tone}
+              className="genui-tile genui-reveal flex min-w-0 items-center gap-2 px-2.5 py-2"
+            >
+              <span
+                aria-hidden
+                className={isLiveStatus(status) ? 'genui-live-dot' : 'genui-tone-dot'}
+              />
+              <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium text-foreground">
+                {propString(agent, 'name')}
               </span>
-            ) : null}
-            <StatusBadge group="teamStatus" status={propString(agent, 'status', 'idle')} />
-          </li>
-        ))}
+              {propString(agent, 'role') ? (
+                <span className="min-w-0 truncate text-[10.5px] text-foreground-muted">{propString(agent, 'role')}</span>
+              ) : null}
+              {propNumber(agent, 'queue') !== undefined ? (
+                <span className="text-[10.5px] tabular-nums text-foreground-subtle">
+                  {uiText(t('agentSurfaces.labels.queue'))} {propNumber(agent, 'queue')}
+                </span>
+              ) : null}
+              <StatusBadge group="teamStatus" status={status} />
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

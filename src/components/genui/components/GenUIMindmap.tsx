@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useSlidingIndicator } from '@/components/ui/sliding-indicator';
 import { propNumber, propString, type GenUIValue } from '@/lib/genui/schema';
 import { buildMindmap, readMindmapNodes, type MindmapTree } from '@/lib/genui/mindmap';
 import { truncateLabel } from '../chartPrimitives';
@@ -15,7 +16,7 @@ import {
 import type { GenUINodeProps } from './GenUILayout';
 
 const CHIP_BUTTON =
-  'inline-flex min-h-7 items-center justify-center gap-1 rounded-lg border border-border px-2 text-[11px] font-medium text-foreground-muted hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none';
+  'genui-chip inline-flex min-h-7 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-medium text-foreground-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none';
 
 /* ------------------------------------------------------------------ */
 /* Shared rendering                                                    */
@@ -23,10 +24,12 @@ const CHIP_BUTTON =
 
 function MindmapFrame({ title, caption, children }: { title: string; caption: string; children: ReactNode }) {
   return (
-    <figure className="flex min-w-0 w-full flex-col gap-2 rounded-xl border border-border bg-surface-raised p-3.5">
-      {title ? <h4 className="text-[12.5px] font-semibold tracking-tight text-foreground">{title}</h4> : null}
-      {children}
-      {caption ? <figcaption className="text-[11px] leading-relaxed text-foreground-subtle">{caption}</figcaption> : null}
+    <figure className="genui-card genui-reveal genui-viz flex w-full min-w-0 flex-col gap-2.5">
+      <div className="genui-card-body flex min-w-0 flex-col gap-2.5">
+        {title ? <h4 className="text-[12.5px] font-semibold tracking-tight text-foreground">{title}</h4> : null}
+        {children}
+        {caption ? <figcaption className="text-[11px] leading-relaxed text-foreground-subtle">{caption}</figcaption> : null}
+      </div>
     </figure>
   );
 }
@@ -51,7 +54,7 @@ function MindmapSvg({
       preserveAspectRatio="xMidYMid meet"
     >
       <title>{label}</title>
-      {layout.edges.map((edge) => (
+      {layout.edges.map((edge, edgeIndex) => (
         <path
           key={`${edge.from}-${edge.to}`}
           d={edge.path}
@@ -60,15 +63,22 @@ function MindmapSvg({
           strokeWidth={1.5}
           strokeOpacity={0.55}
           strokeLinecap="round"
+          pathLength={1}
+          data-genui-anim="draw"
+          style={{ '--genui-index': Math.min(edgeIndex, 24) } as CSSProperties}
         />
       ))}
-      {layout.boxes.map((box) => {
+      {layout.boxes.map((box, boxIndex) => {
         const node = tree.nodes[box.index];
         const isRoot = box.depth === 0;
         const isSelected = selected === box.index;
         const color = mindmapBranchColor(box.branch);
         return (
-          <g key={node.id}>
+          <g
+            key={node.id}
+            data-genui-anim="pop"
+            style={{ '--genui-index': Math.min(boxIndex, 24) } as CSSProperties}
+          >
             <rect
               x={box.x - box.width / 2}
               y={box.y - box.height / 2}
@@ -139,7 +149,7 @@ export function GenUIMindmap({ props }: GenUINodeProps) {
 
   if (!tree.nodes.length) {
     return (
-      <p className="rounded-xl border border-border bg-surface px-3 py-2.5 text-xs text-foreground-subtle">
+      <p className="genui-empty genui-reveal px-3 py-2.5 text-xs">
         {t('mindmap.empty')}
       </p>
     );
@@ -179,6 +189,8 @@ export function GenUIMindmapExplorer({ props }: GenUINodeProps) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(defaultCollapsed);
   const [selected, setSelected] = useState<number>(tree.roots[0] ?? 0);
   const [view, setView] = useState<ExplorerView>('map');
+  const viewTrackRef = useRef<HTMLDivElement>(null);
+  const viewIndicator = useSlidingIndicator(viewTrackRef, '[aria-pressed="true"]', view);
 
   const signature = `${tree.nodes.map((node) => `${node.id}:${node.parent ?? '-'}`).join('|')}#${defaultDepth}`;
   useEffect(() => {
@@ -195,7 +207,7 @@ export function GenUIMindmapExplorer({ props }: GenUINodeProps) {
 
   if (!tree.nodes.length) {
     return (
-      <p className="rounded-xl border border-border bg-surface px-3 py-2.5 text-xs text-foreground-subtle">
+      <p className="genui-empty genui-reveal px-3 py-2.5 text-xs">
         {t('mindmap.empty')}
       </p>
     );
@@ -280,12 +292,34 @@ export function GenUIMindmapExplorer({ props }: GenUINodeProps) {
 
   return (
     <section
-      className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-surface-raised p-3"
+      className="genui-card genui-reveal genui-pad flex min-w-0 flex-col gap-2.5"
       aria-label={label}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="min-w-0 text-[12.5px] font-semibold tracking-tight text-foreground">{label}</h4>
-        <div role="group" aria-label={t('mindmap.views')} className="flex rounded-lg border border-border p-0.5">
+        <div
+          ref={viewTrackRef}
+          role="group"
+          aria-label={t('mindmap.views')}
+          className="genui-segmented"
+        >
+          <span
+            aria-hidden
+            data-genui-indicator=""
+            data-ready={viewIndicator.ready ? 'true' : 'false'}
+            className="genui-segmented-indicator"
+            style={
+              viewIndicator.placed
+                ? {
+                    width: viewIndicator.width,
+                    height: viewIndicator.height,
+                    transform: `translate3d(${viewIndicator.left}px, ${viewIndicator.top}px, 0)`,
+                    borderRadius: viewIndicator.radius || undefined,
+                    opacity: 1,
+                  }
+                : { opacity: 0 }
+            }
+          />
           {(['map', 'outline'] as const).map((kind) => (
             <button
               key={kind}
@@ -293,8 +327,8 @@ export function GenUIMindmapExplorer({ props }: GenUINodeProps) {
               aria-pressed={view === kind}
               onClick={() => setView(kind)}
               className={cn(
-                'min-h-7 rounded-md px-2 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                view === kind ? 'bg-accent-soft text-foreground' : 'text-foreground-muted hover:text-foreground',
+                'genui-segmented-item min-h-7 rounded-md px-2 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none',
+                view === kind ? 'text-foreground' : 'text-foreground-muted hover:text-foreground',
               )}
             >
               {kind === 'map' ? t('mindmap.viewMap') : t('mindmap.viewOutline')}
@@ -320,13 +354,15 @@ export function GenUIMindmapExplorer({ props }: GenUINodeProps) {
           {tree.roots.map(renderRow)}
         </ul>
       )}
-      <div className="rounded-lg border border-border bg-surface p-2.5" aria-live="polite">
-        <p className="text-[10px] uppercase tracking-[0.08em] text-foreground-subtle">{t('mindmap.selected')}</p>
-        <p className="mt-0.5 text-[12.5px] font-semibold text-foreground">{selectedNode.label}</p>
-        <p className="mt-0.5 text-[10.5px] text-foreground-subtle">{path.join(' › ')}</p>
-        <p className="mt-1 text-[11.5px] leading-relaxed text-foreground-muted">
-          {selectedNode.description || t('mindmap.noDescription')}
-        </p>
+      <div className="genui-inset p-2.5" aria-live="polite">
+        <div key={selectedIndex} className="genui-panel-enter">
+          <p className="text-[10px] uppercase tracking-[0.08em] text-foreground-subtle">{t('mindmap.selected')}</p>
+          <p className="mt-0.5 text-[12.5px] font-semibold text-foreground">{selectedNode.label}</p>
+          <p className="mt-0.5 text-[10.5px] text-foreground-subtle">{path.join(' › ')}</p>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-foreground-muted">
+            {selectedNode.description || t('mindmap.noDescription')}
+          </p>
+        </div>
       </div>
       {caption ? <p className="text-[11px] leading-relaxed text-foreground-subtle">{caption}</p> : null}
     </section>

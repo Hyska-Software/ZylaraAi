@@ -52,15 +52,17 @@ export function MermaidViewer({
   return (
     <div
       className={cn(
-        'my-3 flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface',
-        variant === 'modal' ? 'h-full border-0 bg-transparent' : 'h-[300px]',
+        variant === 'modal'
+          ? 'flex h-full min-w-0 flex-col overflow-hidden bg-transparent'
+          : 'genui-inset genui-reveal my-3 flex min-w-0 flex-col overflow-hidden',
+        variant === 'inline' && 'h-[300px]',
         className,
       )}
     >
       <div
         role="toolbar"
         aria-label={t('mermaid.toolbarAria')}
-        className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border bg-surface-raised px-2 py-1.5"
+        className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border/70 bg-surface/70 px-2 py-1.5 backdrop-blur-sm"
       >
         <IconButton
           label={t('mermaid.zoomOut')}

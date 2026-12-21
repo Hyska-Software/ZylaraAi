@@ -26,6 +26,7 @@ import {
 import { Badge, ProgressBar } from '@/components/ui';
 import { CodeBlock } from '../CodeBlock';
 import { genUIIcon } from '../icons';
+import { TONE_TEXT, timelineTone, trendTone, type GenUITone } from '../genuiTone';
 import { statusKey, statusMeta } from './status';
 import { isSafeGenUIImage } from './GenUIMedia';
 import type { GenUINodeProps } from './GenUILayout';
@@ -38,21 +39,28 @@ export function GenUIStat({ props }: GenUINodeProps) {
   const value = propString(props, 'value', '—');
   const hint = propString(props, 'hint');
   const trend = propString(props, 'trend');
+  const tone = trendTone(trend);
   const TrendIcon =
     trend === 'up' ? ArrowUpRight : trend === 'down' ? ArrowDownRight : trend === 'flat' ? Minus : null;
 
   return (
-    <div className="rounded-xl border border-border bg-surface-raised p-3.5">
-      <span className="text-[11px] font-medium uppercase tracking-wide text-foreground-subtle">{label}</span>
+    <div
+      data-trend={trend || undefined}
+      data-tone={tone === 'neutral' ? undefined : tone}
+      className="genui-tile genui-reveal flex min-w-0 flex-col p-3.5"
+    >
+      <span className="genui-meta truncate text-[11px] font-medium uppercase tracking-wide text-foreground-subtle">
+        {label}
+      </span>
       <div className="mt-1 flex items-baseline gap-2">
-        <span className="text-xl font-semibold tracking-tight tabular-nums text-foreground">{value}</span>
+        <span className="genui-stat-value text-xl font-semibold tracking-tight tabular-nums text-foreground">
+          {value}
+        </span>
         {TrendIcon ? (
           <TrendIcon
             aria-hidden
-            className={cn(
-              'size-4 self-center',
-              trend === 'up' ? 'text-success' : trend === 'down' ? 'text-danger' : 'text-foreground-subtle',
-            )}
+            className={cn('size-4 self-center', TONE_TEXT[tone])}
+            strokeWidth={2}
           />
         ) : null}
       </div>
@@ -78,26 +86,41 @@ export function GenUIProgress({ props }: GenUINodeProps) {
     : max === 100 || max === 1
       ? `${formatNumber(pct)}%`
       : `${formatNumber(rawValue)}/${formatNumber(max)}`;
+  const complete = pct >= 100;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div
+      data-complete={complete ? 'true' : undefined}
+      data-tone={complete ? 'success' : 'accent'}
+      className="genui-progress genui-reveal flex min-w-0 flex-col gap-1.5"
+    >
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-[12.5px] text-foreground-muted">{label || fallbackLabel}</span>
-        <span className="text-xs tabular-nums text-foreground">{display}</span>
+        <span className={cn('text-xs tabular-nums', complete ? 'text-success' : 'text-foreground')}>
+          {display}
+        </span>
       </div>
-      <ProgressBar value={pct} size="md" tone="accent" label={label || fallbackLabel} />
+      <ProgressBar
+        value={pct}
+        size="md"
+        tone={complete ? 'success' : 'accent'}
+        label={label || fallbackLabel}
+        className="genui-progress-track"
+      />
     </div>
   );
 }
 
 /* ------------------------------- timeline ----------------------------- */
 
-const TIMELINE_STATUS = {
-  done: { dot: 'bg-success', text: 'text-success', labelKey: 'status.done' },
-  active: { dot: 'bg-accent', text: 'text-accent', labelKey: 'status.active' },
-  pending: { dot: 'bg-border-strong', text: 'text-foreground-subtle', labelKey: 'status.pending' },
-  error: { dot: 'bg-danger', text: 'text-danger', labelKey: 'status.error' },
+const TIMELINE_LABEL_KEY = {
+  done: 'status.done',
+  active: 'status.active',
+  pending: 'status.pending',
+  error: 'status.error',
 } as const;
+
+type TimelineStatus = keyof typeof TIMELINE_LABEL_KEY;
 
 export function GenUITimeline({ props }: GenUINodeProps) {
   const { t } = useTranslation('genui');
@@ -105,23 +128,26 @@ export function GenUITimeline({ props }: GenUINodeProps) {
   if (!items.length) return null;
 
   return (
-    <ol className="relative flex flex-col gap-3 pl-4">
-      <span aria-hidden className="absolute inset-y-1 left-[5px] w-px bg-border" />
+    <ol className="genui-timeline genui-stagger relative flex flex-col gap-3 pl-4">
+      <span
+        aria-hidden
+        className="absolute inset-y-1 left-[5px] w-px bg-gradient-to-b from-accent/45 via-border to-transparent"
+      />
       {items.map((item, index) => {
         const statusRaw = propString(item, 'status', 'pending');
-        const status = statusRaw in TIMELINE_STATUS ? (statusRaw as keyof typeof TIMELINE_STATUS) : 'pending';
-        const { dot, text: statusText, labelKey } = TIMELINE_STATUS[status];
-        const statusLabel = t(labelKey);
+        const status: TimelineStatus = statusRaw in TIMELINE_LABEL_KEY ? (statusRaw as TimelineStatus) : 'pending';
+        const tone = timelineTone(status);
+        const statusLabel = t(TIMELINE_LABEL_KEY[status]);
         const title = propString(item, 'title', t('timeline.defaultTitle', { index: index + 1 }));
         const description = propString(item, 'description');
         const time = propString(item, 'time');
         return (
-          <li key={index} data-status={status} className="relative">
+          <li key={index} data-status={status} data-tone={tone} className="genui-reveal relative">
             <span
               aria-hidden
               className={cn(
-                'absolute -left-4 top-1 size-2.5 rounded-full ring-4 ring-surface-raised',
-                dot,
+                'absolute -left-4 top-1 ring-4 ring-surface-raised',
+                status === 'active' ? 'genui-live-dot' : 'genui-tone-dot',
               )}
             />
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -131,7 +157,7 @@ export function GenUITimeline({ props }: GenUINodeProps) {
                 {status === 'pending' ? (
                   <span className="sr-only">{statusLabel}</span>
                 ) : (
-                  <span className={cn('text-[11px] font-medium', statusText)}>{statusLabel}</span>
+                  <span className={cn('text-[11px] font-medium', TONE_TEXT[tone])}>{statusLabel}</span>
                 )}
               </span>
               {time ? <span className="text-[11px] tabular-nums text-foreground-subtle">{time}</span> : null}
@@ -170,18 +196,17 @@ export function GenUISteps({ props }: GenUINodeProps) {
   if (!items.length) return null;
 
   return (
-    <ol className="flex flex-col gap-2.5">
+    <ol className="genui-steps genui-stagger flex flex-col gap-2.5">
       {items.map((item, index) => {
         const state = index < activeIndex ? 'done' : index === activeIndex ? 'active' : 'todo';
         return (
-          <li key={index} className="flex gap-2.5">
+          <li key={index} data-state={state} className="genui-reveal flex gap-2.5">
             <span
               aria-hidden
+              data-tone={state === 'done' ? 'success' : state === 'active' ? 'accent' : 'neutral'}
               className={cn(
-                'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-semibold',
-                state === 'done' && 'border-success/30 bg-success-soft text-success',
-                state === 'active' && 'border-accent/40 bg-accent-soft text-accent',
-                state === 'todo' && 'border-border bg-surface text-foreground-subtle',
+                'genui-icon-tile mt-0.5 size-5 rounded-full text-[10px] font-semibold tabular-nums',
+                state === 'active' && 'shadow-[0_0_0_3px_var(--accent-ring)]',
               )}
             >
               {state === 'done' ? <CheckCircle2 className="size-3" /> : index + 1}
@@ -189,7 +214,10 @@ export function GenUISteps({ props }: GenUINodeProps) {
             <div className="min-w-0 pt-0.5">
               <p
                 aria-current={state === 'active' ? 'step' : undefined}
-                className={cn('text-[12.5px] font-medium', state === 'todo' ? 'text-foreground-muted' : 'text-foreground')}
+                className={cn(
+                  'text-[12.5px] font-medium',
+                  state === 'todo' ? 'text-foreground-muted' : 'text-foreground',
+                )}
               >
                 {item.title}
               </p>
@@ -206,23 +234,31 @@ export function GenUISteps({ props }: GenUINodeProps) {
 
 /* ------------------------------- callout ------------------------------ */
 
-const CALLOUTS = {
-  info: { wrap: 'border-accent/25 bg-accent-soft/60', icon: Info, iconClass: 'text-accent' },
-  warning: { wrap: 'border-warning/30 bg-warning-soft', icon: AlertTriangle, iconClass: 'text-warning' },
-  success: { wrap: 'border-success/30 bg-success-soft', icon: CheckCircle2, iconClass: 'text-success' },
-  danger: { wrap: 'border-danger/30 bg-danger-soft', icon: AlertCircle, iconClass: 'text-danger' },
-} as const;
+const CALLOUTS: Record<
+  string,
+  { tone: GenUITone; icon: typeof Info }
+> = {
+  info: { tone: 'accent', icon: Info },
+  warning: { tone: 'warning', icon: AlertTriangle },
+  success: { tone: 'success', icon: CheckCircle2 },
+  danger: { tone: 'danger', icon: AlertCircle },
+};
 
+/** @deprecated `callout` é legado (render compatível); notas novas vão em Markdown. */
 export function GenUICallout({ props, children }: GenUINodeProps) {
   const variantRaw = propString(props, 'variant', 'info');
-  const variant = variantRaw in CALLOUTS ? (variantRaw as keyof typeof CALLOUTS) : 'info';
-  const { wrap, icon: Icon, iconClass } = CALLOUTS[variant];
+  const { tone, icon: Icon } = CALLOUTS[variantRaw] ?? CALLOUTS.info;
   const title = propString(props, 'title');
   const text = propString(props, 'text');
 
   return (
-    <div className={cn('flex gap-2.5 rounded-xl border p-3.5', wrap)}>
-      <Icon aria-hidden className={cn('mt-0.5 size-4 shrink-0', iconClass)} />
+    <div
+      data-tone={tone}
+      className="genui-tile genui-reveal flex gap-2.5 p-3.5"
+    >
+      <span aria-hidden data-tone={tone} className="genui-icon-tile size-6 shrink-0">
+        <Icon className="size-3.5" strokeWidth={1.9} />
+      </span>
       <div className="min-w-0 flex-1">
         {title ? <p className="text-[12.5px] font-semibold text-foreground">{title}</p> : null}
         {text ? <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">{text}</p> : null}
@@ -239,7 +275,7 @@ export function GenUIQuote({ props, children }: GenUINodeProps) {
   const cite = propString(props, 'cite');
   // Sem moldura/borda: o produto não usa bloco com borda de um lado só.
   return (
-    <blockquote className="flex flex-col gap-1">
+    <blockquote className="genui-quote flex flex-col gap-1">
       <p className="text-[13px] italic leading-relaxed text-foreground-muted">{text || children}</p>
       {cite ? <cite className="text-[11px] not-italic text-foreground-subtle">— {cite}</cite> : null}
     </blockquote>
@@ -253,7 +289,7 @@ export function GenUICode({ props }: GenUINodeProps) {
   const language = propString(props, 'language', 'text');
   const title = propString(props, 'title');
   if (!code) return null;
-  return <CodeBlock code={code} language={language} title={title} maxHeight={320} />;
+  return <CodeBlock code={code} language={language} title={title} maxHeight={320} className="genui-code-block" />;
 }
 
 /* --------------------------------- list ------------------------------- */
@@ -301,7 +337,7 @@ export function GenUIList({ props }: GenUINodeProps) {
   return (
     <ListTag
       className={cn(
-        'flex flex-col gap-1.5',
+        'genui-list genui-stagger flex flex-col gap-1.5',
         hasLeading ? 'list-none pl-0' : ordered ? 'list-decimal pl-5' : 'list-disc pl-5',
       )}
     >
@@ -315,18 +351,18 @@ export function GenUIList({ props }: GenUINodeProps) {
             key={index}
             data-status={item.status ? statusKey(item.status) : undefined}
             className={cn(
-              'text-[12.5px] leading-relaxed text-foreground-muted marker:text-foreground-subtle',
+              'genui-reveal text-[12.5px] leading-relaxed text-foreground-muted marker:text-foreground-subtle',
               LeadingIcon && 'flex items-start gap-2',
             )}
           >
             {LeadingIcon ? (
-              <LeadingIcon
+              <span
                 aria-hidden
-                className={cn(
-                  'mt-0.5 size-4 shrink-0',
-                  customIcon ? 'text-foreground-muted' : (meta?.className ?? 'text-foreground-subtle'),
-                )}
-              />
+                data-tone={customIcon ? 'neutral' : meta?.tone ?? 'neutral'}
+                className="genui-icon-tile mt-0.5 size-5 shrink-0"
+              >
+                <LeadingIcon aria-hidden className="size-3" strokeWidth={1.9} />
+              </span>
             ) : null}
             <span className="min-w-0">
               {href ? (
@@ -334,13 +370,16 @@ export function GenUIList({ props }: GenUINodeProps) {
                   type="button"
                   onClick={() => void openExternal(href)}
                   className={cn(
-                    'inline-flex max-w-full items-center gap-1 rounded-sm text-left font-medium text-accent',
+                    'group/link inline-flex max-w-full items-center gap-1 rounded-sm text-left font-medium text-accent',
                     'underline-offset-2 transition-colors duration-150 hover:underline',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none',
                   )}
                 >
                   <span className="min-w-0">{item.text}</span>
-                  <ExternalLink aria-hidden className="size-3 shrink-0" />
+                  <ExternalLink
+                    aria-hidden
+                    className="size-3 shrink-0 transition-transform duration-150 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5"
+                  />
                 </button>
               ) : (
                 <span className="text-foreground">{item.text}</span>
@@ -376,7 +415,7 @@ const IMAGE_ASPECT_CLASSES: Record<Exclude<GenUIImageAspect, 'auto'>, string> = 
 
 const IMAGE_SIZE_CLASSES: Record<GenUIImageSize, string> = {
   full: '',
-  thumb: 'h-24 w-32 shrink-0 self-start rounded-lg border border-border object-cover',
+  thumb: 'genui-media h-24 w-32 shrink-0 self-start object-cover',
   avatar: 'size-10 shrink-0 self-start rounded-full object-cover',
 };
 
@@ -398,14 +437,14 @@ export function GenUIImage({ props }: GenUINodeProps) {
 
   if (!src || !isSafeImageSrc(src) || broken) {
     return (
-      <div className="flex h-24 items-center justify-center rounded-xl border border-dashed border-border bg-surface text-xs text-foreground-subtle">
+      <div className="genui-empty flex h-24 items-center justify-center text-xs">
         {broken ? t('image.loadError') : t('image.unavailable')}
       </div>
     );
   }
 
   return (
-    <figure className="flex flex-col gap-1.5">
+    <figure className="genui-reveal flex flex-col gap-1.5">
       <img
         src={src}
         alt={alt}
@@ -414,7 +453,7 @@ export function GenUIImage({ props }: GenUINodeProps) {
         data-size={size}
         data-aspect={aspect}
         className={cn(
-          size === 'full' && 'w-full rounded-xl border border-border bg-surface',
+          size === 'full' && 'genui-media w-full',
           size === 'full' && (aspect === 'auto' ? 'max-h-[360px] object-contain' : IMAGE_ASPECT_CLASSES[aspect]),
           IMAGE_SIZE_CLASSES[size],
         )}
@@ -443,12 +482,8 @@ export function GenUIBadge({ props }: GenUINodeProps) {
   const Icon = genUIIcon(propString(props, 'icon'));
   if (!label) return null;
   return (
-    <div data-tone={tone}>
-      <Badge
-        tone={tone}
-        size="md"
-        className={tone === 'outline' ? 'border border-border bg-transparent text-foreground-muted' : undefined}
-      >
+    <div data-tone={tone} className="genui-badge-wrap">
+      <Badge tone={tone} size="md">
         {Icon ? <Icon aria-hidden className="size-3 shrink-0" /> : null}
         {label}
       </Badge>
@@ -460,12 +495,12 @@ export function GenUIBadge({ props }: GenUINodeProps) {
 
 export function GenUIDivider({ props }: GenUINodeProps) {
   const label = propString(props, 'label');
-  if (!label) return <hr className="border-0 border-t border-border" />;
+  if (!label) return <hr className="genui-divider" />;
   return (
     <div className="flex items-center gap-3">
-      <span className="h-px flex-1 bg-border" />
+      <span aria-hidden className="genui-divider flex-1" />
       <span className="text-[10px] font-medium uppercase tracking-wider text-foreground-subtle">{label}</span>
-      <span className="h-px flex-1 bg-border" />
+      <span aria-hidden className="genui-divider flex-1" />
     </div>
   );
 }
@@ -482,10 +517,13 @@ export function GenUILink({ props }: GenUINodeProps) {
     <button
       type="button"
       onClick={() => void openExternal(href)}
-      className="inline-flex max-w-full items-center gap-1 self-start truncate text-[12.5px] font-medium text-accent underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+      className="group/link inline-flex max-w-full items-center gap-1 self-start truncate text-[12.5px] font-medium text-accent underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
     >
       <span className="truncate">{label}</span>
-      <ExternalLink aria-hidden className="size-3 shrink-0" />
+      <ExternalLink
+        aria-hidden
+        className="size-3 shrink-0 transition-transform duration-150 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5"
+      />
     </button>
   );
 }
@@ -519,9 +557,12 @@ export function GenUIKeyValue({ props }: GenUINodeProps) {
   if (!pairs.length) return null;
 
   return (
-    <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+    <dl className="genui-keyvalue grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
       {pairs.map((pair, index) => (
-        <div key={index} className="flex min-w-0 items-baseline justify-between gap-3 border-b border-border pb-1.5 last:border-b-0 sm:border-b-0">
+        <div
+          key={index}
+          className="flex min-w-0 items-baseline justify-between gap-3 border-b border-border/70 pb-1.5 last:border-b-0 sm:border-b-0"
+        >
           <dt className="text-[11.5px] text-foreground-subtle">{pair.label}</dt>
           <dd className="min-w-0 truncate text-right text-[12.5px] font-medium tabular-nums text-foreground">{pair.value}</dd>
         </div>

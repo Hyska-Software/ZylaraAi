@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { propNumber, propObjectArray, propString, type GenUIValue } from '@/lib/genui';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui';
+import { eventTone } from '../genuiTone';
 import type { GenUINodeProps } from './GenUILayout';
 import { ExternalButton, PlayOverlay, SafeMediaImage, StarRating, aspectClass, uiText } from './GenUIMedia';
 
@@ -29,12 +30,22 @@ export function GenUIVideoCard({ props }: GenUINodeProps) {
   const badge = propString(props, 'badge');
 
   return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface-raised p-2.5 sm:flex-row">
-      <div className={cn('relative w-full shrink-0 overflow-hidden rounded-lg sm:w-44', aspectClass(propString(props, 'aspect', 'video')))}>
-        <SafeMediaImage src={propString(props, 'thumbnail')} alt={altFor(props, title)} aspect="auto" />
+    <div className="genui-card genui-reveal genui-pad genui-lift flex min-w-0 flex-col gap-3 sm:flex-row">
+      <div
+        className={cn(
+          'relative w-full shrink-0 overflow-hidden rounded-[var(--genui-radius)] sm:w-44',
+          aspectClass(propString(props, 'aspect', 'video')),
+        )}
+      >
+        <SafeMediaImage
+          src={propString(props, 'thumbnail')}
+          alt={altFor(props, title)}
+          aspect="auto"
+          className="size-full rounded-none"
+        />
         <PlayOverlay duration={duration} />
       </div>
-      <div className="flex min-w-0 flex-col gap-1.5 py-0.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 py-0.5">
         <div className="flex flex-wrap items-center gap-2">
           {badge ? <Badge tone="outline" size="sm">{badge}</Badge> : null}
           {channel ? <span className="text-[11px] font-medium text-foreground-muted">{channel}</span> : null}
@@ -61,9 +72,11 @@ export function GenUINewsFeed({ props }: GenUINodeProps) {
   if (!items.length) return null;
 
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={title || t('newsFeed.aria')}>
-      {title ? <h4 className="text-[12px] font-semibold uppercase tracking-wide text-foreground-muted">{title}</h4> : null}
-      <ul className="flex min-w-0 flex-col divide-y divide-border">
+    <section className="genui-section genui-reveal flex min-w-0 flex-col gap-2" aria-label={title || t('newsFeed.aria')}>
+      {title ? (
+        <h4 className="text-[12px] font-semibold uppercase tracking-wide text-foreground-muted">{title}</h4>
+      ) : null}
+      <ul className="genui-stagger flex min-w-0 flex-col divide-y divide-border/70">
         {items.map((item, index) => {
           const headline = propString(item, 'title');
           if (!headline) return null;
@@ -73,19 +86,21 @@ export function GenUINewsFeed({ props }: GenUINodeProps) {
           const publishedAt = propString(item, 'publishedAt');
           const summary = propString(item, 'summary');
           return (
-            <li key={index} className="min-w-0 py-1.5 first:pt-0 last:pb-0">
+            <li key={index} className="genui-reveal min-w-0 py-1.5 first:pt-0 last:pb-0">
               <ExternalButton
                 href={href}
                 label={headline}
                 ariaLabel={t('media.openAria', { label: headline })}
                 showIcon={false}
-                className="flex w-full items-start gap-3 rounded-lg px-1 py-1 text-left hover:bg-surface-hover"
+                className="group/news flex w-full items-start gap-3 rounded-[var(--genui-radius)] px-1.5 py-1.5 text-left transition-colors duration-150 hover:bg-accent-soft/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 {thumbnail ? (
                   <SafeMediaImage src={thumbnail} alt={altFor(item, headline)} aspect="square" className="w-16 shrink-0" />
                 ) : null}
                 <span className="flex min-w-0 flex-col gap-1">
-                  <span className="line-clamp-2 text-[13px] font-medium leading-snug text-foreground">{headline}</span>
+                  <span className="line-clamp-2 text-[13px] font-medium leading-snug text-foreground transition-colors duration-150 group-hover/news:text-accent">
+                    {headline}
+                  </span>
                   {summary ? <span className="line-clamp-2 text-[11.5px] text-foreground-muted">{summary}</span> : null}
                   {source || publishedAt ? (
                     <span className="text-[11px] text-foreground-subtle">
@@ -119,12 +134,12 @@ export function GenUILinkPreview({ props }: GenUINodeProps) {
   })();
 
   return (
-    <div className="flex min-w-0 gap-3 rounded-xl border border-border bg-surface-raised p-2.5">
+    <div className="genui-card genui-reveal genui-pad genui-lift flex min-w-0 gap-3">
       {thumbnail ? (
         <SafeMediaImage src={thumbnail} alt={altFor(props, title)} aspect="square" className="w-20 shrink-0" />
       ) : null}
-      <div className="flex min-w-0 flex-col gap-1.5">
-        {domain ? <span className="text-[11px] font-medium text-foreground-subtle">{domain}</span> : null}
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        {domain ? <span className="text-[11px] font-medium text-accent">{domain}</span> : null}
         <h4 className="text-[13px] font-semibold leading-snug text-foreground">{title}</h4>
         {propString(props, 'description') ? (
           <p className="line-clamp-3 text-[11.5px] leading-relaxed text-foreground-muted">
@@ -135,7 +150,7 @@ export function GenUILinkPreview({ props }: GenUINodeProps) {
           href={href}
           label={t('media.openLink')}
           ariaLabel={t('media.openAria', { label: title })}
-          className="px-0"
+          className="mt-auto px-0"
         />
       </div>
     </div>
@@ -155,7 +170,7 @@ export function GenUIGallery({ props }: GenUINodeProps) {
     <div
       role="group"
       aria-label={t('gallery.aria')}
-      className={cn('grid min-w-0 gap-2', GRID_COLUMNS[columns] ?? GRID_COLUMNS[2])}
+      className={cn('genui-stagger grid min-w-0 gap-2', GRID_COLUMNS[columns] ?? GRID_COLUMNS[2])}
     >
       {items.map((item, index) => {
         const src = propString(item, 'src');
@@ -164,14 +179,14 @@ export function GenUIGallery({ props }: GenUINodeProps) {
         const href = propString(item, 'href');
         const image = <SafeMediaImage src={src} alt={alt} aspect={aspect} />;
         return (
-          <figure key={index} className="flex min-w-0 flex-col gap-1">
+          <figure key={index} className="genui-reveal flex min-w-0 flex-col gap-1.5">
             {href ? (
               <ExternalButton
                 href={href}
                 label={caption || alt}
                 ariaLabel={t('media.openAria', { label: alt })}
                 showIcon={false}
-                className="w-full p-0"
+                className="group/gal w-full rounded-[var(--genui-radius)] p-0 focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 {image}
               </ExternalButton>
@@ -201,9 +216,11 @@ export function GenUIProductCard({ props }: GenUINodeProps) {
   const badge = propString(props, 'badge');
 
   return (
-    <div className="flex min-w-0 gap-3 rounded-xl border border-border bg-surface-raised p-2.5">
-      {image ? <SafeMediaImage src={image} alt={altFor(props, name)} aspect="square" className="w-24 shrink-0" /> : null}
-      <div className="flex min-w-0 flex-col gap-1.5">
+    <div className="genui-card genui-reveal genui-pad genui-lift flex min-w-0 gap-3">
+      {image ? (
+        <SafeMediaImage src={image} alt={altFor(props, name)} aspect="square" className="w-24 shrink-0" />
+      ) : null}
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           {badge ? <Badge tone="outline" size="sm">{badge}</Badge> : null}
           {merchant ? <span className="text-[11px] text-foreground-muted">{merchant}</span> : null}
@@ -221,7 +238,7 @@ export function GenUIProductCard({ props }: GenUINodeProps) {
             ) : null}
           </div>
         ) : null}
-        <ExternalButton href={propString(props, 'href')} label={t('media.viewProduct')} className="px-0" />
+        <ExternalButton href={propString(props, 'href')} label={t('media.viewProduct')} className="mt-auto px-0" />
       </div>
     </div>
   );
@@ -237,11 +254,16 @@ export function GenUIEntityCard({ props }: GenUINodeProps) {
   const facts = propObjectArray(props, 'facts');
 
   return (
-    <div className="flex min-w-0 gap-3 rounded-xl border border-border bg-surface-raised p-3">
+    <div className="genui-card genui-reveal genui-pad genui-lift flex min-w-0 gap-3">
       {avatar ? (
-        <SafeMediaImage src={avatar} alt={altFor(props, name)} aspect="square" className="size-14 shrink-0 rounded-full" />
+        <SafeMediaImage
+          src={avatar}
+          alt={altFor(props, name)}
+          aspect="square"
+          className="size-14 shrink-0 rounded-full"
+        />
       ) : null}
-      <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <h4 className="text-[13.5px] font-semibold text-foreground">{name}</h4>
         {propString(props, 'subtitle') ? (
           <span className="text-[11.5px] text-foreground-muted">{propString(props, 'subtitle')}</span>
@@ -250,7 +272,7 @@ export function GenUIEntityCard({ props }: GenUINodeProps) {
           <p className="text-[11.5px] leading-relaxed text-foreground-muted">{propString(props, 'description')}</p>
         ) : null}
         {facts.length ? (
-          <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-1">
+          <dl className="genui-inset grid min-w-0 grid-cols-2 gap-x-4 gap-y-1.5 p-2.5">
             {facts.map((fact, index) => (
               <div key={index} className="flex min-w-0 flex-col">
                 <dt className="text-[10px] uppercase tracking-wide text-foreground-subtle">{propString(fact, 'label')}</dt>
@@ -283,17 +305,23 @@ export function GenUIEventCard({ props }: GenUINodeProps) {
   const status = propString(props, 'status', 'scheduled');
   const end = propString(props, 'end');
   const location = propString(props, 'location');
+  const tone = eventTone(status);
 
   return (
-    <div className="flex min-w-0 flex-col gap-2 overflow-hidden rounded-xl border border-border bg-surface-raised">
+    <div className="genui-card genui-reveal genui-lift flex min-w-0 flex-col overflow-hidden">
       {image ? (
-        <div className="w-full">
-          <SafeMediaImage src={image} alt={altFor(props, title)} aspect="wide" className="rounded-none border-0 border-b border-border" />
+        <div className="w-full border-b border-border/70">
+          <SafeMediaImage
+            src={image}
+            alt={altFor(props, title)}
+            aspect="wide"
+            className="rounded-none border-0"
+          />
         </div>
       ) : null}
-      <div className="flex min-w-0 flex-col gap-1.5 p-3 pt-1">
+      <div className="genui-card-body flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={status === 'cancelled' ? 'danger' : status === 'ongoing' ? 'success' : 'outline'} size="sm">
+          <Badge tone={tone} size="sm">
             {uiText(t(`eventStatus.${status}`, { defaultValue: status }))}
           </Badge>
           <span className="text-[11px] font-medium tabular-nums text-foreground-muted">
@@ -333,11 +361,11 @@ export function GenUIMapCard({ props }: GenUINodeProps) {
     : '';
 
   return (
-    <div className="flex min-w-0 flex-col gap-2 overflow-hidden rounded-xl border border-border bg-surface-raised">
+    <div className="genui-card genui-reveal genui-lift flex min-w-0 flex-col overflow-hidden">
       {image ? (
-        <SafeMediaImage src={image} alt={altFor(props, label)} aspect="wide" className="rounded-none border-0 border-b border-border" />
+        <SafeMediaImage src={image} alt={altFor(props, label)} aspect="wide" className="rounded-none border-0" />
       ) : null}
-      <div className="flex min-w-0 flex-col gap-1.5 p-3 pt-1">
+      <div className="genui-card-body flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <h4 className="text-[13.5px] font-semibold text-foreground">{label}</h4>
           {propString(props, 'badge') ? <Badge tone="outline" size="sm">{propString(props, 'badge')}</Badge> : null}

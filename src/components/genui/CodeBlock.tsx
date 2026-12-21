@@ -57,9 +57,9 @@ export function CodeBlock({
   const lineClass = wrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre';
 
   return (
-    <div className={cn('group/code relative overflow-hidden rounded-xl border border-border bg-surface', className)}>
+    <div className={cn('group/code relative overflow-hidden rounded-xl bg-surface ring-1 ring-inset ring-border', className)}>
       {showHeader ? (
-        <div className="flex items-center justify-between gap-3 border-b border-border bg-surface px-3 py-1.5">
+        <div className="flex items-center justify-between gap-3 border-b border-border/70 px-3 py-1.5">
           <span className="flex min-w-0 items-baseline gap-2 font-mono text-[11px] text-foreground-subtle">
             <span className="min-w-0 truncate">{badge}</span>
             {meta ? <span className="shrink-0 text-foreground-subtle/70">{meta}</span> : null}

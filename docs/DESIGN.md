@@ -48,7 +48,7 @@ The Clesson sample's separate pixel-art character is **not** the Zylara logo. Ag
 
 These are the built-in Zylara values, not a palette to duplicate in components. `data/theme-tokens.json` and `docs/THEMES.md` define the complete token contract, including optional context and terminal colors, radii, and `ui-font`. Installed themes may override them. Map the reference's violet to `accent`/`accent-soft`, green to `success`/`success-soft`, and status yellow/red to `warning`/`danger` pairs; don't add Clesson-specific tokens or hard-code `#8b5cf6`, `#34d399`, or `rgba()` values.
 
-Rules: use semantic utilities such as `bg-background`, `text-foreground-muted`, `divide-border`, `bg-accent-soft` and `text-success`; do not use loose hex values in components. **Closed CSS `border` utilities stay forbidden** (`design-borders.test.ts` enforces it): hierarchy comes from tonal surfaces plus tokenized inset hairlines (`ring-1 ring-inset`, `.ui-card`/`.agent-frame` box-shadows built from `--border`/`--accent`), replacing the reference's four-sided strokes. `border`/`border-strong` remain for 1px dividers (`border-t|b|l|r|x|y`, `divide-*`, `hr`, `Separator`), scrollbars, slider tracks and calendar grids. Transient `:focus-visible` rings, the composer's animated track, and existing Markdown/GenUI frames are also allowed. All Clesson-derived helpers (`--ui-*`, `.ui-ambient-canvas`, `.ui-card`, `.ui-info-card`, `.ui-composer-card`, `.ui-btn-primary`, `.ui-composer-tool`, `.ui-composer-chip`, `.ui-composer-send`, `.ui-nav-active`, `.ui-user-bubble`, `.ui-switch`) reference semantic tokens with `var()`/`color-mix`, so Light/Dark and installed themes recolor them automatically. The brand is served by vector assets (`public/brand/`, §2): `BrandMark tint="theme"` follows tokens; `tint="brand"` forces official artwork. The active send and thinking states use the accent palette (`accent`, `accent-soft`, and `accent-foreground` where contrast requires).
+Rules: use semantic utilities such as `bg-background`, `text-foreground-muted`, `divide-border`, `bg-accent-soft` and `text-success`; do not use loose hex values in components. **Closed CSS `border` utilities stay forbidden** (`design-borders.test.ts` enforces it): hierarchy comes from tonal surfaces plus tokenized inset hairlines (`ring-1 ring-inset`, `.ui-card`/`.agent-frame` box-shadows built from `--border`/`--accent`), replacing the reference's four-sided strokes. `border`/`border-strong` remain for 1px dividers (`border-t|b|l|r|x|y`, `divide-*`, `hr`, `Separator`), scrollbars, slider tracks and calendar grids. Transient `:focus-visible` rings, the composer's animated track and existing Markdown frames are also allowed; GenUI follows the same borderless rule through its `.genui-*` inset hairlines. All Clesson-derived helpers (`--ui-*`, `.ui-ambient-canvas`, `.ui-card`, `.ui-info-card`, `.ui-composer-card`, `.ui-btn-primary`, `.ui-composer-tool`, `.ui-composer-chip`, `.ui-composer-send`, `.ui-nav-active`, `.ui-user-bubble`, `.ui-switch`, `.genui-*`) reference semantic tokens with `var()`/`color-mix`, so Light/Dark and installed themes recolor them automatically. The brand is served by vector assets (`public/brand/`, §2): `BrandMark tint="theme"` follows tokens; `tint="brand"` forces official artwork. The active send and thinking states use the accent palette (`accent`, `accent-soft`, and `accent-foreground` where contrast requires).
 
 ### 3.1 Button system
 
@@ -191,7 +191,7 @@ Chat, Code and Agents mount the same shared views (Library exists only in Chat).
 - **Citations**: inline source chips (`.ui-chat-source-chip`: tonal domain tile, truncated title, borderless, 32px target) open in the browser. Up to 2 chips are visible; additional sources become a **+ N fontes** button that opens the side panel with the full conversation source list (no inline expansion). The panel header uses a `ChatIconTile`, each row is a `.ui-chat-source-card`, and the empty state is an inset `.ui-chat-panel`. This is available in **Chat** and **Agents**; **Code** shows neither chips nor the source panel.
 - **Artifacts**: compact cards (type tile — including audio, video, and compressed files in v1.5 —, truncated name, “type · size”, and the existing **Abrir** and **Salvar como…** buttons), in a grid of up to two columns. When a turn creates more than 4 files, Chat shows the first 4 and a **+ Ver todos (N)** button that opens the side panel with the complete list of generated artifacts; clicking a card opens its preview in the panel. The list updates live from `artifact_created` events and is reconciled with the backend at the end of the turn/on conversation reopen (canonical creation order), with no orphaned or duplicated cards.
 - **Turn close-out (Code layout only)**: after each turn, the response ends with a summary card. It has the title **N arquivos alterados**, totals `+N −M` (success/danger, `tabular-nums`), one row per file (colored type icon, truncated path, and `+N −M`), and, above 4 files, a **Todos os N arquivos** / **Mostrar menos** button (`aria-expanded`/`aria-controls`, 150ms chevron). Clicking a row opens that file's diff in a central tab, as in the Changes panel. It uses the patch persisted from the turn's last edit; if missing, the tab fetches the file diff. The card is derived from file edits already persisted for the turn (the `file_change` presentations from `write_file`/`edit_file`), so it remains visible when reopening the conversation; it does not appear during streaming or in Chat. Turn time/tokens remain in the “Thinking” header (“Trabalhou por Xs”). Contract and data: `docs/goals/code-harness/WORKBENCH.md` `5.1. Visually it follows the chat transcript pattern: a transparent, borderless `.ui-chat-panel` entry with a fill-free `ChatIconTile` (`FileDiff`), flat rows with accent-soft hover tint and `focus-visible` ring, no fill/divider/shadow, and the same borderless expand control.
-- **Generative UI**: rendered inline in the Markdown flow in both layouts (Chat and Code), using the design system (tokens, typography, and chat radii). Interactive blocks (`actions`, `tabs`, `reveal`) follow their own UI/UX rules — see `docs/GENUI.md` and `16.
+- **Generative UI**: rendered inline in the Markdown flow in the three layouts (Chat, Code and Agents), using the Clesson-derived GenUI visual system (tokens, typography, and chat radii; §16). Interactive blocks (`actions`, `tabs`, `reveal`) follow their own UI/UX rules — see `docs/GENUI.md` and `16.
 - Message footer (`ChatActionDock`, hover/focus): copy, regenerate, feedback (visual like/dislike), model used, and tokens (when `showTokenUsage` is enabled).
 - Streaming: an `accent` caret blinks after the final character.
 - **Fenced code**: transparent, borderless code card with a tonal language tile, mono label, pill copy action with check feedback, and `aria-hidden` line numbers; copying always sends only the source. Raw literal `<pre>` HTML from Markdown uses the same borderless surface.
@@ -351,6 +351,7 @@ Option groups are named within dense pages (`SettingsGroupLabel`) without hiding
 | Button hover | 120–150ms; non-primary buttons use `.ui-btn-motion` for a 1px lift and 0.97 press; the primary action also animates gradient background-position (450ms) with the same lift/press, both removed when disabled or under reduced motion |
 | Composer tools and send | `.ui-composer-tool`/`.ui-composer-chip` transition color/background in 160ms and press to 0.94 in 150ms; the 34px send button lifts 1px + scales to 1.06 on hover and 0.92 on press; chevrons rotate 180° in 150ms; the slider thumb/track transition in 150ms. `html.reduce-motion` and `prefers-reduced-motion` neutralize every transform while keeping the color states |
 | Chat transcript surfaces | Message entry uses the shared 340ms rise/scale (`--ease-swift`); action docks fade + rise 4px in 200ms on hover/focus-within; `.ui-chat-capsule` hover/press transitions run 160–200ms; expanded `.ui-chat-panel` enters in 180ms; `TranscriptDivider` enters in 260ms; live states use the standard circular `Spinner` (`animate-spin`), a 1.8s label opacity pulse, 1.7s skeleton shimmer and a 2px queue progress shimmer. `reduceMotion`/`prefers-reduced-motion` disable transforms, pulses, divider/panel entries and shimmer while keeping color states and layout |
+| Generative UI (`.genui-*`) | Surface-specific entrance reveal (Chat 260ms/8px, Code 190ms/4px, Agents 300ms/10px with stagger), one-shot card glint (680ms), hover lift/press (180ms), option check pop (240ms), segmented indicator slide (380ms), reveal body (220ms) and 3D flashcard flip (280ms); quiz/carousel/walkthrough panels enter direction-aware (220ms); SVG charts draw/grow/pop once on mount (320–560ms, staggered via `--genui-index`); live status dots pulse softly (2.2s) with a static equivalent. `html.reduce-motion` and `prefers-reduced-motion` remove every animation, transform and loop while keeping final states |
 
 With `reduceMotion` (setting or media query), remove transforms and shimmer; keep
 only fades. The setting adds `html.reduce-motion`, which also disables CSS
@@ -503,10 +504,40 @@ Presentation rules for interfaces that the agent creates during execution
 - **Default use**: the agent should prefer a `ui` block whenever feasible and
   the response contains structured data; use Markdown for prose, explanations,
   and simple lists.
-- **Same visual system as chat**: `surface-raised` surfaces, 1px frame
-  (deliberate exception: GenUI and Markdown retain their framed appearance),
-  `rounded-xl`/`rounded-2xl`, 12–13.5px typography, `tabular-nums`.
-  Components accept no color/size props — there is no parallel theme.
+- **Clesson visual system across the three layouts**: every GenUI block renders
+  through `GenUIRenderer` with `data-genui-surface="chat|code|agent"` on
+  `.genui-root`; the agent **does not choose colors, sizes, radii or motion** —
+  there are no style props in the contract. Surfaces use the tokenized
+  `.genui-*` utilities (inset hairlines with `.genui-card`, `.genui-tile`,
+  `.genui-inset`, `.genui-icon-tile` and `.genui-chip`; no closed `border`
+  utility), so Light, Dark and installed themes recolor every surface
+  automatically without a parallel palette.
+- **Surface profiles** (CSS variables under `.genui-root[data-genui-surface]`):
+  - **Chat** — reading-first: balanced padding, neutral hairline, soft top
+    glint and low elevation, 260ms/8px entry reveal and a quiet 1px hover lift.
+  - **Code** — workbench: compact padding and radii, crisp hairline, minimal
+    elevation, mono-accented metadata, 190ms/4px entry, no hover lift (0.985
+    press only), stronger `code-bg` wells for terminal/diff/code.
+  - **Agents** — ambient instrument panel: translucent cards with
+    `backdrop-blur`, accent-mixed hairline, stronger top glint and ambient wash,
+    300ms/10px entry with stagger, accent rail + live pulse on running/waiting
+    states and hover lift with glow.
+- **Intelligent, deterministic variations**: derived only from existing props
+  and data (never from new style fields) — card role (`data-genui-role`:
+  `kpi`/`data`/`actionable`/`agent`), unified semantic tones
+  (`genuiTone.ts`: status, trend, `testRun`, file/event state), automatic
+  right-alignment of numeric table columns, chart peak/negative emphasis,
+  recommended `comparison` cards in the accent variant, `progress` completion
+  tone and live status dots. `.genui-grid` responds to the transcript width via
+  container queries instead of viewport breakpoints.
+- **Motion**: one staggered rise-and-fade entrance (`.genui-reveal` +
+  `.genui-stagger`), one-shot card glint sweep, hover/press lift
+  (`.genui-lift`), option check pop, sliding segmented indicator
+  (`useSlidingIndicator`), `<details>` reveal body, 3D flashcard flip,
+  direction-aware quiz/carousel/walkthrough panels, SVG chart draw/grow/pop
+  hooks (`data-genui-anim`) and a static-equivalent pulsing live dot. Every
+  animation and transform is neutralized by both `prefers-reduced-motion` and
+  the in-app `html.reduce-motion`, keeping final states readable.
 - **Hierarchy**: one root `card` with a `title` (or `section` for feeds/lists);
   inside it, `grid`/`chart`/`table`/`text`/`source`; put
   `actions`/`choices` last. No nested card, empty container, or decorative
@@ -518,9 +549,11 @@ Presentation rules for interfaces that the agent creates during execution
   accessible group; use one `primary` and `secondary`/`ghost` for the rest.
   Clicking `prompt` fills the composer (the user reviews and sends); `copy`
   copies with a discreet toast. `choices` is a local selection form
-  (radio/checkbox/segmented) with synchronized count and progress; its submit
-  button fills the composer with `submitPrefix + selection` and never submits
-  on its own. `reveal` uses `<details>` with a 150ms chevron; `tabs` uses Radix.
+  (radio/checkbox/segmented, the segmented layout with a sliding indicator)
+  with synchronized count and progress; its submit button fills the composer
+  with `submitPrefix + selection` and never submits on its own. `reveal` uses
+  native `<details>` with an animated chevron and body; `tabs` uses Radix with
+  the shared sliding indicator and direction-aware panel.
 - **Feed/rich content**: `section` + `stack` with `direction: row` + `image`
   (`size: thumb`) + `badge` + `text` + `source` builds news cards like the
   feed. `source` and `list` items with `href` open in the default browser;

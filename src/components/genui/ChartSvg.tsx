@@ -1,4 +1,4 @@
-import { useId, useMemo } from 'react';
+import { useId, useMemo, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { formatNumber } from '@/lib/i18n/format';
@@ -57,7 +57,7 @@ export function ChartSvg({ spec, className, height = 220 }: ChartSvgProps) {
             variant={spec.type}
           />
         ) : (
-          <BarChart data={data} height={height} suffix={spec.suffix} />
+          <BarChart data={data} height={height} suffix={spec.suffix} gradientId={gradientId} />
         )}
       </svg>
       {spec.type === 'pie' ? (
@@ -132,7 +132,17 @@ function GridAndAxis({
   );
 }
 
-function BarChart({ data, height, suffix }: { data: ChartDatum[]; height: number; suffix?: string }) {
+function BarChart({
+  data,
+  height,
+  suffix,
+  gradientId,
+}: {
+  data: ChartDatum[];
+  height: number;
+  suffix?: string;
+  gradientId: string;
+}) {
   const left = 44;
   const right = 12;
   const top = 14;
@@ -140,21 +150,40 @@ function BarChart({ data, height, suffix }: { data: ChartDatum[]; height: number
   const plotWidth = VIEW_WIDTH - left - right;
   const plotHeight = height - top - bottom;
   const max = niceMax(Math.max(...data.map((entry) => entry.value)));
+  const peak = Math.max(...data.map((entry) => entry.value));
   const slot = plotWidth / data.length;
   const barWidth = Math.max(4, Math.min(38, slot * 0.58));
   const showValues = data.length <= 12;
 
   return (
     <g>
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.95} />
+          <stop offset="100%" stopColor="var(--accent-hover)" stopOpacity={0.55} />
+        </linearGradient>
+      </defs>
       <GridAndAxis height={height} max={max} />
       {data.map((entry, index) => {
         const barHeight = Math.max(1, (entry.value / max) * plotHeight);
         const x = left + slot * index + (slot - barWidth) / 2;
         const y = top + plotHeight - barHeight;
         const labelStep = Math.ceil(data.length / 8);
+        const negative = entry.value < 0;
+        const isPeak = !negative && entry.value === peak;
         return (
           <g key={`${entry.label}-${index}`}>
-            <rect x={x} y={y} width={barWidth} height={barHeight} rx={3} fill="var(--accent)" opacity={0.9} />
+            <rect
+              x={x}
+              y={y}
+              width={barWidth}
+              height={barHeight}
+              rx={3}
+              fill={negative ? 'var(--danger)' : `url(#${gradientId})`}
+              opacity={negative ? 0.85 : isPeak ? 1 : 0.78}
+              data-genui-anim="grow-y"
+              style={{ '--genui-index': Math.min(index, 12) } as CSSProperties}
+            />
             {showValues ? (
               <text x={x + barWidth / 2} y={y - 4} textAnchor="middle" fontSize={9} fill="var(--foreground-muted)">
                 {formatValue(entry.value, suffix)}
@@ -211,24 +240,41 @@ function LineSeries({
 
   return (
     <g>
-      {isArea ? null : (
-        <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.22} />
-            <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
-          </linearGradient>
-        </defs>
-      )}
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--accent)" stopOpacity={isArea ? 0.34 : 0.22} />
+          <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
+        </linearGradient>
+      </defs>
       <GridAndAxis height={height} max={max} />
       <path
         d={area}
-        fill={isArea ? 'var(--accent)' : `url(#${gradientId})`}
-        opacity={isArea ? 0.2 : 1}
+        fill={`url(#${gradientId})`}
+        opacity={isArea ? 0.85 : 1}
+        data-genui-anim={variant === 'area' ? 'fade' : undefined}
       />
-      <path d={line} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+      <path
+        d={line}
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth={2}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        pathLength={1}
+        data-genui-anim="draw"
+      />
       {points.map((point, index) => (
         <g key={`${point.entry.label}-${index}`}>
-          <circle cx={point.x} cy={point.y} r={3} fill="var(--accent)" stroke="var(--surface-raised)" strokeWidth={1.5} />
+          <circle
+            cx={point.x}
+            cy={point.y}
+            r={3}
+            fill="var(--accent)"
+            stroke="var(--surface-raised)"
+            strokeWidth={1.5}
+            data-genui-anim="pop"
+            style={{ '--genui-index': Math.min(index, 12) } as CSSProperties}
+          />
           {data.length <= 12 ? (
             <text x={point.x} y={point.y - 8} textAnchor="middle" fontSize={9} fill="var(--foreground-muted)">
               {formatValue(point.entry.value, suffix)}
@@ -286,7 +332,15 @@ function PieChart({ data, height }: { data: ChartDatum[]; height: number }) {
   return (
     <g>
       {arcs.map((arc, index) => (
-        <path key={`${arc.entry.label}-${index}`} d={arc.path} fill={arc.color} stroke="var(--surface-raised)" strokeWidth={1.5} />
+        <path
+          key={`${arc.entry.label}-${index}`}
+          d={arc.path}
+          fill={arc.color}
+          stroke="var(--surface-raised)"
+          strokeWidth={1.5}
+          data-genui-anim="fade"
+          style={{ '--genui-index': Math.min(index, 7) } as CSSProperties}
+        />
       ))}
       <text x={cx} y={cy - 1} textAnchor="middle" fontSize={16} fontWeight={600} fill="var(--foreground)">
         {formatValue(total)}

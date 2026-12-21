@@ -1700,6 +1700,917 @@
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* GenUI — sistema visual Clesson (Chat, Code e Agents)                */
+/* ------------------------------------------------------------------ */
+@layer utilities {
+/* Perfis por layout: `data-genui-surface` no `.genui-root` (GenUIRenderer)
+   recalcula densidade, moldura, brilho e movimento sem trocar a árvore. */
+.genui-root {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--genui-gap, 0.75rem);
+  container-type: inline-size;
+
+  --genui-pad: 0.875rem;
+  --genui-gap: 0.75rem;
+  --genui-radius: var(--theme-radius-xl);
+  --genui-radius-lg: var(--theme-radius-2xl);
+  --genui-radius-sm: var(--theme-radius-md);
+  --genui-hairline: color-mix(in oklab, var(--border) 88%, transparent);
+  --genui-hairline-strong: color-mix(in oklab, var(--accent) 42%, var(--border));
+  --genui-glint: color-mix(in oklab, var(--accent) 44%, transparent);
+  --genui-surface-top: color-mix(in oklab, var(--surface-raised) 92%, transparent);
+  --genui-surface-bottom: color-mix(in oklab, var(--surface) 84%, transparent);
+  --genui-tile-top: color-mix(in oklab, var(--surface-raised) 76%, transparent);
+  --genui-tile-bottom: color-mix(in oklab, var(--surface) 64%, transparent);
+  --genui-inset-bg: color-mix(in oklab, var(--code-bg) 82%, var(--surface));
+  --genui-elevation: 0 14px 32px -28px hsl(var(--shadow-color) / 0.3);
+  --genui-elevation-strong: 0 18px 40px -26px hsl(var(--shadow-color) / 0.42);
+  --genui-ambient: transparent;
+  --genui-lift: -1px;
+  --genui-press: 0.985;
+  --genui-reveal-y: 8px;
+  --genui-reveal-scale: 0.994;
+  --genui-reveal-duration: 260ms;
+  --genui-stagger: 32ms;
+}
+
+.genui-root[data-genui-surface='chat'] {
+  --genui-pad: 0.875rem;
+  --genui-gap: 0.75rem;
+  --genui-glint: color-mix(in oklab, var(--accent) 42%, transparent);
+  --genui-elevation: 0 14px 32px -28px hsl(var(--shadow-color) / 0.26);
+  --genui-lift: -1px;
+  --genui-reveal-y: 8px;
+  --genui-reveal-duration: 260ms;
+  --genui-stagger: 32ms;
+}
+
+.genui-root[data-genui-surface='code'] {
+  --genui-pad: 0.75rem;
+  --genui-gap: 0.5rem;
+  --genui-radius: var(--theme-radius-lg);
+  --genui-radius-lg: var(--theme-radius-xl);
+  --genui-radius-sm: var(--theme-radius-sm);
+  --genui-hairline: color-mix(in oklab, var(--border) 96%, transparent);
+  --genui-hairline-strong: color-mix(in oklab, var(--accent) 34%, var(--border));
+  --genui-glint: color-mix(in oklab, var(--accent) 28%, transparent);
+  --genui-inset-bg: color-mix(in oklab, var(--code-bg) 92%, var(--surface));
+  --genui-elevation: 0 8px 20px -20px hsl(var(--shadow-color) / 0.22);
+  --genui-elevation-strong: 0 12px 26px -24px hsl(var(--shadow-color) / 0.32);
+  --genui-lift: 0px;
+  --genui-reveal-y: 4px;
+  --genui-reveal-scale: 1;
+  --genui-reveal-duration: 190ms;
+  --genui-stagger: 18ms;
+}
+
+.genui-root[data-genui-surface='agent'] {
+  --genui-pad: 0.875rem;
+  --genui-gap: 0.75rem;
+  --genui-radius: var(--theme-radius-xl);
+  --genui-radius-lg: var(--theme-radius-2xl);
+  --genui-hairline-strong: color-mix(in oklab, var(--accent) 48%, var(--border));
+  --genui-glint: color-mix(in oklab, var(--accent) 62%, transparent);
+  --genui-elevation: 0 18px 38px -28px hsl(var(--shadow-color) / 0.4);
+  --genui-elevation-strong: 0 20px 42px -26px hsl(var(--shadow-color) / 0.48);
+  --genui-ambient: color-mix(in oklab, var(--accent) 8%, transparent);
+  --genui-lift: -1px;
+  --genui-reveal-y: 10px;
+  --genui-reveal-duration: 300ms;
+  --genui-stagger: 36ms;
+}
+
+.genui-stack {
+  min-width: 0;
+}
+
+/* Layout responsivo pelo espaço disponível (container query), não pela janela. */
+.genui-grid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--genui-gap, 0.75rem);
+}
+.genui-grid[data-gap='none'] {
+  gap: 0;
+}
+.genui-grid[data-gap='sm'] {
+  gap: 0.375rem;
+}
+.genui-grid[data-gap='lg'] {
+  gap: 1.25rem;
+}
+@container (min-width: 24rem) {
+  .genui-grid[data-columns='2'],
+  .genui-grid[data-columns='3'],
+  .genui-grid[data-columns='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width: 40rem) {
+  .genui-grid[data-columns='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .genui-grid[data-columns='3'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .genui-grid[data-columns='4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container (max-width: 26rem) {
+  .genui-card {
+    --genui-pad: 0.75rem;
+  }
+  .genui-root .genui-stat-value {
+    font-size: 1.125rem;
+  }
+}
+
+/* Superfícies: moldura por hairline inset (sem `border` fechado), brilho
+   superior e gradiente tonal derivados dos tokens semânticos. */
+.genui-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--genui-radius-lg, var(--theme-radius-2xl));
+  background-color: var(--surface-raised);
+  background-image:
+    radial-gradient(120% 90% at 0% 0%, var(--genui-ambient, transparent), transparent 56%),
+    linear-gradient(180deg, var(--genui-surface-top, var(--surface-raised)), var(--genui-surface-bottom, var(--surface)));
+  background-repeat: no-repeat;
+  color: var(--foreground);
+  box-shadow:
+    inset 0 0 0 1px var(--genui-hairline, var(--border)),
+    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
+    var(--genui-elevation, 0 14px 32px -28px hsl(var(--shadow-color) / 0.3));
+}
+.genui-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background-image: linear-gradient(90deg, transparent, var(--genui-glint, color-mix(in oklab, var(--accent) 44%, transparent)), transparent);
+  background-size: 200% 100%;
+  background-position: 50% 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.genui-card.genui-reveal::before {
+  animation: genui-glint 680ms var(--ease-out-soft);
+}
+.genui-card[data-variant='accent'] {
+  background-image:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--accent) 10%, transparent), transparent 58%),
+    linear-gradient(180deg, var(--genui-surface-top, var(--surface-raised)), var(--genui-surface-bottom, var(--surface)));
+  box-shadow:
+    inset 0 0 0 1px var(--genui-hairline-strong, color-mix(in oklab, var(--accent) 42%, var(--border))),
+    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 8%, transparent),
+    var(--genui-elevation-strong, 0 18px 40px -26px hsl(var(--shadow-color) / 0.42)),
+    0 0 28px -18px var(--ui-accent-shadow);
+}
+.genui-card[data-variant='muted'] {
+  background-image: none;
+  background-color: color-mix(in oklab, var(--surface) 88%, transparent);
+  box-shadow: inset 0 0 0 1px var(--genui-hairline, var(--border));
+}
+.genui-card[data-genui-role='kpi']::before {
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--accent) 64%, transparent),
+    transparent
+  );
+}
+.genui-card[data-genui-role='agent'] {
+  background-image:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--accent) 9%, transparent), transparent 56%),
+    linear-gradient(180deg, var(--genui-surface-top, var(--surface-raised)), var(--genui-surface-bottom, var(--surface)));
+}
+.genui-root[data-genui-surface='agent'] .genui-card {
+  backdrop-filter: blur(6px);
+}
+.genui-root[data-genui-surface='code'] .genui-card-header {
+  padding-block: 0.5rem;
+}
+.genui-card-header {
+  padding: calc(var(--genui-pad, 0.875rem) * 0.86) var(--genui-pad, 0.875rem);
+}
+.genui-card-body {
+  padding: var(--genui-pad, 0.875rem);
+}
+.genui-card-footer {
+  padding: 0.625rem var(--genui-pad, 0.875rem);
+}
+.genui-pad {
+  padding: var(--genui-pad, 0.875rem);
+}
+.genui-list-frame {
+  border-radius: var(--genui-radius, var(--theme-radius-xl));
+  background-color: color-mix(in oklab, var(--surface) 60%, transparent);
+  box-shadow: inset 0 0 0 1px var(--genui-hairline, var(--border));
+}
+.genui-tone-rail {
+  position: absolute;
+  inset-block: 0.75rem;
+  left: 0;
+  width: 3px;
+  border-radius: 0 9999px 9999px 0;
+  background-color: var(--genui-tone, var(--accent));
+  opacity: 0.8;
+  pointer-events: none;
+}
+.genui-code-block {
+  border-radius: var(--genui-radius, var(--theme-radius-xl));
+  background-color: var(--genui-inset-bg, var(--code-bg));
+  box-shadow:
+    inset 0 0 0 1px var(--genui-hairline, var(--border)),
+    inset 0 1px 2px hsl(var(--shadow-color) / 0.1);
+}
+.genui-code-block > div:first-child {
+  background-color: color-mix(in oklab, var(--surface-raised) 62%, transparent);
+}
+
+.genui-tile {
+  position: relative;
+  border-radius: var(--genui-radius, var(--theme-radius-xl));
+  background-color: var(--surface);
+  background-image: linear-gradient(
+    180deg,
+    var(--genui-tile-top, var(--surface-raised)),
+    var(--genui-tile-bottom, var(--surface))
+  );
+  box-shadow: inset 0 0 0 1px var(--genui-hairline, var(--border));
+}
+.genui-tile[data-tone] {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--genui-tone-soft, var(--surface-hover)) 46%, var(--genui-tile-top, var(--surface-raised))),
+    var(--genui-tile-bottom, var(--surface))
+  );
+}
+.genui-tile[data-tone='accent'],
+.genui-tile[data-tone='danger'] {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--genui-tone, var(--accent)) 30%, var(--border));
+}
+
+.genui-inset {
+  border-radius: var(--genui-radius, var(--theme-radius-xl));
+  background-color: var(--genui-inset-bg, var(--code-bg));
+  background-image: linear-gradient(180deg, color-mix(in oklab, var(--foreground) 2%, transparent), transparent 42%);
+  box-shadow:
+    inset 0 0 0 1px var(--genui-hairline, var(--border)),
+    inset 0 1px 2px hsl(var(--shadow-color) / 0.1);
+}
+
+.genui-icon-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--genui-radius-sm, var(--theme-radius-md));
+  background-color: var(--genui-tone-soft, var(--accent-soft));
+  color: var(--genui-tone, var(--accent));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--genui-tone, var(--accent)) 22%, transparent);
+}
+
+.genui-empty {
+  border-radius: var(--genui-radius, var(--theme-radius-xl));
+  background-color: color-mix(in oklab, var(--surface) 82%, transparent);
+  box-shadow: inset 0 0 0 1px var(--genui-hairline, var(--border));
+  color: var(--foreground-subtle);
+}
+
+.genui-divider {
+  height: 1px;
+  border: 0;
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    var(--genui-hairline, var(--border)),
+    color-mix(in oklab, var(--accent) 28%, var(--border)),
+    var(--genui-hairline, var(--border)),
+    transparent
+  );
+}
+
+.genui-media {
+  overflow: hidden;
+  border-radius: var(--genui-radius, var(--theme-radius-xl));
+  background-color: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--genui-hairline, var(--border));
+}
+.genui-media img {
+  transition: transform 320ms var(--ease-out-soft);
+}
+.genui-media.rounded-full {
+  border-radius: 9999px;
+}
+.genui-media.rounded-none {
+  border-radius: 0;
+}
+.genui-media.rounded-md {
+  border-radius: var(--theme-radius-md);
+}
+.genui-lift:hover .genui-media img,
+.genui-tile:hover .genui-media img {
+  transform: scale(1.025);
+}
+
+.genui-chip {
+  border-radius: var(--genui-radius, var(--theme-radius-xl));
+  background-color: color-mix(in oklab, var(--surface-raised) 72%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--genui-hairline, var(--border));
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 180ms var(--ease-out-soft),
+    transform 160ms var(--ease-out-soft);
+}
+.genui-chip:hover:not(:disabled) {
+  background-color: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--genui-hairline-strong, var(--border));
+}
+.genui-source-mark {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 20%, transparent);
+}
+
+/* Tons semânticos compartilhados (`data-tone` em tiles, ícones, pills). */
+.genui-root [data-tone='accent'],
+.genui-tones [data-tone='accent'] {
+  --genui-tone: var(--accent);
+  --genui-tone-soft: var(--accent-soft);
+}
+.genui-root [data-tone='success'],
+.genui-tones [data-tone='success'] {
+  --genui-tone: var(--success);
+  --genui-tone-soft: var(--success-soft);
+}
+.genui-root [data-tone='warning'],
+.genui-tones [data-tone='warning'] {
+  --genui-tone: var(--warning);
+  --genui-tone-soft: var(--warning-soft);
+}
+.genui-root [data-tone='danger'],
+.genui-tones [data-tone='danger'] {
+  --genui-tone: var(--danger);
+  --genui-tone-soft: var(--danger-soft);
+}
+.genui-root [data-tone='neutral'],
+.genui-root [data-tone='outline'],
+.genui-tones [data-tone='neutral'],
+.genui-tones [data-tone='outline'] {
+  --genui-tone: var(--foreground-muted);
+  --genui-tone-soft: var(--surface-hover);
+}
+
+/* Movimento: entrada, hover/press, opções, segmentado, revelação e flip. */
+.genui-reveal {
+  animation: genui-rise var(--genui-reveal-duration, 260ms) var(--ease-out-soft) backwards;
+}
+.genui-stagger > .genui-reveal:nth-child(2) {
+  animation-delay: calc(var(--genui-stagger, 32ms) * 1);
+}
+.genui-stagger > .genui-reveal:nth-child(3) {
+  animation-delay: calc(var(--genui-stagger, 32ms) * 2);
+}
+.genui-stagger > .genui-reveal:nth-child(4) {
+  animation-delay: calc(var(--genui-stagger, 32ms) * 3);
+}
+.genui-stagger > .genui-reveal:nth-child(5) {
+  animation-delay: calc(var(--genui-stagger, 32ms) * 4);
+}
+.genui-stagger > .genui-reveal:nth-child(6) {
+  animation-delay: calc(var(--genui-stagger, 32ms) * 5);
+}
+.genui-stagger > .genui-reveal:nth-child(7) {
+  animation-delay: calc(var(--genui-stagger, 32ms) * 6);
+}
+.genui-stagger > .genui-reveal:nth-child(n + 8) {
+  animation-delay: calc(var(--genui-stagger, 32ms) * 7);
+}
+
+.genui-lift {
+  transition:
+    transform 180ms var(--ease-out-soft),
+    box-shadow 200ms var(--ease-out-soft),
+    background-color 180ms ease,
+    color 160ms ease;
+}
+.genui-lift:hover {
+  transform: translateY(var(--genui-lift, -1px));
+  box-shadow:
+    inset 0 0 0 1px var(--genui-hairline-strong, var(--border)),
+    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
+    var(--genui-elevation, 0 14px 32px -28px hsl(var(--shadow-color) / 0.3));
+}
+.genui-lift:active {
+  transform: translateY(0) scale(var(--genui-press, 0.985));
+}
+.genui-action {
+  transition:
+    transform 150ms var(--ease-out-soft),
+    box-shadow 180ms var(--ease-out-soft),
+    background-color 160ms ease,
+    color 160ms ease;
+}
+.genui-action > svg {
+  transition: transform 180ms var(--ease-out-soft);
+}
+.genui-action:hover:not(:disabled) > svg {
+  transform: translateX(2px);
+}
+
+.genui-option {
+  position: relative;
+  border-radius: var(--genui-radius, var(--theme-radius-xl));
+  background-color: color-mix(in oklab, var(--surface) 72%, transparent);
+  box-shadow: inset 0 0 0 1px var(--genui-hairline, var(--border));
+  transition:
+    background-color 160ms ease,
+    box-shadow 180ms var(--ease-out-soft),
+    color 160ms ease,
+    transform 150ms var(--ease-out-soft);
+}
+.genui-option:hover:not(:disabled) {
+  background-color: color-mix(in oklab, var(--surface-hover) 74%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--genui-hairline-strong, var(--border));
+}
+.genui-option:active:not(:disabled) {
+  transform: scale(0.99);
+}
+.genui-option[aria-checked='true'],
+.genui-option[aria-pressed='true'],
+.genui-option[data-selected='true'] {
+  background-color: color-mix(in oklab, var(--accent-soft) 78%, var(--surface));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent) 44%, var(--border)),
+    0 8px 18px -16px var(--ui-accent-shadow);
+  color: var(--foreground);
+}
+.genui-option[data-state='correct'] {
+  background-color: color-mix(in oklab, var(--success-soft) 82%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--success) 46%, var(--border));
+}
+.genui-option[data-state='wrong'] {
+  background-color: color-mix(in oklab, var(--danger-soft) 82%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger) 46%, var(--border));
+}
+.genui-option-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--genui-radius-sm, var(--theme-radius-md));
+  background-color: color-mix(in oklab, var(--surface-raised) 70%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+  color: transparent;
+  transition:
+    background-color 160ms ease,
+    box-shadow 180ms var(--ease-out-soft),
+    color 160ms ease,
+    transform 200ms var(--ease-spring);
+}
+.genui-option-mark[data-shape='round'] {
+  border-radius: 9999px;
+}
+.genui-option[aria-checked='true'] .genui-option-mark,
+.genui-option[data-selected='true'] .genui-option-mark {
+  background-color: var(--accent);
+  background-image: linear-gradient(135deg, var(--accent), var(--accent-hover));
+  color: var(--accent-foreground);
+  box-shadow: 0 0 12px -2px var(--ui-accent-shadow-strong);
+}
+.genui-option[data-state='correct'] .genui-option-mark {
+  background-color: var(--success);
+  background-image: none;
+  color: var(--accent-foreground);
+  box-shadow: 0 0 12px -3px color-mix(in oklab, var(--success) 55%, transparent);
+}
+.genui-option[data-state='wrong'] .genui-option-mark {
+  background-color: var(--danger);
+  background-image: none;
+  color: var(--accent-foreground);
+  box-shadow: 0 0 12px -3px color-mix(in oklab, var(--danger) 55%, transparent);
+}
+.genui-option-mark > svg {
+  animation: genui-pop 240ms var(--ease-spring);
+}
+
+.genui-segmented {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 3px;
+  border-radius: var(--genui-radius, var(--theme-radius-xl));
+  background-color: var(--background);
+  box-shadow: inset 0 0 0 1px var(--genui-hairline, var(--border));
+}
+.genui-segmented-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: var(--genui-radius-sm, var(--theme-radius-md));
+  background-color: color-mix(in oklab, var(--accent) 14%, var(--surface-hover));
+  background-image: radial-gradient(
+    75% 100% at 50% 0%,
+    color-mix(in oklab, var(--accent) 36%, transparent),
+    transparent 80%
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent) 28%, var(--border)),
+    0 2px 8px hsl(var(--shadow-color) / 0.22);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, width;
+}
+.genui-segmented-indicator[data-ready='true'] {
+  opacity: 1;
+  transition:
+    transform 380ms var(--ease-swift),
+    width 380ms var(--ease-swift);
+}
+.genui-segmented-item {
+  position: relative;
+  z-index: 1;
+}
+
+.genui-step-pill {
+  border-radius: var(--genui-radius, var(--theme-radius-xl));
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 180ms var(--ease-out-soft);
+}
+.genui-step-pill[aria-current='step'] {
+  background-color: color-mix(in oklab, var(--accent-soft) 76%, var(--surface));
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 34%, var(--border));
+}
+
+.genui-reveal-frame {
+  border-radius: var(--genui-radius, var(--theme-radius-xl));
+  background-color: color-mix(in oklab, var(--surface-raised) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--genui-hairline, var(--border));
+}
+.genui-reveal-summary {
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+.genui-reveal-summary:hover {
+  background-color: color-mix(in oklab, var(--surface-hover) 65%, transparent);
+}
+.genui-reveal-chevron {
+  transition:
+    transform 220ms var(--ease-spring),
+    color 160ms ease;
+}
+.genui-reveal-frame[open] .genui-reveal-chevron {
+  transform: rotate(90deg);
+  color: var(--accent);
+}
+.genui-reveal-backdrop[open] > .genui-reveal-body,
+.genui-reveal-body {
+  animation: genui-body-in 220ms var(--ease-out-soft);
+}
+
+.genui-flashcard {
+  perspective: 1200px;
+}
+.genui-flashcard-inner {
+  display: grid;
+  min-width: 0;
+  transform-style: preserve-3d;
+  transition: transform 280ms var(--ease-swift);
+}
+.genui-flashcard[data-flipped='true'] .genui-flashcard-inner {
+  transform: rotateY(180deg);
+}
+.genui-flashcard-face {
+  grid-area: 1 / 1;
+  min-width: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.genui-flashcard-face[data-face='back'] {
+  transform: rotateY(180deg);
+}
+
+.genui-panel-enter {
+  --genui-enter-x: 0px;
+  animation: genui-panel-in 220ms var(--ease-swift) both;
+}
+.genui-panel-enter[data-genui-dir='next'] {
+  --genui-enter-x: 14px;
+}
+.genui-panel-enter[data-genui-dir='prev'] {
+  --genui-enter-x: -14px;
+}
+
+.genui-live-dot {
+  position: relative;
+  display: inline-flex;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 9999px;
+  background-color: var(--genui-tone, var(--accent));
+}
+.genui-live-dot::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  background-color: var(--genui-tone, var(--accent));
+  opacity: 0.35;
+  animation: genui-live 2.2s ease-out infinite;
+  pointer-events: none;
+}
+
+.genui-skeleton {
+  background-image: linear-gradient(
+    90deg,
+    var(--surface-hover) 20%,
+    var(--surface-active) 50%,
+    var(--surface-hover) 80%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+/* Animações de dados em SVG (barras, linhas, fatias, células, nós). */
+[data-genui-anim] {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-out-soft);
+  animation-fill-mode: backwards;
+  animation-delay: calc(var(--genui-index, 0) * 26ms);
+}
+[data-genui-anim='grow-y'] {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation-name: genui-grow-y;
+}
+[data-genui-anim='grow-x'] {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation-name: genui-grow-x;
+}
+[data-genui-anim='draw'] {
+  stroke-dasharray: 1;
+  animation-name: genui-draw;
+  animation-duration: 560ms;
+  animation-fill-mode: both;
+}
+[data-genui-anim='pop'] {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-name: genui-pop-in;
+  animation-duration: 320ms;
+  animation-timing-function: var(--ease-spring);
+}
+[data-genui-anim='fade'] {
+  animation-name: genui-fade;
+  animation-duration: 320ms;
+}
+
+.genui-tone-dot {
+  display: inline-flex;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 9999px;
+  background-color: var(--genui-tone, var(--accent));
+}
+.genui-root[data-genui-surface='code'] .genui-meta,
+.genui-root[data-genui-surface='code'] .genui-table-meta {
+  letter-spacing: 0.01em;
+}
+/* Foco visível próprio: as superfícies `genui-*` usam box-shadow inset, então
+   o outline garante o anel mesmo quando o box-shadow da variante prevalece. */
+.genui-root :is(.genui-option, .genui-chip, .genui-lift, .genui-segmented-item, .genui-step-pill, .genui-reveal-summary, .genui-flashcard):focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--accent) 72%, transparent);
+  outline-offset: 2px;
+}
+}
+
+/* ------------------------------------------------------------------ */
+/* Keyframes do sistema GenUI                                          */
+/* ------------------------------------------------------------------ */
+@keyframes genui-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--genui-reveal-y, 8px)) scale(var(--genui-reveal-scale, 0.994));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes genui-glint {
+  0% {
+    background-position: 160% 0;
+    opacity: 0.45;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    background-position: -60% 0;
+    opacity: 1;
+  }
+}
+@keyframes genui-body-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes genui-panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--genui-enter-x, 0px), 4px, 0);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+@keyframes genui-pop {
+  0% {
+    transform: scale(0.55) rotate(-14deg);
+  }
+  70% {
+    transform: scale(1.18) rotate(4deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes genui-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes genui-live {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.45;
+  }
+  70%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+@keyframes genui-grow-y {
+  from {
+    transform: scaleY(0);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+@keyframes genui-grow-x {
+  from {
+    transform: scaleX(0);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+@keyframes genui-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes genui-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@layer utilities {
+/* Movimento reduzido: estado final estático, sem transforms nem loops. */
+html.reduce-motion .genui-reveal,
+html.reduce-motion .genui-card::before,
+html.reduce-motion .genui-reveal-body,
+html.reduce-motion .genui-panel-enter,
+html.reduce-motion [data-genui-anim],
+html.reduce-motion .genui-option-mark > svg,
+html.reduce-motion .genui-live-dot::after,
+html.reduce-motion .genui-flashcard-inner,
+html.reduce-motion .genui-reveal-chevron {
+  animation: none !important;
+  transition: none !important;
+}
+html.reduce-motion .genui-lift:hover,
+html.reduce-motion .genui-lift:active,
+html.reduce-motion .genui-option:active:not(:disabled) {
+  transform: none !important;
+}
+html.reduce-motion .genui-lift:hover .genui-media img,
+html.reduce-motion .genui-tile:hover .genui-media img,
+html.reduce-motion .genui-action:hover:not(:disabled) > svg {
+  transform: none !important;
+}
+html.reduce-motion .genui-live-dot::after {
+  display: none;
+}
+html.reduce-motion .genui-segmented-indicator {
+  transition: none !important;
+}
+html.reduce-motion .genui-skeleton {
+  animation: none !important;
+  background-image: none !important;
+}
+html.reduce-motion [data-genui-anim='draw'] {
+  stroke-dasharray: none !important;
+  stroke-dashoffset: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .genui-reveal,
+  .genui-card::before,
+  .genui-reveal-body,
+  .genui-panel-enter,
+  [data-genui-anim],
+  .genui-option-mark > svg,
+  .genui-live-dot::after,
+  .genui-flashcard-inner,
+  .genui-reveal-chevron {
+    animation: none !important;
+    transition: none !important;
+  }
+  .genui-lift:hover,
+  .genui-lift:active,
+  .genui-option:active:not(:disabled) {
+    transform: none !important;
+  }
+  .genui-lift:hover .genui-media img,
+  .genui-tile:hover .genui-media img,
+  .genui-action:hover:not(:disabled) > svg {
+    transform: none !important;
+  }
+  .genui-live-dot::after {
+    display: none;
+  }
+  .genui-segmented-indicator {
+    transition: none !important;
+  }
+  .genui-skeleton {
+    animation: none !important;
+    background-image: none !important;
+  }
+  [data-genui-anim='draw'] {
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+}
+
 /* Markdown / prose tuning used by the chat renderer */
 /* Contract: docs/MARKDOWN.md §4 — only design tokens are used here.
    Fica em `components` para que utilitários Tailwind (usados pela UI generativa)
