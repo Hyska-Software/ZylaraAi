@@ -7,6 +7,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  ChevronDown,
+  CircleCheck,
   CircleDot,
   MessageSquare,
   Plus,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { AgentIconTile } from '@/components/agents/AgentSurfaces';
 import {
   Button,
   Dialog,
@@ -34,6 +37,7 @@ import {
   DropdownMenuTrigger,
   IconButton,
   Input,
+  Label,
   NativeSelect,
   SegmentedControl,
   Textarea,
@@ -151,44 +155,46 @@ export function GitHubIssuesView({ tab, className }: GitHubIssuesViewProps) {
 
   return (
     <section
-      className={cn('flex min-h-0 flex-1 flex-col', className)}
+      className={cn('flex min-h-0 flex-1 flex-col bg-background', className)}
       aria-label={t('code:github.issues.title')}
     >
-      <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-        <CircleDot aria-hidden className="size-4 shrink-0 text-foreground-muted" strokeWidth={1.75} />
-        <div className="flex min-w-0 flex-col">
-          <p className="truncate text-[12px] font-medium text-foreground">
-            {t('code:github.issues.title')}
-          </p>
-          <p className="truncate text-[11px] text-foreground-subtle">
-            {repo ? repo.fullName : t('code:github.repoUnknown')}
-            {login ? ` · ${login}` : ''}
-          </p>
-        </div>
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          <IconButton
-            label={t('code:github.refresh')}
-            size="sm"
-            variant="ghost"
-            loading={list?.loading ?? false}
-            onClick={() => void loadIssues(workspaceId, filter, { refresh: true })}
-          >
-            <RefreshCw aria-hidden className="size-4" strokeWidth={1.75} />
-          </IconButton>
-          <Button
-            size="sm"
-            variant="secondary"
-            leftIcon={<Plus aria-hidden className="size-3.5" strokeWidth={2} />}
-            disabled={!ready}
-            onClick={() => setCreateOpen(true)}
-          >
-            {t('code:github.issues.new')}
-          </Button>
-        </div>
-      </header>
+      <div className="shrink-0 px-4 pt-3">
+        <header className="ui-card flex flex-wrap items-center gap-3 rounded-2xl bg-surface px-3.5 py-3">
+          <AgentIconTile icon={CircleDot} tone="accent" size="md" className="size-9" />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <p className="truncate text-[13px] font-semibold text-foreground">
+              {t('code:github.issues.title')}
+            </p>
+            <p className="truncate text-[11px] text-foreground-subtle">
+              {repo ? repo.fullName : t('code:github.repoUnknown')}
+              {login ? ` · ${login}` : ''}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <IconButton
+              label={t('code:github.refresh')}
+              size="sm"
+              variant="ghost"
+              loading={list?.loading ?? false}
+              onClick={() => void loadIssues(workspaceId, filter, { refresh: true })}
+            >
+              <RefreshCw aria-hidden className="size-4" strokeWidth={1.75} />
+            </IconButton>
+            <Button
+              size="sm"
+              variant="secondary"
+              leftIcon={<Plus aria-hidden className="size-3.5" strokeWidth={2} />}
+              disabled={!ready}
+              onClick={() => setCreateOpen(true)}
+            >
+              {t('code:github.issues.new')}
+            </Button>
+          </div>
+        </header>
+      </div>
 
       {connectionMessage || needsConnect ? (
-        <div className="shrink-0 border-b border-border px-3 py-2">
+        <div className="shrink-0 px-4 pt-2">
           <GitHubErrorState
             message={connectionMessage ?? t('code:github.connect.requiredDescription')}
             onRetry={connectionRetry}
@@ -196,155 +202,161 @@ export function GitHubIssuesView({ tab, className }: GitHubIssuesViewProps) {
         </div>
       ) : null}
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-        <SegmentedControl
-          size="sm"
-          ariaLabel={t('code:github.filters.state')}
-          value={stateFilter}
-          onChange={(value) => {
-            setPage(1);
-            setStateFilter(value as GitHubItemState);
-            if (value === 'open') setReason('');
-          }}
-          options={[
-            { value: 'open', label: t('code:github.filters.open') },
-            { value: 'closed', label: t('code:github.filters.closed') },
-            { value: 'all', label: t('code:github.filters.all') },
-          ]}
-        />
-        <div className="relative min-w-36 flex-1">
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-foreground-subtle"
-            strokeWidth={1.75}
-          />
-          <Input
-            value={searchInput}
-            className="h-7 pl-7 text-[12px]"
-            placeholder={t('code:github.filters.searchPlaceholder')}
-            aria-label={t('code:github.filters.searchPlaceholder')}
-            onChange={(event) => {
+      <div className="shrink-0 px-4 pt-2">
+        <div className="ui-card flex flex-wrap items-center gap-2 rounded-2xl bg-surface px-3 py-2.5">
+          <SegmentedControl
+            size="sm"
+            ariaLabel={t('code:github.filters.state')}
+            value={stateFilter}
+            onChange={(value) => {
               setPage(1);
-              setSearchInput(event.target.value);
+              setStateFilter(value as GitHubItemState);
+              if (value === 'open') setReason('');
             }}
+            options={[
+              { value: 'open', label: t('code:github.filters.open') },
+              { value: 'closed', label: t('code:github.filters.closed') },
+              { value: 'all', label: t('code:github.filters.all') },
+            ]}
           />
-        </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="ghost" className="h-7 max-w-40 px-2 text-[11px]">
-              {label || t('code:github.filters.label')}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="max-h-72 min-w-52 overflow-y-auto">
-            <DropdownMenuLabel>{t('code:github.filters.label')}</DropdownMenuLabel>
-            <DropdownMenuItem
-              onSelect={() => {
+          <div className="relative min-w-36 flex-1">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-foreground-subtle"
+              strokeWidth={1.75}
+            />
+            <Input
+              value={searchInput}
+              className="h-8 pl-8 text-[12px]"
+              placeholder={t('code:github.filters.searchPlaceholder')}
+              aria-label={t('code:github.filters.searchPlaceholder')}
+              onChange={(event) => {
                 setPage(1);
-                setLabel('');
+                setSearchInput(event.target.value);
               }}
-            >
-              {t('code:github.filters.anyLabel')}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {labels.map((entry) => (
-              <DropdownMenuCheckboxItem
-                key={entry.name}
-                checked={label === entry.name}
-                onSelect={(event) => event.preventDefault()}
-                onCheckedChange={() => {
+            />
+          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="sm"
+                variant={label ? 'subtle' : 'ghost'}
+                className="h-8 max-w-40 rounded-full px-2.5 text-[11px]"
+                rightIcon={<ChevronDown aria-hidden className="size-3.5" strokeWidth={1.75} />}
+              >
+                <span className="truncate">{label || t('code:github.filters.label')}</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="max-h-72 min-w-52 overflow-y-auto">
+              <DropdownMenuLabel>{t('code:github.filters.label')}</DropdownMenuLabel>
+              <DropdownMenuItem
+                onSelect={() => {
                   setPage(1);
-                  setLabel((current) => (current === entry.name ? '' : entry.name));
+                  setLabel('');
                 }}
               >
-                {entry.name}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <NativeSelect
-          value={milestone}
-          className="h-7 max-w-40 text-[11px]"
-          aria-label={t('code:github.filters.milestone')}
-          onChange={(event) => {
-            setPage(1);
-            setMilestone(event.target.value);
-          }}
-        >
-          <option value="">{t('code:github.filters.anyMilestone')}</option>
-          {milestones.map((entry) => (
-            <option key={entry.number} value={String(entry.number)}>
-              {entry.title}
-            </option>
-          ))}
-        </NativeSelect>
-        <NativeSelect
-          value={sort}
-          className="h-7 w-auto pl-2 pr-7 text-[11px]"
-          wrapperClassName="w-auto shrink-0"
-          aria-label={t('code:github.filters.sort')}
-          onChange={(event) => {
-            setPage(1);
-            setSort(event.target.value);
-          }}
-        >
-          <option value="created">{t('code:github.filters.sortCreated')}</option>
-          <option value="updated">{t('code:github.filters.sortUpdated')}</option>
-          <option value="comments">{t('code:github.filters.sortComments')}</option>
-        </NativeSelect>
-        {stateFilter !== 'open' ? (
+                {t('code:github.filters.anyLabel')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {labels.map((entry) => (
+                <DropdownMenuCheckboxItem
+                  key={entry.name}
+                  checked={label === entry.name}
+                  onSelect={(event) => event.preventDefault()}
+                  onCheckedChange={() => {
+                    setPage(1);
+                    setLabel((current) => (current === entry.name ? '' : entry.name));
+                  }}
+                >
+                  {entry.name}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <NativeSelect
-            value={reason}
-            className="h-7 w-auto pl-2 pr-7 text-[11px]"
+            value={milestone}
+            className="h-8 max-w-40 pl-2.5 pr-7 text-[11px]"
             wrapperClassName="w-auto shrink-0"
-            aria-label={t('code:github.filters.closeReason')}
+            aria-label={t('code:github.filters.milestone')}
             onChange={(event) => {
               setPage(1);
-              setReason(event.target.value);
+              setMilestone(event.target.value);
             }}
           >
-            <option value="">{t('code:github.filters.closeReason')}</option>
-            <option value="completed">{t('code:github.filters.reasonCompleted')}</option>
-            <option value="not_planned">{t('code:github.filters.reasonNotPlanned')}</option>
+            <option value="">{t('code:github.filters.anyMilestone')}</option>
+            {milestones.map((entry) => (
+              <option key={entry.number} value={String(entry.number)}>
+                {entry.title}
+              </option>
+            ))}
           </NativeSelect>
-        ) : null}
-        <Button
-          size="sm"
-          variant={mine ? 'primary' : 'ghost'}
-          className="h-7 px-2 text-[11px]"
-          leftIcon={<UserRound aria-hidden className="size-3.5" strokeWidth={1.75} />}
-          aria-pressed={mine}
-          onClick={() => {
-            setPage(1);
-            setMine((value) => !value);
-          }}
-        >
-          {t('code:github.filters.mine')}
-        </Button>
-        <Button
-          size="sm"
-          variant={assignedToMe ? 'primary' : 'ghost'}
-          className="h-7 px-2 text-[11px]"
-          leftIcon={<UserRoundCheck aria-hidden className="size-3.5" strokeWidth={1.75} />}
-          aria-pressed={assignedToMe}
-          onClick={() => {
-            setPage(1);
-            setAssignedToMe((value) => !value);
-          }}
-        >
-          {t('code:github.filters.assignedToMe')}
-        </Button>
+          <NativeSelect
+            value={sort}
+            className="h-8 w-auto pl-2.5 pr-7 text-[11px]"
+            wrapperClassName="w-auto shrink-0"
+            aria-label={t('code:github.filters.sort')}
+            onChange={(event) => {
+              setPage(1);
+              setSort(event.target.value);
+            }}
+          >
+            <option value="created">{t('code:github.filters.sortCreated')}</option>
+            <option value="updated">{t('code:github.filters.sortUpdated')}</option>
+            <option value="comments">{t('code:github.filters.sortComments')}</option>
+          </NativeSelect>
+          {stateFilter !== 'open' ? (
+            <NativeSelect
+              value={reason}
+              className="h-8 w-auto pl-2.5 pr-7 text-[11px]"
+              wrapperClassName="w-auto shrink-0"
+              aria-label={t('code:github.filters.closeReason')}
+              onChange={(event) => {
+                setPage(1);
+                setReason(event.target.value);
+              }}
+            >
+              <option value="">{t('code:github.filters.closeReason')}</option>
+              <option value="completed">{t('code:github.filters.reasonCompleted')}</option>
+              <option value="not_planned">{t('code:github.filters.reasonNotPlanned')}</option>
+            </NativeSelect>
+          ) : null}
+          <Button
+            size="sm"
+            variant={mine ? 'subtle' : 'ghost'}
+            className="h-8 rounded-full px-2.5 text-[11px]"
+            leftIcon={<UserRound aria-hidden className="size-3.5" strokeWidth={1.75} />}
+            aria-pressed={mine}
+            onClick={() => {
+              setPage(1);
+              setMine((value) => !value);
+            }}
+          >
+            {t('code:github.filters.mine')}
+          </Button>
+          <Button
+            size="sm"
+            variant={assignedToMe ? 'subtle' : 'ghost'}
+            className="h-8 rounded-full px-2.5 text-[11px]"
+            leftIcon={<UserRoundCheck aria-hidden className="size-3.5" strokeWidth={1.75} />}
+            aria-pressed={assignedToMe}
+            onClick={() => {
+              setPage(1);
+              setAssignedToMe((value) => !value);
+            }}
+          >
+            {t('code:github.filters.assignedToMe')}
+          </Button>
+        </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         {awaitingList || (list?.loading && !list.data) ? (
           <GitHubLoading label={t('code:github.loading')} />
         ) : list?.error ? (
-          <div className="p-3">
-            <GitHubErrorState
-              message={list.error}
-              onRetry={() => void loadIssues(workspaceId, filter, { refresh: true })}
-            />
-          </div>
+          <GitHubErrorState
+            message={list.error}
+            onRetry={() => void loadIssues(workspaceId, filter, { refresh: true })}
+          />
         ) : items.length === 0 ? (
           <GitHubEmptyState
             icon="issue"
@@ -352,62 +364,75 @@ export function GitHubIssuesView({ tab, className }: GitHubIssuesViewProps) {
             description={t('code:github.issues.emptyDescription')}
           />
         ) : (
-          <ul className="flex flex-col divide-y divide-border">
-            {items.map((issue) => (
-              <li key={issue.number}>
-                <button
-                  type="button"
-                  onClick={() => openIssue({ workspaceId, number: issue.number, title: issue.title })}
-                  className={cn(
-                    'flex w-full min-w-0 flex-col gap-1 px-3 py-2.5 text-left transition-colors',
-                    'hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                  )}
+          <ul className="flex flex-col gap-2">
+            {items.map((issue) => {
+              const open = issue.state === 'open';
+              return (
+                <li
+                  key={issue.number}
+                  className="ui-card agent-reveal agent-lift group rounded-2xl bg-surface transition-colors hover:bg-surface-hover/80 focus-within:bg-surface-hover/60"
                 >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <IssueStatusBadge issue={issue} />
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">
-                      {issue.title}
-                    </span>
-                    <span className="shrink-0 text-[11px] text-foreground-subtle">
-                      #{issue.number}
-                    </span>
-                  </span>
-                  <span className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-foreground-muted">
-                    <span className="truncate">{issue.author.login}</span>
-                    {issue.assignees.length ? (
-                      <span className="inline-flex min-w-0 items-center gap-1">
-                        <UserRound aria-hidden className="size-3" strokeWidth={1.75} />
-                        <span className="truncate">
-                          {issue.assignees.map((user) => user.login).join(', ')}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openIssue({ workspaceId, number: issue.number, title: issue.title })
+                    }
+                    className="flex w-full min-w-0 items-start gap-3 rounded-2xl p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+                  >
+                    <AgentIconTile
+                      icon={open ? CircleDot : CircleCheck}
+                      tone={open ? 'success' : 'accent'}
+                      size="md"
+                      className="size-9"
+                    />
+                    <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                      <span className="flex min-w-0 flex-wrap items-center gap-2">
+                        <IssueStatusBadge issue={issue} />
+                        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground transition-colors group-hover:text-accent">
+                          {issue.title}
+                        </span>
+                        <span className="shrink-0 text-[11px] tabular-nums text-foreground-subtle">
+                          #{issue.number}
                         </span>
                       </span>
-                    ) : null}
-                    {issue.milestone ? <span className="truncate">{issue.milestone}</span> : null}
-                    {issue.comments > 0 ? (
-                      <span className="inline-flex shrink-0 items-center gap-1">
-                        <MessageSquare aria-hidden className="size-3" strokeWidth={1.75} />
-                        {issue.comments}
+                      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-foreground-muted">
+                        <span className="truncate">{issue.author.login}</span>
+                        {issue.assignees.length ? (
+                          <span className="inline-flex min-w-0 items-center gap-1">
+                            <UserRound aria-hidden className="size-3" strokeWidth={1.75} />
+                            <span className="truncate">
+                              {issue.assignees.map((user) => user.login).join(', ')}
+                            </span>
+                          </span>
+                        ) : null}
+                        {issue.milestone ? <span className="truncate">{issue.milestone}</span> : null}
+                        {issue.comments > 0 ? (
+                          <span className="inline-flex shrink-0 items-center gap-1">
+                            <MessageSquare aria-hidden className="size-3" strokeWidth={1.75} />
+                            <span className="tabular-nums">{issue.comments}</span>
+                          </span>
+                        ) : null}
+                        <span className="ml-auto shrink-0 text-foreground-subtle">
+                          {formatGitHubDate(issue.updatedAt)}
+                        </span>
                       </span>
-                    ) : null}
-                    <span className="ml-auto shrink-0 text-foreground-subtle">
-                      {formatGitHubDate(issue.updatedAt)}
+                      <GitHubLabelChips labels={issue.labels} max={4} />
                     </span>
-                  </span>
-                  <GitHubLabelChips labels={issue.labels} max={4} />
-                </button>
-              </li>
-            ))}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
 
-      <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-3 py-1.5 text-[11px] text-foreground-muted">
+      <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-border/60 px-4 py-2 text-[11px] text-foreground-muted">
         <span>{t('code:github.pagination.page', { page })}</span>
         <span className="flex items-center gap-1">
           <Button
             size="sm"
             variant="ghost"
-            className="h-6 px-2 text-[11px]"
+            className="h-7 rounded-full px-2.5 text-[11px]"
             disabled={page <= 1 || (list?.loading ?? false)}
             onClick={() => setPage((value) => Math.max(1, value - 1))}
           >
@@ -416,7 +441,7 @@ export function GitHubIssuesView({ tab, className }: GitHubIssuesViewProps) {
           <Button
             size="sm"
             variant="ghost"
-            className="h-6 px-2 text-[11px]"
+            className="h-7 rounded-full px-2.5 text-[11px]"
             disabled={!list?.data?.hasNext || (list?.loading ?? false)}
             onClick={() => setPage((value) => value + 1)}
           >
@@ -521,12 +546,19 @@ export function GitHubNewIssueDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent size="lg">
-        <DialogHeader>
-          <DialogTitle>{t('code:github.newIssue.title')}</DialogTitle>
-          <DialogDescription>{t('code:github.newIssue.description')}</DialogDescription>
+        <DialogHeader className="gap-2.5">
+          <div className="flex items-start gap-3">
+            <AgentIconTile icon={CircleDot} tone="accent" size="md" />
+            <div className="min-w-0 flex-1">
+              <DialogTitle>{t('code:github.newIssue.title')}</DialogTitle>
+              <DialogDescription className="mt-1">
+                {t('code:github.newIssue.description')}
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
-        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-6 pb-4">
-          <label className="flex flex-col gap-1 text-[12px] font-medium text-foreground-muted">
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-6 pb-5">
+          <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
             {t('code:github.newPr.fieldTitle')}
             <Input
               value={title}
@@ -535,8 +567,8 @@ export function GitHubNewIssueDialog({
               placeholder={t('code:github.newPr.titlePlaceholder')}
               onChange={(event) => setTitle(event.target.value)}
             />
-          </label>
-          <label className="flex flex-col gap-1 text-[12px] font-medium text-foreground-muted">
+          </Label>
+          <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
             {t('code:github.newIssue.body')}
             <Textarea
               value={body}
@@ -545,62 +577,88 @@ export function GitHubNewIssueDialog({
               placeholder={t('code:github.newIssue.bodyPlaceholder')}
               onChange={(event) => setBody(event.target.value)}
             />
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]">
-                  {selectedLabels.length
-                    ? t('code:github.newIssue.labelsCount', { count: selectedLabels.length })
-                    : t('code:github.newIssue.labels')}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="max-h-72 min-w-52 overflow-y-auto">
-                <DropdownMenuLabel>{t('code:github.newIssue.labels')}</DropdownMenuLabel>
-                {labels.length === 0 ? (
-                  <DropdownMenuItem disabled>{t('code:github.emptyOptions')}</DropdownMenuItem>
-                ) : (
-                  labels.map((entry) => (
-                    <DropdownMenuCheckboxItem
-                      key={entry}
-                      checked={selectedLabels.includes(entry)}
-                      onSelect={(event) => event.preventDefault()}
-                      onCheckedChange={() => setSelectedLabels((list) => toggle(list, entry))}
-                    >
-                      {entry}
-                    </DropdownMenuCheckboxItem>
-                  ))
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]">
-                  {selectedAssignees.length
-                    ? t('code:github.newIssue.assigneesCount', { count: selectedAssignees.length })
-                    : t('code:github.newIssue.assignees')}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="max-h-72 min-w-52 overflow-y-auto">
-                <DropdownMenuLabel>{t('code:github.newIssue.assignees')}</DropdownMenuLabel>
-                {assignees.length === 0 ? (
-                  <DropdownMenuItem disabled>{t('code:github.emptyOptions')}</DropdownMenuItem>
-                ) : (
-                  assignees.map((entry) => (
-                    <DropdownMenuCheckboxItem
-                      key={entry}
-                      checked={selectedAssignees.includes(entry)}
-                      onSelect={(event) => event.preventDefault()}
-                      onCheckedChange={() => setSelectedAssignees((list) => toggle(list, entry))}
-                    >
-                      {entry}
-                    </DropdownMenuCheckboxItem>
-                  ))
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+          </Label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-[12px] font-medium text-foreground-muted">
+                {t('code:github.newIssue.labels')}
+              </span>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="h-9 w-full justify-between px-3"
+                    rightIcon={<ChevronDown aria-hidden className="size-3.5" strokeWidth={1.75} />}
+                  >
+                    <span className="truncate">
+                      {selectedLabels.length
+                        ? t('code:github.newIssue.labelsCount', { count: selectedLabels.length })
+                        : t('code:github.newIssue.labels')}
+                    </span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="max-h-72 min-w-52 overflow-y-auto">
+                  <DropdownMenuLabel>{t('code:github.newIssue.labels')}</DropdownMenuLabel>
+                  {labels.length === 0 ? (
+                    <DropdownMenuItem disabled>{t('code:github.emptyOptions')}</DropdownMenuItem>
+                  ) : (
+                    labels.map((entry) => (
+                      <DropdownMenuCheckboxItem
+                        key={entry}
+                        checked={selectedLabels.includes(entry)}
+                        onSelect={(event) => event.preventDefault()}
+                        onCheckedChange={() => setSelectedLabels((list) => toggle(list, entry))}
+                      >
+                        {entry}
+                      </DropdownMenuCheckboxItem>
+                    ))
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-[12px] font-medium text-foreground-muted">
+                {t('code:github.newIssue.assignees')}
+              </span>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="h-9 w-full justify-between px-3"
+                    rightIcon={<ChevronDown aria-hidden className="size-3.5" strokeWidth={1.75} />}
+                  >
+                    <span className="truncate">
+                      {selectedAssignees.length
+                        ? t('code:github.newIssue.assigneesCount', {
+                            count: selectedAssignees.length,
+                          })
+                        : t('code:github.newIssue.assignees')}
+                    </span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="max-h-72 min-w-52 overflow-y-auto">
+                  <DropdownMenuLabel>{t('code:github.newIssue.assignees')}</DropdownMenuLabel>
+                  {assignees.length === 0 ? (
+                    <DropdownMenuItem disabled>{t('code:github.emptyOptions')}</DropdownMenuItem>
+                  ) : (
+                    assignees.map((entry) => (
+                      <DropdownMenuCheckboxItem
+                        key={entry}
+                        checked={selectedAssignees.includes(entry)}
+                        onSelect={(event) => event.preventDefault()}
+                        onCheckedChange={() => setSelectedAssignees((list) => toggle(list, entry))}
+                      >
+                        {entry}
+                      </DropdownMenuCheckboxItem>
+                    ))
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
-          <label className="flex flex-col gap-1 text-[12px] font-medium text-foreground-muted">
+          <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
             {t('code:github.issue.milestone')}
             <NativeSelect
               value={milestone}
@@ -614,12 +672,8 @@ export function GitHubNewIssueDialog({
                 </option>
               ))}
             </NativeSelect>
-          </label>
-          {error ? (
-            <p role="alert" className="text-[12px] leading-relaxed text-danger">
-              {error}
-            </p>
-          ) : null}
+          </Label>
+          {error ? <GitHubErrorState message={error} /> : null}
         </div>
         <DialogFooter>
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>

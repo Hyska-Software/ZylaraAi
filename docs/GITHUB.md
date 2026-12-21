@@ -191,6 +191,14 @@ window gains focus (`useGitHubFocusRefresh`, minimum of 30 s) and mergeability
 
 All copy comes from `code:github.*` in `src/locales/{en,pt-BR,es}`.
 
+The surfaces follow the Clesson visual system (`docs/DESIGN.md` §3.2): flat
+canvas (no ambient glow), `.ui-card` for headers, toolbars, list cards, merge,
+files and commit groups, `.ui-info-card` for loading/empty/error notices,
+comments and activity, `AgentIconTile` markers and the default Radix `Tabs`
+capsule for the detail sections. Compact list filters and dialogs keep
+`SegmentedControl`. Queries, cache keys, mutations and i18n keys do not depend
+on the presentation layer.
+
 ## 10. Errors and limits
 
 `GitHubError` classifies `network`, `timeout`, `unauthorized`, `forbidden`,

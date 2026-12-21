@@ -14,14 +14,20 @@ import {
   ExternalLink,
   GitMerge,
   GitPullRequest,
+  History,
+  KeyRound,
   MessageSquare,
+  Pencil,
   RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
+  UserRound,
   XCircle,
 } from 'lucide-react';
 
+import { AgentIconTile } from '@/components/agents/AgentSurfaces';
 import {
   Badge,
   Button,
@@ -31,7 +37,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  IconButton,
   Input,
+  Label,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -150,52 +158,60 @@ export interface GitHubErrorStateProps {
   className?: string;
 }
 
-/** Inline error with a retry affordance. */
+/** Inline error with a retry affordance on the Clesson info surface. */
 export function GitHubErrorState({ message, onRetry, className }: GitHubErrorStateProps) {
   const { t } = useTranslation('code');
   return (
     <div
       role="alert"
       className={cn(
-        'flex flex-col items-start gap-2 rounded-xl bg-danger-soft px-3 py-2.5',
+        'ui-info-card flex flex-wrap items-start gap-3 rounded-2xl bg-surface/80 px-3.5 py-3',
         className,
       )}
     >
-      <p className="flex items-start gap-2 text-[12px] leading-relaxed text-foreground">
-        <XCircle aria-hidden className="mt-0.5 size-3.5 shrink-0 text-danger" strokeWidth={1.75} />
-        <span className="min-w-0 break-words">{message}</span>
-      </p>
-      {onRetry ? (
-        <Button
-          size="sm"
-          variant="secondary"
-          leftIcon={<RefreshCw className="size-3.5" strokeWidth={1.75} />}
-          onClick={onRetry}
-        >
-          {t('github.retry')}
-        </Button>
-      ) : null}
+      <AgentIconTile icon={XCircle} tone="danger" size="md" />
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p className="min-w-0 break-words text-[12px] leading-relaxed text-foreground">{message}</p>
+        {onRetry ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="w-fit"
+            leftIcon={<RefreshCw className="size-3.5" strokeWidth={1.75} />}
+            onClick={onRetry}
+          >
+            {t('github.retry')}
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }
 
 export interface GitHubEmptyStateProps {
-  icon?: 'merge' | 'issue' | 'search';
+  icon?: 'merge' | 'issue' | 'search' | 'activity' | 'checks';
   title: string;
   description?: string;
 }
 
 /** Centered empty state for lists and detail tabs. */
 export function GitHubEmptyState({ icon = 'search', title, description }: GitHubEmptyStateProps) {
-  const Icon = icon === 'merge' ? GitPullRequest : icon === 'issue' ? CircleDot : Search;
+  const Icon =
+    icon === 'merge'
+      ? GitPullRequest
+      : icon === 'issue'
+        ? CircleDot
+        : icon === 'activity'
+          ? History
+          : icon === 'checks'
+            ? CircleCheck
+            : Search;
   return (
-    <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-      <span className="flex size-9 items-center justify-center rounded-xl bg-surface-hover text-foreground-muted">
-        <Icon aria-hidden className="size-4" strokeWidth={1.75} />
-      </span>
+    <div className="ui-info-card flex flex-col items-center gap-2.5 rounded-2xl bg-surface/80 px-6 py-8 text-center">
+      <AgentIconTile icon={Icon} tone="neutral" size="lg" />
       <p className="max-w-96 text-[13px] font-medium text-foreground">{title}</p>
       {description ? (
-        <p className="max-w-96 text-[12px] leading-relaxed text-foreground-muted">{description}</p>
+        <p className="max-w-md text-[12px] leading-relaxed text-foreground-muted">{description}</p>
       ) : null}
     </div>
   );
@@ -206,17 +222,29 @@ export interface GitHubLoadingProps {
   className?: string;
 }
 
-/** Centered spinner with a label (used while a tab loads for the first time). */
+/** Status line plus skeleton cards shown while a GitHub surface loads. */
 export function GitHubLoading({ label, className }: GitHubLoadingProps) {
   return (
-    <div
-      className={cn(
-        'flex flex-1 items-center justify-center gap-2 px-4 py-10 text-[12px] text-foreground-muted',
-        className,
-      )}
-    >
-      <Spinner size="sm" />
-      {label}
+    <div role="status" className={cn('flex flex-col gap-3', className)}>
+      <div className="ui-info-card flex items-center gap-2.5 rounded-2xl bg-surface/80 px-3.5 py-3 text-[12px] text-foreground-muted">
+        <Spinner size="sm" className="text-accent" />
+        <span>{label}</span>
+      </div>
+      <div aria-hidden="true" className="flex flex-col gap-2">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div
+            key={index}
+            className="ui-card flex min-w-0 items-center gap-3 rounded-2xl bg-surface p-3.5"
+          >
+            <span className="agent-skeleton block size-9 shrink-0 rounded-lg" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <span className="agent-skeleton block h-3.5 w-2/5 rounded-md" />
+              <span className="agent-skeleton block h-3 w-4/5 rounded-md" />
+            </div>
+            <span className="agent-skeleton block h-5 w-16 shrink-0 rounded-full" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -293,14 +321,21 @@ export function GitHubLabelChips({
         <span
           key={label.name}
           title={label.description ?? label.name}
-          className="inline-flex h-[18px] max-w-32 items-center truncate rounded-full px-1.5 text-[10px] font-medium text-foreground-muted"
+          className="inline-flex h-[18px] max-w-32 items-center gap-1 rounded-full bg-surface-hover px-1.5 text-[10px] font-medium text-foreground-muted"
           style={
             label.color
-              ? { borderColor: `#${label.color}`, backgroundColor: `#${label.color}22` }
+              ? { backgroundColor: `#${label.color}22` }
               : undefined
           }
         >
-          {label.name}
+          {label.color ? (
+            <span
+              aria-hidden="true"
+              className="size-1.5 shrink-0 rounded-full"
+              style={{ backgroundColor: `#${label.color}` }}
+            />
+          ) : null}
+          <span className="truncate">{label.name}</span>
         </span>
       ))}
       {hidden > 0 ? <span className="text-[10px] text-foreground-subtle">+{hidden}</span> : null}
@@ -369,7 +404,7 @@ export function GitHubMultiPicker({
           size="sm"
           variant="ghost"
           disabled={disabled}
-          className="h-6 px-2 text-[11px]"
+          className="h-7 rounded-full px-2.5 text-[11px]"
           title={label}
         >
           {selected.length ? `${label}: ${selected.length}` : emptyLabel}
@@ -377,10 +412,10 @@ export function GitHubMultiPicker({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72">
         <div className="flex flex-col">
-          <p className="border-b border-border px-3 py-2 text-[11px] font-semibold text-foreground-muted">
+          <p className="border-b border-border/60 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-foreground-subtle">
             {label}
           </p>
-          <div className="max-h-64 overflow-y-auto p-1">
+          <div className="max-h-64 overflow-y-auto p-1.5">
             {entries.length === 0 ? (
               <p className="px-2 py-3 text-[11px] text-foreground-subtle">
                 {t('github.emptyOptions')}
@@ -395,15 +430,15 @@ export function GitHubMultiPicker({
                     aria-pressed={active}
                     onClick={() => toggle(option.value)}
                     className={cn(
-                      'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors hover:bg-surface-hover',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                      active ? 'text-foreground' : 'text-foreground-muted',
+                      'flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12px] transition-colors hover:bg-surface-hover',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
+                      active ? 'bg-accent-soft/60 text-foreground' : 'text-foreground-muted',
                     )}
                   >
                     <span
                       className={cn(
-                        'flex size-4 shrink-0 items-center justify-center rounded ',
-                        active && ' bg-accent-soft text-accent',
+                        'flex size-4 shrink-0 items-center justify-center rounded-md ring-1 ring-inset',
+                        active ? 'bg-accent-soft text-accent ring-accent/30' : 'ring-border/70',
                       )}
                     >
                       {active ? <Check aria-hidden className="size-3" strokeWidth={2.5} /> : null}
@@ -419,11 +454,11 @@ export function GitHubMultiPicker({
               })
             )}
           </div>
-          <div className="flex items-center justify-between gap-2 border-t border-border px-2 py-2">
+          <div className="flex items-center justify-between gap-2 border-t border-border/60 px-2 py-2">
             <Button size="sm" variant="ghost" onClick={() => setDraft([])}>
               {t('github.pickers.clear')}
             </Button>
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-1.5">
               <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
                 {t('github.cancel')}
               </Button>
@@ -484,7 +519,7 @@ export function GitHubSinglePicker({
           size="sm"
           variant="ghost"
           disabled={disabled}
-          className="h-6 max-w-48 px-2 text-[11px]"
+          className="h-7 max-w-48 rounded-full px-2.5 text-[11px]"
           title={label}
         >
           <span className="truncate">
@@ -494,21 +529,24 @@ export function GitHubSinglePicker({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64">
         <div className="flex flex-col">
-          <p className="border-b border-border px-3 py-2 text-[11px] font-semibold text-foreground-muted">
+          <p className="border-b border-border/60 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-foreground-subtle">
             {label}
           </p>
-          <div className="max-h-64 overflow-y-auto p-1">
+          <div className="max-h-64 overflow-y-auto p-1.5">
             <button
               type="button"
               aria-pressed={!selected}
               onClick={() => choose(null)}
-              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className={cn(
+                'flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12px] transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
+                !selected ? 'bg-accent-soft/60 text-foreground' : 'text-foreground-muted',
+              )}
             >
               <span
                 aria-hidden
                 className={cn(
-                  'flex size-4 shrink-0 items-center justify-center rounded',
-                  !selected && 'bg-accent-soft text-accent',
+                  'flex size-4 shrink-0 items-center justify-center rounded-md ring-1 ring-inset',
+                  !selected ? 'bg-accent-soft text-accent ring-accent/30' : 'ring-border/70',
                 )}
               >
                 {!selected ? <Check aria-hidden className="size-3" strokeWidth={2.5} /> : null}
@@ -523,13 +561,16 @@ export function GitHubSinglePicker({
                   type="button"
                   aria-pressed={active}
                   onClick={() => choose(option.value)}
-                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                  className={cn(
+                    'flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12px] transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
+                    active ? 'bg-accent-soft/60 text-foreground' : 'text-foreground-muted',
+                  )}
                 >
                   <span
                     aria-hidden
                     className={cn(
-                      'flex size-4 shrink-0 items-center justify-center rounded',
-                      active && 'bg-accent-soft text-accent',
+                      'flex size-4 shrink-0 items-center justify-center rounded-md ring-1 ring-inset',
+                      active ? 'bg-accent-soft text-accent ring-accent/30' : 'ring-border/70',
                     )}
                   >
                     {active ? <Check aria-hidden className="size-3" strokeWidth={2.5} /> : null}
@@ -539,7 +580,7 @@ export function GitHubSinglePicker({
               );
             })}
           </div>
-          <div className="flex justify-end border-t border-border px-2 py-2">
+          <div className="flex justify-end border-t border-border/60 px-2 py-2">
             <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
               {t('github.cancel')}
             </Button>
@@ -627,50 +668,54 @@ export function GitHubComments({
                 comment.author.login.toLowerCase() === currentLogin.toLowerCase(),
             );
             return (
-              <li key={comment.id} className="rounded-xl bg-surface p-3">
-                <div className="flex min-w-0 items-center gap-2 text-[11px] text-foreground-subtle">
+              <li key={comment.id} className="ui-info-card rounded-2xl bg-surface/80 p-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-foreground-subtle">
+                  <AgentIconTile icon={UserRound} tone="neutral" size="sm" />
                   <span className="font-medium text-foreground-muted">{comment.author.login}</span>
                   <span className="shrink-0">{formatGitHubDate(comment.createdAt)}</span>
                   {comment.authorAssociation ? (
                     <Badge tone="outline">{comment.authorAssociation.toLowerCase()}</Badge>
                   ) : null}
-                  <span className="ml-auto flex shrink-0 items-center gap-1">
+                  <span className="ml-auto flex shrink-0 items-center gap-0.5">
                     {own && onUpdate ? (
-                      <button
-                        type="button"
-                        className="rounded px-1.5 py-0.5 text-[11px] text-foreground-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+                      <IconButton
+                        label={t('github.comments.edit')}
+                        size="sm"
+                        variant="ghost"
                         onClick={() => {
                           setEditingId(comment.id);
                           setEditingBody(comment.body);
                         }}
                       >
-                        {t('github.comments.edit')}
-                      </button>
+                        <Pencil aria-hidden className="size-3.5" strokeWidth={1.75} />
+                      </IconButton>
                     ) : null}
                     {own && onDelete ? (
-                      <button
-                        type="button"
-                        className="rounded px-1.5 py-0.5 text-[11px] text-foreground-muted transition-colors hover:bg-surface-hover hover:text-danger"
+                      <IconButton
+                        label={t('github.comments.delete')}
+                        size="sm"
+                        variant="ghost"
+                        className="hover:text-danger"
                         onClick={() => setConfirmingDelete(comment.id)}
                       >
-                        {t('github.comments.delete')}
-                      </button>
+                        <Trash2 aria-hidden className="size-3.5" strokeWidth={1.75} />
+                      </IconButton>
                     ) : null}
                     {comment.htmlUrl ? (
-                      <button
-                        type="button"
-                        className="rounded p-0.5 text-foreground-subtle transition-colors hover:text-foreground"
-                        aria-label={t('github.openOnGitHub')}
+                      <IconButton
+                        label={t('github.openOnGitHub')}
+                        size="sm"
+                        variant="ghost"
                         onClick={() => void openExternalUrl(comment.htmlUrl ?? '')}
                       >
                         <ExternalLink aria-hidden className="size-3.5" strokeWidth={1.75} />
-                      </button>
+                      </IconButton>
                     ) : null}
                   </span>
                 </div>
 
                 {confirmingDelete === comment.id ? (
-                  <div className="mt-2 flex items-center gap-2 rounded-lg bg-danger-soft px-2.5 py-2 text-[11px] text-foreground">
+                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-danger-soft px-3 py-2 text-[11px] text-foreground">
                     <span className="min-w-0 flex-1">{t('github.comments.confirmDelete')}</span>
                     <Button size="sm" variant="ghost" onClick={() => setConfirmingDelete(null)}>
                       {t('github.cancel')}
@@ -708,7 +753,7 @@ export function GitHubComments({
                     </div>
                   </div>
                 ) : (
-                  <Markdown content={comment.body} className="mt-1.5 text-[12.5px]" />
+                  <Markdown content={comment.body} className="mt-2 text-[12.5px]" />
                 )}
               </li>
             );
@@ -716,7 +761,7 @@ export function GitHubComments({
         </ul>
       )}
 
-      <div className="flex flex-col gap-2">
+      <div className="ui-composer-card flex flex-col gap-2 rounded-2xl bg-surface p-2.5">
         <Textarea
           value={body}
           onChange={(event) => setBody(event.target.value)}
@@ -784,12 +829,17 @@ export function GitHubConnectDialog({ open, workspaceId, onOpenChange }: GitHubC
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md">
-        <DialogHeader>
-          <DialogTitle>{t('github.connect.title')}</DialogTitle>
-          <DialogDescription>{t('github.connect.description')}</DialogDescription>
+        <DialogHeader className="gap-2.5">
+          <div className="flex items-start gap-3">
+            <AgentIconTile icon={KeyRound} tone="accent" size="md" />
+            <div className="min-w-0 flex-1">
+              <DialogTitle>{t('github.connect.title')}</DialogTitle>
+              <DialogDescription className="mt-1">{t('github.connect.description')}</DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
-        <div className="flex flex-col gap-3 px-6 pb-4">
-          <label className="flex flex-col gap-1 text-[12px] font-medium text-foreground-muted">
+        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-6 pb-4">
+          <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
             {t('github.connect.tokenLabel')}
             <Input
               type="password"
@@ -800,25 +850,29 @@ export function GitHubConnectDialog({ open, workspaceId, onOpenChange }: GitHubC
               placeholder={t('github.connect.placeholder')}
               aria-label={t('github.connect.tokenLabel')}
             />
-          </label>
-          <p className="text-[11px] leading-relaxed text-foreground-subtle">
-            {t('github.connect.scopes')}
-          </p>
+          </Label>
+          <div className="ui-info-card flex items-start gap-2.5 rounded-2xl bg-surface/80 px-3 py-2.5">
+            <AgentIconTile icon={ShieldCheck} tone="neutral" size="sm" />
+            <p className="min-w-0 flex-1 text-[11px] leading-relaxed text-foreground-muted">
+              {t('github.connect.scopes')}
+            </p>
+          </div>
           <button
             type="button"
-            className="inline-flex w-fit items-center gap-1 text-[11px] text-accent hover:underline"
+            className="inline-flex w-fit items-center gap-1 rounded-lg text-[11px] text-accent transition-colors hover:text-accent-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             onClick={() => void openExternalUrl(CREATE_TOKEN_URL)}
           >
             {t('github.connect.createToken')}
             <ExternalLink aria-hidden className="size-3" strokeWidth={1.75} />
           </button>
-          {error ? <p className="text-[11px] text-danger">{error}</p> : null}
+          {error ? <GitHubErrorState message={error} /> : null}
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
             {t('github.cancel')}
           </Button>
           <Button
+            size="sm"
             variant="primary"
             loading={busy}
             disabled={!token.trim()}

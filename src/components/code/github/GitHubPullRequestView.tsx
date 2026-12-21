@@ -17,7 +17,9 @@ import {
   CircleDot,
   CircleSlash,
   ExternalLink,
+  FileText,
   GitBranch,
+  GitMerge,
   GitPullRequest,
   MessageSquare,
   MoreHorizontal,
@@ -29,6 +31,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { AgentIconTile } from '@/components/agents/AgentSurfaces';
 import { Markdown } from '@/components/chat/Markdown';
 import { openExternalUrl } from '@/components/chat/external';
 import {
@@ -48,9 +51,14 @@ import {
   DropdownMenuTrigger,
   IconButton,
   Input,
+  Label,
   NativeSelect,
   SegmentedControl,
   Switch,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   Textarea,
 } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -195,27 +203,33 @@ export function GitHubPullRequestView({ tab, className }: GitHubPullRequestViewP
 
   if (!detailState || (detailState.loading && !detail)) {
     return (
-      <div className={cn('flex min-h-0 flex-1 flex-col', className)}>
-        <GitHubLoading label={t('code:github.loading')} />
+      <div className={cn('flex min-h-0 flex-1 flex-col bg-background', className)}>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <GitHubLoading label={t('code:github.loading')} />
+        </div>
       </div>
     );
   }
 
   if (detailState?.error && !detail) {
     return (
-      <div className={cn('flex min-h-0 flex-1 flex-col p-3', className)}>
-        <GitHubErrorState
-          message={detailState.error}
-          onRetry={() => void loadPullRequest(workspaceId, tab.number, { refresh: true })}
-        />
+      <div className={cn('flex min-h-0 flex-1 flex-col bg-background', className)}>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <GitHubErrorState
+            message={detailState.error}
+            onRetry={() => void loadPullRequest(workspaceId, tab.number, { refresh: true })}
+          />
+        </div>
       </div>
     );
   }
 
   if (!detail) {
     return (
-      <div className={cn('flex min-h-0 flex-1 flex-col', className)}>
-        <GitHubEmptyState icon="merge" title={t('code:github.pr.notFound')} />
+      <div className={cn('flex min-h-0 flex-1 flex-col bg-background', className)}>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <GitHubEmptyState icon="merge" title={t('code:github.pr.notFound')} />
+        </div>
       </div>
     );
   }
@@ -241,237 +255,278 @@ export function GitHubPullRequestView({ tab, className }: GitHubPullRequestViewP
       t('code:github.pr.draftSuccess'),
     );
 
+  const headerDraft = pr.draft && pr.state === 'open';
+  const headerIcon = pr.merged
+    ? GitMerge
+    : headerDraft
+      ? CircleDashed
+      : pr.state === 'open'
+        ? GitPullRequest
+        : XCircle;
+  const headerTone = pr.merged
+    ? 'accent'
+    : headerDraft
+      ? 'neutral'
+      : pr.state === 'open'
+        ? 'success'
+        : 'danger';
+
   return (
     <section
-      className={cn('flex min-h-0 flex-1 flex-col', className)}
+      className={cn('flex min-h-0 flex-1 flex-col bg-background', className)}
       aria-label={t('code:github.pr.aria', { number: pr.number })}
     >
-      <header className="flex shrink-0 flex-col gap-1.5 border-b border-border px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <PullRequestStatusBadge pr={pr} />
-          <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">
-            {pr.title} <span className="font-normal text-foreground-subtle">#{pr.number}</span>
-          </h2>
-          <IconButton
-            label={t('code:github.refresh')}
-            size="sm"
-            variant="ghost"
-            loading={busy === 'refresh'}
-            onClick={() => void run('refresh', () => Promise.resolve(), undefined)}
-          >
-            <RefreshCw aria-hidden className="size-4" strokeWidth={1.75} />
-          </IconButton>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton label={t('code:github.actions')} size="sm" variant="ghost">
-                <MoreHorizontal aria-hidden className="size-4" strokeWidth={1.75} />
+      <div className="shrink-0 px-4 pt-3">
+        <header className="ui-card flex flex-col gap-3 rounded-2xl bg-surface px-3.5 py-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <AgentIconTile
+              icon={headerIcon}
+              tone={headerTone}
+              size="md"
+              className="size-9"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <PullRequestStatusBadge pr={pr} />
+                <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">
+                  {pr.title}{' '}
+                  <span className="font-normal text-foreground-subtle">#{pr.number}</span>
+                </h2>
+              </div>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-foreground-muted">
+                <span className="inline-flex items-center gap-1">
+                  <GitPullRequest aria-hidden className="size-3.5" strokeWidth={1.75} />
+                  {pr.author.login}
+                </span>
+                {pr.headRef ? (
+                  <span className="inline-flex min-w-0 items-center gap-1 font-mono text-[10px] text-foreground-subtle">
+                    <span className="truncate">{pr.headRef}</span>
+                    <ArrowLeftRight aria-hidden className="size-3 shrink-0" strokeWidth={1.75} />
+                    <span className="truncate">{pr.baseRef}</span>
+                  </span>
+                ) : null}
+                <ChecksBadge checks={detail.checks} />
+                <GitHubReviewDecisionBadge
+                  decision={detail.reviewDecision ?? null}
+                  approved={detail.approvedCount}
+                  changesRequested={detail.changesRequestedCount}
+                />
+                {pr.changedFiles > 0 ? (
+                  <span className="shrink-0 tabular-nums">
+                    <span className="text-success">+{pr.additions}</span>{' '}
+                    <span className="text-danger">−{pr.deletions}</span> ·{' '}
+                    {t('code:github.pr.fileCount', { count: pr.changedFiles })}
+                  </span>
+                ) : null}
+                <span className="ml-auto shrink-0 text-foreground-subtle">
+                  {formatGitHubDate(pr.updatedAt)}
+                </span>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <IconButton
+                label={t('code:github.refresh')}
+                size="sm"
+                variant="ghost"
+                loading={busy === 'refresh'}
+                onClick={() => void run('refresh', () => Promise.resolve(), undefined)}
+              >
+                <RefreshCw aria-hidden className="size-4" strokeWidth={1.75} />
               </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-56">
-              <DropdownMenuLabel>{t('code:github.actions')}</DropdownMenuLabel>
-              <DropdownMenuItem
-                icon={<ExternalLink aria-hidden className="size-4" strokeWidth={1.75} />}
-                onSelect={() => void openExternalUrl(pr.htmlUrl)}
-              >
-                {t('code:github.openOnGitHub')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                icon={<GitBranch aria-hidden className="size-4" strokeWidth={1.75} />}
-                disabled={!pr.headRef || busy !== null}
-                onSelect={() =>
-                  void run(
-                    'checkout',
-                    async () => {
-                      const branch = await api.githubCheckoutPullRequest(workspaceId, pr.number);
-                      // The checkout moves HEAD in the workspace: let the Code
-                      // panel reload the tree, the branch and the changes.
-                      notifyCodeWorkspaceRefresh(workspaceId);
-                      toast.success(t('code:github.pr.checkoutSuccess', { branch }));
-                    },
-                  )
-                }
-              >
-                {t('code:github.pr.checkout')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                icon={<RefreshCw aria-hidden className="size-4" strokeWidth={1.75} />}
-                disabled={busy !== null || !behind}
-                onSelect={() => void updateBranch()}
-              >
-                {t('code:github.pr.updateBranch')}
-              </DropdownMenuItem>
-              {pr.draft && detail.nodeId && graphqlAvailable ? (
-                <DropdownMenuItem
-                  icon={<ShieldCheck aria-hidden className="size-4" strokeWidth={1.75} />}
-                  disabled={busy !== null}
-                  onSelect={() =>
-                    void run(
-                      'ready',
-                      () => api.githubMarkPullRequestReady(workspaceId, detail.nodeId ?? ''),
-                      t('code:github.pr.readySuccess'),
-                    )
-                  }
-                >
-                  {t('code:github.pr.ready')}
-                </DropdownMenuItem>
-              ) : null}
-              {canConvertToDraft ? (
-                <DropdownMenuItem
-                  icon={<CircleDashed aria-hidden className="size-4" strokeWidth={1.75} />}
-                  disabled={busy !== null}
-                  onSelect={() => void convertToDraft()}
-                >
-                  {t('code:github.pr.convertToDraft')}
-                </DropdownMenuItem>
-              ) : null}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                icon={<Pencil aria-hidden className="size-4" strokeWidth={1.75} />}
-                onSelect={() => setEditOpen(true)}
-              >
-                {t('code:github.pr.edit')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                icon={
-                  isOpen ? (
-                    <XCircle aria-hidden className="size-4" strokeWidth={1.75} />
-                  ) : (
-                    <CircleDot aria-hidden className="size-4" strokeWidth={1.75} />
-                  )
-                }
-                disabled={busy !== null || pr.merged}
-                onSelect={() =>
-                  void run(
-                    'state',
-                    () =>
-                      api.githubUpdatePullRequest(workspaceId, pr.number, {
-                        stateValue: isOpen ? 'closed' : 'open',
-                      }),
-                    isOpen ? t('code:github.pr.closed') : t('code:github.pr.reopened'),
-                  )
-                }
-              >
-                {isOpen ? t('code:github.pr.closeAction') : t('code:github.pr.reopenAction')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <IconButton label={t('code:github.actions')} size="sm" variant="ghost">
+                    <MoreHorizontal aria-hidden className="size-4" strokeWidth={1.75} />
+                  </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-56">
+                  <DropdownMenuLabel>{t('code:github.actions')}</DropdownMenuLabel>
+                  <DropdownMenuItem
+                    icon={<ExternalLink aria-hidden className="size-4" strokeWidth={1.75} />}
+                    onSelect={() => void openExternalUrl(pr.htmlUrl)}
+                  >
+                    {t('code:github.openOnGitHub')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    icon={<GitBranch aria-hidden className="size-4" strokeWidth={1.75} />}
+                    disabled={!pr.headRef || busy !== null}
+                    onSelect={() =>
+                      void run(
+                        'checkout',
+                        async () => {
+                          const branch = await api.githubCheckoutPullRequest(workspaceId, pr.number);
+                          // The checkout moves HEAD in the workspace: let the Code
+                          // panel reload the tree, the branch and the changes.
+                          notifyCodeWorkspaceRefresh(workspaceId);
+                          toast.success(t('code:github.pr.checkoutSuccess', { branch }));
+                        },
+                      )
+                    }
+                  >
+                    {t('code:github.pr.checkout')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    icon={<RefreshCw aria-hidden className="size-4" strokeWidth={1.75} />}
+                    disabled={busy !== null || !behind}
+                    onSelect={() => void updateBranch()}
+                  >
+                    {t('code:github.pr.updateBranch')}
+                  </DropdownMenuItem>
+                  {pr.draft && detail.nodeId && graphqlAvailable ? (
+                    <DropdownMenuItem
+                      icon={<ShieldCheck aria-hidden className="size-4" strokeWidth={1.75} />}
+                      disabled={busy !== null}
+                      onSelect={() =>
+                        void run(
+                          'ready',
+                          () => api.githubMarkPullRequestReady(workspaceId, detail.nodeId ?? ''),
+                          t('code:github.pr.readySuccess'),
+                        )
+                      }
+                    >
+                      {t('code:github.pr.ready')}
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canConvertToDraft ? (
+                    <DropdownMenuItem
+                      icon={<CircleDashed aria-hidden className="size-4" strokeWidth={1.75} />}
+                      disabled={busy !== null}
+                      onSelect={() => void convertToDraft()}
+                    >
+                      {t('code:github.pr.convertToDraft')}
+                    </DropdownMenuItem>
+                  ) : null}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    icon={<Pencil aria-hidden className="size-4" strokeWidth={1.75} />}
+                    onSelect={() => setEditOpen(true)}
+                  >
+                    {t('code:github.pr.edit')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    icon={
+                      isOpen ? (
+                        <XCircle aria-hidden className="size-4" strokeWidth={1.75} />
+                      ) : (
+                        <CircleDot aria-hidden className="size-4" strokeWidth={1.75} />
+                      )
+                    }
+                    disabled={busy !== null || pr.merged}
+                    onSelect={() =>
+                      void run(
+                        'state',
+                        () =>
+                          api.githubUpdatePullRequest(workspaceId, pr.number, {
+                            stateValue: isOpen ? 'closed' : 'open',
+                          }),
+                        isOpen ? t('code:github.pr.closed') : t('code:github.pr.reopened'),
+                      )
+                    }
+                  >
+                    {isOpen ? t('code:github.pr.closeAction') : t('code:github.pr.reopenAction')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-wrap items-center gap-1">
+            <GitHubLabelChips labels={pr.labels} max={6} />
+            <GitHubMultiPicker
+              label={t('code:github.pr.labels')}
+              emptyLabel={t('code:github.pr.clearLabels')}
+              options={labelOptions}
+              selected={pr.labels.map((label) => label.name)}
+              disabled={busy !== null || !isOpen}
+              onApply={(values) =>
+                run(
+                  'labels',
+                  () => api.githubSetLabels(workspaceId, pr.number, values),
+                  t('code:github.pr.saved'),
+                )
+              }
+            />
+            <GitHubMultiPicker
+              label={t('code:github.pr.assignees')}
+              emptyLabel={t('code:github.pr.clearAssignees')}
+              options={userOptions}
+              selected={detail.assignees.map((user) => user.login)}
+              disabled={busy !== null || !isOpen}
+              onApply={(values) =>
+                run(
+                  'assignees',
+                  () => api.githubSetAssignees(workspaceId, pr.number, values),
+                  t('code:github.pr.saved'),
+                )
+              }
+            />
+            <GitHubMultiPicker
+              label={t('code:github.pr.reviewers')}
+              emptyLabel={t('code:github.pr.clearReviewers')}
+              options={userOptions.filter((option) => option.value !== pr.author.login)}
+              selected={detail.requestedReviewers.map((user) => user.login)}
+              disabled={busy !== null || !isOpen}
+              onApply={(values) =>
+                run(
+                  'reviewers',
+                  () => api.githubRequestReviewers(workspaceId, pr.number, values),
+                  t('code:github.pr.saved'),
+                )
+              }
+            />
+            {detail.milestone ? (
+              <Badge tone="outline">{detail.milestone.title}</Badge>
+            ) : null}
+          </div>
+        </header>
+      </div>
+
+      <Tabs
+        value={section}
+        onValueChange={(value) => setSection(value as PrSection)}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 pt-3">
+          <TabsList aria-label={t('code:github.pr.sections')} className="w-fit shrink-0">
+            <TabsTrigger value="conversation">
+              {t('code:github.pr.tabs.conversation')}
+            </TabsTrigger>
+            <TabsTrigger value="files">{t('code:github.pr.tabs.files')}</TabsTrigger>
+            <TabsTrigger value="commits">{t('code:github.pr.tabs.commits')}</TabsTrigger>
+            <TabsTrigger value="checks">{t('code:github.pr.tabs.checks')}</TabsTrigger>
+          </TabsList>
+          {isOpen ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="ml-auto"
+              leftIcon={<ShieldCheck aria-hidden className="size-3.5" strokeWidth={1.75} />}
+              disabled={busy !== null}
+              onClick={() => setReviewOpen(true)}
+            >
+              {t('code:github.pr.review')}
+            </Button>
+          ) : null}
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-foreground-muted">
-          <span className="inline-flex items-center gap-1">
-            <GitPullRequest aria-hidden className="size-3.5" strokeWidth={1.75} />
-            {pr.author.login}
-          </span>
-          {pr.headRef ? (
-            <span className="inline-flex min-w-0 items-center gap-1 font-mono text-[10px] text-foreground-subtle">
-              <span className="truncate">{pr.headRef}</span>
-              <ArrowLeftRight aria-hidden className="size-3 shrink-0" strokeWidth={1.75} />
-              <span className="truncate">{pr.baseRef}</span>
-            </span>
-          ) : null}
-          <ChecksBadge checks={detail.checks} />
-          <GitHubReviewDecisionBadge
-            decision={detail.reviewDecision ?? null}
-            approved={detail.approvedCount}
-            changesRequested={detail.changesRequestedCount}
-          />
-          {pr.changedFiles > 0 ? (
-            <span>
-              <span className="text-success">+{pr.additions}</span>{' '}
-              <span className="text-danger">−{pr.deletions}</span> ·{' '}
-              {t('code:github.pr.fileCount', { count: pr.changedFiles })}
-            </span>
-          ) : null}
-          <span className="ml-auto shrink-0 text-foreground-subtle">
-            {formatGitHubDate(pr.updatedAt)}
-          </span>
-        </div>
-
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
-          <GitHubLabelChips labels={pr.labels} max={6} />
-          <GitHubMultiPicker
-            label={t('code:github.pr.labels')}
-            emptyLabel={t('code:github.pr.clearLabels')}
-            options={labelOptions}
-            selected={pr.labels.map((label) => label.name)}
-            disabled={busy !== null || !isOpen}
-            onApply={(values) =>
-              run(
-                'labels',
-                () => api.githubSetLabels(workspaceId, pr.number, values),
-                t('code:github.pr.saved'),
-              )
-            }
-          />
-          <GitHubMultiPicker
-            label={t('code:github.pr.assignees')}
-            emptyLabel={t('code:github.pr.clearAssignees')}
-            options={userOptions}
-            selected={detail.assignees.map((user) => user.login)}
-            disabled={busy !== null || !isOpen}
-            onApply={(values) =>
-              run(
-                'assignees',
-                () => api.githubSetAssignees(workspaceId, pr.number, values),
-                t('code:github.pr.saved'),
-              )
-            }
-          />
-          <GitHubMultiPicker
-            label={t('code:github.pr.reviewers')}
-            emptyLabel={t('code:github.pr.clearReviewers')}
-            options={userOptions.filter((option) => option.value !== pr.author.login)}
-            selected={detail.requestedReviewers.map((user) => user.login)}
-            disabled={busy !== null || !isOpen}
-            onApply={(values) =>
-              run(
-                'reviewers',
-                () => api.githubRequestReviewers(workspaceId, pr.number, values),
-                t('code:github.pr.saved'),
-              )
-            }
-          />
-          {detail.milestone ? (
-            <Badge tone="outline">{detail.milestone.title}</Badge>
-          ) : null}
-        </div>
-      </header>
-
-      <nav className="flex shrink-0 items-center gap-1 border-b border-border px-3 py-1.5">
-        <SegmentedControl
-          size="sm"
-          ariaLabel={t('code:github.pr.sections')}
-          value={section}
-          onChange={(value) => setSection(value as PrSection)}
-          options={[
-            { value: 'conversation', label: t('code:github.pr.tabs.conversation') },
-            { value: 'files', label: t('code:github.pr.tabs.files') },
-            { value: 'commits', label: t('code:github.pr.tabs.commits') },
-            { value: 'checks', label: t('code:github.pr.tabs.checks') },
-          ]}
-        />
-        {isOpen ? (
-          <Button
-            size="sm"
-            variant="secondary"
-            className="ml-auto h-7 px-2 text-[11px]"
-            leftIcon={<ShieldCheck aria-hidden className="size-3.5" strokeWidth={1.75} />}
-            disabled={busy !== null}
-            onClick={() => setReviewOpen(true)}
-          >
-            {t('code:github.pr.review')}
-          </Button>
-        ) : null}
-      </nav>
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-        {section === 'conversation' ? (
-          <div className="flex flex-col gap-4">
-            {detail.body.trim() ? (
-              <Markdown content={detail.body} className="text-[13px]" />
-            ) : (
-              <p className="text-[12px] text-foreground-subtle">{t('code:github.pr.noBody')}</p>
-            )}
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+          <TabsContent value="conversation" className="flex flex-col gap-3">
+            <div className="ui-card flex flex-col gap-2.5 rounded-2xl bg-surface p-3.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <AgentIconTile icon={FileText} tone="neutral" size="sm" />
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground-subtle">
+                  {t('code:github.form.body')}
+                </span>
+                <span className="ml-auto shrink-0 text-[11px] text-foreground-subtle">
+                  {formatGitHubDate(pr.createdAt)}
+                </span>
+              </div>
+              {detail.body.trim() ? (
+                <Markdown content={detail.body} className="text-[13px]" />
+              ) : (
+                <p className="text-[12px] text-foreground-subtle">{t('code:github.pr.noBody')}</p>
+              )}
+            </div>
 
             {canMerge ? (
               <MergeBox
@@ -506,33 +561,34 @@ export function GitHubPullRequestView({ tab, className }: GitHubPullRequestViewP
                 }
               />
             ) : isOpen && detail.mergeable === false ? (
-              <p className="inline-flex items-center gap-1.5 text-[12px] text-warning">
-                <CircleAlert aria-hidden className="size-4" strokeWidth={1.75} />
-                {detail.mergeableState === 'dirty'
-                  ? t('code:github.pr.merge.conflicts')
-                  : t('code:github.pr.merge.notMergeable')}
-              </p>
+              <div className="ui-info-card flex items-start gap-2.5 rounded-2xl bg-surface/80 px-3.5 py-2.5 text-[12px] leading-relaxed text-foreground">
+                <AgentIconTile icon={CircleAlert} tone="warning" size="sm" />
+                <span>
+                  {detail.mergeableState === 'dirty'
+                    ? t('code:github.pr.merge.conflicts')
+                    : t('code:github.pr.merge.notMergeable')}
+                </span>
+              </div>
             ) : null}
 
             {checkingMergeability ? (
-              <p className="inline-flex items-center gap-1.5 text-[12px] text-foreground-muted">
+              <div className="ui-info-card flex items-center gap-2.5 rounded-2xl bg-surface/80 px-3.5 py-2.5 text-[12px] text-foreground-muted">
                 <RefreshCw
                   aria-hidden
-                  className="size-3.5 animate-spin motion-reduce:animate-none"
+                  className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
                   strokeWidth={1.75}
                 />
-                {t('code:github.pr.merge.checking')}
-              </p>
+                <span>{t('code:github.pr.merge.checking')}</span>
+              </div>
             ) : null}
 
             {behind ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-xl bg-surface px-3 py-2 text-[12px] text-foreground-muted">
-                <GitBranch aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
+              <div className="ui-info-card flex flex-wrap items-center gap-2.5 rounded-2xl bg-surface/80 px-3.5 py-2.5 text-[12px] text-foreground-muted">
+                <AgentIconTile icon={GitBranch} tone="warning" size="sm" />
                 <span className="min-w-0 flex-1">{t('code:github.pr.merge.behind')}</span>
                 <Button
                   size="sm"
                   variant="secondary"
-                  className="h-7 px-2 text-[11px]"
                   loading={busy === 'update-branch'}
                   disabled={busy !== null}
                   onClick={() => void updateBranch()}
@@ -543,22 +599,30 @@ export function GitHubPullRequestView({ tab, className }: GitHubPullRequestViewP
             ) : null}
 
             {isOpen && detail.reviewDecision === 'changes_requested' ? (
-              <p className="inline-flex items-center gap-1.5 text-[12px] text-warning">
-                <CircleAlert aria-hidden className="size-4" strokeWidth={1.75} />
-                {t('code:github.pr.reviewDecision.blocked')}
-              </p>
+              <div className="ui-info-card flex items-start gap-2.5 rounded-2xl bg-surface/80 px-3.5 py-2.5 text-[12px] leading-relaxed text-foreground">
+                <AgentIconTile icon={CircleAlert} tone="warning" size="sm" />
+                <span>{t('code:github.pr.reviewDecision.blocked')}</span>
+              </div>
             ) : null}
 
             {detail.reviews.length ? (
-              <div className="flex flex-col gap-1.5">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-foreground-subtle">
-                  {t('code:github.pr.reviewsTitle')}
-                </p>
-                <ul className="flex flex-col gap-1">
+              <section className="flex flex-col gap-2">
+                <div className="flex items-center gap-2 px-1">
+                  <AgentIconTile icon={MessageSquare} tone="neutral" size="sm" />
+                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-foreground-subtle">
+                    {t('code:github.pr.reviewsTitle')}
+                  </h3>
+                </div>
+                <ul className="ui-info-card flex flex-col divide-y divide-border/60 overflow-hidden rounded-2xl bg-surface/80">
                   {detail.reviews.map((review) => (
-                    <li key={review.id} className="flex min-w-0 flex-wrap items-center gap-2">
+                    <li
+                      key={review.id}
+                      className="flex min-w-0 flex-wrap items-center gap-2 px-3.5 py-2.5"
+                    >
                       <ReviewBadge review={review} />
-                      <span className="text-[11px] text-foreground-muted">{review.author.login}</span>
+                      <span className="text-[11px] font-medium text-foreground-muted">
+                        {review.author.login}
+                      </span>
                       <span className="text-[11px] text-foreground-subtle">
                         {formatGitHubDate(review.submittedAt)}
                       </span>
@@ -570,7 +634,7 @@ export function GitHubPullRequestView({ tab, className }: GitHubPullRequestViewP
                     </li>
                   ))}
                 </ul>
-              </div>
+              </section>
             ) : null}
 
             <GitHubComments
@@ -609,25 +673,28 @@ export function GitHubPullRequestView({ tab, className }: GitHubPullRequestViewP
                 }
               }}
             />
-          </div>
-        ) : section === 'files' ? (
-          <FilesSection
-            state={filesState}
-            onRetry={() => void loadFiles(workspaceId, tab.number, { refresh: true })}
-          />
-        ) : section === 'commits' ? (
-          <CommitsSection
-            state={commitsState}
-            onRetry={() => void loadCommits(workspaceId, tab.number, { refresh: true })}
-          />
-        ) : (
-          <ChecksSection
-            checks={detail.checks}
-            runs={detail.checkRuns}
-            statuses={detail.statuses}
-          />
-        )}
-      </div>
+          </TabsContent>
+          <TabsContent value="files" className="flex flex-col gap-3">
+            <FilesSection
+              state={filesState}
+              onRetry={() => void loadFiles(workspaceId, tab.number, { refresh: true })}
+            />
+          </TabsContent>
+          <TabsContent value="commits" className="flex flex-col gap-3">
+            <CommitsSection
+              state={commitsState}
+              onRetry={() => void loadCommits(workspaceId, tab.number, { refresh: true })}
+            />
+          </TabsContent>
+          <TabsContent value="checks" className="flex flex-col gap-3">
+            <ChecksSection
+              checks={detail.checks}
+              runs={detail.checkRuns}
+              statuses={detail.statuses}
+            />
+          </TabsContent>
+        </div>
+      </Tabs>
 
       <EditPullRequestDialog
         open={editOpen}
@@ -722,23 +789,27 @@ function FilesSection({
   return (
     <div className="flex flex-col gap-3">
       {data.truncated ? (
-        <p className="text-[11px] text-foreground-subtle">
-          {t('code:github.pr.files.truncated', { count: data.files.length })}
-        </p>
+        <div className="ui-info-card flex items-start gap-2.5 rounded-2xl bg-surface/80 px-3.5 py-2.5 text-[11px] leading-relaxed text-foreground-muted">
+          <AgentIconTile icon={CircleAlert} tone="warning" size="sm" />
+          <span>{t('code:github.pr.files.truncated', { count: data.files.length })}</span>
+        </div>
       ) : null}
       {data.files.map((file) => (
-        <div key={file.path} className="overflow-hidden rounded-xl ">
-          <div className="flex min-w-0 items-center gap-2 border-b border-border bg-surface px-2.5 py-1.5 text-[11px]">
-            <span className="truncate font-mono text-foreground">{file.path}</span>
-            <span className="ml-auto shrink-0 text-success">+{file.additions}</span>
-            <span className="shrink-0 text-danger">−{file.deletions}</span>
-          </div>
+        <div key={file.path} className="ui-card overflow-hidden rounded-2xl bg-surface">
           {file.patch ? (
             <DiffView path={file.path} diff={file.patch} />
           ) : (
-            <p className="px-3 py-3 text-[12px] text-foreground-subtle">
-              {t('code:github.pr.files.binary')}
-            </p>
+            <>
+              <div className="flex min-w-0 items-center gap-2 border-b border-border/60 bg-surface/80 px-3.5 py-2 text-[11px]">
+                <AgentIconTile icon={FileText} tone="neutral" size="sm" />
+                <span className="min-w-0 flex-1 truncate font-mono text-foreground">{file.path}</span>
+                <span className="shrink-0 tabular-nums text-success">+{file.additions}</span>
+                <span className="shrink-0 tabular-nums text-danger">−{file.deletions}</span>
+              </div>
+              <p className="px-3.5 py-3 text-[12px] text-foreground-subtle">
+                {t('code:github.pr.files.binary')}
+              </p>
+            </>
           )}
         </div>
       ))}
@@ -758,17 +829,17 @@ function CommitsSection({
   const { t } = useTranslation('code');
   if (!state || (state.loading && !state.data)) return <GitHubLoading label={t('code:github.loading')} />;
   if (state.error) return <GitHubErrorState message={state.error} onRetry={onRetry} />;
-  if (!state.data?.length) return <GitHubEmptyState title={t('code:github.pr.commits.empty')} />;
+  if (!state.data?.length) return <GitHubEmptyState icon="activity" title={t('code:github.pr.commits.empty')} />;
   return (
-    <ul className="flex flex-col divide-y divide-border">
+    <ul className="ui-info-card flex flex-col divide-y divide-border/60 overflow-hidden rounded-2xl bg-surface/80">
       {state.data.map((commit) => (
-        <li key={commit.sha} className="flex min-w-0 flex-col gap-1 py-2 first:pt-0">
+        <li key={commit.sha} className="flex min-w-0 flex-col gap-1 px-3.5 py-2.5">
           <span className="min-w-0 truncate text-[12px] font-medium text-foreground">
             {commit.message.split('\n')[0]}
           </span>
-          <span className="flex min-w-0 items-center gap-2 text-[11px] text-foreground-muted">
+          <span className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-foreground-muted">
             <span className="truncate">{commit.author}</span>
-            <span className="font-mono text-[10px] text-foreground-subtle">
+            <span className="shrink-0 rounded-full bg-surface-hover px-1.5 py-0.5 font-mono text-[10px] text-foreground-subtle">
               {commit.sha.slice(0, 7)}
             </span>
             <span className="ml-auto shrink-0 text-foreground-subtle">
@@ -820,28 +891,29 @@ function CheckRow({
           : CircleSlash;
   const tone =
     state === 'success'
-      ? 'text-success'
+      ? 'success'
       : state === 'failure'
-        ? 'text-danger'
+        ? 'danger'
         : state === 'pending'
-          ? 'text-warning'
-          : 'text-foreground-subtle';
+          ? 'warning'
+          : 'neutral';
   return (
-    <li className="flex min-w-0 items-center gap-2 py-1.5">
-      <Icon aria-hidden className={cn('size-3.5 shrink-0', tone)} strokeWidth={1.75} />
+    <li className="flex min-w-0 items-center gap-2.5 px-3.5 py-2.5">
+      <AgentIconTile icon={Icon} tone={tone} size="sm" />
       <span className="min-w-0 flex-1 truncate text-[12px] text-foreground">{name}</span>
       <span className="shrink-0 text-[11px] text-foreground-subtle">
         {t(`code:github.pr.checks.state.${state}`)}
       </span>
       {href ? (
-        <button
-          type="button"
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-7 shrink-0 rounded-full px-2.5 text-[11px]"
+          rightIcon={<ExternalLink aria-hidden className="size-3" strokeWidth={1.75} />}
           onClick={() => void openExternalUrl(href)}
-          className="inline-flex shrink-0 items-center gap-1 text-[11px] text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
         >
           {t('code:github.pr.checks.details')}
-          <ExternalLink aria-hidden className="size-3" strokeWidth={1.75} />
-        </button>
+        </Button>
       ) : null}
     </li>
   );
@@ -858,26 +930,39 @@ function ChecksSection({
 }) {
   const { t } = useTranslation('code');
   if (checks.state === 'none' && runs.length === 0 && statuses.length === 0) {
-    return <GitHubEmptyState title={t('code:github.pr.checks.empty')} />;
+    return <GitHubEmptyState icon="checks" title={t('code:github.pr.checks.empty')} />;
   }
+  const summaryTone =
+    checks.state === 'success'
+      ? 'success'
+      : checks.state === 'failure'
+        ? 'danger'
+        : checks.state === 'pending'
+          ? 'warning'
+          : 'neutral';
+  const SummaryIcon =
+    checks.state === 'success' ? CircleCheck : checks.state === 'failure' ? CircleAlert : CircleDot;
   return (
     <div className="flex flex-col gap-3 text-[12px] text-foreground-muted">
-      <div className="flex flex-col gap-0.5">
-        <p className="font-medium text-foreground">{t(`code:github.checks.${checks.state}`)}</p>
-        <p>
-          {t('code:github.pr.checks.summary', {
-            passed: checks.passed,
-            failed: checks.failed,
-            pending: checks.pending,
-          })}
-        </p>
+      <div className="ui-info-card flex items-start gap-2.5 rounded-2xl bg-surface/80 px-3.5 py-2.5">
+        <AgentIconTile icon={SummaryIcon} tone={summaryTone} size="sm" />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className="font-medium text-foreground">{t(`code:github.checks.${checks.state}`)}</p>
+          <p>
+            {t('code:github.pr.checks.summary', {
+              passed: checks.passed,
+              failed: checks.failed,
+              pending: checks.pending,
+            })}
+          </p>
+        </div>
       </div>
       {runs.length ? (
-        <section className="flex flex-col gap-1">
-          <h3 className="text-[11px] font-medium uppercase tracking-wide text-foreground-subtle">
+        <section className="flex flex-col gap-2">
+          <h3 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-foreground-subtle">
             {t('code:github.pr.checks.runs')}
           </h3>
-          <ul className="flex flex-col divide-y divide-border">
+          <ul className="ui-info-card flex flex-col divide-y divide-border/60 overflow-hidden rounded-2xl bg-surface/80">
             {runs.map((run, index) => (
               <CheckRow
                 key={`${run.name}-${index}`}
@@ -890,11 +975,11 @@ function ChecksSection({
         </section>
       ) : null}
       {statuses.length ? (
-        <section className="flex flex-col gap-1">
-          <h3 className="text-[11px] font-medium uppercase tracking-wide text-foreground-subtle">
+        <section className="flex flex-col gap-2">
+          <h3 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-foreground-subtle">
             {t('code:github.pr.checks.contexts')}
           </h3>
-          <ul className="flex flex-col divide-y divide-border">
+          <ul className="ui-info-card flex flex-col divide-y divide-border/60 overflow-hidden rounded-2xl bg-surface/80">
             {statuses.map((status, index) => (
               <CheckRow
                 key={`${status.context}-${index}`}
@@ -938,8 +1023,8 @@ function MergeBox({
   const { t } = useTranslation('code');
   const [open, setOpen] = useState(false);
   return (
-    <div className="rounded-xl bg-surface">
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+    <div className="ui-card rounded-2xl bg-surface">
+      <div className="flex flex-wrap items-center gap-2 px-3.5 py-3">
         <Button
           size="sm"
           variant="primary"
@@ -952,7 +1037,7 @@ function MergeBox({
         <Button
           size="sm"
           variant="ghost"
-          className="h-7 px-2 text-[11px]"
+          className="h-8 rounded-full px-2.5 text-[11px]"
           rightIcon={<ChevronDown aria-hidden className="size-3.5" strokeWidth={2} />}
           onClick={() => setOpen((value) => !value)}
         >
@@ -968,8 +1053,8 @@ function MergeBox({
         </label>
       </div>
       {open ? (
-        <div className="flex flex-col gap-2 border-t border-border px-3 py-2">
-          <label className="flex flex-col gap-1 text-[11px] font-medium text-foreground-muted">
+        <div className="flex flex-col gap-3 border-t border-border/60 px-3.5 py-3">
+          <Label className="flex flex-col gap-1.5 text-[11px] font-medium text-foreground-muted">
             {t('code:github.pr.merge.method')}
             <NativeSelect
               value={method}
@@ -980,7 +1065,7 @@ function MergeBox({
               <option value="squash">{t('code:github.pr.merge.squash')}</option>
               <option value="rebase">{t('code:github.pr.merge.rebase')}</option>
             </NativeSelect>
-          </label>
+          </Label>
           <Input
             value={title}
             placeholder={t('code:github.pr.merge.commitTitle')}
@@ -1033,18 +1118,33 @@ function EditPullRequestDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent size="lg">
-        <DialogHeader>
-          <DialogTitle>{t('code:github.pr.edit')}</DialogTitle>
-          <DialogDescription>{t('code:github.pr.editDescription')}</DialogDescription>
+        <DialogHeader className="gap-2.5">
+          <div className="flex items-start gap-3">
+            <AgentIconTile icon={Pencil} tone="accent" size="md" />
+            <div className="min-w-0 flex-1">
+              <DialogTitle>{t('code:github.pr.edit')}</DialogTitle>
+              <DialogDescription className="mt-1">
+                {t('code:github.pr.editDescription')}
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
-        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-6 pb-4">
-          <label className="flex flex-col gap-1 text-[12px] font-medium text-foreground-muted">
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-6 pb-5">
+          <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
             {t('code:github.newPr.fieldTitle')}
-            <Input value={title} onChange={(event) => setTitle(event.target.value)} />
-          </label>
-          <label className="flex flex-col gap-1 text-[12px] font-medium text-foreground-muted">
+            <Input
+              value={title}
+              aria-label={t('code:github.newPr.fieldTitle')}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          </Label>
+          <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
             {t('code:github.newPr.base')}
-            <NativeSelect value={base} onChange={(event) => setBase(event.target.value)}>
+            <NativeSelect
+              value={base}
+              aria-label={t('code:github.newPr.base')}
+              onChange={(event) => setBase(event.target.value)}
+            >
               {[detail.summary.baseRef, ...branches.filter((branch) => branch !== detail.summary.baseRef)]
                 .filter(Boolean)
                 .map((branch) => (
@@ -1053,11 +1153,16 @@ function EditPullRequestDialog({
                   </option>
                 ))}
             </NativeSelect>
-          </label>
-          <label className="flex flex-col gap-1 text-[12px] font-medium text-foreground-muted">
+          </Label>
+          <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
             {t('code:github.newPr.body')}
-            <Textarea rows={10} value={body} onChange={(event) => setBody(event.target.value)} />
-          </label>
+            <Textarea
+              rows={10}
+              value={body}
+              aria-label={t('code:github.newPr.body')}
+              onChange={(event) => setBody(event.target.value)}
+            />
+          </Label>
         </div>
         <DialogFooter>
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>
@@ -1098,11 +1203,18 @@ function ReviewDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent size="md">
-        <DialogHeader>
-          <DialogTitle>{t('code:github.pr.review')}</DialogTitle>
-          <DialogDescription>{t('code:github.pr.reviewDescription')}</DialogDescription>
+        <DialogHeader className="gap-2.5">
+          <div className="flex items-start gap-3">
+            <AgentIconTile icon={ShieldCheck} tone="accent" size="md" />
+            <div className="min-w-0 flex-1">
+              <DialogTitle>{t('code:github.pr.review')}</DialogTitle>
+              <DialogDescription className="mt-1">
+                {t('code:github.pr.reviewDescription')}
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
-        <div className="flex flex-col gap-3 px-6 pb-4">
+        <div className="flex flex-col gap-3 px-6 pb-5">
           <SegmentedControl
             size="sm"
             ariaLabel={t('code:github.pr.review')}
