@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { GenUISpec } from '@/lib/genui';
 import { GenUIRenderer } from '../GenUIRenderer';
 import { testRunTone } from '../genuiTone';
@@ -178,5 +179,51 @@ describe('GenUI — sistema visual e variações inteligentes', () => {
     expect(low.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(low);
     expect(low.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('tabs usa o rail compacto com indicador deslizante e painel direcional', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <GenUIRenderer
+        surface="chat"
+        spec={{
+          components: [
+            {
+              type: 'tabs',
+              children: [
+                {
+                  type: 'stack',
+                  props: { label: 'Visão geral' },
+                  children: [{ type: 'text', props: { text: 'Painel A' } }],
+                },
+                {
+                  type: 'stack',
+                  props: { label: 'Detalhes' },
+                  children: [{ type: 'text', props: { text: 'Painel B' } }],
+                },
+              ],
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(container.querySelector('.genui-tabs')).toBeTruthy();
+    const list = screen.getByRole('tablist');
+    expect(list.className).toContain('genui-tabs-list');
+    expect(list.className).not.toContain('flex-wrap');
+    expect(list.querySelector('.ui-tabs-indicator')).toBeTruthy();
+
+    const first = screen.getByRole('tab', { name: 'Visão geral' });
+    const second = screen.getByRole('tab', { name: 'Detalhes' });
+    expect(first.className).toContain('genui-tab-trigger');
+    expect(first.className).toContain('h-8');
+    expect(first.getAttribute('aria-selected')).toBe('true');
+
+    await user.click(second);
+    expect(second.getAttribute('aria-selected')).toBe('true');
+    const panel = await screen.findByRole('tabpanel');
+    expect(panel.className).toContain('genui-tab-panel');
+    expect(panel.getAttribute('data-tab-direction')).toBe('right');
   });
 });

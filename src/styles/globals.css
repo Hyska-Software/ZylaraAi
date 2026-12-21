@@ -1965,13 +1965,22 @@
     inset 0 1px 2px hsl(var(--shadow-color) / 0.1);
 }
 
+/* Ícones: glifo tonal sem fundo/moldura (fill-free). Números e letras que
+   funcionam como marcadores usam `.genui-marker-tile`, que mantém o tile tonal. */
 .genui-icon-tile {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
+  color: var(--genui-tone, var(--accent));
+}
+.genui-marker-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
   border-radius: var(--genui-radius-sm, var(--theme-radius-md));
-  background-color: var(--genui-tone-soft, var(--accent-soft));
+  background-color: var(--genui-tone-soft, var(--surface-hover));
   color: var(--genui-tone, var(--accent));
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--genui-tone, var(--accent)) 22%, transparent);
 }
@@ -2250,6 +2259,96 @@
 .genui-segmented-item {
   position: relative;
   z-index: 1;
+}
+
+/* Abas: pílula compacta no padrão do context trigger / CompactRail
+   (superfície translúcida, hairline inset, separadores finos entre itens) com
+   o indicador deslizante e o painel direcional das tabs atuais. */
+.genui-tabs .genui-tabs-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  height: auto;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: var(--genui-radius, var(--theme-radius-xl));
+  background-color: color-mix(in oklab, var(--surface-hover) 64%, transparent);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--foreground) 5%, transparent),
+    transparent
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+  scrollbar-width: none;
+}
+.genui-tabs .genui-tabs-list::-webkit-scrollbar {
+  display: none;
+}
+.genui-tabs .genui-tab-trigger {
+  position: relative;
+  z-index: 1;
+  height: 2rem;
+  flex: none;
+  padding-inline: 0.75rem;
+  border-radius: var(--theme-radius-lg);
+  color: var(--foreground-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease;
+}
+.genui-tabs .genui-tab-trigger:hover:not([data-state='active']) {
+  color: var(--foreground);
+}
+.genui-tabs .genui-tab-trigger[data-state='active'] {
+  color: var(--foreground);
+}
+.genui-tabs .genui-tab-trigger + .genui-tab-trigger::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 0.75rem;
+  transform: translateY(-50%);
+  background-color: color-mix(in oklab, var(--border-strong) 70%, transparent);
+  opacity: 0.85;
+  pointer-events: none;
+  transition: opacity 180ms ease;
+}
+.genui-tabs .genui-tab-trigger[data-state='active']::before,
+.genui-tabs .genui-tab-trigger[data-state='active'] + .genui-tab-trigger::before {
+  opacity: 0;
+}
+.genui-tabs .genui-tab-trigger-animated::after {
+  background: radial-gradient(
+    circle at 50% 0%,
+    color-mix(in oklab, var(--accent) 26%, transparent),
+    transparent 72%
+  );
+}
+.genui-tabs .ui-tabs-indicator {
+  background-color: color-mix(in oklab, var(--surface-hover) 72%, var(--surface));
+  background-image:
+    radial-gradient(85% 100% at 50% 0%, color-mix(in oklab, var(--accent) 22%, transparent), transparent 80%),
+    linear-gradient(180deg, color-mix(in oklab, var(--foreground) 5%, transparent), transparent 60%);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent) 28%, var(--border)),
+    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 8%, transparent),
+    0 2px 8px -5px hsl(var(--shadow-color) / 0.35);
+}
+.genui-root[data-genui-surface='code'] .genui-tabs .genui-tab-trigger {
+  padding-inline: 0.625rem;
+}
+.genui-root[data-genui-surface='agent'] .genui-tabs .genui-tabs-list {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent) 22%, var(--border)),
+    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
+    0 8px 20px -18px var(--ui-accent-shadow);
 }
 
 .genui-step-pill {

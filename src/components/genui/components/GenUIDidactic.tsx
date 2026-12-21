@@ -55,7 +55,7 @@ export function GenUILesson({ props }: GenUINodeProps) {
                 <span
                   aria-hidden
                   data-tone="accent"
-                  className="genui-icon-tile mt-0.5 size-5 rounded-full text-[10px] font-semibold tabular-nums"
+                  className="genui-marker-tile mt-0.5 size-5 rounded-full text-[10px] font-semibold tabular-nums"
                 >
                   {index + 1}
                 </span>

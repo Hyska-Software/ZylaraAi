@@ -100,7 +100,10 @@ GenUI has its own tokenized layer in `src/styles/globals.css` (`.genui-root`,
 keyframes `genui-*`). Like the rest of the product it draws frames with inset
 hairlines (no closed `border` utility) and derives every color, radius, shadow
 and glow from the semantic theme tokens, so Light, Dark and installed themes
-recolor it automatically.
+recolor it automatically. Icons are **fill-free** (`.genui-icon-tile` applies
+only the tonal glyph color — no background, tile or hairline); only numeric or
+initial markers that are not icons (steps, lesson sections, app initials) use
+`.genui-marker-tile`.
 
 - **One renderer, three surface profiles.** `GenUIRenderer` sets
   `data-genui-surface="chat|code|agent"` on `.genui-root` from the active
@@ -121,6 +124,13 @@ recolor it automatically.
   accent variant, `progress` completion tone and live status dots. `.genui-grid`
   adapts to the transcript width with container queries (not viewport
   breakpoints).
+- **Abas (`tabs`)**: rail compacto no padrão do context trigger/CompactRail —
+  uma única pílula com `surface-hover` translúcido, hairline inset, brilho
+  superior e separadores finos entre os itens (que desaparecem ao lado do item
+  ativo). O `.ui-tabs-indicator` continua deslizando por baixo dos rótulos com
+  a mesma transição fluida das abas atuais (420ms `--ease-swift`, geometria
+  medida por `useSlidingIndicator`) e o painel entra pela direção da troca
+  (`tab-panel-enter`), com o mesmo anel de foco e alvo de 32px.
 - **Motion.** Staggered entrance reveal, one-shot card glint, hover/press,
   option check pop, sliding segmented indicator (`useSlidingIndicator`),
   animated `<details>` reveal, 3D flashcard flip, direction-aware

@@ -162,6 +162,7 @@ describe('Clesson-derived design-system tokens', () => {
       '.genui-tile',
       '.genui-inset',
       '.genui-icon-tile',
+      '.genui-marker-tile',
       '.genui-empty',
       '.genui-media',
       '.genui-chip',
@@ -180,6 +181,9 @@ describe('Clesson-derived design-system tokens', () => {
       '.genui-live-dot',
       '.genui-skeleton',
       '.genui-grid',
+      '.genui-tabs .genui-tabs-list',
+      '.genui-tabs .genui-tab-trigger',
+      '.genui-tabs .ui-tabs-indicator',
       '.genui-lift',
     ]) {
       const block = firstBlock(css, selector);
@@ -211,6 +215,16 @@ describe('Clesson-derived design-system tokens', () => {
     expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.genui-reveal/);
     expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.genui-skeleton\s*\{[^}]*animation:\s*none/);
     expect(css).toMatch(/\[data-genui-anim='draw'\]\s*\{[^}]*stroke-dasharray:\s*1/);
+    expect(css).toContain('.genui-tabs .genui-tab-trigger + .genui-tab-trigger::before');
+    expect(css).toMatch(/\.genui-tabs \.ui-tabs-indicator\s*\{[^}]*box-shadow:/);
+    expect(css).toMatch(/\.ui-tabs-indicator\[data-ready='true'\]\s*\{[^}]*transition:/);
+
+    // Ícones são fill-free; apenas marcadores numéricos/de letra mantêm o tile.
+    const iconTile = firstBlock(css, '.genui-icon-tile');
+    expect(iconTile).not.toMatch(/(^|[;{\s])background(-[a-z]+)?\s*:/);
+    expect(iconTile).not.toMatch(/(^|[;{\s])box-shadow\s*:/);
+    expect(iconTile).toContain('color: var(--genui-tone, var(--accent))');
+    expect(firstBlock(css, '.genui-marker-tile')).toContain('background-color:');
   });
 
   it('neutralizes the new primary-button motion under the in-app reduce-motion setting', () => {

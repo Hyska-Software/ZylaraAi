@@ -342,7 +342,7 @@ export function GenUIAppCall({ props }: GenUINodeProps) {
         <span
           aria-hidden
           data-tone="accent"
-          className="genui-icon-tile size-7 text-[11px] font-semibold"
+          className="genui-marker-tile size-7 text-[11px] font-semibold"
         >
           {initial}
         </span>

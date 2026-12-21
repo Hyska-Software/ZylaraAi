@@ -509,9 +509,9 @@ Presentation rules for interfaces that the agent creates during execution
   `.genui-root`; the agent **does not choose colors, sizes, radii or motion** —
   there are no style props in the contract. Surfaces use the tokenized
   `.genui-*` utilities (inset hairlines with `.genui-card`, `.genui-tile`,
-  `.genui-inset`, `.genui-icon-tile` and `.genui-chip`; no closed `border`
-  utility), so Light, Dark and installed themes recolor every surface
-  automatically without a parallel palette.
+  `.genui-inset`, `.genui-chip` and fill-free `.genui-icon-tile` icons; no
+  closed `border` utility), so Light, Dark and installed themes recolor every
+  surface automatically without a parallel palette.
 - **Surface profiles** (CSS variables under `.genui-root[data-genui-surface]`):
   - **Chat** — reading-first: balanced padding, neutral hairline, soft top
     glint and low elevation, 260ms/8px entry reveal and a quiet 1px hover lift.
@@ -530,6 +530,11 @@ Presentation rules for interfaces that the agent creates during execution
   recommended `comparison` cards in the accent variant, `progress` completion
   tone and live status dots. `.genui-grid` responds to the transcript width via
   container queries instead of viewport breakpoints.
+- **Tabs in GenUI**: compact rail pill (context-trigger/CompactRail recipe —
+  translucent `surface-hover`, inset hairline, top highlight and slim separators
+  between items, hidden next to the active one) with the existing sliding
+  `.ui-tabs-indicator` (420ms `--ease-swift`) and direction-aware panel entry;
+  active items stay at the 32px target with the standard focus ring.
 - **Motion**: one staggered rise-and-fade entrance (`.genui-reveal` +
   `.genui-stagger`), one-shot card glint sweep, hover/press lift
   (`.genui-lift`), option check pop, sliding segmented indicator

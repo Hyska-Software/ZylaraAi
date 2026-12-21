@@ -205,7 +205,7 @@ export function GenUISteps({ props }: GenUINodeProps) {
               aria-hidden
               data-tone={state === 'done' ? 'success' : state === 'active' ? 'accent' : 'neutral'}
               className={cn(
-                'genui-icon-tile mt-0.5 size-5 rounded-full text-[10px] font-semibold tabular-nums',
+                'genui-marker-tile mt-0.5 size-5 rounded-full text-[10px] font-semibold tabular-nums',
                 state === 'active' && 'shadow-[0_0_0_3px_var(--accent-ring)]',
               )}
             >

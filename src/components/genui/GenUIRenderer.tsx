@@ -291,16 +291,22 @@ function GenUITabs({ node, depth, surface }: RenderNodeProps) {
 
   return (
     <Tabs defaultValue={`${baseId}-0`} className="genui-tabs w-full">
-      {/* h-auto + p-0.5: o pill agora tem 32px e pode quebrar linha sem vazar do fundo. */}
-      <TabsList className="mb-3 h-auto max-w-full flex-wrap p-0.5">
+      {/* Rail compacto (padrão context trigger/CompactRail): uma única pílula
+          com separadores finos e indicador deslizante por cima. */}
+      <TabsList className="genui-tabs-list mb-3 max-w-full flex-nowrap justify-start overflow-x-auto p-0.5 scrollbar-none">
         {panels.map((panel, index) => (
-          <TabsTrigger key={index} value={`${baseId}-${index}`} variant="pill">
+          <TabsTrigger
+            key={index}
+            value={`${baseId}-${index}`}
+            variant="pill"
+            className="genui-tab-trigger"
+          >
             {propString(panel.props, 'label', propString(panel.props, 'title', t('renderer.defaultTab', { index: index + 1 })))}
           </TabsTrigger>
         ))}
       </TabsList>
       {panels.map((panel, index) => (
-        <TabsContent key={index} value={`${baseId}-${index}`} className="flex flex-col gap-3">
+        <TabsContent key={index} value={`${baseId}-${index}`} className="genui-tab-panel flex flex-col gap-3">
           <GenUINode node={panel} depth={depth + 1} surface={surface} />
         </TabsContent>
       ))}
