@@ -164,7 +164,7 @@ The Apps page is the design reference for every catalog/management surface shown
 - `grid gap-2 md:grid-cols-2` lists of compact tiles: `rounded-lg bg-surface px-3 py-2.5`, 32px `rounded-md` glyph, 13px medium title, 11px muted description, Badge status and trailing actions, with `hover:bg-surface-hover/60` and a visible focus ring.
 - Shared notice and empty-state panels (`bg-surface`, `danger-soft`, `warning-soft`) replace ad-hoc banners; recovery CTAs keep their existing i18n labels.
 
-Chat, Code and Agents mount the same shared views (Library exists only in Chat). Agent-specific catalog/management pages keep `AgentTopBar` as their only chrome row and follow the same padding, width, radius and typography tokens for cards and lists. Working surfaces (conversation, diffs, files, terminal, GitHub lists) keep their own compact tool layout.
+Chat, Code and Agents mount the same shared views (Library exists only in Chat). Agent-specific catalog/management pages keep `AgentTopBar` as their only chrome row and follow the same padding, width, radius and typography tokens for cards and lists. The Equipe page (`TeamView`), its template gallery (`AgentTemplateGallery`) and the templates/AI builder dialogs follow the same Clesson catalog recipe: flat `background` canvas, `.ui-card` header/roster/template cards, `.ui-info-card` loading/error/empty/notice states, and accent wash plus left rail (no persistent `ring`) for pinned or selected items. Working surfaces (conversation, diffs, files, terminal, GitHub lists) keep their own compact tool layout.
 ## 6. Conversation states
 
 ### 6.1 Welcome (empty)
@@ -455,6 +455,15 @@ on `src/components/agents/AgentSurfaces.tsx` and the token-driven utilities in
 keeps its original compact chrome; `AgentMemoryPanel` renders the editorial
 surfaces by default and the classic chrome with `appearance="classic"` inside
 the right panel's Data tab.
+
+**Clesson catalog exception**: the Equipe page (`TeamView`), `AgentTemplateGallery`
+and the template/AI builder dialogs no longer use the ambient backdrop or
+`.agent-frame`. They sit on a flat `background` canvas with a `.ui-card` content
+header, `.ui-card` roster/template/archived cards and `.ui-info-card`
+loading/error/empty/notice panels; pinned agents and the selected template get an
+`accent-soft` wash, a left accent rail and a badge/accent title. `AgentTopBar`
+remains their only chrome row. The rest of this section documents the surfaces
+that still use `AgentSurfaces`.
 
 - **Ambient backdrop**: `AgentAmbientBackdrop` layers `.agent-ambient` (accent +
   success radials over the background), `.agent-grid` (masked dot grid) and two

@@ -122,12 +122,24 @@ describe('TeamView — per-agent usage', () => {
     expect(useUiStore.getState().agentView).toBe('stats');
   });
 
-  it('keeps cards compact and lays them out in a container-driven responsive grid', async () => {
+  it('uses Clesson roster cards and keeps the container-driven responsive grid', async () => {
     render(<TeamView />);
     const open = await screen.findByRole('button', { name: 'Abrir agente Irineu' });
     const card = open.closest('article');
     expect(card).not.toBeNull();
+    expect(card?.className).toContain('ui-card');
+    expect(card?.className).toContain('rounded-2xl');
+    expect(card?.className).toContain('bg-surface');
+    expect(card?.className).toContain('agent-reveal');
+    expect(card?.className).not.toContain('agent-frame');
     expect(card?.className).not.toContain('min-h-44');
+
+    const header = screen.getByRole('heading', { level: 1, name: 'Equipe' }).closest('header');
+    expect(header?.className).toContain('ui-card');
+    expect(header?.className).toContain('rounded-2xl');
+    expect(document.querySelector('.agent-ambient')).toBeNull();
+    expect(document.querySelector('.agent-blob')).toBeNull();
+    expect(document.querySelector('.agent-frame')).toBeNull();
 
     const grid = card?.parentElement;
     expect(grid?.className).toContain('grid');
@@ -138,6 +150,112 @@ describe('TeamView — per-agent usage', () => {
     expect(grid?.parentElement?.className).toContain('@container');
     expect(grid?.parentElement?.className).toContain('mt-6');
     expect(card?.closest('[data-page-content]')?.className).toContain('px-6 py-5');
+  });
+});
+
+describe('TeamView — Clesson states and dialogs', () => {
+  function archivedAgent(overrides: Partial<Agent> = {}): Agent {
+    return {
+      ...agent,
+      id: 'agent-old',
+      name: 'Antigo',
+      archivedAt: 9,
+      threadCount: 0,
+      ...overrides,
+    };
+  }
+
+  function addArchived(next: Agent) {
+    useAgentStore.setState((state) => ({
+      agentsById: { ...state.agentsById, [next.id]: next },
+      orderedIds: [...state.orderedIds, next.id],
+    }));
+  }
+
+  it('renders the empty roster on a Clesson info card with tonal template previews', () => {
+    useAgentStore.setState({
+      agentsById: {},
+      orderedIds: [],
+      status: 'ready',
+      error: null,
+    });
+    render(<TeamView />);
+
+    const title = screen.getByRole('heading', { level: 1, name: 'Monte sua equipe' });
+    const empty = title.closest('.ui-info-card');
+    expect(empty).toBeTruthy();
+    expect(document.querySelector('.agent-frame')).toBeNull();
+    expect(document.querySelector('.agent-ambient')).toBeNull();
+
+    const create = screen.getByRole('button', { name: 'Criar meu primeiro agente' });
+    expect(create.className).toContain('ui-btn-primary');
+    const preview = within(empty as HTMLElement).getByRole('button', { name: /Assistente/ });
+    expect(preview.className).toContain('rounded-xl');
+    expect(preview.className).not.toContain('ui-card');
+  });
+
+  it('renders the loading state with a Clesson status strip and skeleton cards', () => {
+    useAgentStore.setState({
+      agentsById: {},
+      orderedIds: [],
+      status: 'loading',
+      error: null,
+    });
+    const { container } = render(<TeamView />);
+
+    const status = container.querySelector<HTMLElement>('div[role="status"]');
+    expect(status?.querySelector('.ui-info-card')).not.toBeNull();
+    expect(container.querySelectorAll('.agent-skeleton').length).toBeGreaterThan(0);
+    expect(container.querySelector('.ui-card.bg-surface')).not.toBeNull();
+    expect(container.querySelector('.agent-frame')).toBeNull();
+    expect(container.querySelector('.agent-ambient')).toBeNull();
+  });
+
+  it('renders load failures as a Clesson alert with retry', () => {
+    useAgentStore.setState({
+      agentsById: {},
+      orderedIds: [],
+      status: 'error',
+      error: 'falha ao listar',
+    });
+    render(<TeamView />);
+
+    const alert = screen.getByRole('alert');
+    expect(alert.className).toContain('ui-info-card');
+    expect(within(alert).getByText('falha ao listar')).toBeTruthy();
+    expect(within(alert).getByRole('button', { name: 'Tentar novamente' })).toBeTruthy();
+    expect(document.querySelector('.agent-frame')).toBeNull();
+  });
+
+  it('renders archived rows on Clesson cards', () => {
+    addArchived(archivedAgent({ threadCount: 1 }));
+    useChatStore.setState({
+      conversations: [conversation({ id: 'old-main', isMain: true, pinned: true })],
+      activeId: null,
+      streaming: null,
+    });
+    render(<TeamView />);
+
+    const row = screen.getByText('Antigo').closest('.ui-card');
+    expect(row).not.toBeNull();
+    expect(row?.className).toContain('rounded-2xl');
+    expect(row?.className).not.toContain('agent-frame');
+  });
+
+  it('opens the templates dialog on Clesson surfaces', async () => {
+    render(<TeamView />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Templates' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.className).toContain('ui-card');
+    const title = within(dialog).getByRole('heading', { name: 'Templates de agentes' });
+    expect(title.closest('.border-b')).not.toBeNull();
+
+    const template = within(dialog).getByRole('button', { name: /^Pesquisador/ });
+    expect(template.className).toContain('ui-card');
+    expect(template.className).toContain('rounded-2xl');
+    expect(template.className).not.toContain('agent-frame');
+    expect(dialog.querySelector('.agent-frame')).toBeNull();
   });
 });
 

@@ -57,10 +57,11 @@ preferences page:
 | Overview dashboard | `src/components/agents/AgentOverviewView.tsx` | Ambient shell, clock surface, stat tile grid, agenda/attention sections. |
 | Statistics page | `src/components/agents/AgentStatsView.tsx` | Ambient shell, period pill group, stat tiles, chart/table sections. |
 | Work view | `src/components/agents/AgentWorkView.tsx` | Ambient shell, filter pill group, section rows (`Row`). |
-| Team / roster + archived | `src/components/agents/TeamView.tsx` | Ambient shell, empty state with template cards, agent cards, archived rows. |
+| Team / roster + archived | `src/components/agents/TeamView.tsx` | **Migrated to Clesson** (`docs/DESIGN.md` §5.1): flat canvas, `.ui-card` header/roster/archived cards, `.ui-info-card` loading/error/empty states, accent wash + rail for pinned agents; `AgentTopBar` remains the only chrome row. |
 | Memory panel (embedded/default) | `src/components/agents/AgentMemoryPanel.tsx` | `appearance="surfaces"` (default) — used in the editor Memory tab. |
 | Avatar picker | `src/components/agents/AgentAvatarPicker.tsx` | Preview surface with ambient/grid, `AgentTab` tabs, swatch tiles. |
-| Template gallery | `src/components/agents/AgentTemplateGallery.tsx` | Selectable cards with hover/selected hairline. |
+| Template gallery | `src/components/agents/AgentTemplateGallery.tsx` | **Migrated to Clesson**: selectable `.ui-card rounded-2xl bg-surface` tiles with accent wash + left rail when selected. |
+| Templates & AI builder dialogs | `src/components/agents/AgentTemplatesDialog.tsx`, `AgentBuilderDialog.tsx` | **Migrated to Clesson**: shared `Dialog` (`.ui-card`) with inset header tile + 1px divider, `.ui-info-card` hint and primary loading CTA. |
 | Action boundaries | `src/components/agents/AgentBoundaryRules.tsx` | `AgentSection`, form surface, decision rows with status rail. |
 | Settings → Agents intro/warning | `src/components/settings/AgentsTab.tsx` | Only the intro card and the computer-use warning frame; shared `Settings*` primitives are unchanged. |
 
@@ -951,8 +952,7 @@ group:
   adds the 1px rise. Rows inside a bordered `AgentSurface` list (home recent
   threads) use `hover:bg-surface-hover/70` and stay still (no lift on full-width
   stacked rows).
-- **Selectable card** (Team agent cards, templates, avatar swatches, archived
-  rows, pickers):
+- **Selectable card** (avatar swatches and pickers still on the agent surfaces):
   ```tsx
   <button type="button" aria-pressed={selected}
     className={cn(
@@ -967,20 +967,29 @@ group:
   </button>
   ```
   - Selected state = strong frame + accent-soft fill + visible top hairline.
-  - Template cards add a footer hint (`Bot` + "Use template" in accent 10px)
-    with an `ArrowUpRight` that slides in on hover
-    (`-translate-x-1 opacity-0 → group-hover:translate-x-0 group-hover:opacity-100`,
-    200ms `ease-out-soft`).
-  - Team agent cards are `rounded-2xl` cards with hover `bg-surface-hover/60`
-    and `focus-within:bg-surface-hover/40`, containing a primary button
-    (avatar + name + role/description/capability badges) and footer actions/menu
-    (`…`), plus a pin indicator and usage line.
-- Archived rows: `agent-frame agent-lift flex items-center gap-3 rounded-xl bg-surface/60 p-3 transition-colors hover:bg-surface-hover/60`
-  with avatar, name/role meta, Restore + Delete ghost buttons.
-- Team empty roster: centered icon tile (`size-14 rounded-2xl bg-surface-hover text-accent`),
-  2xl title, muted description, 3 template preview cards
-  (`agent-frame agent-lift agent-reveal rounded-xl bg-surface-raised/70 p-3`),
-  and CTA row (create, create with AI, templates, stats, import).
+- **Clesson catalog cards** (Equipe roster, templates, archived rows) follow
+  `docs/DESIGN.md` §5.1 instead of the ambient recipe:
+  - Agent and template cards use `.ui-card agent-reveal agent-lift rounded-2xl
+    bg-surface` (`hover:bg-surface-hover/80`, `focus-within:bg-surface-hover/60`)
+    with no `.agent-frame`, backdrop blur or ambient backdrop.
+  - Pinned agents and the selected template use a subtle `bg-accent-soft/30`
+    wash, a 0.5px accent left rail and a pin badge/accent title. Do not add a
+    persistent `ring-1` to `.ui-card` (the utility replaces the card shadow).
+  - Template cards keep the footer hint (`Bot` + "Use template" in accent 11px)
+    with an `ArrowUpRight` that nudges on hover (200ms `ease-out-soft`).
+  - Team agent cards contain a primary button (avatar + name + role/description/
+    capability badges) and footer actions (Talk secondary, Edit ghost, Archive
+    icon), plus model/thread/activity meta and usage line.
+- Archived rows: `.ui-card agent-reveal agent-lift flex flex-wrap items-center gap-3 rounded-2xl bg-surface p-3`
+  with avatar, name/role meta, Restore secondary and Delete ghost (danger hover).
+- Team empty roster: `.ui-info-card rounded-2xl bg-surface/80` with a centered
+  `AgentIconTile`, xl title, muted description, 3 tonal template preview buttons
+  (`rounded-xl bg-surface/90 ring-1 ring-inset ring-border`) and the CTA row
+  (create, create with AI, templates, stats, import). Loading/error use
+  `.ui-info-card`; loading also renders `.agent-skeleton` tiles inside `.ui-card`
+  tiles. The content header uses `.ui-card rounded-2xl bg-surface` with the
+  title, subtitle and page actions (Stats/Import ghost, Templates ghost, Create
+  with AI secondary, Create agent primary).
 - Use `Badge` from `@/components/ui` with the matching semantic tone for
   statuses; don't invent custom badge fills.
 
@@ -1345,11 +1354,12 @@ Reduced motion (two layers, both required):
 | `src/components/agents/AgentOverviewView.tsx` | Overview dashboard: clock surface, stat tiles, agenda/attention/activity sections. |
 | `src/components/agents/AgentStatsView.tsx` | Stats dashboard: header band, period pills, tiles, chart/table sections. |
 | `src/components/agents/AgentWorkView.tsx` | Work dashboard: ambient shell, filter pills, `Row` components, sections. |
-| `src/components/agents/TeamView.tsx` | Roster: empty state/template cards, agent cards, archived rows. |
+| `src/components/agents/TeamView.tsx` | Clesson roster: flat canvas, `.ui-card` header/agent/archived cards, `.ui-info-card` loading/error/empty states, accent wash + rail for pinned agents. |
 | `src/components/agents/AgentMemoryPanel.tsx` | Default `surfaces` implementation + classic branch (`appearance="classic"`). |
 | `src/components/agents/AgentAvatarPicker.tsx` | Preview surface with ambient/grid, `AgentTab` tabs, swatch tiles. |
 | `src/components/agents/AgentAvatar.tsx` | Shared transparent avatar mark; shape clips images/legacy emoji without applying a background fill. |
-| `src/components/agents/AgentTemplateGallery.tsx` | Selectable template cards with hairline hover/selected. |
+| `src/components/agents/AgentTemplateGallery.tsx` | Clesson selectable template cards: `.ui-card rounded-2xl bg-surface`, accent wash + left rail when selected. |
+| `src/components/agents/AgentTemplatesDialog.tsx`, `AgentBuilderDialog.tsx` | Clesson dialogs: shared `.ui-card` Dialog, inset header tile + divider, `.ui-info-card` hint and primary loading CTA. |
 | `src/components/agents/AgentBoundaryRules.tsx` | Boundaries section, form well, decision rows with rails. |
 | `src/components/settings/AgentsTab.tsx` | Settings → Agents intro card and warning frame only; shared settings primitives unchanged. |
 | `src/components/agents/AgentPanelData.tsx` | Right sidebar Data tab — original sections, renders `AgentMemoryPanel appearance="classic"`. |
