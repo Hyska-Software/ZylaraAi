@@ -29,7 +29,7 @@ use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use uuid::Uuid;
 
-use crate::audio::dsp::StreamResampler;
+use crate::audio::dsp::{LevelMeter, StreamResampler};
 use crate::audio::languages::AudioLanguageInfo;
 use crate::audio::models::{AudioModelInfo, AudioModelSpec};
 use crate::audio::stream::{StreamEngine, TranscriptUpdate};
@@ -60,6 +60,8 @@ pub enum AudioDictationPhase {
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum AudioDictationEvent {
     Status { phase: AudioDictationPhase },
+    /// Nível RMS normalizado (0..=1000) para a waveform do composer.
+    Level { level: u16 },
     Transcript { committed: String, interim: String },
     Done { text: String, cancelled: bool },
     Error { code: String, message: String },
@@ -343,6 +345,7 @@ fn emit_updates(events: &Channel<AudioDictationEvent>, updates: &[TranscriptUpda
 
 fn process_audio_block(
     resampler: &mut StreamResampler,
+    meter: &mut LevelMeter,
     engine: &mut StreamEngine,
     block: &[f32],
     updates: &mut Vec<TranscriptUpdate>,
@@ -352,6 +355,11 @@ fn process_audio_block(
     resampler.push(block, &mut pcm)?;
     if pcm.is_empty() {
         return Ok(());
+    }
+    // O nível sai antes do decode: mesmo que um parcial demore, a waveform
+    // reflete o áudio já capturado.
+    if let Some(level) = meter.push(&pcm) {
+        let _ = events.send(AudioDictationEvent::Level { level });
     }
     updates.clear();
     engine.feed(&pcm, updates)?;
@@ -428,6 +436,7 @@ fn run_worker(
     };
 
     let mut engine = StreamEngine::new(Box::new(transcriber), Box::new(gate));
+    let mut meter = LevelMeter::new();
     let _ = events.send(AudioDictationEvent::Status {
         phase: AudioDictationPhase::Listening,
     });
@@ -455,6 +464,7 @@ fn run_worker(
             Ok(Some(block)) => {
                 if let Err(error) = process_audio_block(
                     &mut resampler,
+                    &mut meter,
                     &mut engine,
                     &block,
                     &mut updates,
@@ -511,6 +521,7 @@ fn run_worker(
         }
         if let Err(error) = process_audio_block(
             &mut resampler,
+            &mut meter,
             &mut engine,
             &block,
             &mut updates,
@@ -687,6 +698,12 @@ mod tests {
         assert!(has_event("done", None), "sessão sem evento done: {snapshot:?}");
         runtime.shutdown();
         assert!(has_event("transcript", None) || has_event("done", None));
+    }
+
+    #[test]
+    fn level_event_serializes_for_ipc() {
+        let value = serde_json::to_value(AudioDictationEvent::Level { level: 640 }).expect("json");
+        assert_eq!(value, serde_json::json!({ "kind": "level", "level": 640 }));
     }
 
     #[test]

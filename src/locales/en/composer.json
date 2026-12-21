@@ -23,9 +23,12 @@
       "base": "Base",
       "small": "Small"
     },
+    "groupLabel": "Voice dictation",
+    "timerLabel": "Dictation time {{time}}",
     "actions": {
       "start": "Dictate by voice",
       "stop": "Stop dictation",
+      "stopAndTranscribe": "Stop and transcribe",
       "starting": "Preparing microphone…",
       "stopping": "Finishing transcription…",
       "download": "Download model",

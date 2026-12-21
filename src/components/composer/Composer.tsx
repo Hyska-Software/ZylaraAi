@@ -52,6 +52,7 @@ import {
   pickAttachmentPaths,
 } from './attachmentFiles';
 import { AudioDictationButton } from './AudioDictationButton';
+import { AudioDictationBar } from './AudioDictationBar';
 import { ChatContextMeterChip } from './ChatContextMeterChip';
 import { applyDictation, insertionAt, type DictationInsertion } from './dictationDraft';
 import { useAudioDictation } from './useAudioDictation';
@@ -1042,31 +1043,13 @@ export function Composer() {
                   })}
                 </p>
               ) : null}
-              {dictation.active ? (
-                <p
-                  aria-live="polite"
-                  className="mb-2 flex items-center gap-1.5 text-[11px] text-foreground-muted"
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'size-1.5 shrink-0 rounded-full bg-accent',
-                      dictation.phase === 'listening' && 'animate-pulse motion-reduce:animate-none',
-                    )}
-                  />
-                  <span>
-                    {dictation.phase === 'starting'
-                      ? t('audio.status.starting')
-                      : dictation.phase === 'stopping'
-                        ? t('audio.status.stopping')
-                        : t('audio.status.listening')}
-                  </span>
-                  {dictation.phase === 'listening' ? (
-                    <span className="text-foreground-subtle">
-                      · {t('audio.status.cancelHint')}
-                    </span>
-                  ) : null}
-                </p>
+              {dictation.phase !== 'idle' ? (
+                <AudioDictationBar
+                  phase={dictation.phase}
+                  subscribeLevel={dictation.subscribeLevel}
+                  reduceMotion={reduceMotion}
+                  onStop={dictation.stop}
+                />
               ) : null}
               {showComposerChips ? (
                 <div className="mb-2 flex flex-wrap items-center gap-1.5">

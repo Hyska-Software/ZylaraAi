@@ -466,6 +466,18 @@
   }
 }
 
+/* Waveform do ditado por voz: barras em repouso ondulando enquanto o modelo
+   e o microfone carregam. Os níveis reais chegam depois via IPC. */
+@keyframes dictation-bar-idle {
+  0%,
+  100% {
+    transform: scaleY(0.16);
+  }
+  50% {
+    transform: scaleY(0.88);
+  }
+}
+
 @keyframes pulse-soft {
   0%,
   100% {
@@ -940,6 +952,9 @@
     box-shadow: none;
     color: var(--foreground-muted);
     cursor: not-allowed;
+  }
+  .audio-dictation-bar-idle {
+    animation: dictation-bar-idle 1.2s ease-in-out infinite;
   }
   .ui-nav-active {
     background-color: transparent;

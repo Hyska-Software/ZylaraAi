@@ -27,6 +27,9 @@ export interface DictationDone {
   cancelled: boolean;
 }
 
+/** Nível de áudio normalizado (0..1) emitido durante a escuta. */
+export type AudioLevelListener = (level: number) => void;
+
 export interface UseAudioDictationOptions {
   /** Texto visível acumulado (committed + interim), já unido sem duplicar espaços. */
   onTranscript: (text: string) => void;
@@ -46,6 +49,8 @@ export interface AudioDictationController {
   cancel: () => void;
   /** Para de aplicar eventos e cancela em segundo plano (sem restaurar). */
   detach: () => void;
+  /** Assina os níveis de áudio normalizados (0..1) durante a escuta. */
+  subscribeLevel: (listener: AudioLevelListener) => () => void;
 }
 
 function errorMessage(error: unknown): string {
@@ -69,10 +74,19 @@ export function useAudioDictation(options: UseAudioDictationOptions): AudioDicta
   const sessionIdRef = useRef<string | null>(null);
   /** Tentativas canceladas antes de o `invoke` devolver o `sessionId`. */
   const cancelledBeforeSessionRef = useRef<Set<number>>(new Set());
+  const levelListenersRef = useRef<Set<AudioLevelListener>>(new Set());
 
   const updatePhase = useCallback((next: DictationPhase) => {
     phaseRef.current = next;
     setPhase(next);
+  }, []);
+
+  const subscribeLevel = useCallback((listener: AudioLevelListener) => {
+    const listeners = levelListenersRef.current;
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
   }, []);
 
   const start = useCallback(
@@ -88,6 +102,13 @@ export function useAudioDictation(options: UseAudioDictationOptions): AudioDicta
           case 'status':
             updatePhase(phaseFromStatus(event.phase));
             break;
+          case 'level': {
+            const level = Number.isFinite(event.level)
+              ? Math.min(1, Math.max(0, event.level / 1000))
+              : 0;
+            for (const listener of levelListenersRef.current) listener(level);
+            break;
+          }
           case 'transcript':
             callbacksRef.current.onTranscript(transcriptText(event.committed, event.interim));
             break;
@@ -177,5 +198,5 @@ export function useAudioDictation(options: UseAudioDictationOptions): AudioDicta
     };
   }, []);
 
-  return { phase, active: phase !== 'idle', start, stop, cancel, detach };
+  return { phase, active: phase !== 'idle', start, stop, cancel, detach, subscribeLevel };
 }

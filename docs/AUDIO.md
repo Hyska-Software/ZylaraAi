@@ -13,18 +13,18 @@ one-time download of the local model files (verified with SHA-256).
 | Models | `src-tauri/src/audio/models.rs` | Multilingual Whisper q5_1 models + Silero VAD, sizes, SHA-256, `<app-data>/audio/{models,vad}` paths. |
 | Download | `src-tauri/src/audio/download.rs` | Cancellable download with `.partial`, incremental SHA-256, size checks and atomic rename; progress through a Tauri `Channel`. |
 | Capture | `src-tauri/src/audio/capture.rs` | `cpal` default input device (WASAPI/CoreAudio/ALSA); converts f32/i16/u16/i32/f64 to mono f32 and sends blocks through a bounded channel. |
-| DSP | `src-tauri/src/audio/dsp.rs` | Mono downmix and streaming resampling to 16 kHz (`rubato::Fft`). |
+| DSP | `src-tauri/src/audio/dsp.rs` | Mono downmix, streaming resampling to 16 kHz (`rubato::Fft`) and the logarithmic RMS level meter that feeds the composer waveform. |
 | Streaming | `src-tauri/src/audio/stream.rs` | Pure state machine: VAD gating, script-aware **LocalAgreement-2**, finalization on silence/25 s/stop. |
 | Transcription | `src-tauri/src/audio/transcriber.rs` | `whisper-rs` (whisper.cpp) greedy decoder and Silero VAD (`WhisperVadContext`). |
-| Runtime | `src-tauri/src/audio/mod.rs`, `src-tauri/src/commands/audio.rs` | Single active session, `Channel` events, download lock, shutdown/cancel, Tauri commands. |
-| UI | `src/components/composer/{AudioDictationButton.tsx,useAudioDictation.ts,dictationDraft.ts}`, `src/components/settings/VoiceTab.tsx`, `src/lib/store/audioStore.ts` | Mic button + first-use popover, live insertion into the draft, Settings → Voice tab. |
+| Runtime | `src-tauri/src/audio/mod.rs`, `src-tauri/src/commands/audio.rs` | Single active session, `Channel` events (including live audio levels), download lock, shutdown/cancel, Tauri commands. |
+| UI | `src/components/composer/{AudioDictationButton.tsx,AudioDictationBar.tsx,useAudioDictation.ts,dictationDraft.ts}`, `src/components/settings/VoiceTab.tsx`, `src/lib/store/audioStore.ts` | Mic button + first-use popover, active voice bar (elapsed timer, reactive waveform bars, stop button), live insertion into the draft, Settings → Voice tab. |
 
 ### IPC
 
 - `get_audio_dictation_status` → models, VAD state, language catalog, default input device.
 - `download_audio_model { modelId, onEvent: Channel<AudioModelDownloadEvent> }` / `cancel_audio_model_download` / `delete_audio_model`.
 - `start_audio_dictation { request: { modelId, language }, onEvent: Channel<AudioDictationEvent> }` / `stop_audio_dictation` / `cancel_audio_dictation`.
-- Events: `status { phase }`, `transcript { committed, interim }`, `done { text, cancelled }`, `error { code, message }`.
+- Events: `status { phase }`, `level { level }` (0..1000, see below), `transcript { committed, interim }`, `done { text, cancelled }`, `error { code, message }`.
 
 ## Languages
 
@@ -77,6 +77,13 @@ serialized; `delete_audio_model` refuses a model in use by an active session.
   cancel flag (whisper-rs 0.16's `set_abort_callback_safe` double-boxes the
   closure and aborts decoding with error -9). Model context is loaded per
   session and released on stop.
+- Live visual level: `LevelMeter` folds the resampled 16 kHz PCM into 512-sample
+  windows (~32 ms) and emits `level` events with the RMS mapped logarithmically
+  from -55 dBFS to -5 dBFS into 0..1000. Levels are sent before each decode in
+  the worker loop, so the composer waveform still reflects captured audio while
+  a partial decode is running. The composer keeps the last ~56 levels in memory
+  to animate its bars and discards them when the session ends; it is visual
+  feedback only and never persisted.
 - No GPU features are enabled; both models run on CPU.
 
 ## Privacy and lifecycle
@@ -131,5 +138,6 @@ opt-in `#[ignore]` smoke tests that use real local files and hardware
 
 After downloading a model in the app, a manual check is still recommended:
 dictate in Portuguese and in a non-Latin language (for example `ja` or `zh`),
-confirm partials/commit on pause, Esc restoring the draft and that
-`Settings → Voice` lists all 20 languages.
+confirm that the active voice bar shows the elapsed timer and bars moving with
+your voice, that partials/commit on pause work, that Esc restores the draft and
+that `Settings → Voice` lists all 20 languages.

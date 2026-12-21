@@ -15,6 +15,55 @@ use rubato::{Fft, FixedSync, Resampler};
 pub const TARGET_SAMPLE_RATE: u32 = 16_000;
 /// Tamanho do bloco de entrada do reamostrador FFT (frames por canal).
 const RESAMPLER_CHUNK_FRAMES: usize = 1024;
+/// Janela mínima de áudio por evento de nível (512 amostras a 16 kHz ≈ 32 ms,
+/// ~31 atualizações por segundo para a waveform do composer).
+pub const LEVEL_WINDOW_SAMPLES: usize = 512;
+/// Piso e faixa dinâmica (dBFS) usados para normalizar o nível visual 0..1000.
+const LEVEL_FLOOR_DB: f32 = -55.0;
+const LEVEL_RANGE_DB: f32 = 50.0;
+
+/// Converte um RMS linear em nível visual 0..=1000 (escala logarítmica entre
+/// -55 dBFS e -5 dBFS). Silêncio e valores não finitos viram 0.
+pub fn level_from_rms(rms: f32) -> u16 {
+    if !rms.is_finite() || rms <= 0.0 {
+        return 0;
+    }
+    let db = 20.0 * rms.log10();
+    let normalized = ((db - LEVEL_FLOOR_DB) / LEVEL_RANGE_DB).clamp(0.0, 1.0);
+    (normalized * 1000.0).round() as u16
+}
+
+/// Medidor de nível da waveform: agrega a energia (RMS) de blocos PCM a 16 kHz
+/// e emite um nível a cada `LEVEL_WINDOW_SAMPLES` amostras.
+#[derive(Debug, Default)]
+pub struct LevelMeter {
+    energy: f64,
+    samples: usize,
+}
+
+impl LevelMeter {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Acumula o bloco e devolve `Some(level)` (0..=1000) quando a janela fecha.
+    pub fn push(&mut self, samples: &[f32]) -> Option<u16> {
+        for &sample in samples {
+            if sample.is_finite() {
+                let value = f64::from(sample);
+                self.energy += value * value;
+                self.samples += 1;
+            }
+        }
+        if self.samples < LEVEL_WINDOW_SAMPLES {
+            return None;
+        }
+        let rms = (self.energy / self.samples as f64).sqrt() as f32;
+        self.energy = 0.0;
+        self.samples = 0;
+        Some(level_from_rms(rms))
+    }
+}
 
 struct FftResampler {
     resampler: Fft<f32>,
@@ -202,5 +251,36 @@ mod tests {
     #[test]
     fn rejects_zero_sample_rate() {
         assert!(StreamResampler::new(0).is_err());
+    }
+
+    #[test]
+    fn level_from_rms_maps_decibels_to_visual_range() {
+        assert_eq!(level_from_rms(0.0), 0);
+        assert_eq!(level_from_rms(-0.2), 0);
+        assert_eq!(level_from_rms(f32::NAN), 0);
+        assert_eq!(level_from_rms(f32::INFINITY), 0);
+        assert_eq!(level_from_rms(1e-7), 0, "abaixo do piso de -55 dBFS");
+        let speech = level_from_rms(0.05);
+        assert!((550..=650).contains(&speech), "fala típica: {speech}");
+        assert_eq!(level_from_rms(1.0), 1000);
+    }
+
+    #[test]
+    fn level_meter_emits_one_level_per_window_and_ignores_non_finite() {
+        let mut meter = LevelMeter::new();
+        let half = vec![0.5_f32; LEVEL_WINDOW_SAMPLES / 2];
+        assert_eq!(meter.push(&half), None);
+        let level = meter.push(&half).expect("fecha a janela");
+        assert!((950..=1000).contains(&level), "meia escala: {level}");
+        // A janela seguinte recomeça do zero: silêncio → 0.
+        assert_eq!(meter.push(&vec![0.0; LEVEL_WINDOW_SAMPLES]), Some(0));
+
+        let mut only_nan = LevelMeter::new();
+        assert_eq!(
+            only_nan.push(&vec![f32::NAN; LEVEL_WINDOW_SAMPLES]),
+            None,
+            "amostras não finitas não contam para fechar a janela"
+        );
+        assert_eq!(only_nan.push(&vec![0.0; LEVEL_WINDOW_SAMPLES]), Some(0));
     }
 }

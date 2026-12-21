@@ -23,9 +23,12 @@
       "base": "Base",
       "small": "Small"
     },
+    "groupLabel": "Ditado por voz",
+    "timerLabel": "Tempo de ditado {{time}}",
     "actions": {
       "start": "Ditar por voz",
       "stop": "Parar ditado",
+      "stopAndTranscribe": "Parar e transcrever",
       "starting": "Preparando microfone…",
       "stopping": "Finalizando transcrição…",
       "download": "Baixar modelo",

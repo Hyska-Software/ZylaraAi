@@ -193,6 +193,38 @@ describe('Composer — ditado por voz local', () => {
     expect(screen.queryByText('Ouvindo…')).toBeNull();
   });
 
+  it('mostra a faixa de voz com barras reativas e botão de parar durante a escuta', async () => {
+    const { emit } = mockStart();
+    render(<Composer />);
+
+    fireEvent.click(micButton());
+    await waitFor(() => expect(mocks.startAudioDictation).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.getByTestId('audio-dictation-bar').getAttribute('data-phase')).toBe('listening'),
+    );
+
+    const lastBar = () => {
+      const all = screen.getAllByTestId('audio-waveform-bar');
+      return all[all.length - 1];
+    };
+    const before = lastBar().style.transform;
+    emit({ kind: 'level', level: 900 });
+    await waitFor(() => expect(lastBar().dataset.level).toBe('900'));
+    expect(lastBar().style.transform).not.toBe(before);
+
+    // Nível acima da faixa é limitado no hook e não quebra a animação.
+    emit({ kind: 'level', level: 4_000 });
+    await waitFor(() => expect(lastBar().dataset.level).toBe('1000'));
+
+    // O botão da faixa para o ditado sem conflitar com o microfone da barra.
+    fireEvent.click(screen.getByRole('button', { name: 'Parar e transcrever' }));
+    await waitFor(() => expect(mocks.stopAudioDictation).toHaveBeenCalledWith('sess-1'));
+    expect(screen.getByTestId('audio-dictation-bar').getAttribute('data-phase')).toBe('stopping');
+
+    emit({ kind: 'done', text: '', cancelled: false });
+    await waitFor(() => expect(screen.queryByTestId('audio-dictation-bar')).toBeNull());
+  });
+
   it('insere o ditado no cursor preservando o texto ao redor e escritas sem espaço', async () => {
     const { emit } = mockStart();
     render(<Composer />);

@@ -2711,6 +2711,7 @@ export type AudioDictationPhase = 'loading' | 'listening' | 'stopping';
 /** Eventos da sessão de ditado (Channel de `start_audio_dictation`). */
 export type AudioDictationEvent =
   | { kind: 'status'; phase: AudioDictationPhase }
+  | { kind: 'level'; level: number }
   | { kind: 'transcript'; committed: string; interim: string }
   | { kind: 'done'; text: string; cancelled: boolean }
   | { kind: 'error'; code: string; message: string };
