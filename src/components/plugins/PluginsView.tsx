@@ -3,6 +3,7 @@
  * the sidebar; lifecycle actions live in the detail dialog.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -15,10 +16,12 @@ import {
   Settings,
   Upload,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { toast } from 'sonner';
 
 import {
+  Badge,
   Button,
   Dialog,
   DialogContent,
@@ -26,24 +29,23 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  IconButton,
   Input,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-  Spinner,
   Switch,
 } from '@/components/ui';
 import {
   CatalogBody,
-  CatalogEmptyState,
   CatalogGrid,
-  CatalogNotice,
   CatalogPage,
   CatalogSearchRow,
-  CatalogTile,
 } from '@/components/layout/CatalogPage';
+import { AgentIconTile } from '@/components/agents/AgentSurfaces';
 import { api } from '@/lib/api';
+import { cn } from '@/lib/utils';
 import { useAppStore } from '@/lib/store';
 import { useUiStore } from '@/lib/store/uiStore';
 import { usePluginStore } from '@/lib/plugins/store';
@@ -85,6 +87,101 @@ function installedFor(plugins: PluginRecord[], id: string): PluginRecord | undef
   return plugins.find((plugin) => plugin.id === id);
 }
 
+function PluginToolbar({ children }: { children: ReactNode }) {
+  return <div className="ui-card rounded-2xl bg-surface px-3 py-2.5">{children}</div>;
+}
+
+function PluginNotice({
+  tone,
+  icon: Icon,
+  title,
+  action,
+  children,
+}: {
+  tone: 'warning' | 'danger';
+  icon: LucideIcon;
+  title: string;
+  action?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      role="alert"
+      className="ui-info-card flex flex-wrap items-start gap-3 rounded-2xl bg-surface/80 px-3.5 py-3"
+    >
+      <AgentIconTile icon={Icon} tone={tone} size="md" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[12px] font-semibold text-foreground">{title}</p>
+        {children ? (
+          <div className="mt-0.5 text-[11px] leading-relaxed text-foreground-muted">{children}</div>
+        ) : null}
+      </div>
+      {action ? <div className="shrink-0">{action}</div> : null}
+    </div>
+  );
+}
+
+function PluginEmptyState({
+  icon,
+  title,
+  body,
+  action,
+}: {
+  icon: LucideIcon;
+  title: string;
+  body?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="ui-info-card flex flex-col items-center gap-2.5 rounded-2xl bg-surface/80 px-6 py-8 text-center">
+      <AgentIconTile icon={icon} tone="neutral" size="lg" />
+      <p className="text-[13px] font-medium text-foreground">{title}</p>
+      {body ? (
+        <p className="max-w-md text-[12px] leading-relaxed text-foreground-muted">{body}</p>
+      ) : null}
+      {action ? <div className="mt-1.5 flex flex-wrap justify-center gap-2">{action}</div> : null}
+    </div>
+  );
+}
+
+function PluginSkeletonGrid() {
+  return (
+    <div aria-hidden="true" className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">
+      {Array.from({ length: 6 }, (_, index) => (
+        <div
+          key={index}
+          className="ui-card flex min-w-0 flex-col gap-3 rounded-2xl bg-surface p-3.5"
+        >
+          <div className="flex items-center gap-3">
+            <span className="agent-skeleton block size-9 shrink-0 rounded-lg" />
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <span className="agent-skeleton block h-3.5 w-1/2 rounded-md" />
+              <span className="agent-skeleton block h-3 w-4/5 rounded-md" />
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="agent-skeleton block h-3 w-24 rounded-md" />
+            <span className="agent-skeleton block h-8 w-24 rounded-lg" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StoreGlyph({ icon }: { icon?: string | null }) {
+  if (icon) {
+    return (
+      <img
+        src={icon}
+        alt=""
+        className="size-9 shrink-0 rounded-lg bg-surface-hover/70 object-cover shadow-sm ring-1 ring-inset ring-border/60"
+      />
+    );
+  }
+  return <AgentIconTile icon={Puzzle} size="md" className="size-9" />;
+}
+
 function PluginCard({
   plugin,
   onOpen,
@@ -99,29 +196,51 @@ function PluginCard({
   const { t } = useTranslation('plugins');
   const pluginUiEnabled = usePluginUiPrefs((state) => state.enabled);
   const hiddenByPref = !pluginUiEnabled && pluginContributesUi(plugin);
+  const disabledLabel = plugin.disabledReason
+    ? plugin.disabledReason === 'activation_required'
+      ? t('installed.activationRequired')
+      : plugin.disabledReason === 'permissions_incomplete'
+        ? t('installed.permissionsIncomplete')
+        : plugin.disabledReason === 'user_disabled'
+          ? t('installed.userDisabled')
+          : plugin.disabledReason
+    : null;
+
   return (
-    <CatalogTile
-      glyph={
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-md">
-          <PluginAvatar plugin={plugin} size={32} />
-        </span>
-      }
-      title={plugin.name}
-      description={plugin.description || t('installed.noDescription')}
-      badge={
-        <>
-          <span className="font-mono text-[10.5px] text-foreground-subtle">v{plugin.version}</span>
-          <SignaturePill status={plugin.signatureStatus} />
-          {plugin.previousVersion ? (
-            <span className="rounded bg-surface-active px-1.5 py-0.5 text-[10px] text-foreground-subtle">
-              {t('installed.rollbackAvailable', { version: plugin.previousVersion })}
+    <li
+      className={cn(
+        'ui-card agent-reveal agent-lift group flex min-w-0 flex-col gap-3 rounded-2xl bg-surface p-3.5 transition-colors',
+        'hover:bg-surface-hover/80 focus-within:bg-surface-hover/60',
+      )}
+    >
+      <div className="flex min-w-0 items-start gap-3">
+        <PluginAvatar plugin={plugin} size={36} />
+        <button
+          type="button"
+          onClick={onOpen}
+          className="min-w-0 flex-1 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        >
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span className="truncate text-[13px] font-semibold text-foreground transition-colors group-hover:text-accent">
+              {plugin.name}
             </span>
-          ) : null}
-        </>
-      }
-      meta={
-        <>
-          <span>{plugin.publisherName}</span>
+            <span className="font-mono text-[10.5px] text-foreground-subtle">v{plugin.version}</span>
+            <SignaturePill status={plugin.signatureStatus} />
+          </span>
+          <span className="mt-0.5 line-clamp-2 block text-[11.5px] leading-relaxed text-foreground-muted">
+            {plugin.description || t('installed.noDescription')}
+          </span>
+        </button>
+        <Switch
+          checked={plugin.enabled}
+          disabled={busy}
+          onCheckedChange={onToggle}
+          aria-label={t('installed.toggleAria', { name: plugin.name })}
+        />
+      </div>
+      <div className="mt-auto flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] text-foreground-subtle">
+          <span className="truncate">{plugin.publisherName}</span>
           <span aria-hidden="true">·</span>
           <span>{t('installed.permissionCount', { count: plugin.permissions.length })}</span>
           {plugin.tools.length > 0 ? (
@@ -131,39 +250,151 @@ function PluginCard({
             </>
           ) : null}
           <span aria-hidden="true">·</span>
-          <span>{formatBytes(plugin.sizeBytes)}</span>
-          {plugin.disabledReason ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="text-warning">
-                {plugin.disabledReason === 'activation_required'
-                  ? t('installed.activationRequired')
-                  : plugin.disabledReason === 'permissions_incomplete'
-                    ? t('installed.permissionsIncomplete')
-                    : plugin.disabledReason === 'user_disabled'
-                      ? t('installed.userDisabled')
-                      : plugin.disabledReason}
-              </span>
-            </>
+          <span className="tabular-nums">{formatBytes(plugin.sizeBytes)}</span>
+        </div>
+        {disabledLabel || hiddenByPref || plugin.previousVersion ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {disabledLabel ? <Badge tone="warning">{disabledLabel}</Badge> : null}
+            {hiddenByPref ? <Badge tone="accent">{t('installed.pluginUiOff')}</Badge> : null}
+            {plugin.previousVersion ? (
+              <Badge tone="neutral">
+                {t('installed.rollbackAvailable', { version: plugin.previousVersion })}
+              </Badge>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+function StorePluginCard({
+  candidate,
+  installed,
+  isNewer,
+  disabled,
+  onAction,
+}: {
+  candidate: RegistryPlugin;
+  installed?: PluginRecord;
+  isNewer: boolean;
+  disabled: boolean;
+  onAction: () => void;
+}) {
+  const { t } = useTranslation('plugins');
+  const registryHost = candidate.registryUrl
+    ? candidate.registryUrl.replace(/^https?:\/\//, '').split('/')[0]
+    : null;
+  const actionLabel = installed
+    ? isNewer
+      ? t('actions.update')
+      : t('store.installed')
+    : t('actions.install');
+
+  return (
+    <li className="ui-card agent-reveal agent-lift flex min-w-0 flex-col gap-3 rounded-2xl bg-surface p-3.5 transition-colors hover:bg-surface-hover/80 focus-within:bg-surface-hover/60">
+      <div className="flex min-w-0 items-start gap-3">
+        <StoreGlyph icon={candidate.icon} />
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <h3 className="truncate text-[13px] font-semibold text-foreground">{candidate.name}</h3>
+            <span className="font-mono text-[10.5px] text-foreground-subtle">
+              v{candidate.version}
+            </span>
+            {candidate.channel ? <Badge tone="neutral">{candidate.channel}</Badge> : null}
+          </div>
+          <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-relaxed text-foreground-muted">
+            {candidate.summary || candidate.description}
+          </p>
+        </div>
+      </div>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] text-foreground-subtle">
+          {candidate.publisher.name ? (
+            <span className="truncate">{candidate.publisher.name}</span>
           ) : null}
-          {hiddenByPref ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="text-accent">{t('installed.pluginUiOff')}</span>
-            </>
+          {candidate.publisher.name && registryHost ? <span aria-hidden="true">·</span> : null}
+          {registryHost ? (
+            <span
+              className="max-w-40 truncate font-mono text-[10px]"
+              title={candidate.registryUrl ?? undefined}
+            >
+              {registryHost}
+            </span>
           ) : null}
-        </>
-      }
-      onOpen={onOpen}
-      trailing={
-        <Switch
-          checked={plugin.enabled}
+          <span aria-hidden="true">·</span>
+          <span>
+            {candidate.permissions.length} {t('store.permissions')}
+          </span>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {installed ? (
+            <Badge tone={isNewer ? 'accent' : 'success'}>
+              {isNewer
+                ? t('store.updateFrom', { version: installed.version })
+                : t('store.installed')}
+            </Badge>
+          ) : null}
+          <Button
+            type="button"
+            size="sm"
+            variant={installed && !isNewer ? 'secondary' : 'subtle'}
+            disabled={disabled}
+            leftIcon={<Download aria-hidden="true" className="size-3.5" />}
+            onClick={onAction}
+          >
+            {actionLabel}
+          </Button>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function UpdatePluginCard({
+  update,
+  busy,
+  onUpdate,
+}: {
+  update: PluginUpdateInfo;
+  busy: boolean;
+  onUpdate: () => void;
+}) {
+  const { t } = useTranslation('plugins');
+  return (
+    <li className="ui-card agent-reveal agent-lift flex min-w-0 flex-col gap-3 rounded-2xl bg-surface p-3.5 transition-colors hover:bg-surface-hover/80 focus-within:bg-surface-hover/60">
+      <div className="flex min-w-0 items-start gap-3">
+        <AgentIconTile icon={RefreshCw} size="md" className="size-9" />
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <h3 className="truncate text-[13px] font-semibold text-foreground">{update.name}</h3>
+            <span className="font-mono text-[10.5px] text-foreground-subtle">
+              {update.currentVersion} → {update.latestVersion}
+            </span>
+            {update.newPermissions.length > 0 ? (
+              <Badge tone="warning">
+                {t('detail.newPermissions', { count: update.newPermissions.length })}
+              </Badge>
+            ) : null}
+          </div>
+          <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-relaxed text-foreground-muted">
+            {update.summary}
+          </p>
+        </div>
+      </div>
+      <div className="mt-auto flex items-center justify-end gap-2 pt-1">
+        <Button
+          type="button"
+          size="sm"
+          variant="subtle"
           disabled={busy}
-          onCheckedChange={onToggle}
-          aria-label={t('installed.toggleAria', { name: plugin.name })}
-        />
-      }
-    />
+          leftIcon={<RefreshCw aria-hidden="true" className="size-3.5" />}
+          onClick={onUpdate}
+        >
+          {t('actions.update')}
+        </Button>
+      </div>
+    </li>
   );
 }
 
@@ -490,7 +721,7 @@ export function PluginsView({
   return (
     <CatalogPage
       label={t('view.title')}
-      icon={<Puzzle aria-hidden="true" className="size-4 shrink-0 text-accent" strokeWidth={2} />}
+      icon={<AgentIconTile icon={Puzzle} size="sm" />}
       title={t('view.title')}
       count={t('view.installedCount', { count: snapshot.plugins.length })}
       backLabel={backLabel ?? t('host.back')}
@@ -502,377 +733,291 @@ export function PluginsView({
             <Button
               size="sm"
               variant="secondary"
+              leftIcon={<Upload aria-hidden="true" className="size-3.5" />}
               onClick={() => void openFilePicker()}
               disabled={busy}
             >
-              <Upload aria-hidden="true" className="size-3.5" />
               {t('actions.installFile')}
             </Button>
             {snapshot.devMode ? (
-              <Button size="sm" variant="ghost" onClick={() => void openFolderPicker()} disabled={busy}>
-                <FolderOpen aria-hidden="true" className="size-3.5" />
+              <Button
+                size="sm"
+                variant="ghost"
+                leftIcon={<FolderOpen aria-hidden="true" className="size-3.5" />}
+                onClick={() => void openFolderPicker()}
+                disabled={busy}
+              >
                 {t('actions.installFolder')}
               </Button>
             ) : null}
-            <Button size="sm" variant="ghost" onClick={() => setUrlDialog(true)}>
-              <Link2 aria-hidden="true" className="size-3.5" />
-              {t('actions.installUrl')}
-            </Button>
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => setSettingsOpen('plugins')}
-              aria-label={t('actions.settings')}
-              title={t('actions.settings')}
+              leftIcon={<Link2 aria-hidden="true" className="size-3.5" />}
+              onClick={() => setUrlDialog(true)}
             >
-              <Settings aria-hidden="true" className="size-3.5" />
+              {t('actions.installUrl')}
             </Button>
+            <IconButton
+              label={t('actions.settings')}
+              title={t('actions.settings')}
+              onClick={() => setSettingsOpen('plugins')}
+            >
+              <Settings aria-hidden="true" className="size-4" />
+            </IconButton>
           </div>
         </>
       }
     >
-      <CatalogBody contentClassName="gap-4">
-        <CatalogSearchRow
-          value={query}
-          onChange={setQuery}
-          label={t('view.searchPlaceholder')}
-          trailing={
-            <>
+      <CatalogBody className="px-5 py-4" contentClassName="gap-4">
+        <PluginToolbar>
+          <CatalogSearchRow
+            value={query}
+            onChange={setQuery}
+            label={t('view.searchPlaceholder')}
+            loading={tab === 'discover' ? storeLoading : tab === 'updates' ? updatesLoading : false}
+            trailing={
+              <>
+                <IconButton
+                  size="sm"
+                  label={t('actions.refresh')}
+                  title={t('actions.refresh')}
+                  onClick={() => void usePluginStore.getState().reload()}
+                >
+                  <RefreshCw aria-hidden="true" className="size-3.5" />
+                </IconButton>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  leftIcon={<FolderOpen aria-hidden="true" className="size-3.5" />}
+                  onClick={() =>
+                    void api.openPluginsDir().catch((error) => toast.error(String(error)))
+                  }
+                >
+                  {t('actions.openFolder')}
+                </Button>
+              </>
+            }
+          />
+        </PluginToolbar>
+
+        <PluginExperimentalNotice />
+
+        {snapshot.safeMode ? (
+          <PluginNotice
+            tone="warning"
+            icon={AlertTriangle}
+            title={t('safeMode.title')}
+            action={
               <Button
                 size="sm"
-                variant="ghost"
-                aria-label={t('actions.refresh')}
-                title={t('actions.refresh')}
-                onClick={() => void usePluginStore.getState().reload()}
-              >
-                <RefreshCw aria-hidden="true" className="size-3.5" />
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
+                variant="secondary"
                 onClick={() =>
-                  void api.openPluginsDir().catch((error) => toast.error(String(error)))
+                  void usePluginStore
+                    .getState()
+                    .leaveSafeMode()
+                    .then(() => usePluginStore.getState().reload())
+                    .catch((error) => toast.error(String(error)))
                 }
               >
-                <FolderOpen aria-hidden="true" className="size-3.5" />
-                {t('actions.openFolder')}
+                {t('safeMode.recover')}
               </Button>
-            </>
-          }
-        />
-
-      <PluginExperimentalNotice />
-
-      {snapshot.safeMode ? (
-        <CatalogNotice tone="warning">
-          <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold">{t('safeMode.title')}</p>
-            <p className="mt-0.5 text-[11px] text-foreground-muted">{t('safeMode.body')}</p>
-          </div>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() =>
-              void usePluginStore
-                .getState()
-                .leaveSafeMode()
-                .then(() => usePluginStore.getState().reload())
-                .catch((error) => toast.error(String(error)))
             }
           >
-            {t('safeMode.recover')}
-          </Button>
-        </CatalogNotice>
-      ) : null}
+            <p>{t('safeMode.body')}</p>
+          </PluginNotice>
+        ) : null}
 
-      {loadError ? (
-        <CatalogNotice tone="danger">
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold">{t('errors.loadFailed')}</p>
-            <p className="mt-0.5 break-words text-[11px] text-foreground-muted">{loadError}</p>
-          </div>
-        </CatalogNotice>
-      ) : null}
+        {loadError ? (
+          <PluginNotice tone="danger" icon={AlertTriangle} title={t('errors.loadFailed')}>
+            <p className="break-words">{loadError}</p>
+          </PluginNotice>
+        ) : null}
 
-      {conflictMessages.length > 0 ? (
-        <CatalogNotice tone="warning">
-          <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold">{t('conflicts.title')}</p>
-            <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4 text-[11px] text-foreground-muted">
+        {conflictMessages.length > 0 ? (
+          <PluginNotice tone="warning" icon={AlertTriangle} title={t('conflicts.title')}>
+            <ul className="flex list-disc flex-col gap-0.5 pl-4">
               {conflictMessages.map((message) => (
                 <li key={message}>{message}</li>
               ))}
             </ul>
-          </div>
-        </CatalogNotice>
-      ) : null}
+          </PluginNotice>
+        ) : null}
 
-      <Tabs
-        value={tab}
-        onValueChange={(value) => setTab(value as typeof tab)}
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <TabsList className="mb-4 w-fit shrink-0">
-          <TabsTrigger value="installed">
-            {t('tabs.installed')}
-            <span className="ml-1.5 text-[10px] text-foreground-subtle">
-              {snapshot.plugins.length}
-            </span>
-          </TabsTrigger>
-          <TabsTrigger value="discover">{t('tabs.discover')}</TabsTrigger>
-          <TabsTrigger value="updates">
-            {t('tabs.updates')}
-            {updates.length > 0 ? (
-              <span className="ml-1.5 rounded-full bg-accent px-1.5 text-[10px] text-accent-foreground">
-                {updates.length}
+        <Tabs
+          value={tab}
+          onValueChange={(value) => setTab(value as typeof tab)}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <TabsList className="mb-4 w-fit shrink-0">
+            <TabsTrigger value="installed">
+              {t('tabs.installed')}
+              <span className="tabular-nums text-[10px] text-foreground-subtle">
+                {snapshot.plugins.length}
               </span>
-            ) : null}
-          </TabsTrigger>
-        </TabsList>
+            </TabsTrigger>
+            <TabsTrigger value="discover">{t('tabs.discover')}</TabsTrigger>
+            <TabsTrigger value="updates">
+              {t('tabs.updates')}
+              {updates.length > 0 ? (
+                <span className="rounded-full bg-accent px-1.5 text-[10px] tabular-nums text-accent-foreground">
+                  {updates.length}
+                </span>
+              ) : null}
+            </TabsTrigger>
+          </TabsList>
 
         <div className="min-h-0 flex-1">
-              <TabsContent value="installed">
-                {plugins.length === 0 ? (
-                  <CatalogEmptyState
-                    icon={<Puzzle aria-hidden="true" className="size-6 text-foreground-subtle" />}
-                    title={t('empty.installedTitle')}
-                    body={t('empty.installedBody')}
-                    action={
-                      <div className="mt-2 flex gap-2">
-                        <Button size="sm" onClick={() => void openFilePicker()}>
-                          <Upload aria-hidden="true" className="size-3.5" />
-                          {t('actions.installFile')}
-                        </Button>
-                        <Button size="sm" variant="secondary" onClick={() => setTab('discover')}>
-                          {t('tabs.discover')}
-                        </Button>
-                      </div>
-                    }
+          <TabsContent value="installed">
+            {plugins.length === 0 ? (
+              <PluginEmptyState
+                icon={Puzzle}
+                title={t('empty.installedTitle')}
+                body={t('empty.installedBody')}
+                action={
+                  <>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      leftIcon={<Upload aria-hidden="true" className="size-3.5" />}
+                      onClick={() => void openFilePicker()}
+                    >
+                      {t('actions.installFile')}
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => setTab('discover')}>
+                      {t('tabs.discover')}
+                    </Button>
+                  </>
+                }
+              />
+            ) : (
+              <CatalogGrid className="2xl:grid-cols-3">
+                {plugins.map((plugin) => (
+                  <PluginCard
+                    key={plugin.id}
+                    plugin={plugin}
+                    busy={busy}
+                    onOpen={() => setDetailId(plugin.id)}
+                    onToggle={(enabled) => void togglePlugin(plugin, enabled)}
                   />
-                ) : (
-                  <CatalogGrid>
-                    {plugins.map((plugin) => (
-                      <PluginCard
-                        key={plugin.id}
-                        plugin={plugin}
-                        busy={busy}
-                        onOpen={() => setDetailId(plugin.id)}
-                        onToggle={(enabled) => void togglePlugin(plugin, enabled)}
-                      />
-                    ))}
-                  </CatalogGrid>
-                )}
-              </TabsContent>
+                ))}
+              </CatalogGrid>
+            )}
+          </TabsContent>
 
-              <TabsContent value="discover">
-                {storeLoading ? (
-                  <div className="flex justify-center py-12">
-                    <Spinner />
-                  </div>
-                ) : storeError || !settings.pluginRegistryUrl ? (
-                  <CatalogEmptyState
-                    icon={<GlobePlaceholder />}
-                    title={t('store.unavailableTitle')}
-                    body={
-                      storeError
-                        ? t('store.unavailableBody', { error: storeError })
-                        : t('store.configureBody')
-                    }
-                    action={
-                      <div className="mt-2 flex gap-2">
-                        <Button size="sm" variant="secondary" onClick={() => setSettingsOpen('plugins')}>
-                          {t('actions.settings')}
-                        </Button>
-                        {settings.pluginRegistryUrl ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => void usePluginStore.getState().refreshStore(true)}
-                          >
-                            <RefreshCw aria-hidden="true" className="size-3.5" />
-                            {t('actions.retry')}
-                          </Button>
-                        ) : null}
-                      </div>
-                    }
-                  />
-                ) : discover.length === 0 ? (
-                  <CatalogEmptyState
-                    icon={<Search aria-hidden="true" className="size-6 text-foreground-subtle" />}
-                    title={t('empty.discover')}
-                  />
-                ) : (
-                  <CatalogGrid>
-                    {discover.map((candidate) => {
-                      const installed =
-                        installedFor(snapshot.plugins, candidate.id) ??
-                        snapshot.plugins.find(
-                          (plugin) =>
-                            plugin.publisherId === candidate.publisher.id && plugin.keyFingerprint,
-                        );
-                      const isNewer = installed && installed.version !== candidate.version;
-                      return (
-                        <CatalogTile
-                          key={candidate.id}
-                          glyph={
-                            candidate.icon ? (
-                              <img
-                                src={candidate.icon}
-                                alt=""
-                                className="size-8 shrink-0 rounded-md object-cover"
-                              />
-                            ) : (
-                              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
-                                <Puzzle aria-hidden="true" className="size-4" />
-                              </span>
-                            )
-                          }
-                          title={candidate.name}
-                          description={candidate.summary || candidate.description}
-                          badge={
-                            <>
-                              <span className="font-mono text-[10.5px] text-foreground-subtle">
-                                v{candidate.version}
-                              </span>
-                              {candidate.channel ? (
-                                <span className="rounded bg-surface-hover px-1.5 py-0.5 text-[10px] text-foreground-muted">
-                                  {candidate.channel}
-                                </span>
-                              ) : null}
-                            </>
-                          }
-                          meta={
-                            <>
-                              {candidate.publisher.name ? (
-                                <span>{candidate.publisher.name}</span>
-                              ) : null}
-                              {candidate.registryUrl ? (
-                                <span
-                                  className="max-w-40 truncate font-mono text-[10px]"
-                                  title={candidate.registryUrl}
-                                >
-                                  {candidate.registryUrl.replace(/^https?:\/\//, '').split('/')[0]}
-                                </span>
-                              ) : null}
-                              {installed ? (
-                                <span className="rounded bg-surface-active px-1.5 py-0.5 text-[10px] text-foreground-muted">
-                                  {isNewer
-                                    ? t('store.updateFrom', { version: installed.version })
-                                    : t('store.installed')}
-                                </span>
-                              ) : null}
-                              <span>
-                                {candidate.permissions.length} {t('store.permissions')}
-                              </span>
-                            </>
-                          }
-                          trailing={
-                            <Button
-                              size="sm"
-                              variant={installed ? 'secondary' : 'primary'}
-                              disabled={
-                                busy ||
-                                Boolean(installed && !isNewer) ||
-                                candidate.yanked ||
-                                Boolean(
-                                  store?.revoked.some(
-                                    (entry) =>
-                                      entry.id === candidate.id &&
-                                      entry.version === candidate.version,
-                                  ),
-                                )
-                              }
-                              onClick={() => {
-                                if (installed) {
-                                  const update = updates.find(
-                                    (entry) => entry.pluginId === candidate.id,
-                                  );
-                                  if (update) {
-                                    setConsent({ kind: 'update', update });
-                                    return;
-                                  }
-                                }
-                                setConsent({ kind: 'store', candidate });
-                              }}
-                            >
-                              <Download aria-hidden="true" className="size-3.5" />
-                              {installed
-                                ? isNewer
-                                  ? t('actions.update')
-                                  : t('store.installed')
-                                : t('actions.install')}
-                            </Button>
-                          }
-                        />
-                      );
-                    })}
-                  </CatalogGrid>
-                )}
-              </TabsContent>
-
-              <TabsContent value="updates">
-                {updatesLoading ? (
-                  <div className="flex justify-center py-12">
-                    <Spinner />
-                  </div>
-                ) : updates.length === 0 ? (
-                  <CatalogEmptyState
-                    icon={<RefreshCw aria-hidden="true" className="size-6 text-foreground-subtle" />}
-                    title={t('empty.updatesTitle')}
-                    body={t('empty.updatesBody')}
-                    action={
+          <TabsContent value="discover">
+            {storeLoading ? (
+              <PluginSkeletonGrid />
+            ) : storeError || !settings.pluginRegistryUrl ? (
+              <PluginEmptyState
+                icon={Link2}
+                title={t('store.unavailableTitle')}
+                body={
+                  storeError
+                    ? t('store.unavailableBody', { error: storeError })
+                    : t('store.configureBody')
+                }
+                action={
+                  <>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setSettingsOpen('plugins')}
+                    >
+                      {t('actions.settings')}
+                    </Button>
+                    {settings.pluginRegistryUrl ? (
                       <Button
                         size="sm"
-                        variant="secondary"
-                        className="mt-1"
-                        onClick={() => void usePluginStore.getState().checkUpdates(true)}
+                        variant="ghost"
+                        leftIcon={<RefreshCw aria-hidden="true" className="size-3.5" />}
+                        onClick={() => void usePluginStore.getState().refreshStore(true)}
                       >
-                        {t('actions.checkNow')}
+                        {t('actions.retry')}
                       </Button>
-                    }
+                    ) : null}
+                  </>
+                }
+              />
+            ) : discover.length === 0 ? (
+              <PluginEmptyState icon={Search} title={t('empty.discover')} />
+            ) : (
+              <CatalogGrid className="2xl:grid-cols-3">
+                {discover.map((candidate) => {
+                  const installed =
+                    installedFor(snapshot.plugins, candidate.id) ??
+                    snapshot.plugins.find(
+                      (plugin) =>
+                        plugin.publisherId === candidate.publisher.id && plugin.keyFingerprint,
+                    );
+                  const isNewer = Boolean(installed && installed.version !== candidate.version);
+                  const disabled =
+                    busy ||
+                    Boolean(installed && !isNewer) ||
+                    candidate.yanked ||
+                    Boolean(
+                      store?.revoked.some(
+                        (entry) =>
+                          entry.id === candidate.id && entry.version === candidate.version,
+                      ),
+                    );
+                  return (
+                    <StorePluginCard
+                      key={candidate.id}
+                      candidate={candidate}
+                      installed={installed}
+                      isNewer={isNewer}
+                      disabled={disabled}
+                      onAction={() => {
+                        if (installed) {
+                          const update = updates.find(
+                            (entry) => entry.pluginId === candidate.id,
+                          );
+                          if (update) {
+                            setConsent({ kind: 'update', update });
+                            return;
+                          }
+                        }
+                        setConsent({ kind: 'store', candidate });
+                      }}
+                    />
+                  );
+                })}
+              </CatalogGrid>
+            )}
+          </TabsContent>
+
+          <TabsContent value="updates">
+            {updatesLoading ? (
+              <PluginSkeletonGrid />
+            ) : updates.length === 0 ? (
+              <PluginEmptyState
+                icon={RefreshCw}
+                title={t('empty.updatesTitle')}
+                body={t('empty.updatesBody')}
+                action={
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void usePluginStore.getState().checkUpdates(true)}
+                  >
+                    {t('actions.checkNow')}
+                  </Button>
+                }
+              />
+            ) : (
+              <CatalogGrid className="2xl:grid-cols-3">
+                {updates.map((update) => (
+                  <UpdatePluginCard
+                    key={update.pluginId}
+                    update={update}
+                    busy={busy}
+                    onUpdate={() => setConsent({ kind: 'update', update })}
                   />
-                ) : (
-                  <CatalogGrid>
-                    {updates.map((update) => (
-                      <CatalogTile
-                        key={update.pluginId}
-                        glyph={
-                          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
-                            <RefreshCw aria-hidden="true" className="size-4" />
-                          </span>
-                        }
-                        title={update.name}
-                        description={update.summary}
-                        badge={
-                          <>
-                            <span className="font-mono text-[10.5px] text-foreground-subtle">
-                              {update.currentVersion} → {update.latestVersion}
-                            </span>
-                            {update.newPermissions.length > 0 ? (
-                              <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[10px] text-warning">
-                                {t('detail.newPermissions', {
-                                  count: update.newPermissions.length,
-                                })}
-                              </span>
-                            ) : null}
-                          </>
-                        }
-                        trailing={
-                          <Button
-                            size="sm"
-                            disabled={busy}
-                            onClick={() => setConsent({ kind: 'update', update })}
-                          >
-                            {t('actions.update')}
-                          </Button>
-                        }
-                      />
-                    ))}
-                  </CatalogGrid>
-                )}
-              </TabsContent>
+                ))}
+              </CatalogGrid>
+            )}
+          </TabsContent>
         </div>
       </Tabs>
       </CatalogBody>
@@ -914,7 +1059,6 @@ export function PluginsView({
             onChange={(event) => setUrlValue(event.target.value)}
             placeholder={t('url.placeholder')}
             autoFocus
-            className="h-9 text-[12px]"
           />
           <DialogFooter>
             <Button variant="ghost" size="sm" onClick={() => setUrlDialog(false)}>
@@ -922,6 +1066,7 @@ export function PluginsView({
             </Button>
             <Button
               size="sm"
+              variant="primary"
               disabled={urlBusy || !urlValue.trim()}
               onClick={() => void inspectUrl()}
             >
@@ -931,14 +1076,6 @@ export function PluginsView({
         </DialogContent>
       </Dialog>
     </CatalogPage>
-  );
-}
-
-function GlobePlaceholder() {
-  return (
-    <span className="flex size-10 items-center justify-center rounded-xl bg-accent-soft text-accent">
-      <Link2 aria-hidden className="size-5" />
-    </span>
   );
 }
 

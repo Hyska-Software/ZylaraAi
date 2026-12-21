@@ -1,26 +1,116 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   openPluginsDir: vi.fn(),
+  storeRefresh: vi.fn(),
+  checkPluginUpdates: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({
   api: {
     openPluginsDir: mocks.openPluginsDir,
+    storeRefresh: mocks.storeRefresh,
+    checkPluginUpdates: mocks.checkPluginUpdates,
   },
 }));
 
 import { PluginsView } from '@/components/plugins/PluginsView';
 import { usePluginStore } from '@/lib/plugins/store';
 import { useUiStore } from '@/lib/store';
+import type { PluginRecord } from '@/lib/plugins/types';
+
+const emptyUi = {
+  slots: [],
+  views: [],
+  nav: [],
+  sidebarTabs: [],
+  panels: [],
+  commands: [],
+  settingsTabs: [],
+  themes: [],
+  variants: [],
+  presets: [],
+  css: [],
+  genui: { components: [] },
+};
+
+function installedPlugin(overrides: Partial<PluginRecord> = {}): PluginRecord {
+  return {
+    id: 'com.acme.notes',
+    name: 'Acme Notes',
+    version: '1.2.0',
+    apiVersion: 2,
+    description: 'Notas rápidas para o dia a dia',
+    author: 'Acme',
+    homepage: null,
+    icon: null,
+    publisherId: 'acme',
+    publisherName: 'Acme Labs',
+    keyId: null,
+    keyFingerprint: null,
+    enabled: true,
+    active: true,
+    trusted: false,
+    source: 'user',
+    signatureStatus: 'verified',
+    autoUpdate: false,
+    previousVersion: null,
+    disabledReason: null,
+    sizeBytes: 4096,
+    hasBackend: false,
+    mainScript: null,
+    root: 'C:/plugins/acme-notes',
+    permissions: [
+      {
+        id: 'ui.sidebar',
+        granted: true,
+        risk: 'low',
+        scoped: false,
+        description: '',
+        trustedOnly: false,
+      },
+      {
+        id: 'storage.read',
+        granted: true,
+        risk: 'low',
+        scoped: false,
+        description: '',
+        trustedOnly: false,
+      },
+    ],
+    tools: [],
+    prompt: '',
+    promptChars: 0,
+    skillRoots: [],
+    locales: [],
+    manifest: {
+      schemaVersion: 2,
+      id: 'com.acme.notes',
+      name: 'Acme Notes',
+      version: '1.2.0',
+      description: '',
+      author: '',
+      apiVersion: 2,
+      engines: {},
+      publisher: { id: 'acme', name: 'Acme Labs' },
+      permissions: ['ui.sidebar', 'storage.read'],
+      contributes: { ui: emptyUi, promptSections: [], skills: [], locales: [], providers: [], artifactViewers: [] },
+      runtime: { ui: 'sandbox' },
+      trusted: false,
+    },
+    ...overrides,
+  } as unknown as PluginRecord;
+}
 
 afterEach(() => cleanup());
 
 describe('PluginsView — linha de chrome', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.storeRefresh.mockReturnValue(new Promise(() => {}));
+    mocks.checkPluginUpdates.mockResolvedValue([]);
     usePluginStore.setState({
       snapshot: {
         plugins: [],
@@ -69,6 +159,67 @@ describe('PluginsView — linha de chrome', () => {
   it('keeps the tab strip separated from the plugin cards', () => {
     render(<PluginsView />);
 
-    expect(screen.getByRole('tablist').className).toContain('mb-4');
+    const tablist = screen.getByRole('tablist');
+    expect(tablist.className).toContain('mb-4');
+    expect(tablist.className).toContain('ui-tabs-list');
+  });
+
+  it('uses the Clesson page surfaces without ambient glow', () => {
+    render(<PluginsView />);
+
+    const region = screen.getByRole('region', { name: 'Plugins' });
+    expect(region.className).not.toContain('ui-ambient-canvas');
+    expect(screen.getByLabelText('Buscar plugins').closest('.ui-card')).toBeTruthy();
+    expect(screen.getByRole('note', { name: 'Experimental' }).className).toContain(
+      'ui-info-card',
+    );
+
+    const empty = screen.getByText('Nenhum plugin instalado').closest('.ui-info-card');
+    expect(empty).toBeTruthy();
+    expect(
+      within(empty as HTMLElement).getByRole('button', { name: 'Instalar arquivo' }).className,
+    ).toContain('ui-btn-primary');
+  });
+
+  it('renders installed plugins as app-style cards with identity and switch', () => {
+    usePluginStore.setState({
+      snapshot: {
+        plugins: [installedPlugin()],
+        safeMode: false,
+        pluginsEnabled: true,
+        allowTrusted: false,
+        devMode: false,
+        configFingerprint: '',
+      },
+    });
+    render(<PluginsView />);
+
+    const card = screen.getByText('Acme Notes').closest('li');
+    expect(card?.className).toContain('ui-card');
+    expect(card?.className).toContain('rounded-2xl');
+    expect(card?.className).toContain('bg-surface');
+    const scope = within(card as HTMLElement);
+    expect(scope.getByText('Assinado')).toBeTruthy();
+    expect(scope.getByText('2 permissões')).toBeTruthy();
+    expect(scope.getByRole('switch', { name: 'Ativar ou desativar Acme Notes' })).toBeTruthy();
+    expect(screen.queryByText('Nenhum plugin instalado')).toBeNull();
+  });
+
+  it('renders backend load failures on an alert info surface', () => {
+    usePluginStore.setState({ error: 'Falha ao ler plugins' });
+    render(<PluginsView />);
+
+    const alert = screen.getByRole('alert');
+    expect(alert.className).toContain('ui-info-card');
+    expect(within(alert).getByText('Falha ao ler plugins')).toBeTruthy();
+  });
+
+  it('shows skeleton cards while the registry loads', () => {
+    usePluginStore.setState({ storeLoading: true, store: null, storeError: null });
+    const { container } = render(<PluginsView />);
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Descobrir' }), { button: 0 });
+    expect(container.querySelectorAll('.agent-skeleton').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Registry indisponível')).toBeNull();
   });
 });

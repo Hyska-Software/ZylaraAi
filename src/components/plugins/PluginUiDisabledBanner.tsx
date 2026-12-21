@@ -2,6 +2,7 @@ import { LayoutTemplate } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui';
+import { AgentIconTile } from '@/components/agents/AgentSurfaces';
 import { usePluginStore } from '@/lib/plugins/store';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import { hasPluginUiContributions, usePluginUi } from '@/lib/plugins/ui/registry';
@@ -34,13 +35,11 @@ export function PluginUiDisabledBanner() {
   return (
     <div
       role="status"
-      className="fixed bottom-4 left-4 z-50 flex max-w-sm items-start gap-3 rounded-2xl bg-surface-raised px-3 py-2.5 shadow-lg"
+      className="ui-card fixed bottom-4 left-4 z-50 flex max-w-sm items-start gap-3 rounded-2xl bg-surface p-3"
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
-        <LayoutTemplate aria-hidden className="size-4" />
-      </span>
+      <AgentIconTile icon={LayoutTemplate} tone="accent" size="md" />
       <div className="min-w-0 flex-1">
-        <p className="text-[12px] font-medium text-foreground">{t('uiDisabled.title')}</p>
+        <p className="text-[12px] font-semibold text-foreground">{t('uiDisabled.title')}</p>
         <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-muted">
           {t('uiDisabled.body')}
         </p>

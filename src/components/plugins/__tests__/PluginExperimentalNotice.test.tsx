@@ -10,7 +10,9 @@ describe('PluginExperimentalNotice', () => {
   it('marks the plugin system as experimental on the plugins page', () => {
     render(<PluginExperimentalNotice />);
 
-    expect(screen.getByRole('note', { name: 'Experimental' })).toBeTruthy();
+    const note = screen.getByRole('note', { name: 'Experimental' });
+    expect(note).toBeTruthy();
+    expect(note.className).toContain('ui-info-card');
     expect(screen.getByText(/sistema de plugins ainda está experimental/i)).toBeTruthy();
   });
 });

@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { AlertTriangle, KeyRound, ShieldCheck, ShieldQuestion } from 'lucide-react';
 
 import {
+  Badge,
   Button,
   Dialog,
   DialogContent,
@@ -17,6 +18,7 @@ import {
   Input,
   ScrollArea,
 } from '@/components/ui';
+import { AgentIconTile } from '@/components/agents/AgentSurfaces';
 import { pluginPermissionBase, pluginPermissionSpec } from '@/lib/plugins/contract';
 import type { PluginPackageInspection, PluginRecord, PluginRisk } from '@/lib/plugins/types';
 import { cn } from '@/lib/utils';
@@ -37,11 +39,11 @@ export interface PluginConsentData {
   previousKeyFingerprint?: string | null;
 }
 
-const RISK_TONE: Record<PluginRisk, string> = {
-  low: 'text-foreground-muted',
-  medium: 'text-warning',
-  high: 'text-warning',
-  critical: 'text-danger',
+const RISK_BADGE_TONE: Record<PluginRisk, 'neutral' | 'warning' | 'danger'> = {
+  low: 'neutral',
+  medium: 'warning',
+  high: 'warning',
+  critical: 'danger',
 };
 
 export function PluginConsentDialog({
@@ -107,23 +109,38 @@ export function PluginConsentDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[620px] max-w-[calc(100vw-2rem)] p-0" aria-describedby={undefined}>
-        <DialogHeader className="border-b border-border px-5 pb-3 pr-12 pt-5">
-          <DialogTitle className="text-[16px]">
-            {mode === 'update'
-              ? t('consent.updateTitle', { name: data.name })
-              : t('consent.installTitle', { name: data.name })}
-          </DialogTitle>
-          <DialogDescription className="text-[12px] text-foreground-muted">
-            {t('consent.description', {
-              version: data.version,
-              publisher: data.publisher,
-            })}
-          </DialogDescription>
+        <DialogHeader className="border-b border-border/70 px-5 pb-3 pr-12 pt-5">
+          <div className="flex items-start gap-3">
+            <AgentIconTile
+              icon={data.signatureStatus === 'verified' ? ShieldCheck : ShieldQuestion}
+              tone={
+                data.signatureStatus === 'verified'
+                  ? 'success'
+                  : data.signatureStatus === 'dev'
+                    ? 'accent'
+                    : 'warning'
+              }
+              size="md"
+            />
+            <div className="min-w-0 flex-1">
+              <DialogTitle className="text-[16px]">
+                {mode === 'update'
+                  ? t('consent.updateTitle', { name: data.name })
+                  : t('consent.installTitle', { name: data.name })}
+              </DialogTitle>
+              <DialogDescription className="mt-1 text-[12px] leading-relaxed text-foreground-muted">
+                {t('consent.description', {
+                  version: data.version,
+                  publisher: data.publisher,
+                })}
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
 
         <ScrollArea className="max-h-[52vh]">
           <div className="flex flex-col gap-4 px-5 py-4">
-            <section className="rounded-xl bg-surface-raised/50 p-3">
+            <section className="ui-info-card rounded-2xl bg-surface/80 p-3.5">
               <div className="flex flex-wrap items-center gap-2 text-[12px]">
                 <span className="text-foreground-muted">{t('consent.publisher')}</span>
                 <span className="font-medium text-foreground">{data.publisher}</span>
@@ -131,105 +148,115 @@ export function PluginConsentDialog({
                 <span className="text-foreground-muted">{t('consent.version')}</span>
                 <span className="font-mono text-foreground">{data.version}</span>
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <span
-                  className={cn(
-                    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium',
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <Badge
+                  tone={
                     data.signatureStatus === 'verified'
-                      ? 'bg-success-soft text-success'
+                      ? 'success'
                       : data.signatureStatus === 'dev'
-                        ? 'bg-accent-soft text-accent'
-                        : 'bg-warning-soft text-warning',
-                  )}
+                        ? 'accent'
+                        : 'warning'
+                  }
+                  size="md"
                 >
                   {data.signatureStatus === 'verified' ? (
-                    <ShieldCheck aria-hidden className="size-3" />
+                    <ShieldCheck aria-hidden="true" className="size-3" />
                   ) : (
-                    <ShieldQuestion aria-hidden className="size-3" />
+                    <ShieldQuestion aria-hidden="true" className="size-3" />
                   )}
                   {signatureLabel}
-                </span>
+                </Badge>
                 {data.trusted ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-medium text-danger">
-                    <AlertTriangle aria-hidden className="size-3" />
+                  <Badge tone="danger" size="md">
+                    <AlertTriangle aria-hidden="true" className="size-3" />
                     {t('signature.trusted')}
-                  </span>
+                  </Badge>
                 ) : null}
                 {data.engineOk === false ? (
-                  <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-medium text-danger">
+                  <Badge tone="danger" size="md">
                     {t('consent.engineMismatch')}
-                  </span>
+                  </Badge>
                 ) : null}
               </div>
             </section>
 
             {trusted ? (
-              <div className="rounded-xl bg-danger-soft/30 p-3 text-[12px] text-danger">
-                <p className="font-semibold">{t('consent.trustedWarningTitle')}</p>
-                <p className="mt-1 leading-relaxed text-danger/90">
-                  {t('consent.trustedWarningBody')}
-                </p>
-                <label className="mt-3 block text-[11.5px] font-medium text-danger">
-                  {t('consent.trustedConfirmLabel', { id: data.id })}
-                  <Input
-                    value={trustedPhrase}
-                    onChange={(event) => setTrustedPhrase(event.target.value)}
-                    placeholder={data.id}
-                    autoComplete="off"
-                    spellCheck={false}
-                    className="mt-1 h-8 bg-background/60 font-mono text-[12px] ring-1 ring-danger/40"
-                  />
-                </label>
-                {trustedPhrase.trim().length > 0 &&
-                trustedPhrase.trim() !== data.id ? (
-                  <p className="mt-1 text-[11px] text-danger/90">
-                    {t('consent.trustedConfirmMismatch')}
+              <div className="ui-info-card flex items-start gap-3 rounded-2xl bg-surface/80 px-3.5 py-3">
+                <AgentIconTile icon={AlertTriangle} tone="danger" size="md" />
+                <div className="min-w-0 flex-1 text-[12px]">
+                  <p className="font-semibold text-foreground">
+                    {t('consent.trustedWarningTitle')}
                   </p>
-                ) : null}
+                  <p className="mt-1 leading-relaxed text-foreground-muted">
+                    {t('consent.trustedWarningBody')}
+                  </p>
+                  <label className="mt-3 block text-[11.5px] font-medium text-foreground">
+                    {t('consent.trustedConfirmLabel', { id: data.id })}
+                    <Input
+                      value={trustedPhrase}
+                      onChange={(event) => setTrustedPhrase(event.target.value)}
+                      placeholder={data.id}
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="mt-1 h-9 bg-background/60 font-mono text-[12px]"
+                    />
+                  </label>
+                  {trustedPhrase.trim().length > 0 &&
+                  trustedPhrase.trim() !== data.id ? (
+                    <p className="mt-1 text-[11px] text-danger">
+                      {t('consent.trustedConfirmMismatch')}
+                    </p>
+                  ) : null}
+                </div>
               </div>
             ) : null}
 
             {keyChanged ? (
-              <div className="rounded-xl bg-danger-soft/30 p-3 text-[12px] text-danger">
-                <p className="font-semibold">{t('consent.keyChangedTitle')}</p>
-                <p className="mt-1 leading-relaxed text-danger/90">
-                  {t('consent.keyChangedBody')}
-                </p>
-                <code className="mt-2 block break-all font-mono text-[10.5px] text-danger/80">
-                  {data.previousKeyFingerprint?.slice(0, 24) ?? '—'} →{' '}
-                  {data.keyFingerprint?.slice(0, 24) ?? '—'}
-                </code>
-                <label className="mt-3 block text-[11.5px] font-medium text-danger">
-                  {t('consent.keyConfirmLabel', { id: data.id })}
-                  <Input
-                    value={keyPhrase}
-                    onChange={(event) => setKeyPhrase(event.target.value)}
-                    placeholder={data.id}
-                    autoComplete="off"
-                    spellCheck={false}
-                    className="mt-1 h-8 bg-background/60 font-mono text-[12px] ring-1 ring-danger/40"
-                  />
-                </label>
-                {keyPhrase.trim().length > 0 && keyPhrase.trim() !== data.id ? (
-                  <p className="mt-1 text-[11px] text-danger/90">
-                    {t('consent.keyConfirmMismatch')}
+              <div className="ui-info-card flex items-start gap-3 rounded-2xl bg-surface/80 px-3.5 py-3">
+                <AgentIconTile icon={KeyRound} tone="danger" size="md" />
+                <div className="min-w-0 flex-1 text-[12px]">
+                  <p className="font-semibold text-foreground">
+                    {t('consent.keyChangedTitle')}
                   </p>
-                ) : null}
+                  <p className="mt-1 leading-relaxed text-foreground-muted">
+                    {t('consent.keyChangedBody')}
+                  </p>
+                  <code className="mt-2 block break-all rounded-lg bg-surface-hover/40 px-2.5 py-1.5 font-mono text-[10.5px] text-foreground-muted ring-1 ring-inset ring-border/45">
+                    {data.previousKeyFingerprint?.slice(0, 24) ?? '—'} →{' '}
+                    {data.keyFingerprint?.slice(0, 24) ?? '—'}
+                  </code>
+                  <label className="mt-3 block text-[11.5px] font-medium text-foreground">
+                    {t('consent.keyConfirmLabel', { id: data.id })}
+                    <Input
+                      value={keyPhrase}
+                      onChange={(event) => setKeyPhrase(event.target.value)}
+                      placeholder={data.id}
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="mt-1 h-9 bg-background/60 font-mono text-[12px]"
+                    />
+                  </label>
+                  {keyPhrase.trim().length > 0 && keyPhrase.trim() !== data.id ? (
+                    <p className="mt-1 text-[11px] text-danger">
+                      {t('consent.keyConfirmMismatch')}
+                    </p>
+                  ) : null}
+                </div>
               </div>
             ) : null}
 
             <section>
-              <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-[12px] font-semibold text-foreground">
                   {t('consent.permissionsTitle', { count: data.permissions.length })}
                 </h3>
                 <span className="inline-flex items-center gap-1 text-[11px] text-foreground-subtle">
-                  <KeyRound aria-hidden className="size-3" />
+                  <KeyRound aria-hidden="true" className="size-3" />
                   {t('consent.permissionsHint')}
                 </span>
               </div>
               {data.permissions.length === 0 ? (
-                <p className="rounded-lg bg-surface-raised/40 px-3 py-2 text-[12px] text-foreground-muted">
+                <p className="ui-info-card rounded-2xl bg-surface/80 px-3.5 py-2.5 text-[12px] text-foreground-muted">
                   {t('consent.noPermissions')}
                 </p>
               ) : (
@@ -243,10 +270,10 @@ export function PluginConsentDialog({
                       <li key={permission}>
                         <label
                           className={cn(
-                            'flex cursor-pointer items-start gap-2 rounded-lg px-3 py-2 transition-colors',
+                            'flex cursor-pointer items-start gap-2.5 rounded-xl px-3 py-2.5 ring-1 ring-inset transition-colors',
                             isNew
-                              ? 'bg-accent-soft/20'
-                              : 'bg-surface-raised/30',
+                              ? 'bg-accent-soft/40 ring-accent/25'
+                              : 'bg-surface-hover/40 ring-border/45 hover:bg-surface-hover/60',
                           )}
                         >
                           <input
@@ -258,7 +285,7 @@ export function PluginConsentDialog({
                                 [permission]: event.target.checked,
                               }))
                             }
-                            className="mt-0.5 size-3.5 accent-[var(--accent)]"
+                            className="mt-0.5"
                           />
                           <span className="min-w-0 flex-1">
                             <span className="flex flex-wrap items-center gap-1.5">
@@ -270,18 +297,9 @@ export function PluginConsentDialog({
                                   {permission.slice(base.length + 1)}
                                 </span>
                               ) : null}
-                              <span
-                                className={cn(
-                                  'text-[10px] font-medium uppercase tracking-wide',
-                                  RISK_TONE[risk],
-                                )}
-                              >
-                                {t(`risk.${risk}`)}
-                              </span>
+                              <Badge tone={RISK_BADGE_TONE[risk]}>{t(`risk.${risk}`)}</Badge>
                               {isNew ? (
-                                <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] font-medium text-accent">
-                                  {t('consent.newPermission')}
-                                </span>
+                                <Badge tone="accent">{t('consent.newPermission')}</Badge>
                               ) : null}
                             </span>
                             <span className="mt-0.5 block text-[11px] leading-relaxed text-foreground-muted">
@@ -297,16 +315,16 @@ export function PluginConsentDialog({
             </section>
 
             {unsigned && devMode ? (
-              <label className="flex items-start gap-2 rounded-xl bg-warning-soft/30 px-3 py-2 text-[12px] text-warning">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl bg-warning-soft/30 px-3.5 py-3 text-[12px] text-warning ring-1 ring-inset ring-warning/20">
                 <input
                   type="checkbox"
                   checked={allowUnsigned}
                   onChange={(event) => setAllowUnsigned(event.target.checked)}
-                  className="mt-0.5 size-3.5 accent-[var(--accent)]"
+                  className="mt-0.5"
                 />
-                <span>
+                <span className="min-w-0">
                   <span className="font-semibold">{t('consent.allowUnsigned')}</span>
-                  <span className="mt-0.5 block text-[11px] text-warning/90">
+                  <span className="mt-0.5 block text-[11px] leading-relaxed text-foreground-muted">
                     {t('consent.allowUnsignedHint')}
                   </span>
                 </span>
@@ -314,19 +332,22 @@ export function PluginConsentDialog({
             ) : null}
 
             {critical.length > 0 ? (
-              <p className="text-[11px] leading-relaxed text-danger">
-                {t('consent.criticalHint', { count: critical.length })}
+              <p className="flex items-start gap-2 rounded-2xl bg-danger-soft/25 px-3.5 py-2.5 text-[11px] leading-relaxed text-danger ring-1 ring-inset ring-danger/20">
+                <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                <span>{t('consent.criticalHint', { count: critical.length })}</span>
               </p>
             ) : null}
           </div>
         </ScrollArea>
 
-        <DialogFooter className="border-t border-border px-5 py-3">
+        <DialogFooter className="border-t border-border/70 px-5 py-3">
           <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)} disabled={busy}>
             {t('consent.cancel')}
           </Button>
           <Button
             size="sm"
+            variant="primary"
+            loading={busy}
             onClick={() =>
               onConfirm(
                 selected,
