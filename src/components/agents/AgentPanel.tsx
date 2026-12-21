@@ -18,8 +18,11 @@ import { AgentPanelScreen } from './AgentPanelScreen';
 import { AgentActivityDialog } from './AgentActivityDialog';
 import { PanelResizer } from '@/components/layout/PanelResizer';
 import { AnimatedSidePanel } from '@/components/layout/AnimatedSidePanel';
-import { useChromeCornerReserve } from '@/components/layout/ChromeCorner';
-import { DRAG_ROW_CLASS, useWindowDragProps } from '@/components/layout/windowChrome';
+import {
+  RightPanelHeader,
+  RightPanelTab,
+  RightPanelTabStrip,
+} from '@/components/layout/RightPanelPrimitives';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { PluginDockTabHost } from '@/components/plugins/ui/PluginDockTabHost';
 import { PluginDockTabStrip } from '@/components/plugins/ui/PluginDockTabStrip';
@@ -278,9 +281,6 @@ export function AgentPanel() {
       }
     : null;
 
-  const reserve = useChromeCornerReserve('dock');
-  const drag = useWindowDragProps();
-
   return (
     <AnimatedSidePanel
       open={open && Boolean(agent || activeChannelId)}
@@ -290,14 +290,7 @@ export function AgentPanel() {
       resizing={previewWidth !== null}
       onDismiss={() => setOpen(false)}
     >
-      <div
-        {...drag}
-        className={cn(
-          'flex h-10 shrink-0 items-center gap-1 border-b border-border pl-2',
-          DRAG_ROW_CLASS,
-          reserve,
-        )}
-      >
+      <RightPanelHeader draggable reserveChrome>
         <SortableList
           ids={visibleTabs.map((entry) => entry.id)}
           label={t('panel.tabsAria')}
@@ -311,64 +304,57 @@ export function AgentPanel() {
           }
         >
           {(sortable: SortableListApi) => (
-            <div
-              role="tablist"
-              aria-label={t('panel.tabsAria')}
-              className="flex min-w-0 flex-1 items-center gap-0.5"
+            <RightPanelTabStrip
+              activeKey={pluginDock ? `plugin:${pluginDock}` : activeTab}
+              containerRef={sortable.containerRef}
             >
-              {visibleTabs.map((entry) => {
-                const selected = activeTab === entry.id;
-                const label = t(entry.labelKey as never);
-                const Icon = entry.icon;
-                const itemProps = sortable.itemProps(entry.id);
-                return (
-                  <div
-                    key={entry.id}
-                    role="presentation"
-                    {...sortable.dropProps(entry.id)}
-                    className={cn('shrink-0', sortableDropClassHorizontal)}
-                  >
-                    <button
-                      type="button"
-                      role="tab"
-                      id={`agent-panel-tab-${entry.id}`}
-                      aria-selected={selected}
-                      aria-controls={PANEL_BODY_ID}
-                      tabIndex={selected ? 0 : -1}
-                      {...itemProps}
-                      ref={(node) => {
-                        itemProps.ref(node);
-                        if (node) tabRefs.current.set(entry.id, node);
-                        else tabRefs.current.delete(entry.id);
-                      }}
-                      onClick={() => selectTab(entry.id)}
-                      onKeyDown={(event) => {
-                        itemProps.onKeyDown(event);
-                        if (!event.defaultPrevented) handleTabKeyDown(event, entry.id);
-                      }}
-                      aria-label={label}
-                      title={label}
-                      className={cn(
-                        'flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium',
-                        'transition-colors duration-150',
-                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                        selected
-                          ? 'bg-surface-active text-foreground'
-                          : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
-                        compactTabs && 'px-2',
-                        !sortable.disabled && 'cursor-grab active:cursor-grabbing',
-                      )}
+              <div
+                role="tablist"
+                aria-label={t('panel.tabsAria')}
+                className="flex min-w-0 flex-1 items-center gap-0.5"
+              >
+                {visibleTabs.map((entry) => {
+                  const selected = !pluginDock && activeTab === entry.id;
+                  const label = t(entry.labelKey as never);
+                  const Icon = entry.icon;
+                  const { ref: itemRef, onKeyDown: itemKeyDown, ...itemRest } = sortable.itemProps(entry.id);
+                  return (
+                    <div
+                      key={entry.id}
+                      role="presentation"
+                      data-panel-tab-slot=""
+                      {...sortable.dropProps(entry.id)}
+                      className={cn('shrink-0', sortableDropClassHorizontal)}
                     >
-                      <Icon aria-hidden className="size-3.5" strokeWidth={1.75} />
-                      {compactTabs ? null : label}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+                      <RightPanelTab
+                        {...itemRest}
+                        icon={Icon}
+                        label={label}
+                        id={`agent-panel-tab-${entry.id}`}
+                        aria-controls={PANEL_BODY_ID}
+                        selected={selected}
+                        compact={compactTabs}
+                        tabIndex={selected ? 0 : -1}
+                        ref={(node) => {
+                          itemRef(node);
+                          if (node) tabRefs.current.set(entry.id, node);
+                          else tabRefs.current.delete(entry.id);
+                        }}
+                        onClick={() => selectTab(entry.id)}
+                        onKeyDown={(event) => {
+                          itemKeyDown(event);
+                          if (!event.defaultPrevented) handleTabKeyDown(event, entry.id);
+                        }}
+                        className={cn(!sortable.disabled && 'cursor-grab active:cursor-grabbing')}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <PluginDockTabStrip layout="agent" compact={compactTabs} />
+            </RightPanelTabStrip>
           )}
         </SortableList>
-        <PluginDockTabStrip layout="agent" compact={compactTabs} />
         <Slot
           name="agent.panel.tabs"
           owner={{ layout: 'agent' }}
@@ -401,7 +387,7 @@ export function AgentPanel() {
             ) : null}
           </IconButton>
         </Tooltip>
-      </div>
+      </RightPanelHeader>
 
       <div
         role="tabpanel"

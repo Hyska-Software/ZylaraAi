@@ -20,7 +20,12 @@ import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import { cn } from '@/lib/utils';
 import { IconButton, Tooltip } from '@/components/ui';
 import { PanelResizer } from '@/components/layout/PanelResizer';
-import { useChromeCornerReserve } from '@/components/layout/ChromeCorner';
+import {
+  RightPanelHeader,
+  RightPanelTab,
+  RightPanelTabStrip,
+} from '@/components/layout/RightPanelPrimitives';
+import { rightPanelRaisedSurfaceClass } from '@/components/layout/rightPanelStyles';
 import { PluginPageHeader } from '../PluginHosts';
 import { PluginDockTabHost } from './PluginDockTabHost';
 import { PluginDockTabStrip } from './PluginDockTabStrip';
@@ -39,8 +44,6 @@ export function PluginDockPanel({ layout, tabKey, takeover = false, className }:
   const ui = usePluginUi();
   const prefs = usePluginUiPrefs();
   const { layout: dock, onResize, onResizeEnd, onReset } = useSidePanelResize();
-  // Rightmost surface: the dock header clears the window-controls corner.
-  const chromeReserve = useChromeCornerReserve('dock');
   const tab = ui.panelTabs.find((entry) => entry.key === tabKey);
   const tabs = useMemo(
     () => dockTabsForLayout(ui.panelTabs, layout, prefs.disabled),
@@ -62,50 +65,34 @@ export function PluginDockPanel({ layout, tabKey, takeover = false, className }:
     <aside
       aria-label={title}
       style={{ width: dock.width }}
-      className={cn(
-        dock.docked
-          ? 'relative z-10 flex h-full shrink-0 flex-col border-l border-border bg-surface-raised outline-none'
-          : 'absolute inset-y-0 right-0 z-40 flex max-w-[92vw] flex-col border-l border-border bg-surface-raised shadow-2xl outline-none',
-        className,
-      )}
+      className={cn(rightPanelRaisedSurfaceClass(!dock.docked), className)}
       data-plugin-dock={tab.key}
     >
       {hostTab ? (
-        <div
-          className={cn(
-            'flex h-10 shrink-0 items-center gap-1 border-b border-border pl-2',
-            chromeReserve,
-          )}
-        >
-          <div
+        <RightPanelHeader reserveChrome>
+          <RightPanelTabStrip
+            activeKey={tab.key}
             role="tablist"
             aria-label={t('host.dockTabs')}
-            className="flex min-w-0 flex-1 items-center gap-0.5"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={false}
-              aria-label={t('artifacts:panel.title')}
-              title={t('artifacts:panel.title')}
-              onClick={close}
-              className={cn(
-                'flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium',
-                'text-foreground-muted transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-              )}
-            >
-              <Files aria-hidden className="size-3.5" strokeWidth={1.75} />
-              {t('artifacts:panel.title')}
-            </button>
+            <div role="presentation" data-panel-tab-slot="" className="shrink-0">
+              <RightPanelTab
+                icon={Files}
+                label={t('artifacts:panel.title')}
+                aria-label={t('artifacts:panel.title')}
+                title={t('artifacts:panel.title')}
+                selected={false}
+                onClick={close}
+              />
+            </div>
             <PluginDockTabStrip layout={layout} />
-          </div>
+          </RightPanelTabStrip>
           <Tooltip content={t('host.close')} side="bottom">
             <IconButton label={t('host.close')} size="sm" onClick={close}>
               <X aria-hidden className="size-4" />
             </IconButton>
           </Tooltip>
-        </div>
+        </RightPanelHeader>
       ) : (
         <PluginPageHeader
           title={title}

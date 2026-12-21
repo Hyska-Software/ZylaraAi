@@ -126,10 +126,13 @@ describe('ArtifactPanel — modo lista', () => {
     expect(heading).toBeTruthy();
     const header = heading.closest('header');
     expect(header).not.toBeNull();
+    expect(header?.className).toContain('ui-panel-header');
+    expect(heading.closest('aside')?.className).toContain('ui-panel-surface');
     expect(within(header as HTMLElement).getByText('2')).toBeTruthy();
     expect(screen.getByText('relatorio.md')).toBeTruthy();
     expect(screen.getByText('vendas.csv')).toBeTruthy();
     expect(screen.getByText('2 artefatos')).toBeTruthy();
+    expect(screen.getByText('2 artefatos').closest('footer')?.className).toContain('ui-panel-footer');
     // O modo lista não carrega conteúdo de artefato.
     expect(mocks.getArtifactContent).not.toHaveBeenCalled();
   });

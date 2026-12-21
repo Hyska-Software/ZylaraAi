@@ -23,7 +23,6 @@ import { t as translate } from '@/lib/i18n';
 import { formatDateTime } from '@/lib/i18n/format';
 import type { ArtifactContent } from '@/lib/types';
 import { cn, formatBytes } from '@/lib/utils';
-import { useChromeCornerReserve } from '@/components/layout/ChromeCorner';
 import {
   SIDE_PANEL_WIDTH_MIN,
   SIDE_PANEL_WIDTH_STEP,
@@ -32,6 +31,12 @@ import {
 } from '@/lib/store';
 import { useSidePanelResize } from '@/lib/sidePanel';
 import { PanelResizer } from '@/components/layout/PanelResizer';
+import {
+  RightPanelFooter,
+  RightPanelHeader,
+  RightPanelHeading,
+} from '@/components/layout/RightPanelPrimitives';
+import { rightPanelRaisedSurfaceClass } from '@/components/layout/rightPanelStyles';
 import { Badge, Button, IconButton, Spinner, Tooltip } from '@/components/ui';
 import { artifactKindMeta } from './kinds';
 import { ArtifactPreview } from './ArtifactPreview';
@@ -103,9 +108,6 @@ export function ArtifactPanel() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
-  // Docked/overlay panel: it is the rightmost surface, so its header clears the
-  // window-controls corner owned by AppShell.
-  const chromeReserve = useChromeCornerReserve('dock');
 
   const artifact = artifacts.find((entry) => entry.id === activeId) ?? null;
   const meta = artifact ? artifactKindMeta(artifact.kind) : null;
@@ -224,9 +226,7 @@ export function ArtifactPanel() {
         ...(layout.docked && !open ? { display: 'none' } : null),
       }}
       className={cn(
-        layout.docked
-          ? 'relative z-10 flex h-full shrink-0 flex-col border-l border-border bg-surface-raised outline-none'
-          : 'absolute inset-y-0 right-0 z-40 flex max-w-[92vw] flex-col border-l border-border bg-surface-raised shadow-2xl outline-none',
+        rightPanelRaisedSurfaceClass(!layout.docked),
         layout.docked
           ? !open && 'hidden'
           : cn(
@@ -238,111 +238,110 @@ export function ArtifactPanel() {
       <Slot name="right.panel.body.frame" owner={{ open: open }}>
       {mode === 'preview' && artifact && meta ? (
         <>
-          <header
-            className={cn(
-              'flex shrink-0 items-center gap-2 border-b border-border py-2 pl-3',
-              chromeReserve,
-            )}
-          >
-            <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', meta.tone)}>
-              <ArtifactIcon aria-hidden className="size-4" strokeWidth={1.9} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="truncate text-[13px] font-semibold tracking-tight text-foreground">
-                {artifact.name}
-              </h2>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-foreground-subtle">
-                <Badge tone="muted">{meta.label}</Badge>
-                <span className="tabular-nums">{formatBytes(artifact.size)}</span>
-                {artifact.language ? <span>· {artifact.language}</span> : null}
-              </div>
-            </div>
-            <div className="flex min-w-0 shrink-0 items-center gap-1">
-              <PluginSlot
-                slot="artifact.preview.toolbar"
-                context={{
-                  artifactId: artifact.id,
-                  artifactKind: artifact.kind,
-                  mimeType: artifact.mimeType,
-                }}
-                compact
-              />
-              <PluginSlot slot="right.panel.header" compact />
-            </div>
-            <div className="flex shrink-0 items-center gap-0.5">
-              <Tooltip content={t('artifacts:panel.viewList')} side="bottom">
-                <IconButton
-                  label={t('artifacts:panel.viewListLabel')}
-                  size="sm"
-                  onClick={() => setArtifactPanelView('list')}
-                >
-                  <List className="size-4" />
-                </IconButton>
-              </Tooltip>
-              <Tooltip content={t('artifacts:panel.previous')} side="bottom">
-                <IconButton
-                  label={t('artifacts:panel.previous')}
-                  size="sm"
-                  onClick={() => navigate(-1)}
-                  disabled={artifacts.length < 2}
-                >
-                  <ChevronLeft className="size-4" />
-                </IconButton>
-              </Tooltip>
-              <Tooltip content={t('artifacts:panel.next')} side="bottom">
-                <IconButton
-                  label={t('artifacts:panel.next')}
-                  size="sm"
-                  onClick={() => navigate(1)}
-                  disabled={artifacts.length < 2}
-                >
-                  <ChevronRight className="size-4" />
-                </IconButton>
-              </Tooltip>
-              <Tooltip content={t('artifacts:panel.saveAs')} side="bottom">
-                <IconButton
-                  label={t('artifacts:panel.saveAs')}
-                  size="sm"
-                  onClick={() => void handleSave()}
-                >
-                  <Download className="size-4" />
-                </IconButton>
-              </Tooltip>
-              <Tooltip content={t('artifacts:panel.openExternal')} side="bottom">
-                <IconButton
-                  label={t('artifacts:panel.openExternal')}
-                  size="sm"
-                  onClick={() => void handleOpen()}
-                >
-                  <ExternalLink className="size-4" />
-                </IconButton>
-              </Tooltip>
-              <Tooltip content={t('artifacts:panel.delete')} side="bottom">
-                <IconButton
-                  label={t('artifacts:panel.deleteLabel')}
-                  size="sm"
-                  onClick={() => setConfirmDelete(true)}
-                  className="hover:text-danger"
-                >
-                  <Trash2 className="size-4" />
-                </IconButton>
-              </Tooltip>
-              <SidePanelModeButton
-                mode={sidePanelMode}
-                canDock={layout.canDock}
-                onToggle={toggleSidePanelMode}
-              />
-              <Tooltip content={t('artifacts:panel.close')} side="bottom">
-                <IconButton
-                  label={t('artifacts:panel.closeLabel')}
-                  size="sm"
-                  onClick={closeArtifactPanel}
-                >
-                  <X className="size-4" />
-                </IconButton>
-              </Tooltip>
-            </div>
-          </header>
+          <RightPanelHeader reserveChrome>
+            <RightPanelHeading
+              icon={ArtifactIcon}
+              tone="accent"
+              tileClassName={meta.tone}
+              title={artifact.name}
+              meta={
+                <>
+                  <Badge tone="muted">{meta.label}</Badge>
+                  <span className="tabular-nums">{formatBytes(artifact.size)}</span>
+                  {artifact.language ? <span>· {artifact.language}</span> : null}
+                </>
+              }
+              actions={
+                <>
+                  <div className="flex min-w-0 shrink-0 items-center gap-1">
+                    <PluginSlot
+                      slot="artifact.preview.toolbar"
+                      context={{
+                        artifactId: artifact.id,
+                        artifactKind: artifact.kind,
+                        mimeType: artifact.mimeType,
+                      }}
+                      compact
+                    />
+                    <PluginSlot slot="right.panel.header" compact />
+                  </div>
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <Tooltip content={t('artifacts:panel.viewList')} side="bottom">
+                      <IconButton
+                        label={t('artifacts:panel.viewListLabel')}
+                        size="sm"
+                        onClick={() => setArtifactPanelView('list')}
+                      >
+                        <List className="size-4" />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip content={t('artifacts:panel.previous')} side="bottom">
+                      <IconButton
+                        label={t('artifacts:panel.previous')}
+                        size="sm"
+                        onClick={() => navigate(-1)}
+                        disabled={artifacts.length < 2}
+                      >
+                        <ChevronLeft className="size-4" />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip content={t('artifacts:panel.next')} side="bottom">
+                      <IconButton
+                        label={t('artifacts:panel.next')}
+                        size="sm"
+                        onClick={() => navigate(1)}
+                        disabled={artifacts.length < 2}
+                      >
+                        <ChevronRight className="size-4" />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip content={t('artifacts:panel.saveAs')} side="bottom">
+                      <IconButton
+                        label={t('artifacts:panel.saveAs')}
+                        size="sm"
+                        onClick={() => void handleSave()}
+                      >
+                        <Download className="size-4" />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip content={t('artifacts:panel.openExternal')} side="bottom">
+                      <IconButton
+                        label={t('artifacts:panel.openExternal')}
+                        size="sm"
+                        onClick={() => void handleOpen()}
+                      >
+                        <ExternalLink className="size-4" />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip content={t('artifacts:panel.delete')} side="bottom">
+                      <IconButton
+                        label={t('artifacts:panel.deleteLabel')}
+                        size="sm"
+                        onClick={() => setConfirmDelete(true)}
+                        className="hover:text-danger"
+                      >
+                        <Trash2 className="size-4" />
+                      </IconButton>
+                    </Tooltip>
+                    <SidePanelModeButton
+                      mode={sidePanelMode}
+                      canDock={layout.canDock}
+                      onToggle={toggleSidePanelMode}
+                    />
+                    <Tooltip content={t('artifacts:panel.close')} side="bottom">
+                      <IconButton
+                        label={t('artifacts:panel.closeLabel')}
+                        size="sm"
+                        onClick={closeArtifactPanel}
+                      >
+                        <X className="size-4" />
+                      </IconButton>
+                    </Tooltip>
+                  </div>
+                </>
+              }
+            />
+          </RightPanelHeader>
 
           {confirmDelete ? (
             <div className="flex shrink-0 items-center gap-2 border-b border-border bg-danger-soft px-3 py-2 text-[12px] text-danger">
@@ -407,7 +406,7 @@ export function ArtifactPanel() {
             ) : null}
           </div>
 
-          <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-3 py-2 text-[11px] text-foreground-subtle">
+          <RightPanelFooter>
             <span className="tabular-nums">
               {index >= 0
                 ? t('artifacts:panel.count', {
@@ -422,56 +421,56 @@ export function ArtifactPanel() {
                 date: formatDateTime(artifact.createdAt),
               })}
             </span>
-          </footer>
+          </RightPanelFooter>
         </>
       ) : (
         <>
-          <header
-            className={cn(
-              'flex shrink-0 items-center gap-2 border-b border-border py-2 pl-3',
-              chromeReserve,
-            )}
-          >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-hover text-foreground-muted">
-              <Files aria-hidden className="size-4" strokeWidth={1.9} />
-            </span>
-            <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-tight text-foreground">
-              {t('artifacts:panel.title')}
-            </h2>
-            <Badge
-              tone="muted"
-              size="md"
-              title={t('artifacts:panel.listCount', { count: artifacts.length })}
-              className="tabular-nums"
-            >
-              {artifacts.length}
-            </Badge>
-            <SidePanelModeButton
-              mode={sidePanelMode}
-              canDock={layout.canDock}
-              onToggle={toggleSidePanelMode}
+          <RightPanelHeader reserveChrome>
+            <RightPanelHeading
+              icon={Files}
+              tone="neutral"
+              title={t('artifacts:panel.title')}
+              badge={
+                <Badge
+                  tone="muted"
+                  size="md"
+                  title={t('artifacts:panel.listCount', { count: artifacts.length })}
+                  className="tabular-nums"
+                >
+                  {artifacts.length}
+                </Badge>
+              }
+              actions={
+                <>
+                  <SidePanelModeButton
+                    mode={sidePanelMode}
+                    canDock={layout.canDock}
+                    onToggle={toggleSidePanelMode}
+                  />
+                  <Tooltip content={t('artifacts:panel.close')} side="bottom">
+                    <IconButton
+                      label={t('artifacts:panel.closeLabel')}
+                      size="sm"
+                      onClick={closeArtifactPanel}
+                    >
+                      <X className="size-4" />
+                    </IconButton>
+                  </Tooltip>
+                </>
+              }
             />
-            <Tooltip content={t('artifacts:panel.close')} side="bottom">
-              <IconButton
-                label={t('artifacts:panel.closeLabel')}
-                size="sm"
-                onClick={closeArtifactPanel}
-              >
-                <X className="size-4" />
-              </IconButton>
-            </Tooltip>
-          </header>
+          </RightPanelHeader>
 
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
             <ArtifactList artifacts={artifacts} activeId={activeId} />
           </div>
 
-          <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-3 py-2 text-[11px] text-foreground-subtle">
+          <RightPanelFooter>
             <span className="tabular-nums">
               {t('artifacts:panel.listCount', { count: artifacts.length })}
             </span>
             {artifacts.length ? <span>{t('artifacts:panel.listHint')}</span> : null}
-          </footer>
+          </RightPanelFooter>
         </>
       )}
       </Slot>

@@ -461,8 +461,13 @@ describe('CodePanel — abas Arquivos / Alterações', () => {
 
     const arquivos = screen.getByRole('tab', { name: 'Arquivos' });
     expect(arquivos.getAttribute('aria-selected')).toBe('true');
-    // Active tab reuses the same neutral fill as the left sidebar's active items.
-    expect(arquivos.className).toContain('bg-surface-active');
+    // Active state is painted by the shared sliding capsule; the trigger only
+    // carries text/glyph state (no per-tab surface fill).
+    expect(arquivos.className).toContain('ui-tab-trigger');
+    expect(arquivos.getAttribute('data-state')).toBe('active');
+    const strip = screen.getByRole('tablist', { name: 'Conteúdo do painel' });
+    expect(strip.className).toContain('ui-panel-tabs');
+    expect(strip.querySelector('[data-panel-tab-indicator]')).not.toBeNull();
 
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Arquivos' }), { key: 'ArrowRight' });
 
@@ -1391,7 +1396,9 @@ describe('CodePanel — aba de plugin no dock', () => {
 
     const strip = screen.getByRole('tablist', { name: 'Conteúdo do painel' });
     // Host tabs stay reachable next to the plugin tab.
-    expect(within(strip).getByRole('tab', { name: 'Alterações' })).toBeTruthy();
+    const changesTab = within(strip).getByRole('tab', { name: 'Alterações' });
+    expect(changesTab).toBeTruthy();
+    expect(changesTab.getAttribute('aria-selected')).toBe('false');
     expect(within(strip).getByRole('tab', { name: 'Insights' }).getAttribute('aria-selected')).toBe(
       'true',
     );

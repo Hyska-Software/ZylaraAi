@@ -123,8 +123,13 @@ describe('SourcesPanel', () => {
 
     const header = screen.getByRole('heading', { name: 'Fontes' }).closest('header');
     expect(header).not.toBeNull();
+    expect(header?.className).toContain('ui-panel-header');
+    expect(screen.getByRole('heading', { name: 'Fontes' }).closest('aside')?.className).toContain(
+      'ui-panel-surface',
+    );
     expect(within(header as HTMLElement).getByText('3')).toBeTruthy();
     expect(screen.getByText('3 fontes')).toBeTruthy();
+    expect(screen.getByText('3 fontes').closest('footer')?.className).toContain('ui-panel-footer');
     expect(screen.getByText('Abre no navegador padrão')).toBeTruthy();
 
     // Fontes de outra conversa não vazam para o painel.

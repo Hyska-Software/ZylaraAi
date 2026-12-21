@@ -567,6 +567,19 @@ describe('AgentPanel — ordem das abas', () => {
     });
   });
 
+  it('uses the shared right-panel header and capsule tab strip', () => {
+    render(<AgentPanel />);
+    const aside = screen.getByRole('complementary', { name: 'Painel do agente' });
+    const header = aside.querySelector('header');
+    expect(header?.className).toContain('ui-panel-header');
+    const track = header?.querySelector('.ui-panel-tabs');
+    expect(track).not.toBeNull();
+    expect(track?.querySelector('[data-panel-tab-indicator]')).not.toBeNull();
+    const active = screenGetTab('Tela');
+    expect(active.className).toContain('ui-tab-trigger');
+    expect(active.getAttribute('data-state')).toBe('active');
+  });
+
   it('reordena as abas com Alt+Arrow e persiste a ordem', () => {
     render(<AgentPanel />);
     const screenTab = screenGetTab('Tela');

@@ -152,18 +152,17 @@ describe('CodeSessionControls — fallback e snapshot da sessão', () => {
     expect(planToggle().getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('em container estreito o seletor de permissão fica somente ícone', () => {
+  it('o seletor de permissão é somente ícone (sem texto visível)', () => {
     seedSession({ permissionMode: 'review' });
     render(<CodeSessionControls conversationId="c-1" />);
 
     const trigger = permissionTrigger();
-    expect(trigger.querySelector('span')?.className).toContain('@max-[42rem]:hidden');
-    expect(trigger.className).toContain('@max-[42rem]:w-8');
-    // With the queue actions on the row the chip collapses earlier (52rem).
-    expect(trigger.querySelector('span')?.className).toContain(
-      '@max-[52rem]:[[data-composer-queue]_&]:hidden',
-    );
-    expect(trigger.className).toContain('@max-[52rem]:[[data-composer-queue]_&]:w-8');
+    expect(trigger.textContent?.trim() ?? '').toBe('');
+    expect(trigger.querySelector('span')).toBeNull();
+    expect(trigger.className).toContain('w-8');
+    expect(trigger.className).toContain('px-0');
+    expect(trigger.className).not.toContain('@max-[42rem]');
+    expect(trigger.className).not.toContain('@max-[52rem]');
     // The full label stays available without visible text.
     expect(trigger.getAttribute('aria-label')).toBe('Modo de permissão: Revisar');
     expect(trigger.getAttribute('title')).toBe(

@@ -138,6 +138,14 @@ describe('PluginDockPanel', () => {
     expect(aside).toBeTruthy();
     expect(aside?.style.width).not.toBe('');
     expect(aside?.getAttribute('data-plugin-dock')).toBe(PANEL_KEY);
+    expect(aside?.className).toContain('ui-panel-surface');
+    const header = aside?.querySelector('header');
+    expect(header?.className).toContain('ui-panel-header');
+    const strip = screen.getByRole('tablist', { name: 'Abas do painel direito' });
+    expect(strip.className).toContain('ui-panel-tabs');
+    expect(strip.querySelector('[data-panel-tab-indicator]')).not.toBeNull();
+    expect(screen.getByRole('tab', { name: 'Artefatos' }).className).toContain('ui-tab-trigger');
+    expect(screen.getByRole('tab', { name: 'Insights' }).className).toContain('ui-tab-trigger');
   });
 
   it('renders a panel declared twice only once', () => {

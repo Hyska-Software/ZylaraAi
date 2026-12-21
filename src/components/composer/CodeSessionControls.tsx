@@ -123,8 +123,9 @@ export interface CodeSessionControlsProps {
 }
 
 /**
- * Controles de sessão do composer no layout Code (WORKBENCH §6): chip do modo
- * de permissão (Leitura/Revisar/Editar/Autônomo), toggle do modo Plano e o
+ * Controles de sessão do composer no layout Code (WORKBENCH §6): trigger
+ * somente ícone do modo de permissão (Leitura/Revisar/Editar/Autônomo),
+ * toggle do modo Plano e o
  * popover "Plano e tarefas" (trigger somente ícone + indicadores; estado do
  * plano + progresso dos todos + jobs em segundo plano).
  *
@@ -233,20 +234,9 @@ export function CodeSessionControls({
             aria-label={tc('session.permissionAria', { mode: permissionLabel })}
             title={permissionDescription}
             disabled={permissionBusy}
-            className={cn(
-              PILL_CLASS_NAME,
-              'gap-1.5',
-              // Narrow composer: icon-only chip, like the Plano/goal toggles.
-              '@max-[42rem]:w-8 @max-[42rem]:justify-center @max-[42rem]:px-0',
-              // The queue actions add ~5rem to the row while a draft waits
-              // during streaming, so collapse the label a bit earlier.
-              '@max-[52rem]:[[data-composer-queue]_&]:w-8 @max-[52rem]:[[data-composer-queue]_&]:justify-center @max-[52rem]:[[data-composer-queue]_&]:px-0',
-            )}
+            className={cn(PILL_CLASS_NAME, COMPOSER_TOOL_ICON_CLASS)}
           >
             <PermissionIcon aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
-            <span className="truncate @max-[42rem]:hidden @max-[52rem]:[[data-composer-queue]_&]:hidden">
-              {permissionLabel}
-            </span>
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-[min(18rem,calc(100vw-2rem))]">

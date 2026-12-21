@@ -1535,6 +1535,51 @@
     animation: tab-icon-pop 520ms var(--ease-swift);
   }
 
+  /* Shared right sidebar chrome (Code, Chat and Agents). Every surface and
+     hairline derives from semantic tokens so Light/Dark and installed themes
+     recolor the dock header, tab capsule and footer without a parallel palette. */
+  .ui-panel-surface {
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--surface-raised) 96%, transparent),
+      color-mix(in oklab, var(--surface-raised) 88%, var(--surface))
+    );
+    box-shadow:
+      inset 1px 0 0 0 color-mix(in oklab, var(--border) 88%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 5%, transparent);
+  }
+  .ui-panel-header {
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 3%, transparent),
+      transparent 70%
+    );
+    box-shadow: inset 0 -1px 0 0 color-mix(in oklab, var(--border) 78%, transparent);
+  }
+  .ui-panel-footer {
+    box-shadow: inset 0 1px 0 0 color-mix(in oklab, var(--border) 78%, transparent);
+  }
+  .ui-panel-tabs {
+    position: relative;
+  }
+  .ui-panel-tabs [data-panel-tab-slot] + [data-panel-tab-slot] > [role='tab']::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 1px;
+    height: 0.75rem;
+    transform: translateY(-50%);
+    background-color: color-mix(in oklab, var(--border-strong) 70%, transparent);
+    opacity: 0.85;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+  .ui-panel-tabs [data-panel-tab-slot]:has(> [role='tab'][aria-selected='true']) > [role='tab']::before,
+  .ui-panel-tabs [data-panel-tab-slot]:has(> [role='tab'][aria-selected='true']) + [data-panel-tab-slot] > [role='tab']::before {
+    opacity: 0;
+  }
+
   /* CompactRail items and icon-only vertical rail tabs share the context-trigger
      selected surface (translucent surface-hover fill, top highlight and inset
      border hairline; accent-soft hover with an accent-mixed hairline) while the
@@ -3540,6 +3585,10 @@ html.reduce-motion .ui-code-tab-indicator {
   transition-duration: 0.01ms !important;
 }
 
+html.reduce-motion .ui-panel-tabs [data-panel-tab-slot] + [data-panel-tab-slot] > [role='tab']::before {
+  transition: none !important;
+}
+
 html.reduce-motion .ui-rail-item > svg {
   animation: none !important;
   transition: none !important;
@@ -3627,6 +3676,10 @@ html.reduce-motion .ui-rail-item:active > svg {
   .ui-tabs-indicator,
   .ui-segmented-indicator,
   .ui-code-tab-indicator {
+    transition: none !important;
+  }
+
+  .ui-panel-tabs [data-panel-tab-slot] + [data-panel-tab-slot] > [role='tab']::before {
     transition: none !important;
   }
 
