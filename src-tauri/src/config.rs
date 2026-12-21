@@ -220,6 +220,12 @@ fn normalize_settings(mut settings: Settings) -> Settings {
     if !is_valid_reasoning_default(&settings.reasoning_default) {
         settings.reasoning_default = defaults.reasoning_default;
     }
+    settings.audio_dictation_language =
+        crate::audio::languages::normalize_dictation_language(&settings.audio_dictation_language)
+            .unwrap_or_else(|| defaults.audio_dictation_language.clone());
+    settings.audio_dictation_model =
+        crate::audio::models::normalize_model_id(&settings.audio_dictation_model)
+            .unwrap_or_else(|| defaults.audio_dictation_model.clone());
     if settings.default_provider.trim().is_empty() {
         settings.default_provider = defaults.default_provider;
     }
@@ -421,6 +427,11 @@ fn parse_settings_json(raw: &str) -> Result<Settings, serde_json::Error> {
             });
         if invalid_mode {
             object.remove("codeDefaultPermissionMode");
+        }
+        for key in ["audioDictationLanguage", "audioDictationModel"] {
+            if object.contains_key(key) && !object.get(key).is_some_and(serde_json::Value::is_string) {
+                object.remove(key);
+            }
         }
     }
     serde_json::from_value(value)
@@ -2770,6 +2781,60 @@ mod tests {
         // Older settings files do not carry the key; it must stay opt-in.
         let legacy: Settings = serde_json::from_str(r#"{}"#).expect("parse legacy settings");
         assert!(!legacy.reasoning_slider_enabled);
+    }
+
+    #[test]
+    fn audio_dictation_settings_default_normalize_and_round_trip() {
+        let defaults = Settings::default();
+        assert_eq!(defaults.audio_dictation_language, "auto");
+        assert_eq!(defaults.audio_dictation_model, "base-q5_1");
+
+        // Legacy settings without the keys keep the defaults.
+        let legacy = parse_settings_json(r#"{"theme":"dark"}"#).expect("legacy");
+        let normalized = normalize_settings(legacy);
+        assert_eq!(normalized.audio_dictation_language, "auto");
+        assert_eq!(normalized.audio_dictation_model, "base-q5_1");
+
+        // Every catalog language is accepted (including non-Latin scripts).
+        for language in crate::audio::languages::DICTATION_LANGUAGES {
+            let raw = format!(r#"{{"audioDictationLanguage":"{}"}}"#, language.code);
+            let parsed = parse_settings_json(&raw).expect("language setting");
+            assert_eq!(
+                normalize_settings(parsed).audio_dictation_language,
+                language.code
+            );
+        }
+
+        // Invalid values fall back without breaking the rest of the file.
+        let invalid = parse_settings_json(
+            r#"{"theme":"dark","audioDictationLanguage":"pt-BR","audioDictationModel":"huge","reasoningDefault":"max"}"#,
+        )
+        .expect("invalid values parse");
+        let normalized = normalize_settings(invalid);
+        assert_eq!(normalized.audio_dictation_language, "auto");
+        assert_eq!(normalized.audio_dictation_model, "base-q5_1");
+        assert_eq!(normalized.theme, "dark");
+
+        // Non-string values are dropped before deserialization, not fatal.
+        let weird = parse_settings_json(
+            r#"{"theme":"dark","audioDictationLanguage":null,"audioDictationModel":42}"#,
+        )
+        .expect("non-string values tolerated");
+        assert_eq!(weird.theme, "dark");
+
+        // IPC uses camelCase and round-trips.
+        let selected = normalize_settings(
+            parse_settings_json(
+                r#"{"audioDictationLanguage":" JA ","audioDictationModel":"SMALL-Q5_1"}"#,
+            )
+            .expect("selected settings"),
+        );
+        assert_eq!(selected.audio_dictation_language, "ja");
+        assert_eq!(selected.audio_dictation_model, "small-q5_1");
+        let value = serde_json::to_value(&selected).expect("serialize");
+        assert_eq!(value["audioDictationLanguage"], "ja");
+        assert_eq!(value["audioDictationModel"], "small-q5_1");
+        assert!(value.get("audio_dictation_language").is_none());
     }
 
     #[test]

@@ -51,7 +51,10 @@ import {
   clipboardText,
   pickAttachmentPaths,
 } from './attachmentFiles';
+import { AudioDictationButton } from './AudioDictationButton';
 import { ChatContextMeterChip } from './ChatContextMeterChip';
+import { applyDictation, insertionAt, type DictationInsertion } from './dictationDraft';
+import { useAudioDictation } from './useAudioDictation';
 import { CodeSessionControls } from './CodeSessionControls';
 import { CreatorModeChip } from './CreatorModeChip';
 import { filterSlashCommands, type SlashCommand, type SlashCommandView } from './commands';
@@ -128,6 +131,36 @@ export function Composer() {
   const [mentionError, setMentionError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const reduceMotion = useReduceMotion();
+
+  /* ---- Ditado por voz local (docs/AUDIO.md) ---- */
+  const audioDictationModel = useAppStore(
+    (state) => state.settings.audioDictationModel ?? 'base-q5_1',
+  );
+  const audioDictationLanguage = useAppStore(
+    (state) => state.settings.audioDictationLanguage ?? 'auto',
+  );
+  /** Antes/depois do ponto de inserção capturado ao iniciar o ditado. */
+  const dictationAnchorRef = useRef<DictationInsertion | null>(null);
+  const dictation = useAudioDictation({
+    onTranscript: (text) => {
+      const anchor = dictationAnchorRef.current;
+      if (!anchor) return;
+      setValue(applyDictation(anchor, text));
+    },
+    onDone: ({ text }) => {
+      const anchor = dictationAnchorRef.current;
+      dictationAnchorRef.current = null;
+      if (anchor && text) setValue(applyDictation(anchor, text));
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    },
+    onError: (message) => {
+      dictationAnchorRef.current = null;
+      toast.error(t('audio.toasts.errorTitle'), { description: message });
+    },
+  });
+  const dictationModelLabel = t(
+    audioDictationModel === 'small-q5_1' ? 'audio.models.small' : 'audio.models.base',
+  );
 
   const streaming = useChatStore((state) => state.streaming);
   const pendingAttachments = useChatStore((state) => state.pendingAttachments);
@@ -405,6 +438,36 @@ export function Composer() {
     [resizeTextarea, t],
   );
 
+  /* ---- Ditado: início, cancelamento e desligamento sem restaurar ---- */
+  const startDictation = useCallback(() => {
+    const element = textareaRef.current;
+    const currentValue = element ? element.value : value;
+    const caret = element ? (element.selectionEnd ?? currentValue.length) : currentValue.length;
+    dictationAnchorRef.current = insertionAt(currentValue, caret);
+    setSentHistory(null);
+    setMenu(null);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+    void dictation.start({ modelId: audioDictationModel, language: audioDictationLanguage });
+  }, [audioDictationLanguage, audioDictationModel, dictation.start, value]);
+
+  const cancelDictation = useCallback(() => {
+    const anchor = dictationAnchorRef.current;
+    dictationAnchorRef.current = null;
+    dictation.cancel();
+    if (anchor) {
+      setValue(anchor.before + anchor.after);
+      focusTextareaAt(anchor.before.length);
+    } else {
+      textareaRef.current?.focus();
+    }
+  }, [dictation.cancel, focusTextareaAt]);
+
+  const detachDictation = useCallback(() => {
+    if (!dictation.active) return;
+    dictationAnchorRef.current = null;
+    dictation.detach();
+  }, [dictation.active, dictation.detach]);
+
   /** Leaves history mode and puts the unsent draft back in the textarea. */
   const exitSentHistory = useCallback(() => {
     if (!sentHistory) return;
@@ -466,8 +529,13 @@ export function Composer() {
   useEffect(() => {
     if (previousConversationRef.current === activeConversationId) return;
     previousConversationRef.current = activeConversationId;
+    // Trocar de conversa nunca deixa o microfone aberto para a conversa antiga.
+    if (dictation.active) {
+      dictationAnchorRef.current = null;
+      dictation.cancel();
+    }
     if (sentHistory) exitSentHistory();
-  }, [activeConversationId, exitSentHistory, sentHistory]);
+  }, [activeConversationId, dictation.active, dictation.cancel, exitSentHistory, sentHistory]);
 
   /** Detecta `@arquivo` ou `/comando` na posição do cursor. */
   const analyzeTrigger = useCallback(
@@ -522,6 +590,9 @@ export function Composer() {
 
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
     const next = event.target.value;
+    // Digitar/colar durante o ditado torna o valor digitado autoritativo:
+    // para de aplicar eventos e cancela a sessão em segundo plano.
+    detachDictation();
     setValue(next);
     analyzeTrigger(next, event.target.selectionStart ?? next.length);
   };
@@ -722,6 +793,9 @@ export function Composer() {
   const submit = useCallback(
     async (mode: 'queue' | 'now' = 'queue') => {
       if (!canSend && !canQueue) return;
+      // Enviar durante o ditado manda exatamente o texto visível e encerra a
+      // sessão sem esperar o decode final.
+      detachDictation();
       const text = composeMessage(value, mentioned);
       if (!text && pendingAttachments.length === 0) return;
       const options: {
@@ -742,7 +816,7 @@ export function Composer() {
       requestAnimationFrame(resizeTextarea);
       window.dispatchEvent(new CustomEvent('zylara:scroll-bottom'));
     },
-    [canQueue, canSend, goalIntent, mentioned, pendingAttachments.length, resizeTextarea, value],
+    [canQueue, canSend, detachDictation, goalIntent, mentioned, pendingAttachments.length, resizeTextarea, value],
   );
 
   /**
@@ -804,8 +878,15 @@ export function Composer() {
       exitSentHistory();
       return;
     }
+    /* Esc durante o ditado cancela a sessão e restaura o rascunho anterior. */
+    if (event.key === 'Escape' && dictation.active) {
+      event.preventDefault();
+      cancelDictation();
+      return;
+    }
     if (
       (event.key === 'ArrowUp' || event.key === 'ArrowDown') &&
+      !dictation.active &&
       !event.shiftKey &&
       !event.ctrlKey &&
       !event.metaKey &&
@@ -837,6 +918,12 @@ export function Composer() {
     }
 
     if (event.key !== 'Enter') return;
+    // Enter durante o ditado só encerra e confirma a fala; não envia a mensagem.
+    if (dictation.active) {
+      event.preventDefault();
+      if (dictation.phase === 'listening') dictation.stop();
+      return;
+    }
     const withModifier = event.metaKey || event.ctrlKey;
     const shouldSend = sendKey === 'ctrl+enter' ? withModifier : withModifier || !event.shiftKey;
     if (!shouldSend) return;
@@ -953,6 +1040,32 @@ export function Composer() {
                     index: sentMessages.length - sentHistory.index,
                     total: sentMessages.length,
                   })}
+                </p>
+              ) : null}
+              {dictation.active ? (
+                <p
+                  aria-live="polite"
+                  className="mb-2 flex items-center gap-1.5 text-[11px] text-foreground-muted"
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'size-1.5 shrink-0 rounded-full bg-accent',
+                      dictation.phase === 'listening' && 'animate-pulse motion-reduce:animate-none',
+                    )}
+                  />
+                  <span>
+                    {dictation.phase === 'starting'
+                      ? t('audio.status.starting')
+                      : dictation.phase === 'stopping'
+                        ? t('audio.status.stopping')
+                        : t('audio.status.listening')}
+                  </span>
+                  {dictation.phase === 'listening' ? (
+                    <span className="text-foreground-subtle">
+                      · {t('audio.status.cancelHint')}
+                    </span>
+                  ) : null}
                 </p>
               ) : null}
               {showComposerChips ? (
@@ -1207,6 +1320,16 @@ export function Composer() {
             ) : (
               <ModelPill onClick={() => setModelPickerOpen(true)} />
             )}
+
+            <AudioDictationButton
+              phase={dictation.phase}
+              modelId={audioDictationModel}
+              modelLabel={dictationModelLabel}
+              disabled={isStreaming}
+              onStart={startDictation}
+              onStop={dictation.stop}
+              onOpenSettings={() => openSettings('voice')}
+            />
 
             {isStreaming ? (
               <div className="flex shrink-0 items-center gap-1.5">

@@ -336,6 +336,7 @@
     "providers": "Provedores",
     "apps": "Apps",
     "model": "Modelo e contexto",
+    "voice": "Voz",
     "instructions": "Instruções",
     "tools": "Ferramentas",
     "agents": "Agentes",
@@ -1456,6 +1457,54 @@
         "openDocs": "Abrir o guia rápido do Composio",
         "openConnectDocs": "Abrir a documentação do Composio Connect"
       }
+    }
+  },
+  "voice": {
+    "language": {
+      "title": "Idioma do ditado",
+      "description": "Escolha um dos 20 idiomas mais falados do mundo ou deixe automático para detectar na primeira fala e manter durante a sessão. O modelo multilíngue cobre também outros idiomas no modo automático.",
+      "label": "Idioma falado",
+      "aria": "Idioma do ditado por voz",
+      "auto": "Automático (detectar)",
+      "loading": "Carregando idiomas…"
+    },
+    "models": {
+      "title": "Modelos de voz",
+      "description": "Modelos multilíngues executados localmente no seu computador. Baixe uma vez; depois o ditado funciona sem rede. O download é verificado por SHA-256.",
+      "loading": "Carregando modelos…",
+      "retry": "Tentar novamente",
+      "selectAria": "Usar {{model}} como modelo padrão do ditado",
+      "installed": "Instalado",
+      "notInstalled": "Não instalado",
+      "selected": "Modelo padrão",
+      "size": "{{size}}",
+      "download": "Baixar",
+      "downloadAgain": "Baixar novamente",
+      "remove": "Remover",
+      "cancelDownload": "Cancelar download",
+      "downloading": "Baixando… {{percent}}%",
+      "verifying": "Verificando integridade…",
+      "base": {
+        "name": "Base (rápido)",
+        "description": "Leve e rápido; bom para uso geral nos 20 idiomas."
+      },
+      "small": {
+        "name": "Small (mais preciso)",
+        "description": "Mais preciso, sobretudo em idiomas não latinos; usa mais CPU."
+      }
+    },
+    "device": {
+      "title": "Microfone e privacidade",
+      "description": "O áudio é capturado e transcrito no seu computador, mantido só em memória e descartado ao parar. Nada é gravado nem enviado; a rede só é usada para baixar os modelos.",
+      "label": "Microfone padrão",
+      "available": "Disponível",
+      "unavailable": "Nenhum microfone encontrado",
+      "loading": "Verificando microfone…"
+    },
+    "toasts": {
+      "downloaded": "Modelo de voz pronto para uso",
+      "removed": "Modelo de voz removido",
+      "removeFailed": "Não foi possível remover o modelo de voz"
     }
   }
 }

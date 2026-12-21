@@ -490,4 +490,120 @@ describe('Clesson-derived design-system tokens', () => {
     expect(firstBlock(css, '.zylara-prose hr')).toContain('background-image: linear-gradient(');
     expect(firstBlock(css, '.zylara-prose hr')).not.toMatch(/border-top/);
   });
+
+  it('ships the Clesson toast recipe with semantic tones, tokenized actions and reduced motion', () => {
+    const css = readCss();
+
+    const vars = firstBlock(css, '.zylara-toaster[data-sonner-toaster][data-sonner-theme]');
+    expect(vars).toContain('--normal-bg: var(--surface-raised)');
+    expect(vars).toContain('--normal-bg-hover: var(--surface-hover)');
+    expect(vars).toContain('--normal-border: var(--border)');
+    expect(vars).toContain('--normal-text: var(--foreground)');
+    expect(vars).toContain('--border-radius: var(--theme-radius-2xl)');
+    expect(vars).toContain('font-family: var(--theme-ui-font)');
+    expect(vars).not.toMatch(FIXED_COLOR);
+
+    const toast = firstBlock(css, ".zylara-toaster [data-sonner-toast][data-styled='true']");
+    expect(toast).toContain('border: 0;');
+    expect(toast).toContain('background-color: color-mix(');
+    expect(toast).toContain('background-image:');
+    expect(toast).toMatch(
+      /linear-gradient\(\s*90deg,\s*transparent,\s*color-mix\(in oklab, var\(--zylara-toast-tone\)/,
+    );
+    expect(toast).toContain('color-mix(in oklab, var(--surface-raised)');
+    expect(toast).toContain('inset 0 0 0 1px color-mix(in oklab, var(--border)');
+    expect(toast).toContain('hsl(var(--shadow-color)');
+    expect(toast).toContain('--zylara-toast-tone: var(--accent)');
+    expect(toast).toContain('--zylara-toast-soft: var(--accent-soft)');
+    expect(toast).not.toMatch(FIXED_COLOR);
+    expect(toast).not.toMatch(/border:\s*1px/);
+
+    for (const [type, tone, soft] of [
+      ['success', 'success', 'success-soft'],
+      ['error', 'danger', 'danger-soft'],
+      ['warning', 'warning', 'warning-soft'],
+    ] as const) {
+      const block = firstBlock(
+        css,
+        `.zylara-toaster [data-sonner-toast][data-styled='true'][data-type='${type}']`,
+      );
+      expect(block, type).toContain(`--zylara-toast-tone: var(--${tone});`);
+      expect(block, type).toContain(`--zylara-toast-soft: var(--${soft});`);
+      expect(block, type).not.toMatch(FIXED_COLOR);
+    }
+
+    const title = firstBlock(
+      css,
+      ".zylara-toaster [data-sonner-toast][data-styled='true'] [data-title]",
+    );
+    expect(title).toContain('font-size: 13px');
+    expect(title).toContain('font-weight: 600');
+    expect(title).toContain('color: var(--foreground)');
+    expect(title).not.toMatch(FIXED_COLOR);
+
+    const description = firstBlock(
+      css,
+      ".zylara-toaster [data-sonner-toast][data-styled='true'] [data-description]",
+    );
+    expect(description).toContain('font-size: 12px');
+    expect(description).toContain('color: var(--foreground-muted)');
+    expect(description).not.toMatch(FIXED_COLOR);
+
+    const icon = firstBlock(
+      css,
+      ".zylara-toaster [data-sonner-toast][data-styled='true'] [data-icon]",
+    );
+    expect(icon).toContain('background-color: var(--zylara-toast-soft)');
+    expect(icon).toContain('color: var(--zylara-toast-tone)');
+    expect(icon).toContain(
+      'inset 0 0 0 1px color-mix(in oklab, var(--zylara-toast-tone) 26%, transparent)',
+    );
+    expect(icon).toContain('border-radius: var(--theme-radius-lg)');
+    expect(icon).not.toMatch(FIXED_COLOR);
+
+    const action = firstBlock(
+      css,
+      ".zylara-toaster [data-sonner-toast][data-styled='true'] [data-button]",
+    );
+    expect(action).toMatch(/background-image:\s*linear-gradient\(\s*135deg/);
+    expect(action).toContain('var(--accent)');
+    expect(action).toContain('var(--accent-hover)');
+    expect(action).toContain('color: var(--accent-foreground)');
+    expect(action).toContain('border-radius: var(--theme-radius-lg)');
+    expect(action).not.toMatch(FIXED_COLOR);
+
+    const cancel = firstBlock(
+      css,
+      ".zylara-toaster [data-sonner-toast][data-styled='true'] [data-button][data-cancel]",
+    );
+    expect(cancel).toContain('background-image: none');
+    expect(cancel).toContain('background-color: color-mix(in oklab, var(--surface-hover)');
+    expect(cancel).toContain('color: var(--foreground)');
+    expect(cancel).toContain('inset 0 0 0 1px color-mix(in oklab, var(--border)');
+    expect(cancel).not.toMatch(FIXED_COLOR);
+
+    const close = firstBlock(
+      css,
+      ".zylara-toaster [data-sonner-toast][data-styled='true'][data-y-position] [data-close-button]",
+    );
+    expect(close).toContain('border: 0;');
+    expect(close).toContain('width: 24px');
+    expect(close).toContain('height: 24px');
+    expect(close).toContain('inset 0 0 0 1px color-mix(in oklab, var(--border)');
+    expect(close).toContain('color: var(--foreground-muted)');
+    expect(close).not.toMatch(FIXED_COLOR);
+
+    expect(css).toMatch(
+      /\.zylara-toaster \[data-sonner-toast\]\[data-styled='true'\] \[data-button\]:focus-visible[\s\S]{0,240}outline: 2px solid var\(--accent\)/,
+    );
+    expect(css).toMatch(
+      /html\.reduce-motion\s+\.zylara-toaster\s+\[data-sonner-toast\]\[data-styled='true'\]\s+\[data-button\]:hover[\s\S]{0,200}transform: none/,
+    );
+    expect(css).toMatch(
+      /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.zylara-toaster\s+\[data-sonner-toast\]\[data-styled='true'\]\s+\[data-button\]:hover[\s\S]{0,200}transform: none/,
+    );
+    expect(css).toMatch(
+      /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.zylara-toaster\s+\[data-icon\] \.animate-spin[\s\S]{0,140}animation: none/,
+    );
+  });
 });

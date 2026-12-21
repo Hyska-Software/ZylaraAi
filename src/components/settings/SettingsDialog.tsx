@@ -43,6 +43,7 @@ import { ThemesTab } from './ThemesTab';
 import { DesignTab } from './DesignTab';
 import { ToolsTab } from './ToolsTab';
 import { UpdatesTab } from './UpdatesTab';
+import { VoiceTab } from './VoiceTab';
 
 /**
  * Settings dialog (DESIGN §9): up to 1120×780, clamped to the window,
@@ -207,6 +208,9 @@ export function SettingsDialog() {
                   </TabsContent>
                   <TabsContent value="model">
                     <ModelTab />
+                  </TabsContent>
+                  <TabsContent value="voice">
+                    <VoiceTab />
                   </TabsContent>
                   <TabsContent value="instructions">
                     <InstructionsTab />

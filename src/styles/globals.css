@@ -3631,8 +3631,10 @@ html.reduce-motion .ui-rail-item:active > svg {
 /* ------------------------------------------------------------------ */
 /* Sonner injects its stylesheet at runtime without a cascade layer, so its
    defaults win over Tailwind utilities (which live in `@layer utilities`).
-   Re-map the notification surface to the app tokens here; every selector is
-   scoped with `.zylara-toaster` to stay above Sonner's own specificity. */
+   Re-map the notification surface to the Clesson toast recipe: layered
+   surface gradient, tone glint, semantic icon tile, tokenized actions and
+   hairline frames. Every selector is scoped with `.zylara-toaster` to stay
+   above Sonner's own specificity. */
 .zylara-toaster[data-sonner-toaster][data-sonner-theme] {
   --normal-bg: var(--surface-raised);
   --normal-bg-hover: var(--surface-hover);
@@ -3644,46 +3646,176 @@ html.reduce-motion .ui-rail-item:active > svg {
 }
 
 .zylara-toaster [data-sonner-toast][data-styled='true'] {
+  --zylara-toast-tone: var(--accent);
+  --zylara-toast-soft: var(--accent-soft);
+  min-height: 3.5rem;
+  gap: 10px;
+  padding: 12px 14px;
   border: 0;
+  background-color: color-mix(in oklab, var(--surface-raised) 88%, var(--surface));
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--zylara-toast-tone) 42%, transparent),
+      transparent
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--surface-raised) 94%, transparent),
+      color-mix(in oklab, var(--surface) 84%, transparent)
+    );
+  background-position: top, center;
+  background-repeat: no-repeat;
+  background-size: 100% 1px, 100% 100%;
   box-shadow:
     inset 0 0 0 1px color-mix(in oklab, var(--border) 88%, transparent),
-    0 24px 56px -24px hsl(var(--shadow-color) / 0.4);
+    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
+    0 20px 46px -24px hsl(var(--shadow-color) / 0.46);
+  color: var(--foreground);
+}
+
+.zylara-toaster [data-sonner-toast][data-styled='true'][data-type='success'] {
+  --zylara-toast-tone: var(--success);
+  --zylara-toast-soft: var(--success-soft);
+}
+
+.zylara-toaster [data-sonner-toast][data-styled='true'][data-type='error'] {
+  --zylara-toast-tone: var(--danger);
+  --zylara-toast-soft: var(--danger-soft);
+}
+
+.zylara-toaster [data-sonner-toast][data-styled='true'][data-type='warning'] {
+  --zylara-toast-tone: var(--warning);
+  --zylara-toast-soft: var(--warning-soft);
+}
+
+.zylara-toaster [data-sonner-toast][data-styled='true'] [data-content] {
+  gap: 2px;
+}
+
+.zylara-toaster [data-sonner-toast][data-styled='true'] [data-title] {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
 }
 
 .zylara-toaster [data-sonner-toast][data-styled='true'] [data-description] {
   color: var(--foreground-muted);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
-.zylara-toaster [data-sonner-toast][data-type='success'] [data-icon] {
-  color: var(--success);
+.zylara-toaster [data-sonner-toast][data-styled='true'] [data-icon] {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--theme-radius-lg);
+  background-color: var(--zylara-toast-soft);
+  color: var(--zylara-toast-tone);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--zylara-toast-tone) 26%, transparent);
 }
 
-.zylara-toaster [data-sonner-toast][data-type='error'] [data-icon] {
-  color: var(--danger);
+.zylara-toaster [data-sonner-toast][data-styled='true'] [data-icon] svg {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
 }
 
-.zylara-toaster [data-sonner-toast][data-type='warning'] [data-icon] {
-  color: var(--warning);
+.zylara-toaster [data-sonner-toast][data-styled='true'] [data-icon] .sonner-loading-bar {
+  background: var(--zylara-toast-tone);
 }
 
-.zylara-toaster [data-sonner-toast][data-type='info'] [data-icon] {
-  color: var(--accent);
+.zylara-toaster [data-sonner-toast][data-styled='true'] .sonner-loader {
+  color: var(--zylara-toast-tone);
+}
+
+.zylara-toaster [data-sonner-toast][data-styled='true'] [data-button] {
+  height: 2rem;
+  min-height: 2rem;
+  padding: 0 12px;
+  border-radius: var(--theme-radius-lg);
+  color: var(--accent-foreground);
+  background-color: var(--accent);
+  background-image: linear-gradient(
+    135deg,
+    var(--accent) 0%,
+    color-mix(in oklab, var(--accent) 72%, var(--accent-hover)) 52%,
+    var(--accent-hover) 100%
+  );
+  background-position: 0% 50%;
+  background-size: 200% 200%;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent) 62%, var(--border)),
+    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 14%, transparent),
+    0 8px 20px -10px var(--ui-accent-shadow);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  transition:
+    background-position 360ms var(--ease-out-soft),
+    box-shadow 180ms var(--ease-out-soft),
+    transform 150ms var(--ease-out-soft),
+    color 150ms ease,
+    opacity 150ms ease;
+}
+
+.zylara-toaster [data-sonner-toast][data-styled='true'] [data-button]:hover:not(:disabled) {
+  background-position: 100% 50%;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent) 70%, var(--border)),
+    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 16%, transparent),
+    0 10px 26px -8px var(--ui-accent-shadow-strong);
+  transform: translateY(-1px);
+}
+
+.zylara-toaster [data-sonner-toast][data-styled='true'] [data-button]:active:not(:disabled) {
+  background-position: 70% 50%;
+  transform: scale(0.97);
+}
+
+.zylara-toaster [data-sonner-toast][data-styled='true'] [data-button][data-cancel] {
+  color: var(--foreground);
+  background-color: color-mix(in oklab, var(--surface-hover) 88%, transparent);
+  background-image: none;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--border) 88%, transparent);
+}
+
+.zylara-toaster
+  [data-sonner-toast][data-styled='true']
+  [data-button][data-cancel]:hover:not(:disabled) {
+  background-color: var(--surface-active);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--border-strong) 84%, transparent);
+  transform: none;
 }
 
 .zylara-toaster [data-sonner-toast][data-styled='true'][data-y-position] [data-close-button] {
+  width: 24px;
+  height: 24px;
   border: 0;
-  background: var(--surface-raised);
-  color: var(--foreground-subtle);
+  background-color: color-mix(in oklab, var(--surface-raised) 94%, transparent);
+  color: var(--foreground-muted);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--border) 88%, transparent),
+    0 8px 18px -12px hsl(var(--shadow-color) / 0.45);
   transition:
     background-color 150ms ease,
-    color 150ms ease;
+    color 150ms ease,
+    box-shadow 180ms var(--ease-out-soft);
 }
 
 .zylara-toaster
   [data-sonner-toast][data-styled='true'][data-y-position]
   [data-close-button]:hover {
-  background: var(--surface-hover);
+  background-color: var(--surface-hover);
   color: var(--foreground);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--border-strong) 84%, transparent),
+    0 10px 22px -12px hsl(var(--shadow-color) / 0.52);
 }
 
 .zylara-toaster [data-sonner-toast][data-styled='true']:focus-visible {
@@ -3702,9 +3834,54 @@ html.reduce-motion .ui-rail-item:active > svg {
   outline-offset: 2px;
 }
 
-.zylara-toaster [data-sonner-toast][data-styled='true'] [data-button] {
-  border-radius: var(--theme-radius-sm);
-  font-weight: 500;
+html.reduce-motion
+  .zylara-toaster
+  [data-sonner-toast][data-styled='true']
+  [data-button]:hover:not(:disabled) {
+  transform: none;
+}
+
+html.reduce-motion
+  .zylara-toaster
+  [data-sonner-toast][data-styled='true']
+  [data-button]:active:not(:disabled) {
+  transform: none;
+}
+
+html.reduce-motion
+  .zylara-toaster
+  [data-sonner-toast][data-styled='true']
+  [data-button][data-cancel]:hover:not(:disabled) {
+  transform: none;
+}
+
+html.reduce-motion .zylara-toaster [data-icon] .animate-spin {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zylara-toaster [data-sonner-toast][data-styled='true'] [data-button],
+  .zylara-toaster [data-sonner-toast][data-styled='true'][data-y-position] [data-close-button] {
+    transition: none;
+  }
+
+  .zylara-toaster [data-sonner-toast][data-styled='true'] [data-button]:hover:not(:disabled) {
+    transform: none;
+  }
+
+  .zylara-toaster [data-sonner-toast][data-styled='true'] [data-button]:active:not(:disabled) {
+    transform: none;
+  }
+
+  .zylara-toaster
+    [data-sonner-toast][data-styled='true']
+    [data-button][data-cancel]:hover:not(:disabled) {
+    transform: none;
+  }
+
+  .zylara-toaster [data-icon] .animate-spin {
+    animation: none !important;
+  }
 }
 
 /* Flat-corners mode from Settings → Themes: overrides token radii (even inline

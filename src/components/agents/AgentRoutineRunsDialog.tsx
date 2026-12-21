@@ -101,7 +101,7 @@ export function AgentRoutineRunsDialog({
           {loading ? (
             <div
               role="status"
-              className="flex items-center justify-center gap-2 py-8 text-[12px] text-foreground-muted"
+              className="flex items-center justify-center gap-2 rounded-xl bg-surface/60 px-3 py-8 text-[12px] text-foreground-muted"
             >
               <Spinner size="sm" label={t('routineRuns.loadingAria')} />
               {t('routineRuns.loading')}
@@ -109,22 +109,22 @@ export function AgentRoutineRunsDialog({
           ) : error ? (
             <div
               role="alert"
-              className="rounded-xl bg-danger-soft px-3 py-2 text-[12px] text-danger"
+              className="rounded-xl bg-danger-soft/70 px-3.5 py-3 text-[12px] leading-relaxed text-danger ring-1 ring-inset ring-danger/20"
             >
-              <p>{t('routineRuns.loadError')}</p>
-              <p className="mt-1 text-[11px] opacity-80">{error}</p>
+              <p className="font-medium">{t('routineRuns.loadError')}</p>
+              <p className="mt-1 break-words text-[11px] text-foreground-muted">{error}</p>
               <Button
                 size="sm"
-                variant="ghost"
-                className="mt-1 px-0"
+                variant="secondary"
+                className="mt-2"
+                leftIcon={<RefreshCw aria-hidden="true" className="size-3.5" />}
                 onClick={() => setReloadToken((value) => value + 1)}
               >
-                <RefreshCw className="mr-1.5 size-3.5" />
                 {t('common:actions.retry')}
               </Button>
             </div>
           ) : runs.length === 0 ? (
-            <p className="rounded-xl border-dashed px-3 py-8 text-center text-[12px] text-foreground-muted">
+            <p className="rounded-xl bg-surface/60 px-3 py-8 text-center text-[12px] text-foreground-muted">
               {t('routineRuns.empty')}
             </p>
           ) : (
@@ -133,14 +133,14 @@ export function AgentRoutineRunsDialog({
               return (
                 <article
                   key={run.id}
-                  className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2.5"
+                  className="flex items-center gap-2.5 rounded-xl bg-surface/60 px-3 py-2.5"
                 >
                   {meta ? <Badge tone={meta.tone}>{meta.label}</Badge> : null}
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12px] text-foreground">
+                    <span className="block truncate text-[12px] font-medium text-foreground">
                       {formatWhen(run.startedAt)}
                     </span>
-                    <span className="block truncate text-[10px] text-foreground-subtle">
+                    <span className="block truncate text-[11px] text-foreground-muted">
                       {formatDuration(run, t('routineRuns.running'))}
                       {run.attempt ? ` · ${t('routineRuns.attempt', { count: run.attempt })}` : ''}
                       {run.scheduledFor
@@ -159,7 +159,7 @@ export function AgentRoutineRunsDialog({
                         onOpenChange(false);
                       }}
                     >
-                      <ArrowUpRight className="size-3.5" />
+                      <ArrowUpRight aria-hidden="true" className="size-3.5" />
                     </IconButton>
                   ) : null}
                 </article>

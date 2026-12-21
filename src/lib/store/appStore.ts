@@ -158,6 +158,8 @@ const DEFAULT_SETTINGS: Settings = {
   defaultModel: 'deepseek-v4.1-flash',
   reasoningDefault: 'max',
   reasoningSliderEnabled: false,
+  audioDictationLanguage: 'auto',
+  audioDictationModel: 'base-q5_1',
   systemPrompt: '',
   webSearchEnabled: true,
   fileCreationEnabled: true,

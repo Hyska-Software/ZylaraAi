@@ -336,6 +336,7 @@
     "providers": "Providers",
     "apps": "Apps",
     "model": "Model and context",
+    "voice": "Voice",
     "instructions": "Instructions",
     "tools": "Tools",
     "agents": "Agents",
@@ -1455,6 +1456,54 @@
         "openDocs": "Open the Composio quickstart",
         "openConnectDocs": "Open the Composio Connect documentation"
       }
+    }
+  },
+  "voice": {
+    "language": {
+      "title": "Dictation language",
+      "description": "Pick one of the 20 most spoken languages in the world or leave it automatic to detect the language on the first utterance and keep it for the session. The multilingual model also covers other languages in automatic mode.",
+      "label": "Spoken language",
+      "aria": "Voice dictation language",
+      "auto": "Automatic (detect)",
+      "loading": "Loading languages…"
+    },
+    "models": {
+      "title": "Voice models",
+      "description": "Multilingual models that run locally on your computer. Download once; dictation then works offline. Downloads are verified with SHA-256.",
+      "loading": "Loading models…",
+      "retry": "Try again",
+      "selectAria": "Use {{model}} as the default dictation model",
+      "installed": "Installed",
+      "notInstalled": "Not installed",
+      "selected": "Default model",
+      "size": "{{size}}",
+      "download": "Download",
+      "downloadAgain": "Download again",
+      "remove": "Remove",
+      "cancelDownload": "Cancel download",
+      "downloading": "Downloading… {{percent}}%",
+      "verifying": "Verifying integrity…",
+      "base": {
+        "name": "Base (fast)",
+        "description": "Light and fast; good for general use across the 20 languages."
+      },
+      "small": {
+        "name": "Small (more accurate)",
+        "description": "More accurate, especially for non-Latin scripts; uses more CPU."
+      }
+    },
+    "device": {
+      "title": "Microphone and privacy",
+      "description": "Audio is captured and transcribed on your computer, kept in memory only and discarded when you stop. Nothing is recorded or uploaded; the network is used only to download models.",
+      "label": "Default microphone",
+      "available": "Available",
+      "unavailable": "No microphone found",
+      "loading": "Checking microphone…"
+    },
+    "toasts": {
+      "downloaded": "Voice model ready to use",
+      "removed": "Voice model removed",
+      "removeFailed": "Could not remove the voice model"
     }
   }
 }

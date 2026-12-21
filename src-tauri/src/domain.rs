@@ -1402,6 +1402,14 @@ fn default_true() -> bool {
     true
 }
 
+fn default_audio_dictation_language() -> String {
+    crate::audio::languages::AUTO_LANGUAGE.to_string()
+}
+
+fn default_audio_dictation_model() -> String {
+    crate::audio::models::DEFAULT_MODEL_ID.to_string()
+}
+
 /// Default compaction trigger: 85% of the model window (the historical value).
 fn default_compact_threshold_percent() -> u32 {
     85
@@ -1558,6 +1566,12 @@ pub struct Settings {
     pub legacy_layout_enabled: bool,
     /// Opt-in: replaces the reasoning selector with a sliding level control.
     pub reasoning_slider_enabled: bool,
+    /// Idioma do ditado por voz: `auto` ou um dos 20 códigos do catálogo.
+    #[serde(default = "default_audio_dictation_language")]
+    pub audio_dictation_language: String,
+    /// Modelo local do ditado (`base-q5_1` ou `small-q5_1`).
+    #[serde(default = "default_audio_dictation_model")]
+    pub audio_dictation_model: String,
     /// Root font-size multiplier relative to 16px; `DEFAULT_FONT_SCALE` is the new 100%.
     pub font_scale: f32,
     /// Custom font stack for the integrated terminal (CSS font-family list).
@@ -1801,6 +1815,8 @@ impl Default for Settings {
             compact_context_manager: false,
             legacy_layout_enabled: false,
             reasoning_slider_enabled: false,
+            audio_dictation_language: default_audio_dictation_language(),
+            audio_dictation_model: default_audio_dictation_model(),
             font_scale: DEFAULT_FONT_SCALE,
             terminal_font_family: String::new(),
             terminal_font_size: default_terminal_font_size(),

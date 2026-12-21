@@ -2680,6 +2680,63 @@ export interface CodeEnvironmentStatus {
 }
 
 /* ------------------------------------------------------------------ */
+/* Ditado por voz local (docs/AUDIO.md)                                */
+/* ------------------------------------------------------------------ */
+
+/** Idioma do catálogo do backend: código Whisper + nome nativo. */
+export interface AudioLanguageInfo {
+  code: string;
+  label: string;
+}
+
+/** Modelo local de transcrição (Whisper multilíngue quantizado). */
+export interface AudioModelInfo {
+  id: string;
+  fileName: string;
+  sizeBytes: number;
+  installed: boolean;
+}
+
+/** Status do ditado: modelos, VAD, 20 idiomas e microfone padrão. */
+export interface AudioDictationStatus {
+  models: AudioModelInfo[];
+  vadInstalled: boolean;
+  languages: AudioLanguageInfo[];
+  inputDevice: string | null;
+  inputAvailable: boolean;
+}
+
+export type AudioDictationPhase = 'loading' | 'listening' | 'stopping';
+
+/** Eventos da sessão de ditado (Channel de `start_audio_dictation`). */
+export type AudioDictationEvent =
+  | { kind: 'status'; phase: AudioDictationPhase }
+  | { kind: 'transcript'; committed: string; interim: string }
+  | { kind: 'done'; text: string; cancelled: boolean }
+  | { kind: 'error'; code: string; message: string };
+
+/** Eventos do download de modelo + VAD. */
+export type AudioModelDownloadEvent =
+  | { kind: 'started'; total: number }
+  | { kind: 'progress'; received: number; total: number; percent: number }
+  | { kind: 'verifying' }
+  | { kind: 'done'; model: AudioModelInfo; vadInstalled: boolean }
+  | { kind: 'cancelled' };
+
+export interface AudioModelDownloadResult {
+  cancelled: boolean;
+}
+
+export interface StartAudioDictationInput {
+  modelId: string;
+  language: string;
+}
+
+export interface AudioDictationSession {
+  sessionId: string;
+}
+
+/* ------------------------------------------------------------------ */
 /* Settings                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -2746,6 +2803,10 @@ export interface Settings {
   reasoningDefault: string;
   /** Opt-in: replaces the reasoning selector with a sliding level control. */
   reasoningSliderEnabled?: boolean;
+  /** Idioma do ditado por voz: `auto` ou um código do catálogo de 20 idiomas. */
+  audioDictationLanguage?: string;
+  /** Modelo local do ditado (`base-q5_1` ou `small-q5_1`). */
+  audioDictationModel?: string;
   systemPrompt: string;
   webSearchEnabled: boolean;
   fileCreationEnabled: boolean;

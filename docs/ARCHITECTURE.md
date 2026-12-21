@@ -1035,6 +1035,21 @@ waits for the process to exit, replaces the payload (staging/backup) and writes
 Windows keep the previous flow. Contract and per-platform matrix:
 `docs/INSTALLER.md` §9.
 
+**Local voice dictation** (`src-tauri/src/audio/**`, `docs/AUDIO.md`): the
+composer microphone captures the default input device natively with `cpal`
+(converted to mono f32 and resampled to 16 kHz with `rubato`). Speech is gated
+by Silero VAD and transcribed locally with `whisper-rs` (whisper.cpp) using
+multilingual q5_1 models downloaded once from Hugging Face and verified by
+SHA-256. Streaming uses LocalAgreement-2 with script-aware tokenization (words
+for spaced scripts, graphemes for CJK/Thai etc.). Two Tauri `Channel`s carry
+session events (`status`/`transcript`/`done`/`error`) and model download
+progress; `AudioRuntime` enforces one session and one download at a time and is
+shut down on tray hide/exit/reset. The renderer places the mic button between
+`ModelPill` and the send/stop controls; partials replace only the text at the
+insertion caret and never overwrite the user's draft. Settings → Voice exposes
+`auto` + the 20 most-spoken languages and model management. No audio is
+persisted or uploaded; only the model download touches the network.
+
 ## 15. Verification (TDD)
 
 Verification is done by automated tests — unit and integration — and by build:

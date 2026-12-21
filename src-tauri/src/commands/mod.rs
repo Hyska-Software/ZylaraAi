@@ -16,6 +16,7 @@ pub mod playbooks;
 pub mod tasks;
 pub mod artifacts;
 pub mod attachments;
+pub mod audio;
 pub mod cache;
 pub mod code;
 pub mod conversations;

@@ -8,6 +8,13 @@ vi.mock('@/lib/api', () => ({
     openDataDir: vi.fn(),
     resetAppData: vi.fn(),
     getCodeEnvironment: vi.fn().mockResolvedValue(null),
+    getAudioDictationStatus: vi.fn().mockResolvedValue({
+      models: [],
+      vadInstalled: false,
+      languages: [{ code: 'pt', label: 'Português' }],
+      inputDevice: null,
+      inputAvailable: false,
+    }),
   },
 }));
 
@@ -112,6 +119,17 @@ describe('SettingsDialog — aba controlada pelo uiStore (deep-link da paleta)',
     ]) {
       expect(screen.getByText(label)).not.toBeNull();
     }
+  });
+
+  it('opens the Voice tab with the dictation language and local models', async () => {
+    const user = userEvent.setup();
+    render(<SettingsDialog />);
+
+    await user.click(tab('Voz'));
+
+    expect(useUiStore.getState().settingsTab).toBe('voice');
+    expect(await screen.findByText('Idioma do ditado')).not.toBeNull();
+    expect(screen.getByText('Modelos de voz')).not.toBeNull();
   });
 
   it('opens the Updates tab with the update controls', async () => {

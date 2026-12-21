@@ -120,7 +120,9 @@ Limits:
   Closed, cards with owner/budget/status, open thread, resume,
   reassign and cancel. The board shows only tasks with activity in the
   last 24h and each column scrolls independently when it has more than two
-  tasks.
+  tasks. It renders as a Clesson `.ui-card` Dialog with a tonal toolbar,
+  horizontally scrollable tonal lane wells hosting `.ui-card` cards, a tonal
+  `AgentTaskResponseForm` and loading/error wells.
 - **Activity** dialog lists renderer turns and background turns recorded
   in the backend, pending approvals/questions and tasks waiting for the user.
 - Channel: task messages use the same history; the result is posted

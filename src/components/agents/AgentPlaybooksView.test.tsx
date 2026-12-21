@@ -53,6 +53,44 @@ describe('AgentPlaybooksView', () => {
     await waitFor(() => expect(mocks.startAgentPlaybook).toHaveBeenCalledWith('pb-1'));
   });
 
+  it('usa seção Clesson, linha tonal e exclusão acessível', async () => {
+    render(<AgentPlaybooksView agentId="agent-1" />);
+
+    expect(await screen.findByText('Entrega trimestral')).toBeTruthy();
+    const section = screen.getByRole('heading', { name: 'Playbooks' }).closest('section');
+    expect(section?.className).toContain('ui-card');
+    expect(section?.className).toContain('rounded-2xl');
+    expect(section?.className).toContain('bg-surface');
+
+    const row = screen.getByText('Entrega trimestral').closest('li');
+    expect(row?.className).toContain('rounded-xl');
+    expect(row?.className).toContain('bg-surface/60');
+    expect(row?.className).not.toContain('agent-frame');
+    expect(screen.getByRole('button', { name: 'Excluir' })).toBeTruthy();
+  });
+
+  it('mostra estado vazio quando o agente não tem playbooks', async () => {
+    mocks.listAgentPlaybooks.mockResolvedValue([]);
+
+    render(<AgentPlaybooksView agentId="agent-1" />);
+
+    const empty = await screen.findByText('Nenhum playbook para este agente ainda.');
+    expect(empty.className).toContain('rounded-xl');
+    expect(empty.className).toContain('bg-surface/60');
+  });
+
+  it('mostra erro de carga em poço de perigo', async () => {
+    mocks.listAgentPlaybooks.mockRejectedValue(new Error('backend offline'));
+
+    render(<AgentPlaybooksView agentId="agent-1" />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.className).toContain('rounded-xl');
+    expect(alert.className).toContain('bg-danger-soft/70');
+    expect(alert.className).toContain('ring-1');
+    expect(alert.textContent).toContain('backend offline');
+  });
+
   it('creates a playbook from one step per line, with ! gates', async () => {
     render(<AgentPlaybooksView agentId="agent-1" />);
     fireEvent.click(screen.getByRole('button', { name: /Novo playbook/ }));

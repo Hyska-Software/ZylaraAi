@@ -336,6 +336,7 @@
     "providers": "Proveedores",
     "apps": "Apps",
     "model": "Modelo y contexto",
+    "voice": "Voz",
     "instructions": "Instrucciones",
     "tools": "Herramientas",
     "agents": "Agentes",
@@ -1455,6 +1456,54 @@
         "openDocs": "Abrir la guía rápida de Composio",
         "openConnectDocs": "Abrir la documentación de Composio Connect"
       }
+    }
+  },
+  "voice": {
+    "language": {
+      "title": "Idioma del dictado",
+      "description": "Elige uno de los 20 idiomas más hablados del mundo o déjalo en automático para detectarlo en la primera frase y mantenerlo durante la sesión. El modelo multilingüe también cubre otros idiomas en modo automático.",
+      "label": "Idioma hablado",
+      "aria": "Idioma del dictado por voz",
+      "auto": "Automático (detectar)",
+      "loading": "Cargando idiomas…"
+    },
+    "models": {
+      "title": "Modelos de voz",
+      "description": "Modelos multilingües que se ejecutan localmente en tu computadora. Descarga una vez; después el dictado funciona sin red. La descarga se verifica con SHA-256.",
+      "loading": "Cargando modelos…",
+      "retry": "Reintentar",
+      "selectAria": "Usar {{model}} como modelo predeterminado del dictado",
+      "installed": "Instalado",
+      "notInstalled": "No instalado",
+      "selected": "Modelo predeterminado",
+      "size": "{{size}}",
+      "download": "Descargar",
+      "downloadAgain": "Descargar de nuevo",
+      "remove": "Eliminar",
+      "cancelDownload": "Cancelar descarga",
+      "downloading": "Descargando… {{percent}}%",
+      "verifying": "Verificando integridad…",
+      "base": {
+        "name": "Base (rápido)",
+        "description": "Ligero y rápido; bueno para uso general en los 20 idiomas."
+      },
+      "small": {
+        "name": "Small (más preciso)",
+        "description": "Más preciso, sobre todo en alfabetos no latinos; usa más CPU."
+      }
+    },
+    "device": {
+      "title": "Micrófono y privacidad",
+      "description": "El audio se captura y transcribe en tu computadora, se mantiene solo en memoria y se descarta al detener. Nada se graba ni se envía; la red solo se usa para descargar los modelos.",
+      "label": "Micrófono predeterminado",
+      "available": "Disponible",
+      "unavailable": "No se encontró ningún micrófono",
+      "loading": "Comprobando micrófono…"
+    },
+    "toasts": {
+      "downloaded": "Modelo de voz listo para usar",
+      "removed": "Modelo de voz eliminado",
+      "removeFailed": "No se pudo eliminar el modelo de voz"
     }
   }
 }

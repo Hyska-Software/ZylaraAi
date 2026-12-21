@@ -225,6 +225,8 @@ pub struct AppState {
     pub http: reqwest::Client,
     pub search_http: reqwest::Client,
     pub data_dir: PathBuf,
+    /// Ditado por voz local: captura, transcrição em tempo real e modelos.
+    pub audio: Arc<crate::audio::AudioRuntime>,
     pub oauth: Arc<OAuthState>,
     /// Aprovações interativas pendentes do harness de código (por turno).
     pub approvals: Arc<ApprovalRegistry>,
@@ -285,6 +287,7 @@ impl AppState {
             http: http.clone(),
             search_http: crate::http::search_client(),
             data_dir: data_dir.clone(),
+            audio: Arc::new(crate::audio::AudioRuntime::new(data_dir.clone())),
             oauth: Arc::new(OAuthState::new()),
             approvals: Arc::new(ApprovalRegistry::new()),
             observed: Arc::new(crate::harness::code::observed::ObservedFiles::new()),

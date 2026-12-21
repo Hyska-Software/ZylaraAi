@@ -5,6 +5,7 @@ export { ThemesTab } from './ThemesTab';
 export { TerminalTab } from './TerminalTab';
 export { ProvidersTab } from './ProvidersTab';
 export { ModelTab } from './ModelTab';
+export { VoiceTab } from './VoiceTab';
 export { InstructionsTab } from './InstructionsTab';
 export { ToolsTab } from './ToolsTab';
 export { DataTab } from './DataTab';

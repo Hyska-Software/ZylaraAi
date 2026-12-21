@@ -95,7 +95,7 @@ its standalone HTML/CSS or changing shared APIs.
 | Inputs, selects, textarea, checkbox/radio, switch and range | Shared `Input`/`Textarea`/`NativeSelect` use 40px controls, `surface-hover` fill and transparent → `border` hover → accent focus hairline; `Label` is semibold. Native checkboxes/radios use the token gradient check (Markdown task-list boxes keep their class), `Switch` uses `.ui-switch` (40×23, gradient checked track) and `Slider` uses an accent thumb ring. Labels stay visible; checked/on, disabled, invalid and help states stay explicit. |
 | Sliding tabs, segmented control, filters and selection cards | Use Radix `Tabs`/`ToggleGroup` and the existing selectable-row patterns. **Default tab lists use the neutral context-trigger capsule (image-2 style):** translucent `surface-hover` track, inset border hairline, top highlight, thin separators between items (hidden next to the active one) and one neutral raised `.ui-tabs-indicator` pill sliding between triggers (420ms `--ease-swift`, **no accent wash, radial gradient or glow**). This capsule is the default for all new tab components; only the sidebar variant (`.ui-nav-item`) and the icon-only vertical `rail` variant (`TabsList`/`TabsTrigger variant="rail"`, 36px `size-9` boxes, no sliding indicator, `.ui-rail-item` selected surface) differ. Active tabs pop their icon (`.ui-tab-trigger-animated`, `tab-icon-pop`) with **no glow**, hovered icons nudge up 1px, and the active `TabsContent` enters from the swap side (±28px, 6px rise, 5px blur; `.ui-tab-panel`). `SegmentedControl` uses a matching raised `.ui-segmented-indicator` (380ms slide); both indicators are `aria-hidden` and resolve measured geometry so keyboard/ARIA behavior stays with Radix. |
 | Pixel-art mascot picker | Use the app's agent avatar model and `AgentAvatarPicker`; transparent avatar art stays unframed outside actual selection controls. Keep upload size/type constraints and localized names from the existing contract. Never use the Clesson sprite as Zylara branding. |
-| Alerts, toast, modal, tooltip and dropdown | Use shared alert/notice styles, Sonner, Radix Dialog/Popover/Tooltip and existing menu primitives. Dialogs use `.ui-card` + blurred backdrop; menus/popovers/tooltips use inset hairlines + `shadow-popover`/`shadow-elevated`; Sonner toasts map to tokens with an inset hairline and elevation; highlighted menu items use `accent-soft`. Keyboard dismissal and focus return remain mandatory. |
+| Alerts, toast, modal, tooltip and dropdown | Use shared alert/notice styles, Sonner, Radix Dialog/Popover/Tooltip and existing menu primitives. Dialogs use `.ui-card` + blurred backdrop; the Task Board dialog adds an inset `AgentIconTile` header, a tonal toolbar, horizontally scrollable lane wells (`bg-surface/60`) holding `.ui-card` task cards, independent per-lane vertical scroll and a tonal response form (`AgentTaskResponseForm`); the Activity and Subagents dialogs share the same `.ui-card` Dialog recipe with inset `AgentIconTile` headers, tonal `bg-surface/60` rows/wells for running turns, attention, tasks, loading/empty/error states, semantic warning/danger wells, and `.ui-card` subagent cards with status-toned icon tiles and spinner badges; menus/popovers/tooltips use inset hairlines + `shadow-popover`/`shadow-elevated`; highlighted menu items use `accent-soft`. Sonner toasts use the Clesson notification recipe (`.zylara-toaster` via `AppToaster`): tokenized surface gradient, 1px tone glint, inset hairline and elevation; a 28px semantic soft icon tile with Lucide icons (stroke 1.75); 13px semibold title, 12px muted description; 32px accent-gradient action, tonal cancel, hairline close button with visible focus rings; motion is neutralized by `prefers-reduced-motion` and `html.reduce-motion`. Keyboard dismissal and focus return remain mandatory. |
 | Progress, spinner and skeleton | Reuse shared progress/loading primitives. Accent progress uses a token gradient with motion-safe shimmer; pair progress with a label/value, keep skeleton dimensions representative, and provide reduced-motion/static states. |
 | Sortable table, search, selection and pagination | Keep compact table typography, a fixed/clear header, row hover/selected tones, sortable header affordance, accessible bulk selection and pagination. Put overflow on the table wrapper, not the app window; do not force `white-space: nowrap` where it harms narrow layouts. |
 | Collapsible sidebar, navigation rail and dashboard cards | Preserve the single 40px Tauri chrome row and current Chat/Code/Agents navigation. Chat, Code and Agents share the Clesson rail (`.ui-sidebar`): 12px body gutter, 36–38px single-line rows with theme radius (`rounded-2xl`), a raised `.ui-sidebar-cta` for “New chat”/“New conversation”, and an active state that combines an accent wash with a 3px active-row `::before` rail flush to the left edge and token glow; shared primitives live in `sidebarStyles.ts`, `SidebarPrimitives.tsx`, `SidebarSessionRow.tsx` and `SidebarNavItem.tsx`. Agents adds its own 32px masthead, 46px two-line agent rows, 32px nested thread rows and 36px channel rows on the same rail; collapse/resizing has visible focus and drag states. Dashboard cards (welcome suggestions, settings sections, theme cards) use `.ui-card`; layout width rules stay unchanged. The Code/Agents `CompactRail` keeps its 44px width, 36px item boxes and gaps: the selected `.ui-rail-item` reuses the `.ui-context-trigger` surface (translucent `surface-hover` fill, top highlight, inset border hairline; `accent-soft` hover with an accent-mixed hairline) with the glyph in accent + `tab-icon-pop`, 1px hover nudge and 0.9 press — no sliding indicator or side bar; the icon-only vertical `Tabs` rail variant shares this selected surface. |
@@ -164,7 +164,7 @@ The Apps page is the design reference for every catalog/management surface shown
 - `grid gap-2 md:grid-cols-2` lists of compact tiles: `rounded-lg bg-surface px-3 py-2.5`, 32px `rounded-md` glyph, 13px medium title, 11px muted description, Badge status and trailing actions, with `hover:bg-surface-hover/60` and a visible focus ring.
 - Shared notice and empty-state panels (`bg-surface`, `danger-soft`, `warning-soft`) replace ad-hoc banners; recovery CTAs keep their existing i18n labels.
 
-Chat, Code and Agents mount the same shared views (Library exists only in Chat). Agent-specific catalog/management pages keep `AgentTopBar` as their only chrome row and follow the same padding, width, radius and typography tokens for cards and lists. The Equipe page (`TeamView`), its template gallery (`AgentTemplateGallery`) and the templates/AI builder dialogs follow the same Clesson catalog recipe: flat `background` canvas, `.ui-card` header/roster/template cards, `.ui-info-card` loading/error/empty/notice states, and accent wash plus left rail (no persistent `ring`) for pinned or selected items. The Overview dashboard (`AgentOverviewView`) joins the same Clesson surface language: flat `background` canvas, `.ui-card` header/clock/stat/section cards and `.ui-info-card` loading/error panels; inline empty states are tonal wells inside the sections. Working surfaces (conversation, diffs, files, terminal, GitHub lists) keep their own compact tool layout.
+Chat, Code and Agents mount the same shared views (Library exists only in Chat). Agent-specific catalog/management pages keep `AgentTopBar` as their only chrome row and follow the same padding, width, radius and typography tokens for cards and lists. The Equipe page (`TeamView`), its template gallery (`AgentTemplateGallery`) and the templates/AI builder dialogs follow the same Clesson catalog recipe: flat `background` canvas, `.ui-card` header/roster/template cards, `.ui-info-card` loading/error/empty/notice states, and accent wash plus left rail (no persistent `ring`) for pinned or selected items. The Overview dashboard (`AgentOverviewView`) joins the same Clesson surface language: flat `background` canvas, `.ui-card` header/clock/stat/section cards and `.ui-info-card` loading/error panels; inline empty states are tonal wells inside the sections. The Routines page (`AgentRoutinesView`), its hosted Playbooks section (`AgentPlaybooksView`) and the routine runs dialog follow the same dashboard recipe: flat canvas, `.ui-card` header/calendar/list/playbooks cards, tonal rows and wells, and `.ui-info-card` loading/error states. Working surfaces (conversation, diffs, files, terminal, GitHub lists) keep their own compact tool layout.
 ## 6. Conversation states
 
 ### 6.1 Welcome (empty)
@@ -457,18 +457,34 @@ surfaces by default and the classic chrome with `appearance="classic"` inside
 the right panel's Data tab.
 
 **Clesson catalog and dashboard exception**: the Equipe page (`TeamView`),
-`AgentTemplateGallery`, the templates/AI builder dialogs and the Overview
-dashboard (`AgentOverviewView`) no longer use the ambient backdrop or
-`.agent-frame`. Catalog surfaces sit on a flat `background` canvas with a
-`.ui-card` content header, `.ui-card` roster/template/archived cards and
-`.ui-info-card` loading/error/empty/notice panels; pinned agents and the
-selected template get an `accent-soft` wash, a left accent rail and a
-badge/accent title. The Overview dashboard sits on the same flat canvas with
-`.ui-card` header, clock, non-interactive stat tiles and section cards,
-`.ui-info-card` loading/error panels and tonal wells (`bg-surface/60`) for
-inline empty states; its stacked rows stay unframed and do not lift on hover.
-`AgentTopBar` remains the only chrome row. The rest of this section documents
-the surfaces that still use `AgentSurfaces`.
+`AgentTemplateGallery`, the templates/AI builder dialogs, the Overview
+dashboard (`AgentOverviewView`) and the Routines page (`AgentRoutinesView`)
+with its hosted `AgentPlaybooksView` and `AgentRoutineRunsDialog`, plus the
+Task Board (`AgentTaskBoardDialog`, `AgentTaskResponseForm`) and the Activity
+and Subagents dialogs (`AgentActivityDialog`, `AgentSubagentsDialog`), no
+longer use the ambient backdrop or `.agent-frame`. Catalog surfaces sit on a flat
+`background` canvas with a `.ui-card` content header, `.ui-card`
+roster/template/archived cards and `.ui-info-card` loading/error/empty/notice
+panels; pinned agents and the selected template get an `accent-soft` wash, a
+left accent rail and a badge/accent title. The Overview dashboard sits on the
+same flat canvas with `.ui-card` header, clock, non-interactive stat tiles and
+section cards, `.ui-info-card` loading/error panels and tonal wells
+(`bg-surface/60`) for inline empty states; its stacked rows stay unframed and
+do not lift on hover. The Routines page uses `.ui-card` for the header band,
+calendar, list section and Playbooks section, tonal `bg-surface/60` wells for
+calendar cells, rows, inline empty/error states and run history, and
+`.ui-info-card` only for page loading/error. The Task Board shares the
+`.ui-card` Dialog with a header `AgentIconTile`, a tonal toolbar and
+horizontally scrollable lane wells (`bg-surface/60`) that host independent
+`.ui-card` task cards, a tonal response form (`AgentTaskResponseForm`) and
+tonal loading/danger states; each lane keeps its own vertical scroll. The
+Activity dialog (`AgentActivityDialog`) uses the same Dialog chrome with
+`bg-surface/60` tonal rows for running turns and tasks, warning/danger wells
+for approvals and errors, neutral empty well and section count pills; the
+Subagents dialog (`AgentSubagentsDialog`) renders `.ui-card` list cards with
+status-toned `AgentIconTile`s, tonal loading/empty/error wells and a tonal
+transcript well. `AgentTopBar` remains the only chrome row. The rest of this
+section documents the surfaces that still use `AgentSurfaces`.
 
 - **Ambient backdrop**: `AgentAmbientBackdrop` layers `.agent-ambient` (accent +
   success radials over the background), `.agent-grid` (masked dot grid) and two

@@ -116,13 +116,24 @@ describe('AgentSubagentsDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Subagentes' }));
     const dialog = await screen.findByRole('dialog');
 
+    expect(dialog.className).toContain('ui-card');
     expect(within(dialog).getByRole('heading', { name: 'Subagentes' })).toBeTruthy();
     expect(
       within(dialog).getByText(
         'Acompanhe cada subagente delegado nesta sessão, com status, modelo e consumo.',
       ),
     ).toBeTruthy();
-    expect(await within(dialog).findByText('Nenhum subagente nesta sessão.')).toBeTruthy();
+    const header = within(dialog)
+      .getByRole('heading', { name: 'Subagentes' })
+      .closest('.border-b');
+    expect(header).not.toBeNull();
+    expect(header?.querySelector('.bg-accent-soft')).not.toBeNull();
+
+    const emptyText = await within(dialog).findByText('Nenhum subagente nesta sessão.');
+    const emptyWell = emptyText.closest('div.rounded-xl');
+    expect(emptyWell?.className).toContain('bg-surface/60');
+    expect(dialog.querySelector('.border-dashed')).toBeNull();
+    expect(dialog.querySelector('.agent-frame')).toBeNull();
     expect(mocks.listSubagentConversations).toHaveBeenCalledWith('parent-1');
 
     fireEvent.click(within(dialog).getAllByRole('button', { name: 'Fechar' }).at(-1)!);
@@ -143,6 +154,8 @@ describe('AgentSubagentsDialog', () => {
 
     const status = await within(dialog).findByRole('status');
     expect(status.textContent).toContain('Carregando subagentes…');
+    expect(status.className).toContain('rounded-2xl');
+    expect(status.className).toContain('bg-surface/60');
 
     resolveList?.([child()]);
     expect(await within(dialog).findByText('Revisar o diff')).toBeTruthy();
@@ -158,6 +171,9 @@ describe('AgentSubagentsDialog', () => {
     const dialog = await screen.findByRole('dialog');
 
     const alert = await within(dialog).findByRole('alert');
+    expect(alert.className).toContain('rounded-xl');
+    expect(alert.className).toContain('bg-danger-soft/70');
+    expect(alert.className).toContain('ring-1');
     expect(alert.textContent).toContain('Não foi possível carregar os subagentes');
     expect(alert.textContent).toContain('offline');
 
@@ -279,6 +295,15 @@ describe('AgentSubagentsDialog', () => {
     const card = await within(dialog).findByRole('button', {
       name: 'Abrir transcript: Revisar o diff',
     });
+    expect(card.className).toContain('ui-card');
+    expect(card.className).toContain('rounded-2xl');
+    expect(card.className).toContain('bg-surface');
+    expect(card.className).toContain('agent-reveal');
+    expect(card.className).not.toContain('agent-frame');
+    expect(card.className).not.toContain('agent-lift');
+    const iconTile = card.firstElementChild?.firstElementChild as HTMLElement | null;
+    expect(iconTile?.className).toContain('shadow-sm');
+    expect(iconTile?.className).toContain('size-6');
     await waitFor(() => expect(card.textContent).toContain('7 passos'));
     expect(card.textContent).toContain('revisão');
     expect(card.textContent).toContain('concluído');

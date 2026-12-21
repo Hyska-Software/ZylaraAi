@@ -18,6 +18,40 @@
     "code": "Tarea para el agente",
     "chat": "Mensaje para Zylara"
   },
+  "audio": {
+    "models": {
+      "base": "Base",
+      "small": "Small"
+    },
+    "actions": {
+      "start": "Dictar por voz",
+      "stop": "Detener dictado",
+      "starting": "Preparando micrófono…",
+      "stopping": "Finalizando transcripción…",
+      "download": "Descargar modelo",
+      "cancelDownload": "Cancelar descarga",
+      "openSettings": "Configuración de voz"
+    },
+    "setup": {
+      "title": "Modelo de voz local",
+      "description": "Para dictar, descarga una vez el modelo {{model}}. La transcripción se realiza en tu computadora.",
+      "size": "{{size}} · procesamiento local",
+      "downloading": "Descargando… {{percent}}%",
+      "verifying": "Verificando integridad…",
+      "otherDownload": "Se está descargando otro modelo de voz.",
+      "readyToast": "Modelo de voz listo para usar"
+    },
+    "status": {
+      "starting": "Preparando micrófono…",
+      "listening": "Escuchando…",
+      "stopping": "Finalizando transcripción…",
+      "cancelHint": "Esc para cancelar"
+    },
+    "toasts": {
+      "errorTitle": "No se pudo dictar",
+      "statusErrorTitle": "No se pudieron comprobar los modelos de voz"
+    }
+  },
   "actions": {
     "attach": "Adjuntar archivos",
     "send": "Enviar mensaje",
