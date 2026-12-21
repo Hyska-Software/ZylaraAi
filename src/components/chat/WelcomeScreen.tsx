@@ -1,7 +1,15 @@
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CodeXml, FilePlus, FileText, Globe, type LucideIcon } from 'lucide-react';
-import { motion } from 'motion/react';
+import {
+  ArrowUpRight,
+  CodeXml,
+  FilePlus,
+  FileText,
+  Globe,
+  Sparkles,
+  type LucideIcon,
+} from 'lucide-react';
+import { AgentIconTile } from '@/components/agents/AgentSurfaces';
 import { useReduceMotion } from '@/components/layout/hooks';
 import { PluginSlot } from '@/components/plugins/PluginHosts';
 import { Slot } from '@/components/plugins/ui/Slot';
@@ -9,8 +17,6 @@ import { useStyleRecipe } from '@/lib/plugins/ui/recipe';
 import { Kbd } from '@/components/ui';
 import { cn, modKey } from '@/lib/utils';
 import { BrandMark } from './BrandMark';
-
-const EASE_OUT_SOFT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 interface Suggestion {
   icon: LucideIcon;
@@ -57,13 +63,30 @@ function fillComposer(text: string) {
   window.dispatchEvent(new CustomEvent<string>('zylara:suggest', { detail: text }));
 }
 
-/** Empty-conversation hero (DESIGN §6.1). */
+/** One keyboard shortcut hint in the footer pill row. */
+function ShortcutHint({ keys, label }: { keys: string[]; label: string }) {
+  return (
+    <span className="agent-frame flex items-center gap-1.5 rounded-full bg-surface-raised/60 px-2.5 py-1 text-[11px] text-foreground-subtle backdrop-blur-sm">
+      {keys.map((key) => (
+        <Kbd key={key}>{key}</Kbd>
+      ))}
+      <span>{label}</span>
+    </span>
+  );
+}
+
+/**
+ * Empty-conversation hero (DESIGN §6.1): subtle dot-grid backdrop (no glow),
+ * unframed identity hero, framed suggestion cards with tonal icon tiles, and
+ * quiet shortcut pills.
+ */
 export function WelcomeScreen() {
   const { t } = useTranslation('chat');
   const reduceMotion = useReduceMotion();
+  const suggestionsId = useId();
   const welcome = useStyleRecipe(
     'chat.welcome',
-    'mx-auto flex w-full max-w-2xl flex-col items-center px-6 pb-8 pt-10 text-center sm:pt-16',
+    'relative isolate flex min-h-full w-full flex-col items-center justify-center self-stretch overflow-hidden',
   );
 
   useEffect(() => {
@@ -77,95 +100,104 @@ export function WelcomeScreen() {
 
   return (
     <div className={welcome.className} data-variant={welcome.variantId ?? undefined}>
-      <motion.div
-        initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: reduceMotion ? 0 : 0.26, ease: EASE_OUT_SOFT }}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <span className="relative inline-flex items-center justify-center">
-          <span
-            aria-hidden
-            className="absolute left-1/2 top-1/2 size-28 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/25 blur-2xl"
-          />
-          <BrandMark size={64} className="relative" />
-        </span>
-      </motion.div>
-
-      <h1 className="mt-6 text-[32px] font-semibold tracking-tight text-foreground">
-        {t('welcome.title')}
-      </h1>
-      <p className="mt-2 max-w-md text-[15px] leading-relaxed text-foreground-muted">
-        {t('welcome.description')}
-      </p>
-
-      <Slot name="chat.welcome.suggestions" owner={{}} className="mt-4 justify-center" />
-
-      <div className="mt-8 grid w-full grid-cols-1 gap-2.5 text-left sm:grid-cols-2">
-        {SUGGESTIONS.map((suggestion, index) => {
-          const Icon = suggestion.icon;
-          const keys = SUGGESTION_KEYS[suggestion.id];
-          const title = t(keys.title);
-          const description = t(keys.description);
-          const prompt = t(keys.prompt);
-          /* Entrance is owned by motion, so hover/press use the same inline
-             transform channel instead of CSS classes (which would lose). */
-          return (
-            <motion.button
-              key={suggestion.id}
-              type="button"
-              onClick={() => fillComposer(prompt)}
-              initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: reduceMotion ? 0 : 0.24,
-                delay: reduceMotion ? 0 : 0.04 * index,
-                ease: EASE_OUT_SOFT,
-              }}
-              whileHover={reduceMotion ? undefined : { y: -1 }}
-              whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-              className={cn(
-                'ui-card group flex items-start gap-3 rounded-2xl bg-surface px-4 py-3.5 text-left',
-                'transition-colors duration-150 hover:bg-surface-hover',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-              )}
-            >
-              <span
-                className={cn(
-                  'flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-hover text-foreground-muted transition-colors duration-150 group-hover:text-accent',
-                  !reduceMotion && 'group-hover:scale-105',
-                )}
-              >
-                <Icon className="size-4" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-[13.5px] font-medium text-foreground">{title}</span>
-                <span className="mt-0.5 block text-[12.5px] leading-relaxed text-foreground-muted">
-                  {description}
-                </span>
-              </span>
-            </motion.button>
-          );
-        })}
+        <div className="agent-grid absolute inset-0" />
       </div>
 
-      <PluginSlot slot="chat.welcome.actions" className="mt-4 justify-center" compact />
+      <div className="relative z-10 mx-auto flex w-full max-w-2xl flex-col items-center px-5 pb-10 pt-6 text-center sm:px-6 sm:pt-10">
+        <div className="agent-reveal flex flex-col items-center">
+          <BrandMark size={64} className="relative" />
 
-      <p className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[12px] text-foreground-subtle">
-        <span className="flex items-center gap-1.5">
-          <Kbd>{modKey}</Kbd>
-          <Kbd>K</Kbd>
-          {t('welcome.commands')}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <Kbd>{modKey}</Kbd>
-          <Kbd>B</Kbd>
-          {t('welcome.sidebar')}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <Kbd>Enter</Kbd>
-          {t('welcome.send')}
-        </span>
-      </p>
+          <h1 className="mt-5 text-[32px] font-semibold leading-tight tracking-tight text-foreground">
+            {t('welcome.title')}
+          </h1>
+          <p className="mt-2.5 max-w-md text-[15px] leading-relaxed text-foreground-muted">
+            {t('welcome.description')}
+          </p>
+        </div>
+
+        <Slot name="chat.welcome.suggestions" owner={{}} className="mt-4 justify-center" />
+
+        <section aria-labelledby={suggestionsId} className="mt-7 w-full">
+          <div
+            className="agent-reveal mb-3 flex items-center justify-center gap-2"
+            style={reduceMotion ? undefined : { animationDelay: '70ms' }}
+          >
+            <AgentIconTile icon={Sparkles} size="sm" />
+            <h2
+              id={suggestionsId}
+              className="text-[11px] font-semibold uppercase tracking-wider text-foreground-subtle"
+            >
+              {t('welcome.suggestionsLabel')}
+            </h2>
+          </div>
+
+          <div className="grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-2">
+            {SUGGESTIONS.map((suggestion, index) => {
+              const Icon = suggestion.icon;
+              const keys = SUGGESTION_KEYS[suggestion.id];
+              const title = t(keys.title);
+              const description = t(keys.description);
+              const prompt = t(keys.prompt);
+              return (
+                <button
+                  key={suggestion.id}
+                  type="button"
+                  onClick={() => fillComposer(prompt)}
+                  style={reduceMotion ? undefined : { animationDelay: `${110 + index * 45}ms` }}
+                  className={cn(
+                    'ui-card agent-reveal group relative flex items-start gap-3 overflow-hidden rounded-2xl bg-surface px-4 py-3.5 text-left',
+                    'transition-colors duration-150 hover:bg-surface-hover',
+                    !reduceMotion && 'agent-lift',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                  )}
+                >
+                  <AgentIconTile
+                    icon={Icon}
+                    tone="accent"
+                    className={cn(
+                      'transition-transform duration-150 ease-out-soft',
+                      !reduceMotion && 'group-hover:scale-105',
+                    )}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="block text-[13.5px] font-medium text-foreground">
+                        {title}
+                      </span>
+                      <ArrowUpRight
+                        aria-hidden="true"
+                        className={cn(
+                          'mt-0.5 size-3.5 shrink-0 text-foreground-subtle transition-colors duration-150 group-hover:text-accent',
+                          !reduceMotion &&
+                            'transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5',
+                        )}
+                      />
+                    </span>
+                    <span className="mt-1 block text-[12.5px] leading-relaxed text-foreground-muted">
+                      {description}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <PluginSlot slot="chat.welcome.actions" className="mt-4 justify-center" compact />
+
+        <div
+          className="agent-reveal mt-7 flex flex-wrap items-center justify-center gap-2"
+          style={reduceMotion ? undefined : { animationDelay: '320ms' }}
+        >
+          <ShortcutHint keys={[modKey, 'K']} label={t('welcome.commands')} />
+          <ShortcutHint keys={[modKey, 'B']} label={t('welcome.sidebar')} />
+          <ShortcutHint keys={['Enter']} label={t('welcome.send')} />
+        </div>
+      </div>
     </div>
   );
 }

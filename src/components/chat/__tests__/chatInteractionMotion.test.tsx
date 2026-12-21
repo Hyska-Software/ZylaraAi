@@ -105,15 +105,22 @@ describe('chat interaction classes', () => {
   it('gives welcome suggestion cards motion only when it is allowed', () => {
     setReducedMotion(false);
     const { unmount } = render(<WelcomeScreen />);
-    const iconTile = screen.getByRole('button', { name: /Pesquisar na web/ }).firstElementChild;
-    // The card lift itself is driven by motion's inline transform; the icon
-    // tile is the CSS-assertable part of the same hover feedback.
+    const card = screen.getByRole('button', { name: /Pesquisar na web/ });
+    const iconTile = card.firstElementChild;
+    // The card lift is CSS (`.agent-lift`); the icon tile scale is the
+    // CSS-assertable part of the same hover feedback.
+    expect(card.className).toContain('agent-lift');
+    expect(card.className).toContain('agent-reveal');
+    expect(card.style.animationDelay).not.toBe('');
     expect(iconTile?.className).toContain('group-hover:scale-105');
     unmount();
 
     setReducedMotion(true);
     render(<WelcomeScreen />);
-    const reducedTile = screen.getByRole('button', { name: /Pesquisar na web/ }).firstElementChild;
+    const reducedCard = screen.getByRole('button', { name: /Pesquisar na web/ });
+    const reducedTile = reducedCard.firstElementChild;
+    expect(reducedCard.className).not.toContain('agent-lift');
+    expect(reducedCard.style.animationDelay).toBe('');
     expect(reducedTile?.className).not.toContain('group-hover:scale-105');
   });
 });

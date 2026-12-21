@@ -115,6 +115,7 @@
   "welcome": {
     "title": "¿Cómo puedo ayudarte?",
     "description": "Pregunta, busca, analiza documentos o crea archivos con los modelos de OpenCode y OpenAI, incluido el uso de tu plan de ChatGPT.",
+    "suggestionsLabel": "Sugerencias",
     "suggestions": {
       "document": {
         "title": "Analizar documento",

@@ -168,9 +168,12 @@ Chat, Code and Agents mount the same shared views (Library exists only in Chat).
 
 ### 6.1 Welcome (empty)
 
-- 64px brand mark with a soft glow, 32px title “Como posso ajudar?” and a muted subtitle.
-- A 2×2 grid of suggestion cards (`.ui-card`, icon, title, short description) that fill the composer.
-- Shortcut hint below (`⌘K` for commands, `⌘B` for the sidebar).
+- Centered `max-w-2xl` column over a subtle masked dot grid (`.agent-grid`, `aria-hidden`, non-interactive) — no ambient radial washes, blobs or glow layers; it fills the empty chat pane and disappears once the conversation starts.
+- Unframed hero: 64px brand mark, 32px title “Como posso ajudar?” and a muted subtitle (no halo or glow).
+- Labelled “Sugestões” section (small accent `AgentIconTile` + 11px uppercase label) with a 2×2 grid of `.ui-card` suggestion buttons (accent `AgentIconTile`, title, short description, trailing `ArrowUpRight` that nudges on hover) that fill the composer; entry uses staggered `.agent-reveal` and hover uses `.agent-lift`, neutralized under reduced motion.
+- Quiet shortcut pills below (`⌘K` commands, `⌘B` sidebar, `Enter` send) using the framed pill recipe.
+- Plugin slots (`chat.welcome.suggestions`, `chat.welcome.actions`) and the `chat.welcome` style recipe keep their positions.
+- The Code layout empty state (`CodeWelcomeScreen`) shares the same dot-grid backdrop (no glow) and centered `max-w-2xl` column: unframed hero with the neutral-framed workspace tile, workspace/branch/dirty and path pills, a labelled 3-up grid of `.ui-card` suggestion cards, and the recent-workspace list in an `AgentSurface` with divider rows; the no-workspace state uses the shared primary CTA, a framed danger alert, and neutral notes.
 
 ### 6.2 User message
 
