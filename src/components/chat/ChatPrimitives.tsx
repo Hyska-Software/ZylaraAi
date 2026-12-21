@@ -24,9 +24,10 @@ export interface ChatIconTileProps {
 }
 
 /**
- * Tonal icon tile shared by chat surfaces (thinking capsules, tool rows,
- * dividers, alerts, source rows). Decorative by default so the surrounding
- * control carries the accessible name.
+ * Fill-free icon slot shared by chat surfaces (thinking capsules, tool rows,
+ * dividers, alerts, source rows): only the glyph is tinted, with no tile
+ * background or border. Decorative by default so the surrounding control
+ * carries the accessible name.
  */
 export function ChatIconTile({
   children,

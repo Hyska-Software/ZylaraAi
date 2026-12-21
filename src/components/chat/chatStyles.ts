@@ -8,13 +8,13 @@
 export type ChatTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
 export type ChatTileSize = 'xs' | 'sm' | 'md';
 
-/** Tonal icon tiles (Clesson header/section tile language), borderless. */
+/** Fill-free tonal icon slots: color lives on the glyph, not on a tile. */
 export const CHAT_TILE_TONE: Record<ChatTone, string> = {
-  neutral: 'bg-surface-hover text-foreground-muted',
-  accent: 'bg-accent-soft text-accent',
-  success: 'bg-success-soft text-success',
-  warning: 'bg-warning-soft text-warning',
-  danger: 'bg-danger-soft text-danger',
+  neutral: 'text-foreground-muted',
+  accent: 'text-accent',
+  success: 'text-success',
+  warning: 'text-warning',
+  danger: 'text-danger',
 };
 
 export const CHAT_TILE_SIZE: Record<ChatTileSize, string> = {

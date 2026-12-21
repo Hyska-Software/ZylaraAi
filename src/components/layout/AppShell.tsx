@@ -186,7 +186,7 @@ export function AppShell({
               otherwise the chat runs to the window edge. */}
           <main
             className={cn(
-              'ui-ambient-canvas relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-tl-lg bg-background',
+              'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-tl-lg bg-background',
               rightPanelOpen && 'rounded-tr-lg',
             )}
           >

@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 describe('ChatIconTile', () => {
-  it('renders a tonal tile and hides decorative glyphs from assistive tech', () => {
+  it('renders a fill-free icon slot and hides decorative glyphs from assistive tech', () => {
     const { container } = render(
       <ChatIconTile tone="accent" size="md">
         <Brain aria-hidden />
@@ -27,7 +27,8 @@ describe('ChatIconTile', () => {
     const tile = container.firstElementChild as HTMLElement;
     expect(tile.getAttribute('aria-hidden')).toBe('true');
     expect(tile.className).toContain('size-8');
-    expect(tile.className).toContain('bg-accent-soft');
+    expect(tile.className).toContain('text-accent');
+    expect(tile.className).not.toContain('bg-');
     expect(tile.className).not.toContain('ring-');
   });
 

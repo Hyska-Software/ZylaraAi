@@ -1193,12 +1193,11 @@
     transition:
       background-color 180ms ease,
       color 160ms ease,
-      box-shadow 200ms var(--ease-out-soft),
       transform 160ms var(--ease-out-soft);
   }
   button.ui-chat-capsule:hover:not(:disabled) {
     background-color: color-mix(in oklab, var(--accent-soft) 56%, transparent);
-    box-shadow: 0 10px 22px -18px var(--ui-accent-shadow);
+    box-shadow: none;
   }
   button.ui-chat-capsule:active:not(:disabled) {
     transform: scale(0.995);

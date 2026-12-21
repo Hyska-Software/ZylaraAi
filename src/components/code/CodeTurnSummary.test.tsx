@@ -233,7 +233,7 @@ describe('CodeTurnSummary', () => {
     expect(useUiStore.getState().codeDiffTab).toBeNull();
   });
 
-  it('follows the borderless chat pattern with a tonal icon tile', () => {
+  it('follows the borderless chat pattern with a fill-free icon slot', () => {
     render(
       <CodeTurnSummary
         workspaceId="ws-1"
@@ -246,7 +246,9 @@ describe('CodeTurnSummary', () => {
     expect(group.className).not.toMatch(/(^|\s)bg-/);
     expect(group.className).not.toMatch(/(^|\s)border/);
     expect(group.querySelector('[class*="ring-1"]')).toBeNull();
-    expect(group.querySelector('.bg-accent-soft')).toBeTruthy();
+    const iconSlot = group.querySelector('.text-accent') as HTMLElement;
+    expect(iconSlot).toBeTruthy();
+    expect(iconSlot.className).not.toContain('bg-');
     expect(screen.getByRole('list').className).not.toContain('border-t');
     expect(diffButton('src/app.ts')?.className).toContain('hover:bg-accent-soft/55');
   });
