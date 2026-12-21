@@ -47,10 +47,11 @@ export function AgentConversationWorkspace({ conversation, busy, onChanged }: {
         label={t('conversationWorkspace.aria')}
         title={t('conversationWorkspace.aria')}
         size="sm"
+        className="rounded-xl"
         disabled={busy}
         onClick={() => void show()}
       >
-        <FolderOpen className="size-4" aria-hidden />
+        <FolderOpen className="size-4" aria-hidden strokeWidth={1.75} />
       </IconButton>
       <Dialog open={open} onOpenChange={(next) => { if (!saving) setOpen(next); }}>
         <DialogContent size="md">

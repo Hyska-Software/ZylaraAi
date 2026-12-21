@@ -23,6 +23,7 @@ export function AgentPanelButton({ className }: { className?: string }) {
     <Tooltip content={label} side="bottom">
       <IconButton
         label={label}
+        title={label}
         size="sm"
         variant="ghost"
         active={active}
@@ -32,7 +33,7 @@ export function AgentPanelButton({ className }: { className?: string }) {
           setOpen(!active);
         }}
       >
-        <PanelRight className="size-4" />
+        <PanelRight className="size-4" strokeWidth={1.75} />
       </IconButton>
     </Tooltip>
   );

@@ -174,4 +174,27 @@ describe('AgentThreadHeader', () => {
     // The right panel toggle lives in the layout chrome row (AgentTopBar).
     expect(screen.queryByRole('button', { name: /painel do agente/ })).toBeNull();
   });
+
+  it('usa o cabeçalho Clesson em ui-info-card com avatar md, papel/modelo e badge compartilhado', async () => {
+    useChatStore.setState({ streamsByConversation: { 'conv-1': stream() } });
+    const { container } = render(
+      <AgentThreadHeader agent={agent} conversation={conversation} onBack={vi.fn()} />,
+    );
+    const header = container.querySelector('header');
+    expect(header).not.toBeNull();
+    expect(header?.className).not.toContain('border-b');
+    const bar = header?.querySelector('.ui-info-card');
+    expect(bar).not.toBeNull();
+    expect(bar?.className).toContain('rounded-2xl');
+    expect(bar?.className).toContain('min-h-12');
+
+    expect(header?.querySelector('[data-avatar-kind]')?.className).toContain('size-9');
+    expect(screen.getByText('Engenheiro · deepseek-v4.1-flash')).toBeTruthy();
+    expect(header?.textContent).not.toContain('Thread');
+
+    const status = await screen.findByRole('status', { name: 'Executando' });
+    const badge = status.closest('.rounded-full');
+    expect(badge?.className).toContain('bg-accent-soft');
+    expect(badge?.className).toContain('ring-inset');
+  });
 });

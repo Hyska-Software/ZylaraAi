@@ -39,7 +39,7 @@ import {
 } from '@/components/composer/attachmentFiles';
 import { ComposerActivity } from '@/components/composer/ComposerActivity';
 import { useReduceMotion } from '@/components/layout/hooks';
-import { Button, IconButton, Spinner } from '@/components/ui';
+import { Badge, Button, IconButton, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { agentAvatarForEmoji, DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
 import { Slot } from '@/components/plugins/ui/Slot';
@@ -494,69 +494,91 @@ export function AgentChannelView({
   return (
     <Slot name="agent.channel.view.frame" owner={{ channelId: channel.id }}>
     <div className="relative flex h-full min-h-0 flex-col">
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/70 px-3">
-        <IconButton label={t('channel.back')} size="sm" variant="ghost" onClick={onBack}>
-          <ArrowLeft className="size-4" />
-        </IconButton>
-        {members.length > 0 ? (
-          <AgentAvatarStack
-            members={members}
-            size="sm"
-            ringClassName="ring-background"
-          />
-        ) : (
-          <span className="flex size-8 items-center justify-center rounded-xl bg-surface-active/70 text-[15px]">
-            {isDm ? '@' : '#'}
-          </span>
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <p className="truncate text-[13px] font-medium text-foreground">{channel.name}</p>
-            {leader ? (
-              <span
-                title={t('channel.leaderTitle', { name: leader.name })}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-soft px-1.5 py-0.5 text-[9px] font-medium text-accent"
-              >
-                <Crown aria-hidden className="size-3" />
-                <span className="max-w-[7rem] truncate">
-                  {t('channel.leaderBadge', { name: leader.name })}
-                </span>
-              </span>
-            ) : null}
-          </div>
-          <p
-            className="flex min-w-0 items-center gap-1 text-[11px] text-foreground-muted"
-            title={memberNames || undefined}
-          >
-            <Users className="size-3 shrink-0" />
-            <span className="truncate">
-              {members.length > 0
-                ? t('channel.membersSummary', {
-                    count: members.length,
-                    names: memberNames,
-                  })
-                : t('channel.noMembers')}
-            </span>
-          </p>
-        </div>
-        <IconButton
-          label={t('channel.tasks')}
-          size="sm"
-          variant="ghost"
-          onClick={() => setTaskBoardOpen(true)}
-        >
-          <ListChecks className="size-4" />
-        </IconButton>
-        {isDm ? null : (
+      <header className="shrink-0 px-3 pb-2 pt-0.5">
+        <div className="ui-info-card flex min-h-12 min-w-0 items-center gap-2.5 rounded-2xl bg-surface/70 px-2 py-1 backdrop-blur-sm">
           <IconButton
-            label={t('channel.edit')}
+            label={t('channel.back')}
+            title={t('channel.back')}
             size="sm"
             variant="ghost"
-            onClick={() => onEdit(channel)}
+            onClick={onBack}
+            className="size-8 shrink-0 rounded-xl"
           >
-            <Settings2 className="size-4" />
+            <ArrowLeft className="size-4" strokeWidth={1.75} />
           </IconButton>
-        )}
+          {members.length > 0 ? (
+            <AgentAvatarStack
+              members={members}
+              size="sm"
+              ringClassName="ring-surface"
+            />
+          ) : (
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-surface-hover/70 text-[15px] text-foreground-muted">
+              {isDm ? '@' : '#'}
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <p
+                title={channel.name}
+                className="min-w-0 truncate text-[13.5px] font-semibold leading-5 tracking-tight text-foreground"
+              >
+                {channel.name}
+              </p>
+              {leader ? (
+                <Badge
+                  variant="accent"
+                  size="sm"
+                  className="gap-1 px-2"
+                  title={t('channel.leaderTitle', { name: leader.name })}
+                >
+                  <Crown aria-hidden className="size-3" strokeWidth={1.75} />
+                  <span className="max-w-[7rem] truncate">
+                    {t('channel.leaderBadge', { name: leader.name })}
+                  </span>
+                </Badge>
+              ) : null}
+            </div>
+            <p
+              className="mt-0.5 flex min-w-0 items-center gap-1 text-[11.5px] leading-4 text-foreground-muted"
+              title={memberNames || undefined}
+            >
+              <Users aria-hidden className="size-3 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">
+                {members.length > 0
+                  ? t('channel.membersSummary', {
+                      count: members.length,
+                      names: memberNames,
+                    })
+                  : t('channel.noMembers')}
+              </span>
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <IconButton
+              label={t('channel.tasks')}
+              title={t('channel.tasks')}
+              size="sm"
+              variant="ghost"
+              className="rounded-xl"
+              onClick={() => setTaskBoardOpen(true)}
+            >
+              <ListChecks className="size-4" strokeWidth={1.75} />
+            </IconButton>
+            {isDm ? null : (
+              <IconButton
+                label={t('channel.edit')}
+                title={t('channel.edit')}
+                size="sm"
+                variant="ghost"
+                className="rounded-xl"
+                onClick={() => onEdit(channel)}
+              >
+                <Settings2 className="size-4" strokeWidth={1.75} />
+              </IconButton>
+            )}
+          </div>
+        </div>
       </header>
 
       <div

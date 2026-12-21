@@ -31,6 +31,17 @@ scheduled for today, agents run recently and work that needs attention. It reuse
 the existing usage, routine and task APIs — it adds no commands or persisted
 state, and the initial view remains `team`.
 
+The **Agents chrome and headers** follow the Clesson design system: `AgentTopBar`
+is the borderless 40px chrome row (title 13px semibold/tracking-tight; on a thread
+it shows the conversation title, otherwise the agent/view; the right-panel toggle
+lives only here). `AgentThreadHeader`, `AgentChannelView` and `AgentCodeViewHeader`
+use an inset `.ui-info-card rounded-2xl bg-surface/70` bar (`min-h-12`,
+`px-3` gutter, no bottom divider): back `IconButton`, transparent `AgentAvatar`
+(`md` on threads), 13.5px semibold name, 11.5px muted subtitle (role · model on
+threads; member summary on channels), shared `Badge` pills for running/task/leader
+states and 32px icon-only actions (`rounded-xl`, 1.75 stroke). The thread header
+never repeats the conversation title.
+
 Main files:
 
 - `src-tauri/src/acp/**` — runtime for external ACP agents (Registry + JSON-RPC subprocess);

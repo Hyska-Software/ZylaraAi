@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   listAgentUsage: vi.fn(),
   listAgentTasks: vi.fn(),
   listActiveTurns: vi.fn(),
+  listActiveComputerSessions: vi.fn(),
+  stopComputerSession: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({ api: mocks }));
@@ -19,7 +21,7 @@ vi.mock('@/components/chat/ChatView', () => ({
 }));
 
 import { useAgentStore, useAppStore, useChatStore, useUiStore } from '@/lib/store';
-import type { Agent, UsageStats } from '@/lib/types';
+import type { Agent, Conversation, UsageStats } from '@/lib/types';
 import { AgentWorkspace } from './AgentWorkspace';
 
 const agent: Agent = {
@@ -89,6 +91,8 @@ beforeEach(() => {
   mocks.listAgentUsage.mockResolvedValue([]);
   mocks.listAgentTasks.mockResolvedValue([]);
   mocks.listActiveTurns.mockResolvedValue([]);
+  mocks.listActiveComputerSessions.mockResolvedValue([]);
+  mocks.stopComputerSession.mockResolvedValue(undefined);
   useAgentStore.setState({
     agentsById: { [agent.id]: agent },
     orderedIds: [agent.id],
@@ -156,6 +160,38 @@ describe('AgentWorkspace — right panel', () => {
     render(<AgentWorkspace />);
 
     expect(await screen.findByRole('button', { name: /Restaurar agente/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Abrir painel do agente' })).toBeTruthy();
+  });
+});
+
+describe('AgentWorkspace — Clesson thread header', () => {
+  it('moves the conversation title to the borderless chrome row and keeps the agent identity card below', async () => {
+    const conversation: Conversation = {
+      id: 'conv-1',
+      title: 'Planejamento Q4',
+      createdAt: 1,
+      updatedAt: 2,
+      pinned: false,
+      providerId: 'opencode-go',
+      modelId: 'deepseek-v4.1-flash',
+      messageCount: 1,
+      mode: 'agent',
+      agentId: agent.id,
+      workspaceId: null,
+    };
+    useChatStore.setState({ conversations: [conversation], activeId: conversation.id });
+    render(<AgentWorkspace />);
+
+    const chromeTitle = await screen.findByText('Planejamento Q4');
+    const chromeRow = chromeTitle.closest('[data-tauri-drag-region]');
+    expect(chromeRow).not.toBeNull();
+    expect(chromeRow?.className).not.toContain('border-b');
+
+    const agentName = screen.getByText('Irineu');
+    const header = agentName.closest('header');
+    expect(header?.querySelector('.ui-info-card')).not.toBeNull();
+    expect(header?.textContent).toContain('Engenheiro');
+    expect(header?.textContent).not.toContain('Planejamento Q4');
     expect(screen.getByRole('button', { name: 'Abrir painel do agente' })).toBeTruthy();
   });
 });
