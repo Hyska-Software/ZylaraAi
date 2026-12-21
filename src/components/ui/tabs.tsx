@@ -4,10 +4,12 @@ import { cn } from '@/lib/utils';
 import { useSlidingIndicator } from './sliding-indicator';
 
 type TabsDirection = 'none' | 'left' | 'right';
+type TabsOrientation = 'horizontal' | 'vertical';
 
 interface TabsMotionContextValue {
   activeValue: string | undefined;
   direction: TabsDirection;
+  orientation: TabsOrientation;
   registerTrigger: (value: string, node: HTMLElement | null) => void;
   unregisterTrigger: (value: string) => void;
 }
@@ -24,7 +26,10 @@ type TabsRootProps = React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root>;
 export const Tabs = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.Root>,
   TabsRootProps
->(function Tabs({ value, defaultValue, onValueChange, children, ...props }, ref) {
+>(function Tabs(
+  { value, defaultValue, onValueChange, orientation = 'horizontal', children, ...props },
+  ref,
+) {
   const isControlled = value !== undefined;
   const [uncontrolledValue, setUncontrolledValue] = React.useState(defaultValue ?? '');
   const activeValue = isControlled ? value : uncontrolledValue;
@@ -83,8 +88,8 @@ export const Tabs = React.forwardRef<
   }, []);
 
   const contextValue = React.useMemo<TabsMotionContextValue>(
-    () => ({ activeValue, direction, registerTrigger, unregisterTrigger }),
-    [activeValue, direction, registerTrigger, unregisterTrigger],
+    () => ({ activeValue, direction, orientation, registerTrigger, unregisterTrigger }),
+    [activeValue, direction, orientation, registerTrigger, unregisterTrigger],
   );
 
   return (
@@ -92,6 +97,7 @@ export const Tabs = React.forwardRef<
       <TabsPrimitive.Root
         ref={ref}
         {...props}
+        orientation={orientation}
         {...(isControlled ? { value } : { defaultValue })}
         onValueChange={handleValueChange}
       >
@@ -129,9 +135,10 @@ export const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(function
     <TabsPrimitive.List
       ref={setListRef}
       data-tabs-variant={variant}
+      data-orientation={context?.orientation ?? 'horizontal'}
       className={cn(
         variant === 'default' &&
-          'relative inline-flex h-10 items-center gap-1 rounded-2xl bg-background p-1 ring-1 ring-inset ring-border',
+          'ui-tabs-list relative inline-flex h-10 items-center gap-0 rounded-2xl bg-surface-hover/64 bg-linear-to-b from-foreground/5 to-transparent p-1 ring-1 ring-inset ring-border/80',
         variant === 'sidebar' && 'flex flex-col items-stretch gap-0.5',
         variant === 'rail' && 'flex flex-col items-center gap-1',
         className,

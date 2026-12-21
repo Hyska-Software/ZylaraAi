@@ -6,8 +6,8 @@
  * so every new ambient/glow/hairline utility must be derived from those tokens
  * with `var()`/`color-mix` instead of carrying a fixed palette of its own.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import themeTokens from '@data/theme-tokens.json';
@@ -16,6 +16,18 @@ const CSS_PATH = resolve(process.cwd(), 'src/styles/globals.css');
 
 function readCss(): string {
   return readFileSync(CSS_PATH, 'utf8');
+}
+
+function listSourceFiles(dir: string): string[] {
+  const files: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...listSourceFiles(path));
+    else if (/\.(ts|tsx)$/.test(entry.name) && !/\.test\.(ts|tsx)$/.test(entry.name)) {
+      files.push(path);
+    }
+  }
+  return files;
 }
 
 /** First declaration block that starts at `selector {`, brace-matched. */
@@ -52,17 +64,12 @@ describe('Clesson-derived design-system tokens', () => {
     }
   });
 
-  it('derives ambient, glow and shadow tokens from semantic palette tokens', () => {
+  it('derives glow and shadow tokens from semantic palette tokens', () => {
     const css = readCss();
     const light = firstBlock(css, ':root');
     const dark = firstBlock(css, '.dark');
 
-    for (const token of [
-      '--ui-ambient-accent',
-      '--ui-ambient-success',
-      '--ui-accent-shadow',
-      '--ui-accent-shadow-strong',
-    ]) {
+    for (const token of ['--ui-accent-shadow', '--ui-accent-shadow-strong']) {
       expect(light, `light ${token}`).toContain(`${token}:`);
       expect(dark, `dark ${token}`).toContain(`${token}:`);
       expect(light, `light ${token} uses var()`).toMatch(new RegExp(`${token}:[^;]*var\\(--`));
@@ -93,10 +100,21 @@ describe('Clesson-derived design-system tokens', () => {
     expect(theme).toMatch(/--shadow-elevated:[^;]*var\(--ui-elevation-shadow\)/);
   });
 
+  it('retires ambient background glow and keeps sources free of ui-ambient-canvas', () => {
+    const css = readCss();
+    expect(css).not.toContain('.ui-ambient-canvas');
+    expect(css).not.toContain('--ui-ambient-accent');
+    expect(css).not.toContain('--ui-ambient-success');
+
+    for (const file of listSourceFiles(resolve(process.cwd(), 'src'))) {
+      const source = readFileSync(file, 'utf8');
+      expect(source, `${file} uses retired ui-ambient-canvas`).not.toContain('ui-ambient-canvas');
+    }
+  });
+
   it('ships the Clesson utilities without raw colors or closed borders', () => {
     const css = readCss();
     for (const selector of [
-      '.ui-ambient-canvas',
       '.ui-card',
       '.ui-info-card',
       '.ui-composer-card',
@@ -259,7 +277,6 @@ describe('Clesson-derived design-system tokens', () => {
     for (const token of [
       '--ease-swift:',
       '--animate-tab-icon-pop:',
-      '--animate-tab-glow:',
       '--animate-tab-panel-enter:',
       '--animate-tooltip-in:',
       '--animate-menu-in:',
@@ -267,9 +284,13 @@ describe('Clesson-derived design-system tokens', () => {
     ]) {
       expect(theme).toContain(token);
     }
-    for (const name of ['tab-icon-pop', 'tab-glow', 'tab-panel-enter', 'tooltip-in', 'menu-in', 'menu-out']) {
+    for (const name of ['tab-icon-pop', 'tab-panel-enter', 'tooltip-in', 'menu-in', 'menu-out']) {
       expect(css).toContain(`@keyframes ${name}`);
     }
+    expect(css).not.toContain('--animate-tab-glow');
+    expect(css).not.toContain('@keyframes tab-glow');
+    expect(css).not.toContain('.ui-tab-trigger-animated::after');
+    expect(theme).not.toContain('--animate-tab-glow');
 
     for (const selector of [
       '.ui-btn-motion',
@@ -286,6 +307,20 @@ describe('Clesson-derived design-system tokens', () => {
 
     expect(css).toMatch(/\.ui-tabs-indicator,[\s\S]{0,160}top:\s*0;/);
     expect(css).toMatch(/\.ui-tabs-indicator\[data-ready='true'\][^{]*\{[^}]*transition:/);
+
+    // Default tabs use the neutral context-trigger capsule (no accent/glow).
+    const indicator = firstBlock(css, '.ui-tabs-indicator');
+    expect(indicator).toContain('var(--surface-hover)');
+    expect(indicator).toContain('var(--border)');
+    expect(indicator).not.toContain('radial-gradient');
+    expect(indicator).not.toContain('accent');
+    expect(css).toContain('.ui-tabs-list .ui-tab-trigger + .ui-tab-trigger::before');
+    expect(css).toContain(
+      ".ui-tabs-list[data-orientation='vertical'] .ui-tab-trigger + .ui-tab-trigger::before",
+    );
+    expect(css).toMatch(
+      /\.ui-tabs-list \.ui-tab-trigger\[data-state='active'\] \+ \.ui-tab-trigger::before\s*\{[^}]*opacity:\s*0/,
+    );
     expect(css).toMatch(/\.ui-segmented-indicator\[data-ready='true'\][^{]*\{[^}]*transition:/);
     expect(css).toMatch(/\.ui-code-tab-indicator\[data-ready='true'\][^{]*\{[^}]*transition:/);
     expect(css).toMatch(

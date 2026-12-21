@@ -65,6 +65,10 @@ describe('Tabs motion', () => {
     expect(indicator?.getAttribute('aria-hidden')).toBe('true');
     expect(indicator?.className).toContain('ui-tabs-indicator');
     expect(list.className).toContain('relative');
+    expect(list.className).toContain('ui-tabs-list');
+    expect(list.className).toContain('bg-surface-hover/64');
+    expect(list.className).toContain('ring-border/80');
+    expect(list.getAttribute('data-orientation')).toBe('horizontal');
 
     const overviewTab = screen.getByRole('tab', { name: 'Overview' });
     expect(overviewTab.className).toContain('ui-tab-trigger-animated');
@@ -93,6 +97,23 @@ describe('Tabs motion', () => {
     await waitFor(() => {
       expect(indicator?.style.transform).toMatch(/translate3d\(4px, 4px, 0(?:px)?\)/);
     });
+  });
+
+  it('marks vertical tab lists for orientation-aware separators', () => {
+    render(
+      <Tabs defaultValue="a" orientation="vertical">
+        <TabsList aria-label="Vertical sections">
+          <TabsTrigger value="a">A</TabsTrigger>
+          <TabsTrigger value="b">B</TabsTrigger>
+        </TabsList>
+        <TabsContent value="a">Panel A</TabsContent>
+        <TabsContent value="b">Panel B</TabsContent>
+      </Tabs>,
+    );
+    const list = screen.getByRole('tablist', { name: 'Vertical sections' });
+    expect(list.getAttribute('data-orientation')).toBe('vertical');
+    expect(list.className).toContain('ui-tabs-list');
+    expect(screen.getByRole('tab', { name: 'A' }).className).toContain('ui-tab-trigger-animated');
   });
 
   it('omits the sliding pill for the sidebar variant and keeps the accessible trigger', async () => {

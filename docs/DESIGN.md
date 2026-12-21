@@ -5,7 +5,7 @@
 Zylara is a calm, precise desktop assistant with an **ambient violet identity**, the restrained glow and crisp component states of the Clesson UI reference, and Zylara's own visual grammar. The reference is a source of patterns, not a stylesheet to copy: its purple role maps to the active theme's `accent`, its green role to `success`, and its neutral layers to the Zylara surface tokens. Never paste its raw CSS colors, exact gradient definitions, or mascot into the product.
 
 Principles:
-- **Content first, atmosphere second**: use tonal surface depth and selective, low-opacity ambient light; keep conversation and work surfaces quiet, avoid decorative frames, and preserve the 768px reading measure.
+- **Content first, flat surfaces**: use tonal surface depth only; never add background glow, ambient washes or decorative radial light behind pages, catalogs, tabs or cards. Keep conversation and work surfaces quiet, avoid decorative frames, and preserve the 768px reading measure.
 - **Theme-aware by default**: every visual effect must work in Light, Dark, System, and installed themes through semantic tokens. The Clesson sample is dark-first, but Zylara does not force a dark palette.
 - **Hierarchy through tone and state**: use surface contrast for grouping, accent for active/primary states, and success/warning/danger only for their semantic feedback.
 - **Discreet motion**: most transitions are 150–260ms ease-out; compact hover feedback may be 120ms. Use subtle lift or fade only where useful, never exaggerated bounce. Respect both `prefers-reduced-motion` and the in-app `reduceMotion` preference.
@@ -48,7 +48,7 @@ The Clesson sample's separate pixel-art character is **not** the Zylara logo. Ag
 
 These are the built-in Zylara values, not a palette to duplicate in components. `data/theme-tokens.json` and `docs/THEMES.md` define the complete token contract, including optional context and terminal colors, radii, and `ui-font`. Installed themes may override them. Map the reference's violet to `accent`/`accent-soft`, green to `success`/`success-soft`, and status yellow/red to `warning`/`danger` pairs; don't add Clesson-specific tokens or hard-code `#8b5cf6`, `#34d399`, or `rgba()` values.
 
-Rules: use semantic utilities such as `bg-background`, `text-foreground-muted`, `divide-border`, `bg-accent-soft` and `text-success`; do not use loose hex values in components. **Closed CSS `border` utilities stay forbidden** (`design-borders.test.ts` enforces it): hierarchy comes from tonal surfaces plus tokenized inset hairlines (`ring-1 ring-inset`, `.ui-card`/`.agent-frame` box-shadows built from `--border`/`--accent`), replacing the reference's four-sided strokes. `border`/`border-strong` remain for 1px dividers (`border-t|b|l|r|x|y`, `divide-*`, `hr`, `Separator`), scrollbars, slider tracks and calendar grids. Transient `:focus-visible` rings, the composer's animated track and existing Markdown frames are also allowed; GenUI follows the same borderless rule through its `.genui-*` inset hairlines. All Clesson-derived helpers (`--ui-*`, `.ui-ambient-canvas`, `.ui-card`, `.ui-info-card`, `.ui-composer-card`, `.ui-btn-primary`, `.ui-composer-tool`, `.ui-composer-chip`, `.ui-composer-send`, `.ui-nav-active`, `.ui-user-bubble`, `.ui-switch`, `.genui-*`) reference semantic tokens with `var()`/`color-mix`, so Light/Dark and installed themes recolor them automatically. The brand is served by vector assets (`public/brand/`, §2): `BrandMark tint="theme"` follows tokens; `tint="brand"` forces official artwork. The active send and thinking states use the accent palette (`accent`, `accent-soft`, and `accent-foreground` where contrast requires).
+Rules: use semantic utilities such as `bg-background`, `text-foreground-muted`, `divide-border`, `bg-accent-soft` and `text-success`; do not use loose hex values in components. **Closed CSS `border` utilities stay forbidden** (`design-borders.test.ts` enforces it): hierarchy comes from tonal surfaces plus tokenized inset hairlines (`ring-1 ring-inset`, `.ui-card`/`.agent-frame` box-shadows built from `--border`/`--accent`), replacing the reference's four-sided strokes. `border`/`border-strong` remain for 1px dividers (`border-t|b|l|r|x|y`, `divide-*`, `hr`, `Separator`), scrollbars, slider tracks and calendar grids. Transient `:focus-visible` rings, the composer's animated track and existing Markdown frames are also allowed; GenUI follows the same borderless rule through its `.genui-*` inset hairlines. All Clesson-derived helpers (`--ui-*`, `.ui-card`, `.ui-info-card`, `.ui-composer-card`, `.ui-btn-primary`, `.ui-composer-tool`, `.ui-composer-chip`, `.ui-composer-send`, `.ui-nav-active`, `.ui-user-bubble`, `.ui-switch`, `.genui-*`) reference semantic tokens with `var()`/`color-mix`, so Light/Dark and installed themes recolor them automatically. The brand is served by vector assets (`public/brand/`, §2): `BrandMark tint="theme"` follows tokens; `tint="brand"` forces official artwork. The active send and thinking states use the accent palette (`accent`, `accent-soft`, and `accent-foreground` where contrast requires).
 
 ### 3.1 Button system
 
@@ -82,18 +82,18 @@ background-position movement while preserving its gradient and glow.
 ### 3.2 Clesson UI patterns, adapted to Zylara
 
 Use the following mapping as the component-level design reference. It adopts the
-library's violet ambient lighting, clear states, compact controls and rounded
-surfaces without importing its standalone HTML/CSS or changing shared APIs.
+library's clear states, compact controls and rounded surfaces without importing
+its standalone HTML/CSS or changing shared APIs.
 
 | Reference pattern | Zylara adaptation |
 | --- | --- |
-| Dark canvas with violet and green radial light | `AppShell` gives `<main>` the `.ui-ambient-canvas` radial washes derived from `--ui-ambient-accent`/`--ui-ambient-success` (stronger in dark, subtle in light) without touching the optional body wallpaper. Agent ambient layers remain owned by `AgentSurfaces`. |
+| Flat canvas, no background glow | Pages sit on flat `background`/`surface` layers. **Do not add ambient/radial background washes, blurred glow blobs, accent light behind content or `.ui-ambient-canvas`** (retired); hierarchy comes from tonal surfaces and hairline frames (`.ui-card`, `.ui-info-card`, `.agent-frame`). The scoped Agents ambient backdrop in `AgentSurfaces`/`docs/new_design.md` is the only exception and must not be reused outside agent identity surfaces. |
 | Layered cards, 16–18px radii, fine strokes and top glint | Use `.ui-card`/`.ui-composer-card`: tokenized surface gradient, top accent glint, inset `border` hairline and theme-aware elevation, paired with existing theme radii. No closed `border` utility; avoid stacking framed cards. |
 | Inter labels/headings and JetBrains Mono code | Keep the existing Inter Variable / JetBrains Mono Variable stack and type scale (§4). Use `tabular-nums` for metrics and `text-foreground-subtle` for secondary metadata; reserve mono for code, paths and technical values. |
 | Gradient CTA, icon buttons, hover elevation and pressed scaling | Use the shared `Button`/`IconButton` variants (§3.1), 32–40px targets and transient states. `.ui-btn-primary` carries the token-derived gradient, glow, 1px lift and 0.97 press; active icon buttons get `accent-soft` plus a small token glow. No pointer-tracking spotlights or raw gradient definitions. |
 | Pill badges, status dots and semantic colors | Use existing `Badge`/status components as compact pills (`rounded-full`) with `accent`, `success`, `warning` and `danger` semantics plus inset semantic hairlines. Motion in a status dot is optional decoration and must have a static equivalent; color is never the sole status signal. |
 | Inputs, selects, textarea, checkbox/radio, switch and range | Shared `Input`/`Textarea`/`NativeSelect` use 40px controls, `surface-hover` fill and transparent → `border` hover → accent focus hairline; `Label` is semibold. Native checkboxes/radios use the token gradient check (Markdown task-list boxes keep their class), `Switch` uses `.ui-switch` (40×23, gradient checked track) and `Slider` uses an accent thumb ring. Labels stay visible; checked/on, disabled, invalid and help states stay explicit. |
-| Sliding tabs, segmented control, filters and selection cards | Use Radix `Tabs`/`ToggleGroup` and the existing selectable-row patterns. Default tab lists use a `background` + inset-border track with one decorative `.ui-tabs-indicator` pill that slides between triggers (accent wash, inset ring and upward glow, 420ms `--ease-swift`); the sidebar variant uses `.ui-nav-item`; the icon-only vertical `rail` variant (`TabsList`/`TabsTrigger variant="rail"`, 36px `size-9` boxes, no sliding indicator) paints the selected trigger with the `.ui-context-trigger` surface via `.ui-rail-item` (translucent `surface-hover` fill, top highlight, inset border hairline, `accent-soft` hover, accent glyph + `tab-icon-pop`). Active tabs pop their icon and emit a short radial glow (`.ui-tab-trigger-animated`), hovered icons nudge up 1px, and the active `TabsContent` enters from the swap side (±28px, 6px rise, 5px blur; `.ui-tab-panel`). `SegmentedControl` uses a matching raised `.ui-segmented-indicator` (380ms slide); both indicators are `aria-hidden` and resolve measured geometry so keyboard/ARIA behavior stays with Radix. |
+| Sliding tabs, segmented control, filters and selection cards | Use Radix `Tabs`/`ToggleGroup` and the existing selectable-row patterns. **Default tab lists use the neutral context-trigger capsule (image-2 style):** translucent `surface-hover` track, inset border hairline, top highlight, thin separators between items (hidden next to the active one) and one neutral raised `.ui-tabs-indicator` pill sliding between triggers (420ms `--ease-swift`, **no accent wash, radial gradient or glow**). This capsule is the default for all new tab components; only the sidebar variant (`.ui-nav-item`) and the icon-only vertical `rail` variant (`TabsList`/`TabsTrigger variant="rail"`, 36px `size-9` boxes, no sliding indicator, `.ui-rail-item` selected surface) differ. Active tabs pop their icon (`.ui-tab-trigger-animated`, `tab-icon-pop`) with **no glow**, hovered icons nudge up 1px, and the active `TabsContent` enters from the swap side (±28px, 6px rise, 5px blur; `.ui-tab-panel`). `SegmentedControl` uses a matching raised `.ui-segmented-indicator` (380ms slide); both indicators are `aria-hidden` and resolve measured geometry so keyboard/ARIA behavior stays with Radix. |
 | Pixel-art mascot picker | Use the app's agent avatar model and `AgentAvatarPicker`; transparent avatar art stays unframed outside actual selection controls. Keep upload size/type constraints and localized names from the existing contract. Never use the Clesson sprite as Zylara branding. |
 | Alerts, toast, modal, tooltip and dropdown | Use shared alert/notice styles, Sonner, Radix Dialog/Popover/Tooltip and existing menu primitives. Dialogs use `.ui-card` + blurred backdrop; menus/popovers/tooltips use inset hairlines + `shadow-popover`/`shadow-elevated`; Sonner toasts map to tokens with an inset hairline and elevation; highlighted menu items use `accent-soft`. Keyboard dismissal and focus return remain mandatory. |
 | Progress, spinner and skeleton | Reuse shared progress/loading primitives. Accent progress uses a token gradient with motion-safe shimmer; pair progress with a label/value, keep skeleton dimensions representative, and provide reduced-motion/static states. |
@@ -342,11 +342,11 @@ Option groups are named within dense pages (`SettingsGroupLabel`) without hiding
 | Drag reordering (lists and tabs) | lifted item (scale 1.03) follows the cursor; destination line fades in; neighbors and dropped item interpolate to the new position in 180ms ease-out-soft |
 | Agent surfaces | ambient backdrop blobs drift slowly (20–24s), cards/rows reveal with a 10px rise + fade (260ms), avatar halos pulse (4.8s), lift on hover (1px, 180ms); `prefers-reduced-motion` disables drift, reveal, halo and skeleton shimmer, keeping the static layout |
 | Streaming caret | blink 1.1s |
-| Tabs and segmented controls | `.ui-tabs-indicator` (420ms) and `.ui-segmented-indicator` (380ms) slide between triggers with measured geometry and `--ease-swift`; active tab icons pop (520ms), emit a short glow (720ms) and hover icons lift 1px; the active panel enters from the swap direction (28px horizontal + 6px vertical + 5px blur, 380ms). Initial placement skips the slide transition; `reduceMotion`/`prefers-reduced-motion` disable the indicator, icon and panel animations, keeping state/color changes instant, and Radix keyboard behavior is unchanged |
+| Tabs and segmented controls | `.ui-tabs-indicator` (420ms, neutral context-trigger pill — no accent wash or glow) and `.ui-segmented-indicator` (380ms) slide between triggers with measured geometry and `--ease-swift`; active tab icons pop (520ms) with no radial glow and hover icons lift 1px; the active panel enters from the swap direction (28px horizontal + 6px vertical + 5px blur, 380ms). Initial placement skips the slide transition; `reduceMotion`/`prefers-reduced-motion` disable the indicator, icon and panel animations, keeping state/color changes instant, and Radix keyboard behavior is unchanged |
 | CompactRail items and rail tabs | the selected item paints the context-trigger surface (no sliding indicator) and its glyph takes accent + `tab-icon-pop` (520ms); hovered glyphs lift 1px and pressed glyphs scale to 0.9 while item boxes keep their size. `reduceMotion`/`prefers-reduced-motion` disable the pop and transforms |
 | Selectable cards and dashboard tiles | tokenized hairline/elevation transitions; no cursor-following spotlight |
 | Toggle and slider state | 150–200ms visual transition; value updates remain immediate and accessible |
-| Ambient canvas and cards | static radial washes/card gradient; no continuous background animation |
+| Cards | static surface gradient/glint only; **no background glow washes, radial light or blurred glow layers**; no continuous background animation |
 | Progress | accent gradient shimmer while active; `reduceMotion`/`prefers-reduced-motion` keep a static gradient |
 | Button hover | 120–150ms; non-primary buttons use `.ui-btn-motion` for a 1px lift and 0.97 press; the primary action also animates gradient background-position (450ms) with the same lift/press, both removed when disabled or under reduced motion |
 | Composer tools and send | `.ui-composer-tool`/`.ui-composer-chip` transition color/background in 160ms and press to 0.94 in 150ms; the 34px send button lifts 1px + scales to 1.06 on hover and 0.92 on press; chevrons rotate 180° in 150ms; the slider thumb/track transition in 150ms. `html.reduce-motion` and `prefers-reduced-motion` neutralize every transform while keeping the color states |
@@ -421,7 +421,8 @@ The following are literal pt-BR interface strings; they are kept as product copy
 
 ## 15. Forbidden anti-patterns
 
-- Copying the Clesson sample's literal hex/rgba or exact gradient definitions, applying a fixed radial wallpaper to every view, gradients on **text**, pointer-tracking spotlights, or neon borders. The token-derived `.ui-ambient-canvas`, `.ui-card`/`.ui-composer-card` glints and `.ui-btn-primary` gradient/glow are the sanctioned recipes; every stop/shadow must come from semantic tokens (`var()`/`color-mix`) so Light, Dark and installed themes recolor them.
+- Copying the Clesson sample's literal hex/rgba or exact gradient definitions, applying a fixed radial wallpaper to every view, gradients on **text**, pointer-tracking spotlights, or neon borders. The token-derived `.ui-card`/`.ui-composer-card` glints and `.ui-btn-primary` gradient/glow are the sanctioned recipes; every stop/shadow must come from semantic tokens (`var()`/`color-mix`) so Light, Dark and installed themes recolor them.
+- **Background glow**: no ambient/radial background washes, blurred glow blobs behind content, accent light halos on pages, catalogs, tabs or cards, or `.ui-ambient-canvas` (retired). Pages and catalogs sit on flat `background`/`surface` layers and hierarchy comes from `.ui-card`/`.ui-info-card` tonal surfaces. The scoped Agents ambient backdrop in `AgentSurfaces` (`docs/new_design.md` §2/§4) is the only legacy exception and must not be reused outside agent identity surfaces. Guarded by `design-system.test.ts` and `apps/AppsView.test.tsx`; new tab components use the neutral capsule without glow.
 - Excessive decorative emoji (only where the model's content includes them).
 - Cards inside cards without hierarchy.
 - Animations longer than 300ms for interactions.
@@ -463,9 +464,9 @@ the right panel's Data tab.
   four-sided borders, while agent cards keep a visible hairline. Top hairline
   gradients and card headers are decorative.
 - **Tabs**: `AgentTab` wraps the shared Radix trigger (pill variant) and lets
-  the shared `.ui-tabs-indicator` pill slide behind it, with an icon pop and
-  short radial glow on activation; its icon stays decorative (`aria-hidden`) so
-  the accessible name stays the exact locale label. The editor's section tab bar
+  the shared neutral `.ui-tabs-indicator` pill slide behind it, with an icon pop
+  and **no radial glow** on activation; its icon stays decorative (`aria-hidden`)
+  so the accessible name stays the exact locale label. The editor's section tab bar
   and the avatar picker use `AgentTab` (panels enter from the swap direction via
   `.ui-tab-panel`); the editor memory Private/Shared tablist uses the same frame
   + active accent treatment, and selected items use `agent-frame-strong`.
@@ -530,11 +531,12 @@ Presentation rules for interfaces that the agent creates during execution
   recommended `comparison` cards in the accent variant, `progress` completion
   tone and live status dots. `.genui-grid` responds to the transcript width via
   container queries instead of viewport breakpoints.
-- **Tabs in GenUI**: compact rail pill (context-trigger/CompactRail recipe —
-  translucent `surface-hover`, inset hairline, top highlight and slim separators
-  between items, hidden next to the active one) with the existing sliding
-  `.ui-tabs-indicator` (420ms `--ease-swift`) and direction-aware panel entry;
-  active items stay at the 32px target with the standard focus ring.
+- **Tabs in GenUI**: uses the default Tabs capsule (context-trigger/CompactRail
+  recipe — translucent `surface-hover`, inset hairline, top highlight, slim
+  separators between items hidden next to the active one, and the neutral
+  sliding `.ui-tabs-indicator`, 420ms `--ease-swift`, **no glow**) with
+  direction-aware panel entry; active items stay at the 32px target with the
+  standard focus ring.
 - **Motion**: one staggered rise-and-fade entrance (`.genui-reveal` +
   `.genui-stagger`), one-shot card glint sweep, hover/press lift
   (`.genui-lift`), option check pop, sliding segmented indicator

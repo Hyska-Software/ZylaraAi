@@ -9,6 +9,7 @@ import {
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
+  AlertTriangle,
   Bot,
   Briefcase,
   CalendarDays,
@@ -18,14 +19,18 @@ import {
   Database,
   FolderOpen,
   Grid3X3,
+  KeyRound,
   LifeBuoy,
   Mail,
   Megaphone,
   MessageSquare,
+  PlugZap,
+  RefreshCw,
   Search,
   Settings2,
   Share2,
   ShoppingCart,
+  Sparkles,
   Star,
   TrendingUp,
   Zap,
@@ -34,16 +39,23 @@ import type { LucideIcon } from 'lucide-react';
 import { openExternal } from '@/lib/genui/open-external';
 import { useAppStore, useUiStore } from '@/lib/store';
 import type { ComposioConnectionSummary, ComposioToolkitSummary } from '@/lib/types';
+import { AgentIconTile } from '@/components/agents/AgentSurfaces';
 import {
   CatalogBody,
-  CatalogEmptyState,
   CatalogGrid,
-  CatalogNotice,
   CatalogPage,
   CatalogSearchRow,
   CatalogSection,
 } from '@/components/layout/CatalogPage';
-import { Badge, Button, IconButton } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  IconButton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/components/ui';
 import { AppTile } from './AppTile';
 
 const FEATURED_CATEGORY = '__featured__';
@@ -307,6 +319,112 @@ export function preferredConnections(
 
 function CategoryIcon({ icon: Icon }: { icon: LucideIcon }) {
   return <Icon aria-hidden="true" className="size-4 shrink-0" />;
+}
+
+function AppsToolbar({ children }: { children: ReactNode }) {
+  return <div className="ui-card rounded-2xl bg-surface px-3 py-2.5">{children}</div>;
+}
+
+function AppsNotice({
+  tone = 'info',
+  icon: Icon,
+  children,
+}: {
+  tone?: 'info' | 'warning' | 'danger';
+  icon: LucideIcon;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role={tone === 'danger' ? 'alert' : undefined}
+      className="ui-info-card flex flex-wrap items-center gap-3 rounded-2xl bg-surface/80 px-3.5 py-3"
+    >
+      <AgentIconTile
+        icon={Icon}
+        tone={tone === 'danger' ? 'danger' : tone === 'warning' ? 'warning' : 'accent'}
+        size="md"
+      />
+      {children}
+    </div>
+  );
+}
+
+function AppsEmptyState({
+  icon,
+  title,
+  body,
+}: {
+  icon: LucideIcon;
+  title: string;
+  body?: string;
+}) {
+  return (
+    <div className="ui-info-card flex flex-col items-center gap-2.5 rounded-2xl bg-surface/80 px-6 py-8 text-center">
+      <AgentIconTile icon={icon} tone="neutral" size="lg" />
+      <p className="text-[13px] font-medium text-foreground">{title}</p>
+      {body ? (
+        <p className="max-w-md text-[12px] leading-relaxed text-foreground-muted">{body}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function AppsSkeletonGrid() {
+  return (
+    <div aria-hidden="true" className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">
+      {Array.from({ length: 6 }, (_, index) => (
+        <div
+          key={index}
+          className="ui-card flex min-w-0 flex-col gap-3 rounded-2xl bg-surface p-3.5"
+        >
+          <div className="flex items-center gap-3">
+            <span className="agent-skeleton block size-9 shrink-0 rounded-lg" />
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <span className="agent-skeleton block h-3.5 w-1/2 rounded-md" />
+              <span className="agent-skeleton block h-3 w-4/5 rounded-md" />
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="agent-skeleton block h-3 w-20 rounded-md" />
+            <span className="agent-skeleton block h-8 w-24 rounded-lg" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const CATEGORY_TAB_CLASS =
+  'h-9 w-auto shrink-0 justify-start gap-2 rounded-xl px-2.5 text-left text-[12px] lg:w-full';
+
+function AppsCategoryTabs({
+  categories,
+  categoriesLabel,
+  featuredLabel,
+}: {
+  categories: readonly ToolkitCategory[];
+  categoriesLabel: string;
+  featuredLabel: string;
+}) {
+  return (
+    <div className="ui-card rounded-2xl bg-surface p-1">
+      <TabsList
+        aria-label={categoriesLabel}
+        className="flex h-auto w-full max-w-full flex-nowrap items-center justify-start overflow-x-auto bg-transparent bg-none p-0 ring-0 scrollbar-none lg:flex-col lg:items-stretch lg:overflow-visible"
+      >
+        <TabsTrigger value={FEATURED_CATEGORY} className={CATEGORY_TAB_CLASS}>
+          <Star aria-hidden="true" className="size-4 shrink-0" />
+          <span className="truncate">{featuredLabel}</span>
+        </TabsTrigger>
+        {categories.map((category) => (
+          <TabsTrigger key={category.id} value={category.id} className={CATEGORY_TAB_CLASS}>
+            <CategoryIcon icon={category.icon} />
+            <span className="truncate">{category.label}</span>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </div>
+  );
 }
 
 /**
@@ -603,7 +721,7 @@ export function AppsView() {
   return (
     <CatalogPage
       label={t('apps.catalogView.title')}
-      icon={<Zap aria-hidden="true" className="size-4 shrink-0 text-accent" />}
+      icon={<AgentIconTile icon={Zap} size="sm" />}
       title={t('apps.catalogView.title')}
       count={t('apps.catalogView.count', { count: available.length })}
       backLabel={backLabel}
@@ -621,196 +739,190 @@ export function AppsView() {
         className="px-5 py-4"
         contentClassName="gap-4"
       >
-        <CatalogSearchRow
-          value={query}
-          onChange={setQuery}
-          label={t('apps.catalogView.search')}
-          placeholder={t('apps.catalogView.searchPlaceholder')}
-          loading={loading}
-          status={
-            status ? (
-              <Badge
-                tone={
-                  status.state === 'configured'
-                    ? 'success'
-                    : status.state === 'error'
-                      ? 'danger'
-                      : 'warning'
-                }
-              >
-                {t(`apps.status.${status.state}`)}
-              </Badge>
-            ) : null
-          }
-        />
+        <AppsToolbar>
+          <CatalogSearchRow
+            value={query}
+            onChange={setQuery}
+            label={t('apps.catalogView.search')}
+            placeholder={t('apps.catalogView.searchPlaceholder')}
+            loading={loading}
+            status={
+              status ? (
+                <Badge
+                  tone={
+                    status.state === 'configured'
+                      ? 'success'
+                      : status.state === 'error'
+                        ? 'danger'
+                        : 'warning'
+                  }
+                >
+                  {t(`apps.status.${status.state}`)}
+                </Badge>
+              ) : null
+            }
+          />
+        </AppsToolbar>
 
         {status?.state !== 'configured' ? (
-          <CatalogNotice>
-            <p className="flex-1 text-xs text-foreground-muted">
+          <AppsNotice tone="warning" icon={KeyRound}>
+            <p className="min-w-0 flex-1 text-xs leading-relaxed text-foreground-muted">
               <Trans i18nKey="apps.catalogView.needKey" ns="settings" />
             </p>
-            <Button type="button" size="sm" onClick={() => openSettings('apps')}>
+            <Button type="button" size="sm" variant="primary" onClick={() => openSettings('apps')}>
               {t('apps.catalogView.openSettings')}
             </Button>
-          </CatalogNotice>
+          </AppsNotice>
         ) : null}
 
         {backendError ? (
-          <CatalogNotice tone="danger">
-            <span className="flex-1">{backendError}</span>
+          <AppsNotice tone="danger" icon={AlertTriangle}>
+            <span className="min-w-0 flex-1 break-words text-xs leading-relaxed text-foreground">
+              {backendError}
+            </span>
             <Button
               type="button"
               size="sm"
-              variant="ghost"
+              variant="secondary"
+              leftIcon={<RefreshCw aria-hidden="true" className="size-3.5" />}
               onClick={() => void refreshComposio(true)}
             >
               {t('apps.actions.retry')}
             </Button>
-          </CatalogNotice>
+          </AppsNotice>
         ) : null}
 
-        <div className="grid min-h-0 gap-5 lg:grid-cols-[12rem_minmax(0,1fr)]">
+        <Tabs
+          value={activeCategory}
+          onValueChange={setSelectedCategory}
+          orientation="vertical"
+          className="grid min-h-0 gap-5 lg:grid-cols-[12rem_minmax(0,1fr)]"
+        >
           <aside className="min-w-0 lg:sticky lg:top-0 lg:self-start">
-            <nav aria-label={t('apps.catalogView.categories')}>
-              <p className="mb-2 hidden px-3 text-[10px] font-semibold uppercase tracking-wide text-foreground-subtle lg:block">
-                {t('apps.catalogView.categories')}
-              </p>
-              <ul className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
-                <li className="shrink-0">
-                  <button
-                    type="button"
-                    aria-pressed={activeCategory === FEATURED_CATEGORY}
-                    onClick={() => setSelectedCategory(FEATURED_CATEGORY)}
-                    className={`flex min-h-9 w-full items-center gap-2 rounded-md px-3 text-left text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${
-                      activeCategory === FEATURED_CATEGORY
-                        ? 'bg-surface-hover text-foreground'
-                        : 'text-foreground-muted hover:bg-surface-hover/60 hover:text-foreground'
-                    }`}
-                  >
-                    <Star aria-hidden="true" className="size-4 shrink-0" />
-                    {t('apps.catalogView.featured')}
-                  </button>
-                </li>
-                {categories.map((category) => (
-                  <li key={category.id} className="shrink-0">
-                    <button
-                      type="button"
-                      aria-pressed={activeCategory === category.id}
-                      onClick={() => setSelectedCategory(category.id)}
-                      className={`flex min-h-9 w-full items-center gap-2 rounded-md px-3 text-left text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${
-                        activeCategory === category.id
-                          ? 'bg-surface-hover text-foreground'
-                          : 'text-foreground-muted hover:bg-surface-hover/60 hover:text-foreground'
-                      }`}
-                    >
-                      <CategoryIcon icon={category.icon} />
-                      <span className="truncate">{category.label}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </nav>
+            <p className="mb-1.5 hidden px-2 text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle lg:block">
+              {t('apps.catalogView.categories')}
+            </p>
+            <AppsCategoryTabs
+              categories={categories}
+              categoriesLabel={t('apps.catalogView.categories')}
+              featuredLabel={t('apps.catalogView.featured')}
+            />
           </aside>
 
-          <main className="min-w-0 space-y-6">
-            {!isSearching && activeCategory === FEATURED_CATEGORY ? (
-              <CatalogSection title={t('apps.catalogView.featured')}>
-                {featured.length === 0 ? (
-                  <CatalogEmptyState
-                    icon={<Search aria-hidden="true" className="size-6 text-foreground-subtle" />}
-                    title={t('apps.catalogView.emptyAvailable')}
-                  />
-                ) : (
-                  <CatalogGrid className="xl:auto-rows-[8.5rem] xl:grid-cols-4">
-                    {featured.map((toolkit, index) => (
-                      <AppTile
-                        key={toolkit.slug}
-                        toolkit={toolkit}
-                        pending={pendingToolkit === toolkit.slug}
-                        confirming={false}
-                        featured
-                        featuredCompact={index > 0}
-                        className={index === 0 ? 'xl:col-span-2 xl:row-span-2' : undefined}
-                        onConnect={handleConnect}
-                      />
-                    ))}
-                  </CatalogGrid>
-                )}
-              </CatalogSection>
-            ) : null}
-
-            {connectedTiles.length > 0 ? (
-              <CatalogSection
-                title={t('apps.catalogView.connected')}
-                count={t('apps.catalogView.count', { count: connectedTiles.length })}
-              >
-                <CatalogGrid>{renderConnectedTiles()}</CatalogGrid>
-              </CatalogSection>
-            ) : null}
-
-            {isSearching ? (
-              <CatalogSection
-                title={t('apps.catalogView.searchResults')}
-                count={t('apps.catalogView.count', { count: catalogItems.length })}
-              >
-                {catalogItems.length === 0 ? (
-                  <CatalogEmptyState
-                    icon={<Search aria-hidden="true" className="size-6 text-foreground-subtle" />}
-                    title={t('apps.catalogView.emptyAvailable')}
-                  />
-                ) : (
-                  <>
-                    <CatalogGrid>{renderAvailableTiles(visibleCatalogItems)}</CatalogGrid>
-                    {revealMore}
-                  </>
-                )}
-              </CatalogSection>
-            ) : activeCategory !== FEATURED_CATEGORY ? (
-              <CatalogSection
-                title={activeGroup?.label ?? t('apps.catalogView.otherCategory')}
-                headingExtra={
-                  activeGroup ? <CategoryIcon icon={activeGroup.icon} /> : undefined
-                }
-                count={t('apps.catalogView.count', { count: catalogItems.length })}
-              >
-                <CatalogGrid>{renderAvailableTiles(visibleCatalogItems)}</CatalogGrid>
-                {revealMore}
-              </CatalogSection>
+          <TabsContent value={activeCategory} className="min-w-0 space-y-6">
+            {loading && toolkits.length === 0 ? (
+              <AppsSkeletonGrid />
             ) : (
-              categorySections.map(({ category, items }) => {
-                const preview = items.slice(0, CATEGORY_PREVIEW_COUNT);
-                const hasMoreItems = items.length > preview.length;
-                return (
+              <>
+                {!isSearching && activeCategory === FEATURED_CATEGORY ? (
                   <CatalogSection
-                    key={category.id}
-                    title={category.label}
-                    headingExtra={<CategoryIcon icon={category.icon} />}
-                    className="[content-visibility:auto] [contain-intrinsic-size:auto_20rem]"
-                    count={
-                      <span className="flex items-center gap-3">
-                        <span>{t('apps.catalogView.count', { count: items.length })}</span>
-                        {hasMoreItems ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setSelectedCategory(category.id)}
-                          >
-                            {t('apps.catalogView.viewAll')}
-                          </Button>
-                        ) : null}
-                      </span>
-                    }
+                    title={t('apps.catalogView.featured')}
+                    headingExtra={<AgentIconTile icon={Sparkles} size="sm" />}
                   >
-                    <LazyCategoryGrid>
-                      <CatalogGrid>{renderAvailableTiles(preview)}</CatalogGrid>
-                    </LazyCategoryGrid>
+                    {featured.length === 0 ? (
+                      <AppsEmptyState icon={Search} title={t('apps.catalogView.emptyAvailable')} />
+                    ) : (
+                      <CatalogGrid className="xl:auto-rows-[8.5rem] xl:grid-cols-4">
+                        {featured.map((toolkit, index) => (
+                          <AppTile
+                            key={toolkit.slug}
+                            toolkit={toolkit}
+                            pending={pendingToolkit === toolkit.slug}
+                            confirming={false}
+                            featured
+                            featuredCompact={index > 0}
+                            className={index === 0 ? 'xl:col-span-2 xl:row-span-2' : undefined}
+                            onConnect={handleConnect}
+                          />
+                        ))}
+                      </CatalogGrid>
+                    )}
                   </CatalogSection>
-                );
-              })
+                ) : null}
+
+                {connectedTiles.length > 0 ? (
+                  <CatalogSection
+                    title={t('apps.catalogView.connected')}
+                    headingExtra={<AgentIconTile icon={PlugZap} size="sm" />}
+                    count={t('apps.catalogView.count', { count: connectedTiles.length })}
+                  >
+                    <CatalogGrid className="2xl:grid-cols-3">
+                      {renderConnectedTiles()}
+                    </CatalogGrid>
+                  </CatalogSection>
+                ) : null}
+
+                {isSearching ? (
+                  <CatalogSection
+                    title={t('apps.catalogView.searchResults')}
+                    headingExtra={<AgentIconTile icon={Search} size="sm" />}
+                    count={t('apps.catalogView.count', { count: catalogItems.length })}
+                  >
+                    {catalogItems.length === 0 ? (
+                      <AppsEmptyState icon={Search} title={t('apps.catalogView.emptyAvailable')} />
+                    ) : (
+                      <>
+                        <CatalogGrid className="2xl:grid-cols-3">
+                          {renderAvailableTiles(visibleCatalogItems)}
+                        </CatalogGrid>
+                        {revealMore}
+                      </>
+                    )}
+                  </CatalogSection>
+                ) : activeCategory !== FEATURED_CATEGORY ? (
+                  <CatalogSection
+                    title={activeGroup?.label ?? t('apps.catalogView.otherCategory')}
+                    headingExtra={
+                      activeGroup ? (
+                        <AgentIconTile icon={activeGroup.icon} size="sm" />
+                      ) : undefined
+                    }
+                    count={t('apps.catalogView.count', { count: catalogItems.length })}
+                  >
+                    <CatalogGrid className="2xl:grid-cols-3">
+                      {renderAvailableTiles(visibleCatalogItems)}
+                    </CatalogGrid>
+                    {revealMore}
+                  </CatalogSection>
+                ) : (
+                  categorySections.map(({ category, items }) => {
+                    const preview = items.slice(0, CATEGORY_PREVIEW_COUNT);
+                    const hasMoreItems = items.length > preview.length;
+                    return (
+                      <CatalogSection
+                        key={category.id}
+                        title={category.label}
+                        headingExtra={<AgentIconTile icon={category.icon} size="sm" />}
+                        className="[content-visibility:auto] [contain-intrinsic-size:auto_20rem]"
+                        count={
+                          <span className="flex items-center gap-3">
+                            <span>{t('apps.catalogView.count', { count: items.length })}</span>
+                            {hasMoreItems ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setSelectedCategory(category.id)}
+                              >
+                                {t('apps.catalogView.viewAll')}
+                              </Button>
+                            ) : null}
+                          </span>
+                        }
+                      >
+                        <LazyCategoryGrid>
+                          <CatalogGrid className="2xl:grid-cols-3">
+                            {renderAvailableTiles(preview)}
+                          </CatalogGrid>
+                        </LazyCategoryGrid>
+                      </CatalogSection>
+                    );
+                  })
+                )}
+              </>
             )}
-          </main>
-        </div>
+          </TabsContent>
+        </Tabs>
       </CatalogBody>
     </CatalogPage>
   );

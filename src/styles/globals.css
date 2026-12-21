@@ -46,10 +46,8 @@
   --zylara-table-min-col: 6.5rem;
   --shadow-color: 220 20% 20%;
   /* Clesson-derived UI tokens. They reference semantic palette variables, so
-     installed themes override the base colors and every ambient wash, glow and
-     shadow follows automatically in both modes. */
-  --ui-ambient-accent: color-mix(in oklab, var(--accent) 12%, transparent);
-  --ui-ambient-success: color-mix(in oklab, var(--success) 7%, transparent);
+     installed themes override the base colors and every glow and shadow follows
+     automatically in both modes. Background ambient washes are retired. */
   --ui-accent-shadow: color-mix(in oklab, var(--accent) 38%, transparent);
   --ui-accent-shadow-strong: color-mix(in oklab, var(--accent) 52%, transparent);
   --ui-elevation-shadow: 0 18px 40px -24px hsl(var(--shadow-color) / 0.3);
@@ -127,8 +125,6 @@
   --code-bg: #1c1c20;
   --shadow-color: 240 30% 2%;
   /* Same semantic references with mode-appropriate strength for dark glass. */
-  --ui-ambient-accent: color-mix(in oklab, var(--accent) 20%, transparent);
-  --ui-ambient-success: color-mix(in oklab, var(--success) 11%, transparent);
   --ui-accent-shadow: color-mix(in oklab, var(--accent) 50%, transparent);
   --ui-accent-shadow-strong: color-mix(in oklab, var(--accent) 66%, transparent);
   --ui-elevation-shadow: 0 22px 52px -26px hsl(var(--shadow-color) / 0.55);
@@ -205,7 +201,6 @@
   --animate-fade-out: fade-out 160ms var(--ease-out-soft);
   --animate-scale-out: scale-out 150ms var(--ease-out-soft);
   --animate-tab-icon-pop: tab-icon-pop 520ms var(--ease-swift);
-  --animate-tab-glow: tab-glow 720ms var(--ease-swift);
   --animate-tab-panel-enter: tab-panel-enter 380ms var(--ease-swift);
   --animate-tooltip-in: tooltip-in 180ms var(--ease-swift);
   --animate-menu-in: menu-in 200ms var(--ease-swift);
@@ -288,17 +283,6 @@
   }
   100% {
     transform: none;
-  }
-}
-
-@keyframes tab-glow {
-  from {
-    opacity: 1;
-    transform: scale(0.3);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.5);
   }
 }
 
@@ -778,15 +762,10 @@
     mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent 100%);
   }
 
-  /* Clesson-derived visual system. Ambient light, elevated surfaces and glows
-     reference the semantic theme tokens above, so every palette (light, dark or
-     installed) recomputes the same recipe without a parallel stylesheet. */
-  .ui-ambient-canvas {
-    background-image:
-      radial-gradient(52rem 24rem at 0% 0%, var(--ui-ambient-accent), transparent 65%),
-      radial-gradient(44rem 22rem at 100% 0%, var(--ui-ambient-success), transparent 65%);
-    background-repeat: no-repeat;
-  }
+  /* Clesson-derived visual system. Elevated surfaces and glows reference the
+     semantic theme tokens above, so every palette (light, dark or installed)
+     recomputes the same recipe without a parallel stylesheet. Background
+     ambient/radial glow washes are intentionally not part of the system. */
   .ui-card {
     background-image:
       linear-gradient(90deg, transparent, color-mix(in oklab, var(--accent) 55%, transparent), transparent),
@@ -1380,19 +1359,19 @@
     opacity: 0;
     will-change: transform, width, height;
   }
+  /* Default tab indicator: neutral raised capsule matching the context-trigger
+     pill (image-2 recipe) — no accent wash, radial light or glow. */
   .ui-tabs-indicator {
-    background-color: color-mix(in oklab, var(--accent) 14%, var(--surface-hover));
-    background-image:
-      radial-gradient(75% 100% at 50% 0%, color-mix(in oklab, var(--accent) 38%, transparent), transparent 80%),
-      linear-gradient(
-        180deg,
-        color-mix(in oklab, var(--accent) 18%, var(--surface-hover)),
-        var(--surface-hover)
-      );
+    background-color: color-mix(in oklab, var(--surface-hover) 72%, var(--surface));
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 5%, transparent),
+      transparent 60%
+    );
     box-shadow:
-      inset 0 0 0 1px color-mix(in oklab, var(--accent) 28%, transparent),
-      0 -8px 20px -10px color-mix(in oklab, var(--accent) 60%, transparent),
-      0 2px 10px -6px var(--ui-accent-shadow);
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 88%, var(--surface-hover)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
+      0 1px 2px -1px hsl(var(--shadow-color) / 0.25);
   }
   .ui-segmented-indicator {
     background-color: var(--surface-hover);
@@ -1429,36 +1408,43 @@
     position: relative;
     z-index: 1;
   }
+  /* Thin separators between default tabs (vertical list → horizontal rules),
+     hidden next to the active indicator, matching the CompactRail capsule. */
+  .ui-tabs-list .ui-tab-trigger + .ui-tab-trigger::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 1px;
+    height: 0.75rem;
+    transform: translateY(-50%);
+    background-color: color-mix(in oklab, var(--border-strong) 70%, transparent);
+    opacity: 0.85;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+  .ui-tabs-list .ui-tab-trigger[data-state='active']::before,
+  .ui-tabs-list .ui-tab-trigger[data-state='active'] + .ui-tab-trigger::before {
+    opacity: 0;
+  }
+  .ui-tabs-list[data-orientation='vertical'] .ui-tab-trigger + .ui-tab-trigger::before {
+    left: 0.625rem;
+    right: 0.625rem;
+    top: 0;
+    width: auto;
+    height: 1px;
+    transform: none;
+  }
   .ui-tab-trigger > svg {
     transition:
       transform 250ms var(--ease-swift),
       color 200ms ease;
-  }
-  .ui-tab-trigger-animated {
-    isolation: isolate;
   }
   .ui-tab-trigger-animated:hover:not([data-state='active']) > svg {
     transform: translateY(-1px);
   }
   .ui-tab-trigger-animated[data-state='active'] > svg {
     animation: tab-icon-pop 520ms var(--ease-swift);
-  }
-  .ui-tab-trigger-animated::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0;
-    background: radial-gradient(
-      circle at 50% 0%,
-      color-mix(in oklab, var(--accent) 48%, transparent),
-      transparent 70%
-    );
-  }
-  .ui-tab-trigger-animated[data-state='active']::after {
-    animation: tab-glow 720ms var(--ease-swift);
   }
   .ui-tab-panel[data-tab-direction='right'] {
     --tab-enter-x: 28px;
@@ -2324,31 +2310,16 @@
 .genui-tabs .genui-tab-trigger[data-state='active'] + .genui-tab-trigger::before {
   opacity: 0;
 }
-.genui-tabs .genui-tab-trigger-animated::after {
-  background: radial-gradient(
-    circle at 50% 0%,
-    color-mix(in oklab, var(--accent) 26%, transparent),
-    transparent 72%
-  );
-}
 .genui-tabs .ui-tabs-indicator {
   background-color: color-mix(in oklab, var(--surface-hover) 72%, var(--surface));
-  background-image:
-    radial-gradient(85% 100% at 50% 0%, color-mix(in oklab, var(--accent) 22%, transparent), transparent 80%),
-    linear-gradient(180deg, color-mix(in oklab, var(--foreground) 5%, transparent), transparent 60%);
+  background-image: linear-gradient(180deg, color-mix(in oklab, var(--foreground) 5%, transparent), transparent 60%);
   box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--accent) 28%, var(--border)),
-    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 8%, transparent),
+    inset 0 0 0 1px color-mix(in oklab, var(--border) 88%, var(--surface-hover)),
+    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
     0 2px 8px -5px hsl(var(--shadow-color) / 0.35);
 }
 .genui-root[data-genui-surface='code'] .genui-tabs .genui-tab-trigger {
   padding-inline: 0.625rem;
-}
-.genui-root[data-genui-surface='agent'] .genui-tabs .genui-tabs-list {
-  box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--accent) 22%, var(--border)),
-    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
-    0 8px 20px -18px var(--ui-accent-shadow);
 }
 
 .genui-step-pill {
@@ -3343,7 +3314,6 @@ html.reduce-motion .ui-code-tab-trigger:hover > svg {
 
 html.reduce-motion .ui-tab-trigger > svg,
 html.reduce-motion .ui-code-tab-trigger > svg,
-html.reduce-motion .ui-tab-trigger-animated::after,
 html.reduce-motion .ui-tab-panel {
   animation: none !important;
 }
@@ -3433,7 +3403,6 @@ html.reduce-motion .ui-rail-item:active > svg {
 
   .ui-tab-trigger > svg,
   .ui-code-tab-trigger > svg,
-  .ui-tab-trigger-animated::after,
   .ui-tab-panel {
     animation: none !important;
     transition: none !important;

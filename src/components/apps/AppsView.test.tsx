@@ -243,11 +243,11 @@ describe('AppsView', () => {
 
   it('uses canonical category names and icons while grouping aliases', () => {
     render(<AppsView />);
-    const automation = screen.getByRole('button', { name: 'Automação' });
-    const development = screen.getByRole('button', { name: 'Ferramentas de desenvolvimento' });
-    const communication = screen.getByRole('button', { name: 'Comunicação' });
-    const email = screen.getByRole('button', { name: 'E-mail' });
-    const uncategorized = screen.getByRole('button', { name: 'Outros' });
+    const automation = screen.getByRole('tab', { name: 'Automação' });
+    const development = screen.getByRole('tab', { name: 'Ferramentas de desenvolvimento' });
+    const communication = screen.getByRole('tab', { name: 'Comunicação' });
+    const email = screen.getByRole('tab', { name: 'E-mail' });
+    const uncategorized = screen.getByRole('tab', { name: 'Outros' });
 
     expect(automation.querySelector('svg')?.classList.contains('lucide-zap')).toBe(true);
     expect(development.querySelector('svg')?.classList.contains('lucide-code-2')).toBe(true);
@@ -255,7 +255,7 @@ describe('AppsView', () => {
     expect(email.querySelector('svg')?.classList.contains('lucide-mail')).toBe(true);
     expect(uncategorized.querySelector('svg')?.classList.contains('lucide-grid-3x3')).toBe(true);
 
-    fireEvent.click(automation);
+    fireEvent.mouseDown(automation, { button: 0 });
     expect(screen.getByRole('heading', { name: 'Automação' })).toBeTruthy();
     expect(screen.getAllByText('App 0')).toHaveLength(1);
     expect(screen.queryByText('App 26')).toBeNull();
@@ -307,17 +307,17 @@ describe('AppsView', () => {
 
     const iconClasses: string[] = [];
     for (const [, label, iconClass] of categoryCases) {
-      const button = screen.getByRole('button', { name: label });
-      const icon = button.querySelector('svg');
+      const tab = screen.getByRole('tab', { name: label });
+      const icon = tab.querySelector('svg');
       expect(icon?.classList.contains(iconClass)).toBe(true);
       iconClasses.push(iconClass);
     }
     expect(new Set(iconClasses).size).toBe(categoryCases.length);
 
-    expect(screen.queryByRole('button', { name: 'Custom Integration Tools' })).toBeNull();
-    const otherCategory = screen.getByRole('button', { name: 'Outros' });
+    expect(screen.queryByRole('tab', { name: 'Custom Integration Tools' })).toBeNull();
+    const otherCategory = screen.getByRole('tab', { name: 'Outros' });
     expect(otherCategory.querySelector('svg')?.classList.contains('lucide-grid-3x3')).toBe(true);
-    fireEvent.click(otherCategory);
+    fireEvent.mouseDown(otherCategory, { button: 0 });
     expect(screen.getByText('Custom category')).toBeTruthy();
   });
 
@@ -325,7 +325,7 @@ describe('AppsView', () => {
     render(<AppsView />);
     expect(screen.queryByText('App 51')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Produtividade' }));
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Produtividade' }), { button: 0 });
     expect(screen.getByText('App 25')).toBeTruthy();
     expect(screen.queryByText('App 51')).toBeNull();
 
@@ -474,18 +474,99 @@ describe('AppsView', () => {
     expect(mocks.watchComposioConnection).toHaveBeenCalledWith('slack');
   });
 
+  it('uses the default Tabs track and sliding indicator for the category sidebar', () => {
+    render(<AppsView />);
+    const tablist = screen.getByRole('tablist', { name: 'Categorias' });
+    expect(tablist.className).toContain('relative');
+    expect(tablist.className).toContain('ui-tabs-list');
+    expect(tablist.className).toContain('bg-transparent');
+    expect(tablist.className).toContain('ring-0');
+    expect(tablist.closest('.ui-card')?.className).toContain('rounded-2xl');
+    expect(tablist.closest('.ui-card')?.className).toContain('bg-surface');
+    expect(tablist.getAttribute('data-orientation')).toBe('vertical');
+    const indicator = tablist.querySelector<HTMLElement>('[data-tabs-indicator]');
+    expect(indicator?.className).toContain('ui-tabs-indicator');
+    expect(indicator?.getAttribute('aria-hidden')).toBe('true');
+
+    const featured = screen.getByRole('tab', { name: 'Destaques' });
+    expect(featured.getAttribute('aria-selected')).toBe('true');
+    expect(featured.getAttribute('data-state')).toBe('active');
+    expect(featured.className).toContain('ui-tab-trigger-animated');
+    expect(featured.querySelector('svg.lucide-star')).toBeTruthy();
+
+    const automation = screen.getByRole('tab', { name: 'Automação' });
+    expect(automation.getAttribute('aria-selected')).toBe('false');
+    fireEvent.mouseDown(automation, { button: 0 });
+    expect(automation.getAttribute('aria-selected')).toBe('true');
+    expect(automation.getAttribute('data-state')).toBe('active');
+    expect(featured.getAttribute('aria-selected')).toBe('false');
+    expect(screen.getByRole('tabpanel')).toBeTruthy();
+  });
+
+  it('renders the missing-key notice on the Clesson info surface', () => {
+    useAppStore.setState({
+      composioStatus: { ...status, state: 'not_configured', source: 'none' },
+    });
+    render(<AppsView />);
+    const notice = screen
+      .getByText('Adicione a chave do seu projeto Composio para conectar apps no Chat, Code e Agentes.')
+      .closest('.ui-info-card');
+    expect(notice).toBeTruthy();
+    fireEvent.click(
+      within(notice as HTMLElement).getByRole('button', {
+        name: 'Configurar chave do Composio',
+      }),
+    );
+    expect(useUiStore.getState().settingsOpen).toBe(true);
+    expect(useUiStore.getState().settingsTab).toBe('apps');
+  });
+
+  it('renders backend errors as an alert with retry', async () => {
+    useAppStore.setState({ composioError: 'Falha ao carregar apps' });
+    render(<AppsView />);
+    const alert = screen.getByRole('alert');
+    expect(alert.className).toContain('ui-info-card');
+    expect(within(alert).getByText('Falha ao carregar apps')).toBeTruthy();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Tentar novamente' }));
+    await waitFor(() => expect(mocks.refreshComposio).toHaveBeenCalledWith(true));
+  });
+
+  it('shows a skeleton while the catalog loads for the first time', () => {
+    useAppStore.setState({
+      composioLoading: true,
+      composioToolkits: [],
+      composioConnections: [],
+      composioError: null,
+    });
+    const { container } = render(<AppsView />);
+    expect(container.querySelectorAll('.agent-skeleton').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Nenhum app corresponde a esta busca.')).toBeNull();
+  });
+
   it('uses the shared catalog shell with a single chrome row', () => {
     const { container } = render(<AppsView />);
 
     expect(container.querySelectorAll('[data-tauri-drag-region].h-10')).toHaveLength(1);
     const region = screen.getByRole('region', { name: 'Apps' });
     expect(document.activeElement).toBe(region);
+    expect(region.className).not.toContain('ui-ambient-canvas');
     const pageContent = container.querySelector('[data-page-content]');
     expect(pageContent?.className).toContain('w-full');
     expect(pageContent?.className).toContain('min-w-0');
     expect(pageContent?.className).toContain('gap-4');
+    expect(screen.getByLabelText('Buscar apps').closest('.ui-card')).toBeTruthy();
     const tile = screen.getByText('App 6').closest('li');
+    expect(tile?.className).toContain('ui-card');
+    expect(tile?.className).toContain('rounded-2xl');
     expect(tile?.className).toContain('bg-surface');
-    expect(tile?.className).toContain('hover:bg-surface-hover/60');
+    expect(tile?.className).toContain('hover:bg-surface-hover/80');
+
+    const featured = within(screen.getByRole('region', { name: 'Destaques' }));
+    const hero = featured.getByText('Slack').closest('li');
+    expect(hero?.className).toContain('ui-card');
+    expect(hero?.querySelector('[class*="blur-"]')).toBeNull();
+    expect(
+      within(hero as HTMLElement).getByRole('button', { name: 'Conectar Slack' }).className,
+    ).toContain('ui-btn-primary');
   });
 });
