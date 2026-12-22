@@ -108,10 +108,10 @@ export function ThinkingSelector({
   const showBudget = Boolean(ui.budget) && (budgetOnly || selected === 'budget');
 
   return (
-    <div className={cn('flex flex-col gap-3', className)}>
+    <div className={cn('flex flex-col gap-2.5', className)}>
       {!compact ? (
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[13px] font-medium text-foreground">{t('thinking.modeLabel')}</span>
+          <span className="text-[12.5px] font-semibold text-foreground">{t('thinking.modeLabel')}</span>
           {budgetOnly ? (
             <span className="text-xs tabular-nums text-foreground-muted">
               {t('thinking.tokens', { value: formatNumber(activeBudget) })}

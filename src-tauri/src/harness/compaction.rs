@@ -21,7 +21,7 @@ use std::time::Duration;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
-use crate::db::{Db, NewSessionSummary, RenderDecisionRecord};
+use crate::db::{Db, NewSessionSummary, RenderDecisionRecord, StoredCodeEvent};
 use crate::domain::now_ms;
 use crate::events::TurnEvent;
 use crate::harness::cache::snapshot::{stable_hash, stable_hash_iter};
@@ -826,6 +826,7 @@ fn commit_compaction(
     anchors: &mut Vec<usize>,
     cut: usize,
     covered: u32,
+    transcript_anchor_id: Option<&str>,
     before: u32,
     head: HistoryMessage,
     summary: &str,
@@ -883,12 +884,27 @@ fn commit_compaction(
     prune_covered_surface_items(&deps.db, conversation_id, &covered_ids);
     *history = next_history;
     *anchors = next_anchors;
-    let _ = record_compaction(&deps.db, conversation_id, turn_id, covered, tokens_freed);
+    let recorded = record_compaction(
+        &deps.db,
+        conversation_id,
+        turn_id,
+        covered,
+        tokens_freed,
+        CompactionMarkMeta {
+            after_message_id: transcript_anchor_id,
+            method: Some(method),
+            fallback_from,
+        },
+    )
+    .ok();
     emit.emit(TurnEvent::Compacted {
         messages: covered,
         tokens_freed,
         method: method.to_string(),
         fallback_from: fallback_from.map(str::to_string),
+        mark_id: recorded.as_ref().map(|event| format!("compaction-{}", event.seq)),
+        after_message_id: transcript_anchor_id.map(str::to_string),
+        created_at: recorded.as_ref().map(|event| event.created_at),
     });
     Some(CompactionOutcome {
         covered_messages: covered,
@@ -914,6 +930,7 @@ pub async fn maybe_compact(
     history: &mut Vec<HistoryMessage>,
     anchors: &mut Vec<usize>,
     messages: &[crate::domain::ChatMessage],
+    transcript_anchor_id: Option<&str>,
     trigger: CompactionTrigger,
     failure_emitted: &mut bool,
     emit: &Arc<dyn EventEmitter>,
@@ -985,6 +1002,7 @@ pub async fn maybe_compact(
                             anchors,
                             cut,
                             covered,
+                            transcript_anchor_id,
                             before,
                             head,
                             &summary,
@@ -1060,6 +1078,7 @@ pub async fn maybe_compact(
         anchors,
         cut,
         covered,
+        transcript_anchor_id,
         before,
         summary_message(&summary),
         &summary,
@@ -1468,20 +1487,49 @@ pub async fn summarize_manual_for_conversation(
     .map(Some)
 }
 
-/// Record the `context/compacted` projection for the meter.
+/// Metadados opcionais persistidos junto da marca de compactação.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CompactionMarkMeta<'a> {
+    /// Mensagem persistida após a qual o divisor aparece no transcript.
+    pub after_message_id: Option<&'a str>,
+    /// `local` | `openai-responses` | `anthropic`.
+    pub method: Option<&'a str>,
+    /// Lane nativa que falhou antes do fallback local.
+    pub fallback_from: Option<&'a str>,
+}
+
+/// Record the `context/compacted` projection for the meter and transcript.
+///
+/// O payload continua aditivo: os campos novos (`method`, `fallbackFrom`,
+/// `afterMessageId`) só entram quando presentes, então eventos antigos com
+/// `{messages, tokensFreed}` seguem válidos para [`session::compacted_messages`]
+/// e [`session::compaction_marks`].
 pub fn record_compaction(
     db: &Db,
     conversation_id: &str,
     turn_id: &str,
     covered: u32,
     tokens_freed: u32,
-) -> anyhow::Result<()> {
-    session::append(
-        db,
+    meta: CompactionMarkMeta<'_>,
+) -> anyhow::Result<StoredCodeEvent> {
+    let mut payload = serde_json::json!({
+        "messages": covered,
+        "tokensFreed": tokens_freed,
+    });
+    if let Some(method) = meta.method {
+        payload["method"] = Value::String(method.to_string());
+    }
+    if let Some(fallback_from) = meta.fallback_from {
+        payload["fallbackFrom"] = Value::String(fallback_from.to_string());
+    }
+    if let Some(after_message_id) = meta.after_message_id {
+        payload["afterMessageId"] = Value::String(after_message_id.to_string());
+    }
+    db.append_code_event(
         conversation_id,
         Some(turn_id),
         session::KIND_CONTEXT_COMPACTED,
-        &serde_json::json!({ "messages": covered, "tokensFreed": tokens_freed }),
+        &payload.to_string(),
     )
 }
 
@@ -1614,9 +1662,31 @@ mod tests {
     fn compaction_event_feeds_the_meter_projection_without_poisoning_stats() {
         let db = Db::open_in_memory().expect("db");
         assert_eq!(session::compacted_messages(&db, "conv-1"), 0);
-        record_compaction(&db, "conv-1", "turn-1", 14, 900).expect("registrar compactação");
+        let event = record_compaction(
+            &db,
+            "conv-1",
+            "turn-1",
+            14,
+            900,
+            CompactionMarkMeta {
+                after_message_id: Some("user-1"),
+                method: Some("local"),
+                fallback_from: None,
+            },
+        )
+        .expect("registrar compactação");
+        assert_eq!(event.kind, session::KIND_CONTEXT_COMPACTED);
+        assert_eq!(event.seq, 1);
         assert_eq!(session::compacted_messages(&db, "conv-1"), 14);
         assert!(session::context_stats(&db, "conv-1").is_none());
+        let marks = session::compaction_marks(&db, "conv-1").expect("marcas");
+        assert_eq!(marks.len(), 1);
+        assert_eq!(marks[0].id, "compaction-1");
+        assert_eq!(marks[0].messages, 14);
+        assert_eq!(marks[0].tokens_freed, 900);
+        assert_eq!(marks[0].method.as_deref(), Some("local"));
+        assert_eq!(marks[0].after_message_id.as_deref(), Some("user-1"));
+        assert_eq!(marks[0].created_at, event.created_at);
     }
 
     #[test]

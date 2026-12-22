@@ -1065,6 +1065,40 @@ async fn current_branch(root: &Path) -> Option<String> {
     }
 }
 
+/// Reads one `git config --get <key>` value; `None` when unset or empty.
+async fn git_config_get(root: &Path, key: &str) -> Option<String> {
+    let output = run_git_capture(root, &["config", "--get", key], TEXT_CAP)
+        .await
+        .ok()?;
+    if output.exit_code != Some(0) {
+        return None;
+    }
+    let value = output.stdout.trim();
+    if value.is_empty() {
+        None
+    } else {
+        Some(value.to_string())
+    }
+}
+
+/// Remote a push should target for `branch`: `branch.<name>.pushRemote`,
+/// then `remote.pushDefault`, then the configured upstream remote (`"."`, a
+/// local-branch upstream, is skipped), falling back to [`default_remote`].
+async fn push_remote(root: &Path, branch: &str) -> String {
+    for key in [
+        format!("branch.{branch}.pushRemote"),
+        "remote.pushDefault".to_string(),
+        format!("branch.{branch}.remote"),
+    ] {
+        if let Some(remote) = git_config_get(root, &key).await {
+            if remote != "." {
+                return remote;
+            }
+        }
+    }
+    default_remote(root).await
+}
+
 /// `git fetch --all --prune`: atualiza as referências remotas sem tocar no
 /// working tree. Repositório sem remoto é um no-op (exit 0).
 pub async fn fetch(root: &Path) -> Result<(), ExecError> {
@@ -1173,23 +1207,29 @@ pub async fn pull(root: &Path) -> Result<(), ExecError> {
     Ok(())
 }
 
-/// `git push`. Quando a branch ainda não tem upstream, publica em `origin` com
-/// `--set-upstream` — o caso mais comum do primeiro push de uma branch nova.
+/// `git push`. Quando a branch ainda não tem upstream, ou o upstream configurado
+/// tem nome diferente da branch atual (o `push.default=simple` recusa o push),
+/// publica a branch em `<remote>/<branch>` com `--set-upstream`.
 pub async fn push(root: &Path) -> Result<(), ExecError> {
     match run_git_network(root, &["push"]).await {
         Ok(_) => Ok(()),
         Err(error) => {
             let lower = error.message.to_lowercase();
-            let missing_upstream = lower.contains("has no upstream branch")
-                || lower.contains("no upstream branch")
-                || lower.contains("no configured push destination");
-            if !missing_upstream {
+            // Older git wraps this message across lines; collapse whitespace.
+            let collapsed = lower.split_whitespace().collect::<Vec<_>>().join(" ");
+            let missing_upstream = collapsed.contains("has no upstream branch")
+                || collapsed.contains("no upstream branch")
+                || collapsed.contains("no configured push destination");
+            let upstream_name_mismatch =
+                collapsed.contains("does not match the name of your current branch");
+            if !missing_upstream && !upstream_name_mismatch {
                 return Err(with_network_hint(error));
             }
             let Some(branch) = current_branch(root).await else {
                 return Err(with_network_hint(error));
             };
-            run_git_network(root, &["push", "--set-upstream", "origin", &branch])
+            let remote = push_remote(root, &branch).await;
+            run_git_network(root, &["push", "--set-upstream", &remote, &branch])
                 .await
                 .map_err(with_network_hint)?;
             Ok(())
@@ -1521,9 +1561,21 @@ pub async fn create_branch(
             &[("name", start)],
         )));
     }
-    run_git_checked(root, &["switch", "--create", &target, start], TEXT_CAP)
-        .await
-        .map(|_| ())
+    // Starting from a remote-tracking branch makes git inherit it as the
+    // upstream (`branch.autoSetupMerge` default), which breaks `git push`
+    // whenever the names differ. Keep the tracking only when names match.
+    let remote_start = start.strip_prefix("refs/remotes/").unwrap_or(start);
+    let from_remote =
+        start.starts_with("refs/remotes/") || ref_exists(root, &format!("refs/remotes/{start}")).await;
+    let same_name = local_name_for_remote(remote_start).as_deref() == Some(target.as_str());
+    let mut args: Vec<&str> = vec!["switch"];
+    if from_remote && !same_name {
+        args.push("--no-track");
+    }
+    args.push("--create");
+    args.push(&target);
+    args.push(start);
+    run_git_checked(root, &args, TEXT_CAP).await.map(|_| ())
 }
 /* ------------------------------------------------------------------ */
 /* Histórico: um commit completo (metadados + arquivos + patch)        */
@@ -2418,6 +2470,86 @@ mod tests {
         assert!(
             git_stdout(&origin, &["rev-parse", "--verify", &format!("refs/heads/{branch}")]).is_some(),
             "origin deveria ter a branch {branch}"
+        );
+    }
+
+    #[tokio::test]
+    async fn push_realigns_branch_when_upstream_name_differs() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let root = temp.path().join("work");
+        fs::create_dir_all(&root).expect("criar work");
+        if setup_repo(&root).is_none() {
+            return;
+        }
+        let Some(base) = git_stdout(&root, &["symbolic-ref", "--short", "HEAD"]) else {
+            return;
+        };
+        let origin = temp.path().join("origin.git");
+        let origin_str = origin.to_string_lossy().to_string();
+        assert!(run_git(temp.path(), &["init", "--bare", origin_str.as_str()]));
+        assert!(run_git(&origin, &["symbolic-ref", "HEAD", &format!("refs/heads/{base}")]));
+        assert!(run_git(&root, &["remote", "add", "origin", origin_str.as_str()]));
+        assert!(run_git(&root, &["push", "-q", "-u", "origin", base.as_str()]));
+        // Reproduz o estado reportado: a branch nova herda o upstream da
+        // branch remota de onde partiu.
+        assert!(run_git(&root, &["config", "branch.autoSetupMerge", "true"]));
+        assert!(run_git(
+            &root,
+            &["switch", "-q", "-c", "feat/agents", &format!("origin/{base}")]
+        ));
+        assert_eq!(
+            git_stdout(&root, &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
+                .as_deref(),
+            Some(format!("origin/{base}").as_str()),
+            "pré-condição: a branch deve começar rastreando a branch remota de origem"
+        );
+        let base_before = git_stdout(&origin, &["rev-parse", &format!("refs/heads/{base}")])
+            .expect("rev da branch base no origin");
+
+        push(&root).await.expect("push com upstream divergente");
+
+        assert_eq!(
+            git_stdout(&root, &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
+                .as_deref(),
+            Some("origin/feat/agents")
+        );
+        assert!(
+            git_stdout(&origin, &["rev-parse", "--verify", "refs/heads/feat/agents"]).is_some(),
+            "origin deveria ter a branch de mesmo nome"
+        );
+        assert_eq!(
+            git_stdout(&origin, &["rev-parse", &format!("refs/heads/{base}")]).as_deref(),
+            Some(base_before.as_str()),
+            "o push não pode alterar a branch rastreada anteriormente"
+        );
+    }
+
+    #[tokio::test]
+    async fn create_branch_from_remote_branch_does_not_inherit_upstream() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let root = temp.path().join("work");
+        fs::create_dir_all(&root).expect("criar work");
+        if setup_repo(&root).is_none() {
+            return;
+        }
+        let Some(base) = git_stdout(&root, &["symbolic-ref", "--short", "HEAD"]) else {
+            return;
+        };
+        let origin = temp.path().join("origin.git");
+        let origin_str = origin.to_string_lossy().to_string();
+        assert!(run_git(temp.path(), &["init", "--bare", origin_str.as_str()]));
+        assert!(run_git(&root, &["remote", "add", "origin", origin_str.as_str()]));
+        assert!(run_git(&root, &["push", "-q", "-u", "origin", base.as_str()]));
+        assert!(run_git(&root, &["config", "branch.autoSetupMerge", "true"]));
+
+        create_branch(&root, "feat/nova", Some(&format!("origin/{base}")))
+            .await
+            .expect("criar branch a partir da remota");
+
+        assert_eq!(
+            git_stdout(&root, &["config", "--get", "branch.feat/nova.merge"]),
+            None,
+            "a branch nova não deve herdar o upstream de {base}"
         );
     }
 

@@ -14,20 +14,21 @@ import {
   DialogTitle,
   IconButton,
   Spinner,
-  type BadgeTone,
 } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useChatStore, type CodeSubagentTab } from '@/lib/store';
 import type { ChatMessage, Conversation } from '@/lib/types';
 import { formatDuration, formatTokens } from '@/lib/utils';
 import { AgentDialogBody } from './AgentDialogBody';
+import { AgentIconTile } from './AgentSurfaces';
+import type { AgentTone } from './AgentSurfaces';
 import { agentSubagentCards, type AgentSubagentCard } from './agentSubagentCards';
 import { listenForAgentSubagentOpenRequest } from './agentSubagentOpenRequest';
 import { relativeTime, subagentTypeLabel } from './agentUtils';
 
 const STATUS_META: Record<
   AgentSubagentCard['status'],
-  { key: string; tone: BadgeTone; spinner: boolean }
+  { key: string; tone: AgentTone; spinner: boolean }
 > = {
   starting: { key: 'subagent.status.starting', tone: 'accent', spinner: true },
   running: { key: 'subagent.status.running', tone: 'accent', spinner: true },
@@ -38,9 +39,11 @@ const STATUS_META: Record<
 
 function SubagentCardView({
   card,
+  delay,
   onOpen,
 }: {
   card: AgentSubagentCard;
+  delay: number;
   onOpen: (card: AgentSubagentCard) => void;
 }) {
   const { t } = useTranslation('agents');
@@ -94,13 +97,14 @@ function SubagentCardView({
         if (canOpen) onOpen(card);
       }}
       aria-label={t('subagent.openTranscriptAria', { description })}
-      className="group w-full min-w-0 rounded-xl bg-surface p-3 text-left transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-default disabled:hover:bg-surface"
+      style={delay ? { animationDelay: `${delay}ms` } : undefined}
+      className="ui-card agent-reveal group w-full min-w-0 rounded-2xl bg-surface p-3 text-left transition-colors enabled:hover:bg-surface-hover/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-default"
     >
       <span className="flex min-w-0 items-start gap-2.5">
-        <Bot aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
+        <AgentIconTile icon={Bot} tone={status.tone} size="sm" className="mt-0.5" />
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">
+            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-tight text-foreground transition-colors group-hover:text-accent">
               {description}
             </span>
             <Badge tone="neutral" size="sm">
@@ -131,12 +135,16 @@ function SubagentCardView({
             </span>
           ) : null}
           {card.error ? (
-            <span className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-danger-soft px-2 py-1.5 text-[11px] leading-relaxed text-danger">
-              <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            <span className="mt-1.5 flex items-start gap-1.5 rounded-xl bg-danger-soft/70 px-2.5 py-2 text-[11px] leading-relaxed text-danger ring-1 ring-inset ring-danger/20">
+              <TriangleAlert
+                aria-hidden
+                strokeWidth={1.75}
+                className="mt-0.5 size-3.5 shrink-0"
+              />
               <span className="line-clamp-2 min-w-0 flex-1 break-words">{card.error}</span>
             </span>
           ) : card.text ? (
-            <span className="mt-1.5 line-clamp-2 break-words text-[11px] leading-relaxed text-foreground-subtle">
+            <span className="mt-1.5 line-clamp-2 break-words text-[11px] leading-relaxed text-foreground-muted">
               {card.text}
             </span>
           ) : null}
@@ -144,7 +152,8 @@ function SubagentCardView({
         {canOpen ? (
           <ChevronRight
             aria-hidden
-            className="mt-0.5 size-4 shrink-0 text-foreground-subtle transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+            strokeWidth={1.75}
+            className="mt-0.5 size-4 shrink-0 text-foreground-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-accent motion-reduce:transition-none"
           />
         ) : null}
       </span>
@@ -274,7 +283,7 @@ export function AgentSubagentsDialog({ conversationId, iconOnly = false }: {
           aria-expanded={open}
           onClick={openDialog}
         >
-          <Bot aria-hidden className="size-4" />
+          <Bot aria-hidden className="size-4" strokeWidth={1.75} />
         </IconButton>
       ) : (
         <Button
@@ -284,7 +293,7 @@ export function AgentSubagentsDialog({ conversationId, iconOnly = false }: {
           aria-expanded={open}
           onClick={openDialog}
         >
-          <Bot aria-hidden className="mr-1 size-4" /> {t('tasks.subagents')}
+          <Bot aria-hidden className="mr-1 size-4" strokeWidth={1.75} /> {t('tasks.subagents')}
         </Button>
       )}
       <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -294,31 +303,35 @@ export function AgentSubagentsDialog({ conversationId, iconOnly = false }: {
             target ? 'h-[min(78vh,46rem)]' : 'max-h-[min(80vh,calc(100dvh-2rem))]'
           }
         >
-          <DialogHeader className="pb-4 pr-12">
-            <DialogTitle className="flex min-w-0 items-center gap-2">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
-                <Bot aria-hidden className="size-4" />
-              </span>
-              <span className="min-w-0 flex-1 truncate">{t('tasks.subagents')}</span>
-              {!target && !loading && !error && cards.length > 0 ? (
-                <Badge tone="neutral" size="md">
-                  {cards.length}
-                </Badge>
-              ) : null}
-            </DialogTitle>
-            <DialogDescription>
-              {target ? t('subagent.transcriptDescription') : t('subagent.description')}
-            </DialogDescription>
+          <DialogHeader className="border-b border-border/70 pb-4 pr-12">
+            <div className="flex items-start gap-3">
+              <AgentIconTile icon={Bot} tone="accent" size="md" />
+              <div className="min-w-0 flex-1">
+                <DialogTitle className="flex min-w-0 items-center gap-2 text-[16px]">
+                  <span className="min-w-0 flex-1 truncate">{t('tasks.subagents')}</span>
+                  {!target && !loading && !error && cards.length > 0 ? (
+                    <Badge tone="neutral" size="md">
+                      {cards.length}
+                    </Badge>
+                  ) : null}
+                </DialogTitle>
+                <DialogDescription className="mt-1 text-[12px] leading-relaxed">
+                  {target ? t('subagent.transcriptDescription') : t('subagent.description')}
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
           <AgentDialogBody
             className={
-              target ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'space-y-2'
+              target
+                ? 'flex min-h-0 flex-1 flex-col overflow-hidden py-4'
+                : 'space-y-3 py-4'
             }
           >
             {target ? (
               <>
-                <div className="shrink-0 pb-2">
+                <div className="shrink-0 pb-3">
                   <Button
                     size="sm"
                     variant="ghost"
@@ -329,29 +342,42 @@ export function AgentSubagentsDialog({ conversationId, iconOnly = false }: {
                     {t('common:actions.back')}
                   </Button>
                 </div>
-                <div className="min-h-0 flex-1 overflow-hidden rounded-xl bg-surface">
+                <div className="min-h-0 flex-1 overflow-hidden rounded-2xl bg-surface/60 ring-1 ring-inset ring-border/60">
                   <SubagentChatView target={target} />
                 </div>
               </>
             ) : loading ? (
               <div
                 role="status"
-                className="flex items-center justify-center gap-2 py-8 text-[12px] text-foreground-muted"
+                className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-2xl bg-surface/60 px-4 py-8 text-[12px] text-foreground-muted"
               >
-                <Spinner size="sm" />
-                {t('subagent.loading')}
+                <Spinner size="sm" className="text-accent" />
+                <span>{t('subagent.loading')}</span>
               </div>
             ) : error ? (
               <div
                 role="alert"
-                className="rounded-xl bg-danger-soft px-3 py-2 text-[12px] text-danger"
+                className="rounded-xl bg-danger-soft/70 px-3.5 py-3 text-[12px] leading-relaxed text-danger ring-1 ring-inset ring-danger/20"
               >
-                <p>{t('tasks.subagentsError')}</p>
-                {error ? <p className="mt-1 text-[11px] opacity-80">{error}</p> : null}
+                <div className="flex items-start gap-2.5">
+                  <TriangleAlert
+                    aria-hidden
+                    strokeWidth={1.75}
+                    className="mt-0.5 size-4 shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium">{t('tasks.subagentsError')}</p>
+                    {error ? (
+                      <p className="mt-1 break-words text-[11px] text-foreground-muted">
+                        {error}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
                 <Button
                   size="sm"
-                  variant="ghost"
-                  className="mt-1 px-0"
+                  variant="secondary"
+                  className="mt-2.5"
                   leftIcon={<RefreshCw aria-hidden className="size-3.5" />}
                   onClick={refresh}
                 >
@@ -359,14 +385,21 @@ export function AgentSubagentsDialog({ conversationId, iconOnly = false }: {
                 </Button>
               </div>
             ) : cards.length === 0 ? (
-              <p className="rounded-xl border-dashed px-3 py-8 text-center text-[12px] text-foreground-muted">
-                {t('subagent.empty')}
-              </p>
+              <div className="flex flex-col items-center justify-center gap-2 rounded-xl bg-surface/60 px-4 py-8 text-center">
+                <AgentIconTile icon={Bot} tone="neutral" size="md" />
+                <p className="text-[12px] leading-relaxed text-foreground-muted">
+                  {t('subagent.empty')}
+                </p>
+              </div>
             ) : (
-              <ul className="space-y-2" aria-label={t('tasks.subagents')}>
-                {cards.map((card) => (
+              <ul className="space-y-2.5" aria-label={t('tasks.subagents')}>
+                {cards.map((card, index) => (
                   <li key={`${card.conversationId ?? ''}:${card.taskCallId}`}>
-                    <SubagentCardView card={card} onOpen={openTranscript} />
+                    <SubagentCardView
+                      card={card}
+                      delay={Math.min(index * 24, 180)}
+                      onOpen={openTranscript}
+                    />
                   </li>
                 ))}
               </ul>
@@ -376,7 +409,7 @@ export function AgentSubagentsDialog({ conversationId, iconOnly = false }: {
           <DialogFooter className="justify-between">
             <Button
               size="sm"
-              variant="ghost"
+              variant="secondary"
               loading={loading}
               leftIcon={<RefreshCw aria-hidden className="size-3.5" />}
               onClick={refresh}

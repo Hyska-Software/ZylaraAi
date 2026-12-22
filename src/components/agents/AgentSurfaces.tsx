@@ -169,28 +169,20 @@ export function AgentTab({
       value={value}
       variant="pill"
       className={cn(
-        'group relative h-9 shrink-0 gap-1.5 overflow-hidden rounded-lg bg-transparent px-3 text-[12.5px] font-medium [&_svg]:size-3.5',
+        'group h-9 shrink-0 gap-1.5 rounded-lg bg-transparent px-3 text-[12.5px] font-medium [&_svg]:size-3.5',
         'hover:bg-surface-hover/60',
         'data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none',
         className,
       )}
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-0 scale-95 rounded-lg bg-linear-to-b from-accent/12 via-accent/5 to-transparent opacity-0 transition-[opacity,transform] duration-200 ease-out-soft group-data-[state=active]:scale-100 group-data-[state=active]:opacity-100"
-      />
       {Icon ? (
         <Icon
           aria-hidden="true"
           strokeWidth={1.75}
-          className="relative transition-transform duration-200 ease-out-soft group-data-[state=active]:-translate-y-px group-data-[state=active]:text-accent"
+          className="relative group-data-[state=active]:text-accent"
         />
       ) : null}
       <span className="relative">{children}</span>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-2 bottom-0.5 h-0.5 origin-center scale-x-0 rounded-full bg-accent transition-transform duration-200 ease-out-soft group-data-[state=active]:scale-x-100"
-      />
     </TabsTrigger>
   );
 }

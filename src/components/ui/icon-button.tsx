@@ -6,8 +6,8 @@ import { buttonBaseClasses, buttonVariants, type ButtonVariant } from './button'
 export type IconButtonSize = 'sm' | 'md' | 'lg';
 
 const SIZES: Record<IconButtonSize, string> = {
-  sm: 'size-8 rounded-lg',
-  md: 'size-9 rounded-xl',
+  sm: 'size-8 rounded-2xl',
+  md: 'size-9 rounded-2xl',
   lg: 'size-10 rounded-2xl',
 };
 
@@ -23,7 +23,7 @@ export interface IconButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLBut
 
 /** Square button whose only content is an icon. `label` is mandatory (aria-label). */
 export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { label, variant = 'ghost', size = 'md', active = false, loading = false, className, disabled, children, type, ...props },
+  { label, variant = 'secondary', size = 'md', active = false, loading = false, className, disabled, children, type, ...props },
   ref,
 ) {
   return (
@@ -40,7 +40,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(f
         buttonVariants[variant],
         SIZES[size],
         active &&
-          'bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent active:bg-accent-soft active:text-accent',
+          'bg-accent-soft text-accent ring-1 ring-inset ring-accent/25 hover:bg-accent-soft hover:text-accent active:bg-accent-soft active:text-accent',
         className,
       )}
       {...props}

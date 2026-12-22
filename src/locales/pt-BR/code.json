@@ -413,6 +413,7 @@
         "prompt": "Escreva testes para o código abaixo, cobrindo casos de borda:\n\n```\n\n```"
       }
     },
+    "suggestionsLabel": "Sugestões",
     "recents": "Workspaces recentes",
     "active": {
       "title": "Comece uma sessão do agente",

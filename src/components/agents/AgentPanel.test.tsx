@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 
 const mocks = vi.hoisted(() => ({
   listAgentRoutines: vi.fn(),
+  listAgentRoutineRuns: vi.fn(),
   listAgentChannels: vi.fn(),
   updateAgent: vi.fn(),
   computerPreview: vi.fn(),
@@ -36,10 +37,11 @@ vi.mock('sonner', () => ({
 }));
 
 import { useAgentStore, useAppStore, useUiStore, SIDE_PANEL_WIDTH_DEFAULT } from '@/lib/store';
-import type { Agent, AgentInput } from '@/lib/types';
+import type { Agent, AgentInput, AgentRoutine } from '@/lib/types';
 import { AgentPanel } from './AgentPanel';
 import { AgentPanelBrowser } from './AgentPanelBrowser';
 import { AgentPanelData } from './AgentPanelData';
+import { AgentPanelRoutines } from './AgentPanelRoutines';
 import { AgentPanelScreen } from './AgentPanelScreen';
 
 const agent: Agent = {
@@ -92,6 +94,7 @@ const context = {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.listAgentRoutines.mockResolvedValue([]);
+  mocks.listAgentRoutineRuns.mockResolvedValue([]);
   mocks.listAgentChannels.mockResolvedValue([]);
   mocks.getAgentUsage.mockResolvedValue(null);
   mocks.listAgentTasks.mockResolvedValue([]);
@@ -156,6 +159,34 @@ describe('AgentPanel — Tela', () => {
     expect(screen.getAllByText('Este computador').length).toBeGreaterThan(0);
     expect(screen.queryByText('Desktop na nuvem')).toBeNull();
     expect(screen.getByText('Abra uma conversa com Irineu para ver o desktop.')).toBeTruthy();
+  });
+
+  it('organiza a Tela em cartões Clesson com ambientes acessíveis e atalho de rotinas', async () => {
+    useUiStore.setState({ agentPanelTab: 'screen' });
+    render(<AgentPanelScreen context={context} />);
+
+    const heading = await screen.findByRole('heading', { name: 'Tela de Irineu' });
+    expect(heading.closest('.ui-card')).not.toBeNull();
+
+    const worksIn = screen.getByRole('heading', { name: 'Trabalha em' }).closest('section');
+    expect(worksIn?.className).toContain('ui-card');
+    const selectedEnvironment = within(worksIn as HTMLElement).getByRole('button', {
+      pressed: true,
+      name: /Automático/,
+    });
+    expect(selectedEnvironment.className).toContain('bg-accent-soft/55');
+    expect(selectedEnvironment.querySelector('.absolute')).toBeNull();
+    expect(
+      within(worksIn as HTMLElement).getByRole('button', {
+        pressed: false,
+        name: /Este computador/,
+      }),
+    ).toBeTruthy();
+
+    const routines = screen.getByRole('button', { name: /Rotinas/ });
+    expect(routines.closest('.ui-card')).not.toBeNull();
+    fireEvent.click(routines);
+    expect(useUiStore.getState().agentPanelTab).toBe('routines');
   });
 
   it('salva o ambiente e liga a capability somente após confirmação', async () => {
@@ -287,7 +318,65 @@ describe('AgentPanel — Tela', () => {
   });
 });
 
+describe('AgentPanel — Rotinas', () => {
+  const routine: AgentRoutine = {
+    id: 'routine-1',
+    agentId: agent.id,
+    title: 'Revisar pendências',
+    prompt: 'Revise as pendências.',
+    scheduleKind: 'daily',
+    intervalMinutes: 60,
+    hour: 9,
+    minute: 0,
+    daysOfWeek: 127,
+    enabled: true,
+    conversationId: null,
+    nextRunAt: Date.now() + 60_000,
+    lastRunAt: Date.now() - 60_000,
+    lastStatus: 'ok',
+    lastError: null,
+    triggerKind: 'schedule',
+    eventKind: '',
+    eventFilterJson: '',
+    leaseUntil: null,
+    createdAt: 1,
+    updatedAt: 1,
+  };
+
+  it('renderiza resumo, rotina e registros em cartões Clesson', async () => {
+    mocks.listAgentRoutines.mockResolvedValue([routine]);
+    render(<AgentPanelRoutines context={context} />);
+
+    const heading = await screen.findByRole('heading', { name: 'Rotinas' });
+    expect(heading.closest('.ui-card')).not.toBeNull();
+    expect(await screen.findByText('1 agendamento para Irineu')).toBeTruthy();
+    const routineCard = screen.getByText('Revisar pendências').closest('.ui-card');
+    expect(routineCard).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Nova rotina' }).closest('.ui-card')).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Registros de execução' }).getAttribute('aria-pressed'),
+    ).toBe('false');
+  });
+
+  it('usa o estado vazio Clesson quando não há rotinas', async () => {
+    render(<AgentPanelRoutines context={context} />);
+
+    const empty = await screen.findByText(/Nenhuma rotina\. Crie um agendamento/);
+    expect(empty.closest('.ui-info-card')).not.toBeNull();
+  });
+});
+
 describe('AgentPanel — Navegador', () => {
+  it('organiza o Navegador em cartões Clesson com estados vazios em ui-info-card', async () => {
+    render(<AgentPanelBrowser context={{ ...context, conversation: { id: 'conv-1' } as never }} />);
+
+    const heading = await screen.findByRole('heading', { name: 'Navegador' });
+    expect(heading.closest('.ui-card')).not.toBeNull();
+    const disabled = await screen.findByText('O navegador está desligado para este agente.');
+    expect(disabled.closest('.ui-info-card')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Ativar navegador' })).toBeTruthy();
+  });
+
   it('shows the app workspace for browser sessions without a selected folder', () => {
     const agentWithWorkspace = { ...agent, workspaceId: 'new-default' };
     const { rerender } = render(<AgentPanelBrowser context={{ ...context, agent: agentWithWorkspace, conversation: { id: 'conv-1', workspaceId: null } as never }} />);
@@ -457,7 +546,11 @@ describe('AgentPanel — Dados', () => {
     expect(scrollArea.className).toContain('overflow-y-auto');
     expect(content.className).toContain('@min-[28rem]:gap-4');
     expect(content.className).toContain('@min-[28rem]:p-3');
-    expect(content.querySelectorAll('section')).toHaveLength(6);
+    const sections = [...content.querySelectorAll('section')];
+    expect(sections).toHaveLength(6);
+    for (const section of sections) {
+      expect(section.className).toContain('ui-card');
+    }
 
     const memory = screen.getByText('Memória', { exact: true }).closest('section');
     expect(memory).not.toBeNull();
@@ -565,6 +658,65 @@ describe('AgentPanel — ordem das abas', () => {
       agentPanelTab: 'screen',
       agentPanelTabOrder: ['screen', 'routines', 'browser', 'data'],
     });
+  });
+
+  it('uses the shared right-panel header and transparent tab strip', () => {
+    render(<AgentPanel />);
+    const aside = screen.getByRole('complementary', { name: 'Painel do agente' });
+    const header = aside.querySelector('header');
+    expect(header?.className).toContain('ui-panel-header');
+    expect(header?.className).toContain('ui-panel-header-flush');
+    const track = header?.querySelector('.ui-panel-tabs');
+    expect(track).not.toBeNull();
+    expect(track?.className).not.toContain('bg-surface-hover');
+    expect(track?.querySelector('[data-panel-tab-indicator]')).not.toBeNull();
+    const active = screenGetTab('Tela');
+    expect(active.className).toContain('ui-tab-trigger');
+    expect(active.getAttribute('data-state')).toBe('active');
+  });
+
+  it('remeasures the sliding indicator to the active tab after reordering', async () => {
+    const rect = (left: number, right: number, top = 0, height = 32): DOMRect =>
+      ({
+        x: left,
+        y: top,
+        left,
+        top,
+        right,
+        bottom: top + height,
+        width: right - left,
+        height,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains('ui-panel-tabs')) return rect(0, 400, 0, 40);
+      if (this.getAttribute('data-panel-tab-indicator') !== null) return rect(0, 0, 0, 0);
+      if (this.getAttribute('role') === 'tab') {
+        const tabs = Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]'));
+        const index = tabs.indexOf(this);
+        if (index >= 0) return rect(index * 90, index * 90 + 80);
+      }
+      return rect(0, 0, 0, 0);
+    });
+    try {
+      render(<AgentPanel />);
+      const indicator = screen
+        .getByRole('complementary', { name: 'Painel do agente' })
+        .querySelector<HTMLElement>('[data-panel-tab-indicator]');
+      expect(indicator?.style.width).toBe('80px');
+      expect(indicator?.style.transform).toMatch(/translate3d\(0px, 0px, 0(?:px)?\)/);
+
+      fireEvent.keyDown(screenGetTab('Tela'), { key: 'ArrowRight', altKey: true });
+
+      await waitFor(() =>
+        expect(indicator?.style.transform).toMatch(/translate3d\(90px, 0px, 0(?:px)?\)/),
+      );
+      expect(indicator?.style.width).toBe('80px');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('reordena as abas com Alt+Arrow e persiste a ordem', () => {

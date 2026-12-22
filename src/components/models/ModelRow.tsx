@@ -82,11 +82,8 @@ export const ModelRow = React.forwardRef<HTMLDivElement, ModelRowProps>(function
           if (!unavailable) onCommit?.();
         }}
         className={cn(
-          'flex cursor-default select-none items-center rounded-lg text-left',
-          'transition-colors duration-150 motion-reduce:transition-none',
+          'ui-menu-item flex cursor-default select-none items-center rounded-xl text-left',
           compact ? 'gap-2 py-1.5 pl-1.5 pr-8' : 'gap-2.5 py-2 pl-2 pr-9',
-          active && 'bg-surface-hover',
-          selected && !active && 'bg-accent-soft/60',
           unavailable && 'cursor-not-allowed opacity-55',
         )}
       >
@@ -167,9 +164,7 @@ export const ModelRow = React.forwardRef<HTMLDivElement, ModelRowProps>(function
           }}
           onDoubleClick={(event) => event.stopPropagation()}
           className={cn(
-            'absolute right-1 top-1/2 flex -translate-y-1/2 items-center justify-center rounded-md',
-            'transition-[color,background-color,opacity] duration-150 motion-reduce:transition-none',
-            'hover:bg-surface-hover hover:text-foreground',
+            'ui-btn-capsule-hover absolute inset-y-0 right-1 my-auto flex items-center justify-center rounded-lg',
             'focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             'size-8',
             entry.favorite

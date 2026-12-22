@@ -306,6 +306,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   window.matchMedia = originalMatchMedia;
   Object.defineProperty(window, 'innerWidth', {
     configurable: true,
@@ -345,11 +346,18 @@ describe('CodeSessionHeader — cabeçalho da sessão', () => {
     expect(tab('Corrigir o build').getAttribute('aria-controls')).toBe('code-session-panel');
   });
 
-  it('destaca a aba ativa com preenchimento neutro e sem sombra', async () => {
+  it('destaca a aba ativa com indicador tonal único e sem sombra', async () => {
     const first = render(<CodeSessionHeader />);
     const newSessionTab = tab('Nova sessão');
-    expect(newSessionTab.className).toContain('bg-surface-active');
+    const strip = screen.getByRole('tablist', { name: 'Abas abertas' });
+    const indicators = strip.querySelectorAll('[data-code-tab-indicator]');
+    expect(indicators).toHaveLength(1);
+    expect(indicators[0].getAttribute('aria-hidden')).toBe('true');
+    expect(indicators[0].className).toContain('ui-code-tab-indicator');
+    expect(newSessionTab.className).toContain('ui-code-tab-trigger');
+    expect(newSessionTab.className).not.toContain('bg-surface-active');
     expect(newSessionTab.className).not.toContain('shadow-sm');
+    expect(newSessionTab.querySelector('svg')).toBeTruthy();
     first.unmount();
 
     useChatStore.setState({
@@ -361,8 +369,113 @@ describe('CodeSessionHeader — cabeçalho da sessão', () => {
     await waitFor(() => expect(tab('Corrigir o build').getAttribute('aria-selected')).toBe('true'));
     const activeShell = tab('Corrigir o build').parentElement;
     // A sombra sobre uma superfície branca vira um halo no tema claro.
-    expect(activeShell?.className).toContain('bg-surface-active');
+    expect(activeShell?.className).not.toContain('bg-surface-active');
     expect(activeShell?.className).not.toContain('shadow-sm');
+    // Abas de conversa são só texto; o ícone de conversa não é necessário.
+    expect(tab('Corrigir o build').querySelector('svg')).toBeNull();
+  });
+
+  it('mantém o fechar oculto sobre o título até hover/foco, como o menu do sidebar', async () => {
+    useChatStore.setState({
+      conversations: [conversation({ id: 'c-1', title: 'Corrigir o build' })],
+      activeId: 'c-1',
+    });
+
+    render(<CodeSessionHeader />);
+    await waitFor(() => expect(tab('Corrigir o build').getAttribute('aria-selected')).toBe('true'));
+
+    const close = screen.getByRole('button', { name: 'Fechar Corrigir o build' });
+    expect(close.className.split(/\s+/)).toContain('opacity-100');
+    expect(close.className).toContain('lg:opacity-0');
+    expect(close.className).toContain('lg:group-hover:opacity-100');
+    expect(close.className).toContain('lg:group-focus-within:opacity-100');
+    expect(close.className).not.toContain('max-md:opacity-100');
+    // O botão fica absoluto sobre o fim do título, dentro do shell da aba.
+    expect(close.parentElement?.className).toContain('absolute');
+    expect(close.parentElement?.className).toContain('z-10');
+    const shell = close.parentElement?.parentElement;
+    expect(shell?.className).toContain('group');
+    expect(shell?.className).toContain('w-max');
+    const scrim = shell?.querySelector('[data-code-tab-scrim]');
+    expect(scrim).toBeTruthy();
+    expect(scrim?.getAttribute('aria-hidden')).toBe('true');
+    expect(scrim?.className).toContain('pointer-events-none');
+    expect(scrim?.className).toContain('bg-linear-to-l');
+    expect(scrim?.className).toContain('from-surface-hover');
+    expect(scrim?.className).toContain('lg:opacity-0');
+    expect(scrim?.className).toContain('lg:group-hover:opacity-100');
+    expect(scrim?.className).toContain('lg:group-focus-within:opacity-100');
+  });
+
+  it('usa o encaixe antigo do fechar em abas muito pequenas, mantendo o visual novo', async () => {
+    useChatStore.setState({
+      conversations: [conversation({ id: 'c-1', title: 'Oi' })],
+      activeId: 'c-1',
+    });
+
+    render(<CodeSessionHeader />);
+    await waitFor(() => expect(tab('Oi').getAttribute('aria-selected')).toBe('true'));
+
+    const close = screen.getByRole('button', { name: 'Fechar Oi' });
+    const shell = close.parentElement;
+    expect(shell?.className).toContain('group');
+    expect(close.className).toContain('mr-0.5');
+    expect(close.className).toContain('lg:opacity-0');
+    expect(close.className).toContain('lg:group-hover:opacity-100');
+    expect(close.className).toContain('lg:group-focus-within:opacity-100');
+    // Sem overlay/scrim: o botão ocupa o próprio espaço ao lado do título.
+    expect(shell?.className.split(/\s+/)).not.toContain('absolute');
+    expect(close.className.split(/\s+/)).not.toContain('absolute');
+    expect(shell?.querySelector('[data-code-tab-scrim]')).toBeNull();
+    const tabTokens = tab('Oi').className.split(/\s+/);
+    expect(tabTokens).toContain('rounded-l-xl');
+    expect(tabTokens).not.toContain('rounded-xl');
+  });
+
+  it('desliza o indicador tonal para a aba ativa', async () => {
+    useChatStore.setState({
+      conversations: [
+        conversation({ id: 'c-1', title: 'Primeira sessão' }),
+        conversation({ id: 'c-2', title: 'Segunda sessão' }),
+      ],
+      activeId: 'c-1',
+    });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.getAttribute('role') === 'tablist') return rect(0, 40, 0, 400);
+      if (this.getAttribute('data-code-tab-indicator') !== null) return rect(0, 0, 0, 0);
+      if (this.getAttribute('data-code-tab-selected') === 'true') {
+        const label = this.textContent?.trim() ?? '';
+        if (label === 'Primeira sessão') return rect(0, 32, 4, 124);
+        if (label === 'Segunda sessão') return rect(0, 32, 128, 248);
+      }
+      return rect(0, 0, 0, 0);
+    });
+
+    render(<CodeSessionHeader />);
+    // Activating the second session opens it beside the first one.
+    act(() => {
+      useChatStore.setState({ activeId: 'c-2' });
+    });
+    await waitFor(() => expect(tab('Segunda sessão').getAttribute('aria-selected')).toBe('true'));
+    const indicator = screen
+      .getByRole('tablist', { name: 'Abas abertas' })
+      .querySelector<HTMLElement>('[data-code-tab-indicator]');
+    expect(indicator).toBeTruthy();
+    await waitFor(() => {
+      expect(indicator?.style.width).toBe('120px');
+      expect(indicator?.style.transform).toMatch(/translate3d\(128px, 0px, 0(?:px)?\)/);
+    });
+
+    fireEvent.click(tab('Primeira sessão'));
+    await waitFor(() =>
+      expect(tab('Primeira sessão').getAttribute('aria-selected')).toBe('true'),
+    );
+    await waitFor(() => {
+      expect(indicator?.style.width).toBe('120px');
+      expect(indicator?.style.transform).toMatch(/translate3d\(4px, 0px, 0(?:px)?\)/);
+    });
   });
 
   it('rola as abas com a roda do mouse e esconde a barra de rolagem', async () => {
@@ -543,6 +656,8 @@ describe('CodeSessionHeader — workspace real', () => {
       name: 'Workspace zylara-core, branch main, alterações não commitadas',
     });
     expect(chip).toBeTruthy();
+    expect(chip.className).toContain('ui-btn-capsule-hover');
+    expect(chip.className).not.toContain('bg-surface');
     expect(chip.textContent).toContain('zylara-core');
     expect(chip.textContent).toContain('main');
   });
@@ -940,12 +1055,18 @@ describe('CodeSessionHeader — teclado e painel', () => {
 
     const openButton = screen.getByRole('button', { name: 'Ocultar painel de arquivos' });
     expect(openButton.getAttribute('aria-pressed')).toBe('true');
+    expect(openButton.className).not.toContain('hover:scale');
+    expect(openButton.className).toContain('hover:bg-accent-soft/80');
+    expect(openButton.className).toContain('bg-accent-soft');
+    expect(openButton.className).not.toContain('shadow-glow-sm');
 
     fireEvent.click(openButton);
 
     expect(useUiStore.getState().codePanelOpen).toBe(false);
     const closedButton = screen.getByRole('button', { name: 'Mostrar painel de arquivos' });
     expect(closedButton.getAttribute('aria-pressed')).toBe('false');
+    expect(closedButton.className).toContain('ui-btn-capsule-hover');
+    expect(closedButton.className).not.toContain('shadow-glow-sm');
   });
 
   it('desabilita o botão do painel e explica a largura mínima abaixo de 1120px', () => {
@@ -1595,7 +1716,7 @@ describe('CodeSessionHeader — objetivo (badge)', () => {
     render(<CodeSessionHeader />);
 
     const badge = await screen.findByRole('button', { name: 'Abrir objetivo: bloqueado' });
-    expect(badge.className).toContain('bg-danger-soft');
+    expect(badge.firstElementChild?.className).toContain('bg-danger-soft');
     expect(badge.textContent).toBe('Bloqueado');
   });
 

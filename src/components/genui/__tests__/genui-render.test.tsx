@@ -314,10 +314,12 @@ describe('actions', () => {
     const first = screen.getByRole('button', { name: 'Ação um' });
     const second = screen.getByRole('button', { name: 'Ação dois' });
     const third = screen.getByRole('button', { name: 'Ação três' });
-    expect(first.className).toContain('bg-foreground');
+    expect(first.className).toContain('ui-btn-primary');
     expect(first.className).not.toContain('border-border');
-    expect(second.className).toContain('border-border');
-    expect(third.className).toContain('border-border');
+    expect(second.className).toContain('ui-btn-capsule');
+    expect(third.className).toContain('ui-btn-capsule');
+    expect(second.className).not.toContain('border-border');
+    expect(third.className).not.toContain('border-border');
   });
 });
 

@@ -14,8 +14,8 @@ export function Kbd({ children, className, title }: KbdProps) {
     <kbd
       title={title}
       className={cn(
-        'inline-flex h-5 min-w-5 select-none items-center justify-center rounded bg-surface-hover px-1.5',
-        'font-mono text-[11px] font-medium leading-none text-foreground-subtle',
+        'inline-flex h-5 min-w-5 select-none items-center justify-center rounded-md bg-surface-hover px-1.5 ring-1 ring-inset ring-border',
+        'font-mono text-[11px] font-medium leading-none text-foreground-muted',
         className,
       )}
     >

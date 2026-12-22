@@ -25,6 +25,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
 
+import { applyNativeBuildEnv } from './native-build-env.mjs';
 import {
   artifactFileName,
   assertVersionsInSync,
@@ -42,6 +43,9 @@ import {
 } from './installer/unix.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
+
+// CMake/libclang para o whisper-rs-sys (também herdado por `pnpm tauri`).
+applyNativeBuildEnv(process.env);
 
 const { values } = parseArgs({
   options: {

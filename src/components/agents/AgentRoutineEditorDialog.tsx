@@ -382,11 +382,9 @@ export function AgentRoutineEditorDialog({
                       aria-pressed={active}
                       onClick={() => toggleDay(day.bit)}
                       className={cn(
-                        'h-7 rounded-lg px-2 text-[11px] font-medium transition-colors duration-150',
+                        'ui-btn-capsule-hover h-7 rounded-lg px-2 text-[11px] font-medium',
                         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                        active
-                          ? ' bg-accent-soft text-accent'
-                          : ' text-foreground-muted hover:bg-surface-hover hover:text-foreground',
+                        active ? 'bg-accent-soft text-accent' : 'text-foreground-muted',
                       )}
                     >
                       {day.short}

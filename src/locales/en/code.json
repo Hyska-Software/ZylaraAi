@@ -413,6 +413,7 @@
         "prompt": "Write tests for the code below, covering edge cases:\n\n```\n\n```"
       }
     },
+    "suggestionsLabel": "Suggestions",
     "recents": "Recent workspaces",
     "active": {
       "title": "Start an agent session",

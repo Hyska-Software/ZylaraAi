@@ -1,21 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
   CalendarClock,
+  Check,
   ChevronRight,
   Expand,
   Globe2,
   Laptop,
-  Loader2,
-  Monitor,
   Minimize2,
+  Monitor,
+  MonitorCog,
   Pause,
   Play,
   RefreshCw,
   ShieldAlert,
   Sparkles,
   Square,
+  type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -27,7 +29,11 @@ import { PrivateDesktopViewer } from './PrivateDesktopViewer';
 import { ComputerActivity } from './ComputerActivity';
 import { useComputerControlEvents } from './useComputerControlEvents';
 import { AgentWorkspaceNotice } from './AgentWorkspaceNotice';
-import { Badge, Button, Spinner } from '@/components/ui';
+import {
+  RightPanelHeading,
+  RightPanelIconTile,
+} from '@/components/layout/RightPanelPrimitives';
+import { Badge, Button, IconButton, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAgentStore, useChatStore, useUiStore } from '@/lib/store';
 import type { ComputerEnvironment, ComputerPreview } from '@/lib/types';
@@ -80,6 +86,107 @@ function environmentTitle(value: string, t: Translate): string {
   return entry ? t(entry.titleKey as never) : value;
 }
 
+function EnvironmentOption({
+  entry,
+  selected,
+  disabled,
+  onSelect,
+  className,
+  t,
+}: {
+  entry: (typeof ENVIRONMENTS)[number];
+  selected: boolean;
+  disabled: boolean;
+  onSelect: () => void;
+  className?: string;
+  t: Translate;
+}) {
+  const Icon = entry.icon;
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-pressed={selected}
+      onClick={onSelect}
+      className={cn(
+        'group relative flex min-h-16 w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
+        selected
+          ? 'bg-accent-soft/55 ring-1 ring-inset ring-accent/20'
+          : 'bg-surface/60 hover:bg-surface-hover/70 active:bg-surface-active/70',
+        disabled && 'cursor-not-allowed opacity-60',
+        className,
+      )}
+    >
+      <RightPanelIconTile
+        icon={Icon}
+        tone={selected ? 'accent' : 'neutral'}
+        className="size-8 rounded-lg"
+      />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5 text-[12.5px] font-medium leading-snug text-foreground">
+          {t(entry.titleKey as never)}
+          {entry.badgeKey ? (
+            <Badge tone="neutral">{t(entry.badgeKey as never)}</Badge>
+          ) : null}
+        </span>
+        <span className="mt-0.5 block text-[11px] leading-relaxed text-foreground-muted">
+          {t(entry.descriptionKey as never)}
+        </span>
+      </span>
+      <span
+        aria-hidden="true"
+        className={cn(
+          'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full ring-1 ring-inset',
+          selected
+            ? 'bg-accent text-accent-foreground ring-accent/30'
+            : 'text-transparent ring-border-strong',
+        )}
+      >
+        <Check className="size-3" strokeWidth={2.5} />
+      </span>
+    </button>
+  );
+}
+
+function ScreenState({
+  icon,
+  tone = 'neutral',
+  title,
+  description,
+  descriptionClassName,
+  action,
+}: {
+  icon: LucideIcon;
+  tone?: 'neutral' | 'accent' | 'warning' | 'danger';
+  title: string;
+  description?: string;
+  descriptionClassName?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex aspect-video w-full flex-col items-center justify-center gap-2.5 p-5 text-center">
+      <RightPanelIconTile icon={icon} tone={tone} className="size-9 rounded-xl" />
+      <p className="max-w-64 text-[12.5px] font-medium leading-relaxed text-foreground">
+        {title}
+      </p>
+      {description ? (
+        <p
+          className={cn(
+            'max-w-64 text-[11px] leading-relaxed text-foreground-muted',
+            descriptionClassName,
+          )}
+        >
+          {description}
+        </p>
+      ) : null}
+      {action ? (
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-2">{action}</div>
+      ) : null}
+    </div>
+  );
+}
+
 export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
   const { t } = useTranslation('agents');
   const { agent, conversation } = context;
@@ -111,6 +218,15 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
     environment !== 'browser' &&
     computerCapable;
   const dockerSetupError = Boolean(previewError && isComputerDockerError(previewError));
+  const localExpandedActive = Boolean(localExpanded && preview?.backend === 'local');
+  const desktopInactive = !computerCapable || environment === 'off' || environment === 'browser';
+  const hasWorkspace = Boolean(conversation ? conversation.workspaceId : agent.workspaceId);
+  const freshFrame = Boolean(preview && clock - preview.capturedAt < 3000);
+  const showControls =
+    Boolean(conversationId) &&
+    computerCapable &&
+    environment !== 'off' &&
+    environment !== 'browser';
   useComputerControlEvents(conversationId, (control) => {
     controlRevision.current += 1;
     setPreview((current) => current ? { ...current, paused: control.paused, takenOver: control.takenOver && control.target === 'desktop', controlTarget: control.target } : current);
@@ -298,271 +414,363 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
 
   return (
     <>
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="flex flex-col gap-4 p-3">
-        <section aria-label={t('screen.desktopAria')} className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-[13px] font-medium text-foreground">
-                {t('screen.screenOf', { name: agent.name })}
-              </p>
-              <p className="truncate text-[11px] text-foreground-muted">
-                {environmentTitle(environment, t)}
-                {preview?.backend ? ` · ${preview.backend}` : ''}
-                {preview?.activeWindow ? ` · ${preview.activeWindow}` : ''}
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
-              {preview?.paused || preview?.takenOver ? (
-                <Badge tone="warning">
-                  {preview.takenOver ? t('screen.youControl') : t('screen.paused')}
-                </Badge>
-              ) : null}
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => void loadPreview()}
-                disabled={!previewAvailable || previewLoading}
-                aria-label={t('screen.refreshPreview')}
-              >
-                {previewLoading ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="size-3.5" />
-                )}
-              </Button>
-            </div>
-          </div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto @container">
+        <div className="flex min-w-0 flex-col gap-3 p-2.5 @min-[28rem]:gap-4 @min-[28rem]:p-3">
+          <section
+            aria-label={t('screen.desktopAria')}
+            className={cn(
+              'ui-card overflow-hidden rounded-2xl bg-surface',
+              localExpandedActive && 'fixed inset-2 z-[100] flex flex-col shadow-2xl',
+            )}
+          >
+            <header className="flex min-w-0 shrink-0 items-center gap-2 px-3 py-2.5">
+              <RightPanelHeading
+                icon={Monitor}
+                tone={
+                  preview?.paused || preview?.takenOver
+                    ? 'warning'
+                    : desktopInactive
+                      ? 'neutral'
+                      : 'accent'
+                }
+                titleId="agent-screen-heading"
+                title={t('screen.screenOf', { name: agent.name })}
+                badge={
+                  preview?.paused || preview?.takenOver ? (
+                    <Badge tone="warning">
+                      {preview.takenOver ? t('screen.youControl') : t('screen.paused')}
+                    </Badge>
+                  ) : null
+                }
+                meta={
+                  <>
+                    <span className="truncate">{environmentTitle(environment, t)}</span>
+                    {preview?.backend ? <span className="shrink-0">· {preview.backend}</span> : null}
+                    {preview?.activeWindow ? (
+                      <span className="truncate">· {preview.activeWindow}</span>
+                    ) : null}
+                  </>
+                }
+                actions={
+                  <>
+                    {previewEnabled && preview?.backend === 'local' ? (
+                      <IconButton
+                        label={localExpanded ? t('screen.exitExpanded') : t('screen.expand')}
+                        size="sm"
+                        onClick={() => setLocalExpanded((value) => !value)}
+                      >
+                        {localExpanded ? (
+                          <Minimize2 aria-hidden="true" className="size-4" />
+                        ) : (
+                          <Expand aria-hidden="true" className="size-4" />
+                        )}
+                      </IconButton>
+                    ) : null}
+                    <IconButton
+                      label={t('screen.refreshPreview')}
+                      size="sm"
+                      loading={previewLoading}
+                      disabled={!previewAvailable || previewLoading}
+                      onClick={() => void loadPreview()}
+                    >
+                      <RefreshCw aria-hidden="true" className="size-4" />
+                    </IconButton>
+                  </>
+                }
+              />
+            </header>
 
-          <div className={cn('relative overflow-hidden rounded-xl bg-background', localExpanded && preview?.backend === 'local' && 'fixed inset-2 z-[100] flex flex-col shadow-2xl')}>
-            {!conversation ? (
-              <div className="flex aspect-video flex-col items-center justify-center gap-2 p-5 text-center">
-                <Monitor className="size-6 text-foreground-subtle" />
-                <p className="text-[12px] text-foreground-muted">
-                  {t('screen.openConversationToSee', { name: agent.name })}
-                </p>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => void startNewConversation('agent', { agentId: agent.id })}
-                >
-                  {t('home.newConversation')}
-                </Button>
-              </div>
-            ) : !computerCapable ? (
-              <div className="flex aspect-video flex-col items-center justify-center gap-2 p-5 text-center">
-                <ShieldAlert className="size-6 text-warning" />
-                <p className="text-[12px] text-foreground-muted">
-                  {t('screen.computerDisabled')}
-                </p>
-                <p className="text-[11px] text-foreground-subtle">
-                  {t('screen.computerDisabledHint')}
-                </p>
-              </div>
-            ) : environment === 'off' || environment === 'browser' ? (
-              <div className="flex aspect-video flex-col items-center justify-center gap-2 p-5 text-center">
-                <Monitor className="size-6 text-foreground-subtle" />
-                <p className="text-[12px] text-foreground-muted">
-                  {t('screen.noDesktopInMode', { mode: environmentTitle(environment, t) })}
-                </p>
-              </div>
-            ) : previewEnabled && preview?.backend === 'docker' && conversationId ? (
-              <PrivateDesktopViewer
-                conversationId={conversationId}
-                agentName={agent.name}
-                interactive={preview.takenOver}
-                busy={controlBusy}
-                onTakeControl={() => void takeControl()}
-                onReleaseControl={() => void releaseControl()}
-              />
-            ) : previewEnabled && preview ? (
-              <>
-                <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-[11px] text-foreground-muted">
-                  <span className="min-w-0 flex-1">
-                    {t('screen.thisComputerLive', {
-                      state:
-                        clock - preview.capturedAt < 3000
-                          ? t('screen.live')
-                          : t('screen.staleFrame'),
+            <div
+              className={cn(
+                'px-2.5 pb-2.5',
+                localExpandedActive && 'flex min-h-0 flex-1 flex-col',
+              )}
+            >
+              <div
+                className={cn(
+                  'relative overflow-hidden rounded-xl bg-background ring-1 ring-inset ring-border/60',
+                  localExpandedActive && 'flex min-h-0 flex-1 flex-col',
+                )}
+              >
+                {!conversation ? (
+                  <ScreenState
+                    icon={Monitor}
+                    title={t('screen.openConversationToSee', { name: agent.name })}
+                    action={
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() =>
+                          void startNewConversation('agent', { agentId: agent.id })
+                        }
+                      >
+                        {t('home.newConversation')}
+                      </Button>
+                    }
+                  />
+                ) : !computerCapable ? (
+                  <ScreenState
+                    icon={ShieldAlert}
+                    tone="warning"
+                    title={t('screen.computerDisabled')}
+                    description={t('screen.computerDisabledHint')}
+                  />
+                ) : environment === 'off' || environment === 'browser' ? (
+                  <ScreenState
+                    icon={Monitor}
+                    title={t('screen.noDesktopInMode', {
+                      mode: environmentTitle(environment, t),
                     })}
-                  </span>
-                  {localExpanded ? <Button size="sm" variant="secondary" disabled={controlBusy} onClick={() => preview.takenOver ? void releaseControl() : void takeControl()}>{preview.takenOver ? t('screen.giveBack') : t('screen.takeControl')}</Button> : null}
-                  <Button size="sm" variant="ghost" aria-label={localExpanded ? t('screen.exitExpanded') : t('screen.expand')} onClick={() => setLocalExpanded((value) => !value)}>{localExpanded ? <Minimize2 className="size-4" /> : <Expand className="size-4" />}</Button>
-                </div>
-                <img src={preview.dataUrl} alt={t('screen.thisComputerAlt', { name: agent.name })} className={cn('w-full object-contain', localExpanded ? 'min-h-0 flex-1' : 'aspect-video')} />
-                <p className="px-3 py-1.5 text-[11px] text-foreground-muted">{t('screen.localControlHint')}</p>
-              </>
-            ) : previewEnabled && previewLoading ? (
-              <div className="flex aspect-video items-center justify-center">
-                <Spinner className="size-5" />
-              </div>
-            ) : previewError && dockerSetupError ? (
-              <ComputerDockerHelp
-                error={previewError}
-                onRetry={() => {
-                  setPreviewEnabled(true);
-                  void loadPreview();
-                }}
-                onOpenSettings={() => openSettings('agents')}
-              />
-            ) : (
-              <div className="flex aspect-video flex-col items-center justify-center gap-2 p-5 text-center">
-                <Monitor className="size-6 text-foreground-subtle" />
-                <p className="text-[12px] text-foreground-muted">
-                  {previewError
-                    ? t('screen.captureError')
-                    : t('screen.previewPaused')}
-                </p>
-                {previewError ? (
-                  <p className="max-w-full break-words text-[10px] text-danger">{previewError}</p>
-                ) : null}
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
+                  />
+                ) : previewEnabled && preview?.backend === 'docker' && conversationId ? (
+                  <PrivateDesktopViewer
+                    conversationId={conversationId}
+                    agentName={agent.name}
+                    interactive={preview.takenOver}
+                    busy={controlBusy}
+                    onTakeControl={() => void takeControl()}
+                    onReleaseControl={() => void releaseControl()}
+                  />
+                ) : previewEnabled && preview ? (
+                  <>
+                    <img
+                      src={preview.dataUrl}
+                      alt={t('screen.thisComputerAlt', { name: agent.name })}
+                      className={cn(
+                        'w-full object-contain',
+                        localExpandedActive ? 'min-h-0 flex-1' : 'aspect-video',
+                      )}
+                    />
+                    <Badge
+                      tone={freshFrame ? 'success' : 'warning'}
+                      className="pointer-events-none absolute left-2 top-2 shadow-sm"
+                    >
+                      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+                      {freshFrame ? t('screen.live') : t('screen.staleFrame')}
+                    </Badge>
+                  </>
+                ) : previewEnabled && previewLoading ? (
+                  <div
+                    role="status"
+                    aria-label={t('screen.desktopAria')}
+                    className="flex aspect-video items-center justify-center"
+                  >
+                    <Spinner size="md" className="text-accent" />
+                  </div>
+                ) : previewError && dockerSetupError ? (
+                  <ComputerDockerHelp
+                    error={previewError}
+                    onRetry={() => {
                       setPreviewEnabled(true);
                       void loadPreview();
                     }}
+                    onOpenSettings={() => openSettings('agents')}
+                  />
+                ) : (
+                  <ScreenState
+                    icon={Monitor}
+                    tone={previewError ? 'danger' : 'neutral'}
+                    title={previewError ? t('screen.captureError') : t('screen.previewPaused')}
+                    description={previewError ?? undefined}
+                    descriptionClassName="max-w-full break-words text-[10px] text-danger"
+                    action={
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          leftIcon={<RefreshCw aria-hidden="true" className="size-3.5" />}
+                          onClick={() => {
+                            setPreviewEnabled(true);
+                            void loadPreview();
+                          }}
+                        >
+                          {t('common:actions.retry')}
+                        </Button>
+                        {previewEnabled ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setPreviewEnabled(false)}
+                          >
+                            {t('screen.pause')}
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setPreviewEnabled(true)}
+                          >
+                            {t('screen.resume')}
+                          </Button>
+                        )}
+                      </>
+                    }
+                  />
+                )}
+              </div>
+              {previewEnabled && preview?.backend === 'local' ? (
+                <p className="mt-2 px-1 text-[11px] leading-relaxed text-foreground-muted">
+                  {t('screen.localControlHint')}
+                </p>
+              ) : null}
+            </div>
+
+            {showControls ? (
+              <div className="flex shrink-0 flex-col gap-2 border-t border-border/60 px-3 py-2.5">
+                {preview?.paused && preview.controlTarget === 'browser' ? (
+                  <p role="status" className="text-[11px] leading-relaxed text-warning">
+                    {t('screen.releaseBrowserFirst')}
+                  </p>
+                ) : null}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant={preview?.takenOver ? 'secondary' : 'primary'}
+                    disabled={
+                      controlBusy ||
+                      dockerSetupError ||
+                      !previewEnabled ||
+                      (preview?.paused && preview.controlTarget === 'browser')
+                    }
+                    title={dockerSetupError ? t('screen.dockerImageTitle') : undefined}
+                    onClick={() =>
+                      preview?.takenOver ? void releaseControl() : void takeControl()
+                    }
+                    className="min-w-0 flex-1"
+                    loading={controlBusy}
+                    leftIcon={
+                      preview?.takenOver ? (
+                        <Play aria-hidden="true" className="size-3.5" />
+                      ) : (
+                        <Pause aria-hidden="true" className="size-3.5" />
+                      )
+                    }
                   >
-                    <RefreshCw className="mr-1.5 size-3.5" />
-                    {t('common:actions.retry')}
+                    {preview?.takenOver ? t('screen.giveBack') : t('screen.takeControl')}
                   </Button>
-                  {previewEnabled ? (
-                    <Button size="sm" variant="ghost" onClick={() => setPreviewEnabled(false)}>
-                      {t('screen.pause')}
-                    </Button>
-                  ) : (
-                    <Button size="sm" variant="ghost" onClick={() => setPreviewEnabled(true)}>
-                      {t('screen.resume')}
-                    </Button>
-                  )}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={controlBusy || !previewEnabled}
+                    onClick={() => void stopSession()}
+                    leftIcon={<Square aria-hidden="true" className="size-3.5" />}
+                  >
+                    {t('screen.endSession')}
+                  </Button>
                 </div>
               </div>
-            )}
-          </div>
+            ) : null}
+          </section>
 
-          {conversationId && computerCapable && environment !== 'off' && environment !== 'browser' ? (
-            <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant={preview?.takenOver ? 'secondary' : 'primary'}
-              disabled={controlBusy || dockerSetupError || !previewEnabled || (preview?.paused && preview.controlTarget === 'browser')}
-              title={
-                dockerSetupError ? t('screen.dockerImageTitle') : undefined
-              }
-              onClick={() =>
-                preview?.takenOver ? void releaseControl() : void takeControl()
-              }
-              className="flex-1"
-            >
-              {controlBusy ? (
-                <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-              ) : preview?.takenOver ? (
-                <Play className="mr-1.5 size-3.5" />
-              ) : (
-                <Pause className="mr-1.5 size-3.5" />
-              )}
-              {preview?.takenOver ? t('screen.giveBack') : t('screen.takeControl')}
-            </Button>
-            <Button size="sm" variant="secondary" disabled={controlBusy || !previewEnabled} onClick={() => void stopSession()}>
-              <Square className="mr-1.5 size-3.5" /> {t('screen.endSession')}
-            </Button>
-            </div>
-          ) : null}
-          {preview?.paused && preview.controlTarget === 'browser' ? <p className="text-[11px] text-foreground-muted">{t('screen.releaseBrowserFirst')}</p> : null}
-        </section>
+          <section
+            aria-labelledby="agent-work-environment"
+            className="ui-card overflow-hidden rounded-2xl bg-surface"
+          >
+            <header className="flex flex-wrap items-start gap-3 px-3 pb-3 pt-3.5">
+              <RightPanelIconTile icon={MonitorCog} tone="accent" />
+              <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 items-center gap-2">
+                  <h3
+                    id="agent-work-environment"
+                    className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-tight text-foreground"
+                  >
+                    {t('screen.worksIn')}
+                  </h3>
+                  <Badge
+                    tone={
+                      environment === 'off' || environment === 'browser' ? 'neutral' : 'accent'
+                    }
+                  >
+                    {environmentTitle(environment, t)}
+                  </Badge>
+                </div>
+                <p className="mt-0.5 text-[11.5px] leading-relaxed text-foreground-muted">
+                  {t('screen.worksInHint')}
+                </p>
+              </div>
+            </header>
 
-        {conversationId ? <ComputerActivity conversationId={conversationId} /> : null}
+            <div className="flex flex-col gap-2.5 p-2.5 @min-[28rem]:p-3">
+              {turnActive || !hasWorkspace ? (
+                <div className="flex flex-col gap-1.5">
+                  {turnActive ? (
+                    <p
+                      role="status"
+                      className="rounded-xl bg-surface/60 px-3 py-2 text-[11.5px] leading-relaxed text-foreground-muted"
+                    >
+                      {t('screen.waitTurn')}
+                    </p>
+                  ) : null}
+                  {!hasWorkspace ? (
+                    <div className="rounded-xl bg-surface/60 px-3 py-2 text-[11.5px] leading-relaxed text-foreground-muted">
+                      <AgentWorkspaceNotice agent={agent} conversation={conversation} />
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
 
-        <section aria-labelledby="agent-work-environment" className="flex flex-col gap-2">
-          <div>
-            <h3 id="agent-work-environment" className="text-[13px] font-medium text-foreground">
-              {t('screen.worksIn')}
-            </h3>
-            <p className="text-[11px] text-foreground-muted">
-              {t('screen.worksInHint')}
-            </p>
-            {turnActive ? <p className="text-[11px] text-foreground-muted">{t('screen.waitTurn')}</p> : null}
-            <AgentWorkspaceNotice agent={agent} conversation={conversation} />
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {ENVIRONMENTS.map((entry) => {              const Icon = entry.icon;
-              const selected = entry.id === environment;
-              const disabled = entry.disabled || environmentBusy || turnActive;
-              return (
-                <button
-                  key={entry.id}
-                  type="button"
-                  disabled={disabled}
-                  aria-pressed={selected}
-                  onClick={() => void selectEnvironment(entry.id)}
-                  className={cn(
-                    'flex min-h-16 items-start gap-2 rounded-xl p-2.5 text-left transition-colors',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                    selected
-                      ? ' bg-accent-soft/50'
-                      : ' bg-surface-hover hover:bg-surface-active',
-                    disabled && 'cursor-default opacity-60',
-                  )}
-                >
-                  <Icon
-                    aria-hidden
-                    className={cn('mt-0.5 size-4 shrink-0', selected ? 'text-accent' : 'text-foreground-muted')}
-                    strokeWidth={1.75}
+              <div
+                role="group"
+                aria-labelledby="agent-work-environment"
+                className="grid gap-1.5 @min-[30rem]:grid-cols-2"
+              >
+                {ENVIRONMENTS.map((entry) => (
+                  <EnvironmentOption
+                    key={entry.id}
+                    entry={entry}
+                    t={t}
+                    selected={entry.id === environment}
+                    disabled={Boolean(entry.disabled) || environmentBusy || turnActive}
+                    className={entry.id === 'off' ? '@min-[30rem]:col-span-2' : undefined}
+                    onSelect={() => void selectEnvironment(entry.id)}
                   />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 text-[12px] font-medium text-foreground">
-                      {t(entry.titleKey as never)}
-                      {entry.badgeKey ? <Badge tone="neutral">{t(entry.badgeKey as never)}</Badge> : null}
-                    </span>
-                    <span className="block text-[10px] leading-relaxed text-foreground-muted">
-                      {t(entry.descriptionKey as never)}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+                ))}
+              </div>
+            </div>
+          </section>
 
-        <section aria-labelledby="agent-routines-summary" className="rounded-xl bg-surface-hover p-3">
+          {conversationId ? <ComputerActivity conversationId={conversationId} /> : null}
+
           <button
             type="button"
             onClick={() => setAgentPanelTab('routines')}
-            className="flex w-full items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="ui-card group flex w-full items-center gap-3 rounded-2xl bg-surface px-3 py-2.5 text-left transition-colors hover:bg-surface-hover/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
-            <CalendarClock className="size-4 shrink-0 text-accent" />
+            <RightPanelIconTile icon={CalendarClock} tone="accent" />
             <span className="min-w-0 flex-1">
-              <span className="block text-[12px] font-medium text-foreground">{t('panel.tabs.routines')}</span>
-              <span className="block text-[11px] text-foreground-muted">
+              <span className="block truncate text-[13px] font-semibold tracking-tight text-foreground">
+                {t('panel.tabs.routines')}
+              </span>
+              <span className="mt-0.5 block truncate text-[11px] text-foreground-muted">
                 {routineCount === 0
                   ? t('screen.noSchedules')
                   : t('screen.schedules', { count: routineCount })}
               </span>
             </span>
-            <ChevronRight className="size-4 shrink-0 text-foreground-subtle" />
+            <ChevronRight
+              aria-hidden="true"
+              className="size-4 shrink-0 text-foreground-subtle transition-transform group-hover:translate-x-0.5"
+            />
           </button>
-        </section>
+        </div>
       </div>
-    </div>
-    <AgentConfirmDialog
-      open={pendingEnvironment !== null}
-      title={t('screen.confirmEnvironmentTitle')}
-      description={
-        pendingEnvironment === 'browser'
-          ? t('screen.confirmBrowser', { name: agent.name })
-          : t('screen.confirmComputer', { name: agent.name })
-      }
-      confirmLabel={t('common:actions.confirm')}
-      cancelLabel={t('common:actions.cancel')}
-      onConfirm={() => {
-        const next = pendingEnvironment;
-        setPendingEnvironment(null);
-        if (next) void applyEnvironment(next);
-      }}
-      onOpenChange={(open) => !open && setPendingEnvironment(null)}
-    />
+      <AgentConfirmDialog
+        open={pendingEnvironment !== null}
+        title={t('screen.confirmEnvironmentTitle')}
+        description={
+          pendingEnvironment === 'browser'
+            ? t('screen.confirmBrowser', { name: agent.name })
+            : t('screen.confirmComputer', { name: agent.name })
+        }
+        confirmLabel={t('common:actions.confirm')}
+        cancelLabel={t('common:actions.cancel')}
+        onConfirm={() => {
+          const next = pendingEnvironment;
+          setPendingEnvironment(null);
+          if (next) void applyEnvironment(next);
+        }}
+        onOpenChange={(open) => !open && setPendingEnvironment(null)}
+      />
     </>
   );
 }

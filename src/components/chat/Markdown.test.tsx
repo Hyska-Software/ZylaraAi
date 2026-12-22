@@ -861,8 +861,8 @@ describe('Markdown — CSS da variante thinking', () => {
   });
 
   it('compacta tabelas, citações, alertas, notas e código inline', () => {
-    expect(ruleBlock('.zylara-prose--thinking table {')).toContain('font-size: 0.95em');
-    expect(ruleBlock('.zylara-prose--thinking th,')).toContain('padding: 0.35em 0.6em');
+    expect(ruleBlock('.zylara-prose--thinking .zylara-table-wrap table {')).toContain('font-size: 0.95em');
+    expect(ruleBlock('.zylara-prose--thinking .zylara-table-wrap th,')).toContain('padding: 0.35em 0.6em');
     expect(ruleBlock('.zylara-prose--thinking blockquote {')).toContain('margin-block: 0.6em');
     expect(ruleBlock('.zylara-prose--thinking .zylara-alert {')).toContain('margin-block: 0.65em');
     expect(ruleBlock('.zylara-prose--thinking .zylara-footnotes {')).toContain('margin-top: 1.15em');
@@ -926,5 +926,118 @@ describe('Markdown — bordas uniformes (regra de produto)', () => {
     ]) {
       expect(css).toContain(selector);
     }
+  });
+});
+
+describe('Markdown — design system (Clesson)', () => {
+  const css = readFileSync('src/styles/globals.css', 'utf8');
+
+  function ruleBlock(selector: string): string {
+    const start = css.indexOf(selector);
+    expect(start, `regra ausente: ${selector}`).toBeGreaterThanOrEqual(0);
+    const end = css.indexOf('}', start);
+    return css.slice(start, end + 1);
+  }
+
+  const FIXED_COLOR = /(#[0-9a-f]{3,8}\b|rgba?\(\s*\d|hsla?\(\s*\d)/i;
+  const CLOSED_BORDER = /[;{]\s*border\s*:\s*(?![0\s]|none\b)/;
+
+  it('desenha as superfícies com hairline inset e gradiente tonal, sem borda fechada', () => {
+    for (const selector of [
+      '.zylara-prose details {',
+      '.zylara-prose .zylara-table-wrap {',
+      '.zylara-prose .zylara-table-wrap table {',
+      '.zylara-prose kbd {',
+      '.zylara-prose :not(pre) > code {',
+      '.zylara-prose .zylara-md-fallback {',
+      '.zylara-prose .zylara-task-checkbox {',
+    ]) {
+      const block = ruleBlock(selector);
+      expect(block, `${selector} cor fixa`).not.toMatch(FIXED_COLOR);
+      expect(block, `${selector} borda fechada`).not.toMatch(CLOSED_BORDER);
+    }
+
+    const details = ruleBlock('.zylara-prose details {');
+    expect(details).toContain('inset 0 0 0 1px var(--md-hairline)');
+    expect(details).toContain('background-image: linear-gradient(');
+
+    const tableWrap = ruleBlock('.zylara-prose .zylara-table-wrap {');
+    expect(tableWrap).toContain('inset 0 0 0 1px var(--md-hairline)');
+    expect(tableWrap).toContain('background-image: linear-gradient(');
+    expect(tableWrap).toContain('border-radius: var(--theme-radius-xl)');
+
+    const table = ruleBlock('.zylara-prose .zylara-table-wrap table {');
+    expect(table).toContain('border: 0');
+    expect(table).toContain('background-color: transparent');
+
+    const inlineCode = ruleBlock('.zylara-prose :not(pre) > code {');
+    expect(inlineCode).toContain('background-color: var(--md-inset-bg)');
+    expect(inlineCode).toContain('box-shadow: inset 0 0 0 1px');
+  });
+
+  it('usa hairline em gradiente na régua e checkbox de tarefa tokenizado', () => {
+    const hr = ruleBlock('.zylara-prose hr {');
+    expect(hr).toContain('background-image: linear-gradient(');
+    expect(hr).not.toMatch(/border-top/);
+
+    const checkbox = ruleBlock('.zylara-prose .zylara-task-checkbox {');
+    expect(checkbox).toContain('appearance: none');
+    expect(checkbox).toContain('box-shadow: inset 0 0 0 1.5px var(--border-strong)');
+    expect(ruleBlock('.zylara-prose .zylara-task-checkbox:checked {')).toContain(
+      'linear-gradient(135deg, var(--accent), var(--accent-hover))',
+    );
+  });
+
+  it('dá glifo tonal a cada tipo de alerta sem criar caixa', () => {
+    const tones: Array<[string, string, string]> = [
+      ['NOTE', 'Nota', 'text-foreground-muted'],
+      ['TIP', 'Dica', 'text-success'],
+      ['IMPORTANT', 'Importante', 'text-accent'],
+      ['WARNING', 'Atenção', 'text-warning'],
+      ['CAUTION', 'Cuidado', 'text-danger'],
+    ];
+    for (const [marker, label, tone] of tones) {
+      const { container } = renderMarkdown(`> [!${marker}]\n> Conteúdo`);
+      const alert = screen.getByRole('note', { name: label });
+      expect(alert.className).not.toMatch(/border|bg-/);
+      const icon = container.querySelector('.zylara-alert-header svg');
+      expect(icon?.getAttribute('class')).toContain(tone);
+      cleanup();
+    }
+  });
+
+  it('imagem e fallback não usam borda fechada', () => {
+    const { container } = renderMarkdown('![Logo](https://zylara.dev/logo.png)');
+    const image = container.querySelector('img') as HTMLImageElement;
+    expect(image.className).toContain('zylara-md-image');
+    expect(image.className).not.toMatch(/\bborder(-|\b)/);
+
+    fireEvent.error(image);
+    const fallback = screen.getByRole('img', { name: 'Imagem indisponível: Logo' });
+    expect(fallback.className).toContain('zylara-md-fallback');
+    expect(fallback.className).not.toMatch(/\bborder(-|\b)/);
+  });
+
+  it('renderiza o <pre> literal na mesma superfície borderless do código', () => {
+    const { container } = renderMarkdown('<pre>texto cru</pre>');
+    const pre = container.querySelector('pre');
+    expect(pre?.className).toContain('zylara-md-pre');
+    expect(pre?.className).not.toMatch(/\bborder(-|\b)/);
+  });
+
+  it('neutraliza transições e caret em prefers-reduced-motion e html.reduce-motion', () => {
+    expect(css).toMatch(
+      /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.zylara-prose summary::before[\s\S]*?transition:\s*none/,
+    );
+    expect(css).toMatch(/html\.reduce-motion\s+\.zylara-prose summary::before/);
+    expect(css).toMatch(/html\.reduce-motion\s+\.zylara-prose--streaming[\s\S]*?animation:\s*none/);
+  });
+
+  it('isola a UI generativa das novas superfícies da prosa', () => {
+    expect(ruleBlock('.zylara-prose .zylara-genui details {')).toContain('box-shadow: none');
+    expect(ruleBlock('.zylara-prose .zylara-genui details {')).toContain('background-image: none');
+    expect(ruleBlock('.zylara-prose .zylara-genui summary::before {')).toContain('content: none');
+    expect(ruleBlock('.zylara-prose .zylara-genui hr {')).toContain('background-image: none');
+    expect(ruleBlock('.zylara-prose .zylara-genui img {')).toContain('box-shadow: none');
   });
 });

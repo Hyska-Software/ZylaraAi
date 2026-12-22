@@ -10,6 +10,7 @@ import type {
   AskUserRequest,
   ChangesSummary,
   CodeSessionState,
+  CompactionMark,
   CompactionMethod,
   ContextStats,
   CreateGoalInput,
@@ -69,6 +70,8 @@ export interface CodeSessionUi {
   dismissedGoalRevision: number | null;
   todos: TodoItem[];
   context: ContextStats | null;
+  /** Marcas de compactação do transcript (histórico + eventos ao vivo). */
+  compactions: CompactionMark[];
   /** Compactação de contexto em andamento (eventos `compaction_*`). */
   compacting: boolean;
   /** Lane da última compactação bem-sucedida (UI-only). */
@@ -108,6 +111,7 @@ export function emptyCodeSession(conversationId: string): CodeSessionUi {
     dismissedGoalRevision: null,
     todos: [],
     context: null,
+    compactions: [],
     compacting: false,
     compactionWarning: null,
     changes: null,
@@ -223,6 +227,55 @@ function mergeSummary(
   };
 }
 
+/** Ordem estável para marcas com o mesmo timestamp (seq numérico do id). */
+function compactionMarkOrder(id: string): number {
+  const match = /^compaction-(\d+)$/.exec(id);
+  return match ? Number(match[1]) : 0;
+}
+
+function compareCompactionMarks(a: CompactionMark, b: CompactionMark): number {
+  return (
+    a.createdAt - b.createdAt ||
+    compactionMarkOrder(a.id) - compactionMarkOrder(b.id) ||
+    a.id.localeCompare(b.id)
+  );
+}
+
+/**
+ * Funde marcas por `id` (evento ao vivo + histórico do detalhe), mantendo a
+ * ordem cronológica. Marcas inválidas (`messages <= 0` ou sem id) são ignoradas.
+ */
+export function mergeCompactionMarks(
+  current: readonly CompactionMark[],
+  incoming: readonly CompactionMark[],
+): CompactionMark[] {
+  if (incoming.length === 0) return [...current];
+  const byId = new Map(current.map((mark) => [mark.id, mark]));
+  for (const mark of incoming) {
+    if (!mark.id || !Number.isFinite(mark.messages) || mark.messages <= 0) continue;
+    byId.set(mark.id, mark);
+  }
+  return [...byId.values()].sort(compareCompactionMarks);
+}
+
+/** Marca criada a partir do evento `compacted` (id estável quando presente). */
+function compactionMarkFromEvent(
+  event: Extract<TurnEvent, { type: 'compacted' }>,
+): CompactionMark {
+  const afterMessageId = event.afterMessageId ?? null;
+  return {
+    id:
+      event.markId ??
+      `compacted-${afterMessageId ?? 'end'}-${event.messages}-${event.tokensFreed}`,
+    messages: event.messages,
+    tokensFreed: event.tokensFreed,
+    method: event.method ?? 'local',
+    fallbackFrom: event.fallbackFrom ?? null,
+    afterMessageId,
+    createdAt: event.createdAt ?? Date.now(),
+  };
+}
+
 /**
  * Reducer puro dos eventos de código. Eventos do Chat são ignorados (o
  * `chatStore` continua dono deles).
@@ -298,6 +351,9 @@ export function applyCodeEvent(state: CodeSessionUi, event: TurnEvent): CodeSess
         compacting: false,
         compactionWarning: null,
         lastCompactionMethod: event.method ?? 'local',
+        compactions: mergeCompactionMarks(state.compactions, [
+          compactionMarkFromEvent(event),
+        ]),
         context: state.context
           ? {
               ...state.context,
@@ -398,6 +454,7 @@ export function fromSnapshot(
     dismissedGoalRevision: sameGoal ? (previous?.dismissedGoalRevision ?? null) : null,
     todos: snapshot.todos ?? [],
     context: snapshot.context ?? null,
+    compactions: previous?.compactions ?? [],
     compacting: previous?.compacting ?? false,
     lastCompactionMethod: previous?.lastCompactionMethod,
     compactionWarning: previous?.compactionWarning ?? null,
@@ -477,6 +534,11 @@ interface CodeStoreState {
   killJob: (conversationId: string, jobId: string) => Promise<void>;
   revertTurn: (conversationId: string, turnId: string) => Promise<boolean>;
   revertFile: (conversationId: string, path: string) => Promise<boolean>;
+  /** Funde marcas de compactação carregadas do detalhe da conversa. */
+  setCompactions: (conversationId: string, marks: readonly CompactionMark[]) => void;
+  /** Limpa só o estado transitório de compactação (cancelamento/erro do turno). */
+  settleCompaction: (conversationId: string) => void;
+  /** `/compact` manual: marca o andamento, executa e recarrega snapshot/marcas. */
   compact: (conversationId: string) => Promise<boolean>;
 }
 
@@ -604,6 +666,42 @@ export const useCodeStore = create<CodeStoreState>()((set, get) => ({
         byConversation: patch(state.byConversation, conversationId, (current) =>
           applyCodeEvent(current, event),
         ),
+      };
+    });
+  },
+
+  setCompactions: (conversationId, marks) => {
+    if (marks.length === 0) return;
+    set((state) => {
+      const current = state.byConversation[conversationId];
+      const compactions = mergeCompactionMarks(current?.compactions ?? [], marks);
+      if (!current && compactions.length === 0) return state;
+      if (
+        current &&
+        compactions.length === current.compactions.length &&
+        compactions.every((mark, index) => mark === current.compactions[index])
+      ) {
+        return state;
+      }
+      const base = current ?? emptyCodeSession(conversationId);
+      return {
+        byConversation: {
+          ...state.byConversation,
+          [conversationId]: { ...base, compactions },
+        },
+      };
+    });
+  },
+
+  settleCompaction: (conversationId) => {
+    set((state) => {
+      const current = state.byConversation[conversationId];
+      if (!current?.compacting) return state;
+      return {
+        byConversation: {
+          ...state.byConversation,
+          [conversationId]: { ...current, compacting: false },
+        },
       };
     });
   },
@@ -938,13 +1036,50 @@ export const useCodeStore = create<CodeStoreState>()((set, get) => ({
   },
 
   compact: async (conversationId) => {
+    if (get().byConversation[conversationId]?.compacting) return false;
+    set((state) => ({
+      byConversation: patch(state.byConversation, conversationId, (current) => ({
+        ...current,
+        compacting: true,
+        compactionWarning: null,
+      })),
+    }));
     try {
       const ok = await api.compactSession(conversationId);
+      if (!ok) {
+        set((state) => ({
+          byConversation: patch(state.byConversation, conversationId, (current) => ({
+            ...current,
+            compacting: false,
+          })),
+        }));
+        return false;
+      }
       await get().refresh(conversationId);
-      return ok;
+      try {
+        const detail = await api.getConversation(conversationId);
+        if (detail?.compactions) get().setCompactions(conversationId, detail.compactions);
+      } catch {
+        // A marca persistida aparece na próxima abertura da conversa.
+      }
+      set((state) => ({
+        byConversation: patch(state.byConversation, conversationId, (current) => ({
+          ...current,
+          compacting: false,
+          compactionWarning: null,
+        })),
+      }));
+      return true;
     } catch (error) {
-      toast.error(t('code:store.compactError'), { description: String(error) });
-      return false;
+      const message = error instanceof Error ? error.message : String(error);
+      set((state) => ({
+        byConversation: patch(state.byConversation, conversationId, (current) => ({
+          ...current,
+          compacting: false,
+          compactionWarning: message,
+        })),
+      }));
+      throw error;
     }
   },
 }));

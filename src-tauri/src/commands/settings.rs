@@ -232,8 +232,9 @@ fn clear_dir(path: &Path) -> std::io::Result<()> {
 
 #[tauri::command]
 pub fn reset_app_data(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
-    // Cancela turnos em andamento antes de apagar o banco: impede que o harness
-    // grave linhas obsoletas no meio do reset.
+    // Cancela turnos e o ditado em andamento antes de apagar o banco: impede
+    // que o harness grave linhas obsoletas e libera o microfone/eventos.
+    state.audio.shutdown();
     state.cancel_all();
     state.db.reset().map_err(to_error)?;
     // D13: apaga também o arquivo de credenciais (API keys + OAuth) e o cache de
@@ -244,6 +245,7 @@ pub fn reset_app_data(app: AppHandle, state: State<'_, AppState>) -> Result<(), 
     let _ = crate::commands::acp::clear_state(&state);
     let _ = clear_dir(&config::data_dir(&app).map_err(to_error)?.join("acp"));
     let data_dir = config::data_dir(&app).map_err(to_error)?;
+    let _ = clear_dir(&data_dir.join("audio"));
     for sub in ["attachments", "artifacts", "themes"] {
         clear_dir(&data_dir.join(sub)).map_err(|error| {
             crate::i18n::t_args(

@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 
 import {
+  IconButton,
   SortableList,
   sortableDropClassHorizontal,
   type SortableListApi,
@@ -28,10 +29,16 @@ import { PluginBoundary } from './PluginBoundary';
 export interface PluginSidebarTabHostProps {
   layout: LayoutMode;
   className?: string;
+  /** `inset` matches the Clesson sidebars (Chat/Code/Agents); default keeps a plain frame for standalone hosts. */
+  appearance?: 'default' | 'inset';
 }
 
 /** Body of the active plugin sidebar tab (nothing when none is open). */
-export function PluginSidebarTabHost({ layout, className }: PluginSidebarTabHostProps) {
+export function PluginSidebarTabHost({
+  layout,
+  className,
+  appearance = 'default',
+}: PluginSidebarTabHostProps) {
   const { t } = useTranslation('plugins');
   const ui = usePluginUi();
   const prefs = usePluginUiPrefs();
@@ -61,19 +68,23 @@ export function PluginSidebarTabHost({ layout, className }: PluginSidebarTabHost
     panelId: tab.id,
     conversationId,
   };
+  const containerClass =
+    className ??
+    (appearance === 'inset'
+      ? 'ui-info-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-surface-raised'
+      : 'flex min-h-0 flex-1 flex-col bg-surface-raised');
   return (
-    <div className={className ?? 'flex min-h-0 flex-1 flex-col bg-surface-raised'}>
-      <div className="flex items-center justify-between gap-2 px-3 py-2">
-        <p className="truncate text-[12px] font-medium text-foreground">{title}</p>
-        <button
-          type="button"
-          aria-label={t('host.close')}
-          title={t('host.close')}
-          className="rounded-md p-1 text-foreground-subtle transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+    <div className={containerClass}>
+      <div className="flex min-h-9 shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-1.5">
+        <p className="truncate text-[12px] font-semibold tracking-tight text-foreground">{title}</p>
+        <IconButton
+          label={t('host.close')}
+          size="sm"
+          className="size-6 rounded-md"
           onClick={() => useUiStore.getState().setPluginSidebarTab(layout, null)}
         >
-          <X aria-hidden className="size-3.5" />
-        </button>
+          <X aria-hidden="true" className="size-3.5" />
+        </IconButton>
       </div>
       <div className="min-h-0 flex-1">
         {TabComponent ? (
@@ -105,7 +116,14 @@ export function PluginSidebarTabHost({ layout, className }: PluginSidebarTabHost
 }
 
 /** Strip of plugin tab buttons for a sidebar. */
-export function PluginSidebarTabStrip({ layout }: { layout: LayoutMode }) {
+export function PluginSidebarTabStrip({
+  layout,
+  appearance = 'default',
+}: {
+  layout: LayoutMode;
+  appearance?: 'default' | 'inset';
+}) {
+  const inset = appearance === 'inset';
   const { t } = useTranslation('plugins');
   const ui = usePluginUi();
   const prefs = usePluginUiPrefs();
@@ -148,7 +166,11 @@ export function PluginSidebarTabStrip({ layout }: { layout: LayoutMode }) {
           ref={sortable.containerRef}
           role="tablist"
           aria-label={t('host.sidebarTabs')}
-          className="scrollbar-none flex items-center gap-1 overflow-x-auto px-2 pb-1"
+          className={
+            inset
+              ? 'scrollbar-none flex items-center gap-0.5 overflow-x-auto rounded-2xl bg-surface-hover/55 p-1'
+              : 'scrollbar-none flex items-center gap-1 overflow-x-auto px-2 pb-1'
+          }
         >
           {orderedTabs.map((tab) => {
             const active = tab.key === activeKey;
@@ -173,9 +195,13 @@ export function PluginSidebarTabStrip({ layout }: { layout: LayoutMode }) {
                     useUiStore.getState().setPluginSidebarTab(layout, active ? null : tab.key)
                   }
                   className={
-                    active
-                      ? 'inline-flex items-center gap-1.5 rounded-lg bg-accent-soft px-2 py-1 text-[12px] font-medium text-foreground'
-                      : 'inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] text-foreground-muted transition-colors hover:bg-surface-hover hover:text-foreground'
+                    inset
+                      ? active
+                        ? 'inline-flex items-center gap-1.5 rounded-xl bg-accent-soft px-2 py-1 text-[11.5px] font-medium text-accent ring-1 ring-inset ring-accent/20'
+                        : 'inline-flex items-center gap-1.5 rounded-xl px-2 py-1 text-[11.5px] font-medium text-foreground-muted transition-colors duration-150 hover:bg-surface-hover hover:text-foreground'
+                      : active
+                        ? 'inline-flex items-center gap-1.5 rounded-lg bg-accent-soft px-2 py-1 text-[12px] font-medium text-foreground'
+                        : 'inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] text-foreground-muted transition-colors hover:bg-surface-hover hover:text-foreground'
                   }
                 >
                   <Icon aria-hidden className="size-3.5" strokeWidth={1.75} />

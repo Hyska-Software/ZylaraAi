@@ -7,9 +7,9 @@ export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextArea
 
 const BASE =
   'w-full resize-none rounded-xl bg-surface-hover px-3 py-2.5 text-sm leading-relaxed text-foreground ' +
-  'placeholder:text-foreground-subtle ' +
+  'ring-1 ring-inset ring-transparent placeholder:text-foreground-subtle ' +
   'transition-[box-shadow,background-color] duration-150 ' +
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ' +
+  'hover:ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ' +
   'disabled:cursor-not-allowed disabled:opacity-60';
 
 export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea(
@@ -20,7 +20,11 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(fun
     <textarea
       ref={ref}
       aria-invalid={invalid || undefined}
-      className={cn(BASE, invalid && 'bg-danger-soft focus-visible:ring-danger/40', className)}
+      className={cn(
+        BASE,
+        invalid && 'bg-danger-soft ring-danger/30 hover:ring-danger/45 focus-visible:ring-danger/40',
+        className,
+      )}
       {...props}
     />
   );

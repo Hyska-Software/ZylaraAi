@@ -176,7 +176,18 @@ describe('TerminalPanel', () => {
     // The terminal viewport must not fall back to the chat `background` tone.
     const viewport = container.querySelector('[role="tabpanel"]');
     expect(viewport?.className).toContain('bg-surface');
+    expect(viewport?.className).toContain('mx-2');
+    expect(viewport?.className).toContain('mb-2');
+    expect(viewport?.className).toContain('mt-2');
     expect(viewport?.className).not.toContain('bg-background');
+
+    const empty = screen.getByText('Nenhum terminal aberto').closest('.ui-info-card');
+    expect(empty).not.toBeNull();
+    const strip = container.querySelector('[role="tablist"]')?.parentElement;
+    expect(strip?.className).not.toContain('border-b');
+    expect(strip?.className).not.toContain('bg-surface/60');
+    const status = screen.getByText('Nenhum terminal ativo').closest('[role="status"]');
+    expect(status?.className).toContain('bg-surface/60');
   });
 
   it('applies the terminal font preference to open xterms', async () => {
@@ -234,15 +245,85 @@ describe('TerminalPanel', () => {
     expect(externalMock.openExternalUrl).toHaveBeenCalledWith('http://localhost:1420/');
   });
 
-  it('mantém o destaque compacto das abas: preenchimento neutro e sem sombra', async () => {
+  it('anima o destaque das abas com o indicador deslizante das abas do chat', async () => {
     render(<TerminalPanel conversationId="conv-1" />);
     fireEvent.click(screen.getByRole('button', { name: 'Abrir terminal' }));
 
     const selected = await screen.findByRole('tab', { name: 'Terminal 1' });
-    expect(selected.parentElement?.className).toContain('h-7');
-    expect(selected.parentElement?.className).toContain('bg-surface-active');
-    expect(selected.parentElement?.className).not.toContain('border');
-    expect(selected.parentElement?.className).not.toContain('shadow-sm');
+    const wrapper = selected.parentElement as HTMLElement;
+    expect(wrapper.className).toContain('h-7');
+    expect(wrapper.className).toContain('relative');
+    expect(wrapper.className).not.toContain('bg-surface-active');
+    expect(wrapper.className).not.toContain('border');
+    expect(wrapper.className).not.toContain('shadow-sm');
+    expect(wrapper.getAttribute('data-terminal-tab-selected')).toBe('true');
+    expect(selected.className).toContain('ui-code-tab-trigger');
+
+    const strip = screen.getByRole('tablist', { name: 'Terminais abertos' });
+    expect(strip.className).toContain('relative');
+    const indicator = strip.querySelector<HTMLElement>('[data-terminal-tab-indicator]');
+    expect(indicator).not.toBeNull();
+    expect(indicator?.getAttribute('aria-hidden')).toBe('true');
+    expect(indicator?.className).toContain('ui-code-tab-indicator');
+    await waitFor(() => expect(indicator?.getAttribute('data-ready')).toBe('true'));
+  });
+
+  it('desliza o indicador para a aba ativa ao trocar de terminal', async () => {
+    const rect = (left: number, right: number, top = 0, height = 32): DOMRect =>
+      ({
+        x: left,
+        y: top,
+        left,
+        top,
+        right,
+        bottom: top + height,
+        width: right - left,
+        height,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.getAttribute('role') === 'tablist') return rect(0, 320);
+        if (this.hasAttribute('data-terminal-tab-indicator')) return rect(0, 0);
+        if (this.hasAttribute('data-terminal-tab-selected')) {
+          const label = this.textContent?.trim() ?? '';
+          if (label.startsWith('Terminal 1')) return rect(8, 108, 2, 28);
+          if (label.startsWith('Terminal 2')) return rect(116, 216, 2, 28);
+        }
+        return rect(0, 0);
+      });
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    try {
+      render(<TerminalPanel conversationId="conv-1" />);
+      fireEvent.click(screen.getByRole('button', { name: 'Abrir terminal' }));
+      await screen.findByRole('tab', { name: 'Terminal 1' });
+      fireEvent.click(screen.getByRole('button', { name: 'Novo terminal' }));
+      await screen.findByRole('tab', { name: 'Terminal 2' });
+
+      const strip = screen.getByRole('tablist', { name: 'Terminais abertos' });
+      const indicator = strip.querySelector<HTMLElement>('[data-terminal-tab-indicator]');
+      await waitFor(() =>
+        expect(indicator?.style.transform).toMatch(/translate3d\(116px, 2px, 0(?:px)?\)/),
+      );
+      expect(indicator?.style.width).toBe('100px');
+      expect(indicator?.style.height).toBe('28px');
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Terminal 1' }));
+      await waitFor(() =>
+        expect(indicator?.style.transform).toMatch(/translate3d\(8px, 2px, 0(?:px)?\)/),
+      );
+    } finally {
+      rectSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('fecha uma aba encerrada diretamente', async () => {
@@ -497,6 +578,8 @@ describe('TerminalPanel', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Limite de 4 terminais');
+    expect(alert.className).toContain('bg-danger-soft/60');
+    expect(alert.className).toContain('ring-danger/20');
     expect(screen.queryByRole('button', { name: 'Tentar novamente' })).toBeNull();
   });
 

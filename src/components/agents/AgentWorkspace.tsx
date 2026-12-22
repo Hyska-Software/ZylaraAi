@@ -14,6 +14,7 @@ import { AgentThreadHeader } from './AgentThreadHeader';
 import { AgentTopBar } from './AgentTopBar';
 import { AgentWorkView } from './AgentWorkView';
 import { TeamView } from './TeamView';
+import { isDefaultMainConversationTitle } from './agentUtils';
 import { ChatView } from '@/components/chat/ChatView';
 import {
   CodeCommitHistoryView,
@@ -126,26 +127,47 @@ function AgentCodeView({ conversationId }: { conversationId: string }) {
 function AgentCodeViewHeader({ title, onBack }: { title: string; onBack: () => void }) {
   const { t } = useTranslation('agents');
   return (
-    <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border/70 px-3">
-      <IconButton label={t('workspaceView.backToConversation')} size="sm" variant="ghost" onClick={onBack}>
-        <ArrowLeft className="size-4" />
-      </IconButton>
-      <p className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground-muted">
-        {title}
-      </p>
+    <header className="shrink-0 px-3 pb-2 pt-0.5">
+      <div className="ui-info-card flex min-h-12 min-w-0 items-center gap-2.5 rounded-2xl bg-surface/70 px-2 py-1 backdrop-blur-sm">
+        <IconButton
+          label={t('workspaceView.backToConversation')}
+          title={t('workspaceView.backToConversation')}
+          size="sm"
+          variant="ghost"
+          onClick={onBack}
+          className="size-8 shrink-0 rounded-xl"
+        >
+          <ArrowLeft className="size-4" strokeWidth={1.75} />
+        </IconButton>
+        <p
+          title={title}
+          className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-tight text-foreground"
+        >
+          {title}
+        </p>
+      </div>
     </header>
   );
 }
 
 /**
- * Adds the layout's chrome row above an agent surface. Every Agentes state goes
- * through it so the brand, the global actions and the reserved window-controls
- * corner are always present.
+ * Adds the layout's single 40px chrome row above an agent surface. Every
+ * Agentes state goes through it so the brand, the global actions and the
+ * reserved window-controls corner are always present. Threads pass their own
+ * Code-style header (`AgentThreadHeader`); other surfaces use `AgentTopBar`.
  */
-function AgentSurface({ title, children }: { title?: string; children: ReactNode }) {
+function AgentSurface({
+  title,
+  header,
+  children,
+}: {
+  title?: string;
+  header?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <AgentTopBar title={title} />
+      {header ?? <AgentTopBar title={title} />}
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
     </div>
   );
@@ -193,24 +215,30 @@ export function AgentWorkspace() {
       (codeView === 'commits' && codeCommitsTab !== null) ||
       codeView === 'goal');
 
-  /* Title of the layout's chrome row (AgentTopBar): the agent/thread identity,
-     or the name of the open view when no persona is selected. */
+  /* Title of the layout's chrome row: on non-thread surfaces `AgentTopBar`
+     shows the agent or view name; on a thread `AgentThreadHeader` is the chrome
+     row and owns both the conversation title and the agent identity. */
   const chromeTitle = agentEditor
     ? (editorAgent?.name ??
       t(agentEditor.mode === 'create' ? 'editor.titleCreate' : 'editor.titleEdit'))
     : activeChannelId
       ? undefined
-      : agent
-        ? agent.name
-        : agentView === 'overview'
-          ? t('overview.title')
-          : agentView === 'stats'
-            ? t('team.stats')
-            : agentView === 'work'
-              ? t('workView.title')
-              : agentView === 'routines'
-                ? t('panel.tabs.routines')
-                : t('team.title');
+      : isThread && activeConversation
+        ? activeConversation.isMain &&
+          isDefaultMainConversationTitle(activeConversation.title, t('threads.main'))
+          ? t('threads.main')
+          : activeConversation.title
+        : agent
+          ? agent.name
+          : agentView === 'overview'
+            ? t('overview.title')
+            : agentView === 'stats'
+              ? t('team.stats')
+              : agentView === 'work'
+                ? t('workView.title')
+                : agentView === 'routines'
+                  ? t('panel.tabs.routines')
+                  : t('team.title');
 
   // A layout switch can leave the Chat/Code active id around for one paint. It
   // must never leak into the Agentes composer as an invisible send target.
@@ -299,12 +327,16 @@ export function AgentWorkspace() {
     );
   if (isThread && activeConversation && showCodeCenter) {
     return (
-      <AgentSurface title={chromeTitle}>
-        <AgentThreadHeader
-          agent={agent}
-          conversation={activeConversation}
-          onBack={clearActiveConversation}
-        />
+      <AgentSurface
+        title={chromeTitle}
+        header={
+          <AgentThreadHeader
+            agent={agent}
+            conversation={activeConversation}
+            onBack={clearActiveConversation}
+          />
+        }
+      >
         <div className="min-h-0 flex-1">
           <AgentCodeView conversationId={activeConversation.id} />
         </div>
@@ -314,12 +346,16 @@ export function AgentWorkspace() {
 
   if (isThread && activeConversation) {
     return (
-      <AgentSurface title={chromeTitle}>
-        <AgentThreadHeader
-          agent={agent}
-          conversation={activeConversation}
-          onBack={clearActiveConversation}
-        />
+      <AgentSurface
+        title={chromeTitle}
+        header={
+          <AgentThreadHeader
+            agent={agent}
+            conversation={activeConversation}
+            onBack={clearActiveConversation}
+          />
+        }
+      >
         <AgentSuggestionStrip conversationId={activeConversation.id} />
         <div className="min-h-0 flex-1">
           <ChatView

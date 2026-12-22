@@ -7,21 +7,22 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'subtle' | 'dang
 export type ButtonSize = 'sm' | 'md' | 'icon' | 'icon-sm';
 
 export const buttonVariants: Record<ButtonVariant, string> = {
-  primary:
-    'bg-button-primary text-background font-semibold hover:bg-button-primary-hover active:bg-button-primary-active',
-  secondary: 'bg-surface-hover text-foreground hover:bg-surface-active active:bg-surface-active',
-  ghost:
-    'text-foreground-muted hover:bg-surface-hover hover:text-foreground active:bg-surface-active active:text-foreground',
-  subtle: 'bg-accent-soft text-accent hover:bg-accent-soft/80 active:bg-accent-soft/70',
-  danger: 'bg-danger text-background font-semibold hover:bg-danger/90 active:bg-danger/80',
-  outline: 'bg-transparent text-foreground hover:bg-surface-hover active:bg-surface-active',
+  primary: 'ui-btn-primary text-accent-foreground font-semibold',
+  secondary: 'ui-btn-capsule text-foreground-muted',
+  ghost: 'ui-btn-capsule-hover text-foreground-muted',
+  subtle:
+    'bg-accent-soft text-accent ring-1 ring-inset ring-accent/20 hover:bg-accent-soft/80 active:scale-[0.98] active:bg-accent-soft/70 motion-reduce:transform-none',
+  danger:
+    'bg-danger/10 text-danger font-semibold ring-1 ring-inset ring-danger/30 hover:bg-danger/15 active:scale-[0.98] active:bg-danger/20 motion-reduce:transform-none',
+  outline:
+    'ui-btn-capsule-hover bg-transparent text-foreground ring-1 ring-inset ring-border',
 };
 
 export const buttonSizes: Record<ButtonSize, string> = {
-  sm: 'h-8 gap-1.5 rounded-lg px-2.5 text-[13px]',
-  md: 'h-9 gap-2 rounded-xl px-3.5 text-sm',
-  icon: 'size-9 rounded-xl p-0',
-  'icon-sm': 'size-8 rounded-lg p-0',
+  sm: 'h-8 gap-1.5 rounded-2xl px-2.5 text-[13px]',
+  md: 'h-9 gap-2 rounded-2xl px-3.5 text-sm',
+  icon: 'size-9 rounded-2xl p-0',
+  'icon-sm': 'size-8 rounded-2xl p-0',
 };
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -37,7 +38,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 export const buttonBaseClasses =
   'relative inline-flex shrink-0 select-none items-center justify-center font-medium tracking-tight ' +
-  'transition-[color,background-color,opacity] duration-150 ease-out-soft ' +
+  'transition-[color,background-color,opacity,box-shadow,transform] duration-150 ease-out-soft ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background ' +
   'disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress ' +
   '[&_svg]:pointer-events-none [&_svg]:shrink-0 motion-reduce:transition-none';

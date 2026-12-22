@@ -1,4 +1,7 @@
 /** Center page owned by a plugin for one layout. */
+import { Puzzle } from 'lucide-react';
+
+import { RightPanelEmptyState } from '@/components/layout/RightPanelPrimitives';
 import { useChatStore } from '@/lib/store/chatStore';
 import { useUiStore, type LayoutMode, type PluginPageTarget } from '@/lib/store/uiStore';
 import { t } from '@/lib/i18n';
@@ -9,6 +12,7 @@ import { runPluginHostAction } from '@/lib/plugins/ui/hostActions';
 import { PluginFrame } from '@/lib/plugins/frame';
 import { PluginPageHeader } from '../PluginHosts';
 import { PluginBoundary } from './PluginBoundary';
+import { cn } from '@/lib/utils';
 
 export function PluginPageHost({
   layout,
@@ -30,6 +34,7 @@ export function PluginPageHost({
       entry.layouts.includes(layout),
   );
   const close = () => useUiStore.getState().closePluginPage(layout);
+  const panel = layout === 'agent';
 
   if (!page) {
     return (
@@ -40,6 +45,16 @@ export function PluginPageHost({
           pluginId={target.pluginId}
           onClose={close}
         />
+        {panel ? (
+          <div className="flex min-h-0 flex-1 flex-col p-2.5 @min-[28rem]:p-3">
+            <RightPanelEmptyState
+              icon={Puzzle}
+              tone="danger"
+              title={t('plugins:host.viewUnavailable')}
+              description={target.pluginId}
+            />
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -52,39 +67,47 @@ export function PluginPageHost({
     pluginId: page.pluginId,
     conversationId,
   };
+  const body = PageComponent ? (
+    <PluginBoundary plugin={page.plugin}>
+      <PageComponent
+        plugin={page.plugin}
+        layout={layout}
+        conversationId={conversationId}
+        page={page.pageId}
+      />
+    </PluginBoundary>
+  ) : page.entry ? (
+    <PluginFrame
+      key={`${page.pluginId}:${page.entry}:${layout}`}
+      plugin={page.plugin}
+      entry={page.entry}
+      kind="view"
+      title={title}
+      context={context}
+      className="h-full min-h-0"
+      maxHeight={100_000}
+      minHeight={320}
+      onHostAction={(action, params) => runPluginHostAction(page.plugin, action, params)}
+    />
+  ) : (
+    <div className="p-6 text-[13px] text-foreground-muted">{page.plugin.name}</div>
+  );
+
   return (
     <div
-      className={className ?? 'flex h-full min-h-0 flex-col bg-background'}
+      className={cn('flex h-full min-h-0 flex-col bg-background', className)}
       data-plugin-page={page.key}
     >
       <PluginPageHeader title={title} subtitle={page.plugin.name} pluginId={page.pluginId} onClose={close} />
-      <div className="min-h-0 flex-1">
-        {PageComponent ? (
-          <PluginBoundary plugin={page.plugin}>
-            <PageComponent
-              plugin={page.plugin}
-              layout={layout}
-              conversationId={conversationId}
-              page={page.pageId}
-            />
-          </PluginBoundary>
-        ) : page.entry ? (
-          <PluginFrame
-            key={`${page.pluginId}:${page.entry}:${layout}`}
-            plugin={page.plugin}
-            entry={page.entry}
-            kind="view"
-            title={title}
-            context={context}
-            className="h-full min-h-0"
-            maxHeight={100_000}
-            minHeight={320}
-            onHostAction={(action, params) => runPluginHostAction(page.plugin, action, params)}
-          />
-        ) : (
-          <div className="p-6 text-[13px] text-foreground-muted">{page.plugin.name}</div>
-        )}
-      </div>
+      {panel ? (
+        <div className="flex min-h-0 flex-1 flex-col p-2.5 @min-[28rem]:p-3 @container">
+          <div className="ui-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-surface">
+            <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
+          </div>
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1">{body}</div>
+      )}
     </div>
   );
 }

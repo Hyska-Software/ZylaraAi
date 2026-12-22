@@ -15,6 +15,7 @@ export type BuiltinSettingsTabId =
   | 'providers'
   | 'apps'
   | 'model'
+  | 'voice'
   | 'instructions'
   | 'tools'
   | 'agents'
@@ -60,6 +61,7 @@ export const SETTINGS_TAB_GROUPS = [
       { id: 'providers', labelKey: 'tabs.providers' },
       { id: 'apps', labelKey: 'tabs.apps' },
       { id: 'model', labelKey: 'tabs.model' },
+      { id: 'voice', labelKey: 'tabs.voice' },
       { id: 'instructions', labelKey: 'tabs.instructions' },
       { id: 'tools', labelKey: 'tabs.tools' },
       { id: 'agents', labelKey: 'tabs.agents' },

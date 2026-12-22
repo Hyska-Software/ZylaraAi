@@ -248,9 +248,8 @@ export function AgentChannelDialog({
                   })}
                   aria-haspopup="listbox"
                   className={cn(
-                    'flex h-9 w-full min-w-0 items-center gap-2 rounded-lg bg-surface-hover px-2.5 text-left text-sm text-foreground',
-                    'transition-[box-shadow,background-color] duration-150 hover:bg-surface-active',
-                    ' focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/20',
+                    'ui-btn-capsule flex h-9 w-full min-w-0 items-center gap-2 rounded-lg px-2.5 text-left text-sm text-foreground',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/20',
                     'disabled:cursor-not-allowed disabled:opacity-60',
                   )}
                 >
@@ -290,12 +289,11 @@ export function AgentChannelDialog({
                     autoFocus={selectedLeader === null}
                     onClick={() => selectLeader(null)}
                     className={cn(
-                      'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px]',
+                      'ui-menu-item flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px]',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                      selectedLeader === null
-                        ? 'bg-accent-soft text-foreground'
-                        : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
+                      selectedLeader === null ? 'text-foreground' : 'text-foreground-muted',
                     )}
+                    data-selected={selectedLeader === null ? 'true' : undefined}
                   >
                     <span className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-surface-active/70 text-foreground-subtle">
                       <Users aria-hidden className="size-3.5" />
@@ -316,12 +314,11 @@ export function AgentChannelDialog({
                         autoFocus={active}
                         onClick={() => selectLeader(agent.id)}
                         className={cn(
-                          'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px]',
+                          'ui-menu-item flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px]',
                           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                          active
-                            ? 'bg-accent-soft text-foreground'
-                            : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
+                          active ? 'text-foreground' : 'text-foreground-muted',
                         )}
+                        data-selected={active ? 'true' : undefined}
                       >
                         <AgentAvatar avatar={agent.avatar} size="sm" />
                         <span className="min-w-0 flex-1 truncate">{agent.name}</span>

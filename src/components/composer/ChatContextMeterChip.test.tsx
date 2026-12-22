@@ -58,10 +58,12 @@ describe('ChatContextMeterChip', () => {
     // Trilho + arco do anel; o arco é decorativo e o botão é o gatilho acessível.
     expect(container.querySelectorAll('circle')).toHaveLength(2);
     expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(button.className).toContain('ui-context-trigger');
     expect(button.className).toContain('h-8');
 
     fireEvent.click(button);
     const dialog = await screen.findByRole('dialog', { name: 'Detalhes do contexto' });
+    expect(dialog.className).toContain('ui-context-popover');
     expect(within(dialog).getByText('2% do contexto usado')).toBeTruthy();
     expect(within(dialog).getByRole('progressbar', { name: 'Contexto usado' })).toBeTruthy();
     expect(within(dialog).queryByText(/Cache de prompt/)).toBeNull();
@@ -107,5 +109,60 @@ describe('ChatContextMeterChip', () => {
     const { container } = render(<ChatContextMeterChip conversationId={CONVERSATION_ID} />);
 
     expect(container.firstChild).toBeNull();
+  });
+
+  it('reflete compactação em andamento no chip do Chat', async () => {
+    useCodeStore.setState({
+      byConversation: {
+        [CONVERSATION_ID]: {
+          ...emptyCodeSession(CONVERSATION_ID),
+          context: makeStats(),
+          compacting: true,
+        },
+      },
+    });
+    render(<ChatContextMeterChip conversationId={CONVERSATION_ID} />);
+
+    fireEvent.click(trigger());
+    const dialog = await screen.findByRole('dialog', { name: 'Detalhes do contexto' });
+    expect(within(dialog).getByRole('status').textContent).toBe('Compactando contexto…');
+  });
+
+  it('reflete o método nativo da compactação no popover do Chat', async () => {
+    useCodeStore.setState({
+      byConversation: {
+        [CONVERSATION_ID]: {
+          ...emptyCodeSession(CONVERSATION_ID),
+          context: makeStats({ compacted: 42 }),
+          lastCompactionMethod: 'anthropic',
+        },
+      },
+    });
+    render(<ChatContextMeterChip conversationId={CONVERSATION_ID} />);
+
+    fireEvent.click(trigger());
+    const dialog = await screen.findByRole('dialog', { name: 'Detalhes do contexto' });
+    expect(within(dialog).getByRole('status').textContent).toBe(
+      'Contexto compactado pelo provedor · 42 mensagens resumidas',
+    );
+  });
+
+  it('reflete a falha da compactação no popover do Chat', async () => {
+    useCodeStore.setState({
+      byConversation: {
+        [CONVERSATION_ID]: {
+          ...emptyCodeSession(CONVERSATION_ID),
+          context: makeStats(),
+          compactionWarning: 'boom',
+        },
+      },
+    });
+    render(<ChatContextMeterChip conversationId={CONVERSATION_ID} />);
+
+    fireEvent.click(trigger());
+    const dialog = await screen.findByRole('dialog', { name: 'Detalhes do contexto' });
+    expect(within(dialog).getByRole('status').textContent).toBe(
+      'Falha ao compactar o contexto: boom',
+    );
   });
 });

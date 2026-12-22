@@ -827,6 +827,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           conversation.id === conversationId ? detail.conversation : conversation,
         ),
       }));
+      useCodeStore.getState().setCompactions(conversationId, detail.compactions ?? []);
     } catch {
       /* a reattach is best-effort; the next open will retry */
     }
@@ -1316,6 +1317,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           flush();
           finished = true;
           if (turnId) terminalTurnIds.add(turnId);
+          useCodeStore.getState().settleCompaction(context.conversationId);
           applyResult(event.result);
           // In-app completion notice for agent threads the user is not looking
           // at. The `notificationsEnabled` setting already existed for this;
@@ -1359,6 +1361,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           closeStep();
           finished = true;
           terminal = 'cancelled';
+          useCodeStore.getState().settleCompaction(context.conversationId);
           if (turnId) terminalTurnIds.add(turnId);
           goalSkips.add(payload.turnId ?? '');
           void syncCacheStats(context.conversationId);
@@ -1400,6 +1403,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           closeStep();
           finished = true;
           terminal = 'error';
+          useCodeStore.getState().settleCompaction(context.conversationId);
           if (turnId) terminalTurnIds.add(turnId);
           void syncCacheStats(context.conversationId);
           goalSkips.add(payload.turnId ?? '');
@@ -1689,6 +1693,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
         rows.find((message) => message.id === context.assistantId) ??
         [...rows].reverse().find((message) => message.role === 'assistant');
       const conversation = detail?.conversation ?? null;
+      if (detail?.compactions) {
+        useCodeStore.getState().setCompactions(context.conversationId, detail.compactions);
+      }
       if (conversation) {
         set((state) => ({
           conversations: state.conversations.map((entry) =>
@@ -2430,6 +2437,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           });
           // The conversation's model is locked in once it has messages; mirror
           // it in the composer so the locked pill shows the right model.
+          useCodeStore.getState().setCompactions(id, detail.compactions ?? []);
           syncSelectionToConversation(detail.conversation, detail.messages.length);
           syncCodeSession(detail.conversation);
           // Rehydrate the banner from the persisted failure of the last
@@ -2520,6 +2528,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       try {
         await api.deleteConversation(id);
         useMessageQueueStore.getState().clear(id);
+        useCodeStore.getState().reset(id);
         const layout = currentLayout();
         set((state) => {
           const rest = state.conversations.filter((c) => c.id !== id);

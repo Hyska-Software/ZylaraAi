@@ -2,6 +2,13 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ExternalLink, Globe, PanelRight, X } from 'lucide-react';
 import { PanelResizer } from '@/components/layout/PanelResizer';
+import { useReduceMotion } from '@/components/layout/hooks';
+import {
+  RightPanelFooter,
+  RightPanelHeader,
+  RightPanelHeading,
+} from '@/components/layout/RightPanelPrimitives';
+import { rightPanelRaisedSurfaceClass } from '@/components/layout/rightPanelStyles';
 import { Badge, IconButton, Tooltip } from '@/components/ui';
 import { citationDomain, conversationCitations } from '@/lib/citations';
 import { useSidePanelResize } from '@/lib/sidePanel';
@@ -14,13 +21,15 @@ import {
 } from '@/lib/store';
 import type { Citation } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { useChromeCornerReserve } from '@/components/layout/ChromeCorner';
+import { ChatIconTile } from './ChatPrimitives';
 import { openExternalUrl } from './external';
+import { chatInteraction } from './interactionMotion';
 
 /** One source row: domain + truncated title; the whole row opens the browser. */
 function SourceRow({ citation }: { citation: Citation }) {
   const domain = citationDomain(citation);
   const title = citation.title?.trim() || domain;
+  const reduceMotion = useReduceMotion();
 
   return (
     <li className="min-w-0">
@@ -29,17 +38,18 @@ function SourceRow({ citation }: { citation: Citation }) {
         onClick={() => void openExternalUrl(citation.url)}
         title={title}
         className={cn(
-          'group/source flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left',
-          'transition-colors duration-150 hover:bg-surface-hover',
+          'ui-chat-source-card group/source flex w-full min-w-0 items-center gap-2.5 rounded-xl px-2.5 py-2 text-left',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+          chatInteraction(reduceMotion, '', { press: true }),
         )}
       >
-        <span
-          aria-hidden
-          className="flex size-6 shrink-0 items-center justify-center rounded-md bg-accent-soft text-[10px] font-semibold uppercase leading-none text-accent"
+        <ChatIconTile
+          tone="accent"
+          size="md"
+          className="rounded-full text-[11px] font-semibold uppercase leading-none"
         >
           {domain.charAt(0) || '•'}
-        </span>
+        </ChatIconTile>
 
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-medium leading-snug text-foreground">
@@ -50,14 +60,9 @@ function SourceRow({ citation }: { citation: Citation }) {
           </span>
         </span>
 
-        <ExternalLink
-          aria-hidden
-          className={cn(
-            'size-3.5 shrink-0 text-foreground-subtle opacity-0 transition-opacity duration-150',
-            'group-hover/source:opacity-100 group-focus-visible/source:opacity-100',
-            'motion-reduce:transition-none',
-          )}
-        />
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-hover/60 text-foreground-subtle opacity-0 transition-opacity duration-150 group-hover/source:opacity-100 group-focus-visible/source:opacity-100 motion-reduce:transition-none">
+          <ExternalLink aria-hidden className="size-3.5" />
+        </span>
       </button>
     </li>
   );
@@ -80,8 +85,6 @@ export function SourcesPanel() {
   const sources = useMemo(() => conversationCitations(messages), [messages]);
   const panelRef = useRef<HTMLElement | null>(null);
   const { layout, mode, setMode, onResize, onResizeEnd, onReset } = useSidePanelResize();
-  // Rightmost surface: the header clears the window-controls corner.
-  const chromeReserve = useChromeCornerReserve('dock');
 
   /** Source count label: only `1` is singular (0 reads as plural). */
   const sourceCount = (count: number) =>
@@ -116,12 +119,9 @@ export function SourcesPanel() {
      over the chat (containing block = AppShell's content row) and translated
      out of view when closed. */
   const asideClassName = layout.docked
-    ? cn(
-        'relative z-10 flex h-full shrink-0 flex-col border-l border-border bg-surface-raised outline-none',
-        !open && 'hidden',
-      )
+    ? cn(rightPanelRaisedSurfaceClass(false), !open && 'hidden')
     : cn(
-        'absolute inset-y-0 right-0 z-40 flex max-w-[92vw] flex-col border-l border-border bg-surface-raised shadow-2xl outline-none',
+        rightPanelRaisedSurfaceClass(true),
         'transition-transform duration-[240ms] ease-[var(--ease-out-soft)] motion-reduce:transition-none',
         open ? 'translate-x-0' : 'pointer-events-none translate-x-full',
       );
@@ -141,49 +141,53 @@ export function SourcesPanel() {
       }}
       className={asideClassName}
     >
-      <header
-        className={cn(
-          'flex shrink-0 items-center gap-2 border-b border-border py-2 pl-3',
-          chromeReserve,
-        )}
-      >
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
-          <Globe aria-hidden className="size-4" strokeWidth={1.9} />
-        </span>
-        <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-tight text-foreground">
-          {t('sources.title')}
-        </h2>
-        <Badge
-          tone="muted"
-          size="md"
-          title={sourceCount(sources.length)}
-          className="tabular-nums"
-        >
-          {sources.length}
-        </Badge>
-        <Tooltip content={modeTooltip} side="bottom">
-          {/* Disabled buttons swallow pointer events: hover a wrapper so the
-              "aumente a janela" hint stays discoverable. */}
-          {modeToggleDisabled ? <span className="inline-flex">{modeToggle}</span> : modeToggle}
-        </Tooltip>
-        <Tooltip content={t('sources.closeTooltip')} side="bottom">
-          <IconButton label={t('sources.close')} size="sm" onClick={closeSourcesPanel}>
-            <X className="size-4" />
-          </IconButton>
-        </Tooltip>
-      </header>
+      <RightPanelHeader reserveChrome>
+        <RightPanelHeading
+          icon={Globe}
+          tone="accent"
+          title={t('sources.title')}
+          badge={
+            <Badge
+              tone="muted"
+              size="md"
+              title={sourceCount(sources.length)}
+              className="tabular-nums"
+            >
+              {sources.length}
+            </Badge>
+          }
+          actions={
+            <>
+              <Tooltip content={modeTooltip} side="bottom">
+                {/* Disabled buttons swallow pointer events: hover a wrapper so the
+                    "aumente a janela" hint stays discoverable. */}
+                {modeToggleDisabled ? <span className="inline-flex">{modeToggle}</span> : modeToggle}
+              </Tooltip>
+              <Tooltip content={t('sources.closeTooltip')} side="bottom">
+                <IconButton label={t('sources.close')} size="sm" onClick={closeSourcesPanel}>
+                  <X className="size-4" />
+                </IconButton>
+              </Tooltip>
+            </>
+          }
+        />
+      </RightPanelHeader>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+      <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
         {sources.length > 0 ? (
-          <ul aria-label={t('sources.listAria')} className="flex min-w-0 flex-col gap-0.5">
+          <ul aria-label={t('sources.listAria')} className="flex min-w-0 flex-col gap-1.5">
             {sources.map((citation) => (
               <SourceRow key={citation.id || citation.url} citation={citation} />
             ))}
           </ul>
         ) : (
-          <div className="flex h-full min-h-48 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-            <Globe aria-hidden className="size-6 text-foreground-subtle" strokeWidth={1.9} />
-            <p className="text-[13px] font-medium text-foreground">{t('sources.emptyTitle')}</p>
+          <div className="ui-chat-panel flex h-full min-h-48 flex-col items-center justify-center gap-2 rounded-2xl px-6 py-10 text-center">
+            <ChatIconTile tone="neutral" size="md">
+              <Globe aria-hidden className="size-4" strokeWidth={1.9} />
+            </ChatIconTile>
+            <p className="text-[13px] font-semibold tracking-tight text-foreground">
+              {t('sources.emptyTitle')}
+            </p>
             <p className="max-w-64 text-xs leading-relaxed text-foreground-muted">
               {t('sources.emptyBody')}
             </p>
@@ -191,10 +195,10 @@ export function SourcesPanel() {
         )}
       </div>
 
-      <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-3 py-2 text-[11px] text-foreground-subtle">
+      <RightPanelFooter>
         <span className="tabular-nums">{sourceCount(sources.length)}</span>
         <span>{t('sources.opensExternally')}</span>
-      </footer>
+      </RightPanelFooter>
 
       {/* Fora do fluxo, sobre a borda esquerda: não cobre a lista nem a scrollbar.
           O próprio aside (absolute no overlay, relative no docked) é o containing

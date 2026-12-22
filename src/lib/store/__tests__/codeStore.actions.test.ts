@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   createGoal: vi.fn(),
   updateGoal: vi.fn(),
   listGoalRounds: vi.fn(),
+  compactSession: vi.fn(),
+  getConversation: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({ api: mocks }));
@@ -371,5 +373,109 @@ describe('codeStore — rascunho da home do Agente', () => {
     expect(byConversation['agent-thread']?.pendingPlanMode).toBe(false);
     expect(effectivePlanMode(byConversation['agent-thread'])).toBe(false);
     expect(mocks.setPlanMode).not.toHaveBeenCalled();
+  });
+});
+
+describe('codeStore — compactação (marcas e /compact manual)', () => {
+  const mark = {
+    id: 'compaction-1',
+    messages: 12,
+    tokensFreed: 3_400,
+    method: 'local' as const,
+    afterMessageId: 'user-7',
+    createdAt: 100,
+  };
+
+  it('setCompactions funde por id e não cria sessão para lista vazia', () => {
+    useCodeStore.getState().setCompactions('c-empty', []);
+    expect(useCodeStore.getState().byConversation['c-empty']).toBeUndefined();
+
+    useCodeStore.getState().setCompactions('c-empty', [mark]);
+    expect(useCodeStore.getState().byConversation['c-empty'].compactions).toEqual([mark]);
+
+    useCodeStore
+      .getState()
+      .setCompactions('c-empty', [{ ...mark, messages: 14, tokensFreed: 3_900 }]);
+    const compactions = useCodeStore.getState().byConversation['c-empty'].compactions;
+    expect(compactions).toHaveLength(1);
+    expect(compactions[0].messages).toBe(14);
+  });
+
+  it('settleCompaction limpa só o andamento e preserva o aviso', () => {
+    seed();
+    useCodeStore.setState((state) => ({
+      byConversation: {
+        ...state.byConversation,
+        'c-1': {
+          ...state.byConversation['c-1'],
+          compacting: true,
+          compactionWarning: 'falhou',
+        },
+      },
+    }));
+
+    useCodeStore.getState().settleCompaction('c-1');
+
+    const session = useCodeStore.getState().byConversation['c-1'];
+    expect(session.compacting).toBe(false);
+    expect(session.compactionWarning).toBe('falhou');
+  });
+
+  it('compact mostra andamento, atualiza o snapshot e carrega a marca persistida', async () => {
+    seed();
+    let resolveCompact: (value: boolean) => void = () => undefined;
+    mocks.compactSession.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        resolveCompact = resolve;
+      }),
+    );
+    mocks.getCodeSessionState.mockResolvedValue(
+      sessionState({
+        context: {
+          used: 1_000,
+          window: 200_000,
+          outputCap: 32_000,
+          percent: 0.5,
+          compacted: 12,
+        },
+      }),
+    );
+    mocks.getConversation.mockResolvedValue({ compactions: [mark] });
+
+    const pending = useCodeStore.getState().compact('c-1');
+    expect(useCodeStore.getState().byConversation['c-1'].compacting).toBe(true);
+    resolveCompact(true);
+    await expect(pending).resolves.toBe(true);
+
+    const session = useCodeStore.getState().byConversation['c-1'];
+    expect(session.compacting).toBe(false);
+    expect(session.compactionWarning).toBeNull();
+    expect(session.context?.compacted).toBe(12);
+    expect(session.compactions).toEqual([mark]);
+    expect(mocks.getConversation).toHaveBeenCalledWith('c-1');
+  });
+
+  it('compact em falha guarda a mensagem para o aviso inline e relança o erro', async () => {
+    seed();
+    mocks.compactSession.mockRejectedValue(new Error('histórico curto demais'));
+
+    await expect(useCodeStore.getState().compact('c-1')).rejects.toThrow('histórico curto demais');
+
+    const session = useCodeStore.getState().byConversation['c-1'];
+    expect(session.compacting).toBe(false);
+    expect(session.compactionWarning).toBe('histórico curto demais');
+  });
+
+  it('compact não reentra enquanto já está compactando', async () => {
+    seed();
+    useCodeStore.setState((state) => ({
+      byConversation: {
+        ...state.byConversation,
+        'c-1': { ...state.byConversation['c-1'], compacting: true },
+      },
+    }));
+
+    await expect(useCodeStore.getState().compact('c-1')).resolves.toBe(false);
+    expect(mocks.compactSession).not.toHaveBeenCalled();
   });
 });

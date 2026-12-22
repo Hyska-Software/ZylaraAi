@@ -10,6 +10,11 @@ const mocks = vi.hoisted(() => ({
   deleteAgentRoutine: vi.fn(),
   runAgentRoutineNow: vi.fn(),
   listAgentRoutineRuns: vi.fn(),
+  listAgentPlaybooks: vi.fn(),
+  listAgentPlaybookRuns: vi.fn(),
+  createAgentPlaybook: vi.fn(),
+  startAgentPlaybook: vi.fn(),
+  deleteAgentPlaybook: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({ api: mocks }));
@@ -117,6 +122,8 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(NOW);
   mocks.listAllAgentRoutines.mockResolvedValue([firstRoutine, secondRoutine]);
   mocks.listAgentRoutineRuns.mockResolvedValue([]);
+  mocks.listAgentPlaybooks.mockResolvedValue([]);
+  mocks.listAgentPlaybookRuns.mockResolvedValue([]);
   mocks.deleteAgentRoutine.mockResolvedValue(undefined);
   mocks.setAgentRoutineEnabled.mockImplementation(
     async (id: string, enabled: boolean) => ({
@@ -351,6 +358,9 @@ describe('AgentRoutinesView — management actions', () => {
       expect(mocks.listAgentRoutineRuns).toHaveBeenCalledWith('routine-1', 30),
     );
     expect(await screen.findByText('Nenhuma execução registrada.')).toBeTruthy();
+    const emptyRuns = screen.getByText('Nenhuma execução registrada.');
+    expect(emptyRuns.className).toContain('bg-surface/60');
+    expect(emptyRuns.className).not.toContain('border-dashed');
     const runsDialog = screen.getByRole('dialog');
     fireEvent.click(
       within(runsDialog).getAllByRole('button', { name: 'Fechar' }).at(-1)!,
@@ -367,5 +377,105 @@ describe('AgentRoutinesView — management actions', () => {
     await waitFor(() =>
       expect(mocks.deleteAgentRoutine).toHaveBeenCalledWith('routine-1'),
     );
+  });
+});
+
+describe('AgentRoutinesView — Clesson layout and states', () => {
+  it('usa canvas plano, cartões Clesson e linhas tonais', async () => {
+    const { container } = render(<AgentRoutinesView />);
+
+    const editButton = await screen.findByRole('button', {
+      name: 'Editar rotina Verificação de caixa de entrada',
+    });
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.className).toContain('bg-background');
+    expect(container.querySelector('.agent-frame')).toBeNull();
+    expect(container.querySelector('.agent-ambient')).toBeNull();
+    expect(container.querySelector('.border-dashed')).toBeNull();
+    expect(container.querySelector('.agent-lift')).toBeNull();
+
+    const header = screen.getByRole('heading', { level: 1, name: 'Rotinas' }).closest('header');
+    expect(header?.className).toContain('ui-card');
+    expect(header?.className).toContain('rounded-2xl');
+    expect(header?.className).toContain('bg-surface');
+
+    const calendar = container.querySelector('.grid-cols-7')?.closest('section');
+    expect(calendar?.className).toContain('ui-card');
+    expect(calendar?.className).toContain('rounded-2xl');
+    expect(calendar?.className).toContain('bg-surface');
+    expect(
+      within(calendar as HTMLElement)
+        .getAllByRole('button')
+        .some((button) => button.className.includes('size-8')),
+    ).toBe(true);
+
+    const listSection = screen
+      .getByRole('heading', { name: 'Todas as rotinas' })
+      .closest('section');
+    expect(listSection?.className).toContain('ui-card');
+    expect(listSection?.className).toContain('bg-surface');
+
+    const row = editButton.closest('article');
+    expect(row?.className).toContain('rounded-xl');
+    expect(row?.className).toContain('bg-surface/60');
+    expect(row?.className).toContain('agent-reveal');
+    expect(row?.className).not.toContain('ui-card');
+    expect(row?.className).not.toContain('agent-frame');
+    expect(row?.className).not.toContain('agent-lift');
+
+    const playbooks = screen.getByRole('heading', { name: 'Playbooks' }).closest('section');
+    expect(playbooks?.className).toContain('ui-card');
+    expect(playbooks?.className).toContain('rounded-2xl');
+    expect(playbooks?.className).toContain('bg-surface');
+  });
+
+  it('mostra vazios de rotinas e de playbooks em poços tonais', async () => {
+    mocks.listAllAgentRoutines.mockResolvedValue([]);
+
+    render(<AgentRoutinesView />);
+
+    expect(await screen.findByText('Nenhuma rotina para este filtro.')).toBeTruthy();
+    expect(await screen.findByText('Nenhum playbook para este agente ainda.')).toBeTruthy();
+
+    const emptyRoutine = screen
+      .getByText('Nenhuma rotina para este filtro.')
+      .closest('div.rounded-xl');
+    expect(emptyRoutine?.className).toContain('bg-surface/60');
+    expect(emptyRoutine?.className).not.toContain('border-dashed');
+
+    const emptyPlaybook = screen
+      .getByText('Nenhum playbook para este agente ainda.')
+      .closest('div.rounded-xl, p.rounded-xl');
+    expect(emptyPlaybook).not.toBeNull();
+    expect(emptyPlaybook?.className).toContain('bg-surface/60');
+    expect(document.querySelector('.agent-frame')).toBeNull();
+  });
+
+  it('mostra loading Clesson com status e skeletons', () => {
+    mocks.listAllAgentRoutines.mockReturnValue(new Promise(() => {}));
+
+    const { container } = render(<AgentRoutinesView />);
+    const status = container.querySelector<HTMLElement>('div[role="status"]');
+    expect(status).not.toBeNull();
+    expect(status?.querySelector('.ui-info-card')).not.toBeNull();
+    expect(within(status as HTMLElement).getByText('Carregando rotinas…')).toBeTruthy();
+    expect(status?.querySelectorAll('.agent-skeleton').length).toBeGreaterThan(0);
+    expect(container.querySelector('.agent-frame')).toBeNull();
+  });
+
+  it('mostra erro de carga em ui-info-card com retry', async () => {
+    mocks.listAllAgentRoutines.mockRejectedValue(new Error('falha nas rotinas'));
+
+    render(<AgentRoutinesView />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.className).toContain('ui-info-card');
+    expect(alert.className).not.toContain('agent-frame');
+    expect(within(alert).getByText('Não foi possível carregar as rotinas.')).toBeTruthy();
+    expect(within(alert).getByText(/falha nas rotinas/)).toBeTruthy();
+    const retry = within(alert).getByRole('button', { name: 'Tentar novamente' });
+    await waitFor(() => expect(mocks.listAllAgentRoutines).toHaveBeenCalledTimes(1));
+    fireEvent.click(retry);
+    await waitFor(() => expect(mocks.listAllAgentRoutines).toHaveBeenCalledTimes(2));
   });
 });

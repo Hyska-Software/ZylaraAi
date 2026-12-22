@@ -21,10 +21,23 @@ export function AgentTaskResponseForm({ taskId }: { taskId: string }) {
     }
   };
   return (
-    <div className="mt-2 space-y-1">
-      <Textarea aria-label={t('tasks.response')} value={response} maxLength={8000}
-        onChange={(event) => setResponse(event.target.value)} rows={2} />
-      <Button size="sm" disabled={busy || !response.trim()} onClick={() => void submit()}>
+    <div className="mt-2.5 space-y-2 rounded-xl bg-surface/60 p-2.5 ring-1 ring-inset ring-border/60">
+      <Textarea
+        aria-label={t('tasks.response')}
+        value={response}
+        maxLength={8000}
+        onChange={(event) => setResponse(event.target.value)}
+        rows={2}
+        className="min-h-16 resize-y text-[12px]"
+      />
+      <Button
+        variant="primary"
+        size="sm"
+        className="w-full"
+        loading={busy}
+        disabled={busy || !response.trim()}
+        onClick={() => void submit()}
+      >
         {t('tasks.sendResponse')}
       </Button>
     </div>

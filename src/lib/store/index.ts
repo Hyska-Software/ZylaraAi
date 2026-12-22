@@ -1,5 +1,16 @@
 export { useAppStore } from './appStore';
 export {
+  useAudioStore,
+  audioModelReady,
+  audioModelById,
+  initialAudioState,
+} from './audioStore';
+export type {
+  AudioDownloadPhase,
+  AudioDownloadProgress,
+  AudioStoreState,
+} from './audioStore';
+export {
   useUpdateStore,
   initialUpdateState,
   canSelfInstall,

@@ -247,7 +247,7 @@ function HistoryToolbar({
             type="button"
             aria-label={translate('code:commits.clearSearch')}
             onClick={() => onQueryChange('')}
-            className="absolute right-0.5 top-0.5 flex size-6 items-center justify-center rounded text-foreground-subtle hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="ui-btn-capsule-hover absolute right-0.5 top-0.5 flex size-6 items-center justify-center rounded text-foreground-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
             <X aria-hidden className="size-3" strokeWidth={1.75} />
           </button>

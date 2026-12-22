@@ -630,6 +630,26 @@ export interface ContextBreakdown {
 /** Lane que gerou a compactação de contexto (`local` = resumo local). */
 export type CompactionMethod = 'local' | 'openai-responses' | 'anthropic';
 
+/**
+ * Marca persistida de compactação de contexto (`context/compacted`).
+ *
+ * `afterMessageId` é a âncora visual no transcript (o divisor aparece logo
+ * depois dela); `messages` é o total de mensagens cobertas pelo resumo.
+ */
+export interface CompactionMark {
+  /** Id estável (`compaction-<seq>`) para upsert entre evento ao vivo e reload. */
+  id: string;
+  messages: number;
+  tokensFreed: number;
+  /** Ausente em eventos legados anteriores à persistência do método. */
+  method?: CompactionMethod;
+  /** Lane nativa que falhou antes do fallback local. */
+  fallbackFrom?: string | null;
+  /** Ausente em eventos legados; o divisor cai para a contagem de mensagens. */
+  afterMessageId?: string | null;
+  createdAt: number;
+}
+
 /** Medidor de contexto do turno/sessão. */
 export interface ContextStats {
   used: number;
@@ -2185,6 +2205,8 @@ export interface Conversation {
 export interface ConversationDetail {
   conversation: Conversation;
   messages: ChatMessage[];
+  /** Marcas de compactação persistidas (mais antiga → mais recente). */
+  compactions?: CompactionMark[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -2433,6 +2455,11 @@ export type TurnEvent =
       tokensFreed: number;
       method?: CompactionMethod;
       fallbackFrom?: string;
+      /** Id estável da marca persistida (`compaction-<seq>`). */
+      markId?: string | null;
+      /** Mensagem após a qual o divisor aparece no transcript. */
+      afterMessageId?: string | null;
+      createdAt?: number | null;
     }
   | { type: 'compaction_started'; reason: 'threshold' | 'overflow' }
   | { type: 'compaction_failed'; reason: string; message: string }
@@ -2653,6 +2680,64 @@ export interface CodeEnvironmentStatus {
 }
 
 /* ------------------------------------------------------------------ */
+/* Ditado por voz local (docs/AUDIO.md)                                */
+/* ------------------------------------------------------------------ */
+
+/** Idioma do catálogo do backend: código Whisper + nome nativo. */
+export interface AudioLanguageInfo {
+  code: string;
+  label: string;
+}
+
+/** Modelo local de transcrição (Whisper multilíngue quantizado). */
+export interface AudioModelInfo {
+  id: string;
+  fileName: string;
+  sizeBytes: number;
+  installed: boolean;
+}
+
+/** Status do ditado: modelos, VAD, 20 idiomas e microfone padrão. */
+export interface AudioDictationStatus {
+  models: AudioModelInfo[];
+  vadInstalled: boolean;
+  languages: AudioLanguageInfo[];
+  inputDevice: string | null;
+  inputAvailable: boolean;
+}
+
+export type AudioDictationPhase = 'loading' | 'listening' | 'stopping';
+
+/** Eventos da sessão de ditado (Channel de `start_audio_dictation`). */
+export type AudioDictationEvent =
+  | { kind: 'status'; phase: AudioDictationPhase }
+  | { kind: 'level'; level: number }
+  | { kind: 'transcript'; committed: string; interim: string }
+  | { kind: 'done'; text: string; cancelled: boolean }
+  | { kind: 'error'; code: string; message: string };
+
+/** Eventos do download de modelo + VAD. */
+export type AudioModelDownloadEvent =
+  | { kind: 'started'; total: number }
+  | { kind: 'progress'; received: number; total: number; percent: number }
+  | { kind: 'verifying' }
+  | { kind: 'done'; model: AudioModelInfo; vadInstalled: boolean }
+  | { kind: 'cancelled' };
+
+export interface AudioModelDownloadResult {
+  cancelled: boolean;
+}
+
+export interface StartAudioDictationInput {
+  modelId: string;
+  language: string;
+}
+
+export interface AudioDictationSession {
+  sessionId: string;
+}
+
+/* ------------------------------------------------------------------ */
 /* Settings                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -2719,6 +2804,10 @@ export interface Settings {
   reasoningDefault: string;
   /** Opt-in: replaces the reasoning selector with a sliding level control. */
   reasoningSliderEnabled?: boolean;
+  /** Idioma do ditado por voz: `auto` ou um código do catálogo de 20 idiomas. */
+  audioDictationLanguage?: string;
+  /** Modelo local do ditado (`base-q5_1` ou `small-q5_1`). */
+  audioDictationModel?: string;
   systemPrompt: string;
   webSearchEnabled: boolean;
   fileCreationEnabled: boolean;

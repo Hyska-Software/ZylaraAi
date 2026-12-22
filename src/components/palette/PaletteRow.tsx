@@ -53,10 +53,9 @@ export function PaletteRow({
       onPointerMove={onActivate}
       onClick={onExecute}
       className={cn(
-        'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left',
-        'transition-colors duration-100',
+        'ui-menu-item flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-        active ? 'bg-surface-hover' : 'hover:bg-surface-hover',
+        active ? 'text-foreground' : 'text-foreground-muted',
       )}
     >
       <Icon

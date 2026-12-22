@@ -81,8 +81,7 @@ export function MermaidBlock({ code, className, title }: MermaidBlockProps) {
     return (
       <div
         className={cn(
-          'my-3 flex h-32 animate-pulse items-center justify-center rounded-xl border border-border bg-surface',
-          'motion-reduce:animate-none',
+          'genui-empty genui-skeleton my-3 flex h-32 items-center justify-center',
           className,
         )}
         aria-busy

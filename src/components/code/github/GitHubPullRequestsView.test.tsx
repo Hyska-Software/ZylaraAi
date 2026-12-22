@@ -197,7 +197,35 @@ describe('GitHubPullRequestsView', () => {
 
     render(<GitHubPullRequestsView tab={{ workspaceId: 'ws-1' }} />);
 
-    await screen.findByText('não é possível falar com o GitHub');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('não é possível falar com o GitHub');
+    expect(alert.className).toContain('ui-info-card');
     expect(mocks.githubListPullRequests).not.toHaveBeenCalled();
+  });
+
+  it('renderiza a lista em cartões Clesson e a busca em ui-card', async () => {
+    render(<GitHubPullRequestsView tab={{ workspaceId: 'ws-1' }} />);
+
+    const title = await screen.findByText('Add GitHub tabs');
+    const card = title.closest('li');
+    expect(card?.className).toContain('ui-card');
+    expect(card?.className).toContain('rounded-2xl');
+    expect(card?.className).toContain('bg-surface');
+    expect(card?.className).toContain('agent-reveal');
+    expect(screen.getByLabelText('Buscar por título…').closest('.ui-card')).toBeTruthy();
+    expect(document.querySelector('.ui-ambient-canvas')).toBeNull();
+  });
+
+  it('mostra o estado vazio em info-card', async () => {
+    mocks.githubListPullRequests.mockResolvedValueOnce({
+      items: [],
+      page: 1,
+      perPage: 30,
+      hasNext: false,
+    });
+    render(<GitHubPullRequestsView tab={{ workspaceId: 'ws-1' }} />);
+
+    const empty = await screen.findByText('Nenhum pull request');
+    expect(empty.closest('.ui-info-card')).toBeTruthy();
   });
 });

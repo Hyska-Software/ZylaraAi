@@ -5,6 +5,16 @@ import { Markdown } from '@/components/chat/Markdown';
 import { Badge, Button, Spinner, Textarea } from '@/components/ui';
 import type { PlanView } from '@/lib/types';
 import { cn, relativeTime } from '@/lib/utils';
+import {
+  AGENT_INFO_BODY,
+  AGENT_INFO_CARD,
+  AGENT_INFO_HEADER_DIVIDER,
+  AGENT_INFO_NOTE,
+  AGENT_INFO_SUBTLE,
+  AGENT_INFO_TILE,
+  AGENT_INFO_TILE_TONES,
+  AGENT_INFO_TITLE,
+} from './agentInfoStyles';
 
 /** Saídas do card de plano (WORKBENCH §5.4). */
 export type PlanAction = 'approve_run' | 'approve_review' | 'approve_goal' | 'keep_planning';
@@ -44,7 +54,8 @@ export interface PlanCardProps {
 }
 
 /**
- * Card do modo Plano: Markdown do plano + gate de aprovação (WORKBENCH §5.4).
+ * Card do modo Plano no padrão Clesson: superfície com glint de topo, tile de
+ * ícone, tipografia compacta e estados semânticos tokenizados.
  *
  * - Interativo (gate ao vivo): `role="alertdialog"`, foco no botão primário,
  *   `Esc` fecha o feedback ou devolve o plano (`keep_planning`),
@@ -94,7 +105,7 @@ export function PlanCard({
 
   if (!plan) {
     return (
-      <p role="status" className={cn('text-[12px] leading-relaxed text-foreground-muted', className)}>
+      <p role="status" className={cn(AGENT_INFO_NOTE, 'text-[12px]', className)}>
         {t('plan.unavailable')}
       </p>
     );
@@ -151,18 +162,20 @@ export function PlanCard({
 
   if (approved) {
     return (
-      <div
-        className={cn(
-          'flex flex-col gap-2 rounded-xl bg-surface px-3 py-2',
-          className,
-        )}
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <CheckCircle2 aria-hidden className="size-4 shrink-0 text-success" />
-          <span className="min-w-0 flex-1 text-[13px] font-medium text-foreground">
-            {t('plan.approved')}
+      <div className={cn(AGENT_INFO_CARD, className)}>
+        <div className="flex flex-wrap items-center gap-2.5 px-3.5 py-3">
+          <span
+            aria-hidden
+            className={cn(AGENT_INFO_TILE, AGENT_INFO_TILE_TONES.success)}
+          >
+            <CheckCircle2 className="size-4" strokeWidth={1.75} />
           </span>
-          <span className="text-[11px] text-foreground-muted">{relativeTime(plan.updatedAt)}</span>
+          <div className="min-w-0 flex-1">
+            <p className={AGENT_INFO_TITLE}>{t('plan.approved')}</p>
+            <p className={cn(AGENT_INFO_SUBTLE, 'mt-0.5 tabular-nums')}>
+              {relativeTime(plan.updatedAt)}
+            </p>
+          </div>
           {markdown ? (
             onViewPlan ? (
               <Button
@@ -198,7 +211,7 @@ export function PlanCard({
             id={contentId}
             tabIndex={scrollable ? 0 : undefined}
             className={cn(
-              'border-t border-border pt-2',
+              'border-t border-border/70 px-3.5 py-3',
               scrollable &&
                 'max-h-72 overflow-y-auto overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             )}
@@ -210,6 +223,14 @@ export function PlanCard({
     );
   }
 
+  const headerTone = planning
+    ? 'accent'
+    : reviewing && persistedFeedback
+      ? 'warning'
+      : reviewing
+        ? 'accent'
+        : 'neutral';
+
   return (
     <section
       role={interactive ? 'alertdialog' : undefined}
@@ -217,10 +238,7 @@ export function PlanCard({
       aria-labelledby={interactive ? titleId : undefined}
       aria-busy={busy || undefined}
       onKeyDown={handleKeyDown}
-      className={cn(
-        'flex flex-col gap-3 rounded-xl bg-surface p-3',
-        className,
-      )}
+      className={cn(AGENT_INFO_CARD, className)}
     >
       {interactive ? (
         <p aria-live="assertive" className="sr-only">
@@ -228,9 +246,14 @@ export function PlanCard({
         </p>
       ) : null}
 
-      <header className="flex flex-wrap items-center gap-2">
-        <ListChecks aria-hidden className="size-4 shrink-0 text-accent" />
-        <h3 id={titleId} className="min-w-0 flex-1 text-[13px] font-medium text-foreground">
+      <header className={AGENT_INFO_HEADER_DIVIDER}>
+        <span
+          aria-hidden
+          className={cn(AGENT_INFO_TILE, AGENT_INFO_TILE_TONES[headerTone])}
+        >
+          <ListChecks className="size-4" strokeWidth={1.75} />
+        </span>
+        <h3 id={titleId} className={cn(AGENT_INFO_TITLE, 'flex-1')}>
           {planning
             ? t('plan.title.planning')
             : persistedFeedback
@@ -244,124 +267,134 @@ export function PlanCard({
           </Badge>
         ) : null}
         {readOnly && reviewing ? <Badge variant="outline">{t('plan.readOnly')}</Badge> : null}
-        <span className="text-[11px] text-foreground-muted">{relativeTime(plan.updatedAt)}</span>
+        <span className={cn(AGENT_INFO_SUBTLE, 'shrink-0 tabular-nums')}>
+          {relativeTime(plan.updatedAt)}
+        </span>
       </header>
 
-      {persistedFeedback ? (
-        <div className="flex flex-col gap-0.5 rounded-lg bg-background px-2 py-1.5">
-          <p className="text-[11px] font-medium text-foreground-muted">{t('plan.previousFeedback')}</p>
-          <p className="min-w-0 break-words text-[12px] leading-relaxed text-foreground-muted">
-            {persistedFeedback}
-          </p>
-        </div>
-      ) : null}
-
-      <div id={contentId} className="min-w-0">
-        {markdown ? (
-          <div
-            tabIndex={scrollable ? 0 : undefined}
-            className={cn(
-              scrollable &&
-                'overflow-y-auto overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-              scrollable && (interactive ? 'max-h-80' : expanded ? 'max-h-72' : 'max-h-32'),
-            )}
-          >
-            <PlanMarkdown markdown={markdown} />
+      <div className={AGENT_INFO_BODY}>
+        {persistedFeedback ? (
+          <div className="flex min-w-0 flex-col gap-1 rounded-xl bg-warning-soft/70 px-3 py-2 ring-1 ring-inset ring-warning/20">
+            <p className="text-[11px] font-semibold text-warning">
+              {t('plan.previousFeedback')}
+            </p>
+            <p className="min-w-0 break-words text-[12px] leading-relaxed text-foreground-muted">
+              {persistedFeedback}
+            </p>
           </div>
-        ) : (
-          <p className="text-[12px] leading-relaxed text-foreground-muted">
-            {planning ? t('plan.empty.preparing') : t('plan.empty.noContent')}
-          </p>
-        )}
-        {!interactive && long && scrollable ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="mt-1"
-            aria-expanded={expanded}
-            aria-controls={contentId}
-            onClick={() => setExpanded((value) => !value)}
-          >
-            {expanded ? t('plan.collapse') : t('plan.expand')}
-          </Button>
+        ) : null}
+
+        <div id={contentId} className="min-w-0">
+          {markdown ? (
+            <div
+              tabIndex={scrollable ? 0 : undefined}
+              className={cn(
+                'min-w-0',
+                scrollable &&
+                  'rounded-xl bg-background/40 p-2.5 overflow-y-auto overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                scrollable && (interactive ? 'max-h-80' : expanded ? 'max-h-72' : 'max-h-32'),
+              )}
+            >
+              <PlanMarkdown markdown={markdown} />
+            </div>
+          ) : (
+            <p className="text-[12px] leading-relaxed text-foreground-muted">
+              {planning ? t('plan.empty.preparing') : t('plan.empty.noContent')}
+            </p>
+          )}
+          {!interactive && long && scrollable ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="mt-1.5"
+              aria-expanded={expanded}
+              aria-controls={contentId}
+              onClick={() => setExpanded((value) => !value)}
+            >
+              {expanded ? t('plan.collapse') : t('plan.expand')}
+            </Button>
+          ) : null}
+        </div>
+
+        {interactive ? (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                ref={primaryRef}
+                size="sm"
+                variant="primary"
+                disabled={busy}
+                onClick={() => approve('approve_run')}
+              >
+                {t('plan.actions.approveRun')}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => approve('approve_review')}
+              >
+                {t('plan.actions.approveReview')}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-expanded={feedbackOpen}
+                aria-controls={feedbackId}
+                disabled={busy}
+                onClick={() => setFeedbackOpen((value) => !value)}
+              >
+                {t('plan.actions.keepPlanning')}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy || goalBlocked}
+                aria-describedby={goalBlocked ? goalBlockedId : undefined}
+                title={t('plan.actions.approveGoalTitle')}
+                leftIcon={<Target aria-hidden className="size-3.5" />}
+                onClick={() => approve('approve_goal')}
+              >
+                {t('plan.actions.approveGoal')}
+              </Button>
+            </div>
+
+            {goalBlocked ? (
+              <p id={goalBlockedId} className="text-[11px] leading-relaxed text-foreground-muted">
+                {goalBlockedReason}
+              </p>
+            ) : null}
+
+            {feedbackOpen ? (
+              <div className="flex flex-col gap-2.5 rounded-xl bg-background/60 p-3 ring-1 ring-inset ring-border/70">
+                <label
+                  htmlFor={feedbackId}
+                  className="text-[11px] font-semibold text-foreground-muted"
+                >
+                  {t('plan.feedbackLabel')}
+                </label>
+                <Textarea
+                  id={feedbackId}
+                  rows={3}
+                  autoFocus
+                  value={feedback}
+                  placeholder={t('plan.feedbackPlaceholder')}
+                  onChange={(event) => setFeedback(event.target.value)}
+                  onKeyDown={handleFeedbackKeyDown}
+                />
+                <div className="flex items-center justify-end gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => setFeedbackOpen(false)}>
+                    {t('common:actions.cancel')}
+                  </Button>
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={submitFeedback}>
+                    {t('plan.sendFeedback')}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </>
         ) : null}
       </div>
-
-      {interactive ? (
-        <>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              ref={primaryRef}
-              size="sm"
-              variant="primary"
-              disabled={busy}
-              onClick={() => approve('approve_run')}
-            >
-              {t('plan.actions.approveRun')}
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={busy}
-              onClick={() => approve('approve_review')}
-            >
-              {t('plan.actions.approveReview')}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-expanded={feedbackOpen}
-              aria-controls={feedbackId}
-              disabled={busy}
-              onClick={() => setFeedbackOpen((value) => !value)}
-            >
-              {t('plan.actions.keepPlanning')}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={busy || goalBlocked}
-              aria-describedby={goalBlocked ? goalBlockedId : undefined}
-              title={t('plan.actions.approveGoalTitle')}
-              leftIcon={<Target aria-hidden className="size-3.5" />}
-              onClick={() => approve('approve_goal')}
-            >
-              {t('plan.actions.approveGoal')}
-            </Button>
-          </div>
-
-          {goalBlocked ? (
-            <p id={goalBlockedId} className="text-[11px] leading-relaxed text-foreground-muted">
-              {goalBlockedReason}
-            </p>
-          ) : null}
-
-          {feedbackOpen ? (
-            <div className="flex flex-col gap-2 rounded-lg bg-background p-2">
-              <label htmlFor={feedbackId} className="text-[11px] font-medium text-foreground-muted">
-                {t('plan.feedbackLabel')}
-              </label>
-              <Textarea
-                id={feedbackId}
-                rows={3}
-                autoFocus
-                value={feedback}
-                placeholder={t('plan.feedbackPlaceholder')}
-                onChange={(event) => setFeedback(event.target.value)}
-                onKeyDown={handleFeedbackKeyDown}
-              />
-              <div className="flex items-center justify-end gap-2">
-                <Button size="sm" variant="ghost" onClick={() => setFeedbackOpen(false)}>
-                  {t('common:actions.cancel')}
-                </Button>
-                <Button size="sm" variant="secondary" disabled={busy} onClick={submitFeedback}>
-                  {t('plan.sendFeedback')}
-                </Button>
-              </div>
-            </div>
-          ) : null}
-        </>
-      ) : null}
     </section>
   );
 }

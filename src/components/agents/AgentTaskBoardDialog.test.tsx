@@ -149,4 +149,88 @@ describe('AgentTaskBoardDialog', () => {
     await waitFor(() => expect(mocks.cancelAgentTask).toHaveBeenCalledWith('running'));
     expect(mocks.listAgentTasks).toHaveBeenCalled();
   });
+
+  it('usa diálogo, pistas tonais e cartões Clesson sem frames legados', async () => {
+    const { container } = render(<AgentTaskBoardDialog open onOpenChange={() => {}} />);
+
+    const card = (await screen.findByText('Preparar entrega')).closest('article');
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.className).toContain('ui-card');
+
+    const header = screen
+      .getByRole('heading', { name: 'Tarefas dos agentes' })
+      .closest('.border-b');
+    expect(header).not.toBeNull();
+    expect(header?.querySelector('.bg-accent-soft')).not.toBeNull();
+
+    const column = card?.closest('section');
+    expect(column?.className).toContain('max-h-');
+    expect(column?.className).toContain('rounded-2xl');
+    expect(column?.className).toContain('bg-surface/60');
+    expect(column?.className).not.toContain('ui-card');
+
+    const taskCard = card as HTMLElement;
+    expect(taskCard.className).toContain('ui-card');
+    expect(taskCard.className).toContain('rounded-2xl');
+    expect(taskCard.className).toContain('bg-surface');
+    expect(taskCard.className).toContain('agent-reveal');
+    expect(taskCard.className).not.toContain('agent-frame');
+    expect(taskCard.className).not.toContain('agent-lift');
+
+    expect(dialog.querySelector('.font-mono')).toBeNull();
+    expect(container.querySelector('.agent-frame')).toBeNull();
+  });
+
+  it('mostra loading inicial com status e rótulo sem colunas vazias', async () => {
+    mocks.listAgentTasks.mockReturnValue(new Promise(() => {}));
+
+    render(<AgentTaskBoardDialog open onOpenChange={() => {}} />);
+
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toContain('Carregando tarefas…');
+    expect(status.className).toContain('rounded-2xl');
+    expect(status.className).toContain('bg-surface/60');
+    expect(screen.queryByText('Em fila')).toBeNull();
+  });
+
+  it('mostra erro em alerta com retry e recupera o quadro', async () => {
+    mocks.listAgentTasks
+      .mockRejectedValueOnce(new Error('falha nas tarefas'))
+      .mockResolvedValue([task({ id: 'retry', title: 'Após retry', status: 'queued' })]);
+
+    render(<AgentTaskBoardDialog open onOpenChange={() => {}} />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.className).toContain('rounded-xl');
+    expect(alert.className).toContain('bg-danger-soft/70');
+    expect(alert.className).toContain('ring-1');
+    expect(alert.textContent).toContain('falha nas tarefas');
+    expect(screen.queryByText('Em fila')).toBeNull();
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Tentar novamente' }));
+    expect(await screen.findByText('Após retry')).toBeTruthy();
+    expect(screen.getByText('Em fila')).toBeTruthy();
+  });
+
+  it('renderiza o formulário de resposta em poço tonal no cartão waiting_input', async () => {
+    mocks.listAgentTasks.mockResolvedValue([
+      task({ id: 'waiting', title: 'Responder cliente', status: 'waiting_input' }),
+    ]);
+
+    render(<AgentTaskBoardDialog open onOpenChange={() => {}} />);
+
+    const card = (await screen.findByText('Responder cliente')).closest('article');
+    const textbox = within(card as HTMLElement).getByRole('textbox', {
+      name: 'Resposta à tarefa',
+    });
+    const well = textbox.closest('div.rounded-xl');
+    expect(well?.className).toContain('bg-surface/60');
+    expect(well?.className).toContain('ring-1');
+    expect(well?.className).toContain('ring-border/60');
+    const submit = within(card as HTMLElement).getByRole('button', {
+      name: 'Enviar resposta',
+    });
+    expect(submit.className).toContain('ui-btn-primary');
+    expect(submit.className).toContain('w-full');
+  });
 });

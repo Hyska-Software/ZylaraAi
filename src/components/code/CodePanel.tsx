@@ -34,14 +34,17 @@ import {
 } from '@/components/ui';
 import { PanelResizer } from '@/components/layout/PanelResizer';
 import { AnimatedSidePanel } from '@/components/layout/AnimatedSidePanel';
-import { useChromeCornerReserve } from '@/components/layout/ChromeCorner';
-import { DRAG_ROW_CLASS, useWindowDragProps } from '@/components/layout/windowChrome';
+import {
+  RightPanelEmptyState,
+  RightPanelHeader,
+  RightPanelTab,
+  RightPanelTabStrip,
+} from '@/components/layout/RightPanelPrimitives';
 import { PluginSlot } from '@/components/plugins/PluginHosts';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { PluginDockTabHost } from '@/components/plugins/ui/PluginDockTabHost';
 import { PluginDockTabStrip } from '@/components/plugins/ui/PluginDockTabStrip';
 import { dockTabsForLayout, isRedundantDockTabAction } from '@/lib/plugins/ui/dock';
-import { RecipeDiv } from '@/lib/plugins/ui/recipe';
 import { usePluginUi } from '@/lib/plugins/ui/registry';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import { api } from '@/lib/api';
@@ -161,12 +164,13 @@ interface EmptyStateProps {
 
 function PanelEmptyState({ icon: Icon, title, description }: EmptyStateProps) {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-      <span className="flex size-10 items-center justify-center rounded-xl bg-surface-hover text-foreground-muted">
-        <Icon aria-hidden className="size-5" strokeWidth={1.75} />
-      </span>
-      <p className="text-[13px] font-medium text-foreground">{title}</p>
-      <p className="max-w-64 text-[12px] leading-relaxed text-foreground-muted">{description}</p>
+    <div className="flex h-full min-h-0 items-center justify-center px-4 py-10">
+      <RightPanelEmptyState
+        icon={Icon}
+        title={title}
+        description={description}
+        className="w-full max-w-80"
+      />
     </div>
   );
 }
@@ -193,7 +197,7 @@ function PanelLauncher({ onOpenTab }: PanelLauncherProps) {
               type="button"
               aria-label={label}
               onClick={() => onOpenTab(id)}
-              className="flex h-11 w-full items-center gap-2.5 rounded-xl bg-surface-hover/60 px-3 text-left text-[12px] font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="ui-btn-capsule flex h-11 w-full items-center gap-2.5 rounded-2xl px-3 text-left text-[12px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               <Icon aria-hidden className="size-4 shrink-0 text-foreground-muted" strokeWidth={1.75} />
               <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -222,6 +226,7 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
   const openTabs = useUiStore((state) => state.codePanelOpenTabs);
   const closeTab = useUiStore((state) => state.closeCodePanelTab);
   const pluginDock = useUiStore((state) => state.pluginDockTab[hostLayout]);
+  const pluginDockTabOrder = useUiStore((state) => state.pluginDockTabOrder[hostLayout]);
   const ui = usePluginUi();
   const disabledPluginUi = usePluginUiPrefs((state) => state.disabled);
   const pluginTabs = useMemo(
@@ -731,8 +736,70 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
   // Icon-only tabs below this width keep the three labels + actions from
   // colliding at the minimum docked panel width (360–430px).
   const compactTabs = layout.width < 430;
-  const reserve = useChromeCornerReserve('dock');
-  const drag = useWindowDragProps();
+  // Order/set/compact signature: any change re-measures the sliding indicator.
+  const tabStripLayoutKey = `${compactTabs ? 'compact' : 'wide'}:${visibleTabIds.join('|')}:${pluginTabs.map((entry) => entry.key).join('|')}:${pluginDockTabOrder.join('|')}:${pendingChanges}`;
+
+  const changesContextBar = (
+    <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 bg-surface/60 px-3 text-[12px] text-foreground-muted">
+      <GitBranch aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
+      <span className="min-w-0 flex-1 truncate">
+        {workspace ? workspace.name : t('code:panel.workspaceNone')}
+      </span>
+      {workspaceId && repoKnown ? (
+        <>
+          {/* GitHub shortcuts as icon-only buttons: the list views own the
+              create flows ("New pull request…" / "New issue…"). */}
+          <Tooltip content={t('code:github.prs.title')} side="bottom">
+            <IconButton
+              label={t('code:github.prs.title')}
+              size="sm"
+              className="size-6"
+              onClick={() => openCodePullRequests(workspaceId)}
+            >
+              <GitPullRequest aria-hidden className="size-3.5" strokeWidth={1.75} />
+            </IconButton>
+          </Tooltip>
+          <Tooltip content={t('code:github.issues.title')} side="bottom">
+            <IconButton
+              label={t('code:github.issues.title')}
+              size="sm"
+              className="size-6"
+              onClick={() => openCodeIssues(workspaceId)}
+            >
+              <CircleDot aria-hidden className="size-3.5" strokeWidth={1.75} />
+            </IconButton>
+          </Tooltip>
+          <BranchPicker
+            workspaceId={workspaceId}
+            isRepo={repoKnown}
+            currentBranch={branch}
+            ahead={panel.gitStatus?.ahead ?? 0}
+            behind={panel.gitStatus?.behind ?? 0}
+            compact={compactTabs}
+            onChanged={handleBranchChanged}
+            onRefresh={refreshAll}
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-6 shrink-0 px-2 text-[11px]"
+            leftIcon={<History className="size-3.5" strokeWidth={1.75} />}
+            onClick={() => openCodeCommits(workspaceId)}
+            aria-label={t('code:panel.commitsHistoryAria')}
+          >
+            {t('code:panel.commitsHistory')}
+          </Button>
+          <GitActionsMenu
+            workspaceId={workspaceId}
+            isRepo={repoKnown}
+            ahead={panel.gitStatus?.ahead ?? 0}
+            behind={panel.gitStatus?.behind ?? 0}
+            onRefresh={refreshAll}
+          />
+        </>
+      ) : null}
+    </div>
+  );
 
   return (
     <AnimatedSidePanel
@@ -741,14 +808,7 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
       label={t('code:panel.aria')}
       resizing={previewWidth !== null}
     >
-      <div
-        {...drag}
-        className={cn(
-          'flex h-10 shrink-0 items-center gap-1 border-b border-border pl-2',
-          DRAG_ROW_CLASS,
-          reserve,
-        )}
-      >
+      <RightPanelHeader draggable reserveChrome hairline={false}>
         <SortableList
           ids={visibleTabIds}
           label={t('code:panel.tablist')}
@@ -759,9 +819,11 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
           }
         >
           {(sortable) => (
-            <RecipeDiv
-              component="code.tab.strip"
-              ref={sortable.containerRef}
+            <RightPanelTabStrip
+              activeKey={activePluginDock ? `plugin:${activePluginDock}` : showLauncher ? null : tab}
+              layoutKey={tabStripLayoutKey}
+              recipeComponent="code.tab.strip"
+              containerRef={sortable.containerRef}
               role="tablist"
               aria-label={t('code:panel.tablist')}
               onMouseDown={(event) => {
@@ -772,16 +834,21 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
                 event.preventDefault();
                 setTabMenuOpen(true);
               }}
-              className="flex min-w-0 flex-1 items-center gap-0.5"
             >
               {visibleTabIds.map((id) => {
-                const selected = tab === id;
+                const selected = !activePluginDock && tab === id;
                 const Icon = TAB_ICONS[id];
-                const itemProps = sortable.itemProps(id);
+                const { ref: itemRef, onKeyDown: itemKeyDown, ...itemRest } = sortable.itemProps(id);
+                const label = t(PANEL_TAB_KEYS[id]);
+                const accessibleLabel =
+                  id === 'changes' && pendingChanges > 0
+                    ? t('code:panel.tabs.changesCount', { count: pendingChanges })
+                    : label;
                 return (
                   <div
                     key={id}
                     role="presentation"
+                    data-panel-tab-slot=""
                     {...sortable.dropProps(id)}
                     onAuxClick={(event) => {
                       if (event.button !== 1) return;
@@ -790,60 +857,43 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
                     }}
                     className={cn('shrink-0', sortableDropClassHorizontal)}
                   >
-                    <button
-                      type="button"
-                      role="tab"
+                    <RightPanelTab
+                      {...itemRest}
+                      icon={Icon}
+                      label={label}
+                      aria-label={accessibleLabel}
+                      title={accessibleLabel}
                       id={`code-panel-tab-${id}`}
-                      aria-selected={selected}
                       aria-controls={PANEL_BODY_ID}
+                      selected={selected}
+                      compact={compactTabs}
                       tabIndex={selected ? 0 : -1}
-                      {...itemProps}
                       ref={(node) => {
-                        itemProps.ref(node);
+                        itemRef(node);
                         if (node) tabRefs.current.set(id, node);
                         else tabRefs.current.delete(id);
                       }}
                       onClick={() => setTab(id)}
                       onKeyDown={(event) => {
-                        itemProps.onKeyDown(event);
+                        itemKeyDown(event);
                         if (!event.defaultPrevented) handleTabKeyDown(event, id);
                       }}
-                      aria-label={
-                        id === 'changes' && pendingChanges > 0
-                          ? t('code:panel.tabs.changesCount', { count: pendingChanges })
-                          : t(PANEL_TAB_KEYS[id])
+                      badge={
+                        id === 'changes' && pendingChanges > 0 ? (
+                          <span
+                            aria-hidden
+                            className="min-w-4 rounded-full bg-accent-soft px-1 text-[10px] font-semibold leading-4 tabular-nums text-accent"
+                          >
+                            {pendingChanges}
+                          </span>
+                        ) : undefined
                       }
-                      title={
-                        id === 'changes' && pendingChanges > 0
-                          ? t('code:panel.tabs.changesCount', { count: pendingChanges })
-                          : t(PANEL_TAB_KEYS[id])
-                      }
-                      className={cn(
-                        'flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium',
-                        'transition-colors duration-150',
-                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                        selected
-                          ? 'bg-surface-active text-foreground'
-                          : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
-                        compactTabs && 'px-2',
-                      )}
-                    >
-                      <Icon aria-hidden className="size-3.5" strokeWidth={1.75} />
-                      {compactTabs ? null : t(PANEL_TAB_KEYS[id])}
-                      {id === 'changes' && pendingChanges > 0 ? (
-                        <span
-                          aria-hidden
-                          className="min-w-4 rounded-full bg-accent-soft px-1 text-[10px] font-semibold leading-4 tabular-nums text-accent"
-                        >
-                          {pendingChanges}
-                        </span>
-                      ) : null}
-                    </button>
+                    />
                   </div>
                 );
               })}
               <PluginDockTabStrip layout={hostLayout} compact={compactTabs} />
-            </RecipeDiv>
+            </RightPanelTabStrip>
           )}
         </SortableList>
 
@@ -893,7 +943,7 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
             <RefreshCw aria-hidden className="size-3.5" />
           </IconButton>
         </Tooltip>
-      </div>
+      </RightPanelHeader>
 
       <div
         role="tabpanel"
@@ -906,70 +956,16 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
         {showLauncher ? (
           <PanelLauncher onOpenTab={setTab} />
         ) : activePluginDock ? (
-          <PluginDockTabHost layout={hostLayout} tabKey={activePluginDock} />
+          <PluginDockTabHost
+            layout={hostLayout}
+            tabKey={activePluginDock}
+            className="flex h-full min-h-0 flex-col bg-surface"
+          />
         ) : tab === 'changes' ? (
           <div className="flex min-h-0 flex-1 flex-col">
             {/* Workspace + branch só na aba Alterações (as abas Arquivos/Terminal
                 já têm o próprio contexto no cabeçalho/título). */}
-            <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border px-3 text-[12px] text-foreground-muted">
-              <GitBranch aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
-              <span className="min-w-0 flex-1 truncate">
-                {workspace ? workspace.name : t('code:panel.workspaceNone')}
-              </span>
-              {workspaceId && repoKnown ? (
-                <>
-                  {/* GitHub shortcuts as icon-only buttons: the list views own the
-                      create flows ("New pull request…" / "New issue…"). */}
-                  <Tooltip content={t('code:github.prs.title')} side="bottom">
-                    <IconButton
-                      label={t('code:github.prs.title')}
-                      size="sm"
-                      className="size-6"
-                      onClick={() => openCodePullRequests(workspaceId)}
-                    >
-                      <GitPullRequest aria-hidden className="size-3.5" strokeWidth={1.75} />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip content={t('code:github.issues.title')} side="bottom">
-                    <IconButton
-                      label={t('code:github.issues.title')}
-                      size="sm"
-                      className="size-6"
-                      onClick={() => openCodeIssues(workspaceId)}
-                    >
-                      <CircleDot aria-hidden className="size-3.5" strokeWidth={1.75} />
-                    </IconButton>
-                  </Tooltip>
-                  <BranchPicker
-                    workspaceId={workspaceId}
-                    isRepo={repoKnown}
-                    currentBranch={branch}
-                    ahead={panel.gitStatus?.ahead ?? 0}
-                    behind={panel.gitStatus?.behind ?? 0}
-                    compact={compactTabs}
-                    onChanged={handleBranchChanged}
-                    onRefresh={refreshAll}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 shrink-0 px-2 text-[11px]"
-                    leftIcon={<History className="size-3.5" strokeWidth={1.75} />}
-                    onClick={() => openCodeCommits(workspaceId)}
-                    aria-label={t('code:panel.commitsHistoryAria')}
-                  >
-                    {t('code:panel.commitsHistory')}
-                  </Button>
-                  <GitActionsMenu
-                    workspaceId={workspaceId}
-                    isRepo={repoKnown}
-                    ahead={panel.gitStatus?.ahead ?? 0}
-                    behind={panel.gitStatus?.behind ?? 0}
-                    onRefresh={refreshAll}
-                  />
-                </>
-              ) : null}
-            </div>
+            {changesContextBar}
             {workspaceId ? (
               <ChangesPanel
                 key={workspaceId}

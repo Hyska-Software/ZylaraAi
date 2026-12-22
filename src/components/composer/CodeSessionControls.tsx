@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   FileSearch,
   ListChecks,
@@ -24,10 +24,19 @@ import {
   Tooltip,
 } from '@/components/ui';
 import { JobsBar, PlanCard, SubagentList, TodoCard } from '@/components/agent';
+import {
+  AGENT_INFO_TILE,
+  AGENT_INFO_TILE_TONES,
+} from '@/components/agent/agentInfoStyles';
 import { AUTONOMOUS_MODE_WARNING_KEY, AUTONOMOUS_MODE_WARNING_TITLE_KEY } from '@/lib/permissionModes';
 import { effectivePlanMode, useChatStore, useCodeStore, useUiStore } from '@/lib/store';
 import type { PermissionMode } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import {
+  COMPOSER_TOOL_ACTIVE_CLASS,
+  COMPOSER_TOOL_CLASS,
+  COMPOSER_TOOL_ICON_CLASS,
+} from './composerStyles';
 import { GoalControls } from './GoalControls';
 
 /** Translation keys of the session permission labels (WORKBENCH §4/§6). */
@@ -57,19 +66,38 @@ const PERMISSION_ICONS: Record<PermissionMode, LucideIcon> = {
 const PERMISSION_ORDER: PermissionMode[] = ['read_only', 'review', 'edit', 'autonomous'];
 
 /** Estilo base dos pills de sessão (tokens do design system). */
-const PILL_CLASS_NAME =
-  'flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-medium text-foreground-muted transition-colors duration-150 hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-60';
+const PILL_CLASS_NAME = COMPOSER_TOOL_CLASS;
 
 /**
  * Toggle do modo Plano **somente ícone** (pedido de produto): mesma geometria
- * do botão do objetivo do `GoalControls` (size-8 circular), estado comunicado
- * por cor + `aria-pressed`/`aria-label`/tooltip.
+ * do botão do objetivo do `GoalControls` (32px, raio de tema), estado
+ * comunicado por cor + `aria-pressed`/`aria-label`/tooltip.
  */
-const PLAN_ICON_BUTTON_CLASS_NAME =
-  'flex size-8 shrink-0 items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-60';
+const PLAN_ICON_BUTTON_CLASS_NAME = cn(COMPOSER_TOOL_CLASS, COMPOSER_TOOL_ICON_CLASS);
 
 const PLAN_TITLE_ON_KEY = 'session.planTitleOn';
 const PLAN_TITLE_OFF_KEY = 'session.planTitleOff';
+
+/** Quiet Clesson note used when one of the info sections has no entries yet. */
+function SessionEmptyInfo({
+  icon: Icon,
+  children,
+}: {
+  icon: LucideIcon;
+  children: ReactNode;
+}) {
+  return (
+    <div className="ui-info-card relative flex min-w-0 shrink-0 items-center gap-2.5 overflow-hidden rounded-2xl px-3.5 py-3">
+      <span
+        aria-hidden
+        className={cn(AGENT_INFO_TILE, AGENT_INFO_TILE_TONES.neutral)}
+      >
+        <Icon className="size-4" strokeWidth={1.75} />
+      </span>
+      <p className="min-w-0 text-[12px] leading-relaxed text-foreground-muted">{children}</p>
+    </div>
+  );
+}
 
 export interface CodeSessionControlsProps {
   conversationId: string;
@@ -95,8 +123,9 @@ export interface CodeSessionControlsProps {
 }
 
 /**
- * Controles de sessão do composer no layout Code (WORKBENCH §6): chip do modo
- * de permissão (Leitura/Revisar/Editar/Autônomo), toggle do modo Plano e o
+ * Controles de sessão do composer no layout Code (WORKBENCH §6): trigger
+ * somente ícone do modo de permissão (Leitura/Revisar/Editar/Autônomo),
+ * toggle do modo Plano e o
  * popover "Plano e tarefas" (trigger somente ícone + indicadores; estado do
  * plano + progresso dos todos + jobs em segundo plano).
  *
@@ -205,15 +234,9 @@ export function CodeSessionControls({
             aria-label={tc('session.permissionAria', { mode: permissionLabel })}
             title={permissionDescription}
             disabled={permissionBusy}
-            className={cn(
-              PILL_CLASS_NAME,
-              'bg-transparent',
-              // Narrow composer: icon-only chip, like the Plano/goal toggles.
-              '@max-[42rem]:w-8 @max-[42rem]:justify-center @max-[42rem]:px-0',
-            )}
+            className={cn(PILL_CLASS_NAME, COMPOSER_TOOL_ICON_CLASS)}
           >
-            <PermissionIcon aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
-            <span className="truncate @max-[42rem]:hidden">{permissionLabel}</span>
+            <PermissionIcon aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-[min(18rem,calc(100vw-2rem))]">
@@ -257,16 +280,11 @@ export function CodeSessionControls({
           aria-pressed={planMode}
           disabled={planBusy}
           onClick={() => void togglePlanMode()}
-          className={cn(
-            PLAN_ICON_BUTTON_CLASS_NAME,
-            planMode
-              ? 'bg-accent-soft'
-              : 'bg-transparent text-foreground-muted hover:bg-surface-hover hover:text-foreground',
-          )}
+          className={cn(PLAN_ICON_BUTTON_CLASS_NAME, planMode && COMPOSER_TOOL_ACTIVE_CLASS)}
         >
           <ListChecks
             aria-hidden
-            className={cn('size-3.5 shrink-0', planMode ? 'text-accent' : undefined)}
+            className={cn('size-4 shrink-0', planMode ? 'text-accent' : undefined)}
             strokeWidth={1.75}
           />
         </button>
@@ -288,9 +306,9 @@ export function CodeSessionControls({
             type="button"
             aria-label={tc('session.planTitle')}
             title={tc('session.planTitle')}
-            className={cn(PILL_CLASS_NAME, 'justify-center bg-transparent px-2')}
+            className={cn(PILL_CLASS_NAME, 'gap-1 px-2')}
           >
-            <ListTodo aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
+            <ListTodo aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
             {todos.length > 0 ? (
               <span className="text-[11px] tabular-nums text-foreground-muted">
                 {todos.filter((todo) => todo.status === 'completed').length}/{todos.length}
@@ -310,13 +328,28 @@ export function CodeSessionControls({
             ) : null}
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-80">
-          <div className="flex max-h-96 flex-col gap-2 overflow-y-auto overscroll-contain p-2">
+        <PopoverContent
+          align="start"
+          side="top"
+          sideOffset={8}
+          collisionPadding={12}
+          className="w-[22rem] max-w-[calc(100vw-2rem)] p-0"
+        >
+          <div className="flex max-h-[min(32rem,calc(100dvh-10rem))] flex-col gap-2.5 overflow-y-auto overscroll-contain p-3">
             {planStateLabel ? (
-              <p className="px-1 text-[11px] font-medium text-foreground-muted">
-                {tc('session.planWithState', { state: planStateLabel })}
-              </p>
+              <div className="flex min-w-0 shrink-0 items-center gap-2 px-0.5">
+                <span
+                  aria-hidden
+                  className="flex size-5 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent ring-1 ring-inset ring-accent/25"
+                >
+                  <ListChecks className="size-3" strokeWidth={1.75} />
+                </span>
+                <p className="min-w-0 flex-1 break-words text-[11px] font-semibold leading-snug text-foreground-muted">
+                  {tc('session.planWithState', { state: planStateLabel })}
+                </p>
+              </div>
             ) : null}
+
             {plan ? (
               <PlanCard
                 plan={plan}
@@ -337,39 +370,30 @@ export function CodeSessionControls({
                 }}
               />
             ) : (
-              <p className="px-1 text-[12px] leading-relaxed text-foreground-muted">
-                {tc('session.noPlan')}
-              </p>
+              <SessionEmptyInfo icon={ListChecks}>{tc('session.noPlan')}</SessionEmptyInfo>
             )}
+
             {todos.length > 0 ? (
               <TodoCard todos={todos} scrollable={false} />
             ) : (
-              <p className="px-1 text-[12px] leading-relaxed text-foreground-muted">
-                {tc('session.noTasks')}
-              </p>
+              <SessionEmptyInfo icon={ListTodo}>{tc('session.noTasks')}</SessionEmptyInfo>
             )}
-            <div className="border-t border-border pt-2">
-              {jobs.length > 0 ? (
-                <JobsBar
-                  jobs={jobs}
-                  onKill={(jobId) => {
-                    void killJob(conversationId, jobId);
-                  }}
-                  onOpen={() => {
-                    void refreshJobs(conversationId);
-                  }}
-                />
-              ) : (
-                <p className="px-1 text-[12px] leading-relaxed text-foreground-muted">
-                  {tc('session.noJobs')}
-                </p>
-              )}
-            </div>
-            {draft ? null : (
-              <div className="border-t border-border pt-2">
-                <SubagentList conversationId={conversationId} />
-              </div>
+
+            {jobs.length > 0 ? (
+              <JobsBar
+                jobs={jobs}
+                onKill={(jobId) => {
+                  void killJob(conversationId, jobId);
+                }}
+                onOpen={() => {
+                  void refreshJobs(conversationId);
+                }}
+              />
+            ) : (
+              <SessionEmptyInfo icon={SquareTerminal}>{tc('session.noJobs')}</SessionEmptyInfo>
             )}
+
+            {draft ? null : <SubagentList conversationId={conversationId} />}
           </div>
         </PopoverContent>
       </Popover>

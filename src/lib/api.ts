@@ -39,6 +39,11 @@ import type {
   AgentThreadPage,
   ActiveTurnInfo,
   AppInfo,
+  AudioDictationEvent,
+  AudioDictationSession,
+  AudioDictationStatus,
+  AudioModelDownloadEvent,
+  AudioModelDownloadResult,
   ComputerActionRecord,
   ComputerControlTarget,
   ComputerPreview,
@@ -110,6 +115,7 @@ import type {
   ProviderValidation,
   Settings,
   SettingsView,
+  StartAudioDictationInput,
   SkillContent,
   SkillDraft,
   SkillSummary,
@@ -160,6 +166,28 @@ import type {
 export const COMPOSIO_SETTINGS_CONVERSATION = 'composio:settings';
 
 export const api = {
+  /* -------- ditado por voz local -------- */
+  getAudioDictationStatus: () => invoke<AudioDictationStatus>('get_audio_dictation_status'),
+  downloadAudioModel: (modelId: string, onEvent: (event: AudioModelDownloadEvent) => void) => {
+    const channel = new Channel<AudioModelDownloadEvent>();
+    channel.onmessage = onEvent;
+    return invoke<AudioModelDownloadResult>('download_audio_model', { modelId, onEvent: channel });
+  },
+  cancelAudioModelDownload: () => invoke<void>('cancel_audio_model_download'),
+  deleteAudioModel: (modelId: string) => invoke<AudioDictationStatus>('delete_audio_model', { modelId }),
+  startAudioDictation: (
+    input: StartAudioDictationInput,
+    onEvent: (event: AudioDictationEvent) => void,
+  ) => {
+    const channel = new Channel<AudioDictationEvent>();
+    channel.onmessage = onEvent;
+    return invoke<AudioDictationSession>('start_audio_dictation', { request: input, onEvent: channel });
+  },
+  stopAudioDictation: (sessionId: string) =>
+    invoke<void>('stop_audio_dictation', { sessionId }),
+  cancelAudioDictation: (sessionId: string) =>
+    invoke<void>('cancel_audio_dictation', { sessionId }),
+
   /* -------- app / settings -------- */
   appInfo: () => invoke<AppInfo>('app_info'),
   getSettings: () => invoke<SettingsView>('get_settings'),

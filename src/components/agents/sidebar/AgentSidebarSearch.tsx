@@ -1,5 +1,6 @@
 import { Search } from 'lucide-react';
 import { Kbd } from '@/components/ui';
+import { SIDEBAR_NAV_CLASS, SIDEBAR_NAV_ICON_CLASS } from '@/components/layout/sidebarStyles';
 import { cn } from '@/lib/utils';
 
 export interface AgentSidebarSearchProps {
@@ -16,21 +17,21 @@ export function AgentSidebarSearch({
   onOpen,
   className,
 }: AgentSidebarSearchProps) {
+  const keys = shortcut.split('+').filter(Boolean);
   return (
     <button
       type="button"
       aria-label={label}
       onClick={onOpen}
-      className={cn(
-        'flex h-9 w-full items-center gap-2 rounded-xl bg-surface-hover px-2.5 text-left text-[12px] text-foreground-muted',
-        'transition-colors duration-150 hover:bg-surface-active hover:text-foreground',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none',
-        className,
-      )}
+      className={cn(SIDEBAR_NAV_CLASS, className)}
     >
-      <Search aria-hidden className="size-3.5 shrink-0 text-foreground-subtle" />
+      <Search aria-hidden className={SIDEBAR_NAV_ICON_CLASS} strokeWidth={1.75} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      <Kbd>{shortcut}</Kbd>
+      <span className="ml-auto flex shrink-0 items-center gap-0.5">
+        {keys.map((key, index) => (
+          <Kbd key={`${key}-${index}`}>{key}</Kbd>
+        ))}
+      </span>
     </button>
   );
 }

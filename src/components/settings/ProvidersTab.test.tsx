@@ -380,7 +380,7 @@ describe('ProvidersTab — lista de provedores', () => {
     // The copy button becomes the primary action in this state.
     expect(
       (within(dialog).getByRole('button', { name: /Copiar link/ }) as HTMLButtonElement).className,
-    ).toContain('bg-foreground');
+    ).toContain('ui-btn-primary');
 
     await user.click(within(dialog).getByRole('button', { name: /Copiar link/ }));
     expect(mocks.copyText).toHaveBeenCalledWith(CHALLENGE.authUrl);

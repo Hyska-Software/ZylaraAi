@@ -1,6 +1,6 @@
 [package]
 name = "zylara"
-version = "0.19.6"
+version = "0.20.0"
 description = "Zylara — desktop AI chat harness (OpenCode Go / Zen / OpenAI ChatGPT plan)"
 authors = ["Zylara"]
 edition = "2021"
@@ -105,6 +105,13 @@ globset = "0.4"
 # Recursive filesystem watcher for the Code panel (RDCW/FSEvents/inotify).
 notify = "8"
 keyring = "4.2"
+# --- Ditado por voz local (docs/AUDIO.md) ---------------------------------
+# Captura nativa (WASAPI/CoreAudio/ALSA), reamostragem para 16 kHz e Whisper local.
+cpal = "0.18"
+rubato = "5.1"
+audioadapter-buffers = "5.1"
+unicode-segmentation = "1"
+whisper-rs = "0.16"
 
 [profile.dev]
 incremental = true

@@ -13,7 +13,7 @@
  * - `CacheChipSegment`: segmento `Zap + %` do chip dentro do `ContextMeter` (Code);
  * - `CacheDiagnostics`: corpo do painel de diagnóstico (compartilhado pelos dois).
  */
-import { useId, type ReactNode } from 'react';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Zap } from 'lucide-react';
 import { toast } from 'sonner';
@@ -32,6 +32,23 @@ import {
   formatCacheTtl,
 } from './cacheDiagnostics';
 import { requestCacheDiagnostics } from './cacheDiagnosticsRequest';
+import { ContextRow, ContextStatusPill } from './ContextMeterPrimitives';
+import {
+  CONTEXT_BAR_CLASS,
+  CONTEXT_CACHE_TRIGGER_CLASS,
+  CONTEXT_CTA_CLASS,
+  CONTEXT_GHOST_BUTTON_CLASS,
+  CONTEXT_KPI_GRID_CLASS,
+  CONTEXT_KPI_LABEL_CLASS,
+  CONTEXT_KPI_TILE_CLASS,
+  CONTEXT_KPI_VALUE_CLASS,
+  CONTEXT_NOTE_CLASS,
+  CONTEXT_POPOVER_CLASS,
+  CONTEXT_SECONDARY_LIST_CLASS,
+  CONTEXT_SECTION_CLASS,
+  CONTEXT_SECTION_TITLE_CLASS,
+  CONTEXT_STATUS_ROW_CLASS,
+} from './contextMeterStyles';
 
 type CacheTone = 'success' | 'warning' | 'danger' | 'muted' | 'accent';
 
@@ -213,25 +230,6 @@ function cacheStatusNote(cache: CacheConversationUi | null | undefined): string 
   }
 }
 
-function CacheRow({
-  label,
-  value,
-  title,
-}: {
-  label: string;
-  value: ReactNode;
-  title?: string;
-}) {
-  return (
-    <div className="flex min-w-0 items-baseline justify-between gap-3 text-[11px] leading-snug">
-      <span className="min-w-0 truncate text-foreground-muted">{label}</span>
-      <span className="shrink-0 tabular-nums text-foreground-muted" title={title}>
-        {value}
-      </span>
-    </div>
-  );
-}
-
 /**
  * Segmento `divisor + Zap + cache%` do gatilho do `ContextMeter` (Code).
  * Larguras fixas para o número não deslocar o anel de contexto.
@@ -277,7 +275,8 @@ export function CacheDiagnostics({ cache, className }: CacheDiagnosticsProps) {
   const { t } = useTranslation('agents');
   const compact = useAppStore((state) => state.settings.compactContextManager === true);
   const view = cacheView(cache);
-  const tone = TONE_CLASSES[toneFor(view.state, view.hit)];
+  const toneKey = toneFor(view.state, view.hit);
+  const tone = TONE_CLASSES[toneKey];
   const note = cacheStatusNote(cache);
   const hitLabel =
     view.hit != null
@@ -314,10 +313,10 @@ export function CacheDiagnostics({ cache, className }: CacheDiagnosticsProps) {
   };
 
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="min-w-0 text-[13px] font-semibold text-foreground">{t('cache.title')}</p>
-        <p className="shrink-0 tabular-nums text-[11px] text-foreground-muted">{hitLabel}</p>
+    <section className={cn(CONTEXT_SECTION_CLASS, 'flex flex-col gap-2 p-2.5', className)}>
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <p className={CONTEXT_SECTION_TITLE_CLASS}>{t('cache.title')}</p>
+        <ContextStatusPill tone={toneKey}>{hitLabel}</ContextStatusPill>
       </div>
 
       <div
@@ -332,7 +331,7 @@ export function CacheDiagnostics({ cache, className }: CacheDiagnosticsProps) {
             : t('cache.progressNoData')
         }
         title={t('cache.progressTitle')}
-        className="flex h-1.5 w-full overflow-hidden rounded-full bg-surface-active"
+        className={cn(CONTEXT_BAR_CLASS, 'h-2')}
       >
         {segments.map((segment) => (
           <div
@@ -347,81 +346,90 @@ export function CacheDiagnostics({ cache, className }: CacheDiagnosticsProps) {
         ))}
       </div>
 
-      <CacheRow label={t('cache.rows.read')} value={measured ? formatTokens(view.read) : '—'} />
-      <CacheRow
-        label={t('cache.rows.write')}
-        value={view.write > 0 ? formatTokens(view.write) : '—'}
-      />
-      <CacheRow label={t('cache.rows.uncached')} value={measured ? formatTokens(view.uncached) : '—'} />
+      <dl className={CONTEXT_KPI_GRID_CLASS}>
+        <div className={CONTEXT_KPI_TILE_CLASS}>
+          <dt className={CONTEXT_KPI_LABEL_CLASS}>{t('cache.rows.read')}</dt>
+          <dd className={CONTEXT_KPI_VALUE_CLASS}>{measured ? formatTokens(view.read) : '—'}</dd>
+        </div>
+        <div className={CONTEXT_KPI_TILE_CLASS}>
+          <dt className={CONTEXT_KPI_LABEL_CLASS}>{t('cache.rows.write')}</dt>
+          <dd className={CONTEXT_KPI_VALUE_CLASS}>
+            {view.write > 0 ? formatTokens(view.write) : '—'}
+          </dd>
+        </div>
+        <div className={CONTEXT_KPI_TILE_CLASS}>
+          <dt className={CONTEXT_KPI_LABEL_CLASS}>{t('cache.rows.uncached')}</dt>
+          <dd className={CONTEXT_KPI_VALUE_CLASS}>
+            {measured ? formatTokens(view.uncached) : '—'}
+          </dd>
+        </div>
+      </dl>
+
       {compact ? null : (
-        <CacheRow label={t('cache.rows.session')} value={sessionLabel} />
+        <div className={CONTEXT_SECONDARY_LIST_CLASS}>
+          <ContextRow label={t('cache.rows.session')} value={sessionLabel} />
+          <ContextRow
+            label={t('cache.rows.steady')}
+            value={view.steadyHit != null ? formatCacheHit(view.steadyHit) : '—'}
+          />
+          <ContextRow
+            label={t('cache.rows.ceiling')}
+            value={view.ceiling != null ? formatCacheHit(view.ceiling) : '—'}
+            title={t('cache.rows.ceilingTitle')}
+          />
+        </div>
       )}
-      {compact ? null : (
-        <CacheRow
-          label={t('cache.rows.steady')}
-          value={view.steadyHit != null ? formatCacheHit(view.steadyHit) : '—'}
-        />
-      )}
-      {compact ? null : (
-        <CacheRow
-          label={t('cache.rows.ceiling')}
-          value={view.ceiling != null ? formatCacheHit(view.ceiling) : '—'}
-          title={t('cache.rows.ceilingTitle')}
-        />
-      )}
-      <div className="flex min-w-0 items-baseline justify-between gap-3 text-[11px] leading-snug">
+
+      <div className={CONTEXT_STATUS_ROW_CLASS}>
         <span className="min-w-0 truncate text-foreground-muted">{t('cache.rows.state')}</span>
-        <span className="flex shrink-0 items-center gap-1.5 text-foreground">
-          <span aria-hidden className={cn('size-2 rounded-full', tone.dot)} />
+        <span className="flex shrink-0 items-center gap-1.5 font-medium text-foreground">
+          <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', tone.dot)} />
           {cacheStateLabel(view.state)}
         </span>
       </div>
+
       {compact ? null : (
-        <CacheRow
-          label={t('cache.rows.lastSample')}
-          value={
-            view.sample
-              ? t('cache.sampleValue', {
-                  step: view.sample.step,
-                  time: relativeTime(view.sample.at),
-                })
-              : '—'
-          }
-        />
-      )}
-      {compact || !view.breakLabel ? null : (
-        <CacheRow label={t('cache.rows.lastBreak')} value={view.breakLabel} />
-      )}
-      {compact ? null : <CacheRow label={t('cache.rows.ttl')} value={formatCacheTtl(view.ttlSeconds)} />}
-      {compact || view.savingsUsd == null ? null : (
-        <CacheRow label={t('cache.rows.savings')} value={formatCost(view.savingsUsd)} />
+        <>
+          <ContextRow
+            label={t('cache.rows.lastSample')}
+            value={
+              view.sample
+                ? t('cache.sampleValue', {
+                    step: view.sample.step,
+                    time: relativeTime(view.sample.at),
+                  })
+                : '—'
+            }
+          />
+          {view.breakLabel ? (
+            <ContextRow label={t('cache.rows.lastBreak')} value={view.breakLabel} />
+          ) : null}
+          <ContextRow label={t('cache.rows.ttl')} value={formatCacheTtl(view.ttlSeconds)} />
+          {view.savingsUsd != null ? (
+            <ContextRow label={t('cache.rows.savings')} value={formatCost(view.savingsUsd)} />
+          ) : null}
+        </>
       )}
 
       {compact || !note ? null : (
-        <p role="status" className="text-[11px] leading-snug text-foreground-muted">
+        <p role="status" className={cn(CONTEXT_NOTE_CLASS, 'text-foreground-muted')}>
           {note}
         </p>
       )}
 
-      {compact ? null : (
-        <p className="text-[10.5px] leading-snug text-foreground-subtle">{t('cache.formula')}</p>
-      )}
+      {compact ? null : <p className={CONTEXT_NOTE_CLASS}>{t('cache.formula')}</p>}
 
-      <div className="flex flex-col gap-1 border-t border-border pt-1.5">
+      <div className="flex flex-col gap-1.5 border-t border-border/60 pt-2">
         {compact ? null : (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="tabular-nums text-[11px] text-foreground-subtle">
+            <span className={cn(CONTEXT_NOTE_CLASS, 'tabular-nums')}>
               {t('cache.samples', { count: view.samples })}
             </span>
             {hasRawUsage ? (
               <button
                 type="button"
                 onClick={() => void copyRawUsage()}
-                className={cn(
-                  'rounded-md px-1.5 py-0.5 text-[11px] font-medium text-foreground-muted',
-                  'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                )}
+                className={CONTEXT_GHOST_BUTTON_CLASS}
               >
                 {t('cache.copyRaw')}
               </button>
@@ -432,17 +440,13 @@ export function CacheDiagnostics({ cache, className }: CacheDiagnosticsProps) {
           <button
             type="button"
             onClick={() => window.setTimeout(requestCacheDiagnostics, 0)}
-            className={cn(
-              'self-start rounded-md px-1.5 py-0.5 text-[11px] font-medium text-accent',
-              'transition-colors duration-150 hover:bg-accent-soft',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            )}
+            className={CONTEXT_CTA_CLASS}
           >
             {t('cache.fullDiagnostics')}
           </button>
         </PopoverClose>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -469,13 +473,7 @@ export function CacheHitChip({ cache, className }: CacheHitChipProps) {
           type="button"
           aria-label={cacheAriaLabel(cache)}
           aria-describedby={descriptionId}
-          className={cn(
-            'flex h-8 min-w-[5.5rem] shrink-0 items-center justify-center gap-1 rounded-full px-2',
-            'text-[11px] font-medium tabular-nums text-foreground-muted',
-            'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            className,
-          )}
+          className={cn(CONTEXT_CACHE_TRIGGER_CLASS, className)}
         >
           <Zap aria-hidden className={cn('size-3 shrink-0', tone.icon)} strokeWidth={2} />
           <span aria-hidden className="text-foreground-subtle">
@@ -494,9 +492,11 @@ export function CacheHitChip({ cache, className }: CacheHitChipProps) {
         align="end"
         sideOffset={8}
         aria-label={t('cache.popoverAria')}
-        className="w-72 p-3 shadow-lg"
+        className={CONTEXT_POPOVER_CLASS}
       >
-        <CacheDiagnostics cache={cache} />
+        <div className="p-3.5">
+          <CacheDiagnostics cache={cache} />
+        </div>
       </PopoverContent>
     </Popover>
   );

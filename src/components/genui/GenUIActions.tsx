@@ -14,13 +14,10 @@ export interface GenUIActionsProps {
 const TONES = ['primary', 'secondary', 'ghost'] as const;
 type ActionTone = (typeof TONES)[number];
 
-/**
- * GenUI keeps the button look it had before the borderless pass: cards and
- * actions in generated UI are intentionally framed.
- */
+/** Variantes compartilhadas do `Button`; sem moldura própria na GenUI. */
 const TONE_CLASS: Record<ActionTone, string> = {
   primary: '',
-  secondary: 'border border-border bg-surface-raised hover:border-border-strong hover:bg-surface-hover',
+  secondary: '',
   ghost: '',
 };
 
@@ -97,7 +94,7 @@ export function GenUIActions({ props }: GenUIActionsProps) {
     <div
       role="group"
       aria-label={t('actions.group')}
-      className={cn('flex flex-wrap items-center gap-2', align === 'end' ? 'justify-end' : 'justify-start')}
+      className={cn('genui-actions genui-reveal flex flex-wrap items-center gap-2', align === 'end' ? 'justify-end' : 'justify-start')}
     >
       {items.map((item, index) => {
         const iconName = item.icon || (item.kind === 'copy' ? 'copy' : '');
@@ -111,7 +108,7 @@ export function GenUIActions({ props }: GenUIActionsProps) {
             disabled={busyIndex !== null && busyIndex !== index}
             leftIcon={Icon ? <Icon aria-hidden className="size-4" /> : undefined}
             onClick={() => void run(item, index)}
-            className={cn('max-w-full', TONE_CLASS[item.tone])}
+            className={cn('genui-action max-w-full', TONE_CLASS[item.tone])}
             title={item.label}
           >
             <span className="truncate">{item.label}</span>

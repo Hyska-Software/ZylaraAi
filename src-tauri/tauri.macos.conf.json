@@ -9,6 +9,7 @@
     "macOS": {
       "minimumSystemVersion": "11.0",
       "hardenedRuntime": true,
+      "entitlements": "Entitlements.plist",
       "dmg": {
         "background": "../installer/macos/dmg-background.png",
         "windowSize": {

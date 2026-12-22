@@ -191,7 +191,7 @@ export function AgentRevisionDialog({
                   key={key}
                   type="button"
                   onClick={() => setPrompt(example)}
-                  className="max-w-full rounded-full bg-surface-hover px-2.5 py-1 text-left text-[11px] text-foreground-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                  className="ui-btn-capsule max-w-full rounded-full px-2.5 py-1 text-left text-[11px] text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                 >
                   <span className="line-clamp-1">{example}</span>
                 </button>

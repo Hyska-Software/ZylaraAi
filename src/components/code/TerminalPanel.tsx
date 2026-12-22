@@ -20,6 +20,8 @@ import { CircleStop, Eraser, Plus, RotateCcw, SquareTerminal, X } from 'lucide-r
 // back to normal DOM flow (visible "WWWW…" measure text and broken rows).
 import '@xterm/xterm/css/xterm.css';
 import { Slot } from '@/components/plugins/ui/Slot';
+import { useSlidingIndicator } from '@/components/ui/sliding-indicator';
+import { RightPanelEmptyState } from '@/components/layout/RightPanelPrimitives';
 
 import {
   Button,
@@ -83,6 +85,16 @@ export function TerminalPanel({
   const atLimit = used >= limit;
   const blocked = atLimit;
   const outputId = surface === 'center' ? 'terminal-output-center' : 'terminal-output';
+  // Same sliding tonal pill as the chat/session tabs in the Code strip: the
+  // terminal tabs keep only text/glyph state and this indicator paints the active
+  // capsule (re-measured on activation, add/remove and reorder).
+  const activeTabId = tabs.some((tab) => tab.id === activeId) ? activeId : null;
+  const tabIndicatorKey = `${activeTabId ?? ''}\u0000${tabs.map((tab) => tab.id).join('\u0000')}`;
+  const tabIndicator = useSlidingIndicator(
+    tabStripRef,
+    '[data-terminal-tab-selected="true"]',
+    tabIndicatorKey,
+  );
 
   useEffect(() => {
     const container = containerRef.current;
@@ -190,7 +202,7 @@ export function TerminalPanel({
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col bg-surface', className)}>
       {showTabStrip ? (
-        <div className="flex h-8 shrink-0 items-center gap-1 border-b border-border px-2">
+        <div className="flex h-8 shrink-0 items-center gap-1 px-2">
         <Slot name="code.terminal.toolbar" owner={{ layout: 'code' }} />
         <SortableList
           ids={tabs.map((tab) => tab.id)}
@@ -211,8 +223,25 @@ export function TerminalPanel({
                 // Suppress WebView2 autoscroll on middle click.
                 if (event.button === 1) event.preventDefault();
               }}
-              className="scrollbar-none flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+              className="scrollbar-none relative flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
             >
+              <span
+                aria-hidden="true"
+                data-terminal-tab-indicator=""
+                data-ready={tabIndicator.ready ? 'true' : 'false'}
+                className="ui-code-tab-indicator"
+                style={
+                  tabIndicator.placed
+                    ? {
+                        width: tabIndicator.width,
+                        height: tabIndicator.height,
+                        transform: `translate3d(${tabIndicator.left}px, ${tabIndicator.top}px, 0)`,
+                        borderRadius: tabIndicator.radius || undefined,
+                        opacity: 1,
+                      }
+                    : { opacity: 0 }
+                }
+              />
               {tabs.map((tab) => {
                 const selected = activeId === tab.id;
                 const itemProps = sortable.itemProps(tab.id);
@@ -220,6 +249,7 @@ export function TerminalPanel({
                   <div
                     key={tab.id}
                     role="presentation"
+                    data-terminal-tab-selected={selected ? 'true' : undefined}
                     {...sortable.dropProps(tab.id)}
                     onAuxClick={(event) => {
                       if (event.button !== 1) return;
@@ -227,9 +257,9 @@ export function TerminalPanel({
                       closeTab(tab);
                     }}
                     className={cn(
-                      'flex h-7 max-w-40 shrink-0 items-center rounded-lg text-[12px] transition-colors duration-150',
+                      'relative z-[1] flex h-7 max-w-40 shrink-0 items-center rounded-lg text-[12px] transition-colors duration-150',
                       selected
-                        ? 'bg-surface-active text-foreground'
+                        ? 'text-foreground'
                         : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
                       sortableDropClassHorizontal,
                     )}
@@ -261,7 +291,7 @@ export function TerminalPanel({
                         if (!event.defaultPrevented) handleTabKeyDown(event, tab.id);
                       }}
                       className={cn(
-                        'flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-l-lg pl-2 pr-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                        'ui-code-tab-trigger flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-l-lg pl-2 pr-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                         !sortable.disabled && 'cursor-grab active:cursor-grabbing',
                       )}
                     >
@@ -286,7 +316,7 @@ export function TerminalPanel({
                       aria-label={t('code:terminal.closeTabAria', { title: tab.title })}
                       title={t('code:terminal.closeTabTitle')}
                       onClick={() => closeTab(tab)}
-                      className="mr-0.5 flex size-6 shrink-0 items-center justify-center rounded-md text-foreground-subtle transition-colors duration-150 hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                      className="ui-btn-capsule-hover mr-0.5 flex size-6 shrink-0 items-center justify-center rounded-md text-foreground-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
                       <X aria-hidden className="size-3.5" />
                     </button>
@@ -367,7 +397,7 @@ export function TerminalPanel({
         <div
           role="alert"
           title={error.detail}
-          className="flex shrink-0 items-center gap-2 border-b border-border bg-danger-soft/40 px-3 py-2 text-[12px] text-danger"
+          className="mx-2 mt-2 flex shrink-0 items-center gap-2 rounded-xl bg-danger-soft/60 px-3 py-2 text-[12px] text-danger ring-1 ring-inset ring-danger/20"
         >
           <span className="min-w-0 flex-1">{error.message}</span>
           {error.canRetry ? (
@@ -389,26 +419,33 @@ export function TerminalPanel({
         id={outputId}
         aria-labelledby={active ? `terminal-tab-${active.id}` : undefined}
         aria-busy={loading || undefined}
-        className="relative min-h-0 flex-1 overflow-hidden bg-surface"
+        className={cn(
+          'relative mx-2 mb-2 min-h-0 flex-1 overflow-hidden bg-surface',
+          showTabStrip && 'mt-2',
+        )}
       >
         <div ref={containerRef} className="absolute inset-0" />
         {tabs.length === 0 && !loading ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
-            <p className="text-[13px] font-medium text-foreground">{t('code:terminal.empty.title')}</p>
-            <p className="max-w-64 text-[12px] leading-relaxed text-foreground-muted">
-              {t('code:terminal.empty.description')}
-            </p>
-            <Button
-              ref={emptyCtaRef}
-              variant="secondary"
-              size="sm"
-              className="mt-1"
-              disabled={loading || blocked}
-              title={atLimit ? t('code:terminal.limitHint', { limit }) : undefined}
-              onClick={() => void openTerminal(surface, conversationId)}
-            >
-              {t('code:terminal.open')}
-            </Button>
+          <div className="absolute inset-0 flex items-center justify-center p-4">
+            <RightPanelEmptyState
+              icon={SquareTerminal}
+              tone="neutral"
+              title={t('code:terminal.empty.title')}
+              description={t('code:terminal.empty.description')}
+              className="w-full max-w-80"
+              action={
+                <Button
+                  ref={emptyCtaRef}
+                  variant="primary"
+                  size="sm"
+                  disabled={loading || blocked}
+                  title={atLimit ? t('code:terminal.limitHint', { limit }) : undefined}
+                  onClick={() => void openTerminal(surface, conversationId)}
+                >
+                  {t('code:terminal.open')}
+                </Button>
+              }
+            />
           </div>
         ) : null}
         {loading && tabs.length === 0 ? (
@@ -422,7 +459,7 @@ export function TerminalPanel({
       <div
         role="status"
         aria-live="polite"
-        className="flex h-6 shrink-0 items-center gap-3 border-t border-border px-3 text-[11px] text-foreground-muted"
+        className="flex h-6 shrink-0 items-center gap-3 border-t border-border/60 bg-surface/60 px-3 text-[11px] text-foreground-muted"
       >
         <span className="min-w-0 flex-1 truncate" title={active?.cwd || undefined}>
           {active ? active.cwd || active.title : t('code:terminal.noneActive')}

@@ -53,14 +53,19 @@ preferences page:
 | Surface | File(s) | Notes |
 | --- | --- | --- |
 | Agent editor page | `src/components/agents/AgentEditorPage.tsx` | Dedicated full-height form with ambient backdrop, responsive hero, 7-tab `AgentTab` strip, scrollable tab body, persistent save footer, `AgentSection`s, capability lists, memory/avatar/boundary panels. See §7.3 for the page-specific composition. |
-| Agent home / profile welcome | `src/components/agents/AgentHome.tsx` | Avatar hero with halo, status pills, starters, recent-thread surface. |
-| Overview dashboard | `src/components/agents/AgentOverviewView.tsx` | Ambient shell, clock surface, stat tile grid, agenda/attention sections. |
+| Agent home / profile welcome | `src/components/agents/AgentHome.tsx` | Flat dot-grid welcome (no ambient glow/halo), unframed 64px avatar hero, status pills, `ui-card` starters, recent-thread surface. |
+| Overview dashboard | `src/components/agents/AgentOverviewView.tsx` | **Migrated to Clesson** (`docs/DESIGN.md` §5.1/§15.1): flat canvas, `.ui-card` header/clock/stat/section cards, `.ui-info-card` loading/error panels, tonal empty-state wells inside sections. |
+| Routines page & playbooks | `src/components/agents/AgentRoutinesView.tsx`, `AgentPlaybooksView.tsx`, `AgentRoutineRunsDialog.tsx` | **Migrated to Clesson**: flat canvas, `.ui-card` header/calendar/list/playbooks cards, tonal rows and wells for calendar cells/empty/inline errors/run history, `.ui-info-card` page loading/error. |
+| Task board dialog | `src/components/agents/AgentTaskBoardDialog.tsx`, `AgentTaskResponseForm.tsx` | **Migrated to Clesson**: shared `.ui-card` Dialog with inset header tile, tonal toolbar, horizontal lane wells (`bg-surface/60`), `.ui-card` task cards, tonal response form and loading/error wells; per-lane vertical scroll. |
+| Activity dialog | `src/components/agents/AgentActivityDialog.tsx` | **Migrated to Clesson**: shared `.ui-card` Dialog with inset header tile, section count pills, tonal `bg-surface/60` rows, warning/danger wells, tonal empty state and semantic action buttons. |
+| Subagents dialog | `src/components/agents/AgentSubagentsDialog.tsx` | **Migrated to Clesson**: shared `.ui-card` Dialog with inset tile header, `.ui-card` subagent cards with status-toned icon tiles and badges, tonal loading/empty/error wells, tonal transcript well and secondary footer actions. |
 | Statistics page | `src/components/agents/AgentStatsView.tsx` | Ambient shell, period pill group, stat tiles, chart/table sections. |
 | Work view | `src/components/agents/AgentWorkView.tsx` | Ambient shell, filter pill group, section rows (`Row`). |
-| Team / roster + archived | `src/components/agents/TeamView.tsx` | Ambient shell, empty state with template cards, agent cards, archived rows. |
+| Team / roster + archived | `src/components/agents/TeamView.tsx` | **Migrated to Clesson** (`docs/DESIGN.md` §5.1): flat canvas, `.ui-card` header/roster/archived cards, `.ui-info-card` loading/error/empty states, accent wash + rail for pinned agents; `AgentTopBar` remains the only chrome row. |
 | Memory panel (embedded/default) | `src/components/agents/AgentMemoryPanel.tsx` | `appearance="surfaces"` (default) — used in the editor Memory tab. |
 | Avatar picker | `src/components/agents/AgentAvatarPicker.tsx` | Preview surface with ambient/grid, `AgentTab` tabs, swatch tiles. |
-| Template gallery | `src/components/agents/AgentTemplateGallery.tsx` | Selectable cards with hover/selected hairline. |
+| Template gallery | `src/components/agents/AgentTemplateGallery.tsx` | **Migrated to Clesson**: selectable `.ui-card rounded-2xl bg-surface` tiles with accent wash + left rail when selected. |
+| Templates & AI builder dialogs | `src/components/agents/AgentTemplatesDialog.tsx`, `AgentBuilderDialog.tsx` | **Migrated to Clesson**: shared `Dialog` (`.ui-card`) with inset header tile + 1px divider, `.ui-info-card` hint and primary loading CTA. |
 | Action boundaries | `src/components/agents/AgentBoundaryRules.tsx` | `AgentSection`, form surface, decision rows with status rail. |
 | Settings → Agents intro/warning | `src/components/settings/AgentsTab.tsx` | Only the intro card and the computer-use warning frame; shared `Settings*` primitives are unchanged. |
 
@@ -72,19 +77,34 @@ must not receive `agent-*` utilities:
 - `src/components/agents/AgentPanel.tsx` — tab strip (Screen / Routines /
   Browser / Data) is identical to the previous release.
 - `src/components/agents/AgentPanelScreen.tsx`,
-  `AgentPanelRoutines.tsx`, `AgentPanelBrowser.tsx` — untouched.
-- `src/components/agents/AgentPanelData.tsx` — sections keep
-  `panelSectionClass = 'min-w-0 rounded-xl bg-surface-hover p-2.5 @min-[28rem]:p-3'`
-  (no `agent-frame`, no `agent-reveal`).
+  `AgentPanelRoutines.tsx`, `AgentPanelBrowser.tsx`, `AgentPanelData.tsx` —
+  migrated to the compact Clesson panel recipe: `.ui-card` console/workspace/activity
+  cards on Screen, `.ui-card` summary/logs/routine cards on Routines, `.ui-card`
+  browser/preview cards and `RightPanelEmptyState` states on Browser, and six
+  `.ui-card` sections on Data; all use the `RightPanelHeading` /
+  `RightPanelIconTile` identity rows and tonal `bg-surface/60` rows/wells. Screen's
+  selected environment option cards use the `accent-soft` wash plus check indicator
+  and never a left-edge accent rail. No `agent-*` utilities, ambient backdrop or
+  editorial reveal motion are used.
+- `src/components/agents/sidebar/AgentSidebarFooter.tsx` — plugin sidebar tabs use
+  `appearance="inset"` (`PluginSidebarTabStrip`/`PluginSidebarTabHost`), matching
+  the Clesson Chat/Code sidebars.
+- Agent plugin surfaces use the Clesson hosts: `PluginDockTabHost` `appearance="panel"`
+  (padded `.ui-card` body in `AgentPanel`/`PluginDockPanel`), the Clesson
+  `PluginPageHeader`/`Badge` for plugin pages and takeovers, and tokenized inset
+  chips for declarative `Slot` actions.
+- `src/components/agents/AgentPanel.tsx` — tab strip (Screen / Routines /
+  Browser / Data) is identical to the previous release.
 - The Data tab's embedded memory section renders
-  `<AgentMemoryPanel … appearance="classic" />`.
+  `<AgentMemoryPanel … appearance="classic" />` inside its `.ui-card` section.
 
 Why: the right panel is a narrow, dense, always-on companion dock shared with the
-Screen/Routines/Browser tabs and overlays. Editorial framing, ambient backdrop
-blobs and staggered entry would add noise and vertical cost there. The exception
-is deliberately narrow and is asserted in `AgentMemoryPanel.test.tsx` ("keeps
-the classic chrome for the right side panel": tablist has `rounded-lg`, no
-`agent-frame` anywhere in the DOM).
+Screen/Routines/Browser tabs and overlays. Even on the migrated tabs the editorial
+framing, ambient backdrop blobs and staggered entry of `AgentSurfaces` would add
+noise and vertical cost, so the panel uses only the compact Clesson cards and
+shared right-panel primitives. The exception is deliberately narrow and is
+asserted in `AgentMemoryPanel.test.tsx` ("keeps the classic chrome for the right
+side panel": tablist has `rounded-lg`, no `agent-frame` anywhere in the DOM).
 
 ### 2.3 The `AgentMemoryPanel` appearance contract
 
@@ -210,7 +230,8 @@ Agent surfaces stay within the global Inter/JetBrains stack (`docs/DESIGN.md`
 
 | Role | Classes |
 | --- | --- |
-| Page title (overview/team/work) | `text-lg font-semibold tracking-tight text-foreground` |
+| Page title (Clesson header: overview/team) | `text-[15px] font-semibold tracking-tight text-foreground` |
+| Page title (legacy `AgentSurface` dashboard: work) | `text-lg font-semibold tracking-tight text-foreground` |
 | Page title (stats, editor, home) | `text-xl`/`text-2xl font-semibold tracking-tight` |
 | Editor kicker overline | `text-[10.5px] font-semibold uppercase tracking-[0.16em] text-accent` |
 | Section title (`AgentSection`) | `text-sm font-semibold tracking-tight text-foreground` (`h2`) |
@@ -389,7 +410,7 @@ raw color classes, to `AgentIconTile`, `AgentSection`, and `AgentStatTile`.
 - Non-interactive, hidden from assistive tech, fills the nearest positioned
   ancestor (`relative`). Content must sit above it (`relative z-10`) when the
   backdrop is a direct sibling of interactive UI.
-- Used on full-page shells: editor, overview, stats, work, team; on the full
+- Used on full-page shells: editor, stats, work; on the full
   available width of the `AgentWelcome` center panel (content remains
   `max-w-3xl`); and on the avatar-picker preview (`agent-ambient` + `agent-grid`
   inline, without blobs).
@@ -470,7 +491,7 @@ Anatomy:
 ```
 
 - `titleId` is how the surrounding `<section aria-labelledby="…">` links to the
-  `h2` (see Overview agenda/activity, Stats daily/models).
+  `h2` (see Stats daily/models; Overview now uses its own Clesson section card).
 - `action` hosts compact trailing controls or count pills:
   - accent count pill: `agent-frame rounded-full bg-accent-soft/60 px-2.5 py-1 text-[11px] font-medium tabular-nums text-accent`
   - neutral count pill: `agent-frame rounded-full bg-surface/70 px-2.5 py-0.5 text-[11px] tabular-nums text-foreground-muted`
@@ -609,24 +630,25 @@ other layouts. It renders the avatar without a default background:
   `min-h-0 flex-1 overflow-y-auto` region; keep content `relative z-10`.
 - The backdrop is fixed behind the scroll area (`absolute inset-0`); content
   scrolls over it.
-- `AgentWelcome` separates the full-width ambient backdrop from its constrained
-  content column:
+- `AgentWelcome` shares the flat empty-state recipe of Chat/Code (no ambient
+  backdrop): a full-width decorative layer holding **only** `.agent-grid`
+  (masked dot grid), above the constrained `max-w-2xl` content column:
   ```tsx
-  <div className="relative mx-auto flex w-full flex-col items-center …">
-    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-16 bottom-0 overflow-hidden">
-      <AgentAmbientBackdrop className="opacity-80" />
+  <div className="relative isolate flex min-h-full w-full flex-col items-center justify-center self-stretch overflow-hidden">
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div className="agent-grid absolute inset-0" />
     </div>
-    <div className="relative mx-auto w-full max-w-3xl px-5 sm:px-6">
+    <div className="relative z-10 mx-auto flex w-full max-w-2xl flex-col items-center px-5 pb-10 pt-6 text-center sm:px-6 sm:pt-10">
       {/* hero, starters and recent conversations */}
     </div>
   </div>
   ```
-  The backdrop spans the entire available center panel width; only content is
-  constrained. The wrapper is decorative and non-interactive.
+  The dot grid spans the entire available center panel width; only the content is
+  constrained.
 
 ### 7.2 Page headers
 
-**Dashboard header (Overview / Work / Team / Stats):**
+**Legacy dashboard header (Work / Stats):**
 
 ```tsx
 <header className="flex flex-wrap items-start justify-between gap-3">
@@ -649,6 +671,9 @@ other layouts. It renders the avatar without a default background:
   `PageContent.flex.flex-col.gap-3.px-6.py-5`.
 - Back buttons are framed ghost controls:
   `agent-frame h-8 rounded-xl bg-surface-raised/60 px-2.5 text-foreground-muted hover:bg-surface-hover/80 hover:text-foreground`.
+- Overview and Team use the Clesson header band instead: `.ui-card rounded-2xl
+  bg-surface` with an `AgentIconTile`, 15px semibold title, 11.5px muted
+  subtitle and borderless ghost actions (no framed refresh button).
 
 **Editor hero header:**
 
@@ -662,34 +687,42 @@ other layouts. It renders the avatar without a default background:
   `agent-frame flex max-w-[17rem] items-center gap-1.5 rounded-full bg-surface-raised/70 px-2.5 py-1 text-[11px] font-medium text-foreground-muted`
   with a `size-3.5` accent icon (`Cpu` for model, `ShieldCheck` for permission).
 
-**Home / profile welcome (`AgentWelcome`):**
+**Home / empty-conversation welcome (`AgentWelcome`):**
 
-- Centered column `w-full max-w-3xl`, padded `px-5 pb-10 pt-6 sm:px-6 sm:pt-10`,
-  over a clipped ambient backdrop (`-top-16`) that spans the entire available
-  center panel width (`inset-x-0`). The hero, starters and recent list remain
-  inside the narrower `max-w-3xl` content column.
+- Centered column `w-full max-w-2xl`, padded `px-5 pb-10 pt-6 sm:px-6 sm:pt-10`,
+  over a full-width decorative layer holding **only** the masked dot grid
+  (`.agent-grid`); no `.agent-ambient`, blobs, avatar halo or glow layers. This
+  matches the flat Clesson empty-state recipe of `WelcomeScreen` and
+  `CodeWelcomeScreen` (`docs/DESIGN.md` §6.1). Content sits at `relative z-10`.
 - The identity/actions hero is deliberately unframed:
-  `relative flex w-full flex-col items-center py-7 text-center sm:py-9`.
-  Let the ambient backdrop and spacing establish the grouping; do not add a
-  card behind the avatar, identity, metadata or action buttons.
-- Centered `AgentAvatar size="lg"` button with no backing tile (`.agent-halo`
-  behind it and hover/focus-visible pencil badge bottom-right),
-  then the agent name (`text-2xl sm:text-3xl`, `break-words`), role/department,
-  and optional description (`max-w-xl`, `text-[14px] leading-relaxed`).
-- Status pills: model (neutral frame + accent `Cpu`), workspace/permission
-  (`agent-frame-strong bg-accent-soft/70 text-accent` + `Pin`), usage
-  (`agent-frame bg-surface-raised/70 tabular-nums` + accent `Gauge`); each
-  uses `px-3 py-1.5`, wraps, and truncates long labels.
-- Actions follow the metadata with 24px separation: primary "new conversation"
-  + secondary "main conversation" (only when a main thread exists) + ghost edit.
-- Starters are a separate section, not nested in the hero: centered section
-  label with a small `AgentIconTile` (`Sparkles`) + 11px uppercase title, then
-  buttons
-  `agent-frame agent-lift agent-reveal max-w-full rounded-xl bg-surface-raised/70 px-3.5 py-2.5 text-left text-[12px] text-foreground-muted hover:bg-surface-hover hover:text-foreground`,
-  staggered `animationDelay: min(index * 35, 210)ms`.
-- Recent conversations are another section: neutral `MessageSquare` icon tile +
-  uppercase section title + visible count, then an
-  `AgentSurface className="overflow-hidden rounded-2xl"` containing semantic
+  `agent-reveal flex w-full flex-col items-center`. Do not add a card behind the
+  avatar, identity, metadata or action buttons.
+- Centered avatar button with no backing tile or halo: `AgentAvatar size="lg"`
+  rendered at 64px (`className="size-16 text-[34px]"`) with a hover/focus-visible
+  pencil badge (`size-7 rounded-xl bg-surface-raised text-foreground-muted ring-1 ring-inset ring-border`),
+  then the agent name (`text-[32px] font-semibold leading-tight tracking-tight`,
+  `break-words`), a `role · department` line (omitted when both are empty) and the
+  optional description (`max-w-xl`, `text-[15px] leading-relaxed`).
+- Status pills: model and usage use the neutral framed pill
+  (`agent-frame ... rounded-full bg-surface-raised/70 px-3 py-1.5 text-[11px] font-medium text-foreground-muted backdrop-blur-sm`)
+  with accent `Cpu`/`Gauge` icons (`strokeWidth={1.75}`); workspace/permission
+  uses `agent-frame-strong bg-accent-soft/70 text-accent` with `Pin`; each wraps,
+  truncates long labels and keeps tabular numbers on usage.
+- Actions follow the hero with 24px separation and `size="md"` (36px) buttons via
+  `leftIcon`: the primary gradient **New conversation** (`variant="primary"`),
+  secondary **Main conversation** (only when a main thread exists) and ghost
+  **Edit agent**.
+- Starters are a separate section (`mt-8`, `aria-labelledby`): centered label with
+  a small accent `AgentIconTile` (`Sparkles`, `size="sm"`) + 11px uppercase title,
+  then a `grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-2` of
+  `.ui-card agent-reveal group rounded-2xl bg-surface px-4 py-3.5` cards with an
+  accent `AgentIconTile`, 13.5px medium text (`line-clamp-2`) and a trailing
+  `ArrowUpRight` that nudges/colorizes on hover. Stagger header at 70ms and cards
+  at `110 + index * 45ms`; hover uses `.agent-lift` and icon scale only when
+  `reduceMotion` is off.
+- Recent conversations are another section (`mt-8`, `aria-labelledby`): neutral
+  `MessageSquare` icon tile + uppercase section title + neutral count pill, then
+  an `AgentSurface className="overflow-hidden rounded-2xl"` containing semantic
   `<ul>/<li>` full-width rows separated by
   `border-b border-border/60 last:border-b-0`, `min-h-14`, muted preview,
   `hover:bg-surface-hover/70`, time hidden below `sm`, and trailing
@@ -942,8 +975,7 @@ group:
   adds the 1px rise. Rows inside a bordered `AgentSurface` list (home recent
   threads) use `hover:bg-surface-hover/70` and stay still (no lift on full-width
   stacked rows).
-- **Selectable card** (Team agent cards, templates, avatar swatches, archived
-  rows, pickers):
+- **Selectable card** (avatar swatches and pickers still on the agent surfaces):
   ```tsx
   <button type="button" aria-pressed={selected}
     className={cn(
@@ -958,20 +990,29 @@ group:
   </button>
   ```
   - Selected state = strong frame + accent-soft fill + visible top hairline.
-  - Template cards add a footer hint (`Bot` + "Use template" in accent 10px)
-    with an `ArrowUpRight` that slides in on hover
-    (`-translate-x-1 opacity-0 → group-hover:translate-x-0 group-hover:opacity-100`,
-    200ms `ease-out-soft`).
-  - Team agent cards are `rounded-2xl` cards with hover `bg-surface-hover/60`
-    and `focus-within:bg-surface-hover/40`, containing a primary button
-    (avatar + name + role/description/capability badges) and footer actions/menu
-    (`…`), plus a pin indicator and usage line.
-- Archived rows: `agent-frame agent-lift flex items-center gap-3 rounded-xl bg-surface/60 p-3 transition-colors hover:bg-surface-hover/60`
-  with avatar, name/role meta, Restore + Delete ghost buttons.
-- Team empty roster: centered icon tile (`size-14 rounded-2xl bg-surface-hover text-accent`),
-  2xl title, muted description, 3 template preview cards
-  (`agent-frame agent-lift agent-reveal rounded-xl bg-surface-raised/70 p-3`),
-  and CTA row (create, create with AI, templates, stats, import).
+- **Clesson catalog cards** (Equipe roster, templates, archived rows) follow
+  `docs/DESIGN.md` §5.1 instead of the ambient recipe:
+  - Agent and template cards use `.ui-card agent-reveal agent-lift rounded-2xl
+    bg-surface` (`hover:bg-surface-hover/80`, `focus-within:bg-surface-hover/60`)
+    with no `.agent-frame`, backdrop blur or ambient backdrop.
+  - Pinned agents and the selected template use a subtle `bg-accent-soft/30`
+    wash, a 0.5px accent left rail and a pin badge/accent title. Do not add a
+    persistent `ring-1` to `.ui-card` (the utility replaces the card shadow).
+  - Template cards keep the footer hint (`Bot` + "Use template" in accent 11px)
+    with an `ArrowUpRight` that nudges on hover (200ms `ease-out-soft`).
+  - Team agent cards contain a primary button (avatar + name + role/description/
+    capability badges) and footer actions (Talk secondary, Edit ghost, Archive
+    icon), plus model/thread/activity meta and usage line.
+- Archived rows: `.ui-card agent-reveal agent-lift flex flex-wrap items-center gap-3 rounded-2xl bg-surface p-3`
+  with avatar, name/role meta, Restore secondary and Delete ghost (danger hover).
+- Team empty roster: `.ui-info-card rounded-2xl bg-surface/80` with a centered
+  `AgentIconTile`, xl title, muted description, 3 tonal template preview buttons
+  (`rounded-xl bg-surface/90 ring-1 ring-inset ring-border`) and the CTA row
+  (create, create with AI, templates, stats, import). Loading/error use
+  `.ui-info-card`; loading also renders `.agent-skeleton` tiles inside `.ui-card`
+  tiles. The content header uses `.ui-card rounded-2xl bg-surface` with the
+  title, subtitle and page actions (Stats/Import ghost, Templates ghost, Create
+  with AI secondary, Create agent primary).
 - Use `Badge` from `@/components/ui` with the matching semantic tone for
   statuses; don't invent custom badge fills.
 
@@ -1009,28 +1050,35 @@ Memory items (default surfaces) and boundary rules share the "rail" pattern:
 
 ### 7.9 Dashboards (Overview & Stats)
 
-- **Overview** (`AgentOverviewView`):
-  - Ambient shell + header (Sparkles lg tile, title/subtitle, framed refresh
-    `IconButton`).
-  - Clock banner: `AgentSurface` (`mt-4 px-4 py-3.5 sm:px-5`) containing
-    `role="timer"` with `aria-label`; `agent-frame-strong size-10 rounded-xl
-    bg-accent-soft text-accent` clock tile, `text-2xl sm:text-3xl tabular-nums`
-    time and muted date.
-  - Load error alert:
-    `role="alert" agent-frame-strong mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-danger-soft px-4 py-3`
-    with danger `AgentIconTile`, message, and ghost Retry button.
-  - First-load state: `role="status"` wrapper with
-    `AgentSurface className="flex min-h-40 flex-col items-center justify-center gap-3 px-4 py-8 text-[13px] text-foreground-muted"`,
-    `Spinner size="sm"`, loading label.
-  - Stat grid: 4 `AgentStatTile`s (delays 0/40/80/120); attention tone switches
-    to `warning` when count > 0, else `neutral`.
-  - Agenda / agents / activity: `<section aria-labelledby="...">` wrapping
-    `AgentSection` with `titleId`, `AgentEmptyState` for empty, and full-width
-    rows (`agent-frame agent-lift` etc.) or agenda entries with a time chip
-    (`agent-frame w-14 rounded-lg bg-accent-soft/60 px-1.5 py-1 text-center
-    text-[12px] font-medium tabular-nums text-accent`) and icon tile.
-  - Footer strip: `agent-frame mt-7 flex flex-wrap gap-2 rounded-2xl
-    bg-surface-raised/60 px-3 py-2.5 backdrop-blur-sm`.
+- **Overview** (`AgentOverviewView`, migrated to Clesson — `docs/DESIGN.md` §15.1):
+  - Flat `background` canvas (no ambient backdrop, dot grid or blur); header
+    band `.ui-card rounded-2xl bg-surface` with a `size-9` `AgentIconTile`,
+    15px title, 11.5px subtitle and a ghost refresh `IconButton` (no
+    `agent-frame`).
+  - Clock card `.ui-card mt-4 rounded-2xl bg-surface` with `role="timer"` and
+    `aria-label`, `AgentIconTile icon={Clock} size="lg"`, 2xl/3xl tabular time
+    and muted date.
+  - Load error: `.ui-info-card mt-4 ... rounded-2xl bg-surface/80` with
+    `role="alert"`, danger `AgentIconTile`, wrap-safe danger message and a
+    secondary Retry button.
+  - First load: `role="status"` wrapper with a `.ui-info-card bg-surface/80`
+    strip (`Spinner size="sm"` + loading label) and an `aria-hidden` grid of
+    four `.ui-card bg-surface` metric skeletons using `.agent-skeleton`.
+  - Stat grid `grid gap-3 sm:grid-cols-2 xl:grid-cols-4`: four non-interactive
+    `.ui-card agent-reveal rounded-2xl bg-surface` tiles (delays 0/40/80/120,
+    no `agent-lift`); tokens `accent`, spend/agents `neutral`, attention
+    `warning` only when count > 0, else `neutral`.
+  - Agenda / recent / activity are `.ui-card overflow-hidden rounded-2xl
+    bg-surface` sections with a 13px heading linked via `aria-labelledby`, a
+    `border-t border-border/60` body divider and empty states as tonal wells
+    (`rounded-xl bg-surface/60`) with a neutral `AgentIconTile` — never a
+    nested card/frame. Rows are full-width tonal buttons (`rounded-xl
+    bg-surface/60 px-3 py-2.5 hover:bg-surface-hover/70`), `agent-reveal`
+    staggered up to 210ms, with no `agent-frame`/`agent-lift`; agenda time
+    chips are neutral (`bg-surface-hover/70`).
+  - Activity uses a primary `Button` (`Abrir Trabalho`); footer shortcuts sit
+    on an unframed `nav` separated by a 1px top divider
+    (`border-t border-border/60 pt-4`).
 - **Stats** (`AgentStatsView`):
   - Ambient page with visible `header` band (`border-b border-border
     bg-surface/80 backdrop-blur-sm`) containing back button, lg tile, title,
@@ -1049,6 +1097,31 @@ Memory items (default surfaces) and boundary rules share the "rail" pattern:
     table wrapper `overflow-x-auto`, `table.w-full border-collapse text-left
     text-[12.5px]`, head `bg-surface/50`, header cells with `border-b border-border px-4 py-2.5 sm:px-5`
     and body rows separated by `border-b border-border/60` (1px dividers only).
+
+### 7.9.1 Routines and playbooks (`AgentRoutinesView`, `AgentPlaybooksView`, `AgentRoutineRunsDialog`)
+
+- Flat `background` canvas with a single scroll surface (`min-h-0 flex-1 overflow-y-auto`) and `PageContent px-6 py-5`, matching Overview/Team; no ambient backdrop or `.agent-frame`.
+- Header `.ui-card overflow-hidden rounded-2xl bg-surface` in two bands separated by `border-t border-border/60`: the top band has a `size-9` `AgentIconTile` (`CalendarDays`), 15px semibold title, 11.5px muted summary, compact agent filter (`NativeSelect` `h-8 rounded-lg text-[12px]`), `SegmentedControl size="sm"` (Dia/Semana/Mês), reload `IconButton` and primary `Button size="sm"` Nova rotina; the period band has Hoje ghost button, previous/next `IconButton`, month selector dropdown or range label in 15px semibold with `aria-live="polite"`.
+- Calendar section (month/week/day) is `.ui-card overflow-hidden rounded-2xl bg-surface`; grid separators use `gap-px bg-border/60`, header cells `bg-surface-hover/45`, cells `bg-background/50` (outside month `bg-surface-hover/30`). Day buttons use a 32px `size-8` target (today `bg-accent text-accent-foreground`), “more” uses `h-8`, and week day-header buttons have `min-h-8`. Day view rows are tonal `rounded-xl bg-surface/60 px-3 py-2.5 hover:bg-surface-hover/70` buttons with badges, time, avatar and meta; paused rows use a neutral Pausada badge instead of `opacity-60`.
+- `RoutineChip`: compact `rounded-lg ring-1 ring-inset`; active `bg-accent-soft/70 text-accent ring-accent/15`, paused `bg-surface-hover/65 text-foreground-muted ring-border/60`, with the same `aria-label`/`title` and inset focus ring.
+- All routines section is `.ui-card rounded-2xl bg-surface` with `AgentIconTile` (`ListChecks`), 13px heading, count pill and `border-t border-border/60` body; rows are tonal `rounded-xl bg-surface/60` articles (not nested cards), `agent-reveal` up to 240ms and no `agent-lift`. Empty/list-empty and playbooks empty use tonal wells `rounded-xl bg-surface/60`; page load error uses `.ui-info-card bg-surface/80` with danger tile and secondary retry; first load uses `role="status"` with a `.ui-info-card` strip plus `.ui-card` `.agent-skeleton` blocks.
+- Playbooks section (`AgentPlaybooksView`) is `.ui-card rounded-2xl bg-surface` with `AgentIconTile` (`Route`), 13px heading, description, secondary Novo playbook button, tonal rows, tonal danger well for errors, status/loading copy, empty well using `playbooks.empty`, secondary Executar and labeled ghost-danger delete `IconButton`. `AgentRoutineRunsDialog` keeps the shared `.ui-card` Dialog and uses `rounded-xl bg-surface/60` wells/rows, tonal danger error well, and no dashed border.
+- **No new CSS utilities:** reuse `.ui-card`, `.ui-info-card`, `.agent-reveal`, `.agent-skeleton`; only single-sided `border-t border-border/60` dividers and token `ring-1 ring-inset` hairlines.
+
+### 7.9.2 Task board (`AgentTaskBoardDialog`, `AgentTaskResponseForm`)
+
+- `DialogContent` remains the shared `.ui-card` with a wide viewport-limited width (`max-w-[min(88rem,calc(100vw-2rem))]`); the header uses `border-b border-border/70 pb-4 pr-12`, an inset `AgentIconTile icon={ListChecks}` accent tile, 16px `DialogTitle` and 12px `DialogDescription`; `AgentDialogBody` uses `space-y-3 py-4` and the footer keeps the ghost Close button.
+- Toolbar is a tonal strip `rounded-xl bg-surface/60 px-3.5 py-2.5` with the 12px muted summary and a secondary `Button size="sm"` Refresh (`loading`, `aria-label={t('tasks.reloadAria')}`); initial loading is a `role="status"` tonal panel `bg-surface/60` with `Spinner size="sm" text-accent` and `t('tasks.loading')` (no empty columns); errors are a `role="alert"` danger well `rounded-xl bg-danger-soft/70 text-danger ring-1 ring-inset ring-danger/20` with `AlertCircle`, wrap-safe message and secondary Retry. Error with cached tasks keeps the board below; initial error shows only toolbar + alert.
+- Board scrolls horizontally (`-mx-1 overflow-x-auto px-1 pb-1`) over `grid auto-cols-[minmax(13rem,1fr)] grid-flow-col gap-3`. Each column is a tonal lane `section` `max-h-[min(30rem,58vh)] min-h-40 rounded-2xl bg-surface/60 p-2.5` (no `.ui-card`), with an 11px uppercase heading, count pill `rounded-full bg-surface-hover/70 ... tabular-nums`, and an inner `min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain` list for independent lane scroll. Empty lanes use a `rounded-xl bg-surface/50` well with `tasks.empty`.
+- Task cards are independent `.ui-card agent-reveal min-w-0 rounded-2xl bg-surface p-3` articles inside the tonal lane (never `agent-frame`/`agent-lift`), delay capped at 180ms. The open-thread button shows the status `Badge` at top, 13px semibold `line-clamp-2` title (accent on hover), owner avatar `xs` + 11px muted name, and 11px `tabular-nums` turns · cost; timestamp is 10.5px subtle. Actions keep the existing behavior: `waiting_input` renders `AgentTaskResponseForm`; resumable statuses show a full-width secondary Retry/Resume button with `Play`; reassignable statuses show a compact `h-8 rounded-lg text-[11px]` `NativeSelect` plus full-width ghost-danger Cancel; cancellable-only statuses show Cancel; cancellation still opens `AgentConfirmDialog`.
+- `AgentTaskResponseForm` is a tonal inset well `mt-2.5 space-y-2 rounded-xl bg-surface/60 p-2.5 ring-1 ring-inset ring-border/60` inside the card with a compact resizable `Textarea` (`min-h-16 text-[12px]`) and a full-width primary `Button size="sm"`; API, accessible names and toast error handling stay unchanged for `AgentTasksDialog` and `AgentChannelRunPanel`.
+- No new CSS utilities or loose colors: reuse `.ui-card`, `.agent-reveal`, token `ring-1 ring-inset`, `bg-surface/60` and `bg-danger-soft/70`.
+
+### 7.9.3 Activity and subagents dialogs (`AgentActivityDialog`, `AgentSubagentsDialog`)
+
+- Both dialogs keep the shared `.ui-card` `DialogContent` and adopt the Clesson header: `DialogHeader className="border-b border-border/70 pb-4 pr-12"` with an inset `AgentIconTile` (`Activity` accent for activity, `Bot` accent plus optional count badge inside the `DialogTitle` for subagents), 16px title and 12px `DialogDescription`; body uses `AgentDialogBody` with `py-4` and the footer keeps ghost/secondary actions.
+- **Activity**: sections use local `ActivitySection` with an 11px uppercase `tracking-wider` heading and neutral count pill (`rounded-full bg-surface-hover/70 ... tabular-nums`). Running/background rows are tonal `rounded-xl bg-surface/60 px-3 py-2.5 ring-1 ring-inset ring-border/50` with avatar or neutral `AgentIconTile`, 13px title, 11px muted meta with accent `Timer` icon and a compact ghost Stop button with danger hover. Approval rows use `rounded-xl bg-warning-soft/55 ring-1 ring-inset ring-warning/20` with `AlertTriangle` and warning `Badge`; question and task rows use tonal `bg-surface/60 ring-border/50` wells with accent icons and badges; disabled task rows avoid opacity. Task errors use a `role="alert"` danger well `rounded-xl bg-danger-soft/70 text-danger ring-1 ring-inset ring-danger/20`. Empty state is a neutral tonal well with `AgentIconTile icon={Activity} tone="neutral"` and muted text. Footer keeps danger Stop all and ghost Close.
+- **Subagents**: trigger is the existing ghost `Button`/`IconButton`; card list uses `space-y-2.5` and `SubagentCardView` becomes an independent `.ui-card agent-reveal group rounded-2xl bg-surface p-3` button (`enabled:hover:bg-surface-hover/80`, no `agent-frame`/`agent-lift`, reveal up to 180ms), with status-toned `AgentIconTile` (`accent` starting/running, `success` done, `danger` error, `warning` cancelled), 13px semibold title turning accent on hover, neutral type and semantic status `Badge`s with the existing spinner, metrics row `tabular-nums`, tonal danger error line (`bg-danger-soft/70 ring-danger/20`) and accent chevron. Loading (`role="status"`) and empty states are tonal `bg-surface/60` wells (no dashed border); error (`role="alert"`) uses a danger well with `TriangleAlert`, wrap-safe muted error text and secondary Retry; the transcript view sits in a tonal `rounded-2xl bg-surface/60 ring-1 ring-inset ring-border/60` well with the existing Back button.
 
 ### 7.10 Callouts, alerts & Settings blocks
 
@@ -1090,7 +1163,7 @@ as they are; only the intro and warning wrappers adopt `agent-frame`.
 | Empty list | `<AgentEmptyState icon={…}>{copy}</AgentEmptyState>` | Reads as plain text; icon decorative |
 | Empty search/filter result | `AgentEmptyState icon={Search}` with the distinct "no matches" copy | Same |
 | Async/action error | danger alert frame (see §7.10) with optional Retry button (`variant="ghost"`, `px-0` inside inline alert) | `role="alert"` when it announces live failure |
-| Page load error | centered strong-framed danger panel + retry button (`Stats`) or inline danger alert with `AgentIconTile tone="danger"` (`Overview`) | `role="alert"` |
+| Page load error | inline `.ui-info-card bg-surface/80` alert with danger `AgentIconTile` + secondary retry (`Overview`) or centered strong-framed danger panel + retry button (`Stats`) | `role="alert"` |
 | Disabled/off state | neutral icon tile + explanatory footnote | No color-only meaning |
 
 Never show a spinner without text/label; never leave a section blank while
@@ -1297,10 +1370,20 @@ Reduced motion (two layers, both required):
 - **No loose hex/colors**: no `#…`, `rgb()`, `hsl()` inside agent components;
   use tokens and `color-mix` in CSS. Data-driven swatches/logo URLs are the
   only exception.
-- **No ambient/framed chrome in the right sidebar**; do not restyle
-  `AgentPanel`, `AgentPanelScreen`, `AgentPanelRoutines`, `AgentPanelBrowser`
-  or `AgentPanelData` sections, and do not remove the `appearance="classic"`
-  call.
+- **No ambient/framed chrome in the right sidebar**: do not use `agent-*`
+  utilities, ambient backdrop or editorial reveal in `AgentPanel*` tabs; all four
+  tabs (`AgentPanelScreen`, `AgentPanelRoutines`, `AgentPanelBrowser`,
+  `AgentPanelData`) use only the compact Clesson panel primitives (`.ui-card`,
+  `RightPanelHeading`/`RightPanelIconTile`, tonal wells, `RightPanelEmptyState`),
+  and the Data tab keeps the `AgentMemoryPanel appearance="classic"` call. The
+  Agents plugin hosts follow the same compact language (`inset` sidebar tabs,
+  `.ui-card` dock `panel` appearance, Clesson `PluginPageHeader`, tokenized slot
+  action chips).
+- **No left-edge selection bar/rail on compact option cards**: option cards or
+  rows in panels and forms (e.g., Screen's "Works in" environment options) never
+  draw a vertical accent bar pinned to the left edge. Selected state uses the
+  `accent-soft` wash, inset accent hairline/ring and a check/radio indicator; the
+  sidebar active navigation rail is structural chrome and stays scoped there.
 - **No nested framed cards without hierarchy**; don't stack `AgentSurface`
   inside `AgentSurface` just for padding — use a `bg-surface/50–60` well.
 - **No gradient fills or decorative gradients on regular buttons/text**. The
@@ -1332,19 +1415,28 @@ Reduced motion (two layers, both required):
 | `src/components/agents/AgentSurfaces.tsx` | Source of truth for `AgentTone`, `AgentAmbientBackdrop`, `AgentIconTile`, `AgentSurface`, `AgentSection`, `AgentTab`, `AgentEmptyState`, `AgentSkeleton`, `AgentStatTile`. |
 | `src/styles/globals.css` | `.agent-frame`, `.agent-frame-strong`, `.agent-ambient`, `.agent-grid`, `.agent-blob*`, `.agent-reveal`, `.agent-halo`, `.agent-lift`, `.agent-skeleton`; keyframes `agent-ambient-drift`, `agent-reveal`, `agent-pulse-halo`; reduced-motion rules. |
 | `src/components/agents/AgentEditorPage.tsx` | Editor hero, ambient backdrop, `AgentSection`s, 7-tab `AgentTab` strip, capability lists, memory/access/settings/advanced tabs. |
-| `src/components/agents/AgentHome.tsx` | Welcome hero with halo avatar, status pills, starters, recent threads `AgentSurface`. |
-| `src/components/agents/AgentOverviewView.tsx` | Overview dashboard: clock surface, stat tiles, agenda/attention/activity sections. |
+| `src/components/agents/AgentHome.tsx` | Flat dot-grid agent welcome (unframed 64px avatar hero, status pills, primary CTA, `ui-card` starters) and recent threads `AgentSurface`. |
+| `src/components/agents/AgentOverviewView.tsx` | Clesson Overview dashboard: flat canvas, `.ui-card` header/clock/stat/section cards, `.ui-info-card` loading/error panels, tonal empty-state wells and page-local components (`OverviewHeader`, `OverviewClockCard`, `OverviewStatCard`, `OverviewSection`, `OverviewEmptyState`, `OverviewLoadingState`, `OverviewRowButton`). |
+| `src/components/agents/AgentRoutinesView.tsx` | Clesson Routines page: flat canvas, `.ui-card` header/calendar/list section, tonal `RoutineChip`/`RoutineRow`, `RoutinesHeader`/`RoutinesSection`/`RoutinesEmptyState`/`RoutinesLoadingState`. |
+| `src/components/agents/AgentPlaybooksView.tsx` | Clesson Playbooks section hosted in Routines: `.ui-card` header/rows, tonal empty/error wells, labeled delete action. |
+| `src/components/agents/AgentRoutineRunsDialog.tsx` | Shared `.ui-card` Dialog with tonal run rows/wells and danger error well. |
+| `src/components/agents/AgentTaskBoardDialog.tsx` | Clesson Task Board Dialog: inset header tile, tonal toolbar, horizontal lane wells, `.ui-card` task cards, loading/error wells and local `TaskBoardColumn`/`TaskBoardCard`. |
+| `src/components/agents/AgentTaskResponseForm.tsx` | Clesson tonal response well inside task cards (`bg-surface/60` + inset ring) with primary full-width send action, shared by the board and task dialogs. |
+| `src/components/agents/AgentActivityDialog.tsx` | Clesson Activity Dialog: inset header tile, `ActivitySection` headings with count pills, tonal running/attention/task rows, danger/warning wells and neutral empty state. |
+| `src/components/agents/AgentSubagentsDialog.tsx` | Clesson Subagents Dialog: inset tile header + count, `.ui-card` subagent cards with status-toned icon tiles, tonal loading/empty/error wells and transcript well. |
 | `src/components/agents/AgentStatsView.tsx` | Stats dashboard: header band, period pills, tiles, chart/table sections. |
 | `src/components/agents/AgentWorkView.tsx` | Work dashboard: ambient shell, filter pills, `Row` components, sections. |
-| `src/components/agents/TeamView.tsx` | Roster: empty state/template cards, agent cards, archived rows. |
+| `src/components/agents/TeamView.tsx` | Clesson roster: flat canvas, `.ui-card` header/agent/archived cards, `.ui-info-card` loading/error/empty states, accent wash + rail for pinned agents. |
 | `src/components/agents/AgentMemoryPanel.tsx` | Default `surfaces` implementation + classic branch (`appearance="classic"`). |
 | `src/components/agents/AgentAvatarPicker.tsx` | Preview surface with ambient/grid, `AgentTab` tabs, swatch tiles. |
 | `src/components/agents/AgentAvatar.tsx` | Shared transparent avatar mark; shape clips images/legacy emoji without applying a background fill. |
-| `src/components/agents/AgentTemplateGallery.tsx` | Selectable template cards with hairline hover/selected. |
+| `src/components/agents/AgentTemplateGallery.tsx` | Clesson selectable template cards: `.ui-card rounded-2xl bg-surface`, accent wash + left rail when selected. |
+| `src/components/agents/AgentTemplatesDialog.tsx`, `AgentBuilderDialog.tsx` | Clesson dialogs: shared `.ui-card` Dialog, inset header tile + divider, `.ui-info-card` hint and primary loading CTA. |
 | `src/components/agents/AgentBoundaryRules.tsx` | Boundaries section, form well, decision rows with rails. |
 | `src/components/settings/AgentsTab.tsx` | Settings → Agents intro card and warning frame only; shared settings primitives unchanged. |
-| `src/components/agents/AgentPanelData.tsx` | Right sidebar Data tab — original sections, renders `AgentMemoryPanel appearance="classic"`. |
-| `src/components/agents/AgentPanel.tsx`, `AgentPanelScreen.tsx`, `AgentPanelRoutines.tsx`, `AgentPanelBrowser.tsx` | Untouched right-sidebar chrome. |
+| `src/components/agents/AgentPanelData.tsx` | Right sidebar Data tab — six `.ui-card` Clesson sections (identity, usage, conversation, tasks, audit, memory) with tonal tiles/rows and `AgentMemoryPanel appearance="classic"`. |
+| `src/components/agents/AgentPanel.tsx`, `AgentPanelScreen.tsx`, `AgentPanelRoutines.tsx`, `AgentPanelBrowser.tsx` | Shared right-sidebar chrome; all four tabs use compact Clesson cards (Screen console/workspace/activity, Routines summary/logs/list, Browser header/preview/states). |
+| `src/components/plugins/ui/PluginDockTabHost.tsx`, `PluginDockPanel.tsx`, `PluginPageHost.tsx`, `PluginSidebarTabHost.tsx`, `PluginHosts.tsx`, `Slot.tsx` | Agents plugin hosts: `panel` `.ui-card` dock body, Clesson `PluginPageHeader`/`Badge`, agent layout center page card, `inset` sidebar plugin tabs and tokenized slot action chips. |
 | `src/components/agents/AgentSurfaces.test.tsx` | Unit tests for all exports (aria-hidden, frame classes, delay, section heading/divider/action, tab name/selected/icon hidden, empty/skeleton/stat tile). |
 | `src/components/agents/AgentMemoryPanel.test.tsx` | Behavior tests + classic-chrome assertion (`rounded-lg`, no `agent-frame`). |
 | `src/lib/__tests__/design-borders.test.ts` | Global guard rejecting closed `border` frames; `.agent-frame` is the sanctioned workaround. |

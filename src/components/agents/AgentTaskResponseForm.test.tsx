@@ -22,4 +22,17 @@ describe('task response', () => {
     await waitFor(() => expect(api.respondAgentTask).toHaveBeenCalledWith('task-1', 'sample.txt'));
     await waitFor(() => expect((input as HTMLTextAreaElement).value).toBe(''));
   });
+
+  it('usa poço tonal e ação primária Clesson', () => {
+    render(<AgentTaskResponseForm taskId="task-1" />);
+    const textbox = screen.getByRole('textbox', { name: 'tasks.response' });
+    const well = textbox.closest('div.rounded-xl');
+    expect(well?.className).toContain('bg-surface/60');
+    expect(well?.className).toContain('ring-1');
+    expect(well?.className).toContain('ring-border/60');
+
+    const submit = screen.getByRole('button', { name: 'tasks.sendResponse' });
+    expect(submit.className).toContain('ui-btn-primary');
+    expect(submit.className).toContain('w-full');
+  });
 });

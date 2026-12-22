@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   getAgentUsage: vi.fn(),
@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   listAgentUsage: vi.fn(),
   listAgentTasks: vi.fn(),
   listActiveTurns: vi.fn(),
+  listActiveComputerSessions: vi.fn(),
+  stopComputerSession: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({ api: mocks }));
@@ -19,7 +21,7 @@ vi.mock('@/components/chat/ChatView', () => ({
 }));
 
 import { useAgentStore, useAppStore, useChatStore, useUiStore } from '@/lib/store';
-import type { Agent, UsageStats } from '@/lib/types';
+import type { Agent, Conversation, UsageStats } from '@/lib/types';
 import { AgentWorkspace } from './AgentWorkspace';
 
 const agent: Agent = {
@@ -89,6 +91,8 @@ beforeEach(() => {
   mocks.listAgentUsage.mockResolvedValue([]);
   mocks.listAgentTasks.mockResolvedValue([]);
   mocks.listActiveTurns.mockResolvedValue([]);
+  mocks.listActiveComputerSessions.mockResolvedValue([]);
+  mocks.stopComputerSession.mockResolvedValue(undefined);
   useAgentStore.setState({
     agentsById: { [agent.id]: agent },
     orderedIds: [agent.id],
@@ -157,6 +161,43 @@ describe('AgentWorkspace — right panel', () => {
 
     expect(await screen.findByRole('button', { name: /Restaurar agente/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Abrir painel do agente' })).toBeTruthy();
+  });
+});
+
+describe('AgentWorkspace — thread chrome row', () => {
+  it('uses one Code-style chrome row for the thread with conversation title and agent identity', async () => {
+    const conversation: Conversation = {
+      id: 'conv-1',
+      title: 'Planejamento Q4',
+      createdAt: 1,
+      updatedAt: 2,
+      pinned: false,
+      providerId: 'opencode-go',
+      modelId: 'deepseek-v4.1-flash',
+      messageCount: 1,
+      mode: 'agent',
+      agentId: agent.id,
+      workspaceId: null,
+    };
+    useChatStore.setState({ conversations: [conversation], activeId: conversation.id });
+    render(<AgentWorkspace />);
+
+    const title = await screen.findByRole('heading', { name: 'Planejamento Q4' });
+    const header = title.closest('header');
+    expect(header).not.toBeNull();
+    expect(header?.querySelector('.ui-info-card')).toBeNull();
+    expect(header?.querySelector('.ui-card')).toBeNull();
+    const chromeRow = header?.querySelector('[data-tauri-drag-region]');
+    expect(chromeRow).not.toBeNull();
+    expect(chromeRow?.className).toContain('h-10');
+    expect(chromeRow?.textContent).toContain('Irineu');
+    expect(chromeRow?.textContent).toContain('Engenheiro · deepseek-v4.1-flash');
+    expect(within(header as HTMLElement).getByRole('button', { name: 'Voltar para o agente' })).toBeTruthy();
+
+    const panelButtons = screen.getAllByRole('button', { name: 'Abrir painel do agente' });
+    expect(panelButtons).toHaveLength(1);
+    expect(panelButtons[0].closest('[data-tauri-drag-region]')).toBe(chromeRow);
+    expect(screen.getByTestId('chat-view')).toBeTruthy();
   });
 });
 

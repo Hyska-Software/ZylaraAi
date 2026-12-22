@@ -12,6 +12,7 @@ import { Blocks } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
 import { useCodeStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import { COMPOSER_CHIP_ACTIVE_CLASS, COMPOSER_CHIP_CLASS } from './composerStyles';
 
 export interface CreatorModeChipProps {
   conversationId: string;
@@ -45,16 +46,9 @@ export function CreatorModeChip({ conversationId, className }: CreatorModeChipPr
         aria-pressed={true}
         disabled={pending}
         onClick={() => void deactivate()}
-        className={cn(
-          'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-accent-soft px-2.5',
-          'text-[12px] font-medium text-foreground',
-          'transition-colors duration-150 hover:bg-accent-soft/80',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-          'disabled:pointer-events-none disabled:opacity-60',
-          className,
-        )}
+        className={cn(COMPOSER_CHIP_CLASS, COMPOSER_CHIP_ACTIVE_CLASS, className)}
       >
-        <Blocks aria-hidden className="size-4 shrink-0 text-accent" strokeWidth={1.75} />
+        <Blocks aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
         <span>{t('creatorMode.label')}</span>
       </button>
     </Tooltip>

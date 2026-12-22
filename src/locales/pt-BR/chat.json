@@ -115,6 +115,7 @@
   "welcome": {
     "title": "Como posso ajudar?",
     "description": "Pergunte, pesquise, analise documentos ou crie arquivos com os modelos OpenCode e OpenAI — incluindo o uso do seu plano ChatGPT.",
+    "suggestionsLabel": "Sugestões",
     "suggestions": {
       "document": {
         "title": "Analisar documento",
@@ -149,6 +150,24 @@
     "text": "Continuação do objetivo",
     "label": "Continuação do objetivo — rodada em andamento",
     "labelWithTime": "Continuação do objetivo — {{when}}"
+  },
+  "compaction": {
+    "active": "Compactando contexto…",
+    "activeAria": "Compactando contexto",
+    "activeHint": "Resumindo mensagens antigas para liberar espaço",
+    "done": "Contexto compactado",
+    "messages_one": "{{count}} mensagem resumida",
+    "messages_other": "{{count}} mensagens resumidas",
+    "tokensFreed": "~{{tokens}} tokens liberados",
+    "ariaDone": "Contexto compactado — {{summary}}",
+    "method": {
+      "local": "Resumo local",
+      "provider": "Compactação do provedor"
+    },
+    "fallback": "Fallback local após falha do provedor",
+    "failed": "Falha ao compactar o contexto",
+    "failedHint": "O agente continua com o histórico completo",
+    "failedAria": "Falha ao compactar o contexto: {{message}}"
   },
   "trace": {
     "thought": "Pensou",

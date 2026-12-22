@@ -44,9 +44,9 @@ const COMPACT_LINES: readonly ModelDetailLineId[] = [
 ];
 
 const STATUS_TONES: Record<string, string> = {
-  unavailable: 'bg-danger-soft text-danger',
-  beta: 'bg-warning-soft text-warning',
-  free: 'bg-success-soft text-success',
+  unavailable: 'bg-danger-soft text-danger ring-1 ring-inset ring-danger/25',
+  beta: 'bg-warning-soft text-warning ring-1 ring-inset ring-warning/25',
+  free: 'bg-success-soft text-success ring-1 ring-inset ring-success/25',
 };
 
 /** Copy/CTA for each auth state of an OAuth provider. */
@@ -140,7 +140,12 @@ export function ModelDetailPanel({
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)}>
       <header className="flex shrink-0 items-start gap-2 border-b border-border px-3 py-2.5">
-        <FamilyAvatar family={model.family} name={model.name} size={compact ? 26 : 32} />
+        <FamilyAvatar
+          family={model.family}
+          name={model.name}
+          size={compact ? 28 : 34}
+          className="ring-1 ring-inset ring-border/50"
+        />
         <div className="min-w-0 flex-1">
           <h3
             className={cn(
@@ -189,7 +194,7 @@ export function ModelDetailPanel({
           {statusTone && details.statusNote ? (
             <span
               className={cn(
-                'inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[10px] font-medium leading-none',
+                'inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none',
                 statusTone,
               )}
               title={details.statusNote}
@@ -234,8 +239,8 @@ export function ModelDetailPanel({
         {reasoning ? <div className="shrink-0">{reasoning}</div> : null}
 
         {includedInPlan ? (
-          <div className="rounded-lg bg-accent-soft px-2.5 py-2 text-[11px] leading-relaxed text-accent">
-            <p className="flex items-center gap-1.5 font-medium">
+          <div className="rounded-xl bg-accent-soft px-2.5 py-2 text-[11px] leading-relaxed text-accent ring-1 ring-inset ring-accent/25">
+            <p className="flex items-center gap-1.5 font-semibold">
               <Sparkles aria-hidden className="size-3 shrink-0" />
               {translate('detail.planIncluded')}
             </p>
@@ -254,7 +259,7 @@ export function ModelDetailPanel({
         ) : null}
 
         {needsAccount ? (
-          <div className="rounded-lg bg-warning-soft px-2.5 py-2 text-[11px] leading-relaxed text-warning">
+          <div className="rounded-xl bg-warning-soft px-2.5 py-2 text-[11px] leading-relaxed text-warning ring-1 ring-inset ring-warning/25">
             <p>{prompt.text}</p>
             {showAccountCta ? (
               <button
@@ -269,7 +274,7 @@ export function ModelDetailPanel({
         ) : null}
 
         {needsPlanActivation ? (
-          <div className="rounded-lg bg-warning-soft px-2.5 py-2 text-[11px] leading-relaxed text-warning">
+          <div className="rounded-xl bg-warning-soft px-2.5 py-2 text-[11px] leading-relaxed text-warning ring-1 ring-inset ring-warning/25">
             <p>{translate('detail.planNotActive')}</p>
             {showAccountCta ? (
               <button
@@ -284,7 +289,7 @@ export function ModelDetailPanel({
         ) : null}
 
         {!oauthProvider && keyStatus && !keyStatus.hasKey ? (
-          <div className="rounded-lg bg-warning-soft px-2.5 py-2 text-[11px] leading-relaxed text-warning">
+          <div className="rounded-xl bg-warning-soft px-2.5 py-2 text-[11px] leading-relaxed text-warning ring-1 ring-inset ring-warning/25">
             <p>{translate('detail.missingKey', { provider: entry.providerName })}</p>
             {onConfigureProvider ? (
               <button

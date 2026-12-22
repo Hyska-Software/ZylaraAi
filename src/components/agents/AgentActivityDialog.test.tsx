@@ -73,8 +73,19 @@ describe('AgentActivityDialog', () => {
     render(<AgentActivityDialog open onOpenChange={() => {}} />);
 
     expect(await screen.findByText('Precisa de você')).toBeTruthy();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.className).toContain('ui-card');
+    const header = screen.getByRole('heading', { name: 'Atividade' }).closest('.border-b');
+    expect(header).not.toBeNull();
+    expect(header?.querySelector('.bg-accent-soft')).not.toBeNull();
+
     const entry = screen.getByText(/Aprovação · Clique em/).closest('button');
     expect(entry).not.toBeNull();
+    expect(entry?.className).toContain('rounded-xl');
+    expect(entry?.className).toContain('bg-warning-soft/55');
+    expect(entry?.className).toContain('ring-1');
+    expect(entry?.className).not.toContain('agent-frame');
+
     fireEvent.click(entry!);
 
     await waitFor(() => expect(useChatStore.getState().activeId).toBe('conv-1'));
@@ -85,10 +96,24 @@ describe('AgentActivityDialog', () => {
     useCodeStore.setState({ byConversation: {} });
     render(<AgentActivityDialog open onOpenChange={() => {}} />);
 
-    expect(
-      await screen.findByText(
-        'Nada pendente. Turnos, aprovações e tarefas aparecem aqui.',
-      ),
-    ).toBeTruthy();
+    const emptyText = await screen.findByText(
+      'Nada pendente. Turnos, aprovações e tarefas aparecem aqui.',
+    );
+    const well = emptyText.closest('div.rounded-xl');
+    expect(well?.className).toContain('bg-surface/60');
+    expect(document.querySelector('.border-dashed')).toBeNull();
+    expect(document.querySelector('.agent-frame')).toBeNull();
+  });
+
+  it('mostra erro de tarefas em poço de perigo', async () => {
+    useCodeStore.setState({ byConversation: {} });
+    mocks.listAgentTasks.mockRejectedValue(new Error('falha atividade'));
+    render(<AgentActivityDialog open onOpenChange={() => {}} />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.className).toContain('rounded-xl');
+    expect(alert.className).toContain('bg-danger-soft/70');
+    expect(alert.className).toContain('ring-1');
+    expect(alert.textContent).toContain('falha atividade');
   });
 });

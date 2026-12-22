@@ -182,9 +182,10 @@ describe('SkillsView — carregamento e listagem', () => {
   it('mostra o carregamento enquanto busca as skills', () => {
     mocks.getSkills.mockReturnValue(new Promise(() => undefined));
 
-    renderView();
+    const { container } = renderView();
 
     expect(screen.getByText('Carregando skills…')).toBeTruthy();
+    expect(container.querySelectorAll('.agent-skeleton').length).toBeGreaterThan(0);
   });
 
   it('agrupa por origem na ordem canônica, com contagem, badge e nota de somente leitura', async () => {
@@ -223,7 +224,8 @@ describe('SkillsView — carregamento e listagem', () => {
 
     renderView();
 
-    expect(await screen.findByText('Nenhuma skill encontrada')).toBeTruthy();
+    const empty = (await screen.findByText('Nenhuma skill encontrada')).closest('.ui-info-card');
+    expect(empty).toBeTruthy();
   });
 
   it('mostra erro e permite tentar novamente', async () => {
@@ -421,6 +423,7 @@ describe('SkillsView — prévia em Markdown', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Documentos Word' });
     expect(within(dialog).getByText('Carregando conteúdo da skill…')).toBeTruthy();
+    expect(dialog.querySelector('.ui-info-card')).toBeTruthy();
     expect(within(dialog).queryByRole('radiogroup')).toBeNull();
   });
 
@@ -535,8 +538,35 @@ describe('SkillsView — layout alinhado ao de Plugins', () => {
     expect(pageContent?.className).toContain('min-w-0');
     expect(pageContent?.className).not.toContain('max-w-');
     const tile = screen.getByRole('button', { name: /^relatorios/ }).closest('li');
+    expect(tile?.className).toContain('ui-card');
+    expect(tile?.className).toContain('rounded-2xl');
+    expect(tile?.className).toContain('max-w-[26rem]');
     expect(tile?.className).toContain('bg-surface');
-    expect(tile?.className).toContain('hover:bg-surface-hover/60');
+    expect(tile?.className).toContain('hover:bg-surface-hover/80');
+    const description = within(tile as HTMLElement).getByText(
+      'Padrão da empresa para relatórios internos.',
+    );
+    expect(description.className).toContain('line-clamp-2');
+    expect(description.className).not.toContain('block');
+    const groupGrid = screen
+      .getByRole('region', { name: 'Zylara' })
+      .querySelector('ul');
+    expect(groupGrid?.getAttribute('style')).toContain('auto-fill');
+  });
+
+  it('usa superfícies Clesson na busca, nas notas e nas abas padrão', async () => {
+    renderView();
+    await screen.findByRole('region', { name: 'Zylara' });
+
+    const region = screen.getByRole('region', { name: 'Gerenciamento de skills' });
+    expect(region.className).not.toContain('ui-ambient-canvas');
+    expect(screen.getByRole('searchbox', { name: 'Buscar skills' }).closest('.ui-card')).toBeTruthy();
+    expect(screen.getByRole('note', { name: 'Outros agentes' }).className).toContain(
+      'ui-info-card',
+    );
+    const tablist = screen.getByRole('tablist');
+    expect(tablist.className).toContain('ui-tabs-list');
+    expect(tablist.className).toContain('mb-4');
   });
 
   it('filtra as skills pela busca em todas as origens', async () => {

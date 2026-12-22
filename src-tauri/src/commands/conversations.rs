@@ -160,12 +160,33 @@ pub fn create_conversation(
         .map_err(to_error)
 }
 
+/// Anexa as marcas de compactação do transcript ao detalhe da conversa.
+///
+/// A projeção é aditiva e best-effort: uma falha ao ler `context/compacted`
+/// não impede abrir a conversa (o transcript continua funcional sem divisores).
+fn attach_compaction_marks(
+    db: &crate::db::Db,
+    conversation_id: &str,
+    detail: &mut ConversationDetail,
+) {
+    match crate::harness::code::session::compaction_marks(db, conversation_id) {
+        Ok(marks) => detail.compactions = marks,
+        Err(error) => {
+            eprintln!("zylara: falha ao listar compactações da conversa: {error:#}");
+        }
+    }
+}
+
 #[tauri::command]
 pub fn get_conversation(
     state: State<'_, AppState>,
     id: String,
 ) -> Result<Option<ConversationDetail>, String> {
-    state.db.get_conversation_detail(&id).map_err(to_error)
+    let mut detail = state.db.get_conversation_detail(&id).map_err(to_error)?;
+    if let Some(detail) = detail.as_mut() {
+        attach_compaction_marks(&state.db, &id, detail);
+    }
+    Ok(detail)
 }
 
 #[tauri::command]
@@ -721,7 +742,41 @@ mod tests {
                 last_status: None,
             },
             messages: vec![user, assistant],
+            compactions: Vec::new(),
         }
+    }
+
+    #[test]
+    fn conversation_detail_attaches_compaction_marks() {
+        let db = crate::db::Db::open_in_memory().expect("db");
+        crate::harness::code::session::append(
+            &db,
+            "conv-1",
+            Some("turn-1"),
+            crate::harness::code::session::KIND_CONTEXT_COMPACTED,
+            &serde_json::json!({
+                "messages": 12,
+                "tokensFreed": 3_400,
+                "method": "anthropic",
+                "afterMessageId": "user-1",
+            }),
+        )
+        .expect("compactação");
+        let mut detail = sample_detail();
+        attach_compaction_marks(&db, "conv-1", &mut detail);
+        assert_eq!(detail.compactions.len(), 1);
+        assert_eq!(detail.compactions[0].id, "compaction-1");
+        assert_eq!(detail.compactions[0].messages, 12);
+        assert_eq!(detail.compactions[0].tokens_freed, 3_400);
+        assert_eq!(detail.compactions[0].method.as_deref(), Some("anthropic"));
+        assert_eq!(
+            detail.compactions[0].after_message_id.as_deref(),
+            Some("user-1")
+        );
+        // Sem eventos, o detalhe continua com a lista vazia.
+        let mut other = sample_detail();
+        attach_compaction_marks(&db, "outra-conversa", &mut other);
+        assert!(other.compactions.is_empty());
     }
 
     #[test]

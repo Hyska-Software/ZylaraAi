@@ -269,7 +269,7 @@ export function SubagentChatView({ target, className }: SubagentChatViewProps) {
             type="button"
             onClick={scrollToBottom}
             aria-label={t('subagent.jumpToEnd')}
-            className="pointer-events-auto flex size-9 items-center justify-center rounded-full bg-surface-raised text-foreground-muted shadow-md transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="ui-btn-capsule pointer-events-auto flex size-9 items-center justify-center rounded-full text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
             <ArrowDown className="size-4" />
           </button>

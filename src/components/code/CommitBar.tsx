@@ -2,13 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight, CircleAlert, GitCommitHorizontal, Sparkles } from 'lucide-react';
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  IconButton,
   Spinner,
   Textarea,
   Tooltip,
@@ -261,7 +259,7 @@ export function CommitBar({
   };
 
   return (
-    <div className={cn('flex shrink-0 flex-col border-t border-border bg-surface', className)}>
+    <div className={cn('flex shrink-0 flex-col border-t border-border/60 bg-surface/60', className)}>
       <div className="flex items-center gap-2 px-3 pt-2">
         <span className="text-[11px] font-medium uppercase tracking-wider text-foreground-subtle">
           {t('code:commit.section')}
@@ -288,7 +286,7 @@ export function CommitBar({
           rows={2}
           value={message}
           onChange={(event) => setMessage(event.target.value)}
-          className="min-h-16 resize-none rounded-lg text-[12.5px]"
+          className="min-h-16 resize-none rounded-xl text-[12.5px]"
         />
       </div>
 
@@ -297,88 +295,115 @@ export function CommitBar({
           content={suggestDisabledReason ?? t('code:commit.suggestTooltip')}
           side="top"
         >
-          <IconButton
-            label={t('code:commit.suggestAria')}
-            size="sm"
-            variant="subtle"
-            loading={suggesting}
-            disabled={Boolean(suggestDisabledReason)}
+          <button
+            type="button"
+            aria-label={t('code:commit.suggestAria')}
+            aria-busy={suggesting || undefined}
+            disabled={Boolean(suggestDisabledReason) || suggesting}
             title={suggestDisabledReason ?? t('code:commit.suggestTooltip')}
             onClick={() => void handleSuggest()}
+            className={cn(
+              'ui-btn-capsule flex size-8 shrink-0 items-center justify-center rounded-2xl text-foreground-muted',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+              'disabled:pointer-events-none disabled:opacity-50',
+            )}
           >
-            <Sparkles aria-hidden className="size-3.5" strokeWidth={1.75} />
-          </IconButton>
+            {suggesting ? (
+              <Spinner size="xs" className="text-accent" />
+            ) : (
+              <Sparkles aria-hidden className="size-3.5 shrink-0 text-accent" strokeWidth={1.75} />
+            )}
+          </button>
         </Tooltip>
 
         <div className="ml-auto flex items-center gap-2">
           {/* Disabled buttons swallow pointer events: the wrapper carries the hint. */}
           <span className="inline-flex" title={disabledReason ?? undefined}>
-            <Button
-              size="sm"
-              variant="primary"
-              loading={committing}
-              disabled={!canCommit}
-              title={disabledReason ?? t('code:commit.button')}
-              leftIcon={<GitCommitHorizontal aria-hidden className="size-3.5" strokeWidth={1.75} />}
-              className="rounded-r-none"
-              onClick={() => void runCommit()}
+            <div
+              className={cn(
+                'inline-flex h-8 items-stretch rounded-2xl',
+                canCommit || committing
+                  ? 'ui-btn-capsule text-foreground-muted'
+                  : 'bg-surface-hover/50 text-foreground-muted opacity-50 ring-1 ring-inset ring-border/60',
+              )}
             >
-              {t('code:commit.button')}
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <IconButton
-                  label={t('code:commit.menuAria')}
-                  variant="primary"
-                  size="sm"
-                  disabled={!canCommit}
-                  title={disabledReason ?? t('code:commit.menuAria')}
-                  className="h-8 w-6 rounded-l-none px-0"
-                >
-                  <ChevronDown aria-hidden className="size-3.5" strokeWidth={1.75} />
-                </IconButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" side="top" className="min-w-52">
-                <DropdownMenuItem onSelect={() => void runCommit()}>
-                  {t('code:commit.menu.commit')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={stageCount === 0}
-                  onSelect={() => void runCommit({ target: 'staged' })}
-                >
-                  {t('code:commit.menu.staged')}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void runCommit({ target: 'all' })}>
-                  {t('code:commit.menu.all')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={selectionCount === 0}
-                  onSelect={() => void runCommit({ target: 'selection' })}
-                >
-                  {t('code:commit.menu.selection')}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  disabled={!canAmend}
-                  title={canAmend ? undefined : t('code:commit.reason.noHead')}
-                  onSelect={() => void runCommit({ amend: true })}
-                >
-                  {t('code:commit.menu.amend')}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void runCommit({ push: true })}>
-                  {t('code:commit.menu.push')}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void runCommit({ sync: true })}>
-                  {t('code:commit.menu.sync')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+              <button
+                type="button"
+                disabled={!canCommit}
+                aria-busy={committing || undefined}
+                title={disabledReason ?? t('code:commit.button')}
+                onClick={() => void runCommit()}
+                className="flex h-8 min-w-0 items-center gap-1.5 rounded-l-2xl pl-2.5 pr-2 text-[11px] font-medium text-inherit transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none"
+              >
+                {committing ? (
+                  <Spinner size="xs" />
+                ) : (
+                  <GitCommitHorizontal
+                    aria-hidden
+                    className="size-3.5 shrink-0 text-success"
+                    strokeWidth={1.75}
+                  />
+                )}
+                {t('code:commit.button')}
+              </button>
+              <span aria-hidden className="my-auto h-3 w-px shrink-0 bg-border/80" />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={t('code:commit.menuAria')}
+                    disabled={!canCommit}
+                    title={disabledReason ?? t('code:commit.menuAria')}
+                    className="flex h-8 w-6 shrink-0 items-center justify-center rounded-r-2xl text-inherit transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none"
+                  >
+                    <ChevronDown aria-hidden className="size-3.5" strokeWidth={1.75} />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" side="top" className="min-w-52">
+                  <DropdownMenuItem onSelect={() => void runCommit()}>
+                    {t('code:commit.menu.commit')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={stageCount === 0}
+                    onSelect={() => void runCommit({ target: 'staged' })}
+                  >
+                    {t('code:commit.menu.staged')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void runCommit({ target: 'all' })}>
+                    {t('code:commit.menu.all')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={selectionCount === 0}
+                    onSelect={() => void runCommit({ target: 'selection' })}
+                  >
+                    {t('code:commit.menu.selection')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    disabled={!canAmend}
+                    title={canAmend ? undefined : t('code:commit.reason.noHead')}
+                    onSelect={() => void runCommit({ amend: true })}
+                  >
+                    {t('code:commit.menu.amend')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void runCommit({ push: true })}>
+                    {t('code:commit.menu.push')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void runCommit({ sync: true })}>
+                    {t('code:commit.menu.sync')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </span>
         </div>
       </div>
 
       {suggestError ? (
-        <p role="alert" className="flex items-center gap-1.5 px-3 pb-2 text-[11.5px] text-danger">
+        <p
+          role="alert"
+          className="mx-3 mb-2 flex items-center gap-1.5 rounded-lg bg-danger-soft/60 px-2.5 py-1.5 text-[11.5px] text-danger ring-1 ring-inset ring-danger/20"
+        >
           <CircleAlert aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
           {suggestError}
         </p>
@@ -388,7 +413,7 @@ export function CommitBar({
         type="button"
         onClick={() => setLogOpen((current) => !current)}
         aria-expanded={logOpen}
-        className="flex h-8 shrink-0 items-center gap-1 border-t border-border px-3 text-[11.5px] font-medium text-foreground-muted transition-colors duration-150 hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+        className="flex h-8 shrink-0 items-center gap-1 border-t border-border/60 px-3 text-[11.5px] font-medium text-foreground-muted transition-colors duration-150 hover:bg-surface-hover/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
       >
         <ChevronRight
           aria-hidden
@@ -405,7 +430,7 @@ export function CommitBar({
       </button>
 
       {logOpen ? (
-        <div className="border-t border-border px-3 py-2">
+        <div className="border-t border-border/60 px-3 py-2">
           {logError ? (
             <p role="alert" className="text-[11.5px] text-danger">
               {logError}

@@ -13,6 +13,7 @@
 
 mod agents;
 mod acp;
+mod audio;
 mod catalog;
 mod commands;
 mod composio;
@@ -76,6 +77,7 @@ pub(crate) fn begin_graceful_exit(app_handle: &tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
         let app_state = app_handle.state::<state::AppState>();
         app_state.begin_shutdown();
+        app_state.audio.shutdown();
         crate::state::wait_until_idle(
             || app_state.active_turns().is_empty(),
             std::time::Duration::from_millis(2_000),
@@ -124,7 +126,10 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
                 let Some(state) = app.try_state::<state::AppState>() else {
                     return;
                 };
-                // The updater setup asks the running app to close with a real
+                // Fechar a janela (inclusive escondendo na bandeja) nunca deixa
+                // o microfone do ditado aberto em segundo plano.
+                state.audio.shutdown();
+                // O updater setup asks the running app to close with a real
                 // WM_CLOSE; that close must quit, not hide.
                 if state.take_exit_on_close() {
                     return;
@@ -263,6 +268,14 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            /* -------- ditado por voz local -------- */
+            commands::audio::get_audio_dictation_status,
+            commands::audio::download_audio_model,
+            commands::audio::cancel_audio_model_download,
+            commands::audio::delete_audio_model,
+            commands::audio::start_audio_dictation,
+            commands::audio::stop_audio_dictation,
+            commands::audio::cancel_audio_dictation,
             commands::turn::run_turn,
             commands::turn::cancel_turn,
             commands::turn::cancel_all_turns,
@@ -649,6 +662,7 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             // trees explicitly so no `npm run dev`/build survives the app.
             if let Some(state) = app_handle.try_state::<state::AppState>() {
                 state.terminals.close_all();
+                state.audio.shutdown();
             }
             tauri::async_runtime::spawn(async {
                 crate::acp::client::close_all().await;

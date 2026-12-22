@@ -68,8 +68,10 @@ single `diagram` component (`source` and optional `kind`) as root — without an
 3. **No duplication**: do not repeat in Markdown what is already in the block (and
    vice versa).
 4. **Design system tokens**: the agent **does not choose colors, fonts, radii or
-   shadows**. The renderer uses `bg-surface-raised`, `text-foreground-muted`,
-   `border-border`, `accent`, etc. Style props do not exist in the contract.
+   shadows**. The renderer uses the tokenized `.genui-*` utilities (semantic
+   colors, inset hairlines, surface gradients and motion derived from
+   `--accent`, `--surface`, `--border` etc.). Style props do not exist in the
+   contract.
 5. **Compact and scannable**: clear hierarchy (title → metrics → detail),
    controlled density, tabular numbers, short labels.
 6. **Interactive, but safe**: buttons only **suggest** (fill the composer)
@@ -89,6 +91,53 @@ single `diagram` component (`source` and optional `kind`) as root — without an
     new responses (rule `ui.callout-style`). Notes, caveats and reminders
     are normal text or a blockquote in Markdown; `callout` only appears in old
     messages (render compatibility).
+
+### 2.1 Visual system (Clesson UI, three layouts)
+
+GenUI has its own tokenized layer in `src/styles/globals.css` (`.genui-root`,
+`.genui-card`, `.genui-tile`, `.genui-inset`, `.genui-icon-tile`, `.genui-chip`,
+`.genui-option`, `.genui-segmented`, `.genui-reveal`, `.genui-lift` and
+keyframes `genui-*`). Like the rest of the product it draws frames with inset
+hairlines (no closed `border` utility) and derives every color, radius, shadow
+and glow from the semantic theme tokens, so Light, Dark and installed themes
+recolor it automatically. Icons are **fill-free** (`.genui-icon-tile` applies
+only the tonal glyph color — no background, tile or hairline); only numeric or
+initial markers that are not icons (steps, lesson sections, app initials) use
+`.genui-marker-tile`.
+
+- **One renderer, three surface profiles.** `GenUIRenderer` sets
+  `data-genui-surface="chat|code|agent"` on `.genui-root` from the active
+  `layoutMode` used by `GenUIBlock`:
+  - **Chat** — reading-first: balanced spacing, neutral hairline, soft top
+    glint, low elevation, quiet hover lift and 260ms/8px reveal.
+  - **Code** — workbench: compact padding/radii, crisp hairline, minimal
+    elevation, mono-accented meta, stronger `code-bg` wells, 190ms/4px reveal
+    and press-only feedback.
+  - **Agents** — ambient instrument panel: translucent blurred cards,
+    accent-tinted hairline, stronger glint and ambient wash, 300ms/10px reveal
+    with stagger, accent rails and live dots on running/waiting states.
+- **Intelligent, deterministic style variations.** Derived only from existing
+  contract props/data: card role (`data-genui-role`: `kpi`, `data`,
+  `actionable`, `agent`), unified tones (`genuiTone.ts`) for statuses, trends,
+  `testRun`, file and event state, numeric table columns right-aligned with
+  `tabular-nums`, chart peak/negative emphasis, `comparison` recommended in the
+  accent variant, `progress` completion tone and live status dots. `.genui-grid`
+  adapts to the transcript width with container queries (not viewport
+  breakpoints).
+- **Abas (`tabs`)**: rail compacto no padrão do context trigger/CompactRail —
+  uma única pílula com `surface-hover` translúcido, hairline inset, brilho
+  superior e separadores finos entre os itens (que desaparecem ao lado do item
+  ativo). O `.ui-tabs-indicator` continua deslizando por baixo dos rótulos com
+  a mesma transição fluida das abas atuais (420ms `--ease-swift`, geometria
+  medida por `useSlidingIndicator`) e o painel entra pela direção da troca
+  (`tab-panel-enter`), com o mesmo anel de foco e alvo de 32px.
+- **Motion.** Staggered entrance reveal, one-shot card glint, hover/press,
+  option check pop, sliding segmented indicator (`useSlidingIndicator`),
+  animated `<details>` reveal, 3D flashcard flip, direction-aware
+  quiz/carousel/walkthrough panels, one-shot SVG chart draw/grow/pop
+  (`data-genui-anim`, staggered with `--genui-index`) and a softly pulsing live
+  dot. Every animation/transform is disabled by `prefers-reduced-motion` and the
+  in-app `html.reduce-motion`, keeping the final static state.
 
 ## 3. When to use (and when not to)
 

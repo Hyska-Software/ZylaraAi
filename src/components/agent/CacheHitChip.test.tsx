@@ -110,6 +110,7 @@ describe('CacheHitChip — chip cache-first (composer do Chat)', () => {
     const button = trigger('Cache de prompt: 98% de acerto');
     expect(button.textContent).toContain('cache');
     expect(button.textContent).toContain('98%');
+    expect(button.className).toContain('ui-context-trigger');
     expect(button.className).toContain('h-8');
     expect(button.className).toContain('min-w-[5.5rem]');
     expect(button.className).toContain('focus-visible:ring-2');
@@ -125,6 +126,12 @@ describe('CacheHitChip — chip cache-first (composer do Chat)', () => {
     render(<CacheHitChip cache={cacheUi()} />);
     const dialog = await openPopover();
 
+    expect(dialog.className).toContain('ui-context-popover');
+    expect(dialog.className).toContain('w-[min(22rem,calc(100vw-1.5rem))]');
+    const cacheSection = within(dialog).getByText('Cache de prompt').closest('section');
+    expect(cacheSection?.className).toContain('ui-context-section');
+    expect(within(dialog).getByText('Lido do cache').closest('dl')).not.toBeNull();
+    expect(dialog.querySelector('.ui-context-bar')).not.toBeNull();
     expect(within(dialog).getByText('Cache de prompt')).toBeTruthy();
     expect(within(dialog).getByText('98% de acerto')).toBeTruthy();
     expect(within(dialog).getByText('Lido do cache')).toBeTruthy();

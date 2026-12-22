@@ -1843,3 +1843,51 @@ describe('AgentSteps — o painel de execução acompanha o fim', () => {
     expect(details.scrollTop).toBe(2_080);
   });
 });
+
+describe('AgentSteps — spinner circular no Reasoning ativo', () => {
+  function liveReasoningMessage(): ChatMessage {
+    return message({
+      status: 'streaming',
+      content: '',
+      usage: null,
+      reasoning: 'Analisando o pedido.',
+      toolCalls: [],
+      trace: [{ reasoning: 'Analisando o pedido.', toolCalls: 0 }],
+    });
+  }
+
+  it('mostra o spinner no Reasoning ao vivo no layout Chat', () => {
+    useUiStore.setState({ layoutMode: 'chat' });
+    setDetailedAgentSteps(false);
+    render(
+      <AgentSteps
+        streaming
+        phase="reasoning"
+        startedAt={Date.now() - 1_000}
+        message={liveReasoningMessage()}
+      />,
+    );
+
+    const reasoning = screen.getByRole('button', { name: /Pensou/ });
+    expect(reasoning.querySelector('svg.animate-spin')).not.toBeNull();
+    expect(reasoning.getAttribute('data-live')).toBe('true');
+  });
+
+  it('mostra o spinner no Reasoning ao vivo no layout Code', async () => {
+    useUiStore.setState({ layoutMode: 'code' });
+    const user = userEvent.setup();
+    render(
+      <AgentSteps
+        streaming
+        phase="reasoning"
+        startedAt={Date.now() - 1_000}
+        message={liveReasoningMessage()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Trabalhando por/ }));
+    const reasoning = screen.getByRole('button', { name: /^Raciocínio/ });
+    expect(reasoning.querySelector('svg.animate-spin')).not.toBeNull();
+    expect(reasoning.getAttribute('data-live')).toBe('true');
+  });
+});

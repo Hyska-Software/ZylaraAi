@@ -50,6 +50,7 @@ describe('SubagentList', () => {
     render(<SubagentList conversationId="parent-1" />);
 
     expect(await screen.findByText('Subagentes · 1')).toBeTruthy();
+    expect(screen.getByText('Subagentes · 1').closest('.ui-info-card')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Subagente: revisar o diff/i }));
 
     const state = useUiStore.getState();
@@ -66,5 +67,8 @@ describe('SubagentList', () => {
     mocks.listSubagentConversations.mockResolvedValue([]);
     render(<SubagentList conversationId="parent-1" />);
     expect(await screen.findByText('Nenhum subagente nesta sessão.')).toBeTruthy();
+    expect(
+      screen.getByText('Nenhum subagente nesta sessão.').closest('.ui-info-card'),
+    ).toBeTruthy();
   });
 });

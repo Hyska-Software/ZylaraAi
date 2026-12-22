@@ -12,13 +12,16 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  IconButton,
   Input,
   Label,
   NativeSelect,
+  Spinner,
   Textarea,
 } from '@/components/ui';
 import { api } from '@/lib/api';
 import { AgentDialogBody } from './AgentDialogBody';
+import { AgentIconTile } from './AgentSurfaces';
 import type { AgentPlaybook, AgentPlaybookRun, AgentPlaybookStep } from '@/lib/types';
 
 function parseSteps(text: string): AgentPlaybookStep[] {
@@ -139,61 +142,106 @@ export function AgentPlaybooksView({ agentId }: { agentId: string | null }) {
   };
 
   return (
-    <section aria-label={t('playbooks.title')} className="mb-4 rounded-lg bg-surface p-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
-            <Route className="size-4 text-accent" />
+    <section
+      aria-label={t('playbooks.title')}
+      className="ui-card overflow-hidden rounded-2xl bg-surface"
+    >
+      <header className="flex flex-wrap items-start gap-3 px-4 pb-3.5 pt-4 sm:px-5">
+        <AgentIconTile icon={Route} />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[13px] font-semibold tracking-tight text-foreground">
             {t('playbooks.title')}
           </h2>
-          <p className="mt-1 text-[11px] leading-relaxed text-foreground-muted">
+          <p className="mt-0.5 text-[11.5px] leading-relaxed text-foreground-muted">
             {t('playbooks.description')}
           </p>
         </div>
-        <Button size="sm" disabled={!agentId || busy} onClick={() => setEditorOpen(true)}>
-          <Plus className="mr-1.5 size-3.5" />
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={!agentId || busy}
+          onClick={() => setEditorOpen(true)}
+        >
+          <Plus aria-hidden="true" className="mr-1.5 size-3.5" />
           {t('playbooks.new')}
         </Button>
+      </header>
+
+      <div className="space-y-3 border-t border-border/60 px-4 pb-4 pt-4 sm:px-5">
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-xl bg-danger-soft/70 px-3 py-2 text-[11px] leading-relaxed text-danger ring-1 ring-inset ring-danger/20"
+          >
+            {error}
+          </p>
+        ) : null}
+        {!agentId ? (
+          <p className="rounded-xl bg-surface/60 px-3 py-2 text-[11px] text-foreground-muted">
+            {t('playbooks.selectAgent')}
+          </p>
+        ) : null}
+        {loading ? (
+          <p
+            role="status"
+            className="flex items-center gap-2 text-[11px] text-foreground-muted"
+          >
+            <Spinner size="xs" />
+            {t('playbooks.loading')}
+          </p>
+        ) : null}
+        {agentId && !loading && !error && playbooks.length === 0 ? (
+          <p className="rounded-xl bg-surface/60 px-4 py-6 text-center text-[12px] text-foreground-muted">
+            {t('playbooks.empty')}
+          </p>
+        ) : null}
+
+        {playbooks.length > 0 ? (
+          <ul className="space-y-2">
+            {playbooks.map((playbook) => {
+              const steps: AgentPlaybookStep[] = JSON.parse(playbook.stepsJson || '[]');
+              const lastRun = runsByPlaybook.get(playbook.id)?.[0];
+              return (
+                <li
+                  key={playbook.id}
+                  className="flex flex-wrap items-center gap-2 rounded-xl bg-surface/60 px-3 py-2.5 transition-colors hover:bg-surface-hover/60"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-medium text-foreground">
+                      {playbook.title}
+                    </p>
+                    <p className="truncate text-[11px] text-foreground-muted">
+                      {t('playbooks.stepCount', { count: steps.length })}
+                      {lastRun
+                        ? ` · ${lastRun.status} (${lastRun.currentStep}/${steps.length})`
+                        : ''}
+                    </p>
+                  </div>
+                  {lastRun ? <Badge tone="accent">{lastRun.status}</Badge> : null}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => void start(playbook.id)}
+                  >
+                    <Play aria-hidden="true" className="mr-1 size-3.5" />
+                    {t('playbooks.run')}
+                  </Button>
+                  <IconButton
+                    label={t('common:actions.delete')}
+                    size="sm"
+                    disabled={busy}
+                    className="hover:text-danger"
+                    onClick={() => void remove(playbook.id)}
+                  >
+                    <Trash2 aria-hidden="true" className="size-3.5" />
+                  </IconButton>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
       </div>
-
-      {error ? (
-        <p role="alert" className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[11px] text-danger">
-          {error}
-        </p>
-      ) : null}
-      {!agentId ? <p className="mt-3 text-[11px] text-foreground-muted">{t('playbooks.selectAgent')}</p> : null}
-      {loading ? <p className="mt-3 text-[11px] text-foreground-muted">{t('playbooks.loading')}</p> : null}
-
-      <ul className="mt-3 space-y-2">
-        {playbooks.map((playbook) => {
-          const steps: AgentPlaybookStep[] = JSON.parse(playbook.stepsJson || '[]');
-          const lastRun = runsByPlaybook.get(playbook.id)?.[0];
-          return (
-            <li
-              key={playbook.id}
-              className="flex flex-wrap items-center gap-2 rounded-lg bg-surface px-3 py-2 transition-colors hover:bg-surface-hover/60"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[12px] font-medium text-foreground">{playbook.title}</p>
-                <p className="truncate text-[10px] text-foreground-muted">
-                  {t('playbooks.stepCount', { count: steps.length })}
-                  {lastRun
-                    ? ` · ${lastRun.status} (${lastRun.currentStep}/${steps.length})`
-                    : ''}
-                </p>
-              </div>
-              {lastRun ? <Badge tone="accent">{lastRun.status}</Badge> : null}
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void start(playbook.id)}>
-                <Play className="mr-1 size-3.5" />
-                {t('playbooks.run')}
-              </Button>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(playbook.id)}>
-                <Trash2 className="size-3.5" />
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
 
       <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
         <DialogContent size="lg">

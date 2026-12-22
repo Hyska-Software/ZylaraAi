@@ -1,6 +1,6 @@
 import { memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Ellipsis, Plus, RotateCw, Trash2 } from 'lucide-react';
+import { Ellipsis, Plus, RotateCw, Trash2, Wrench } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -10,7 +10,6 @@ import {
   DropdownMenuTrigger,
   IconButton,
 } from '@/components/ui';
-import { CatalogTile } from '@/components/layout/CatalogPage';
 import type { ComposioConnectionSummary, ComposioToolkitSummary } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -49,8 +48,8 @@ function AppGlyph({
         decoding="async"
         onError={() => setFailed(true)}
         className={cn(
-          'shrink-0 rounded-md bg-surface-hover object-contain p-1',
-          featured ? 'size-12' : 'size-8',
+          'shrink-0 bg-surface-hover/70 object-contain shadow-sm ring-1 ring-inset ring-border/60',
+          featured ? 'size-12 rounded-xl p-1.5' : 'size-9 rounded-lg p-1',
         )}
       />
     );
@@ -60,8 +59,8 @@ function AppGlyph({
     <span
       aria-hidden="true"
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-md bg-surface-hover font-semibold text-foreground-muted',
-        featured ? 'size-12 text-sm' : 'size-8 text-[11px]',
+        'flex shrink-0 items-center justify-center bg-accent-soft font-semibold text-accent shadow-sm ring-1 ring-inset ring-accent/15',
+        featured ? 'size-12 rounded-xl text-sm' : 'size-9 rounded-lg text-[11px]',
       )}
     >
       {initials}
@@ -87,7 +86,13 @@ export const AppTile = memo(function AppTile({
   const name = toolkit.name || toolkit.slug;
   const description = toolkit.description || t('apps.catalogView.connectedHint');
   const active = connection?.status.toUpperCase() === 'ACTIVE';
-  const connectionActions = connection ? (
+  const isHero = featured && !featuredCompact;
+  const toolCount =
+    toolkit.toolsCount != null
+      ? t('apps.catalogView.toolCount', { count: toolkit.toolsCount })
+      : null;
+
+  const actions = connection ? (
     <>
       <Badge tone={active ? 'success' : 'warning'}>
         {active ? t('apps.status.active') : t('apps.status.pending')}
@@ -144,12 +149,12 @@ export const AppTile = memo(function AppTile({
     <Button
       type="button"
       size="sm"
-      variant={featured ? 'secondary' : 'ghost'}
+      variant={isHero ? 'primary' : 'subtle'}
       aria-label={t('apps.catalogView.connectAria', { name })}
-      disabled={pending}
+      loading={pending}
+      leftIcon={<Plus className="size-4" aria-hidden="true" />}
       onClick={() => onConnect(toolkit.slug)}
     >
-      <Plus className="size-4" aria-hidden="true" />
       {t('apps.catalogView.connect')}
     </Button>
   );
@@ -159,20 +164,24 @@ export const AppTile = memo(function AppTile({
       <li
         aria-busy={pending || undefined}
         className={cn(
-          'relative isolate flex min-w-0 overflow-hidden rounded-xl bg-surface-raised p-3 transition-colors',
-          'min-h-32 hover:bg-surface-hover focus-within:bg-surface-hover/80',
+          'ui-card agent-reveal agent-lift relative isolate flex min-w-0 flex-col overflow-hidden rounded-2xl bg-surface p-3 transition-colors',
+          'min-h-32 hover:bg-surface-hover/80 focus-within:bg-surface-hover/60',
           className,
         )}
       >
         <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-          <div className="flex min-w-0 items-start gap-3">
+          <div className="flex min-w-0 items-start gap-2.5">
             <AppGlyph toolkit={toolkit} eager />
             <div className="min-w-0 flex-1">
               <h3 className="truncate text-[13px] font-semibold text-foreground">{name}</h3>
-              <p className="mt-1 line-clamp-1 text-[11px] text-foreground-muted">{description}</p>
+              <p className="mt-0.5 line-clamp-1 text-[11px] leading-relaxed text-foreground-muted">
+                {description}
+              </p>
             </div>
           </div>
-          <div className="mt-auto flex justify-end pt-2">{connectionActions}</div>
+          <div className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-2">
+            {actions}
+          </div>
         </div>
       </li>
     );
@@ -183,35 +192,25 @@ export const AppTile = memo(function AppTile({
       <li
         aria-busy={pending || undefined}
         className={cn(
-          'relative isolate flex min-w-0 overflow-hidden rounded-xl bg-surface-raised p-4 transition-colors',
-          'hover:bg-surface-hover focus-within:bg-surface-hover/80',
+          'ui-card agent-reveal agent-lift flex min-w-0 overflow-hidden rounded-2xl bg-surface p-4 transition-colors',
+          'hover:bg-surface-hover/80 focus-within:bg-surface-hover/60',
           'min-h-44',
           className,
         )}
       >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-10 -top-12 size-40 rounded-full bg-accent-soft"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-2 top-10 size-20 rounded-full bg-surface-hover"
-        />
-        <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-start justify-between gap-3">
             <AppGlyph toolkit={toolkit} featured eager />
-            {toolkit.toolsCount != null ? (
-              <span className="rounded-full bg-surface px-2 py-1 text-[10px] text-foreground-muted">
-                {t('apps.catalogView.toolCount', { count: toolkit.toolsCount })}
-              </span>
-            ) : null}
+            {toolCount ? <Badge tone="neutral">{toolCount}</Badge> : null}
           </div>
           <div className="mt-auto min-w-0 pt-4">
-            <h3 className="truncate text-base font-semibold tracking-tight text-foreground">{name}</h3>
+            <h3 className="truncate text-base font-semibold tracking-tight text-foreground">
+              {name}
+            </h3>
             <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-foreground-muted">
               {description}
             </p>
-            <div className="mt-3 flex items-center justify-end gap-3">{connectionActions}</div>
+            <div className="mt-3 flex flex-wrap items-center justify-end gap-2">{actions}</div>
           </div>
         </div>
       </li>
@@ -219,13 +218,32 @@ export const AppTile = memo(function AppTile({
   }
 
   return (
-    <CatalogTile
+    <li
       aria-busy={pending || undefined}
-      glyph={<AppGlyph toolkit={toolkit} eager={Boolean(connection)} />}
-      title={name}
-      description={description}
-      trailing={connectionActions}
-      className={className}
-    />
+      className={cn(
+        'ui-card agent-reveal agent-lift group flex min-w-0 flex-col gap-3 rounded-2xl bg-surface p-3.5 transition-colors',
+        'hover:bg-surface-hover/80 focus-within:bg-surface-hover/60',
+        className,
+      )}
+    >
+      <div className="flex min-w-0 items-start gap-3">
+        <AppGlyph toolkit={toolkit} eager={Boolean(connection)} />
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-[13px] font-semibold text-foreground">{name}</h3>
+          <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-relaxed text-foreground-muted">
+            {description}
+          </p>
+        </div>
+      </div>
+      <div className="mt-auto flex min-h-8 items-center justify-between gap-2">
+        {toolCount ? (
+          <span className="inline-flex min-w-0 items-center gap-1 text-[10.5px] text-foreground-subtle tabular-nums">
+            <Wrench aria-hidden="true" className="size-3 shrink-0" />
+            <span className="truncate">{toolCount}</span>
+          </span>
+        ) : null}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{actions}</div>
+      </div>
+    </li>
   );
 });

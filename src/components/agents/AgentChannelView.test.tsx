@@ -158,6 +158,8 @@ describe('AgentChannelView — chat parity', () => {
     await screen.findByText('2 agentes · Ana, Bia');
     const header = container.querySelector('header');
     expect(header).not.toBeNull();
+    expect(header?.className).not.toContain('border-b');
+    expect(header?.querySelector('.ui-info-card')).not.toBeNull();
     expect(within(header as HTMLElement).getByText('Lançamento')).toBeTruthy();
     expect(header?.querySelectorAll('[data-avatar-kind]')).toHaveLength(2);
   });

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatNumber } from '@/lib/i18n/format';
 import {
@@ -23,13 +23,15 @@ import type { GenUINodeProps } from './GenUILayout';
 /* Shared frame + accessible table                                     */
 /* ------------------------------------------------------------------ */
 
-/** Bordered figure with an optional title and caption (design-system tokens). */
+/** Moldura de visualização (superfície Clesson + reveal). */
 function VizFrame({ title, caption, children }: { title: string; caption: string; children: ReactNode }) {
   return (
-    <figure className="flex min-w-0 w-full flex-col gap-2 rounded-xl border border-border bg-surface-raised p-3.5">
-      {title ? <h4 className="text-[12.5px] font-semibold tracking-tight text-foreground">{title}</h4> : null}
-      {children}
-      {caption ? <figcaption className="text-[11px] leading-relaxed text-foreground-subtle">{caption}</figcaption> : null}
+    <figure className="genui-card genui-reveal genui-viz flex w-full min-w-0 flex-col gap-2.5">
+      <div className="genui-card-body flex min-w-0 flex-col gap-2.5">
+        {title ? <h4 className="text-[12.5px] font-semibold tracking-tight text-foreground">{title}</h4> : null}
+        {children}
+        {caption ? <figcaption className="text-[11px] leading-relaxed text-foreground-subtle">{caption}</figcaption> : null}
+      </div>
     </figure>
   );
 }
@@ -80,7 +82,7 @@ function VizTable({
 
 function VizEmpty({ message }: { message: string }) {
   return (
-    <p className="rounded-xl border border-border bg-surface px-3 py-2.5 text-xs text-foreground-subtle">{message}</p>
+    <p className="genui-empty genui-reveal px-3 py-2.5 text-xs">{message}</p>
   );
 }
 
@@ -212,6 +214,8 @@ export function GenUIGauge({ props }: GenUINodeProps) {
             stroke="var(--accent)"
             strokeWidth={11}
             strokeLinecap="round"
+            pathLength={1}
+            data-genui-anim="draw"
           />
         ) : null}
         {targetInner && targetOuter ? (
@@ -223,6 +227,7 @@ export function GenUIGauge({ props }: GenUINodeProps) {
             stroke="var(--foreground-muted)"
             strokeWidth={2}
             strokeLinecap="round"
+            data-genui-anim="fade"
           />
         ) : null}
         <text x={cx} y={cy - 2} textAnchor="middle" fontSize={24} fontWeight={600} fill="var(--foreground)">
@@ -315,6 +320,8 @@ export function GenUIFunnel({ props }: GenUINodeProps) {
                 rx={4}
                 fill={VIZ_COLORS[index % VIZ_COLORS.length]}
                 opacity={0.9}
+                data-genui-anim="grow-x"
+                style={{ '--genui-index': Math.min(index, 8) } as CSSProperties}
               />
               <text x={barX + barMaxWidth + 12} y={rowY + 23} fontSize={10} fill="var(--foreground-subtle)">
                 {formatNumber(conversion, { maximumFractionDigits: 0 })}%
@@ -408,7 +415,17 @@ export function GenUIWaterfall({ props }: GenUINodeProps) {
                   aria-hidden
                 />
               ) : null}
-              <rect x={x} y={yTop} width={barWidth} height={barHeight} rx={2} fill={fill} opacity={step.isTotal ? 0.5 : 0.9} />
+              <rect
+                x={x}
+                y={yTop}
+                width={barWidth}
+                height={barHeight}
+                rx={2}
+                fill={fill}
+                opacity={step.isTotal ? 0.5 : 0.9}
+                data-genui-anim="grow-y"
+                style={{ '--genui-index': Math.min(index, 12) } as CSSProperties}
+              />
               <text
                 x={x + barWidth / 2}
                 y={step.value >= 0 ? yTop - 5 : yTop + barHeight + 11}
@@ -528,6 +545,8 @@ export function GenUIHeatmap({ props }: GenUINodeProps) {
                     rx={3}
                     fill="var(--accent)"
                     opacity={value === undefined ? 0.04 : opacityOf(value)}
+                    data-genui-anim="fade"
+                    style={{ '--genui-index': Math.min(rowIndex * columns.length + columnIndex, 24) } as CSSProperties}
                   />
                   {value !== undefined && cellWidth >= 52 ? (
                     <text
@@ -671,6 +690,8 @@ export function GenUIScatter({ props }: GenUINodeProps) {
               opacity={0.85}
               stroke="var(--surface-raised)"
               strokeWidth={1}
+              data-genui-anim="pop"
+              style={{ '--genui-index': Math.min(index, 20) } as CSSProperties}
             />
             {point.label && points.length <= 12 ? (
               <text x={xOf(point.x) + 7} y={yOf(point.y) - 6} fontSize={9} fill="var(--foreground-muted)">
@@ -754,10 +775,28 @@ export function GenUIRadar({ props }: GenUINodeProps) {
             return <line key={axis.label} x1={cx} y1={cy} x2={point.x} y2={point.y} stroke="var(--border)" strokeWidth={1} />;
           })}
         </g>
-        <path d={dataPolygon} fill="var(--accent)" opacity={0.22} stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" />
+        <path
+          d={dataPolygon}
+          fill="var(--accent)"
+          opacity={0.22}
+          stroke="var(--accent)"
+          strokeWidth={2}
+          strokeLinejoin="round"
+          data-genui-anim="pop"
+        />
         {axes.map((axis, index) => {
           const point = pointAt(index, Math.min(1, Math.max(0, axis.value / safeMax)));
-          return <circle key={axis.label} cx={point.x} cy={point.y} r={2.5} fill="var(--accent)" />;
+          return (
+            <circle
+              key={axis.label}
+              cx={point.x}
+              cy={point.y}
+              r={2.5}
+              fill="var(--accent)"
+              data-genui-anim="pop"
+              style={{ '--genui-index': Math.min(index + 1, 8) } as CSSProperties}
+            />
+          );
         })}
         {axes.map((axis, index) => {
           const degrees = -90 + (360 / axes.length) * index;
@@ -845,8 +884,27 @@ export function GenUICandlestick({ props }: GenUINodeProps) {
           const bodyHeight = Math.max(1.5, Math.abs(yOf(item.open) - yOf(item.close)));
           return (
             <g key={`${item.label}-${index}`}>
-              <line x1={x} x2={x} y1={yOf(item.high)} y2={yOf(item.low)} stroke={color} strokeWidth={1.5} />
-              <rect x={x - bodyWidth / 2} y={bodyTop} width={bodyWidth} height={bodyHeight} rx={1} fill={color} opacity={0.9} />
+              <line
+                x1={x}
+                x2={x}
+                y1={yOf(item.high)}
+                y2={yOf(item.low)}
+                stroke={color}
+                strokeWidth={1.5}
+                data-genui-anim="fade"
+                style={{ '--genui-index': Math.min(index, 24) } as CSSProperties}
+              />
+              <rect
+                x={x - bodyWidth / 2}
+                y={bodyTop}
+                width={bodyWidth}
+                height={bodyHeight}
+                rx={1}
+                fill={color}
+                opacity={0.9}
+                data-genui-anim="grow-y"
+                style={{ '--genui-index': Math.min(index, 24) } as CSSProperties}
+              />
               {index % labelStep === 0 ? (
                 <text x={x} y={height - 8} textAnchor="middle" fontSize={9.5} fill="var(--foreground-subtle)">
                   {truncateLabel(item.label, Math.max(6, Math.floor(slot / 6)))}

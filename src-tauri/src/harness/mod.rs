@@ -3567,6 +3567,7 @@ pub async fn run_turn(
                 &mut history,
                 &mut history_anchors,
                 &messages,
+                Some(user_message.id.as_str()),
                 compaction::CompactionTrigger {
                     window: model.context_window,
                     used_floor: pressure_floor,
@@ -3816,6 +3817,7 @@ pub async fn run_turn(
                     &mut history,
                     &mut history_anchors,
                     &messages,
+                    Some(user_message.id.as_str()),
                     compaction::CompactionTrigger {
                         window: model.context_window,
                         used_floor: pressure_floor,

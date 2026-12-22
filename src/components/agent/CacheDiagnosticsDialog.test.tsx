@@ -156,6 +156,7 @@ describe('CacheDiagnosticsDialog — resumo e amostras', () => {
     await waitFor(() => expect(mocks.getCacheStats).toHaveBeenCalledWith('conv-1', 50));
 
     const summary = await within(dialog).findByRole('region', { name: 'Resumo' });
+    expect(summary.querySelectorAll('.ui-context-section').length).toBe(12);
     expect(within(summary).getByText('OpenCode Go')).toBeTruthy();
     expect(within(summary).getByText('deepseek-v4.1-flash')).toBeTruthy();
     expect(within(summary).getByText('openai-chat')).toBeTruthy();
@@ -176,6 +177,7 @@ describe('CacheDiagnosticsDialog — resumo e amostras', () => {
     const table = await within(dialog).findByRole('table', {
       name: 'Amostras recentes de cache',
     });
+    expect(table.closest('.ui-context-section')).not.toBeNull();
     const rows = within(table).getAllByRole('row');
     // Cabeçalho + 2 amostras.
     expect(rows).toHaveLength(3);
@@ -206,6 +208,7 @@ describe('CacheDiagnosticsDialog — resumo e amostras', () => {
     );
     const dialog = await openDialog();
     const breaks = await within(dialog).findByRole('region', { name: 'Quebras recentes' });
+    expect(breaks.querySelector('.ui-context-section')).not.toBeNull();
     expect(within(breaks).getByText('Prompt de sistema mudou')).toBeTruthy();
     expect(within(breaks).getByText('hash do system prompt mudou')).toBeTruthy();
     expect(within(breaks).getByText('Primeiro request do epoch')).toBeTruthy();

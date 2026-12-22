@@ -413,6 +413,7 @@
         "prompt": "Escribe pruebas para el código siguiente, cubriendo casos límite:\n\n```\n\n```"
       }
     },
+    "suggestionsLabel": "Sugerencias",
     "recents": "Espacios de trabajo recientes",
     "active": {
       "title": "Empieza una sesión del agente",

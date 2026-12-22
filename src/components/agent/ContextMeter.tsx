@@ -14,6 +14,21 @@ import {
   cacheIconTone,
   cacheStateSentence,
 } from './CacheHitChip';
+import { ContextSection } from './ContextMeterPrimitives';
+import {
+  CONTEXT_BAR_CLASS,
+  CONTEXT_HERO_CLASS,
+  CONTEXT_LEGEND_LIST_CLASS,
+  CONTEXT_LEGEND_LIST_COMPACT_CLASS,
+  CONTEXT_LEGEND_ROW_CLASS,
+  CONTEXT_LEGEND_ROW_COMPACT_CLASS,
+  CONTEXT_NOTE_CLASS,
+  CONTEXT_POPOVER_BODY_CLASS,
+  CONTEXT_POPOVER_CLASS,
+  CONTEXT_ROW_CLASS,
+  CONTEXT_SECTION_CLASS,
+  CONTEXT_TRIGGER_CLASS,
+} from './contextMeterStyles';
 
 export interface ContextMeterProps {
   stats: ContextStats;
@@ -228,15 +243,15 @@ export function ContextMeter({
       <PopoverTrigger asChild>
         <button
           type="button"
+          data-tier={tier.key}
           aria-label={t('context.usedAria', { percent })}
           aria-busy={compacting ? true : undefined}
           aria-describedby={description ? descriptionId : undefined}
           className={cn(
-            'flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full px-2 text-[11px] font-medium tabular-nums',
+            CONTEXT_TRIGGER_CLASS,
             hasCache || cost ? 'min-w-[7rem]' : 'min-w-[4.25rem]',
-            'text-foreground-muted transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            tier.key === 'critical' ? 'bg-danger-soft text-danger' : '',
+            tier.key === 'warning' && 'bg-warning-soft text-warning',
+            tier.key === 'critical' && 'bg-danger-soft text-danger',
             className,
           )}
         >
@@ -246,7 +261,7 @@ export function ContextMeter({
           {hasCache ? <CacheChipSegment cache={cache} /> : null}
           {cost ? (
             <>
-              <span aria-hidden className="h-3 w-px shrink-0 bg-border" />
+              <span aria-hidden className="h-3 w-px shrink-0 bg-border/80" />
               <span
                 className="flex shrink-0 items-center gap-0.5"
                 title={t('context.cost.title')}
@@ -276,104 +291,111 @@ export function ContextMeter({
       </PopoverTrigger>
       <PopoverContent
         align="end"
+        sideOffset={8}
         aria-label={t('context.detailsAria')}
-        className="w-72 p-3 shadow-lg"
+        className={CONTEXT_POPOVER_CLASS}
       >
-        <div className="flex flex-col gap-2.5">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="min-w-0 text-[13px] font-semibold text-foreground">
-              {t('context.usedPercent', { percent })}
-            </p>
-            <p className="shrink-0 text-[11px] tabular-nums text-foreground-muted">
-              ~{formatTokens(stats.used)} / {formatWindow(stats.window)}
-            </p>
-          </div>
+        <div className={CONTEXT_POPOVER_BODY_CLASS}>
+          <div className={CONTEXT_HERO_CLASS} data-tier={tier.key}>
+            <div className="flex min-w-0 items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="min-w-0 truncate text-[13px] font-semibold leading-5 text-foreground">
+                  {t('context.usedPercent', { percent })}
+                </p>
+                <p className="mt-0.5 text-[11px] leading-4 tabular-nums text-foreground-muted">
+                  ~{formatTokens(stats.used)} / {formatWindow(stats.window)}
+                </p>
+              </div>
+            </div>
 
-          <div
-            role="progressbar"
-            aria-label={t('context.usedProgressAria')}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-            aria-valuetext={t('context.usedValueText', { percent, tier: tierLabel })}
-            title={t('context.outputCapTitle', { tokens: formatTokens(stats.outputCap) })}
-            className="flex h-1.5 w-full overflow-hidden rounded-full bg-surface-active"
-          >
-            {useAccentBar ? (
-              <div
-                className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out motion-reduce:transition-none"
-                style={{ width: `${percent}%` }}
-              />
-            ) : (
-              segments.map((segment) => (
+            <div
+              role="progressbar"
+              aria-label={t('context.usedProgressAria')}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={percent}
+              aria-valuetext={t('context.usedValueText', { percent, tier: tierLabel })}
+              title={t('context.outputCapTitle', { tokens: formatTokens(stats.outputCap) })}
+              className={cn(CONTEXT_BAR_CLASS, 'mt-2.5 h-2')}
+            >
+              {useAccentBar ? (
                 <div
-                  key={segment.key}
-                  className={cn(
-                    'h-full transition-[width] duration-300 ease-out motion-reduce:transition-none',
-                    segment.color,
-                  )}
-                  style={{ width: `${segment.width}%` }}
+                  className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out motion-reduce:transition-none"
+                  style={{ width: `${percent}%` }}
                 />
-              ))
-            )}
-          </div>
+              ) : (
+                segments.map((segment) => (
+                  <div
+                    key={segment.key}
+                    className={cn(
+                      'h-full transition-[width] duration-300 ease-out motion-reduce:transition-none',
+                      segment.color,
+                    )}
+                    style={{ width: `${segment.width}%` }}
+                  />
+                ))
+              )}
+            </div>
 
-          <ul
-            aria-label={t('context.compositionAria')}
-            className={
-              compact ? 'flex flex-wrap items-center gap-x-1 gap-y-0.5' : 'flex flex-col gap-1'
-            }
-          >
-            {parts.map((part, index) => (
-              <li
-                key={part.key}
-                className="flex min-w-0 items-center gap-2 text-[11px] leading-snug"
-              >
-                {index > 0 && compact ? (
-                  <span aria-hidden className="shrink-0 text-foreground-subtle">
-                    ·
+            <ul
+              aria-label={t('context.compositionAria')}
+              className={cn(
+                'mt-2.5',
+                compact ? CONTEXT_LEGEND_LIST_COMPACT_CLASS : CONTEXT_LEGEND_LIST_CLASS,
+              )}
+            >
+              {parts.map((part, index) => (
+                <li
+                  key={part.key}
+                  className={
+                    compact ? CONTEXT_LEGEND_ROW_COMPACT_CLASS : CONTEXT_LEGEND_ROW_CLASS
+                  }
+                >
+                  {index > 0 && compact ? (
+                    <span aria-hidden className="shrink-0 text-foreground-subtle">
+                      ·
+                    </span>
+                  ) : null}
+                  <span aria-hidden className={cn('size-2 shrink-0 rounded-[3px]', part.color)} />
+                  <span
+                    className={cn(
+                      'min-w-0 text-foreground-muted',
+                      compact ? 'shrink-0' : 'flex-1 truncate',
+                    )}
+                  >
+                    {part.label}
                   </span>
-                ) : null}
-                <span aria-hidden className={cn('size-2 shrink-0 rounded-[3px]', part.color)} />
-                <span
-                  className={cn(
-                    'min-w-0 text-foreground-muted',
-                    compact ? 'shrink-0' : 'flex-1 truncate',
-                  )}
-                >
-                  {part.label}
-                </span>
-                <span
-                  className="shrink-0 tabular-nums text-foreground-muted"
-                  aria-label={t('context.approxTokens', { tokens: formatTokens(part.value) })}
-                >
-                  ~{formatTokens(part.value)}
-                </span>
-              </li>
-            ))}
-          </ul>
+                  <span
+                    className={cn(
+                      'shrink-0 tabular-nums text-foreground-muted',
+                      !compact && 'ml-auto',
+                    )}
+                    aria-label={t('context.approxTokens', { tokens: formatTokens(part.value) })}
+                  >
+                    ~{formatTokens(part.value)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
 
           {cost ? (
-            <div className="flex flex-col gap-1 border-t border-border pt-2">
-              <div className="flex items-baseline justify-between gap-3">
-                <p className="min-w-0 text-[13px] font-semibold text-foreground">
-                  {t('context.cost.title')}
-                </p>
-                <p
+            <ContextSection
+              title={t('context.cost.title')}
+              meta={
+                <span
                   className={cn(
-                    'shrink-0 text-[11px] font-medium tabular-nums',
+                    'text-[12.5px] font-semibold tabular-nums',
                     cost.priced ? 'text-foreground' : 'text-foreground-subtle',
                   )}
                 >
                   {costLabel}
-                </p>
-              </div>
+                </span>
+              }
+            >
               <ul aria-label={t('context.cost.breakdownAria')} className="flex flex-col gap-1">
                 {costRows.map((row) => (
-                  <li
-                    key={row.key}
-                    className="flex min-w-0 items-baseline justify-between gap-3 text-[11px] leading-snug"
-                  >
+                  <li key={row.key} className={cn(CONTEXT_ROW_CLASS, 'rounded-lg px-1.5 py-1')}>
                     <span className="min-w-0 truncate text-foreground-muted">{row.label}</span>
                     <span className="shrink-0 tabular-nums text-foreground-muted">
                       {t('context.cost.rowValue', {
@@ -385,40 +407,46 @@ export function ContextMeter({
                 ))}
               </ul>
               {cost.subagents > 0 ? (
-                <p className="text-[10.5px] leading-snug text-foreground-subtle">
+                <p
+                  className={cn(
+                    CONTEXT_NOTE_CLASS,
+                    'rounded-lg bg-accent-soft/55 px-2 py-1 text-accent',
+                  )}
+                >
                   {t('context.cost.subagents', { n: cost.subagents })}
                 </p>
               ) : null}
               {cost.unpriced ? (
-                <p className="text-[10.5px] leading-snug text-foreground-subtle">
-                  {t('context.cost.unpricedNote')}
+                <p className={CONTEXT_NOTE_CLASS}>{t('context.cost.unpricedNote')}</p>
+              ) : null}
+              <p className={CONTEXT_NOTE_CLASS}>{t('context.cost.note')}</p>
+            </ContextSection>
+          ) : null}
+
+          {hasCache ? <CacheDiagnostics cache={cache ?? null} /> : null}
+
+          {!compact || note || compactionWarning ? (
+            <div
+              className={cn(
+                CONTEXT_SECTION_CLASS,
+                'flex flex-col gap-1 p-2.5 text-[11px] leading-snug text-foreground-muted',
+              )}
+            >
+              {compact ? null : (
+                <p>{t('context.outputCap', { tokens: formatTokens(stats.outputCap) })}</p>
+              )}
+              {note ? (
+                <p role="status" className="text-foreground-muted">
+                  {note}
                 </p>
               ) : null}
-              <p className="text-[10.5px] leading-snug text-foreground-subtle">
-                {t('context.cost.note')}
-              </p>
+              {compactionWarning ? (
+                <p role="status" className="text-warning">
+                  {compactionWarning}
+                </p>
+              ) : null}
             </div>
           ) : null}
-
-          {hasCache ? (
-            <div className="border-t border-border pt-2">
-              <CacheDiagnostics cache={cache ?? null} />
-            </div>
-          ) : null}
-
-          <div className="flex flex-col gap-1 border-t border-border pt-2 text-[11px] leading-snug text-foreground-muted">
-            {compact ? null : <p>{t('context.outputCap', { tokens: formatTokens(stats.outputCap) })}</p>}
-            {note ? (
-              <p role="status" className="text-foreground-muted">
-                {note}
-              </p>
-            ) : null}
-            {compactionWarning ? (
-              <p role="status" className="text-warning">
-                {compactionWarning}
-              </p>
-            ) : null}
-          </div>
         </div>
       </PopoverContent>
     </Popover>

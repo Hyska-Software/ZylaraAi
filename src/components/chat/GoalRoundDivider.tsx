@@ -10,8 +10,8 @@
 import { useTranslation } from 'react-i18next';
 import { Target } from 'lucide-react';
 
-import { Spinner } from '@/components/ui';
 import { cn, relativeTime } from '@/lib/utils';
+import { TranscriptDivider } from './ChatPrimitives';
 
 export interface GoalRoundDividerProps {
   /** Timestamp de criação da mensagem de abertura da rodada. */
@@ -34,22 +34,20 @@ export function GoalRoundDivider({
     : t('goalRound.labelWithTime', { when });
 
   return (
-    <div
-      role="separator"
-      aria-label={label}
-      className={cn('flex min-w-0 items-center gap-3 py-1', className)}
+    <TranscriptDivider
+      icon={Target}
+      tone="accent"
+      busy={streaming}
+      ariaLabel={label}
+      className={cn('my-3', className)}
     >
-      <span aria-hidden className="h-px min-w-4 flex-1 bg-border" />
       <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-foreground-muted">
-        <Target aria-hidden className="size-3.5 shrink-0 text-accent" strokeWidth={1.75} />
         <span className="truncate">{t('goalRound.text')}</span>
         <span aria-hidden className="shrink-0 text-foreground-subtle">
           ·
         </span>
         <span className="shrink-0 tabular-nums text-foreground-subtle">{when}</span>
-        {streaming ? <Spinner size="xs" className="shrink-0 text-accent" /> : null}
       </span>
-      <span aria-hidden className="h-px min-w-4 flex-1 bg-border" />
-    </div>
+    </TranscriptDivider>
   );
 }

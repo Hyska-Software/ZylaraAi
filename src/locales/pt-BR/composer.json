@@ -18,6 +18,43 @@
     "code": "Tarefa para o agente",
     "chat": "Mensagem para o Zylara"
   },
+  "audio": {
+    "models": {
+      "base": "Base",
+      "small": "Small"
+    },
+    "groupLabel": "Ditado por voz",
+    "timerLabel": "Tempo de ditado {{time}}",
+    "actions": {
+      "start": "Ditar por voz",
+      "stop": "Parar ditado",
+      "stopAndTranscribe": "Parar e transcrever",
+      "starting": "Preparando microfone…",
+      "stopping": "Finalizando transcrição…",
+      "download": "Baixar modelo",
+      "cancelDownload": "Cancelar download",
+      "openSettings": "Configurações de voz"
+    },
+    "setup": {
+      "title": "Modelo de voz local",
+      "description": "Para ditar, baixe uma vez o modelo {{model}}. A transcrição acontece no seu computador.",
+      "size": "{{size}} · processamento local",
+      "downloading": "Baixando… {{percent}}%",
+      "verifying": "Verificando integridade…",
+      "otherDownload": "Outro modelo de voz está sendo baixado.",
+      "readyToast": "Modelo de voz pronto para uso"
+    },
+    "status": {
+      "starting": "Preparando microfone…",
+      "listening": "Ouvindo…",
+      "stopping": "Finalizando transcrição…",
+      "cancelHint": "Esc para cancelar"
+    },
+    "toasts": {
+      "errorTitle": "Não foi possível ditar",
+      "statusErrorTitle": "Falha ao verificar os modelos de voz"
+    }
+  },
   "actions": {
     "attach": "Anexar arquivos",
     "send": "Enviar mensagem",

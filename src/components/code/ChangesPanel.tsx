@@ -21,6 +21,7 @@ import {
   IconButton,
   Spinner,
 } from '@/components/ui';
+import { RightPanelIconTile } from '@/components/layout/RightPanelPrimitives';
 import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { compareText } from '@/lib/i18n/format';
@@ -847,7 +848,7 @@ export function ChangesPanel({
         {/* Toolbar stays outside the scroll area: it must not scroll with the
             list nor count towards the empty-state height. */}
         {isRepo ? (
-          <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border px-2">
+          <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 px-2">
             <ChangesFilterMenu
               value={activeFilter}
               onChange={(next) => setExplicitFilter(next)}
@@ -905,7 +906,7 @@ export function ChangesPanel({
         {gitError ? (
           <div
             role="alert"
-            className="flex shrink-0 items-start gap-2 border-b border-border bg-danger-soft px-3 py-2 text-[11.5px] text-danger"
+            className="mx-2.5 mt-2 flex shrink-0 items-start gap-2 rounded-xl bg-danger-soft/60 px-3 py-2 text-[11.5px] text-danger ring-1 ring-inset ring-danger/20"
           >
             <CircleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} />
             <span>{gitError}</span>
@@ -913,7 +914,7 @@ export function ChangesPanel({
         ) : null}
 
         {gitStatus && !gitStatus.isRepo ? (
-          <div className="flex shrink-0 items-start gap-2 border-b border-border bg-surface px-3 py-2 text-[11.5px] text-foreground-muted">
+          <div className="mx-2.5 mt-2 flex shrink-0 items-start gap-2 rounded-xl bg-surface/60 px-3 py-2 text-[11.5px] text-foreground-muted ring-1 ring-inset ring-border/50">
             <GitBranch aria-hidden className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} />
             <span>
               <span className="font-medium text-foreground">{t('code:changes.notRepoTitle')}</span>{' '}
@@ -925,7 +926,7 @@ export function ChangesPanel({
         {conflicted ? (
           <div
             role="alert"
-            className="flex shrink-0 items-start gap-2 border-b border-border bg-warning-soft px-3 py-2 text-[11.5px] text-warning"
+            className="mx-2.5 mt-2 flex shrink-0 items-start gap-2 rounded-xl bg-warning-soft/60 px-3 py-2 text-[11.5px] text-warning ring-1 ring-inset ring-warning/20"
           >
             <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} />
             <span>{t('code:changes.conflicts')}</span>
@@ -935,7 +936,7 @@ export function ChangesPanel({
         {sessionError ? (
           <div
             role="alert"
-            className="flex shrink-0 items-start gap-2 border-b border-border bg-danger-soft px-3 py-2 text-[11.5px] text-danger"
+            className="mx-2.5 mt-2 flex shrink-0 items-start gap-2 rounded-xl bg-danger-soft/60 px-3 py-2 text-[11.5px] text-danger ring-1 ring-inset ring-danger/20"
           >
             <CircleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} />
             <span>{sessionError}</span>
@@ -945,7 +946,7 @@ export function ChangesPanel({
         {filterKind === 'commit' && commitError ? (
           <div
             role="alert"
-            className="flex shrink-0 items-start gap-2 border-b border-border bg-danger-soft px-3 py-2 text-[11.5px] text-danger"
+            className="mx-2.5 mt-2 flex shrink-0 items-start gap-2 rounded-xl bg-danger-soft/60 px-3 py-2 text-[11.5px] text-danger ring-1 ring-inset ring-danger/20"
           >
             <CircleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} />
             <span className="min-w-0 flex-1">{commitError}</span>
@@ -965,7 +966,7 @@ export function ChangesPanel({
         {filterKind === 'branch' && branchError ? (
           <div
             role="alert"
-            className="flex shrink-0 items-start gap-2 border-b border-border bg-danger-soft px-3 py-2 text-[11.5px] text-danger"
+            className="mx-2.5 mt-2 flex shrink-0 items-start gap-2 rounded-xl bg-danger-soft/60 px-3 py-2 text-[11.5px] text-danger ring-1 ring-inset ring-danger/20"
           >
             <CircleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} />
             <span className="min-w-0 flex-1">{branchError}</span>
@@ -987,14 +988,14 @@ export function ChangesPanel({
             {[0, 1, 2, 3].map((row) => (
               <div
                 key={row}
-                className="h-6 animate-pulse rounded-md bg-surface-hover motion-reduce:animate-none"
+                className="h-6 animate-pulse rounded-md bg-surface-hover/70 motion-reduce:animate-none"
                 style={{ width: `${86 - row * 8}%` }}
               />
             ))}
           </div>
         ) : visibleRows.length === 0 && !commitError && !branchError ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-6 py-8 text-center">
-            <FileDiff aria-hidden className="size-5 text-foreground-subtle" strokeWidth={1.75} />
+          <div className="m-2.5 flex flex-1 flex-col items-center justify-center gap-1.5 rounded-xl bg-surface/60 px-6 py-8 text-center ring-1 ring-inset ring-border/50">
+            <RightPanelIconTile icon={FileDiff} tone="neutral" className="size-9 rounded-xl" />
             <p className="text-[12.5px] font-medium text-foreground">{emptyCopy.title}</p>
             {emptyCopy.description ? (
               <p className="max-w-64 text-[12px] leading-relaxed text-foreground-muted">
@@ -1027,9 +1028,9 @@ export function ChangesPanel({
                 <section
                   key={groupId}
                   aria-label={label}
-                  className="border-b border-border last:border-b-0"
+                  className="border-b border-border/60 last:border-b-0"
                 >
-                  <h3 className="sticky top-0 z-10 flex h-7 items-center gap-1.5 bg-surface px-3 text-[10.5px] font-medium uppercase tracking-wider text-foreground-subtle">
+                  <h3 className="sticky top-0 z-10 flex h-7 items-center gap-1.5 bg-surface/95 px-3 text-[10.5px] font-medium uppercase tracking-wider text-foreground-subtle backdrop-blur-sm">
                     {label}
                     <span className="tabular-nums">({groupRows.length})</span>
                   </h3>
@@ -1048,14 +1049,19 @@ export function ChangesPanel({
                             : null;
                       return (
                         <Fragment key={`${groupId}-${row.path}`}>
-                        <li className="group relative flex h-7 items-center gap-1 pr-1 hover:bg-surface-hover">
+                        <li
+                          className={cn(
+                            'group relative flex h-7 items-center gap-1 pr-1 transition-colors duration-150 hover:bg-surface-hover/70 motion-reduce:transition-none',
+                            expanded && 'bg-accent-soft/60',
+                          )}
+                        >
                           <button
                             type="button"
                             onClick={() => void openRow(row, { staged: groupId === 'staged' })}
                             title={row.path}
                             aria-expanded={onOpenDiffTab ? undefined : expanded}
                             aria-controls={expanded ? inlineDiffId : undefined}
-                            className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md pl-3 pr-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+                            className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pl-3 pr-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
                           >
                             <span
                               aria-hidden
@@ -1128,7 +1134,7 @@ export function ChangesPanel({
                         {expanded ? (
                           <li
                             id={inlineDiffId}
-                            className="flex h-[min(70vh,560px)] min-h-0 flex-col overflow-hidden border-b border-border bg-surface"
+                            className="flex h-[min(70vh,560px)] min-h-0 flex-col overflow-hidden border-b border-border/60 bg-surface"
                           >
                             <DiffView
                               path={selected?.path ?? row.path}

@@ -8537,6 +8537,7 @@ impl Db {
         Ok(Some(ConversationDetail {
             conversation,
             messages,
+            compactions: Vec::new(),
         }))
     }
 

@@ -1,6 +1,7 @@
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
+  AlertTriangle,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -14,14 +15,12 @@ import {
   GitBranch,
   Image as ImageIcon,
   Loader2,
-  MessageSquare,
   Pencil,
   Pin,
   PinOff,
   Plus,
   RefreshCw,
   Search,
-  Settings,
   SlidersHorizontal,
   SquarePen,
   SquareTerminal,
@@ -46,6 +45,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  IconButton,
   Input,
   SortableList,
   sortableDropClass,
@@ -74,13 +74,27 @@ import {
   conversationRowTime,
   type ConversationRowTurn,
 } from '@/components/layout/conversationRowMeta';
-import { ConversationRowStatusChip } from '@/components/layout/ConversationRowStatusChip';
 import { ConversationSubagents } from '@/components/layout/ConversationSubagents';
 import { runningSubagentCount } from '@/components/layout/conversationSubagentRows';
 import { useConversationSubagentCount } from '@/components/layout/useConversationSubagentCount';
-import { LayoutModeSwitch } from '@/components/layout/LayoutModeSwitch';
-import { FamilyAvatar } from '@/components/models/FamilyAvatar';
 import { useCompactRailEnabled, useIsCompact } from '@/components/layout/hooks';
+import { SidebarSessionRow } from '@/components/layout/SidebarSessionRow';
+import {
+  SidebarBody,
+  SidebarEmptyState,
+  SidebarFooter,
+  SidebarSectionHeader,
+} from '@/components/layout/SidebarPrimitives';
+import {
+  SIDEBAR_ASIDE_CLASS,
+  SIDEBAR_CHROME_CLASS,
+  SIDEBAR_ICON_BUTTON_CLASS,
+  SIDEBAR_MENU_TRIGGER_CLASS,
+  SIDEBAR_MORE_CLASS,
+  SIDEBAR_NAV_CLASS,
+  SIDEBAR_NAV_ICON_CLASS,
+  SIDEBAR_SCROLLER_CLASS,
+} from '@/components/layout/sidebarStyles';
 import { terminalManager } from './terminalManager';
 import { openWorkspaceTerminal } from './terminalOpen';
 import { NO_WORKSPACE_KEY, useWorkspaces } from './useWorkspaces';
@@ -103,7 +117,7 @@ interface SidebarActionProps {
   onSelect: () => void;
 }
 
-/** Compact Paseo-style action row (PLAN §3.2). */
+/** Clesson navigation action row shared with the Chat sidebar. */
 function SidebarAction({
   icon,
   label,
@@ -121,17 +135,22 @@ function SidebarAction({
       aria-current={current ? 'page' : undefined}
       disabled={disabled}
       className={cn(
-        'mx-3 mt-1 flex h-8 items-center gap-2 rounded-lg px-2 text-[13px]',
-        'transition-colors duration-150',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-        'disabled:pointer-events-none disabled:opacity-50',
+        SIDEBAR_NAV_CLASS,
         current
-          ? 'bg-surface-active text-foreground'
+          ? 'ui-nav-active'
           : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
       )}
     >
-      <span className={cn('shrink-0', current ? 'text-accent' : 'text-foreground-subtle')}>{icon}</span>
-      <span className="min-w-0 truncate">{label}</span>
+      <span
+        className={cn(
+          'flex shrink-0 items-center justify-center',
+          SIDEBAR_NAV_ICON_CLASS,
+          current ? 'text-accent' : 'text-foreground-subtle',
+        )}
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
       {trailing ? (
         <span className="ml-auto flex shrink-0 items-center gap-0.5">{trailing}</span>
       ) : null}
@@ -220,164 +239,115 @@ function SessionRowContent({
   const activity = conversationRowActivity(conversation, turn, messages);
   const model = conversationRowModel(conversation, messages);
   const time = conversationRowTime(conversation.updatedAt);
-  const running = turn !== null;
   const liveSubagentCount = runningSubagentCount(stream?.subagents);
   const subagentCount = useConversationSubagentCount(conversation.id, conversation.updatedAt);
   const [subagentsExpanded, setSubagentsExpanded] = useState(false);
   const nestedId = `code-session-subagents-${conversation.id}`;
+  const toggle =
+    subagentCount > 0 ? (
+      <IconButton
+        label={
+          subagentsExpanded
+            ? t('common:shell.sidebar.collapseSubagents')
+            : t('common:shell.sidebar.expandSubagents')
+        }
+        size="sm"
+        variant="ghost"
+        aria-expanded={subagentsExpanded}
+        aria-controls={nestedId}
+        onClick={() => setSubagentsExpanded((value) => !value)}
+        className="relative size-6 shrink-0 rounded-lg"
+      >
+        {subagentsExpanded ? (
+          <ChevronDown className="size-3.5" />
+        ) : (
+          <ChevronRight className="size-3.5" />
+        )}
+        {liveSubagentCount > 0 ? (
+          <span
+            title={t('common:shell.sidebar.runningSubagentsTitle', { count: liveSubagentCount })}
+            className="absolute -right-1 -top-1 rounded-full bg-accent-soft px-1 text-[9px] font-medium leading-4 text-accent"
+          >
+            {liveSubagentCount}
+          </span>
+        ) : null}
+      </IconButton>
+    ) : undefined;
+
+  const menu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton
+          label={t('code:sidebar.session.options', { title: conversation.title })}
+          size="sm"
+          variant="ghost"
+          onClick={(event) => event.stopPropagation()}
+          className={SIDEBAR_MENU_TRIGGER_CLASS}
+        >
+          <Ellipsis className="size-4" />
+        </IconButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuItem
+          icon={
+            conversation.pinned ? (
+              <PinOff className="size-3.5" />
+            ) : (
+              <Pin className="size-3.5" />
+            )
+          }
+          onSelect={onTogglePin}
+        >
+          {conversation.pinned ? t('code:sidebar.session.unpin') : t('code:sidebar.session.pin')}
+        </DropdownMenuItem>
+        <DropdownMenuItem icon={<Pencil className="size-3.5" />} onSelect={onStartRename}>
+          {t('code:sidebar.session.rename')}
+        </DropdownMenuItem>
+        <DropdownMenuItem icon={<Download className="size-3.5" />} onSelect={onExport}>
+          {t('code:sidebar.session.export')}
+        </DropdownMenuItem>
+        {shared ? (
+          <DropdownMenuItem icon={<Unlink className="size-3.5" />} onSelect={onRemoveFromCode}>
+            {t('code:sidebar.session.removeFromCode')}
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="danger" icon={<Trash2 className="size-3.5" />} onSelect={onDelete}>
+          {t('code:sidebar.session.delete')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 
   return (
-    <div
-      {...sortable.dropProps(conversation.id)}
-      className={cn('group relative', subagentCount === 0 && 'ml-2', sortableDropClass)}
-    >
-      <div className="relative flex items-center">
-        {subagentCount > 0 ? (
-          <button
-            type="button"
-            aria-label={
-              subagentsExpanded
-                ? t('common:shell.sidebar.collapseSubagents')
-                : t('common:shell.sidebar.expandSubagents')
-            }
-            aria-expanded={subagentsExpanded}
-            aria-controls={nestedId}
-            onClick={() => setSubagentsExpanded((value) => !value)}
-            className={cn(
-              'relative flex size-5 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
-              'transition-colors hover:bg-surface-hover hover:text-foreground',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            )}
-          >
-            {subagentsExpanded ? (
-              <ChevronDown className="size-3.5" />
-            ) : (
-              <ChevronRight className="size-3.5" />
-            )}
-            {liveSubagentCount > 0 ? (
-              <span
-                title={t('common:shell.sidebar.runningSubagentsTitle', { count: liveSubagentCount })}
-                className="absolute -right-1 -top-1 rounded-full bg-accent-soft px-1 text-[9px] font-medium leading-4 text-accent"
-              >
-                {liveSubagentCount}
-              </span>
-            ) : null}
-          </button>
-        ) : null}
-        <button
-          type="button"
-          {...sortable.itemProps(conversation.id)}
-          onClick={onSelect}
-          aria-current={active ? 'true' : undefined}
-          aria-label={
-            shared
-              ? t('code:sidebar.session.sharedAria', { title: conversation.title })
-              : conversation.title
-          }
-          title={conversation.title}
-          className={cn(
-            'flex min-h-[52px] w-full min-w-0 flex-col gap-1 rounded-lg py-1.5 pl-2 pr-2 text-left',
-            'transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            !sortable.disabled && 'cursor-grab active:cursor-grabbing',
-            active
-              ? 'bg-surface-active text-foreground'
-              : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
-          )}
-        >
-          <span className="flex min-w-0 items-center gap-1.5">
-            {conversation.pinned ? (
-              <Pin aria-hidden className="size-3 shrink-0 text-foreground-subtle" strokeWidth={1.75} />
-            ) : null}
-            <span className="truncate text-xs font-medium">{conversation.title}</span>
-            <span className="ml-auto shrink-0 text-[11px] tabular-nums text-foreground-subtle">
-              {time}
-            </span>
-            {shared ? (
-              <span
-                title={t('code:sidebar.session.sharedTitle')}
-                className="flex shrink-0 items-center gap-1 text-foreground-subtle"
-              >
-                <MessageSquare aria-hidden className="size-3" strokeWidth={1.75} />
-                <span className="text-[10px] font-medium leading-none">
-                  {t('code:sidebar.session.fromChat')}
-                </span>
-              </span>
-            ) : null}
-          </span>
-          <span className="flex min-w-0 items-center gap-1.5">
-            <FamilyAvatar family={model.family} name={model.name} size={12} title={model.name} />
-            <span className="min-w-0 flex-1 truncate text-[11px] text-foreground-muted">
-              {activity}
-            </span>
-            <ConversationRowStatusChip status={status} />
-          </span>
-        </button>
-
-        <span
-          aria-hidden
-          className={cn(
-            'pointer-events-none absolute inset-y-1 right-0 z-0 w-11 rounded-lg bg-linear-to-l to-transparent transition-opacity duration-150',
-            'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:group-has-[[data-state=open]]:opacity-100',
-            active ? 'from-surface-active' : 'from-surface group-hover:from-surface-hover',
-          )}
-        />
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label={t('code:sidebar.session.options', { title: conversation.title })}
-              onClick={(event) => event.stopPropagation()}
-              className={cn(
-                'absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md',
-                'text-foreground-subtle transition-colors duration-150 hover:bg-surface-active hover:text-foreground',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 lg:data-[state=open]:opacity-100',
-              )}
-            >
-              <Ellipsis className={cn('size-4', running && 'hidden lg:block')} />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-44">
-            <DropdownMenuItem
-              icon={
-                conversation.pinned ? (
-                  <PinOff className="size-3.5" />
-                ) : (
-                  <Pin className="size-3.5" />
-                )
-              }
-              onSelect={onTogglePin}
-            >
-              {conversation.pinned
-                ? t('code:sidebar.session.unpin')
-                : t('code:sidebar.session.pin')}
-            </DropdownMenuItem>
-            <DropdownMenuItem icon={<Pencil className="size-3.5" />} onSelect={onStartRename}>
-              {t('code:sidebar.session.rename')}
-            </DropdownMenuItem>
-            <DropdownMenuItem icon={<Download className="size-3.5" />} onSelect={onExport}>
-              {t('code:sidebar.session.export')}
-            </DropdownMenuItem>
-            {shared ? (
-              <DropdownMenuItem icon={<Unlink className="size-3.5" />} onSelect={onRemoveFromCode}>
-                {t('code:sidebar.session.removeFromCode')}
-              </DropdownMenuItem>
-            ) : null}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="danger" icon={<Trash2 className="size-3.5" />} onSelect={onDelete}>
-              {t('code:sidebar.session.delete')}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
-      {subagentsExpanded && subagentCount > 0 ? (
-        <div id={nestedId}>
-          <ConversationSubagents conversationId={conversation.id} />
-        </div>
-      ) : null}
-    </div>
+    <SidebarSessionRow
+      conversationId={conversation.id}
+      title={conversation.title}
+      ariaLabel={
+        shared
+          ? t('code:sidebar.session.sharedAria', { title: conversation.title })
+          : conversation.title
+      }
+      active={active}
+      pinned={conversation.pinned}
+      time={time}
+      activity={activity}
+      model={model}
+      status={status}
+      sortable={sortable}
+      onSelect={onSelect}
+      toggle={toggle}
+      menu={menu}
+      sharedLabel={shared ? t('code:sidebar.session.fromChat') : null}
+      sharedTitle={shared ? t('code:sidebar.session.sharedTitle') : undefined}
+      nested={
+        subagentsExpanded && subagentCount > 0 ? (
+          <div id={nestedId}>
+            <ConversationSubagents conversationId={conversation.id} />
+          </div>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -423,19 +393,15 @@ function WorkspaceMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={t('code:sidebar.workspace.optionsAria', { name: workspace.name })}
+        <IconButton
+          label={t('code:sidebar.workspace.optionsAria', { name: workspace.name })}
           title={t('code:sidebar.workspace.optionsTitle')}
-          className={cn(
-            'flex size-6 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
-            'transition-colors duration-150 hover:bg-surface-active hover:text-foreground',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            'lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 lg:data-[state=open]:opacity-100',
-          )}
+          size="sm"
+          variant="ghost"
+          className={cn(SIDEBAR_MENU_TRIGGER_CLASS, 'size-6 rounded-lg')}
         >
           <Ellipsis aria-hidden className="size-4" strokeWidth={1.75} />
-        </button>
+        </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-52">
         <DropdownMenuLabel className="max-w-48 truncate normal-case tracking-normal text-foreground-muted">
@@ -545,37 +511,36 @@ function WorkspaceRow({
   };
 
   return (
-    <div
-      {...sortable.dropProps(workspace.id)}
-      className={cn('rounded-lg', sortableDropClass)}
-    >
-      <div className="group flex h-8 min-w-0 items-center gap-0.5 rounded-lg pr-0.5">
-        <button
+    <div {...sortable.dropProps(workspace.id)} className={sortableDropClass}>
+      <div
+        className={cn(
+          'group ui-sidebar-row relative flex h-9 min-w-0 items-center gap-0.5 rounded-2xl px-1',
+          'hover:bg-surface-hover focus-within:bg-surface-hover has-[[data-state=open]]:bg-surface-hover',
+          active && 'ui-sidebar-workspace-current',
+        )}
+      >
+        <IconButton
           ref={toggleRef}
-          type="button"
-          aria-label={
+          label={
             canExpand
               ? expanded
                 ? t('code:sidebar.workspace.collapse', { name: workspace.name })
                 : t('code:sidebar.workspace.expand', { name: workspace.name })
               : t('code:sidebar.workspace.noSessions', { name: workspace.name })
           }
+          size="sm"
+          variant="ghost"
           aria-expanded={canExpand ? expanded : undefined}
           disabled={!canExpand}
           onClick={onToggle}
-          className={cn(
-            'flex size-6 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
-            'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            'disabled:pointer-events-none disabled:opacity-40',
-          )}
+          className="size-6 shrink-0 rounded-lg"
         >
           {expanded && canExpand ? (
             <ChevronDown aria-hidden className="size-3.5" strokeWidth={1.75} />
           ) : (
             <ChevronRight aria-hidden className="size-3.5" strokeWidth={1.75} />
           )}
-        </button>
+        </IconButton>
 
         <button
           type="button"
@@ -585,25 +550,31 @@ function WorkspaceRow({
           aria-label={workspace.name}
           title={`${workspace.name} — ${workspace.path}`}
           className={cn(
-            'flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 text-left text-[13px]',
+            'flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-xl px-1 text-left',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             !sortable.disabled && 'cursor-grab active:cursor-grabbing',
-            active
-              ? 'text-foreground'
-              : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
           )}
         >
-          <WorkspaceIcon workspace={workspace} />
-          <span className="min-w-0 truncate font-medium">{workspace.name}</span>
+          <span
+            className={cn(
+              'flex shrink-0 items-center justify-center',
+              active ? 'text-accent' : 'text-foreground-subtle',
+            )}
+          >
+            <WorkspaceIcon workspace={workspace} />
+          </span>
+          <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium leading-4 text-foreground">
+            {workspace.name}
+          </span>
           {branch ? (
-            <span className="flex min-w-0 shrink items-center gap-0.5 text-[10.5px] text-foreground-subtle">
+            <span className="flex min-w-0 shrink items-center gap-0.5 text-[10.5px] leading-4 text-foreground-subtle">
               <GitBranch aria-hidden className="size-2.5 shrink-0" strokeWidth={1.75} />
               <span className="max-w-16 truncate">{branch}</span>
               {workspace.git?.dirty ? (
                 <span
                   aria-hidden
                   title={t('code:sidebar.workspace.dirty')}
-                  className="size-1 shrink-0 rounded-full bg-warning"
+                  className="size-1.5 shrink-0 rounded-full bg-warning"
                 />
               ) : null}
             </span>
@@ -611,7 +582,7 @@ function WorkspaceRow({
           {workspace.trusted === false ? (
             <span
               title={t('code:sidebar.workspace.untrustedTitle')}
-              className="shrink-0 rounded bg-warning-soft px-1 text-[9.5px] font-medium uppercase tracking-wide text-warning"
+              className="shrink-0 rounded-full bg-warning-soft px-1.5 py-px text-[9px] font-semibold uppercase leading-3 tracking-wide text-warning"
             >
               {t('code:sidebar.workspace.readOnlyBadge')}
             </span>
@@ -619,22 +590,32 @@ function WorkspaceRow({
           <span
             aria-hidden
             title={t('code:sidebar.sessions', { count: sessions.length })}
-            className="ml-auto shrink-0 text-[10px] tabular-nums text-foreground-subtle"
+            className="ml-auto shrink-0 rounded-full bg-surface-hover/70 px-1.5 text-[10px] font-medium leading-4 tabular-nums text-foreground-subtle"
           >
             {sessions.length}
           </span>
         </button>
 
-        <WorkspaceMenu
-          workspace={workspace}
-          onNewSession={onNewSession}
-          onOpenTerminal={onOpenTerminal}
-          onEdit={onEdit}
-          onOpenExplorer={onOpenExplorer}
-          onCopyPath={onCopyPath}
-          onRefresh={onRefresh}
-          onRemove={onRemove}
+        <span
+          aria-hidden
+          className={cn(
+            'ui-sidebar-workspace-scrim pointer-events-none absolute inset-y-0.5 right-0 z-0 w-11 rounded-xl',
+            'opacity-100 transition-opacity duration-150 motion-reduce:transition-none lg:opacity-0',
+            'lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:group-has-[[data-state=open]]:opacity-100',
+          )}
         />
+        <div className="absolute right-1 top-1/2 z-10 -translate-y-1/2">
+          <WorkspaceMenu
+            workspace={workspace}
+            onNewSession={onNewSession}
+            onOpenTerminal={onOpenTerminal}
+            onEdit={onEdit}
+            onOpenExplorer={onOpenExplorer}
+            onCopyPath={onCopyPath}
+            onRefresh={onRefresh}
+            onRemove={onRemove}
+          />
+        </div>
       </div>
 
       {expanded && canExpand ? (
@@ -682,11 +663,7 @@ function WorkspaceRow({
               type="button"
               aria-controls={sessionsListId}
               onClick={handleLoadMore}
-              className={cn(
-                'mt-0.5 flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-left text-[11.5px]',
-                'text-foreground-subtle transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-              )}
+              className={SIDEBAR_MORE_CLASS}
             >
               <ChevronDown aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
               <span className="min-w-0 truncate">
@@ -698,7 +675,7 @@ function WorkspaceRow({
       ) : null}
 
       {expanded && !canExpand ? (
-        <p className="mb-1 ml-6 text-[11px] leading-relaxed text-foreground-subtle">
+        <p className="mb-1 px-2.5 text-[11px] leading-relaxed text-foreground-subtle">
           {t('code:sidebar.workspace.emptySessions')}
         </p>
       ) : null}
@@ -842,23 +819,18 @@ function SectionIconButton({
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
+    <IconButton
+      label={label}
       title={label}
-      aria-pressed={active ? true : undefined}
+      size="sm"
+      variant="ghost"
+      active={active}
       disabled={disabled}
       onClick={onClick}
-      className={cn(
-        'flex size-6 items-center justify-center rounded-md transition-colors duration-150',
-        'text-foreground-subtle hover:bg-surface-hover hover:text-foreground',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-        'disabled:pointer-events-none disabled:opacity-40',
-        active && 'bg-surface-hover text-foreground',
-      )}
+      className={SIDEBAR_ICON_BUTTON_CLASS}
     >
       {children}
-    </button>
+    </IconButton>
   );
 }
 
@@ -1267,16 +1239,15 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
   };
 
   return (
-    <aside
-      aria-label={t('code:sidebar.aria')}
-      className={cn('flex h-full w-full min-w-0 flex-col bg-surface', className)}
-    >
-      {compactRailEnabled ? null : <SidebarChromeRow onClose={onClose} />}
+    <aside aria-label={t('code:sidebar.aria')} className={cn(SIDEBAR_ASIDE_CLASS, className)}>
+      {compactRailEnabled ? null : (
+        <SidebarChromeRow onClose={onClose} className={SIDEBAR_CHROME_CLASS} />
+      )}
 
-      <Slot name="code.sidebar.header" owner={{ layout: 'code' }} />
-      <Slot name="sidebar.nav.before" owner={{ layout: 'code' }} />
-      {visibleCodeNav.map(
-        (entry) => {
+      <SidebarBody>
+        <Slot name="code.sidebar.header" owner={{ layout: 'code' }} />
+        <Slot name="sidebar.nav.before" owner={{ layout: 'code' }} />
+        {visibleCodeNav.map((entry) => {
           const Icon = pluginIcon(entry.icon);
           const current =
             entry.source === 'plugin'
@@ -1295,318 +1266,304 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
               }}
             />
           );
-        },
-      )}
-      <Slot name="sidebar.nav.after" owner={{ layout: 'code' }} />
-      <PluginSidebarTabStrip layout="code" />
-      <PluginSidebarTabHost layout="code" />
+        })}
+        <Slot name="sidebar.nav.after" owner={{ layout: 'code' }} />
+        <PluginSidebarTabStrip layout="code" appearance="inset" />
+        <PluginSidebarTabHost layout="code" appearance="inset" />
 
-      <div
-        className={cn(
-          'flex min-h-0 flex-1 flex-col overflow-hidden',
-          // Without nav/plugin entries above there is nothing to separate from.
-          hasRowAboveWorkspaces && 'mt-2',
-        )}
-      >
-        <section
-          aria-labelledby="code-workspaces-heading"
+        <div
           className={cn(
-            'flex min-h-0 flex-1 flex-col pr-2 pb-1',
-            // With nav/plugin entries above the divider separates them from the header;
-            // without them the header keeps the same 8px inset as the compact rail.
-            hasRowAboveWorkspaces ? 'border-t border-border pt-3' : 'pt-2',
+            'flex min-h-0 flex-1 flex-col overflow-hidden',
+            hasRowAboveWorkspaces && 'mt-1.5',
           )}
         >
-          <div className="flex items-center justify-between gap-1 pl-2">
-            <h2
+          <section
+            aria-labelledby="code-workspaces-heading"
+            className="flex min-h-0 flex-1 flex-col pb-1"
+          >
+            <SidebarSectionHeader
               id="code-workspaces-heading"
-              className="text-[11px] font-medium tracking-tight text-foreground-subtle"
-            >
-              {t('code:sidebar.workspacesHeading')}
-            </h2>
-            <div className="flex items-center gap-0.5">
-              <SectionIconButton
-                label={t('code:sidebar.newSession')}
-                disabled={creatingSession || openingFolder}
-                onClick={() => void handleNewAgent()}
-              >
-                {creatingSession || openingFolder ? (
-                  <Loader2
-                    aria-hidden
-                    className="size-3.5 animate-spin motion-reduce:animate-none"
-                    strokeWidth={1.75}
-                  />
-                ) : (
-                  <SquarePen aria-hidden className="size-3.5" strokeWidth={1.75} />
-                )}
-              </SectionIconButton>
-              <SectionIconButton
-                label={t('code:sidebar.searchWorkspaces')}
-                active={workspaceSearchOpen || normalizedQuery.length > 0}
-                onClick={() => {
-                  if (workspaceSearchOpen) {
-                    setWorkspaceSearchOpen(false);
-                    setWorkspaceQuery('');
-                  } else {
-                    setWorkspaceSearchOpen(true);
-                  }
-                }}
-              >
-                <Search aria-hidden className="size-3.5" strokeWidth={1.75} />
-              </SectionIconButton>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
+              label={t('code:sidebar.workspacesHeading')}
+              className="px-1 pb-1"
+              actions={
+                <>
+                  <SectionIconButton
+                    label={t('code:sidebar.newSession')}
+                    disabled={creatingSession || openingFolder}
+                    onClick={() => void handleNewAgent()}
+                  >
+                    {creatingSession || openingFolder ? (
+                      <Loader2
+                        aria-hidden
+                        className="size-3.5 animate-spin motion-reduce:animate-none"
+                        strokeWidth={1.75}
+                      />
+                    ) : (
+                      <SquarePen aria-hidden className="size-3.5" strokeWidth={1.75} />
+                    )}
+                  </SectionIconButton>
+                  <SectionIconButton
+                    label={t('code:sidebar.searchWorkspaces')}
+                    active={workspaceSearchOpen || normalizedQuery.length > 0}
+                    onClick={() => {
+                      if (workspaceSearchOpen) {
+                        setWorkspaceSearchOpen(false);
+                        setWorkspaceQuery('');
+                      } else {
+                        setWorkspaceSearchOpen(true);
+                      }
+                    }}
+                  >
+                    <Search aria-hidden className="size-3.5" strokeWidth={1.75} />
+                  </SectionIconButton>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <IconButton
+                        label={t('code:sidebar.filter')}
+                        title={t('code:sidebar.filter')}
+                        size="sm"
+                        variant="ghost"
+                        active={workspaceFilter !== 'all'}
+                        className={SIDEBAR_ICON_BUTTON_CLASS}
+                      >
+                        <SlidersHorizontal aria-hidden className="size-3.5" strokeWidth={1.75} />
+                      </IconButton>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-44">
+                      <DropdownMenuLabel>{t('code:sidebar.filter')}</DropdownMenuLabel>
+                      <DropdownMenuRadioGroup
+                        value={workspaceFilter}
+                        onValueChange={(value) => setWorkspaceFilter(value as WorkspaceFilter)}
+                      >
+                        {WORKSPACE_FILTERS.map((filter) => (
+                          <DropdownMenuRadioItem key={filter.id} value={filter.id}>
+                            {t(filter.labelKey)}
+                          </DropdownMenuRadioItem>
+                        ))}
+                      </DropdownMenuRadioGroup>
+                      {hasWorkspaceFilters ? (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            icon={<X className="size-4" />}
+                            onSelect={clearWorkspaceFilters}
+                          >
+                            {t('code:sidebar.clearFilters')}
+                          </DropdownMenuItem>
+                        </>
+                      ) : null}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                  <SectionIconButton
+                    label={t('code:sidebar.addWorkspace')}
+                    disabled={openingFolder}
+                    onClick={() => void handleOpenFolder()}
+                  >
+                    <FolderPlus aria-hidden className="size-3.5" strokeWidth={1.75} />
+                  </SectionIconButton>
+                </>
+              }
+            />
+
+            {workspaceSearchOpen ? (
+              <div className="relative mt-1">
+                <Input
+                  autoFocus
+                  value={workspaceQuery}
+                  onChange={(event) => setWorkspaceQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      setWorkspaceQuery('');
+                      setWorkspaceSearchOpen(false);
+                    }
+                  }}
+                  aria-label={t('code:sidebar.searchAria')}
+                  placeholder={t('code:sidebar.searchPlaceholder')}
+                  className="h-8 rounded-xl pr-8 text-[12px]"
+                />
+                {workspaceQuery ? (
                   <button
                     type="button"
-                    aria-label={t('code:sidebar.filter')}
-                    title={t('code:sidebar.filter')}
-                    aria-pressed={workspaceFilter !== 'all' ? true : undefined}
-                    className={cn(
-                      'flex size-6 items-center justify-center rounded-md transition-colors duration-150',
-                      'text-foreground-subtle hover:bg-surface-hover hover:text-foreground',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                      workspaceFilter !== 'all' && 'bg-surface-hover text-foreground',
-                    )}
+                    aria-label={t('code:sidebar.clearSearch')}
+                    onClick={() => setWorkspaceQuery('')}
+                    className="absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-lg text-foreground-subtle hover:text-foreground"
                   >
-                    <SlidersHorizontal aria-hidden className="size-3.5" strokeWidth={1.75} />
+                    <X aria-hidden className="size-3.5" />
                   </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-44">
-                  <DropdownMenuLabel>{t('code:sidebar.filter')}</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup
-                    value={workspaceFilter}
-                    onValueChange={(value) => setWorkspaceFilter(value as WorkspaceFilter)}
-                  >
-                    {WORKSPACE_FILTERS.map((filter) => (
-                      <DropdownMenuRadioItem key={filter.id} value={filter.id}>
-                        {t(filter.labelKey)}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                  {hasWorkspaceFilters ? (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem icon={<X className="size-4" />} onSelect={clearWorkspaceFilters}>
-                        {t('code:sidebar.clearFilters')}
-                      </DropdownMenuItem>
-                    </>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <SectionIconButton
-                label={t('code:sidebar.addWorkspace')}
-                disabled={openingFolder}
-                onClick={() => void handleOpenFolder()}
-              >
-                <FolderPlus aria-hidden className="size-3.5" strokeWidth={1.75} />
-              </SectionIconButton>
-            </div>
-          </div>
+                ) : null}
+              </div>
+            ) : null}
 
-          {workspaceSearchOpen ? (
-            <div className="relative mt-1.5">
-              <Input
-                autoFocus
-                value={workspaceQuery}
-                onChange={(event) => setWorkspaceQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') {
-                    setWorkspaceQuery('');
-                    setWorkspaceSearchOpen(false);
+            {hasWorkspaceFilters ? (
+              <p className="mt-1 px-2 text-[10.5px] tabular-nums text-foreground-subtle">
+                {t('code:sidebar.count', {
+                  visible: visibleWorkspaces.length,
+                  total: workspaces.length,
+                })}
+              </p>
+            ) : null}
+
+            <div className={cn(SIDEBAR_SCROLLER_CLASS, 'mt-1')}>
+              {workspacesLoading && !workspacesLoaded ? (
+                <div
+                  role="status"
+                  aria-label={t('code:sidebar.loading')}
+                  className="flex flex-col gap-1.5 px-0.5 py-2"
+                >
+                  {[0, 1].map((index) => (
+                    <div
+                      key={index}
+                      className="h-12 animate-pulse rounded-2xl bg-surface-hover/70 motion-reduce:animate-none"
+                    />
+                  ))}
+                </div>
+              ) : workspacesError ? (
+                <SidebarEmptyState
+                  icon={AlertTriangle}
+                  tone="danger"
+                  role="alert"
+                  title={t('code:sidebar.loadError')}
+                  description={workspacesError}
+                  action={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      leftIcon={<RefreshCw className="size-3.5" />}
+                      onClick={() => void reload()}
+                    >
+                      {t('common:actions.retry')}
+                    </Button>
                   }
-                }}
-                aria-label={t('code:sidebar.searchAria')}
-                placeholder={t('code:sidebar.searchPlaceholder')}
-                className="h-7 rounded-md pr-7 text-[12px]"
-              />
-              {workspaceQuery ? (
-                <button
-                  type="button"
-                  aria-label={t('code:sidebar.clearSearch')}
-                  onClick={() => setWorkspaceQuery('')}
-                  className="absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-foreground-subtle hover:text-foreground"
+                />
+              ) : workspaces.length === 0 ? (
+                <SidebarEmptyState
+                  icon={FolderOpen}
+                  title={t('code:sidebar.empty.title')}
+                  description={t('code:sidebar.empty.description')}
+                  action={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={openingFolder}
+                      loading={openingFolder}
+                      leftIcon={<FolderOpen className="size-3.5" />}
+                      onClick={() => void handleOpenFolder()}
+                    >
+                      {t('code:sidebar.openFolderCta')}
+                    </Button>
+                  }
+                />
+              ) : visibleWorkspaces.length === 0 ? (
+                <SidebarEmptyState
+                  icon={Search}
+                  title={t('code:sidebar.noResults.title')}
+                  description={t('code:sidebar.noResults.description')}
+                  action={
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      leftIcon={<X className="size-3.5" />}
+                      onClick={clearWorkspaceFilters}
+                    >
+                      {t('code:sidebar.clearFilters')}
+                    </Button>
+                  }
+                />
+              ) : (
+                <SortableList
+                  ids={visibleWorkspaces.map((workspace) => workspace.id)}
+                  label={t('code:sidebar.workspacesHeading')}
+                  itemLabel={(id) => workspaces.find((workspace) => workspace.id === id)?.name ?? id}
+                  disabled={hasWorkspaceFilters}
+                  onReorder={(ids) => void reorder(ids)}
                 >
-                  <X aria-hidden className="size-3.5" />
-                </button>
-              ) : null}
+                  {(sortable) => (
+                    <div ref={sortable.containerRef} className="flex flex-col gap-1.5 py-0.5">
+                      {visibleWorkspaces.map((workspace) => (
+                        <WorkspaceRow
+                          key={workspace.id}
+                          workspace={workspace}
+                          sessions={sessionsByWorkspace.get(workspace.id) ?? []}
+                          active={workspace.id === activeWorkspaceId}
+                          expanded={isExpanded(workspace.id)}
+                          activeConversationId={activeId}
+                          sessionLimit={
+                            normalizedQuery
+                              ? Number.POSITIVE_INFINITY
+                              : (codeSessionPagesByWorkspace[workspace.id] ?? 1) *
+                                SESSIONS_PAGE_SIZE
+                          }
+                          onLoadMore={() => handleLoadMoreSessions(workspace.id)}
+                          sortable={sortable}
+                          sessionsDisabled={hasWorkspaceFilters}
+                          onReorderSessions={(ids) =>
+                            void useChatStore.getState().reorderConversations(ids)
+                          }
+                          onToggle={() => toggleWorkspace(workspace.id)}
+                          onSelect={() => handleSelectWorkspace(workspace)}
+                          onNewSession={() => void handleNewSessionIn(workspace)}
+                          onOpenTerminal={() => void handleOpenTerminalIn(workspace)}
+                          onEdit={() => handleStartEdit(workspace)}
+                          onOpenExplorer={() => void handleOpenExplorer(workspace)}
+                          onCopyPath={() => void handleCopyPath(workspace)}
+                          onRefresh={() => void refreshContext(workspace.id)}
+                          onRemove={() => setRemoveTarget(workspace)}
+                          onOpenConversation={openConversation}
+                          onSessionPin={handleSessionPin}
+                          onSessionRename={handleSessionRenameStart}
+                          onSessionExport={(conversation) => void handleSessionExport(conversation)}
+                          onSessionRemoveFromCode={(conversation) =>
+                            void handleSessionRemoveFromCode(conversation)
+                          }
+                          onSessionDelete={setDeleteSessionTarget}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </SortableList>
+              )}
             </div>
-          ) : null}
-
-          {hasWorkspaceFilters ? (
-            <p className="mt-1 px-1 text-[10.5px] tabular-nums text-foreground-subtle">
-              {t('code:sidebar.count', { visible: visibleWorkspaces.length, total: workspaces.length })}
-            </p>
-          ) : null}
-
-          <div className="scrollbar-none mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
-            {workspacesLoading && !workspacesLoaded ? (
-              <div
-                role="status"
-                aria-label={t('code:sidebar.loading')}
-                className="flex flex-col gap-2 px-1 py-2"
-              >
-                {[0, 1].map((index) => (
-                  <div
-                    key={index}
-                    className="h-8 animate-pulse rounded-lg bg-surface-hover motion-reduce:animate-none"
-                  />
-                ))}
-              </div>
-            ) : workspacesError ? (
-              <div role="alert" className="px-1 py-2">
-                <p className="text-[12px] leading-relaxed text-danger">
-                  {t('code:sidebar.loadError')}
-                </p>
-                <p className="mt-1 break-words text-[11px] leading-relaxed text-foreground-subtle">
-                  {workspacesError}
-                </p>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="mt-2"
-                  leftIcon={<RefreshCw className="size-3.5" />}
-                  onClick={() => void reload()}
-                >
-                  {t('common:actions.retry')}
-                </Button>
-              </div>
-            ) : workspaces.length === 0 ? (
-              <div className="px-1 py-2">
-                <p className="text-[12.5px] font-medium text-foreground-muted">
-                  {t('code:sidebar.empty.title')}
-                </p>
-                <p className="mt-1 text-[11.5px] leading-relaxed text-foreground-subtle">
-                  {t('code:sidebar.empty.description')}
-                </p>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="mt-2"
-                  disabled={openingFolder}
-                  loading={openingFolder}
-                  leftIcon={<FolderOpen className="size-3.5" />}
-                  onClick={() => void handleOpenFolder()}
-                >
-                  {t('code:sidebar.openFolderCta')}
-                </Button>
-              </div>
-            ) : visibleWorkspaces.length === 0 ? (
-              <div className="px-1 py-2">
-                <p className="text-[12.5px] font-medium text-foreground-muted">
-                  {t('code:sidebar.noResults.title')}
-                </p>
-                <p className="mt-1 text-[11.5px] leading-relaxed text-foreground-subtle">
-                  {t('code:sidebar.noResults.description')}
-                </p>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="mt-2"
-                  leftIcon={<X className="size-3.5" />}
-                  onClick={clearWorkspaceFilters}
-                >
-                  {t('code:sidebar.clearFilters')}
-                </Button>
-              </div>
-            ) : (
-              <SortableList
-                ids={visibleWorkspaces.map((workspace) => workspace.id)}
-                label={t('code:sidebar.workspacesHeading')}
-                itemLabel={(id) => workspaces.find((workspace) => workspace.id === id)?.name ?? id}
-                disabled={hasWorkspaceFilters}
-                onReorder={(ids) => void reorder(ids)}
-              >
-                {(sortable) => (
-                  <div ref={sortable.containerRef} className="flex flex-col gap-0.5">
-                    {visibleWorkspaces.map((workspace) => (
-                      <WorkspaceRow
-                        key={workspace.id}
-                        workspace={workspace}
-                        sessions={sessionsByWorkspace.get(workspace.id) ?? []}
-                        active={workspace.id === activeWorkspaceId}
-                        expanded={isExpanded(workspace.id)}
-                        activeConversationId={activeId}
-                        sessionLimit={
-                          normalizedQuery
-                            ? Number.POSITIVE_INFINITY
-                            : (codeSessionPagesByWorkspace[workspace.id] ?? 1) * SESSIONS_PAGE_SIZE
-                        }
-                        onLoadMore={() => handleLoadMoreSessions(workspace.id)}
-                        sortable={sortable}
-                        sessionsDisabled={hasWorkspaceFilters}
-                        onReorderSessions={(ids) =>
-                          void useChatStore.getState().reorderConversations(ids)
-                        }
-                        onToggle={() => toggleWorkspace(workspace.id)}
-                        onSelect={() => handleSelectWorkspace(workspace)}
-                        onNewSession={() => void handleNewSessionIn(workspace)}
-                        onOpenTerminal={() => void handleOpenTerminalIn(workspace)}
-                        onEdit={() => handleStartEdit(workspace)}
-                        onOpenExplorer={() => void handleOpenExplorer(workspace)}
-                        onCopyPath={() => void handleCopyPath(workspace)}
-                        onRefresh={() => void refreshContext(workspace.id)}
-                        onRemove={() => setRemoveTarget(workspace)}
-                        onOpenConversation={openConversation}
-                        onSessionPin={handleSessionPin}
-                        onSessionRename={handleSessionRenameStart}
-                        onSessionExport={(conversation) => void handleSessionExport(conversation)}
-                        onSessionRemoveFromCode={(conversation) =>
-                          void handleSessionRemoveFromCode(conversation)
-                        }
-                        onSessionDelete={setDeleteSessionTarget}
-                      />
-                    ))}
-                  </div>
-                )}
-              </SortableList>
-            )}
-          </div>
-        </section>
+          </section>
 
         {visibleUnassignedSessions.length > 0 ? (
-          <section
-            aria-labelledby="code-unassigned-heading"
-            className="shrink-0 pr-2 pb-1 pt-2"
-          >
-            <div className="flex h-7 min-w-0 items-center gap-0.5">
-              <button
-                type="button"
-                aria-label={
-                  codeUnassignedCollapsed
-                    ? t('code:sidebar.expandUnassigned')
-                    : t('code:sidebar.collapseUnassigned')
-                }
-                aria-expanded={!codeUnassignedCollapsed}
-                aria-controls="code-unassigned-sessions"
-                onClick={() =>
-                  useUiStore.getState().setCodeUnassignedCollapsed(!codeUnassignedCollapsed)
-                }
-                className={cn(
-                  'flex size-6 shrink-0 items-center justify-center rounded-md text-foreground-subtle',
-                  'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                )}
-              >
-                {codeUnassignedCollapsed ? (
-                  <ChevronRight aria-hidden className="size-3.5" strokeWidth={1.75} />
-                ) : (
-                  <ChevronDown aria-hidden className="size-3.5" strokeWidth={1.75} />
-                )}
-              </button>
-              <h2
-                id="code-unassigned-heading"
-                className="min-w-0 flex-1 truncate text-[11px] font-medium tracking-tight text-foreground-subtle"
-              >
-                {t('code:sidebar.unassigned')}
-              </h2>
-              <SectionIconButton
-                label={t('code:sidebar.newUnassignedSession')}
-                disabled={creatingSession || openingFolder}
-                onClick={() => void handleNewUnassignedSession()}
-              >
-                <Plus aria-hidden className="size-3.5" strokeWidth={1.75} />
-              </SectionIconButton>
-            </div>
+          <section aria-labelledby="code-unassigned-heading" className="shrink-0 pb-1 pt-1.5">
+            <SidebarSectionHeader
+              id="code-unassigned-heading"
+              label={t('code:sidebar.unassigned')}
+              className="px-1"
+              leading={
+                <IconButton
+                  label={
+                    codeUnassignedCollapsed
+                      ? t('code:sidebar.expandUnassigned')
+                      : t('code:sidebar.collapseUnassigned')
+                  }
+                  size="sm"
+                  variant="ghost"
+                  aria-expanded={!codeUnassignedCollapsed}
+                  aria-controls="code-unassigned-sessions"
+                  onClick={() =>
+                    useUiStore.getState().setCodeUnassignedCollapsed(!codeUnassignedCollapsed)
+                  }
+                  className="size-6 shrink-0 rounded-lg"
+                >
+                  {codeUnassignedCollapsed ? (
+                    <ChevronRight aria-hidden className="size-3.5" strokeWidth={1.75} />
+                  ) : (
+                    <ChevronDown aria-hidden className="size-3.5" strokeWidth={1.75} />
+                  )}
+                </IconButton>
+              }
+              actions={
+                <SectionIconButton
+                  label={t('code:sidebar.newUnassignedSession')}
+                  disabled={creatingSession || openingFolder}
+                  onClick={() => void handleNewUnassignedSession()}
+                >
+                  <Plus aria-hidden className="size-3.5" strokeWidth={1.75} />
+                </SectionIconButton>
+              }
+            />
             <div
               id="code-unassigned-sessions"
               hidden={codeUnassignedCollapsed}
@@ -1646,28 +1603,17 @@ export function CodeSidebar({ className, onClose }: CodeSidebarProps) {
         ) : null}
       </div>
 
-      {showSidebarFooter ? (
-        <div className="border-t border-border px-2 py-2">
-          {compactRailEnabled ? null : (
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={handleOpenSettings}
-                className={cn(
-                  'flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-[13px] text-foreground-muted',
-                  'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                )}
-              >
-                <Settings className="size-4" />
-                <span className="truncate">{t('code:sidebar.settings')}</span>
-              </button>
-              <LayoutModeSwitch onSelect={onClose} />
-            </div>
-          )}
-          <Slot name="code.sidebar.footer" owner={{ layout: 'code' }} />
-        </div>
-      ) : null}
+        {showSidebarFooter ? (
+          <SidebarFooter
+            settingsLabel={t('code:sidebar.settings')}
+            onOpenSettings={handleOpenSettings}
+            onSelectLayout={onClose}
+            showSettings={!compactRailEnabled}
+          >
+            <Slot name="code.sidebar.footer" owner={{ layout: 'code' }} />
+          </SidebarFooter>
+        ) : null}
+      </SidebarBody>
 
       <EditWorkspaceDialog
         workspace={editTarget}

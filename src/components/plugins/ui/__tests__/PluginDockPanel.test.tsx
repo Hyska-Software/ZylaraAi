@@ -138,6 +138,15 @@ describe('PluginDockPanel', () => {
     expect(aside).toBeTruthy();
     expect(aside?.style.width).not.toBe('');
     expect(aside?.getAttribute('data-plugin-dock')).toBe(PANEL_KEY);
+    expect(aside?.className).toContain('ui-panel-surface');
+    const header = aside?.querySelector('header');
+    expect(header?.className).toContain('ui-panel-header');
+    const strip = screen.getByRole('tablist', { name: 'Abas do painel direito' });
+    expect(strip.className).toContain('ui-panel-tabs');
+    expect(strip.className).not.toContain('bg-surface-hover');
+    expect(strip.querySelector('[data-panel-tab-indicator]')).not.toBeNull();
+    expect(screen.getByRole('tab', { name: 'Artefatos' }).className).toContain('ui-tab-trigger');
+    expect(screen.getByRole('tab', { name: 'Insights' }).className).toContain('ui-tab-trigger');
   });
 
   it('renders a panel declared twice only once', () => {
@@ -188,5 +197,18 @@ describe('PluginDockPanel', () => {
     mount();
     const { container } = render(<PluginDockPanel layout="chat" tabKey="missing:panel:x" />);
     expect(container.childElementCount).toBe(0);
+  });
+
+  it('frames the Agents plugin dock tab in the Clesson panel card with the shared page header', () => {
+    mount();
+    useUiStore.setState({ pluginDockTab: { chat: null, code: null, agent: PANEL_KEY } });
+    const { container } = render(<PluginDockPanel layout="agent" tabKey={PANEL_KEY} />);
+
+    const host = container.querySelector('[data-plugin-dock-tab]');
+    expect(host).toBeTruthy();
+    expect(host?.className).toContain('bg-surface');
+    expect(host?.querySelector('.ui-card')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Voltar' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Insights' })).toBeTruthy();
   });
 });

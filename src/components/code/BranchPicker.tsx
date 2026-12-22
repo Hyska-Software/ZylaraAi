@@ -313,12 +313,11 @@ export function BranchPicker({
           }
           title={disabledReason ?? checkedOut ?? t('code:branches.triggerTitle')}
           className={cn(
-            'inline-flex h-7 max-w-52 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11.5px]',
-            'text-foreground-muted transition-colors duration-150',
-            'hover:bg-surface-hover hover:text-foreground',
+            'ui-btn-capsule inline-flex h-7 max-w-52 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11.5px]',
+            'text-foreground-muted',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            'disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none',
-            open && 'bg-surface-hover text-foreground',
+            'disabled:pointer-events-none disabled:opacity-60',
+            open && 'text-foreground',
             className,
           )}
         >
@@ -580,12 +579,10 @@ function BranchGroupSection({
                 if (!selected && busy === null) onCheckout(branch.name);
               }}
               className={cn(
-                'flex cursor-default select-none items-center gap-2 rounded-lg py-1 pl-2 pr-1.5',
-                'transition-colors duration-150 motion-reduce:transition-none',
-                isActive && 'bg-surface-hover',
-                selected && !isActive && 'bg-accent-soft/60',
+                'ui-menu-item flex cursor-default select-none items-center gap-2 rounded-lg py-1 pl-2 pr-1.5',
                 selected && 'cursor-default',
               )}
+              data-selected={selected ? 'true' : undefined}
             >
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex min-w-0 items-center gap-1.5">

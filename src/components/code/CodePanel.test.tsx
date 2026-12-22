@@ -313,6 +313,42 @@ describe('CodePanel — abas Arquivos / Alterações', () => {
     expect(screen.queryByText('Nenhum workspace aberto')).toBeNull();
   });
 
+  it('mantém as abas full-bleed com o mesmo bg-surface da faixa', async () => {
+    useChatStore.setState({
+      conversations: [conversation({ workspaceId: 'ws-1' })],
+      activeId: 'conv-1',
+    });
+    apiMock.listWorkspaces.mockResolvedValue([workspace()]);
+    apiMock.refreshWorkspaceTree.mockResolvedValue({
+      files: [],
+      dirs: {},
+      gitStatus: {
+        isRepo: true,
+        branch: 'main',
+        staged: [],
+        unstaged: [],
+        untracked: [],
+        conflicted: [],
+      },
+    });
+    useUiStore.setState({ codePanelTab: 'files' });
+
+    render(<CodePanel />);
+
+    const body = screen.getByRole('tabpanel');
+    expect(requiredPanel().className).toContain('bg-surface');
+    expect(body.className).not.toContain('@container');
+    expect(body.querySelector('.ui-card')).toBeNull();
+    expect(body.querySelector('input[aria-label="Filtrar arquivos"]')?.closest('.ui-card')).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Alterações' }));
+    const filter = await screen.findByRole('button', { name: 'Filtrar alterações' });
+    expect(filter.closest('.ui-card')).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Terminal' }));
+    expect(screen.getByText('Nenhum terminal aberto').closest('.ui-card')).toBeNull();
+  });
+
   it('abre o arquivo em aba central sem carregar prévia inline', async () => {
     useChatStore.setState({
       conversations: [conversation({ workspaceId: 'ws-1' })],
@@ -461,8 +497,15 @@ describe('CodePanel — abas Arquivos / Alterações', () => {
 
     const arquivos = screen.getByRole('tab', { name: 'Arquivos' });
     expect(arquivos.getAttribute('aria-selected')).toBe('true');
-    // Active tab reuses the same neutral fill as the left sidebar's active items.
-    expect(arquivos.className).toContain('bg-surface-active');
+    // Active state is painted by the shared sliding capsule; the trigger only
+    // carries text/glyph state (no per-tab surface fill).
+    expect(arquivos.className).toContain('ui-tab-trigger');
+    expect(arquivos.getAttribute('data-state')).toBe('active');
+    const strip = screen.getByRole('tablist', { name: 'Conteúdo do painel' });
+    expect(strip.className).toContain('ui-panel-tabs');
+    expect(strip.closest('header')?.className).toContain('ui-panel-header-flush');
+    expect(strip.className).not.toContain('bg-surface-hover/64');
+    expect(strip.querySelector('[data-panel-tab-indicator]')).not.toBeNull();
 
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Arquivos' }), { key: 'ArrowRight' });
 
@@ -1288,6 +1331,78 @@ describe('CodePanel — ordem das abas', () => {
     ]);
   });
 
+  it('mantém o indicador sobre a aba ativa depois de reordenar por drag-and-drop', async () => {
+    useUiStore.setState({
+      codePanelTabOrder: ['files', 'changes', 'terminal'],
+      codePanelTab: 'files',
+    });
+    const toRect = (left: number, right: number, top = 0, height = 32): DOMRect =>
+      ({
+        x: left,
+        y: top,
+        left,
+        top,
+        right,
+        bottom: top + height,
+        width: right - left,
+        height,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: HTMLElement) {
+        if (this.classList.contains('ui-panel-tabs')) return toRect(0, 400, 0, 40);
+        if (this.getAttribute('data-panel-tab-indicator') !== null) return toRect(0, 0, 0, 0);
+        if (this.getAttribute('role') === 'tab') {
+          const tabs = Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]'));
+          const index = tabs.indexOf(this);
+          if (index >= 0) {
+            // Visual rect includes the drag translate (as in a real browser).
+            const dragged = /(-?\d+(?:\.\d+)?)px/.exec(this.style.translate)?.[1];
+            const translateX = dragged ? Number(dragged) : 0;
+            return toRect(8 + index * 90 + translateX, 88 + index * 90 + translateX);
+          }
+        }
+        return toRect(0, 0, 0, 0);
+      },
+    );
+    try {
+      render(<CodePanel />);
+      const strip = screen.getByRole('tablist', { name: 'Conteúdo do painel' });
+      const filesTab = screen.getByRole('tab', { name: 'Arquivos' });
+      const indicator = strip.querySelector<HTMLElement>('[data-panel-tab-indicator]');
+      const tabIndex = () =>
+        Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]')).indexOf(filesTab);
+      Object.defineProperties(filesTab, {
+        offsetParent: { configurable: true, get: () => strip },
+        offsetLeft: { configurable: true, get: () => 8 + tabIndex() * 90 },
+        offsetTop: { configurable: true, value: 4 },
+        offsetWidth: { configurable: true, value: 80 },
+        offsetHeight: { configurable: true, value: 32 },
+      });
+
+      fireEvent.pointerDown(filesTab, { button: 0, clientX: 20, clientY: 10 });
+      fireEvent.pointerMove(window, { clientX: 150, clientY: 10 });
+      fireEvent.pointerUp(window, { clientX: 150, clientY: 10 });
+
+      await waitFor(() =>
+        expect(useUiStore.getState().codePanelTabOrder).toEqual(['changes', 'files', 'terminal']),
+      );
+      expect(screen.getAllByRole('tab').map((node) => node.textContent?.trim())).toEqual([
+        'Alterações',
+        'Arquivos',
+        'Terminal',
+      ]);
+      // Indicator tracks the active tab's final layout (left 98px), not the dragged visual offset.
+      await waitFor(() =>
+        expect(indicator?.style.transform).toMatch(/translate3d\(98px, 4px, 0(?:px)?\)/),
+      );
+      expect(indicator?.style.width).toBe('80px');
+      expect(indicator?.style.height).toBe('32px');
+    } finally {
+      rectSpy.mockRestore();
+    }
+  });
+
   it('mantém a seleção ao clicar numa aba depois de reordenar', () => {
     render(<CodePanel />);
 
@@ -1391,7 +1506,9 @@ describe('CodePanel — aba de plugin no dock', () => {
 
     const strip = screen.getByRole('tablist', { name: 'Conteúdo do painel' });
     // Host tabs stay reachable next to the plugin tab.
-    expect(within(strip).getByRole('tab', { name: 'Alterações' })).toBeTruthy();
+    const changesTab = within(strip).getByRole('tab', { name: 'Alterações' });
+    expect(changesTab).toBeTruthy();
+    expect(changesTab.getAttribute('aria-selected')).toBe('false');
     expect(within(strip).getByRole('tab', { name: 'Insights' }).getAttribute('aria-selected')).toBe(
       'true',
     );
@@ -1399,6 +1516,10 @@ describe('CodePanel — aba de plugin no dock', () => {
     // Body renders inside the dock, without a duplicated page header.
     expect(screen.getByText('insights-body')).toBeTruthy();
     const body = screen.getByRole('tabpanel');
+    expect(body.querySelector('.ui-card')).toBeNull();
+    const host = body.querySelector('[data-plugin-dock-tab]');
+    expect(host?.className).toContain('bg-surface');
+    expect(host?.className).not.toContain('p-2.5');
     expect(within(body).queryByRole('button', { name: 'Voltar' })).toBeNull();
   });
 

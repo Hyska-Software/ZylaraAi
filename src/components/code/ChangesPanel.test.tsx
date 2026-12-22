@@ -396,6 +396,7 @@ describe('ChangesPanel', () => {
     expect(inline?.className).toContain('overflow-hidden');
     expect(inline?.id).toBe(button.getAttribute('aria-controls'));
     expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(button.closest('li')?.className).toContain('bg-accent-soft/60');
     expect(rowButton('src/a.ts')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Voltar para alterações' })).toBeNull();
     expect(mocks.getFileDiff).not.toHaveBeenCalled();
@@ -596,6 +597,9 @@ describe('ChangesPanel', () => {
       />,
     );
     expect(screen.getByText('Nenhuma alteração pendente')).toBeTruthy();
+    const empty = screen.getByText('Nenhuma alteração pendente').parentElement;
+    expect(empty?.className).toContain('bg-surface/60');
+    expect(empty?.querySelector('span[aria-hidden="true"]')).not.toBeNull();
     expect(
       screen.queryByText(
         'Arquivos ocultos não ignorados aparecem aqui; arquivos ignorados pelo Git ficam fora da lista.',
@@ -611,6 +615,9 @@ describe('ChangesPanel', () => {
         sessionChanges={sessionChanges}
       />,
     );
+    const alert = screen.getByRole('alert');
+    expect(alert.className).toContain('bg-warning-soft/60');
+    expect(alert.className).toContain('ring-warning/20');
     expect(screen.getByText('Conflitos de merge — resolva antes de commitar.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Commit' }).getAttribute('title')).toBe(
       'Resolva os conflitos de merge antes de commitar',

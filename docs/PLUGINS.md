@@ -273,7 +273,10 @@ renders only the body (`PluginDockTabHost`), with no page header and no repeated
 
 - **Code and Agents**: the tab enters the `CodePanel`/`AgentPanel` strip, next to
   Files/Changes/Terminal and the agent tabs; going back to a host tab clears
-  `pluginDockTab` for that layout.
+  `pluginDockTab` for that layout. In Code the body renders full-bleed on
+  `bg-surface`, matching the host tabs; in Agents it renders through
+  `PluginDockTabHost appearance="panel"` (padded `.ui-card` frame on `bg-surface`,
+  matching the Screen/Routines/Browser/Data tabs).
 - **Chat**: the dock has no strip of its own, so `PluginDockPanel` wraps the
   panel with the same shell as the Artifacts/Sources panels (persisted width,
   divider, `bg-surface-raised`; overlaid below 1120px) and mounts a strip with
@@ -298,7 +301,9 @@ layout (`sidebars: ["chat"|"code"|"agent"]`), without taking the center:
 
 The active tab is per-layout UI state (`uiStore.pluginSidebarTab`); the body is
 rendered by `PluginSidebarTabHost`, which applies the `PluginBoundary` and
-respects "disable plugin UI" (prefs).
+respects "disable plugin UI" (prefs). All three layouts (Chat, Code and Agents)
+use the `inset` track and `.ui-info-card` host frame, matching the Clesson
+sidebar recipe.
 
 ## 3.2 Harness modes (`contributes.modes`)
 
@@ -538,7 +543,12 @@ the selector to the default active theme.
 
 The plugin panel/views occupy the center/right panel; slots appear in the
 layout chrome row, sidebar, composer and detail. Templates/shapes are the design
-system components (no loose CSS in the host UI).
+system components (no loose CSS in the host UI). In the Agents layout, plugin
+pages use the Clesson `PluginPageHeader` and the center body wraps plugin content
+in a padded `.ui-card` frame (`PluginPageHost` with `layout="agent"`); sidebar
+tabs use the `inset` Clesson track/frame; dock panels use `PluginDockTabHost
+appearance="panel"`; takeovers use `PluginPageHeader`; declarative slot actions
+render as tokenized inset chips.
 
 Installation by file (`.zplugin`, picker or drag & drop), inspected URL and
 deep link (`zylara://plugin/install?url=https%3A%2F%2F…` or

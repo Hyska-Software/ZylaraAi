@@ -232,4 +232,24 @@ describe('CodeTurnSummary', () => {
 
     expect(useUiStore.getState().codeDiffTab).toBeNull();
   });
+
+  it('follows the borderless chat pattern with a fill-free icon slot', () => {
+    render(
+      <CodeTurnSummary
+        workspaceId="ws-1"
+        message={assistantMessage([fileChange('src/app.ts', 2, 1)])}
+      />,
+    );
+
+    const group = summaryGroup() as HTMLElement;
+    expect(group.className).toContain('ui-chat-panel');
+    expect(group.className).not.toMatch(/(^|\s)bg-/);
+    expect(group.className).not.toMatch(/(^|\s)border/);
+    expect(group.querySelector('[class*="ring-1"]')).toBeNull();
+    const iconSlot = group.querySelector('.text-accent') as HTMLElement;
+    expect(iconSlot).toBeTruthy();
+    expect(iconSlot.className).not.toContain('bg-');
+    expect(screen.getByRole('list').className).not.toContain('border-t');
+    expect(diffButton('src/app.ts')?.className).toContain('hover:bg-accent-soft/55');
+  });
 });

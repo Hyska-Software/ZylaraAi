@@ -1973,5 +1973,20 @@
     "file": "src-tauri/src/computer/mod.rs",
     "text": "segurança do windows",
     "reason": "Sensitive-window detection keyword used to classify window titles, not UI copy."
+  },
+  {
+    "file": "src-tauri/src/audio/languages.rs",
+    "text": "Français",
+    "reason": "Native language endonym shown verbatim in the dictation language picker, not translatable UI copy."
+  },
+  {
+    "file": "src-tauri/src/audio/languages.rs",
+    "text": "Português",
+    "reason": "Native language endonym shown verbatim in the dictation language picker, not translatable UI copy."
+  },
+  {
+    "file": "src-tauri/src/audio/languages.rs",
+    "text": "Türkçe",
+    "reason": "Native language endonym shown verbatim in the dictation language picker, not translatable UI copy."
   }
 ]

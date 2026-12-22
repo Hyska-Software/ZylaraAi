@@ -43,21 +43,21 @@ export function AgentTemplateGallery({
             onClick={() => void onPick(template)}
             style={{ animationDelay: `${Math.min(index * 30, 240)}ms` }}
             className={cn(
-              'agent-frame agent-lift agent-reveal group relative flex min-h-32 flex-col overflow-hidden rounded-xl p-3 text-left transition-colors hover:bg-surface-hover/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-              selected ? 'agent-frame-strong bg-accent-soft/40' : 'bg-surface/60',
+              'ui-card agent-reveal agent-lift group relative flex min-h-32 flex-col overflow-hidden rounded-2xl p-3.5 text-left transition-colors hover:bg-surface-hover/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+              selected ? 'bg-accent-soft/30' : 'bg-surface',
             )}
           >
-            <span
-              aria-hidden="true"
-              className={cn(
-                'pointer-events-none absolute inset-x-4 top-0 h-px bg-linear-to-r from-transparent via-accent/50 to-transparent transition-opacity',
-                selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
-              )}
-            />
+            {selected ? (
+              <span
+                aria-hidden="true"
+                data-selected-rail="true"
+                className="pointer-events-none absolute inset-y-3 left-0 w-0.5 rounded-full bg-accent"
+              />
+            ) : null}
             <span className="flex items-center gap-2.5">
               <AgentAvatar avatar={template.avatar} size="sm" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-semibold text-foreground">
+                <span className="block truncate text-[13px] font-semibold text-foreground transition-colors group-hover:text-accent">
                   {localized.name}
                 </span>
                 <span className="block truncate text-[11px] text-foreground-muted">
@@ -67,7 +67,7 @@ export function AgentTemplateGallery({
                   })}
                 </span>
                 {localized.plugin ? (
-                  <Badge size="sm" className="mt-1">
+                  <Badge size="sm" tone="neutral" className="mt-1">
                     {t('templatesDialog.fromPlugin', { name: localized.plugin.name })}
                   </Badge>
                 ) : null}
@@ -76,12 +76,12 @@ export function AgentTemplateGallery({
             <span className="mt-2 line-clamp-2 text-[12px] leading-relaxed text-foreground-muted">
               {localized.description}
             </span>
-            <span className="mt-auto flex items-center gap-1.5 pt-2 text-[10px] font-medium text-accent">
-              <Bot className="size-3" aria-hidden="true" />
+            <span className="mt-auto flex items-center gap-1.5 pt-2 text-[11px] font-medium text-accent">
+              <Bot className="size-3.5" aria-hidden="true" strokeWidth={1.75} />
               <span>{t('templatesDialog.use')}</span>
               <ArrowUpRight
                 aria-hidden="true"
-                className="ml-auto size-3.5 -translate-x-1 opacity-0 transition-all duration-200 ease-out-soft group-hover:translate-x-0 group-hover:opacity-100"
+                className="ml-auto size-3.5 text-foreground-subtle transition-all duration-200 ease-out-soft group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent"
               />
             </span>
           </button>

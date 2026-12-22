@@ -1,6 +1,7 @@
 import { cloneElement, Children, isValidElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CircleAlert, Info, Lightbulb, OctagonAlert, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { childrenToText, isIgnorableNode, stripLeadingText } from './reactText';
 
 /** GitHub alert kinds supported by the chat renderer (`docs/MARKDOWN.md` §3.3). */
@@ -10,14 +11,16 @@ interface AlertMeta {
   /** Stable translation key; resolved at render time. */
   labelKey: string;
   Icon: LucideIcon;
+  /** Fill-free tonal glyph class (status tone lives on the icon, not a box). */
+  tone: string;
 }
 
 const ALERT_META: Record<GitHubAlertKind, AlertMeta> = {
-  note: { labelKey: 'alerts.note', Icon: Info },
-  tip: { labelKey: 'alerts.tip', Icon: Lightbulb },
-  important: { labelKey: 'alerts.important', Icon: CircleAlert },
-  warning: { labelKey: 'alerts.warning', Icon: TriangleAlert },
-  caution: { labelKey: 'alerts.caution', Icon: OctagonAlert },
+  note: { labelKey: 'alerts.note', Icon: Info, tone: 'text-foreground-muted' },
+  tip: { labelKey: 'alerts.tip', Icon: Lightbulb, tone: 'text-success' },
+  important: { labelKey: 'alerts.important', Icon: CircleAlert, tone: 'text-accent' },
+  warning: { labelKey: 'alerts.warning', Icon: TriangleAlert, tone: 'text-warning' },
+  caution: { labelKey: 'alerts.caution', Icon: OctagonAlert, tone: 'text-danger' },
 };
 
 /** `> [!NOTE]` on the first line of a blockquote. */
@@ -68,18 +71,19 @@ export interface GitHubAlertProps {
 }
 
 /**
- * Bloco de alerta do Markdown (GitHub alerts): rótulo + ícone neutros, **sem
+ * Bloco de alerta do Markdown (GitHub alerts): glifo tonal + rótulo, **sem
  * caixa, fundo colorido ou borda** — o produto não usa blocos com moldura
- * assimétrica (ver docs/DESIGN.md §15).
+ * assimétrica (ver docs/DESIGN.md §15). O tom vive só no ícone; o texto do
+ * rótulo continua sendo o sinal acessível.
  */
 export function GitHubAlert({ kind, children }: GitHubAlertProps) {
   const { t } = useTranslation('chat');
-  const { labelKey, Icon } = ALERT_META[kind];
+  const { labelKey, Icon, tone } = ALERT_META[kind];
   const label = t(labelKey);
   return (
     <div role="note" aria-label={label} data-alert={kind} className="zylara-alert">
       <div className="zylara-alert-header flex items-center gap-1.5">
-        <Icon aria-hidden className="size-4 shrink-0 text-foreground-subtle" />
+        <Icon aria-hidden className={cn('size-4 shrink-0', tone)} strokeWidth={1.75} />
         <span className="font-semibold">{label}</span>
       </div>
       <div className="zylara-alert-body">{children}</div>

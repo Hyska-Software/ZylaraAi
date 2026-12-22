@@ -9,8 +9,10 @@ import {
   CircleCheck,
   CircleDot,
   ExternalLink,
+  FileText,
   GitCommit,
   GitPullRequest,
+  History,
   Link2,
   Lock,
   Milestone,
@@ -26,6 +28,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { AgentIconTile } from '@/components/agents/AgentSurfaces';
 import { Markdown } from '@/components/chat/Markdown';
 import { openExternalUrl } from '@/components/chat/external';
 import {
@@ -45,8 +48,13 @@ import {
   DropdownMenuTrigger,
   IconButton,
   Input,
+  Label,
   NativeSelect,
   SegmentedControl,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   Textarea,
 } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -192,24 +200,30 @@ export function GitHubIssueView({ tab, className }: GitHubIssueViewProps) {
 
   if (!detailState || (detailState.loading && !detail)) {
     return (
-      <div className={cn('flex min-h-0 flex-1 flex-col', className)}>
-        <GitHubLoading label={t('code:github.loading')} />
+      <div className={cn('flex min-h-0 flex-1 flex-col bg-background', className)}>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <GitHubLoading label={t('code:github.loading')} />
+        </div>
       </div>
     );
   }
 
   if (detailState?.error && !detail) {
     return (
-      <div className={cn('flex min-h-0 flex-1 flex-col p-3', className)}>
-        <GitHubErrorState message={detailState.error} onRetry={() => void refresh()} />
+      <div className={cn('flex min-h-0 flex-1 flex-col bg-background', className)}>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <GitHubErrorState message={detailState.error} onRetry={() => void refresh()} />
+        </div>
       </div>
     );
   }
 
   if (!detail) {
     return (
-      <div className={cn('flex min-h-0 flex-1 flex-col', className)}>
-        <GitHubEmptyState title={t('code:github.issue.notFound')} />
+      <div className={cn('flex min-h-0 flex-1 flex-col bg-background', className)}>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <GitHubEmptyState icon="issue" title={t('code:github.issue.notFound')} />
+        </div>
       </div>
     );
   }
@@ -251,160 +265,187 @@ export function GitHubIssueView({ tab, className }: GitHubIssueViewProps) {
 
   return (
     <section
-      className={cn('flex min-h-0 flex-1 flex-col', className)}
+      className={cn('flex min-h-0 flex-1 flex-col bg-background', className)}
       aria-label={t('code:github.issue.aria', { number: issue.number })}
     >
-      <header className="flex shrink-0 flex-col gap-1.5 border-b border-border px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <IssueStatusBadge issue={issue} />
-          <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">
-            {issue.title} <span className="font-normal text-foreground-subtle">#{issue.number}</span>
-          </h2>
-          <IconButton
-            label={t('code:github.refresh')}
-            size="sm"
-            variant="ghost"
-            loading={busy === 'refresh'}
-            onClick={() => void run('refresh', () => Promise.resolve())}
-          >
-            <RefreshCw aria-hidden className="size-4" strokeWidth={1.75} />
-          </IconButton>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton label={t('code:github.actions')} size="sm" variant="ghost">
-                <MoreHorizontal aria-hidden className="size-4" strokeWidth={1.75} />
+      <div className="shrink-0 px-4 pt-3">
+        <header className="ui-card flex flex-col gap-3 rounded-2xl bg-surface px-3.5 py-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <AgentIconTile
+              icon={isOpen ? CircleDot : CircleCheck}
+              tone={isOpen ? 'success' : 'accent'}
+              size="md"
+              className="size-9"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <IssueStatusBadge issue={issue} />
+                <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">
+                  {issue.title}{' '}
+                  <span className="font-normal text-foreground-subtle">#{issue.number}</span>
+                </h2>
+              </div>
+              <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-foreground-muted">
+                <span className="inline-flex items-center gap-1">
+                  <UserRound aria-hidden className="size-3.5" strokeWidth={1.75} />
+                  {issue.author.login}
+                </span>
+                <span className="ml-auto shrink-0 text-foreground-subtle">
+                  {formatGitHubDate(issue.updatedAt)}
+                </span>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <IconButton
+                label={t('code:github.refresh')}
+                size="sm"
+                variant="ghost"
+                loading={busy === 'refresh'}
+                onClick={() => void run('refresh', () => Promise.resolve())}
+              >
+                <RefreshCw aria-hidden className="size-4" strokeWidth={1.75} />
               </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-56">
-              <DropdownMenuLabel>{t('code:github.actions')}</DropdownMenuLabel>
-              <DropdownMenuItem
-                icon={<ExternalLink aria-hidden className="size-4" strokeWidth={1.75} />}
-                onSelect={() => void openExternalUrl(issue.htmlUrl)}
-              >
-                {t('code:github.openOnGitHub')}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                icon={<Pencil aria-hidden className="size-4" strokeWidth={1.75} />}
-                disabled={busy !== null}
-                onSelect={() => setEditOpen(true)}
-              >
-                {t('code:github.issue.edit')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                icon={
-                  isOpen ? (
-                    <XCircle aria-hidden className="size-4" strokeWidth={1.75} />
-                  ) : (
-                    <CircleDot aria-hidden className="size-4" strokeWidth={1.75} />
-                  )
-                }
-                disabled={busy !== null}
-                onSelect={() => {
-                  if (isOpen) {
-                    setCloseOpen(true);
-                    return;
-                  }
-                  void run(
-                    'state',
-                    () =>
-                      api.githubUpdateIssue(workspaceId, issue.number, { stateValue: 'open' }),
-                    t('code:github.issue.reopened'),
-                  );
-                }}
-              >
-                {isOpen ? t('code:github.issue.closeAction') : t('code:github.issue.reopenAction')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                icon={
-                  detail.locked ? (
-                    <Unlock aria-hidden className="size-4" strokeWidth={1.75} />
-                  ) : (
-                    <Lock aria-hidden className="size-4" strokeWidth={1.75} />
-                  )
-                }
-                disabled={busy !== null}
-                onSelect={() => void toggleLock()}
-              >
-                {detail.locked ? t('code:github.issue.unlock') : t('code:github.issue.lock')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <IconButton label={t('code:github.actions')} size="sm" variant="ghost">
+                    <MoreHorizontal aria-hidden className="size-4" strokeWidth={1.75} />
+                  </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-56">
+                  <DropdownMenuLabel>{t('code:github.actions')}</DropdownMenuLabel>
+                  <DropdownMenuItem
+                    icon={<ExternalLink aria-hidden className="size-4" strokeWidth={1.75} />}
+                    onSelect={() => void openExternalUrl(issue.htmlUrl)}
+                  >
+                    {t('code:github.openOnGitHub')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    icon={<Pencil aria-hidden className="size-4" strokeWidth={1.75} />}
+                    disabled={busy !== null}
+                    onSelect={() => setEditOpen(true)}
+                  >
+                    {t('code:github.issue.edit')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    icon={
+                      isOpen ? (
+                        <XCircle aria-hidden className="size-4" strokeWidth={1.75} />
+                      ) : (
+                        <CircleDot aria-hidden className="size-4" strokeWidth={1.75} />
+                      )
+                    }
+                    disabled={busy !== null}
+                    onSelect={() => {
+                      if (isOpen) {
+                        setCloseOpen(true);
+                        return;
+                      }
+                      void run(
+                        'state',
+                        () =>
+                          api.githubUpdateIssue(workspaceId, issue.number, { stateValue: 'open' }),
+                        t('code:github.issue.reopened'),
+                      );
+                    }}
+                  >
+                    {isOpen ? t('code:github.issue.closeAction') : t('code:github.issue.reopenAction')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    icon={
+                      detail.locked ? (
+                        <Unlock aria-hidden className="size-4" strokeWidth={1.75} />
+                      ) : (
+                        <Lock aria-hidden className="size-4" strokeWidth={1.75} />
+                      )
+                    }
+                    disabled={busy !== null}
+                    onSelect={() => void toggleLock()}
+                  >
+                    {detail.locked ? t('code:github.issue.unlock') : t('code:github.issue.lock')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-wrap items-center gap-1">
+            <GitHubLabelChips labels={issue.labels} max={6} />
+            <GitHubMultiPicker
+              label={t('code:github.pr.labels')}
+              emptyLabel={t('code:github.pr.clearLabels')}
+              options={labelOptions}
+              selected={issue.labels.map((label) => label.name)}
+              disabled={busy !== null}
+              onApply={(values) =>
+                run(
+                  'labels',
+                  () => api.githubSetLabels(workspaceId, issue.number, values),
+                  t('code:github.pr.saved'),
+                )
+              }
+            />
+            <GitHubMultiPicker
+              label={t('code:github.pr.assignees')}
+              emptyLabel={t('code:github.pr.clearAssignees')}
+              options={userOptions}
+              selected={issue.assignees.map((user) => user.login)}
+              disabled={busy !== null}
+              onApply={(values) =>
+                run(
+                  'assignees',
+                  () => api.githubSetAssignees(workspaceId, issue.number, values),
+                  t('code:github.pr.saved'),
+                )
+              }
+            />
+            <GitHubSinglePicker
+              label={t('code:github.issue.milestone')}
+              emptyLabel={t('code:github.issue.noMilestone')}
+              options={milestoneOptions}
+              selected={detail.milestone ? String(detail.milestone.number) : null}
+              disabled={busy !== null}
+              onApply={(value) => void changeMilestone(value)}
+            />
+          </div>
+        </header>
+      </div>
+
+      <Tabs
+        value={section}
+        onValueChange={(value) => setSection(value as IssueSection)}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <div className="flex shrink-0 items-center gap-2 px-4 pt-3">
+          <TabsList aria-label={t('code:github.issue.sections')} className="w-fit shrink-0">
+            <TabsTrigger value="conversation">
+              {t('code:github.issue.tabs.conversation')}
+            </TabsTrigger>
+            <TabsTrigger value="activity">{t('code:github.issue.tabs.activity')}</TabsTrigger>
+          </TabsList>
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-foreground-muted">
-          <span className="inline-flex items-center gap-1">
-            <UserRound aria-hidden className="size-3.5" strokeWidth={1.75} />
-            {issue.author.login}
-          </span>
-          <span className="ml-auto shrink-0 text-foreground-subtle">
-            {formatGitHubDate(issue.updatedAt)}
-          </span>
-        </div>
-
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
-          <GitHubLabelChips labels={issue.labels} max={6} />
-          <GitHubMultiPicker
-            label={t('code:github.pr.labels')}
-            emptyLabel={t('code:github.pr.clearLabels')}
-            options={labelOptions}
-            selected={issue.labels.map((label) => label.name)}
-            disabled={busy !== null}
-            onApply={(values) =>
-              run(
-                'labels',
-                () => api.githubSetLabels(workspaceId, issue.number, values),
-                t('code:github.pr.saved'),
-              )
-            }
-          />
-          <GitHubMultiPicker
-            label={t('code:github.pr.assignees')}
-            emptyLabel={t('code:github.pr.clearAssignees')}
-            options={userOptions}
-            selected={issue.assignees.map((user) => user.login)}
-            disabled={busy !== null}
-            onApply={(values) =>
-              run(
-                'assignees',
-                () => api.githubSetAssignees(workspaceId, issue.number, values),
-                t('code:github.pr.saved'),
-              )
-            }
-          />
-          <GitHubSinglePicker
-            label={t('code:github.issue.milestone')}
-            emptyLabel={t('code:github.issue.noMilestone')}
-            options={milestoneOptions}
-            selected={detail.milestone ? String(detail.milestone.number) : null}
-            disabled={busy !== null}
-            onApply={(value) => void changeMilestone(value)}
-          />
-        </div>
-      </header>
-
-      <nav className="flex shrink-0 items-center gap-1 border-b border-border px-3 py-1.5">
-        <SegmentedControl
-          size="sm"
-          ariaLabel={t('code:github.issue.sections')}
-          value={section}
-          onChange={(value) => setSection(value as IssueSection)}
-          options={[
-            { value: 'conversation', label: t('code:github.issue.tabs.conversation') },
-            { value: 'activity', label: t('code:github.issue.tabs.activity') },
-          ]}
-        />
-      </nav>
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-        {section === 'conversation' ? (
-          <div className="flex flex-col gap-4">
-            {detail.body.trim() ? (
-              <Markdown content={detail.body} className="text-[13px]" />
-            ) : (
-              <p className="text-[12px] text-foreground-subtle">{t('code:github.issue.noBody')}</p>
-            )}
-            {detail.locked ? <Badge tone="warning">{t('code:github.issue.locked')}</Badge> : null}
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+          <TabsContent value="conversation" className="flex flex-col gap-3">
+            <div className="ui-card flex flex-col gap-2.5 rounded-2xl bg-surface p-3.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <AgentIconTile icon={FileText} tone="neutral" size="sm" />
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground-subtle">
+                  {t('code:github.form.body')}
+                </span>
+                {detail.locked ? (
+                  <Badge tone="warning">{t('code:github.issue.locked')}</Badge>
+                ) : null}
+                <span className="ml-auto shrink-0 text-[11px] text-foreground-subtle">
+                  {formatGitHubDate(issue.createdAt)}
+                </span>
+              </div>
+              {detail.body.trim() ? (
+                <Markdown content={detail.body} className="text-[13px]" />
+              ) : (
+                <p className="text-[12px] text-foreground-subtle">{t('code:github.issue.noBody')}</p>
+              )}
+            </div>
             <LinkedPulls
               references={timelineState?.data?.linkedPulls ?? []}
               onOpen={openReference}
@@ -445,15 +486,16 @@ export function GitHubIssueView({ tab, className }: GitHubIssueViewProps) {
                 }
               }}
             />
-          </div>
-        ) : (
-          <ActivitySection
-            state={timelineState}
-            onRetry={() => void loadTimeline(workspaceId, tab.number, { refresh: true })}
-            onOpenReference={openReference}
-          />
-        )}
-      </div>
+          </TabsContent>
+          <TabsContent value="activity" className="flex flex-col gap-3">
+            <ActivitySection
+              state={timelineState}
+              onRetry={() => void loadTimeline(workspaceId, tab.number, { refresh: true })}
+              onOpenReference={openReference}
+            />
+          </TabsContent>
+        </div>
+      </Tabs>
 
       <EditIssueDialog
         open={editOpen}
@@ -506,23 +548,21 @@ function LinkedPulls({
   const { t } = useTranslation('code');
   if (references.length === 0) return null;
   return (
-    <section className="flex flex-col gap-1.5">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-foreground-subtle">
-        {t('code:github.issue.linkedPulls')}
-      </p>
-      <ul className="flex flex-col divide-y divide-border rounded-xl bg-surface">
+    <section className="flex flex-col gap-2">
+      <div className="flex items-center gap-2 px-1">
+        <AgentIconTile icon={GitPullRequest} tone="neutral" size="sm" />
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-foreground-subtle">
+          {t('code:github.issue.linkedPulls')}
+        </h3>
+      </div>
+      <ul className="ui-info-card flex flex-col divide-y divide-border/60 overflow-hidden rounded-2xl bg-surface/80">
         {references.map((reference) => (
           <li key={reference.number}>
             <button
               type="button"
               onClick={() => onOpen(reference)}
-              className="flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="flex w-full min-w-0 items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-surface-hover/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
             >
-              <GitPullRequest
-                aria-hidden
-                className="size-3.5 shrink-0 text-foreground-muted"
-                strokeWidth={1.75}
-              />
               <PullRequestStatusBadge
                 pr={{
                   state: reference.state === 'open' ? 'open' : 'closed',
@@ -534,7 +574,11 @@ function LinkedPulls({
                 #{reference.number} {reference.title}
               </span>
               {reference.sameRepository ? null : (
-                <ExternalLink aria-hidden className="size-3.5 shrink-0 text-foreground-subtle" strokeWidth={1.75} />
+                <ExternalLink
+                  aria-hidden
+                  className="size-3.5 shrink-0 text-foreground-subtle"
+                  strokeWidth={1.75}
+                />
               )}
             </button>
           </li>
@@ -560,19 +604,20 @@ function ActivitySection({
   if (state.error) return <GitHubErrorState message={state.error} onRetry={onRetry} />;
   const timeline = state.data;
   if (!timeline || timeline.events.length === 0) {
-    return <GitHubEmptyState title={t('code:github.issue.activity.empty')} />;
+    return <GitHubEmptyState icon="activity" title={t('code:github.issue.activity.empty')} />;
   }
   return (
-    <div className="flex flex-col gap-2">
-      <ul className="flex flex-col divide-y divide-border">
+    <div className="flex flex-col gap-2.5">
+      <ul className="ui-info-card flex flex-col divide-y divide-border/60 overflow-hidden rounded-2xl bg-surface/80">
         {timeline.events.map((event) => (
           <ActivityRow key={event.id} event={event} onOpenReference={onOpenReference} />
         ))}
       </ul>
       {timeline.truncated ? (
-        <p className="text-[11px] text-foreground-subtle">
-          {t('code:github.issue.activity.truncated')}
-        </p>
+        <div className="ui-info-card flex items-start gap-2.5 rounded-2xl bg-surface/80 px-3.5 py-2.5 text-[11px] leading-relaxed text-foreground-muted">
+          <AgentIconTile icon={History} tone="neutral" size="sm" />
+          <span>{t('code:github.issue.activity.truncated')}</span>
+        </div>
       ) : null}
     </div>
   );
@@ -641,13 +686,9 @@ function ActivityRow({
       copy = event.kind;
   }
   return (
-    <li className="flex min-w-0 items-start gap-2 py-2">
-      <Icon
-        aria-hidden
-        className="mt-0.5 size-3.5 shrink-0 text-foreground-subtle"
-        strokeWidth={1.75}
-      />
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-[12px] text-foreground-muted">
+    <li className="flex min-w-0 items-start gap-2.5 px-3.5 py-2.5">
+      <AgentIconTile icon={Icon} tone="neutral" size="sm" />
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-[12px] leading-relaxed text-foreground-muted">
         {event.actor?.login ? (
           <span className="font-medium text-foreground">{event.actor.login}</span>
         ) : null}
@@ -656,7 +697,7 @@ function ActivityRow({
           <button
             type="button"
             onClick={() => onOpenReference(event.reference as GitHubIssueReference)}
-            className="inline-flex min-w-0 max-w-full items-center gap-1 truncate text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
           >
             <span className="truncate">
               #{event.reference.number} {event.reference.title}
@@ -671,7 +712,7 @@ function ActivityRow({
             <button
               type="button"
               onClick={() => void openExternalUrl(event.commitUrl as string)}
-              className="font-mono text-[11px] text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="rounded-md font-mono text-[11px] text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
             >
               {event.commitSha.slice(0, 7)}
             </button>
@@ -735,16 +776,23 @@ function EditIssueDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent size="lg">
-        <DialogHeader>
-          <DialogTitle>{t('code:github.issue.edit')}</DialogTitle>
-          <DialogDescription>{t('code:github.issue.editDescription')}</DialogDescription>
+        <DialogHeader className="gap-2.5">
+          <div className="flex items-start gap-3">
+            <AgentIconTile icon={Pencil} tone="accent" size="md" />
+            <div className="min-w-0 flex-1">
+              <DialogTitle>{t('code:github.issue.edit')}</DialogTitle>
+              <DialogDescription className="mt-1">
+                {t('code:github.issue.editDescription')}
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
-        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-6 pb-4">
-          <label className="flex flex-col gap-1 text-[12px] font-medium text-foreground-muted">
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-6 pb-5">
+          <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
             {t('code:github.newPr.fieldTitle')}
             <Input value={title} onChange={(event) => setTitle(event.target.value)} />
-          </label>
-          <label className="flex flex-col gap-1 text-[12px] font-medium text-foreground-muted">
+          </Label>
+          <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
             {t('code:github.issue.milestone')}
             <NativeSelect value={milestone} onChange={(event) => setMilestone(event.target.value)}>
               <option value="">{t('code:github.filters.anyMilestone')}</option>
@@ -754,11 +802,11 @@ function EditIssueDialog({
                 </option>
               ))}
             </NativeSelect>
-          </label>
-          <label className="flex flex-col gap-1 text-[12px] font-medium text-foreground-muted">
+          </Label>
+          <Label className="flex flex-col gap-1.5 text-[12px] font-medium text-foreground-muted">
             {t('code:github.newIssue.body')}
             <Textarea rows={10} value={body} onChange={(event) => setBody(event.target.value)} />
-          </label>
+          </Label>
         </div>
         <DialogFooter>
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>
@@ -803,11 +851,18 @@ function CloseIssueDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle>{t('code:github.issue.closeAction')}</DialogTitle>
-          <DialogDescription>{t('code:github.issue.closeDescription')}</DialogDescription>
+        <DialogHeader className="gap-2.5">
+          <div className="flex items-start gap-3">
+            <AgentIconTile icon={XCircle} tone="accent" size="md" />
+            <div className="min-w-0 flex-1">
+              <DialogTitle>{t('code:github.issue.closeAction')}</DialogTitle>
+              <DialogDescription className="mt-1">
+                {t('code:github.issue.closeDescription')}
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
-        <div className="px-6 pb-4">
+        <div className="px-6 pb-5">
           <SegmentedControl
             size="sm"
             ariaLabel={t('code:github.issue.closeReason')}

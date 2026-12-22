@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-react';
 import { asStringArray, propBool, propObjectArray, propString, runGenUIAction, type GenUIValue } from '@/lib/genui';
 import { cn } from '@/lib/utils';
 import { Button, ProgressBar } from '@/components/ui';
@@ -8,7 +8,9 @@ import type { GenUINodeProps } from './GenUILayout';
 import { ExternalButton, GenUIVisual } from './GenUIMedia';
 
 const NAV_BUTTON =
-  'inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-border px-2.5 text-[11.5px] font-medium text-foreground-muted hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40';
+  'genui-chip inline-flex min-h-8 items-center justify-center gap-1 rounded-lg px-2.5 text-[11.5px] font-medium text-foreground-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-40';
+
+type PanelDirection = 'next' | 'prev';
 
 /* --------------------------------- quiz --------------------------------- */
 
@@ -21,6 +23,7 @@ export function GenUIQuiz({ props }: GenUINodeProps) {
   const groupId = `${useId().replace(/[^a-zA-Z0-9_-]/g, '')}-quiz`;
   const questions = propObjectArray(props, 'questions');
   const [index, setIndex] = useState(0);
+  const [direction, setDirection] = useState<PanelDirection>('next');
   const [selected, setSelected] = useState<Record<number, string>>({});
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
 
@@ -39,9 +42,13 @@ export function GenUIQuiz({ props }: GenUINodeProps) {
     return asStringArray(entry.options).includes(expected) && selected[position] === expected;
   }).length;
   const isLast = current === questions.length - 1;
+  const go = (delta: number) => {
+    setDirection(delta > 0 ? 'next' : 'prev');
+    setIndex((previous) => Math.min(questions.length - 1, Math.max(0, previous + delta)));
+  };
 
   return (
-    <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface-raised p-3" aria-labelledby={`${groupId}-title`}>
+    <section className="genui-card genui-reveal genui-pad flex min-w-0 flex-col gap-3" aria-labelledby={`${groupId}-title`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 id={`${groupId}-title`} className="text-[13px] font-semibold text-foreground">
           {propString(props, 'title') || t('quiz.title')}
@@ -51,48 +58,61 @@ export function GenUIQuiz({ props }: GenUINodeProps) {
         </span>
       </div>
       <ProgressBar value={Math.round(((current + 1) / questions.length) * 100)} size="sm" tone="accent" label={t('quiz.title')} />
-      <GenUIVisual props={question} title={prompt} aspect="wide" className="w-full" />
-      <p className="text-[12.5px] font-medium leading-relaxed text-foreground">{prompt}</p>
-      <div role="radiogroup" aria-label={prompt} className="flex flex-col gap-1">
-        {options.map((option, optionIndex) => {
-          const chosen = choice === option;
-          return (
-            <button
-              key={`${option}-${optionIndex}`}
-              type="button"
-              role="radio"
-              aria-checked={chosen}
-              disabled={isRevealed}
-              onClick={() => setSelected((previous) => ({ ...previous, [current]: option }))}
-              className={cn(
-                'flex min-h-9 items-start gap-2.5 rounded-lg border border-border px-2.5 py-2 text-left transition-colors duration-150',
-                'hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none',
-                chosen && 'border-accent bg-surface',
-                isRevealed && chosen ? (correct ? 'text-success' : 'text-danger') : 'text-foreground',
-              )}
-            >
-              <span aria-hidden className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-border-strong">
-                {chosen ? <Check className="size-3" /> : null}
+      <div key={current} data-genui-dir={direction} className="genui-panel-enter flex min-w-0 flex-col gap-2.5">
+        <GenUIVisual props={question} title={prompt} aspect="wide" className="w-full" />
+        <p className="text-[12.5px] font-medium leading-relaxed text-foreground">{prompt}</p>
+        <div role="radiogroup" aria-label={prompt} className="flex flex-col gap-1.5">
+          {options.map((option, optionIndex) => {
+            const chosen = choice === option;
+            const state = isRevealed
+              ? option === answer
+                ? 'correct'
+                : chosen
+                  ? 'wrong'
+                  : undefined
+              : undefined;
+            return (
+              <button
+                key={`${option}-${optionIndex}`}
+                type="button"
+                role="radio"
+                aria-checked={chosen}
+                disabled={isRevealed}
+                data-state={state}
+                onClick={() => setSelected((previous) => ({ ...previous, [current]: option }))}
+                className={cn(
+                  'genui-option flex min-h-9 items-start gap-2.5 px-2.5 py-2 text-left',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-default',
+                  state === 'correct' || state === 'wrong' ? 'font-medium' : 'text-foreground',
+                )}
+              >
+                <span aria-hidden data-shape="round" className="genui-option-mark mt-0.5 size-4">
+                  {state === 'wrong' ? (
+                    <X className="size-3" strokeWidth={2.5} />
+                  ) : chosen || state === 'correct' ? (
+                    <Check className="size-3" strokeWidth={2.5} />
+                  ) : null}
+                </span>
+                <span className="min-w-0 flex-1 text-[12px]">{option}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div aria-live="polite" className="flex min-h-4 flex-col gap-1 text-[11.5px]">
+          {isRevealed ? (
+            <div className="genui-reveal flex flex-col gap-1">
+              <span className={cn('font-medium', correct ? 'text-success' : 'text-danger')}>
+                {validAnswer ? (correct ? t('quiz.correct') : t('quiz.incorrect', { answer })) : t('quiz.invalidAnswer')}
               </span>
-              <span className="min-w-0 flex-1 text-[12px]">{option}</span>
-            </button>
-          );
-        })}
-      </div>
-      <div aria-live="polite" className="flex min-h-4 flex-col gap-1 text-[11.5px]">
-        {isRevealed ? (
-          <>
-            <span className={cn('font-medium', correct ? 'text-success' : 'text-danger')}>
-              {validAnswer ? (correct ? t('quiz.correct') : t('quiz.incorrect', { answer })) : t('quiz.invalidAnswer')}
-            </span>
-            {propString(question, 'explanation') ? (
-              <span className="leading-relaxed text-foreground-muted">{propString(question, 'explanation')}</span>
-            ) : null}
-            {!correct && propString(question, 'hint') ? (
-              <span className="text-foreground-subtle">{propString(question, 'hint')}</span>
-            ) : null}
-          </>
-        ) : null}
+              {propString(question, 'explanation') ? (
+                <span className="leading-relaxed text-foreground-muted">{propString(question, 'explanation')}</span>
+              ) : null}
+              {!correct && propString(question, 'hint') ? (
+                <span className="text-foreground-subtle">{propString(question, 'hint')}</span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -105,8 +125,8 @@ export function GenUIQuiz({ props }: GenUINodeProps) {
         <button
           type="button"
           disabled={current === 0}
-          onClick={() => setIndex((previous) => Math.max(0, previous - 1))}
-          className={cn(NAV_BUTTON, 'disabled:opacity-40')}
+          onClick={() => go(-1)}
+          className={NAV_BUTTON}
           aria-label={t('quiz.previous')}
         >
           <ChevronLeft aria-hidden className="size-3.5" /> {t('quiz.previous')}
@@ -114,7 +134,7 @@ export function GenUIQuiz({ props }: GenUINodeProps) {
         {!isLast ? (
           <button
             type="button"
-            onClick={() => setIndex((previous) => Math.min(questions.length - 1, previous + 1))}
+            onClick={() => go(1)}
             className={NAV_BUTTON}
             aria-label={t('quiz.next')}
           >
@@ -160,7 +180,7 @@ export function GenUIFlashcards({ props }: GenUINodeProps) {
   };
 
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-surface-raised p-3" aria-label={propString(props, 'title') || t('flashcards.aria')}>
+    <section className="genui-card genui-reveal genui-pad flex min-w-0 flex-col gap-2.5" aria-label={propString(props, 'title') || t('flashcards.aria')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[11px] font-medium text-foreground-muted">{propString(props, 'title') || t('flashcards.aria')}</span>
         <span className="text-[11px] tabular-nums text-foreground-subtle">
@@ -171,24 +191,43 @@ export function GenUIFlashcards({ props }: GenUINodeProps) {
         type="button"
         aria-pressed={flipped}
         aria-label={flipped ? t('flashcards.showFront') : t('flashcards.showBack')}
+        data-flipped={flipped ? 'true' : 'false'}
         onClick={() => setFlipped((previous) => !previous)}
-        className="flex min-h-32 min-w-0 flex-col items-start gap-2 rounded-xl border border-border bg-surface p-3 text-left hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        className="genui-flashcard group min-h-32 w-full min-w-0 rounded-[var(--genui-radius)] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
-        {!flipped ? <GenUIVisual props={card} title={front} aspect="wide" className="w-full" /> : null}
-        <span className="text-[10px] uppercase tracking-wide text-foreground-subtle">
-          {flipped ? t('flashcards.back') : t('flashcards.front')}
+        <span className="genui-flashcard-inner min-h-32">
+          <span
+            data-face="front"
+            aria-hidden={flipped || undefined}
+            className="genui-flashcard-face flex min-h-32 min-w-0 flex-col items-start gap-2 rounded-[var(--genui-radius)] bg-surface p-3 shadow-[inset_0_0_0_1px_var(--genui-hairline,var(--border))]"
+          >
+            <GenUIVisual props={card} title={front} aspect="wide" className="w-full" />
+            <span className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+              {t('flashcards.front')}
+            </span>
+            <span className="text-[13px] leading-relaxed text-foreground">{front}</span>
+          </span>
+          <span
+            data-face="back"
+            aria-hidden={!flipped || undefined}
+            className="genui-flashcard-face flex min-h-32 min-w-0 flex-col items-start gap-2 rounded-[var(--genui-radius)] bg-surface p-3 shadow-[inset_0_0_0_1px_var(--genui-hairline,var(--border))]"
+          >
+            <span className="text-[10px] uppercase tracking-wide text-accent">
+              {t('flashcards.back')}
+            </span>
+            <span className="text-[13px] leading-relaxed text-foreground">{back}</span>
+          </span>
         </span>
-        <span className="text-[13px] leading-relaxed text-foreground">{flipped ? back : front}</span>
       </button>
       <div aria-live="polite" className="sr-only">{flipped ? back : front}</div>
       <div className="flex items-center gap-2">
-        <button type="button" onClick={() => move(-1)} disabled={current === 0} className={cn(NAV_BUTTON, 'disabled:opacity-40')} aria-label={t('flashcards.previous')}>
+        <button type="button" onClick={() => move(-1)} disabled={current === 0} className={NAV_BUTTON} aria-label={t('flashcards.previous')}>
           <ChevronLeft aria-hidden className="size-3.5" /> {t('flashcards.previous')}
         </button>
         <button type="button" onClick={() => setFlipped((previous) => !previous)} className={NAV_BUTTON} aria-label={flipped ? t('flashcards.showFront') : t('flashcards.showBack')}>
           <RotateCcw aria-hidden className="size-3.5" /> {t('flashcards.flip')}
         </button>
-        <button type="button" onClick={() => move(1)} disabled={current === cards.length - 1} className={cn(NAV_BUTTON, 'disabled:opacity-40')} aria-label={t('flashcards.next')}>
+        <button type="button" onClick={() => move(1)} disabled={current === cards.length - 1} className={NAV_BUTTON} aria-label={t('flashcards.next')}>
           {t('flashcards.next')} <ChevronRight aria-hidden className="size-3.5" />
         </button>
       </div>
@@ -202,6 +241,7 @@ export function GenUICarousel({ props }: GenUINodeProps) {
   const { t } = useTranslation('genui');
   const items = propObjectArray(props, 'items');
   const [index, setIndex] = useState(0);
+  const [direction, setDirection] = useState<PanelDirection>('next');
   const loop = propBool(props, 'loop', true);
 
   if (!items.length) return null;
@@ -209,6 +249,7 @@ export function GenUICarousel({ props }: GenUINodeProps) {
   const item = items[current];
   const title = propString(item, 'title');
   const move = (delta: number) => {
+    setDirection(delta > 0 ? 'next' : 'prev');
     setIndex((previous) => {
       const next = previous + delta;
       if (next < 0) return loop ? items.length - 1 : 0;
@@ -216,13 +257,18 @@ export function GenUICarousel({ props }: GenUINodeProps) {
       return next;
     });
   };
+  const goTo = (dot: number) => {
+    if (dot === current) return;
+    setDirection(dot > current ? 'next' : 'prev');
+    setIndex(dot);
+  };
 
   return (
     <section
       role="region"
       aria-roledescription="carousel"
       aria-label={propString(props, 'title') || t('carousel.aria')}
-      className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-surface-raised p-3"
+      className="genui-card genui-reveal genui-pad flex min-w-0 flex-col gap-2.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[12px] font-semibold text-foreground">{propString(props, 'title') || t('carousel.aria')}</span>
@@ -230,29 +276,39 @@ export function GenUICarousel({ props }: GenUINodeProps) {
           {t('carousel.progress', { current: current + 1, total: items.length })}
         </span>
       </div>
-      <div aria-live="polite" className="flex min-w-0 flex-col gap-2">
-        <GenUIVisual props={item} title={title} aspect="wide" className="w-full" />
-        <div className="flex min-w-0 flex-col gap-1">
-          <h4 className="text-[13px] font-semibold text-foreground">{title}</h4>
-          {propString(item, 'description') ? (
-            <p className="text-[11.5px] leading-relaxed text-foreground-muted">{propString(item, 'description')}</p>
-          ) : null}
-          {propString(item, 'href') ? (
-            <ExternalButton href={propString(item, 'href')} label={t('carousel.open')} ariaLabel={t('media.openAria', { label: title })} className="px-0" />
-          ) : null}
+      <div aria-live="polite" className="min-w-0 overflow-hidden">
+        <div key={current} data-genui-dir={direction} className="genui-panel-enter flex min-w-0 flex-col gap-2">
+          <GenUIVisual props={item} title={title} aspect="wide" className="w-full" />
+          <div className="flex min-w-0 flex-col gap-1">
+            <h4 className="text-[13px] font-semibold text-foreground">{title}</h4>
+            {propString(item, 'description') ? (
+              <p className="text-[11.5px] leading-relaxed text-foreground-muted">{propString(item, 'description')}</p>
+            ) : null}
+            {propString(item, 'href') ? (
+              <ExternalButton href={propString(item, 'href')} label={t('carousel.open')} ariaLabel={t('media.openAria', { label: title })} className="px-0" />
+            ) : null}
+          </div>
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1" role="group" aria-label={t('carousel.dots')}>
+        <div className="flex items-center gap-0.5" role="group" aria-label={t('carousel.dots')}>
           {items.map((_, dot) => (
             <button
               key={dot}
               type="button"
               aria-label={t('carousel.goTo', { index: dot + 1 })}
               aria-current={dot === current ? 'true' : undefined}
-              onClick={() => setIndex(dot)}
-              className={cn('size-4 rounded-full border border-border', dot === current ? 'bg-accent' : 'bg-surface')}
-            />
+              onClick={() => goTo(dot)}
+              className="ui-btn-capsule-hover flex size-6 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  'h-1.5 rounded-full transition-all duration-200 motion-reduce:transition-none',
+                  dot === current ? 'w-4 bg-accent shadow-[0_0_10px_var(--ui-accent-shadow)]' : 'w-1.5 bg-border-strong',
+                )}
+              />
+            </button>
           ))}
         </div>
         <div className="flex items-center gap-2">
@@ -280,12 +336,18 @@ export interface GenUIWalkthroughProps {
 export function GenUIWalkthrough({ props, panels, labels }: GenUIWalkthroughProps) {
   const { t } = useTranslation('genui');
   const [step, setStep] = useState(0);
+  const [direction, setDirection] = useState<PanelDirection>('next');
   if (!panels.length) return null;
   const current = Math.min(step, panels.length - 1);
   const stepLabel = propString(props, 'stepLabel');
+  const go = (next: number) => {
+    if (next === current) return;
+    setDirection(next > current ? 'next' : 'prev');
+    setStep(next);
+  };
 
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-surface-raised p-3" aria-label={propString(props, 'title') || t('walkthrough.aria')}>
+    <section className="genui-card genui-reveal genui-pad flex min-w-0 flex-col gap-2.5" aria-label={propString(props, 'title') || t('walkthrough.aria')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-[13px] font-semibold text-foreground">{propString(props, 'title') || t('walkthrough.aria')}</h4>
         <span className="text-[11px] tabular-nums text-foreground-subtle">
@@ -299,22 +361,26 @@ export function GenUIWalkthrough({ props, panels, labels }: GenUIWalkthroughProp
             key={index}
             type="button"
             aria-current={index === current ? 'step' : undefined}
-            onClick={() => setStep(index)}
+            onClick={() => go(index)}
             className={cn(
-              'min-h-8 rounded-lg px-2.5 text-[11.5px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-              index === current ? 'bg-surface text-foreground' : 'text-foreground-muted hover:bg-surface-hover',
+              'genui-step-pill min-h-8 px-2.5 text-[11.5px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+              index === current ? 'text-foreground' : 'text-foreground-muted hover:text-foreground',
             )}
           >
             {label}
           </button>
         ))}
       </div>
-      <div aria-live="polite" className="min-w-0">{panels[current]}</div>
+      <div aria-live="polite" className="min-w-0 overflow-hidden">
+        <div key={current} data-genui-dir={direction} className="genui-panel-enter min-w-0">
+          {panels[current]}
+        </div>
+      </div>
       <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={() => setStep((previous) => Math.max(0, previous - 1))} disabled={current === 0} className={cn(NAV_BUTTON, 'disabled:opacity-40')} aria-label={t('walkthrough.previous')}>
+        <button type="button" onClick={() => go(Math.max(0, current - 1))} disabled={current === 0} className={NAV_BUTTON} aria-label={t('walkthrough.previous')}>
           <ChevronLeft aria-hidden className="size-3.5" /> {t('walkthrough.previous')}
         </button>
-        <button type="button" onClick={() => setStep((previous) => Math.min(panels.length - 1, previous + 1))} disabled={current === panels.length - 1} className={cn(NAV_BUTTON, 'disabled:opacity-40')} aria-label={t('walkthrough.next')}>
+        <button type="button" onClick={() => go(Math.min(panels.length - 1, current + 1))} disabled={current === panels.length - 1} className={NAV_BUTTON} aria-label={t('walkthrough.next')}>
           {t('walkthrough.next')} <ChevronRight aria-hidden className="size-3.5" />
         </button>
       </div>

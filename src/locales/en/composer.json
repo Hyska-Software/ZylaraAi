@@ -18,6 +18,43 @@
     "code": "Task for the agent",
     "chat": "Message to Zylara"
   },
+  "audio": {
+    "models": {
+      "base": "Base",
+      "small": "Small"
+    },
+    "groupLabel": "Voice dictation",
+    "timerLabel": "Dictation time {{time}}",
+    "actions": {
+      "start": "Dictate by voice",
+      "stop": "Stop dictation",
+      "stopAndTranscribe": "Stop and transcribe",
+      "starting": "Preparing microphone…",
+      "stopping": "Finishing transcription…",
+      "download": "Download model",
+      "cancelDownload": "Cancel download",
+      "openSettings": "Voice settings"
+    },
+    "setup": {
+      "title": "Local voice model",
+      "description": "To dictate, download the {{model}} model once. Transcription runs on your computer.",
+      "size": "{{size}} · local processing",
+      "downloading": "Downloading… {{percent}}%",
+      "verifying": "Verifying integrity…",
+      "otherDownload": "Another voice model is downloading.",
+      "readyToast": "Voice model ready to use"
+    },
+    "status": {
+      "starting": "Preparing microphone…",
+      "listening": "Listening…",
+      "stopping": "Finishing transcription…",
+      "cancelHint": "Esc to cancel"
+    },
+    "toasts": {
+      "errorTitle": "Could not dictate",
+      "statusErrorTitle": "Could not check voice models"
+    }
+  },
   "actions": {
     "attach": "Attach files",
     "send": "Send message",

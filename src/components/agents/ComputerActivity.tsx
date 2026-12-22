@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Activity } from 'lucide-react';
 
+import { RightPanelIconTile } from '@/components/layout/RightPanelPrimitives';
+import { Badge, type BadgeTone } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { ComputerActionRecord } from '@/lib/types';
 
@@ -60,6 +62,18 @@ function resultLabel(result: string, t: (key: string) => string): string {
   }
 }
 
+function resultTone(result: string): BadgeTone {
+  switch (result) {
+    case 'ok':
+      return 'success';
+    case 'pending':
+    case 'interrupted':
+      return 'warning';
+    default:
+      return 'neutral';
+  }
+}
+
 export function ComputerActivity({ conversationId }: { conversationId: string }) {
   const { t } = useTranslation('agents');
   const [actions, setActions] = useState<ComputerActionRecord[]>([]);
@@ -79,12 +93,40 @@ export function ComputerActivity({ conversationId }: { conversationId: string })
     return () => { disposed = true; window.clearInterval(interval); };
   }, [conversationId]);
 
-  return <section aria-label={t('computerActivity.aria')} className="space-y-2 border-t border-border pt-3">
-    <h3 className="flex items-center gap-1.5 text-[12px] font-medium text-foreground"><Activity className="size-3.5" /> {t('computerActivity.title')}</h3>
-    {actions.length === 0 ? <p className="text-[11px] text-foreground-muted">{t('computerActivity.empty')}</p> :
-      <ul className="space-y-2">{actions.map((action) => <li key={action.id} className="flex gap-2 text-[11px]">
-        <span className="min-w-0 flex-1 truncate text-foreground">{labelFor(action.action, action.tool, t)}</span>
-        <span className="shrink-0 text-foreground-muted">{resultLabel(action.result, t)}</span>
-      </li>)}</ul>}
-  </section>;
+  return (
+    <section
+      aria-label={t('computerActivity.aria')}
+      className="ui-card overflow-hidden rounded-2xl bg-surface"
+    >
+      <header className="flex items-center gap-2.5 px-3 pb-2.5 pt-3">
+        <RightPanelIconTile icon={Activity} tone="neutral" className="size-8 rounded-lg" />
+        <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-tight text-foreground">
+          {t('computerActivity.title')}
+        </h3>
+      </header>
+      <div className="p-2.5">
+        {actions.length === 0 ? (
+          <p className="rounded-xl bg-surface/60 px-3 py-2.5 text-[11.5px] leading-relaxed text-foreground-muted">
+            {t('computerActivity.empty')}
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-1.5">
+            {actions.map((action) => (
+              <li
+                key={action.id}
+                className="flex items-center gap-2 rounded-xl bg-surface/60 px-2.5 py-2 text-[11.5px]"
+              >
+                <span className="min-w-0 flex-1 truncate text-foreground">
+                  {labelFor(action.action, action.tool, t)}
+                </span>
+                <Badge tone={resultTone(action.result)}>
+                  {resultLabel(action.result, t)}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
 }

@@ -19,6 +19,7 @@ import {
 import { toast } from 'sonner';
 
 import {
+  Badge,
   Button,
   Dialog,
   DialogContent,
@@ -35,6 +36,7 @@ import {
   TabsTrigger,
   Spinner,
 } from '@/components/ui';
+import { AgentIconTile } from '@/components/agents/AgentSurfaces';
 import { api } from '@/lib/api';
 import { PluginSlot } from './PluginHosts';
 import { openPluginPanel, openPluginView } from '@/lib/plugins/host';
@@ -53,37 +55,33 @@ import type {
   PluginToolCallRow,
 } from '@/lib/plugins/types';
 import { pluginIconUrl } from '@/lib/plugins/urls';
-import { cn } from '@/lib/utils';
 
-const RISK_TONE: Record<PluginRisk, string> = {
-  low: 'text-foreground-muted',
-  medium: 'text-warning',
-  high: 'text-warning',
-  critical: 'text-danger',
+const RISK_BADGE_TONE: Record<PluginRisk, 'neutral' | 'warning' | 'danger'> = {
+  low: 'neutral',
+  medium: 'warning',
+  high: 'warning',
+  critical: 'danger',
 };
 
 function PluginAvatar({ plugin, size = 36 }: { plugin: PluginRecord; size?: number }) {
   const src = pluginIconUrl(plugin.id, plugin.icon);
+  const radius = size >= 48 ? 12 : size >= 40 ? 10 : 8;
   if (src) {
     return (
-      <img
-        src={src}
-        alt=""
-        width={size}
-        height={size}
-        className="rounded-lg object-cover"
-        style={{ width: size, height: size }}
-      />
+      <span
+        className="flex shrink-0 items-center justify-center overflow-hidden bg-surface-hover/70 shadow-sm ring-1 ring-inset ring-border/60"
+        style={{ width: size, height: size, borderRadius: radius }}
+      >
+        <img src={src} alt="" className="size-full object-cover" />
+      </span>
     );
   }
   return (
     <span
-      className="flex items-center justify-center rounded-lg bg-accent-soft text-accent"
-      style={{ width: size, height: size }}
+      className="flex shrink-0 items-center justify-center bg-accent-soft font-semibold text-accent shadow-sm ring-1 ring-inset ring-accent/15"
+      style={{ width: size, height: size, borderRadius: radius, fontSize: Math.max(11, Math.round(size * 0.4)) }}
     >
-      <span aria-hidden className="text-[15px] font-semibold">
-        {plugin.name.slice(0, 1).toUpperCase()}
-      </span>
+      <span aria-hidden>{plugin.name.slice(0, 1).toUpperCase()}</span>
     </span>
   );
 }
@@ -93,27 +91,18 @@ function SignaturePill({ status }: { status: string }) {
   const verified = status === 'verified';
   const dev = status === 'dev';
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium',
-        verified
-          ? 'bg-success-soft text-success'
-          : dev
-            ? 'bg-accent-soft text-accent'
-            : 'bg-warning-soft text-warning',
-      )}
-    >
+    <Badge tone={verified ? 'success' : dev ? 'accent' : 'warning'} size="md">
       {verified ? (
-        <ShieldCheck aria-hidden className="size-3" />
+        <ShieldCheck aria-hidden="true" className="size-3" />
       ) : (
-        <ShieldQuestion aria-hidden className="size-3" />
+        <ShieldQuestion aria-hidden="true" className="size-3" />
       )}
       {verified
         ? t('signature.verified')
         : dev
           ? t('signature.dev')
           : t('signature.unsigned')}
-    </span>
+    </Badge>
   );
 }
 
@@ -290,11 +279,9 @@ export function PluginDetailDialog({
   return (
     <Dialog open={Boolean(pluginId)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="h-[620px] w-[760px] max-w-[calc(100vw-2rem)] gap-0 p-0" aria-describedby={undefined}>
-        <DialogHeader className="shrink-0 border-b border-border px-5 pb-3 pr-14 pt-5">
+        <DialogHeader className="shrink-0 border-b border-border/70 px-5 pb-3 pr-14 pt-5">
           <div className="flex items-start gap-3">
-            <div className="relative shrink-0">
-              <PluginAvatar plugin={plugin} size={42} />
-            </div>
+            <PluginAvatar plugin={plugin} size={44} />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <DialogTitle className="text-[16px]">{plugin.name}</DialogTitle>
@@ -303,19 +290,19 @@ export function PluginDetailDialog({
                 </span>
                 <SignaturePill status={plugin.signatureStatus} />
                 {plugin.trusted ? (
-                  <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[10.5px] font-medium text-danger">
+                  <Badge tone="danger" size="md">
+                    <AlertTriangle aria-hidden="true" className="size-3" />
                     {t('signature.trusted')}
-                  </span>
+                  </Badge>
                 ) : null}
                 {!plugin.active ? (
-                  <span className="rounded-full bg-surface-active px-2 py-0.5 text-[10.5px] text-foreground-muted">
+                  <Badge tone="neutral" size="md">
                     {t('installed.inactive')}
-                  </span>
+                  </Badge>
                 ) : null}
               </div>
-              <DialogDescription className="mt-1 text-[12px] text-foreground-muted">
-                {plugin.publisherName} ·{' '}
-                {plugin.description || t('detail.noDescription')}
+              <DialogDescription className="mt-1 text-[12px] leading-relaxed text-foreground-muted">
+                {plugin.publisherName} · {plugin.description || t('detail.noDescription')}
               </DialogDescription>
             </div>
             <Switch
@@ -344,13 +331,15 @@ export function PluginDetailDialog({
             <ScrollArea className="h-full" type="auto">
               <div className="px-5 py-4">
                 <TabsContent value="overview">
-                  <div className="flex flex-col gap-5">
+                  <div className="flex flex-col gap-4">
                     {plugin.disabledReason ? (
-                      <div className="flex items-start gap-2 rounded-xl bg-warning-soft/30 px-3 py-2 text-[12px] text-warning">
-                        <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
-                        <div>
-                          <p className="font-semibold">{t('detail.inactiveReason')}</p>
-                          <p className="mt-0.5 text-[11px] text-warning/90">
+                      <div className="ui-info-card flex items-start gap-3 rounded-2xl bg-surface/80 px-3.5 py-3">
+                        <AgentIconTile icon={AlertTriangle} tone="warning" size="md" />
+                        <div className="min-w-0">
+                          <p className="text-[12px] font-semibold text-foreground">
+                            {t('detail.inactiveReason')}
+                          </p>
+                          <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-muted">
                             {plugin.disabledReason === 'activation_required'
                               ? t('installed.activationRequired')
                               : plugin.disabledReason === 'permissions_incomplete'
@@ -362,89 +351,96 @@ export function PluginDetailDialog({
                     ) : null}
 
                     {!pluginUiEnabled && pluginContributesUi(plugin) ? (
-                      <div className="rounded-xl bg-accent-soft/30 px-3 py-2 text-[12px] text-foreground">
-                        <p className="font-semibold">{t('detail.pluginUiOffTitle')}</p>
-                        <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-muted">
-                          {t('detail.pluginUiOffBody')}
-                        </p>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          className="mt-2"
-                          onClick={() => setPluginUiEnabled(true)}
-                        >
-                          {t('detail.pluginUiOffAction')}
-                        </Button>
+                      <div className="ui-info-card flex items-start gap-3 rounded-2xl bg-surface/80 px-3.5 py-3">
+                        <AgentIconTile icon={ShieldQuestion} tone="accent" size="md" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[12px] font-semibold text-foreground">
+                            {t('detail.pluginUiOffTitle')}
+                          </p>
+                          <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-muted">
+                            {t('detail.pluginUiOffBody')}
+                          </p>
+                          <Button
+                            size="sm"
+                            variant="subtle"
+                            className="mt-2"
+                            onClick={() => setPluginUiEnabled(true)}
+                          >
+                            {t('detail.pluginUiOffAction')}
+                          </Button>
+                        </div>
                       </div>
                     ) : null}
 
-                    <section className="grid grid-cols-2 gap-3 text-[12px]">
-                      <div>
-                        <p className="text-[10.5px] uppercase tracking-wide text-foreground-subtle">
+                    <section className="ui-info-card grid grid-cols-2 gap-x-4 gap-y-3.5 rounded-2xl bg-surface/80 p-3.5 text-[12px]">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
                           {t('detail.publisher')}
                         </p>
-                        <p className="mt-0.5 text-foreground">{plugin.publisherName}</p>
-                        <p className="font-mono text-[10.5px] text-foreground-subtle">
+                        <p className="mt-1 truncate text-foreground">{plugin.publisherName}</p>
+                        <p className="truncate font-mono text-[10.5px] text-foreground-subtle">
                           {plugin.publisherId}
                         </p>
                       </div>
-                      <div>
-                        <p className="text-[10.5px] uppercase tracking-wide text-foreground-subtle">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
                           {t('detail.installedAt')}
                         </p>
-                        <p className="mt-0.5 text-foreground">
+                        <p className="mt-1 text-foreground">
                           {new Date(plugin.installedAt).toLocaleString()}
                         </p>
                       </div>
-                      <div>
-                        <p className="text-[10.5px] uppercase tracking-wide text-foreground-subtle">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
                           {t('detail.signature')}
                         </p>
-                        <p className="mt-0.5 break-all font-mono text-[10.5px] text-foreground-muted">
+                        <p className="mt-1 break-all font-mono text-[10.5px] text-foreground-muted">
                           {plugin.keyFingerprint
                             ? plugin.keyFingerprint.slice(0, 32)
                             : plugin.keyId || t('signature.none')}
                         </p>
                       </div>
-                      <div>
-                        <p className="text-[10.5px] uppercase tracking-wide text-foreground-subtle">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
                           {t('detail.size')}
                         </p>
-                        <p className="mt-0.5 text-foreground">
+                        <p className="mt-1 tabular-nums text-foreground">
                           {(plugin.sizeBytes / 1024).toFixed(1)} KiB
                         </p>
                       </div>
-                      <div>
-                        <p className="text-[10.5px] uppercase tracking-wide text-foreground-subtle">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
                           {t('detail.source')}
                         </p>
-                        <p className="mt-0.5 break-all text-foreground">{plugin.source}</p>
+                        <p className="mt-1 break-all text-foreground">{plugin.source}</p>
                       </div>
-                      <div>
-                        <p className="text-[10.5px] uppercase tracking-wide text-foreground-subtle">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
                           {t('detail.apiVersion')}
                         </p>
-                        <p className="mt-0.5 text-foreground">v{plugin.apiVersion}</p>
+                        <p className="mt-1 tabular-nums text-foreground">v{plugin.apiVersion}</p>
                       </div>
                     </section>
 
                     {plugin.homepage ? (
-                      <button
+                      <Button
                         type="button"
-                        className="inline-flex w-fit items-center gap-1.5 text-[12px] text-accent hover:underline"
+                        size="sm"
+                        variant="subtle"
+                        className="w-fit"
+                        leftIcon={<ExternalLink aria-hidden="true" className="size-3.5" />}
                         onClick={() =>
                           void api
                             .pluginRpc(plugin.id, 'opener.open', { url: plugin.homepage })
                             .catch((error) => toast.error(String(error)))
                         }
                       >
-                        <ExternalLink aria-hidden className="size-3.5" />
                         {t('detail.homepage')}
-                      </button>
+                      </Button>
                     ) : null}
 
                     <section>
-                      <p className="mb-1.5 text-[10.5px] uppercase tracking-wide text-foreground-subtle">
+                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
                         {t('detail.views')}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
@@ -463,7 +459,7 @@ export function PluginDetailDialog({
                                   onClose();
                                   openPluginView(plugin, view.view.id);
                                 }}
-                                className="inline-flex items-center gap-1.5 rounded-lg bg-surface-raised px-2 py-1 text-[11.5px] text-foreground-muted hover:bg-surface-hover hover:text-foreground"
+                                className="ui-btn-capsule inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-medium text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                               >
                                 <Icon aria-hidden className="size-3.5" />
                                 {pluginLabel(plugin, view.view.titleKey, view.view.title)}
@@ -481,7 +477,7 @@ export function PluginDetailDialog({
                                 onClose();
                                 openPluginPanel(plugin, panel.panel.id);
                               }}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-surface-raised px-2 py-1 text-[11.5px] text-foreground-muted hover:bg-surface-hover hover:text-foreground"
+                              className="ui-btn-capsule inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-medium text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                             >
                               <Icon aria-hidden className="size-3.5" />
                               {pluginLabel(plugin, panel.panel.titleKey, panel.panel.title)}
@@ -500,7 +496,7 @@ export function PluginDetailDialog({
                                   .getState()
                                   .openSettings(`plugin:${tab.key}`);
                               }}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-surface-raised px-2 py-1 text-[11.5px] text-foreground-muted hover:bg-surface-hover hover:text-foreground"
+                              className="ui-btn-capsule inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-medium text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                             >
                               <Icon aria-hidden className="size-3.5" />
                               {pluginLabel(plugin, tab.tab.titleKey, tab.tab.title)}
@@ -511,23 +507,27 @@ export function PluginDetailDialog({
                     </section>
 
                     {update ? (
-                      <div className="flex items-center justify-between gap-3 rounded-xl bg-accent-soft/20 px-3 py-2">
-                        <div className="text-[12px]">
-                          <p className="font-medium text-foreground">
-                            {t('detail.updateAvailable', { version: update.latestVersion })}
-                          </p>
-                          {update.newPermissions.length > 0 ? (
-                            <p className="text-[11px] text-warning">
-                              {t('detail.newPermissions', {
-                                count: update.newPermissions.length,
-                              })}
+                      <div className="ui-info-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface/80 px-3.5 py-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <AgentIconTile icon={RefreshCw} tone="accent" size="md" />
+                          <div className="min-w-0 text-[12px]">
+                            <p className="font-medium text-foreground">
+                              {t('detail.updateAvailable', { version: update.latestVersion })}
                             </p>
-                          ) : null}
+                            {update.newPermissions.length > 0 ? (
+                              <p className="text-[11px] text-warning">
+                                {t('detail.newPermissions', {
+                                  count: update.newPermissions.length,
+                                })}
+                              </p>
+                            ) : null}
+                          </div>
                         </div>
                         <Button
                           size="sm"
                           variant="secondary"
                           disabled={busy}
+                          leftIcon={<RefreshCw aria-hidden="true" className="size-3.5" />}
                           onClick={() =>
                             void run(() =>
                               usePluginStore
@@ -536,7 +536,6 @@ export function PluginDetailDialog({
                             )
                           }
                         >
-                          <RefreshCw aria-hidden className="size-3.5" />
                           {t('actions.update')}
                         </Button>
                       </div>
@@ -547,60 +546,67 @@ export function PluginDetailDialog({
                         size="sm"
                         variant="secondary"
                         disabled={busy}
+                        leftIcon={<FolderOpen aria-hidden="true" className="size-3.5" />}
                         onClick={() => void run(() => usePluginStore.getState().openDir(plugin.id))}
                       >
-                        <FolderOpen aria-hidden className="size-3.5" />
                         {t('actions.openFolder')}
                       </Button>
                       <Button
                         size="sm"
                         variant="secondary"
                         disabled={busy || !plugin.previousVersion}
+                        leftIcon={<RotateCcw aria-hidden="true" className="size-3.5" />}
                         onClick={() =>
                           void run(() => usePluginStore.getState().rollback(plugin.id))
                         }
                       >
-                        <RotateCcw aria-hidden className="size-3.5" />
                         {t('actions.rollback', { version: plugin.previousVersion ?? '—' })}
                       </Button>
                       <Button
                         size="sm"
-                        variant="ghost"
-                        className="text-danger hover:bg-danger-soft"
+                        variant="danger"
                         disabled={busy}
+                        leftIcon={<Trash2 aria-hidden="true" className="size-3.5" />}
                         onClick={() => setUninstallOpen(true)}
                       >
-                        <Trash2 aria-hidden className="size-3.5" />
                         {t('actions.uninstall')}
                       </Button>
                     </section>
 
                     {uninstallOpen ? (
-                      <section className="rounded-xl bg-danger-soft/20 p-3">
-                        <p className="text-[12px] font-semibold text-danger">
-                          {t('detail.uninstallTitle', { name: plugin.name })}
-                        </p>
-                        <label className="mt-2 flex items-center gap-2 text-[12px] text-foreground-muted">
-                          <input
-                            type="checkbox"
-                            checked={keepData}
-                            onChange={(event) => setKeepData(event.target.checked)}
-                            className="size-3.5 accent-[var(--accent)]"
-                          />
-                          {t('detail.keepData')}
-                        </label>
-                        <div className="mt-3 flex justify-end gap-2">
-                          <Button size="sm" variant="ghost" onClick={() => setUninstallOpen(false)}>
-                            {t('consent.cancel')}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            disabled={busy}
-                            onClick={() => void handleUninstall()}
-                          >
-                            {t('actions.uninstall')}
-                          </Button>
+                      <section className="rounded-2xl bg-danger-soft/25 p-3.5 ring-1 ring-inset ring-danger/20">
+                        <div className="flex items-start gap-3">
+                          <AgentIconTile icon={AlertTriangle} tone="danger" size="md" />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[12px] font-semibold text-danger">
+                              {t('detail.uninstallTitle', { name: plugin.name })}
+                            </p>
+                            <label className="mt-2 flex cursor-pointer items-center gap-2 text-[12px] text-foreground-muted">
+                              <input
+                                type="checkbox"
+                                checked={keepData}
+                                onChange={(event) => setKeepData(event.target.checked)}
+                              />
+                              {t('detail.keepData')}
+                            </label>
+                            <div className="mt-3 flex justify-end gap-2">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setUninstallOpen(false)}
+                              >
+                                {t('consent.cancel')}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="danger"
+                                disabled={busy}
+                                onClick={() => void handleUninstall()}
+                              >
+                                {t('actions.uninstall')}
+                              </Button>
+                            </div>
+                          </div>
                         </div>
                       </section>
                     ) : null}
@@ -609,13 +615,13 @@ export function PluginDetailDialog({
 
                 <TabsContent value="permissions">
                   <div className="flex flex-col gap-3">
-                    <p className="text-[12px] text-foreground-muted">
+                    <p className="ui-info-card rounded-2xl bg-surface/80 px-3.5 py-2.5 text-[12px] leading-relaxed text-foreground-muted">
                       {t('detail.permissionsHint')}
                     </p>
                     {plugin.permissions.map((permission) => (
                       <label
                         key={permission.id}
-                        className="flex cursor-pointer items-start gap-2 rounded-lg bg-surface-raised/40 px-3 py-2"
+                        className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-surface-hover/40 px-3 py-2.5 ring-1 ring-inset ring-border/45 transition-colors hover:bg-surface-hover/60"
                       >
                         <input
                           type="checkbox"
@@ -626,21 +632,18 @@ export function PluginDetailDialog({
                               [permission.id]: event.target.checked,
                             }))
                           }
-                          className="mt-0.5 size-3.5 accent-[var(--accent)]"
+                          className="mt-0.5"
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="flex items-center gap-1.5">
-                            <code className="text-[11px] text-foreground">{permission.id}</code>
-                            <span
-                              className={cn(
-                                'text-[10px] font-medium uppercase tracking-wide',
-                                RISK_TONE[permission.risk],
-                              )}
-                            >
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <code className="text-[11px] font-medium text-foreground">
+                              {permission.id}
+                            </code>
+                            <Badge tone={RISK_BADGE_TONE[permission.risk]}>
                               {t(`risk.${permission.risk}`)}
-                            </span>
+                            </Badge>
                           </span>
-                          <span className="mt-0.5 block text-[11px] text-foreground-muted">
+                          <span className="mt-0.5 block text-[11px] leading-relaxed text-foreground-muted">
                             {permission.description}
                           </span>
                         </span>
@@ -649,6 +652,7 @@ export function PluginDetailDialog({
                     <div className="flex justify-end">
                       <Button
                         size="sm"
+                        variant="primary"
                         disabled={busy}
                         onClick={() =>
                           void run(() =>
@@ -676,7 +680,7 @@ export function PluginDetailDialog({
                         {t('detail.toolsTitle', { count: plugin.tools.length })}
                       </h3>
                       {plugin.tools.length === 0 ? (
-                        <p className="mt-1 text-[12px] text-foreground-muted">
+                        <p className="mt-1.5 text-[12px] text-foreground-muted">
                           {t('detail.noTools')}
                         </p>
                       ) : (
@@ -684,18 +688,18 @@ export function PluginDetailDialog({
                           {plugin.tools.map((tool) => (
                             <li
                               key={tool.wireName}
-                              className="rounded-lg bg-surface-raised/40 px-3 py-2"
+                              className="rounded-xl bg-surface-hover/40 px-3 py-2.5 ring-1 ring-inset ring-border/45"
                             >
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <code className="text-[11px] text-foreground">{tool.wireName}</code>
-                                <span className="text-[10px] uppercase tracking-wide text-foreground-subtle">
-                                  {tool.risk}
-                                </span>
-                                <span className="text-[10px] text-foreground-subtle">
+                                <code className="text-[11px] font-medium text-foreground">
+                                  {tool.wireName}
+                                </code>
+                                <Badge tone="neutral">{tool.risk}</Badge>
+                                <span className="text-[10.5px] text-foreground-subtle">
                                   {tool.profiles.join(' + ')}
                                 </span>
                               </div>
-                              <p className="mt-1 text-[11px] text-foreground-muted">
+                              <p className="mt-1 text-[11px] leading-relaxed text-foreground-muted">
                                 {tool.description}
                               </p>
                             </li>
@@ -709,11 +713,11 @@ export function PluginDetailDialog({
                         {t('detail.promptTitle')}
                       </h3>
                       {plugin.prompt ? (
-                        <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap rounded-lg bg-code-bg/40 p-3 text-[11px] leading-relaxed text-foreground-muted">
+                        <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap rounded-xl bg-code-bg/60 p-3 text-[11px] leading-relaxed text-foreground-muted ring-1 ring-inset ring-border/50">
                           {plugin.prompt}
                         </pre>
                       ) : (
-                        <p className="mt-1 text-[12px] text-foreground-muted">
+                        <p className="mt-1.5 text-[12px] text-foreground-muted">
                           {t('detail.noPrompt')}
                         </p>
                       )}
@@ -724,13 +728,18 @@ export function PluginDetailDialog({
                         {t('detail.skillsTitle')}
                       </h3>
                       {plugin.skillRoots.length === 0 ? (
-                        <p className="mt-1 text-[12px] text-foreground-muted">
+                        <p className="mt-1.5 text-[12px] text-foreground-muted">
                           {t('detail.noSkills')}
                         </p>
                       ) : (
-                        <ul className="mt-2 flex flex-col gap-1 text-[11px] font-mono text-foreground-muted">
+                        <ul className="mt-2 flex flex-col gap-1.5 text-[11px] font-mono text-foreground-muted">
                           {plugin.skillRoots.map((root) => (
-                            <li key={root}>{root}</li>
+                            <li
+                              key={root}
+                              className="break-all rounded-lg bg-surface-hover/40 px-2.5 py-1.5 ring-1 ring-inset ring-border/45"
+                            >
+                              {root}
+                            </li>
                           ))}
                         </ul>
                       )}
@@ -739,27 +748,29 @@ export function PluginDetailDialog({
                 </TabsContent>
 
                 <TabsContent value="logs">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="min-w-0 flex-1 text-[12px] text-foreground-muted">{t('detail.logsHint')}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-foreground-muted">
+                      {t('detail.logsHint')}
+                    </p>
                     <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={logsLoading}
-                      onClick={() => void copyDiagnostics()}
-                    >
-                      <Copy aria-hidden className="size-3.5" />
-                      {t('detail.copyDiagnostics')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={logsLoading}
-                      onClick={() => setLogsRevision((value) => value + 1)}
-                    >
-                      <RefreshCw aria-hidden className="size-3.5" />
-                      {t('actions.refresh')}
-                    </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={logsLoading}
+                        leftIcon={<Copy aria-hidden="true" className="size-3.5" />}
+                        onClick={() => void copyDiagnostics()}
+                      >
+                        {t('detail.copyDiagnostics')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={logsLoading}
+                        leftIcon={<RefreshCw aria-hidden="true" className="size-3.5" />}
+                        onClick={() => setLogsRevision((value) => value + 1)}
+                      >
+                        {t('actions.refresh')}
+                      </Button>
                     </div>
                   </div>
                   {logsLoading ? (
@@ -769,10 +780,10 @@ export function PluginDetailDialog({
                   ) : (
                     <div className="mt-3 flex flex-col gap-4">
                       <section>
-                        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle">
+                        <h3 className="text-[10.5px] font-semibold uppercase tracking-wider text-foreground-subtle">
                           {t('detail.logs')}
                         </h3>
-                        <div className="mt-2 flex flex-col gap-1">
+                        <div className="mt-2 flex flex-col gap-1.5">
                           {(logs ?? []).length === 0 ? (
                             <p className="text-[12px] text-foreground-muted">
                               {t('detail.noLogs')}
@@ -781,7 +792,7 @@ export function PluginDetailDialog({
                             logs?.map((row) => (
                               <div
                                 key={row.id}
-                                className="flex items-start gap-2 rounded bg-surface-raised/40 px-2 py-1 text-[11px]"
+                                className="flex items-start gap-2 rounded-lg bg-surface-hover/40 px-2.5 py-1.5 text-[11px] ring-1 ring-inset ring-border/40"
                               >
                                 <span className="w-14 shrink-0 text-foreground-subtle">
                                   {row.level}
@@ -789,7 +800,7 @@ export function PluginDetailDialog({
                                 <span className="min-w-0 flex-1 whitespace-pre-wrap break-words text-foreground-muted">
                                   {row.message}
                                 </span>
-                                <span className="shrink-0 text-[10px] text-foreground-subtle">
+                                <span className="shrink-0 text-[10px] tabular-nums text-foreground-subtle">
                                   {new Date(row.createdAt).toLocaleTimeString()}
                                 </span>
                               </div>
@@ -798,10 +809,10 @@ export function PluginDetailDialog({
                         </div>
                       </section>
                       <section>
-                        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle">
+                        <h3 className="text-[10.5px] font-semibold uppercase tracking-wider text-foreground-subtle">
                           {t('detail.audit')}
                         </h3>
-                        <div className="mt-2 flex flex-col gap-1">
+                        <div className="mt-2 flex flex-col gap-1.5">
                           {(audit ?? []).length === 0 ? (
                             <p className="text-[12px] text-foreground-muted">
                               {t('detail.noAudit')}
@@ -810,7 +821,7 @@ export function PluginDetailDialog({
                             audit?.map((row) => (
                               <div
                                 key={row.id}
-                                className="flex items-center gap-2 rounded bg-surface-raised/40 px-2 py-1 text-[11px]"
+                                className="flex items-center gap-2 rounded-lg bg-surface-hover/40 px-2.5 py-1.5 text-[11px] ring-1 ring-inset ring-border/40"
                               >
                                 <code className="min-w-0 flex-1 truncate text-foreground-muted">
                                   {row.capability}
@@ -818,7 +829,7 @@ export function PluginDetailDialog({
                                 <span className="shrink-0 text-foreground-subtle">
                                   {row.decision}
                                 </span>
-                                <span className="shrink-0 text-[10px] text-foreground-subtle">
+                                <span className="shrink-0 text-[10px] tabular-nums text-foreground-subtle">
                                   {new Date(row.createdAt).toLocaleTimeString()}
                                 </span>
                               </div>
@@ -827,10 +838,10 @@ export function PluginDetailDialog({
                         </div>
                       </section>
                       <section>
-                        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle">
+                        <h3 className="text-[10.5px] font-semibold uppercase tracking-wider text-foreground-subtle">
                           {t('detail.toolCalls')}
                         </h3>
-                        <div className="mt-2 flex flex-col gap-1">
+                        <div className="mt-2 flex flex-col gap-1.5">
                           {(toolCalls ?? []).length === 0 ? (
                             <p className="text-[12px] text-foreground-muted">
                               {t('detail.noToolCalls')}
@@ -839,7 +850,7 @@ export function PluginDetailDialog({
                             toolCalls?.map((row) => (
                               <div
                                 key={row.id}
-                                className="flex items-center gap-2 rounded bg-surface-raised/40 px-2 py-1 text-[11px]"
+                                className="flex items-center gap-2 rounded-lg bg-surface-hover/40 px-2.5 py-1.5 text-[11px] ring-1 ring-inset ring-border/40"
                               >
                                 <code className="min-w-0 flex-1 truncate text-foreground-muted">
                                   {row.tool}
@@ -863,17 +874,17 @@ export function PluginDetailDialog({
                       <Button
                         size="sm"
                         variant="secondary"
+                        leftIcon={<FolderOpen aria-hidden="true" className="size-3.5" />}
                         onClick={() => void run(() => usePluginStore.getState().openDir(plugin.id))}
                       >
-                        <FolderOpen aria-hidden className="size-3.5" />
                         {t('actions.openFolder')}
                       </Button>
-                      <code className="break-all text-[10.5px] text-foreground-subtle">
+                      <code className="max-w-full break-all rounded-lg bg-surface-hover/40 px-2.5 py-1.5 text-[10.5px] text-foreground-subtle ring-1 ring-inset ring-border/45">
                         {plugin.root}
                       </code>
                     </section>
 
-                    <section className="flex items-center justify-between gap-3 rounded-lg bg-surface-raised/40 px-3 py-2">
+                    <section className="ui-info-card flex items-center justify-between gap-3 rounded-2xl bg-surface/80 px-3.5 py-3">
                       <span className="text-[12px] text-foreground">
                         {t('detail.autoUpdate')}
                       </span>
@@ -889,25 +900,34 @@ export function PluginDetailDialog({
 
                     <section>
                       <h3 className="flex items-center gap-1.5 text-[12px] font-semibold text-foreground">
-                        <KeyRound aria-hidden className="size-3.5" />
+                        <KeyRound aria-hidden className="size-3.5 text-accent" />
                         {t('detail.secretsTitle')}
                       </h3>
-                      <p className="mt-1 text-[11px] text-foreground-muted">
+                      <p className="mt-1 text-[11px] leading-relaxed text-foreground-muted">
                         {t('detail.secretsHint')}
                       </p>
-                      <div className="mt-2 flex flex-col gap-1 text-[11px] font-mono text-foreground-muted">
+                      <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[11px] text-foreground-muted">
                         {secretNames.length === 0 ? (
-                          <span>{t('detail.noSecrets')}</span>
+                          <span className="text-[11.5px] font-sans text-foreground-muted">
+                            {t('detail.noSecrets')}
+                          </span>
                         ) : (
-                          secretNames.map((name) => <span key={name}>{name}</span>)
+                          secretNames.map((name) => (
+                            <span
+                              key={name}
+                              className="rounded-lg bg-surface-hover/40 px-2.5 py-1 text-[11px] ring-1 ring-inset ring-border/45"
+                            >
+                              {name}
+                            </span>
+                          ))
                         )}
                       </div>
-                      <div className="mt-2 flex flex-wrap items-end gap-2">
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
                         <Input
                           value={secretKey}
                           onChange={(event) => setSecretKey(event.target.value)}
                           placeholder={t('detail.secretKey')}
-                          className="h-8 w-40 text-[12px]"
+                          className="h-9 w-40 text-[12px]"
                         />
                         <Input
                           value={secretValue}
@@ -915,7 +935,7 @@ export function PluginDetailDialog({
                           placeholder={t('detail.secretValue')}
                           type="password"
                           autoComplete="off"
-                          className="h-8 w-56 text-[12px]"
+                          className="h-9 w-56 text-[12px]"
                         />
                         <Button
                           size="sm"
@@ -933,7 +953,7 @@ export function PluginDetailDialog({
                         {t('detail.themesTitle')}
                       </h3>
                       {pluginThemes.length === 0 ? (
-                        <p className="mt-1 text-[12px] text-foreground-muted">
+                        <p className="mt-1.5 text-[12px] text-foreground-muted">
                           {t('detail.noThemes')}
                         </p>
                       ) : (
@@ -944,7 +964,7 @@ export function PluginDetailDialog({
                               <Button
                                 key={entry.id}
                                 size="sm"
-                                variant={selected ? 'secondary' : 'ghost'}
+                                variant={selected ? 'subtle' : 'secondary'}
                                 onClick={() =>
                                   void useThemeStore
                                     .getState()

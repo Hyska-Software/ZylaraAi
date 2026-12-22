@@ -357,14 +357,16 @@ describe('Composer — variant por layoutMode (Chat | Code)', () => {
     expect(textarea.className).not.toContain('placeholder:text-foreground-subtle');
 
     const card = textarea.closest('.bg-surface-raised');
-    expect(card?.className).toContain('focus-within:ring-1');
+    expect(card?.className).toContain('ui-composer-card');
 
     const attach = screen.getByRole('button', { name: 'Anexar arquivos' });
     expect(attach.className).toContain('rounded-lg');
+    expect(attach.className).toContain('ui-composer-tool');
     expect(attach.parentElement?.className).not.toContain('border-t');
 
     const send = sendButton();
-    expect(send.className).toContain('bg-button-primary');
+    expect(send.className).toContain('ui-btn-primary');
+    expect(send.className).toContain('ui-composer-send');
     expect(send.className).toContain('rounded-full');
     expect(send.className).not.toContain('bg-linear-to-br');
   });
@@ -374,7 +376,9 @@ describe('Composer — variant por layoutMode (Chat | Code)', () => {
 
     // The pill/permission labels collapse with container variants, so the row
     // must be the query container for them to react to the chat width.
-    const row = screen.getByRole('button', { name: 'Anexar arquivos' }).parentElement;
+    const row = screen
+      .getByRole('button', { name: 'Anexar arquivos' })
+      .closest('[class~="@container"]');
     expect(row?.className).toContain('@container');
   });
 
@@ -532,6 +536,27 @@ describe('Composer — indicador de execução', () => {
     expect(queue).toBeTruthy();
     fireEvent.click(queue);
     await waitFor(() => expect(send).toHaveBeenCalled());
+  });
+
+  it('marca a fileira como fila ativa somente quando há rascunho durante o streaming', () => {
+    useChatStore.setState({ streaming: streamingState(), activeId: 'conv-1' });
+    render(<Composer />);
+
+    const row = () =>
+      screen
+        .getByRole('button', { name: 'Parar resposta' })
+        .closest('[class~="@container"]');
+    expect(row()?.getAttribute('data-composer-queue')).toBeNull();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Mensagem para o Zylara' }), {
+      target: { value: 'Na fila' },
+    });
+    expect(row()?.getAttribute('data-composer-queue')).toBe('true');
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Mensagem para o Zylara' }), {
+      target: { value: '   ' },
+    });
+    expect(row()?.getAttribute('data-composer-queue')).toBeNull();
   });
 
   it('oferece Fila e Enviar agora no Chat durante o streaming', async () => {

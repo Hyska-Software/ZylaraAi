@@ -179,20 +179,42 @@ describe('Sidebar — largura controlada pelo AppShell', () => {
 });
 
 describe('Sidebar — linhas alinhadas à borda esquerda', () => {
-  it('keeps the list flush left with symmetric padding inside conversation rows', async () => {
+  it('keeps history on the 12px gutter with inset Clesson session rows', async () => {
     useChatStore.setState({
       conversations: [conversation({ id: 'c-1', title: 'Sessão do Chat' })],
     });
     render(<Sidebar />);
 
     const row = await screen.findByRole('button', { name: 'Sessão do Chat' });
-    expect(row.className).toContain('pl-2');
-    expect(row.className).toContain('pr-2');
+    expect(row.className).toContain('min-w-0');
+    expect(row.className).toContain('px-1.5');
+
+    const shell = row.parentElement;
+    expect(shell?.className).toContain('ui-sidebar-row');
+    expect(shell?.className).toContain('rounded-2xl');
+    expect(shell?.className).toContain('px-1.5');
 
     const scroller = row.closest('.overflow-y-auto');
     expect(scroller).not.toBeNull();
-    expect(scroller?.className).not.toMatch(/(^|\s)(px|pl)-\d/);
-    expect(scroller?.className).toContain('pr-2');
+    expect(scroller?.className).toContain('scrollbar-none');
+    expect(scroller?.className).not.toMatch(/(^|\s)(px|pl|pr)-\d/);
+
+    const aside = screen.getByRole('complementary', { name: 'Conversas' });
+    expect(aside.className).toContain('ui-sidebar');
+    expect(row.closest('.px-3')).not.toBeNull();
+  });
+
+  it('marks the active session with the Clesson rail and styles the new-chat CTA', async () => {
+    useChatStore.setState({
+      conversations: [conversation({ id: 'c-1', title: 'Sessão ativa' })],
+      activeId: 'c-1',
+    });
+    render(<Sidebar />);
+
+    const row = await screen.findByRole('button', { name: 'Sessão ativa' });
+    expect(row.getAttribute('aria-current')).toBe('true');
+    expect(row.parentElement?.getAttribute('data-active')).toBe('true');
+    expect(screen.getByRole('button', { name: /Novo chat/ }).className).toContain('ui-sidebar-cta');
   });
 
   it('drops the nested offset of expanded subagent rows', async () => {
@@ -223,7 +245,7 @@ describe('Sidebar — linhas alinhadas à borda esquerda', () => {
     expect(row.parentElement?.contains(expand)).toBe(true);
     fireEvent.click(expand);
 
-    const group = row.closest('.group');
+    const group = row.closest('.group')?.parentElement;
     expect(group?.querySelector('.ml-3')).toBeNull();
     expect(group?.querySelector('[role="status"], p')).not.toBeNull();
   });
@@ -277,7 +299,7 @@ describe('Sidebar — item Skills', () => {
 
     const skills = skillsButton();
     expect(skills?.getAttribute('aria-current')).toBe('page');
-    expect(skills?.className).toContain('bg-surface-active');
+    expect(skills?.className).toContain('ui-nav-active');
 
     // "Novo chat" is not an active page.
     expect(
@@ -373,7 +395,7 @@ describe('Sidebar — item Biblioteca', () => {
 
     const library = libraryButton();
     expect(library?.getAttribute('aria-current')).toBe('page');
-    expect(library?.className).toContain('bg-surface-active');
+    expect(library?.className).toContain('ui-nav-active');
 
     // Neither the chat entry nor Skills is the current page.
     expect(
@@ -542,7 +564,18 @@ describe('Sidebar — mais informações nas linhas de conversa', () => {
     expect(row.textContent).toContain('00:01');
     expect(within(row).getByTitle('DeepSeek V4.1 Flash')).toBeTruthy();
     expect(row.className).not.toContain('pr-8');
-    expect(row.parentElement?.querySelector('.bg-linear-to-l')).toBeTruthy();
+    const shell = row.parentElement;
+    const scrim = shell?.querySelector('.bg-linear-to-l');
+    expect(scrim).not.toBeNull();
+    expect(scrim?.className).toContain('pointer-events-none');
+    expect(scrim?.className).toContain('lg:opacity-0');
+    expect(scrim?.className).toContain('lg:group-hover:opacity-100');
+    expect(shell?.querySelector('.w-11')).toBe(scrim);
+    const trigger = screen.getByRole('button', { name: 'Opções da conversa' });
+    expect(shell?.contains(trigger)).toBe(true);
+    expect(trigger.parentElement?.className).toContain('absolute');
+    expect(trigger.className).toContain('lg:opacity-0');
+    expect(trigger.className).toContain('lg:group-hover:opacity-100');
   });
 
   it('mostra a ferramenta ativa e o status em execução durante um turno', () => {

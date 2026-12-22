@@ -19,7 +19,7 @@ const SIZES = {
 } as const;
 
 const TONES = {
-  accent: 'bg-accent',
+  accent: 'ui-progress-accent',
   foreground: 'bg-foreground',
   danger: 'bg-danger',
   success: 'bg-success',

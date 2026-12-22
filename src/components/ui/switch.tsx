@@ -23,9 +23,8 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(function 
       ref={ref}
       id={switchId}
       className={cn(
-        'peer inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full p-[2px] outline-none',
-        'transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-        'data-[state=checked]:bg-accent data-[state=unchecked]:bg-border-strong',
+        'ui-switch peer inline-flex h-[23px] w-10 shrink-0 cursor-pointer items-center rounded-full p-[3px] outline-none',
+        'focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         'disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none',
         !label && !description && className,
       )}
@@ -33,8 +32,8 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(function 
     >
       <SwitchPrimitive.Thumb
         className={cn(
-          'pointer-events-none block size-4 rounded-full bg-surface-raised shadow-sm ring-0',
-          'transition-transform duration-150 data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0 motion-reduce:transition-none',
+          'pointer-events-none block size-[17px] rounded-full bg-surface-raised shadow-sm ring-0',
+          'transition-transform duration-200 ease-out-soft data-[state=checked]:translate-x-[17px] data-[state=unchecked]:translate-x-0 motion-reduce:transition-none',
         )}
       />
     </SwitchPrimitive.Root>

@@ -370,11 +370,11 @@ export function CustomProviderDialog({ open, onOpenChange, provider }: CustomPro
               aria-controls="custom-provider-advanced"
               onClick={() => setAdvancedOpen((value) => !value)}
               className={cn(
-                'flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left',
-                'transition-colors duration-150 hover:bg-surface-hover',
+                'ui-btn-capsule-hover flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                 advancedOpen ? 'rounded-t-xl' : 'rounded-xl',
               )}
+              data-no-scale="true"
             >
               <span className="text-[13px] font-medium text-foreground">
                 {t('providers.custom.advanced')}

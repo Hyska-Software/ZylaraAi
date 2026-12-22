@@ -584,7 +584,7 @@ export function AgentEditorPage() {
                 onClick={close}
                 disabled={saving || submitting}
                 aria-label={t('editor.back')}
-                className="agent-frame h-8 shrink-0 rounded-xl bg-surface-raised/60 px-2.5 text-foreground-muted hover:bg-surface-hover/80 hover:text-foreground"
+                className="h-8 shrink-0 rounded-xl px-2.5 text-foreground-muted"
               >
                 <ArrowLeft className="size-4 sm:mr-1.5" aria-hidden="true" />
                 <span className="hidden sm:inline">{t('editor.back')}</span>
@@ -611,9 +611,11 @@ export function AgentEditorPage() {
                   <Cpu aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
                   <span className="truncate">{model?.name || form.modelId || '—'}</span>
                 </span>
-                <span className="agent-frame flex items-center gap-1.5 rounded-full bg-surface-raised/70 px-2.5 py-1 text-[11px] font-medium text-foreground-muted">
+                <span className="agent-frame flex max-w-[17rem] min-w-0 items-center gap-1.5 rounded-full bg-surface-raised/70 px-2.5 py-1 text-[11px] font-medium text-foreground-muted">
                   <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
-                  {t(PERMISSION_LABEL_KEYS[form.permissionMode] as never)}
+                  <span className="min-w-0 truncate">
+                    {t(PERMISSION_LABEL_KEYS[form.permissionMode] as never)}
+                  </span>
                 </span>
               </div>
             </div>

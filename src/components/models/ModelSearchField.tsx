@@ -52,7 +52,7 @@ export const ModelSearchField = React.forwardRef<HTMLInputElement, ModelSearchFi
       <div className={cn('relative flex items-center', className)}>
         <Search
           aria-hidden
-          className="pointer-events-none absolute left-2.5 size-3.5 text-foreground-subtle"
+          className="pointer-events-none absolute left-3 size-4 text-foreground-subtle"
         />
         <input
           ref={ref}
@@ -72,12 +72,12 @@ export const ModelSearchField = React.forwardRef<HTMLInputElement, ModelSearchFi
           autoCorrect="off"
           spellCheck={false}
           className={cn(
-            'h-9 w-full rounded-lg bg-surface pl-8 text-[13px] text-foreground',
-            'placeholder:text-foreground-subtle',
+            'h-10 w-full rounded-xl bg-surface-hover pl-9 text-[13px] text-foreground',
+            'ring-1 ring-inset ring-transparent placeholder:text-foreground-subtle',
             'transition-[box-shadow,background-color] duration-150',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+            'hover:ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             'motion-reduce:transition-none',
-            value ? 'pr-8' : hint ? 'pr-14' : 'pr-3',
+            value ? 'pr-9' : hint ? 'pr-14' : 'pr-3',
           )}
         />
         {value ? (
@@ -89,10 +89,8 @@ export const ModelSearchField = React.forwardRef<HTMLInputElement, ModelSearchFi
               onClear?.();
             }}
             className={cn(
-              'absolute right-0.5 flex size-8 items-center justify-center rounded-md text-foreground-subtle',
-              'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
+              'ui-btn-capsule-hover absolute right-1 flex size-8 items-center justify-center rounded-lg text-foreground-subtle',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-              'motion-reduce:transition-none',
             )}
           >
             <X aria-hidden className="size-3.5" />

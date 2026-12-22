@@ -8,11 +8,10 @@ import { useReduceMotion } from '@/components/layout/hooks';
 import { providerSupportsPlan } from '@/lib/catalog';
 import { isConversationVisibleIn } from '@/lib/conversations';
 import { selectActiveMessages, useAppStore, useChatStore, useCodeStore, useUiStore } from '@/lib/store';
-import type { ChatMessage } from '@/lib/types';
+import type { ChatMessage, CompactionMark } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { MessageList } from './MessageList';
-import { chatInteraction } from './interactionMotion';
 import { TurnErrorBanner } from './TurnErrorBanner';
 import { planUsageUrl } from './turnError';
 import { WelcomeScreen } from './WelcomeScreen';
@@ -25,6 +24,8 @@ import { useAutoFollowScroll } from './useAutoFollowScroll';
 
 /** Stable empty list for the hidden/stale-session guard (avoids new arrays). */
 const NO_MESSAGES: ChatMessage[] = [];
+/** Stable empty list for conversations without compaction marks. */
+const NO_COMPACTIONS: CompactionMark[] = [];
 
 /** True when the turn that produced the last assistant message ended in error. */
 function lastAssistantFailed(messages: ChatMessage[]): boolean {
@@ -125,6 +126,17 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
     activeConversation === undefined ||
     isConversationVisibleIn(activeConversation, layoutMode);
   const messages = activeVisible ? activeMessages : NO_MESSAGES;
+  const compactions = useCodeStore((state) =>
+    activeId
+      ? (state.byConversation[activeId]?.compactions ?? NO_COMPACTIONS)
+      : NO_COMPACTIONS,
+  );
+  const compacting = useCodeStore((state) =>
+    activeId ? (state.byConversation[activeId]?.compacting ?? false) : false,
+  );
+  const compactionWarning = useCodeStore((state) =>
+    activeId ? (state.byConversation[activeId]?.compactionWarning ?? null) : null,
+  );
   const selectedProvider = useAppStore((state) =>
     state.providers.find((provider) => provider.id === state.selection.providerId),
   );
@@ -174,7 +186,7 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
   /* Follow content growth while the user is parked at the bottom. */
   useLayoutEffect(() => {
     notifyContentChanged();
-  }, [messages, pendingGateCount, notifyContentChanged]);
+  }, [messages, pendingGateCount, compactions, compacting, compactionWarning, notifyContentChanged]);
 
   /* Always start a conversation at its latest message. */
   useEffect(() => {
@@ -233,7 +245,15 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
         ) : (
           <div className="mx-auto w-full max-w-3xl px-6 pb-10 pt-6">
             <Slot name="chat.messages.before" owner={owner} />
-            {messages.length > 0 ? <MessageList messages={messages} streaming={streaming} /> : null}
+            {messages.length > 0 ? (
+              <MessageList
+                messages={messages}
+                streaming={streaming}
+                compactions={compactions}
+                compacting={compacting}
+                compactionWarning={compactionWarning}
+              />
+            ) : null}
             <Slot name="chat.messages.after" owner={owner} />
             {activeId && (layoutMode === 'code' || pendingGateCount > 0) ? (
               // Aprovação/pergunta pendente deve continuar visível e operável
@@ -291,12 +311,10 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
                 onClick={() => scrollToEnd(reduceMotion ? 'auto' : 'smooth')}
                 aria-label={t('chatView.jumpToLatest')}
                 className={cn(
-                  'pointer-events-auto flex size-9 items-center justify-center rounded-full',
-                  'bg-surface-raised text-foreground-muted shadow-md',
-                  'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
+                  'ui-chat-jump pointer-events-auto flex size-9 items-center justify-center rounded-full',
+                  'text-foreground-muted',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                   !reduceMotion && 'animate-fade-in-up',
-                  chatInteraction(reduceMotion, '', { press: true }),
                 )}
               >
                 <ArrowDown className="size-4" />

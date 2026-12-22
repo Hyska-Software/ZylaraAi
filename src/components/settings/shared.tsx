@@ -22,7 +22,7 @@ export function SettingsSection({
           <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">{description}</p>
         ) : null}
       </div>
-      <div className="rounded-xl bg-surface px-4 py-2">
+      <div className="ui-card rounded-2xl bg-surface px-4 py-2">
         {children}
       </div>
     </section>
@@ -54,7 +54,8 @@ export function CollapsibleSettingsSection({
           aria-expanded={open}
           aria-controls={contentId}
           onClick={() => setOpen((current) => !current)}
-          className="flex w-full items-start gap-2 rounded-lg py-0.5 text-left transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          className="ui-btn-capsule-hover flex w-full items-start gap-2 rounded-lg py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          data-no-scale="true"
         >
           <span className="min-w-0 flex-1">
             <span className="block text-[13px] font-semibold tracking-tight text-foreground">
@@ -75,7 +76,7 @@ export function CollapsibleSettingsSection({
           />
         </button>
       </h3>
-      <div id={contentId} hidden={!open} className="rounded-xl bg-surface px-4 py-2">
+      <div id={contentId} hidden={!open} className="ui-card rounded-2xl bg-surface px-4 py-2">
         {children}
       </div>
     </section>

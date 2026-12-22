@@ -2,6 +2,7 @@ import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui';
+import { AgentIconTile } from '@/components/agents/AgentSurfaces';
 import { usePluginStore } from '@/lib/plugins/store';
 import { useUiStore } from '@/lib/store/uiStore';
 
@@ -18,13 +19,11 @@ export function PluginSafeModeBanner() {
   return (
     <div
       role="status"
-      className="fixed bottom-4 left-4 z-50 flex max-w-sm items-start gap-3 rounded-2xl bg-surface-raised px-3 py-2.5 shadow-lg"
+      className="ui-card fixed bottom-4 left-4 z-50 flex max-w-sm items-start gap-3 rounded-2xl bg-surface p-3"
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning">
-        <AlertTriangle aria-hidden className="size-4" />
-      </span>
+      <AgentIconTile icon={AlertTriangle} tone="warning" size="md" />
       <div className="min-w-0 flex-1">
-        <p className="text-[12px] font-medium text-foreground">{t('safeMode.title')}</p>
+        <p className="text-[12px] font-semibold text-foreground">{t('safeMode.title')}</p>
         <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-muted">
           {t('safeMode.body')}
         </p>

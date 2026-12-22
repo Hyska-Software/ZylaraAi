@@ -8,7 +8,8 @@
  * `focus-visible` rings and reset utilities (`border-0`, `border-none`,
  * `border-transparent`).
  *
- * GenUI blocks and Markdown rendering are exempt: they keep their current look.
+ * The whole product, including GenUI surfaces (which draw their frames with
+ * tokenized inset hairlines), follows the same rule.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -43,8 +44,8 @@ const COLORS = new Set([
   'black',
 ]);
 const OUTLINE_STYLES = /^(dashed|dotted|double|solid)$/;
-/** GenUI blocks and Markdown rendering keep their current look. */
-const EXCLUDED_PREFIXES = ['src/components/genui/', 'src/components/chat/markdown/'];
+/** Markdown rendering keeps its own renderer (GenUI surfaces are enforced too). */
+const EXCLUDED_PREFIXES = ['src/components/chat/markdown/'];
 const EXCLUDED_FILES = new Set(['src/components/chat/Markdown.tsx', 'src/components/chat/CodeBlock.tsx']);
 
 function utilityOf(token: string): string | null {

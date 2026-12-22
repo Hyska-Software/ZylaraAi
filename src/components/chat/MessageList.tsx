@@ -1,20 +1,46 @@
-import { Fragment } from 'react';
+import { Fragment, useMemo } from 'react';
 
 import type { StreamingState } from '@/lib/store';
-import type { ChatMessage } from '@/lib/types';
+import type { ChatMessage, CompactionMark } from '@/lib/types';
 import { ComponentSlot, Slot } from '@/components/plugins/ui/Slot';
 import type { PluginComponent } from '@/lib/plugins/ui/types';
 import { MessageItem } from './MessageItem';
 import { ModelSwitchDivider, modelSwitchAt } from './ModelSwitchDivider';
+import { CompactionDivider, placeCompactionMarks } from './CompactionDivider';
 
 export interface MessageListProps {
   messages: ChatMessage[];
   streaming: StreamingState | null;
   /** Hide message-level actions (edit/regenerate/feedback) for audit views. */
   readOnly?: boolean;
+  /** Marcas de compactação persistidas da conversa ativa. */
+  compactions?: readonly CompactionMark[];
+  /** Compactação em andamento (linha ativa antes da resposta ou no fim). */
+  compacting?: boolean;
+  /** Falha da última tentativa de compactação (linha de aviso). */
+  compactionWarning?: string | null;
 }
 
-function MessageListHost({ messages, streaming, readOnly = false }: MessageListProps) {
+function MessageListHost({
+  messages,
+  streaming,
+  readOnly = false,
+  compactions,
+  compacting = false,
+  compactionWarning = null,
+}: MessageListProps) {
+  const placements = useMemo(
+    () => placeCompactionMarks(messages, compactions),
+    [messages, compactions],
+  );
+  const streamingIndex = streaming
+    ? messages.findIndex((message) => message.id === streaming.assistantId)
+    : -1;
+  const liveState = compacting ? 'active' : compactionWarning ? 'failed' : null;
+  // A linha ao vivo ocupa o mesmo ponto que a marca concluída: logo antes da
+  // resposta em streaming (após a mensagem do usuário) ou no fim do transcript.
+  const liveIndex = liveState ? (streamingIndex >= 0 ? streamingIndex : messages.length) : -1;
+
   return (
     <div
       role="log"
@@ -25,9 +51,13 @@ function MessageListHost({ messages, streaming, readOnly = false }: MessageListP
     >
       {messages.map((message, index) => {
         const switchedRoute = modelSwitchAt(messages, index);
+        const completed = placements.get(message.id);
         return (
           <Fragment key={message.id}>
             {switchedRoute ? <ModelSwitchDivider route={switchedRoute} /> : null}
+            {liveIndex === index && liveState ? (
+              <CompactionDivider state={liveState} message={compactionWarning} />
+            ) : null}
             <MessageItem
               message={message}
               isStreaming={streaming?.assistantId === message.id}
@@ -40,9 +70,15 @@ function MessageListHost({ messages, streaming, readOnly = false }: MessageListP
                 streaming?.assistantId === message.id ? streaming.startedAt : null
               }
             />
+            {completed?.map((mark) => (
+              <CompactionDivider key={`compaction-${mark.id}`} state="done" mark={mark} />
+            ))}
           </Fragment>
         );
       })}
+      {liveIndex === messages.length && liveState ? (
+        <CompactionDivider state={liveState} message={compactionWarning} />
+      ) : null}
     </div>
   );
 }

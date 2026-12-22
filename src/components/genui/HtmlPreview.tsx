@@ -115,8 +115,8 @@ export function HtmlPreview({ html, title, className, minHeight = 240, maxHeight
   }, [html, minHeight]);
 
   return (
-    <div className={cn('my-3 overflow-hidden rounded-xl border border-border bg-surface-raised', className)}>
-      <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-1.5">
+    <div className={cn('genui-card genui-reveal my-3 overflow-hidden', className)}>
+      <div className="genui-card-header flex items-center justify-between gap-3 border-b border-border/70">
         <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-foreground-muted">
           <Code2 aria-hidden className="size-3.5 text-foreground-subtle" />
           <span className="truncate">{title ?? t('html.title')}</span>

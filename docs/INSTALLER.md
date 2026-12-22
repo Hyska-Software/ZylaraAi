@@ -301,9 +301,12 @@ Without certificates, the build is **unsigned** and the manifest records
   package manager.
 - Build on Ubuntu 22.04 (glibc 2.35) for compatibility; do not build on
   Windows/macOS. Build dependencies include `libwebkit2gtk-4.1-dev`,
-  `libgtk-3-dev`, `librsvg2-dev`, `patchelf`, `rpm` and, because of the media
+  `libgtk-3-dev`, `librsvg2-dev`, `patchelf`, `rpm`, `libasound2-dev`,
+  `pkg-config`, `cmake`, `libclang-dev` (the last four for local voice dictation:
+  `cpal`/ALSA, whisper.cpp via CMake and bindgen) and, because of the media
   previews, the GStreamer runtime libraries
   (`libgstreamer1.0-0`, `libgstreamer-plugins-base1.0-0` and plugins).
+  See `docs/AUDIO.md` for the dictation architecture.
 - Data: `~/.local/share/app.zylara.chat`; the package does not delete user data.
 
 ## 6. Tests and validation

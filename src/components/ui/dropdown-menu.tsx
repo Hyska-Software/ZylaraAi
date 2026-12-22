@@ -25,8 +25,8 @@ export const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenu
           align={align}
           collisionPadding={8}
           className={cn(
-            'z-[65] min-w-44 overflow-hidden rounded-xl bg-surface-raised p-1 text-foreground shadow-xl',
-            'data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out motion-reduce:animate-none',
+            'z-[65] min-w-44 overflow-hidden rounded-2xl bg-surface-raised p-1 text-foreground shadow-popover ring-1 ring-inset ring-border',
+            'data-[state=open]:animate-menu-in data-[state=closed]:animate-menu-out motion-reduce:animate-none',
             className,
           )}
           {...props}
@@ -52,9 +52,9 @@ export const DropdownMenuItem = React.forwardRef<HTMLDivElement, DropdownMenuIte
         ref={ref}
         data-variant={variant}
         className={cn(
-          'relative flex cursor-default select-none items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] outline-none',
-          'transition-colors data-[highlighted]:bg-surface-hover data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-          'data-[variant=danger]:text-danger data-[variant=danger]:data-[highlighted]:bg-danger-soft',
+          'ui-menu-item relative flex cursor-default select-none items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] outline-none',
+          'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+          'data-[variant=danger]:text-danger',
           '[&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-foreground-subtle',
           'data-[variant=danger]:[&_svg]:text-danger',
           className,
@@ -77,8 +77,7 @@ export const DropdownMenuSubTrigger = React.forwardRef<
     <DropdownMenuPrimitive.SubTrigger
       ref={ref}
       className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] outline-none',
-        'transition-colors data-[highlighted]:bg-surface-hover data-[state=open]:bg-surface-hover',
+        'ui-menu-item relative flex cursor-default select-none items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] outline-none',
         'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className,
       )}
@@ -101,8 +100,8 @@ export const DropdownMenuSubContent = React.forwardRef<
         sideOffset={sideOffset}
         collisionPadding={8}
         className={cn(
-          'z-[65] min-w-44 overflow-hidden rounded-xl bg-surface-raised p-1 text-foreground shadow-xl',
-          'data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out motion-reduce:animate-none',
+          'z-[65] min-w-44 overflow-hidden rounded-2xl bg-surface-raised p-1 text-foreground shadow-popover ring-1 ring-inset ring-border',
+          'data-[state=open]:animate-menu-in data-[state=closed]:animate-menu-out motion-reduce:animate-none',
           className,
         )}
         {...props}
@@ -119,8 +118,8 @@ export const DropdownMenuCheckboxItem = React.forwardRef<
     <DropdownMenuPrimitive.CheckboxItem
       ref={ref}
       className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-lg py-1.5 pl-7 pr-2 text-[13px] outline-none',
-        'transition-colors data-[highlighted]:bg-surface-hover data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'ui-menu-item relative flex cursor-default select-none items-center gap-2 rounded-lg py-1.5 pl-7 pr-2 text-[13px] outline-none',
+        'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className,
       )}
       {...props}
@@ -142,8 +141,8 @@ export const DropdownMenuRadioItem = React.forwardRef<
     <DropdownMenuPrimitive.RadioItem
       ref={ref}
       className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-lg py-1.5 pl-7 pr-2 text-[13px] outline-none',
-        'transition-colors data-[highlighted]:bg-surface-hover data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'ui-menu-item relative flex cursor-default select-none items-center gap-2 rounded-lg py-1.5 pl-7 pr-2 text-[13px] outline-none',
+        'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className,
       )}
       {...props}

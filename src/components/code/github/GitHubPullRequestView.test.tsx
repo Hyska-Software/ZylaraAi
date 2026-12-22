@@ -144,7 +144,7 @@ describe('GitHubPullRequestView', () => {
     renderView();
 
     await screen.findByRole('heading', { name: /Add GitHub tabs/ });
-    await user.click(screen.getByRole('radio', { name: 'Verificações' }));
+    await user.click(screen.getByRole('tab', { name: 'Verificações' }));
 
     expect(screen.getByText('build')).toBeTruthy();
     expect(screen.getByText('lint')).toBeTruthy();
@@ -211,5 +211,28 @@ describe('GitHubPullRequestView', () => {
     const menu = await screen.findByRole('menu');
 
     expect(within(menu).queryByRole('menuitem', { name: 'Converter em rascunho' })).toBeNull();
+  });
+
+  it('aplica as superfícies Clesson no cabeçalho, abas, merge e checks', async () => {
+    const user = userEvent.setup();
+    renderView();
+
+    const heading = await screen.findByRole('heading', { name: /Add GitHub tabs/ });
+    expect(heading.closest('.ui-card')).toBeTruthy();
+
+    const tablist = screen.getByRole('tablist');
+    expect(tablist.className).toContain('ui-tabs-list');
+    expect(screen.getByRole('tab', { name: 'Conversa' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Arquivos' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Commits' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Verificações' })).toBeTruthy();
+
+    expect(screen.getByRole('button', { name: 'Fazer merge' }).closest('.ui-card')).toBeTruthy();
+    expect(screen.getByText('Sem descrição').closest('.ui-card')).toBeTruthy();
+
+    await user.click(screen.getByRole('tab', { name: 'Verificações' }));
+    const summary = await screen.findByText('1 ok · 1 falhas · 0 pendentes');
+    expect(summary.closest('.ui-info-card')).toBeTruthy();
+    expect(document.querySelector('.ui-ambient-canvas')).toBeNull();
   });
 });

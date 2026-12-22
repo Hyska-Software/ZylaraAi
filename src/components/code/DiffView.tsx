@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { CircleAlert, Copy, FileExclamationPoint } from 'lucide-react';
 import { Highlight } from 'prism-react-renderer';
 import { Spinner } from '@/components/ui';
+import { RightPanelIconTile } from '@/components/layout/RightPanelPrimitives';
 import { parseUnifiedDiff, type DiffLine, type DiffLineKind } from '@/lib/diff';
 import {
   EDITOR_FONT_SIZE_DEFAULT,
@@ -152,7 +153,7 @@ export function DiffView({
 
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)} style={viewerStyle}>
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-3">
+      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border/60 px-3">
         <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-foreground" title={path}>
           {path}
         </span>
@@ -167,7 +168,7 @@ export function DiffView({
               type="button"
               onClick={() => void handleCopyPatch()}
               aria-label={copied ? t('code:diff.copied') : t('code:diff.copy')}
-              className="flex size-7 shrink-0 items-center justify-center rounded-md text-foreground-muted transition-colors duration-150 hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="ui-btn-capsule-hover flex size-7 shrink-0 items-center justify-center rounded-md text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               <Copy aria-hidden={false} className={cn('size-3.5', copied && 'text-success')} strokeWidth={1.75} />
             </button>
@@ -177,9 +178,7 @@ export function DiffView({
 
       {error ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-8 text-center">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-danger-soft text-danger">
-            <CircleAlert aria-hidden className="size-4" strokeWidth={1.75} />
-          </span>
+          <RightPanelIconTile icon={CircleAlert} tone="danger" className="size-9 rounded-xl" />
           <p className="text-[12.5px] font-medium text-foreground">{t('code:diff.errorTitle')}</p>
           <p className="max-w-64 text-[12px] leading-relaxed text-foreground-muted">{error}</p>
         </div>
@@ -188,16 +187,18 @@ export function DiffView({
           {[0, 1, 2, 3, 4, 5].map((row) => (
             <div
               key={row}
-              className="h-3 animate-pulse rounded bg-surface-hover motion-reduce:animate-none"
+              className="h-3 animate-pulse rounded bg-surface-hover/70 motion-reduce:animate-none"
               style={{ width: `${92 - row * 10}%` }}
             />
           ))}
         </div>
       ) : isBinary ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-8 text-center">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-surface-hover text-foreground-muted">
-            <FileExclamationPoint aria-hidden className="size-4" strokeWidth={1.75} />
-          </span>
+          <RightPanelIconTile
+            icon={FileExclamationPoint}
+            tone="neutral"
+            className="size-9 rounded-xl"
+          />
           <p className="text-[12.5px] font-medium text-foreground">{t('code:diff.binaryTitle')}</p>
           <p className="max-w-64 text-[12px] leading-relaxed text-foreground-muted">
             {t('code:diff.binaryDescription')}
@@ -254,7 +255,7 @@ export function DiffView({
                       type="button"
                       onClick={() => toggleHunk(hunkIndex)}
                       aria-expanded={expanded}
-                      className="text-[11.5px] font-medium text-accent transition-colors duration-150 hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                      className="ui-btn-capsule-hover rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
                       {expanded
                         ? t('code:diff.collapseHunk')

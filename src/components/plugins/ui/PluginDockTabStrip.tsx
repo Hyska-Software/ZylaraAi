@@ -18,6 +18,7 @@ import { useUiStore, type LayoutMode } from '@/lib/store/uiStore';
 import { pluginLabel } from '@/lib/plugins/registry';
 import { pluginIcon } from '@/lib/plugins/icons';
 import { cn, sortStableByOrder } from '@/lib/utils';
+import { RightPanelTab } from '@/components/layout/RightPanelPrimitives';
 import { dockTabsForLayout } from '@/lib/plugins/ui/dock';
 import { usePluginUi } from '@/lib/plugins/ui/registry';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
@@ -78,36 +79,28 @@ export function PluginDockTabStrip({ layout, compact = false, className }: Plugi
             const Icon = pluginIcon(entry.icon);
             const selected = activeKey === entry.key;
             const label = pluginLabel(entry.plugin, entry.titleKey, entry.title);
-            const itemProps = sortable.itemProps(entry.key);
+            const { ref: itemRef, onKeyDown: itemKeyDown, ...itemRest } = sortable.itemProps(entry.key);
             return (
               <div
                 key={entry.key}
                 role="presentation"
+                data-panel-tab-slot=""
                 {...sortable.dropProps(entry.key)}
                 className={cn('shrink-0', sortableDropClassHorizontal)}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
+                <RightPanelTab
+                  {...itemRest}
+                  ref={itemRef}
+                  icon={Icon}
+                  label={label}
                   aria-label={label}
                   title={label}
-                  {...itemProps}
+                  selected={selected}
+                  compact={compact}
                   onClick={() => openDockTab(entry.key, layout)}
-                  className={cn(
-                    'flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium',
-                    'transition-colors duration-150',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                    selected
-                      ? 'bg-surface-active text-foreground'
-                      : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
-                    compact && 'px-2',
-                    !sortable.disabled && 'cursor-grab active:cursor-grabbing',
-                  )}
-                >
-                  <Icon aria-hidden className="size-3.5" />
-                  {compact ? null : label}
-                </button>
+                  onKeyDown={itemKeyDown}
+                  className={cn(!sortable.disabled && 'cursor-grab active:cursor-grabbing')}
+                />
               </div>
             );
           })}

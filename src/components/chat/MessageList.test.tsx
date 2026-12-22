@@ -410,3 +410,119 @@ describe('MessageList — UI generativa no layout Code', () => {
     expect(screen.queryByText(/ui\.invalid-json/)).toBeNull();
   });
 });
+
+describe('MessageList — compactação de contexto no transcript', () => {
+  const mark = {
+    id: 'compaction-1',
+    messages: 12,
+    tokensFreed: 3_400,
+    method: 'local' as const,
+    createdAt: 100,
+  };
+
+  function thread(): ChatMessage[] {
+    return [
+      userMessage(),
+      assistantMessage({ id: 'assistant-1', content: 'Resposta A.', createdAt: 2, toolCalls: [] }),
+      {
+        ...userMessage(),
+        id: 'user-2',
+        content: 'Pergunta nova.',
+        createdAt: 3,
+      },
+      assistantMessage({
+        id: 'assistant-2',
+        content: 'Resposta B.',
+        createdAt: 4,
+        toolCalls: [],
+      }),
+    ];
+  }
+
+  beforeEach(() => {
+    useUiStore.setState({ layoutMode: 'chat' });
+  });
+
+  it('insere a marca concluída imediatamente depois da mensagem âncora', () => {
+    render(
+      <MessageList
+        messages={thread()}
+        streaming={null}
+        compactions={[{ ...mark, afterMessageId: 'assistant-1' }]}
+      />,
+    );
+
+    const log = screen.getByRole('log');
+    const divider = screen.getByRole('separator', {
+      name: /Contexto compactado — 12 mensagens resumidas/,
+    });
+    expect(divider.parentElement).toBe(log);
+    expect(
+      within(divider.previousElementSibling as HTMLElement).getByText('Resposta A.'),
+    ).toBeTruthy();
+    expect(
+      within(divider.nextElementSibling as HTMLElement).getByText('Pergunta nova.'),
+    ).toBeTruthy();
+  });
+
+  it('mostra a compactação ativa antes da resposta em streaming e troca pela marca concluída', () => {
+    const messages = thread();
+    const streaming = streamingState('assistant-2');
+    const { rerender } = render(
+      <MessageList
+        messages={messages}
+        streaming={streaming}
+        compacting
+        compactions={[{ ...mark, afterMessageId: 'user-1' }]}
+      />,
+    );
+
+    const status = screen.getByRole('status', { name: 'Compactando contexto' });
+    expect(status.previousElementSibling?.textContent).toContain('Pergunta nova.');
+    // A linha ativa fica entre a pergunta e o assistente em streaming.
+    expect(status.nextElementSibling).not.toBeNull();
+
+    rerender(
+      <MessageList
+        messages={messages}
+        streaming={null}
+        compacting={false}
+        compactions={[{ ...mark, afterMessageId: 'user-2' }]}
+      />,
+    );
+    expect(screen.queryByRole('status', { name: 'Compactando contexto' })).toBeNull();
+    const divider = screen.getByRole('separator', {
+      name: /Contexto compactado — 12 mensagens resumidas/,
+    });
+    expect(
+      within(divider.previousElementSibling as HTMLElement).getByText('Pergunta nova.'),
+    ).toBeTruthy();
+    expect(
+      within(divider.nextElementSibling as HTMLElement).getByText('Resposta B.'),
+    ).toBeTruthy();
+  });
+
+  it('mostra a falha no fim do transcript quando não há streaming', () => {
+    render(
+      <MessageList
+        messages={thread()}
+        streaming={null}
+        compactionWarning="provedor indisponível"
+      />,
+    );
+
+    const log = screen.getByRole('log');
+    const status = screen.getByRole('status', {
+      name: 'Falha ao compactar o contexto: provedor indisponível',
+    });
+    expect(log.lastElementChild).toBe(status);
+    expect(status.textContent).toContain('O agente continua com o histórico completo');
+  });
+
+  it('não renderiza nada de compactação quando os props estão ausentes', () => {
+    render(<MessageList messages={thread()} streaming={null} />);
+
+    expect(screen.queryByText('Contexto compactado')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+});

@@ -38,10 +38,10 @@ export function AgentComputerControl({ conversationId }: { conversationId: strin
     <div
       role="group"
       aria-label={t('computerControl.aria')}
-      className="flex shrink-0 items-center gap-1.5 rounded-full bg-warning-soft py-1 pl-2 pr-1 text-warning"
+      className="flex shrink-0 items-center gap-1.5 rounded-full bg-warning-soft py-1 pl-2 pr-1 text-warning ring-1 ring-inset ring-warning/20"
       title={t('computerControl.title', { backend: session.backend })}
     >
-      <MonitorStop className="size-3.5 shrink-0" aria-hidden />
+      <MonitorStop className="size-3.5 shrink-0" aria-hidden strokeWidth={1.75} />
       <span className="hidden max-w-56 truncate text-[11px] font-medium xl:inline">
         {t('computerControl.active')}
       </span>
@@ -54,7 +54,7 @@ export function AgentComputerControl({ conversationId }: { conversationId: strin
         disabled={busy}
         onClick={() => void stop()}
       >
-        <Square aria-hidden className="size-3.5" />
+        <Square aria-hidden className="size-3.5" strokeWidth={1.75} />
       </IconButton>
     </div>
   );

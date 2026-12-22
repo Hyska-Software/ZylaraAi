@@ -89,6 +89,29 @@ describe('ConversationSubagents', () => {
     expect(items[0].textContent).toContain('child-1');
     expect(items[1].textContent).toContain('child-2');
     expect(mocks.listSubagentConversations).toHaveBeenCalledWith('parent-1');
+
+    // Frameless nested list: no card background, header rail or guide border.
+    const heading = screen.getByText('Subagentes · 2');
+    expect(heading.previousElementSibling).toBeNull();
+    const list = screen.getByRole('list');
+    const panel = list.parentElement as HTMLElement;
+    expect(panel.closest('.ui-info-card')).toBeNull();
+    expect(panel.className).toContain('rounded-2xl');
+    expect(panel.className).toContain('ml-1.5');
+    expect(panel.className).not.toMatch(/(^|\s)bg-/);
+    expect(panel.querySelector('.border-l')).toBeNull();
+    expect(panel.querySelector('.shadow-glow-sm')).toBeNull();
+
+    const iconTile = items[0].firstElementChild as HTMLElement;
+    expect(iconTile.className).toContain('size-6');
+    expect(iconTile.className).toContain('ring-1');
+    expect(iconTile.className).toContain('bg-surface-hover/70');
+    expect(items[0].querySelector('.font-mono')?.textContent).toBe('deepseek-v4.1-flash');
+
+    const statusPill = items[0].lastElementChild as HTMLElement;
+    expect(statusPill.className).toContain('rounded-full');
+    expect(statusPill.className).toContain('bg-success-soft/80');
+    expect(statusPill.textContent).toContain('concluído');
   });
 
   it('shows live steps and tokens over the retained child', async () => {
@@ -115,6 +138,13 @@ describe('ConversationSubagents', () => {
     await waitFor(() => expect(row.textContent).toContain('5'));
     expect(row.textContent).toContain('240');
     expect(row.textContent).toContain('em execução');
+
+    const iconTile = row.firstElementChild as HTMLElement;
+    expect(iconTile.className).toContain('bg-accent-soft');
+    const statusPill = row.lastElementChild as HTMLElement;
+    expect(statusPill.className).toContain('bg-accent-soft/80');
+    expect(statusPill.textContent).toContain('em execução');
+    expect(statusPill.querySelector('.animate-spin')).not.toBeNull();
   });
 
   it('opens a retained child as a Code subagent tab', async () => {
@@ -146,13 +176,33 @@ describe('ConversationSubagents', () => {
     expect(useUiStore.getState().codeSubagentTabs).toHaveLength(1);
   });
 
-  it('shows an empty state and a load failure', async () => {
+  it('shows a frameless loading row while children resolve', () => {
+    mocks.listSubagentConversations.mockReturnValueOnce(new Promise(() => {}));
+    render(<ConversationSubagents conversationId="parent-1" />);
+
+    const status = screen.getByRole('status');
+    expect(status.className).toContain('rounded-2xl');
+    expect(status.className).not.toContain('ui-info-card');
+    expect(status.className).not.toMatch(/(^|\s)bg-/);
+    expect(status.textContent).toContain('Carregando subagentes');
+  });
+
+  it('shows frameless empty and error rows', async () => {
     const view = render(<ConversationSubagents conversationId="parent-1" />);
-    expect(await screen.findByText('Nenhum subagente nesta conversa.')).toBeTruthy();
+    const empty = await screen.findByText('Nenhum subagente nesta conversa.');
+    const emptyPanel = empty.parentElement as HTMLElement;
+    expect(emptyPanel.closest('.ui-info-card')).toBeNull();
+    expect(emptyPanel.className).toContain('rounded-2xl');
+    expect(emptyPanel.className).not.toMatch(/(^|\s)bg-/);
 
     view.unmount();
     mocks.listSubagentConversations.mockRejectedValueOnce(new Error('offline'));
     render(<ConversationSubagents conversationId="parent-1" />);
-    expect(await screen.findByText('Não foi possível carregar os subagentes.')).toBeTruthy();
+    const alert = await screen.findByRole('alert');
+    expect(alert.className).toContain('rounded-2xl');
+    expect(alert.className).not.toContain('ui-info-card');
+    expect(alert.className).not.toMatch(/(^|\s)bg-/);
+    expect(alert.textContent).toContain('Não foi possível carregar os subagentes.');
+    expect(alert.querySelector('.bg-danger-soft')).not.toBeNull();
   });
 });

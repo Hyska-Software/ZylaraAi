@@ -128,6 +128,8 @@ describe('ContextMeter — chip compacto', () => {
     const button = trigger();
     expect(button.getAttribute('aria-label')).toBe('Contexto usado: 44%');
     expect(button.textContent).toContain('44%');
+    expect(button.className).toContain('ui-context-trigger');
+    expect(button.getAttribute('data-tier')).toBe('ok');
     expect(button.className).toContain('focus-visible:ring-2');
     // Anel: trilho + arco, ambos decorativos.
     expect(container.querySelectorAll('circle')).toHaveLength(2);
@@ -153,9 +155,37 @@ describe('ContextMeter — popover (breakdown)', () => {
     render(<ContextMeter stats={makeStats()} />);
     const dialog = await openPopover();
 
+    expect(dialog.className).toContain('ui-context-popover');
+    expect(dialog.className).toContain('w-[min(22rem,calc(100vw-1.5rem))]');
+    expect(dialog.querySelector('.ui-info-card')).not.toBeNull();
+    expect(dialog.querySelectorAll('.ui-context-section').length).toBeGreaterThanOrEqual(1);
     expect(within(dialog).getByText('44% do contexto usado')).toBeTruthy();
     expect(within(dialog).getByText('~441K / 1M')).toBeTruthy();
     expect(within(dialog).getByText('Limite de saída: ~32K')).toBeTruthy();
+  });
+
+  it('aplica a variante de atenção e as seções Clesson no popover', async () => {
+    render(<ContextMeter stats={makeStats({ percent: 78 })} cache={makeCache()} cost={makeCost()} />);
+
+    const button = trigger(78);
+    expect(button.getAttribute('data-tier')).toBe('warning');
+    expect(button.className).toContain('ui-context-trigger');
+    expect(button.className).toContain('bg-warning-soft');
+    expect(button.className).toContain('text-warning');
+
+    fireEvent.click(button);
+    const dialog = await screen.findByRole('dialog', { name: 'Detalhes do contexto' });
+    // O título não carrega badge de faixa; a faixa fica no aria do progresso/trigger.
+    expect(within(dialog).queryByText('atenção')).toBeNull();
+    expect(within(dialog).getByText('Custo da sessão')).toBeTruthy();
+    expect(within(dialog).getByText('Cache de prompt')).toBeTruthy();
+    expect(dialog.querySelectorAll('.ui-context-section').length).toBeGreaterThanOrEqual(3);
+
+    const cacheSection = within(dialog).getByText('Cache de prompt').closest('section');
+    expect(cacheSection?.className).toContain('ui-context-section');
+    expect(within(cacheSection as HTMLElement).getByText('98% de acerto').className).toContain(
+      'rounded-full',
+    );
   });
 
   it('barra segmentada com aria de progressbar, título e proporção da janela', async () => {
@@ -229,6 +259,7 @@ describe('ContextMeter — faixas e compactação', () => {
   it('faixa compactando (>=90) aplica anel danger e preenchimento de alerta', async () => {
     const { container } = render(<ContextMeter stats={makeStats({ percent: 94 })} />);
     const button = trigger(94);
+    expect(button.getAttribute('data-tier')).toBe('critical');
     expect(button.className).toContain('bg-danger-soft');
     expect(button.className).toContain('text-danger');
 

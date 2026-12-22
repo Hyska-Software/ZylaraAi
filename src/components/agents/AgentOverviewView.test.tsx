@@ -200,6 +200,43 @@ describe('AgentOverviewView', () => {
     expect(mocks.getUsageStats).toHaveBeenCalledWith(start);
   });
 
+  it('usa canvas plano e cartões Clesson sem frames legados', async () => {
+    const { container } = render(<AgentOverviewView />);
+
+    expect(await screen.findByText('Tokens hoje')).toBeTruthy();
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.className).toContain('bg-background');
+    expect(container.querySelector('.agent-ambient')).toBeNull();
+    expect(container.querySelector('.agent-blob')).toBeNull();
+    expect(container.querySelector('.agent-grid')).toBeNull();
+    expect(container.querySelector('.agent-frame')).toBeNull();
+    expect(container.querySelector('.agent-lift')).toBeNull();
+
+    const header = screen
+      .getByRole('heading', { level: 1, name: 'Visão Geral' })
+      .closest('header');
+    expect(header?.className).toContain('ui-card');
+    expect(header?.className).toContain('rounded-2xl');
+    expect(header?.className).toContain('bg-surface');
+
+    expect(screen.getByRole('timer').closest('.ui-card')).not.toBeNull();
+
+    const stat = screen.getByText('Tokens hoje').closest('article');
+    expect(stat?.className).toContain('ui-card');
+    expect(stat?.className).toContain('rounded-2xl');
+    expect(stat?.className).toContain('bg-surface');
+    expect(stat?.className).toContain('agent-reveal');
+    expect(stat?.className).not.toContain('agent-frame');
+
+    const agendaSection = screen
+      .getByRole('heading', { name: 'Agendado para hoje' })
+      .closest('section');
+    expect(agendaSection?.className).toContain('ui-card');
+    expect(agendaSection?.className).toContain('rounded-2xl');
+    expect(agendaSection?.className).toContain('bg-surface');
+    expect(agendaSection?.className).not.toContain('agent-frame');
+  });
+
   it('lista rotinas e prazos de hoje em ordem cronológica e abre cada origem', async () => {
     mocks.listAllAgentRoutines.mockResolvedValue([
       routine(),
@@ -228,6 +265,9 @@ describe('AgentOverviewView', () => {
     ]);
     expect(within(section).getByText('Pausada')).toBeTruthy();
     expect(within(section).queryByText('Já entregue')).toBeNull();
+    expect(rows[0].className).toContain('agent-reveal');
+    expect(rows[0].className).not.toContain('agent-frame');
+    expect(rows[0].className).not.toContain('agent-lift');
 
     fireEvent.click(rows[0]);
     expect(useUiStore.getState().agentView).toBe('routines');
@@ -250,9 +290,43 @@ describe('AgentOverviewView', () => {
       'Abrir agente Irineu',
       'Abrir agente agent-2',
     ]);
+    expect(recentButtons[0].className).toContain('agent-reveal');
+    expect(recentButtons[0].className).not.toContain('agent-frame');
+    expect(recentButtons[0].className).not.toContain('agent-lift');
     fireEvent.click(recentButtons[0]);
     expect(useUiStore.getState().activeAgentId).toBe('agent-1');
     expect(useUiStore.getState().agentView).toBe('team');
+  });
+
+  it('mostra estados vazios em poços tonais dentro das seções', async () => {
+    render(<AgentOverviewView />);
+
+    const emptyAgenda = (await screen.findByText('Nada agendado para hoje.')).closest(
+      'div.rounded-xl',
+    );
+    expect(emptyAgenda?.className).toContain('bg-surface/60');
+    expect(emptyAgenda?.className).not.toContain('agent-frame');
+
+    const emptyRecent = screen
+      .getByText('Nenhum agente foi executado ainda.')
+      .closest('div.rounded-xl');
+    expect(emptyRecent?.className).toContain('bg-surface/60');
+    expect(emptyRecent?.className).not.toContain('agent-frame');
+  });
+
+  it('mostra loading Clesson com status e skeleton de métricas', () => {
+    mocks.getUsageStats.mockReturnValue(new Promise(() => {}));
+    mocks.listAllAgentRoutines.mockReturnValue(new Promise(() => {}));
+    mocks.listAgentUsage.mockReturnValue(new Promise(() => {}));
+
+    const { container } = render(<AgentOverviewView />);
+    const status = container.querySelector<HTMLElement>('div[role="status"]');
+    expect(status).not.toBeNull();
+    expect(status?.querySelector('.ui-info-card')).not.toBeNull();
+    expect(within(status as HTMLElement).getByText('Carregando visão geral…')).toBeTruthy();
+    expect(status?.querySelectorAll('.agent-skeleton').length).toBeGreaterThan(0);
+    expect(container.querySelector('.agent-frame')).toBeNull();
+    expect(container.querySelector('.agent-ambient')).toBeNull();
   });
 
   it('resume atividade em tempo real e abre a visão Trabalho', async () => {
@@ -283,7 +357,10 @@ describe('AgentOverviewView', () => {
 
     render(<AgentOverviewView />);
 
-    expect(await screen.findByRole('alert')).toBeTruthy();
+    const alert = await screen.findByRole('alert');
+    expect(alert.className).toContain('ui-info-card');
+    expect(alert.className).not.toContain('agent-frame');
+    expect(alert.querySelector('.agent-frame')).toBeNull();
     expect(screen.getByText(/Não foi possível carregar a visão geral/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeTruthy();
   });

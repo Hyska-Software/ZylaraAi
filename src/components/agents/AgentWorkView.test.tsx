@@ -143,6 +143,28 @@ afterEach(() => {
 });
 
 describe('AgentWorkView', () => {
+  it('keeps work in a loading state until the initial activity requests finish', async () => {
+    let resolveTasks: (value: AgentTask[]) => void = () => undefined;
+    let resolveTurns: (value: never[]) => void = () => undefined;
+    const tasksRequest = new Promise<AgentTask[]>((resolve) => {
+      resolveTasks = resolve;
+    });
+    const turnsRequest = new Promise<never[]>((resolve) => {
+      resolveTurns = resolve;
+    });
+    mocks.listAgentTasks.mockReturnValue(tasksRequest);
+    mocks.listActiveTurns.mockReturnValue(turnsRequest);
+    render(<AgentWorkView />);
+
+    expect(screen.getByRole('status').textContent).toContain('Carregando atividade…');
+    expect(screen.queryByText('Nada por aqui agora.')).toBeNull();
+
+    resolveTasks([]);
+    resolveTurns([]);
+    await screen.findAllByText('Nada por aqui agora.');
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('mostra aprovações e tarefas que precisam de decisão', async () => {
     useCodeStore.setState({
       byConversation: {

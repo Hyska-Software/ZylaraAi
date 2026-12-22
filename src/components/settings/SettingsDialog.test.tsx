@@ -8,6 +8,13 @@ vi.mock('@/lib/api', () => ({
     openDataDir: vi.fn(),
     resetAppData: vi.fn(),
     getCodeEnvironment: vi.fn().mockResolvedValue(null),
+    getAudioDictationStatus: vi.fn().mockResolvedValue({
+      models: [],
+      vadInstalled: false,
+      languages: [{ code: 'pt', label: 'Português' }],
+      inputDevice: null,
+      inputAvailable: false,
+    }),
   },
 }));
 
@@ -114,6 +121,17 @@ describe('SettingsDialog — aba controlada pelo uiStore (deep-link da paleta)',
     }
   });
 
+  it('opens the Voice tab with the dictation language and local models', async () => {
+    const user = userEvent.setup();
+    render(<SettingsDialog />);
+
+    await user.click(tab('Voz'));
+
+    expect(useUiStore.getState().settingsTab).toBe('voice');
+    expect(await screen.findByText('Idioma do ditado')).not.toBeNull();
+    expect(screen.getByText('Modelos de voz')).not.toBeNull();
+  });
+
   it('opens the Updates tab with the update controls', async () => {
     const user = userEvent.setup();
     render(<SettingsDialog />);
@@ -122,5 +140,31 @@ describe('SettingsDialog — aba controlada pelo uiStore (deep-link da paleta)',
 
     expect(useUiStore.getState().settingsTab).toBe('updates');
     expect(await screen.findByText('Versão atual')).not.toBeNull();
+  });
+
+  it('applies the Clesson sidebar rail recipe to the settings rail', () => {
+    render(<SettingsDialog />);
+
+    const tablist = screen.getByRole('tablist');
+    expect(tablist.closest('.ui-sidebar')).not.toBeNull();
+    expect(tablist.className).toContain('px-3');
+
+    const activeTab = tab('Dados');
+    expect(activeTab.className).toContain('ui-sidebar-row');
+    expect(activeTab.className).toContain('ui-nav-active');
+    expect(activeTab.querySelector('svg')?.getAttribute('class')).toContain('ui-sidebar-nav-icon');
+
+    const inactiveTab = tab('Sobre');
+    expect(inactiveTab.className).toContain('ui-sidebar-row');
+    expect(inactiveTab.className).not.toContain('ui-nav-active');
+
+    const groupLabel = screen.getByText('Aparência e idioma');
+    expect(groupLabel.className).toContain('text-[11px]');
+    expect(groupLabel.className).not.toContain('uppercase');
+
+    const footer = document.querySelector('.ui-sidebar-footer');
+    expect(footer).not.toBeNull();
+    expect(footer?.querySelector('button')).not.toBeNull();
+    expect(footer?.className).not.toContain('border-t');
   });
 });

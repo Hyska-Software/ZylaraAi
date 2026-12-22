@@ -152,13 +152,17 @@ describe('CodeSessionControls — fallback e snapshot da sessão', () => {
     expect(planToggle().getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('em container estreito o seletor de permissão fica somente ícone', () => {
+  it('o seletor de permissão é somente ícone (sem texto visível)', () => {
     seedSession({ permissionMode: 'review' });
     render(<CodeSessionControls conversationId="c-1" />);
 
     const trigger = permissionTrigger();
-    expect(trigger.querySelector('span')?.className).toContain('@max-[42rem]:hidden');
-    expect(trigger.className).toContain('@max-[42rem]:w-8');
+    expect(trigger.textContent?.trim() ?? '').toBe('');
+    expect(trigger.querySelector('span')).toBeNull();
+    expect(trigger.className).toContain('w-8');
+    expect(trigger.className).toContain('px-0');
+    expect(trigger.className).not.toContain('@max-[42rem]');
+    expect(trigger.className).not.toContain('@max-[52rem]');
     // The full label stays available without visible text.
     expect(trigger.getAttribute('aria-label')).toBe('Modo de permissão: Revisar');
     expect(trigger.getAttribute('title')).toBe(
@@ -389,6 +393,13 @@ describe('CodeSessionControls — popover de plano e tarefas', () => {
       '.overflow-y-auto',
     );
     expect(scrollArea).toBeTruthy();
+    const infoCards = Array.from(scrollArea!.querySelectorAll('.ui-info-card'));
+    expect(infoCards.length).toBeGreaterThan(0);
+    // Cards live inside a flex-column scroll surface: they must never shrink
+    // to fit (which clipped the plan card and removed the scrollable overflow).
+    for (const card of infoCards) {
+      expect(card.className).toContain('shrink-0');
+    }
     // The plan and the task list do not create their own scroll areas: the
     // wheel over them keeps scrolling the whole panel.
     expect(scrollArea!.querySelector('.overflow-y-auto')).toBeNull();

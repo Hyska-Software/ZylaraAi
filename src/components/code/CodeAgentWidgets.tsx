@@ -318,6 +318,7 @@ export function CodeContextMeterChip({
   const compactionWarning = useCodeStore(
     (state) => state.byConversation[conversationId]?.compactionWarning ?? null,
   );
+  const { t: tAgents } = useTranslation('agents');
   const cache = useCacheStore((state) => state.byConversation[conversationId] ?? null);
   const showCacheIndicator = useAppStore(
     (state) => state.settings.cache?.showIndicator !== false,
@@ -355,7 +356,11 @@ export function CodeContextMeterChip({
         cost={cost}
         compacting={compacting}
         compactionMethod={compactionMethod}
-        compactionWarning={compactionWarning}
+        compactionWarning={
+          compactionWarning
+            ? tAgents('context.compactionFailed', { message: compactionWarning })
+            : null
+        }
       />
     </div>
   );

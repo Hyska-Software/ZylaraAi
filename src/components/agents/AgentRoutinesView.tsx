@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  AlertCircle,
   CalendarDays,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   Ellipsis,
+  ListChecks,
   Loader2,
   MessageSquare,
   Pencil,
@@ -16,12 +18,14 @@ import {
   ScrollText,
   Trash2,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { AgentAvatar } from './AgentAvatar';
 import { AgentPlaybooksView } from './AgentPlaybooksView';
 import { AgentRoutineEditorDialog } from './AgentRoutineEditorDialog';
 import { AgentRoutineRunsDialog } from './AgentRoutineRunsDialog';
+import { AgentIconTile } from './AgentSurfaces';
 import { PageContent } from '@/components/layout/PageContent';
 import {
   Badge,
@@ -87,6 +91,101 @@ const VIEW_OPTIONS = [
   { value: 'month', labelKey: 'routinesView.views.month' },
 ];
 
+function RoutinesHeader({ children }: { children: ReactNode }) {
+  return (
+    <header className="ui-card overflow-hidden rounded-2xl bg-surface">{children}</header>
+  );
+}
+
+function RoutinesSection({
+  titleId,
+  title,
+  icon: Icon,
+  count,
+  children,
+}: {
+  titleId: string;
+  title: string;
+  icon: LucideIcon;
+  count: number;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="ui-card overflow-hidden rounded-2xl bg-surface"
+    >
+      <header className="flex flex-wrap items-start gap-3 px-4 pb-3.5 pt-4 sm:px-5">
+        <AgentIconTile icon={Icon} />
+        <div className="min-w-0 flex-1">
+          <h2 id={titleId} className="text-[13px] font-semibold tracking-tight text-foreground">
+            {title}
+          </h2>
+        </div>
+        <span className="shrink-0 rounded-full bg-surface-hover/70 px-2.5 py-0.5 text-[11px] tabular-nums text-foreground-muted">
+          {count}
+        </span>
+      </header>
+      <div className="border-t border-border/60 px-4 pb-4 pt-4 sm:px-5">{children}</div>
+    </section>
+  );
+}
+
+function RoutinesEmptyState({
+  icon,
+  title,
+  description,
+  action,
+}: {
+  icon?: LucideIcon;
+  title: ReactNode;
+  description?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 rounded-xl bg-surface/60 px-4 py-6 text-center">
+      {icon ? <AgentIconTile icon={icon} tone="neutral" size="md" /> : null}
+      <p className="text-[13px] font-medium text-foreground">{title}</p>
+      {description ? (
+        <p className="max-w-md text-[12px] leading-relaxed text-foreground-muted">
+          {description}
+        </p>
+      ) : null}
+      {action ? <div className="mt-2">{action}</div> : null}
+    </div>
+  );
+}
+
+function RoutinesLoadingState({
+  label,
+  spinnerLabel,
+}: {
+  label: string;
+  spinnerLabel: string;
+}) {
+  return (
+    <div role="status" className="flex flex-col gap-4">
+      <div className="ui-info-card flex items-center gap-2.5 rounded-2xl bg-surface/80 px-3.5 py-3 text-[12px] text-foreground-muted">
+        <Spinner size="sm" className="text-accent" label={spinnerLabel} />
+        <span>{label}</span>
+      </div>
+      <div aria-hidden="true" className="ui-card flex flex-col gap-3 rounded-2xl bg-surface p-3.5">
+        <div className="grid grid-cols-7 gap-2">
+          {Array.from({ length: 7 }, (_, index) => (
+            <span key={index} className="agent-skeleton block h-24 rounded-lg" />
+          ))}
+        </div>
+        <span className="agent-skeleton block h-3 w-1/3 rounded-md" />
+      </div>
+      <div aria-hidden="true" className="ui-card flex flex-col gap-2 rounded-2xl bg-surface p-3.5">
+        {Array.from({ length: 3 }, (_, index) => (
+          <span key={index} className="agent-skeleton block h-10 rounded-xl" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function RoutineChip({
   entry,
   agent,
@@ -118,22 +217,23 @@ function RoutineChip({
         schedule: routineScheduleLabel(routine),
       })}
       className={cn(
-        'flex w-full items-center gap-1 rounded-md px-1.5 text-left leading-4 transition-colors duration-150',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-        week ? 'py-1 text-[11px]' : 'py-0.5 text-[10px]',
+        'ui-btn-capsule-hover flex w-full items-center gap-1 rounded-lg px-1.5 text-left leading-4',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
+        week ? 'py-1 text-[11px]' : 'py-0.5 text-[10.5px]',
         paused
-          ? 'bg-surface-hover text-foreground-subtle hover:bg-surface-hover'
-          : 'bg-accent-soft/60 text-foreground hover:bg-accent-soft',
+          ? 'bg-surface-hover/65 text-foreground-muted ring-1 ring-inset ring-border/60'
+          : 'bg-accent-soft/70 text-accent ring-1 ring-inset ring-accent/15',
       )}
     >
       <Clock
-        aria-hidden
-        className={cn('size-2.5 shrink-0', paused ? 'text-foreground-subtle' : 'text-accent')}
+        aria-hidden="true"
+        strokeWidth={1.75}
+        className={cn('size-2.5 shrink-0', paused ? 'text-foreground-muted' : 'text-accent')}
       />
       <span
         className={cn(
           'shrink-0 tabular-nums',
-          paused ? 'text-foreground-subtle' : 'text-accent',
+          paused ? 'text-foreground-muted' : 'text-accent',
         )}
       >
         {entry.timeLabel}
@@ -147,6 +247,7 @@ function RoutineRow({
   routine,
   agent,
   busy,
+  delay = 0,
   onEdit,
   onToggle,
   onRun,
@@ -157,6 +258,7 @@ function RoutineRow({
   routine: AgentRoutine;
   agent: Agent | null;
   busy: boolean;
+  delay?: number;
   onEdit: (routine: AgentRoutine) => void;
   onToggle: (routine: AgentRoutine) => void;
   onRun: (routine: AgentRoutine) => void;
@@ -168,13 +270,16 @@ function RoutineRow({
   const meta = routine.lastStatus ? ROUTINE_STATUS_META[routine.lastStatus] : null;
   const agentName = agent?.name ?? t('routinesView.removedAgent');
   return (
-    <article className="flex items-center gap-3 rounded-lg bg-surface px-3 py-2.5">
+    <article
+      style={delay ? { animationDelay: `${delay}ms` } : undefined}
+      className="agent-reveal flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-surface/60 px-3 py-2.5 transition-colors hover:bg-surface-hover/60"
+    >
       <AgentAvatar size="sm" avatar={agent?.avatar ?? DEFAULT_AGENT_AVATAR} />
       <button
         type="button"
         onClick={() => onEdit(routine)}
         aria-label={t('routinesView.editAria', { title: routine.title })}
-        className="min-w-0 flex-1 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        className="min-w-0 flex-1 basis-48 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
       >
         <span className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="truncate text-[13px] font-medium text-foreground">{routine.title}</span>
@@ -188,7 +293,7 @@ function RoutineRow({
           {routine.triggerKind === 'schedule' ? ` · ${routineNextRunLabel(routine)}` : ''}
         </span>
         {routine.lastError ? (
-          <span className="mt-0.5 block truncate text-[10px] text-danger">
+          <span className="mt-0.5 block truncate text-[11px] text-danger">
             {routine.lastError}
           </span>
         ) : null}
@@ -359,6 +464,8 @@ export function AgentRoutinesView() {
         count: filtered.length,
         enabled: enabledCount,
       });
+  const playbookAgentId =
+    effectiveFilter === 'all' ? (creatableAgents[0]?.id ?? null) : effectiveFilter;
 
   const openCreate = () => {
     if (creatableAgents.length === 0) return;
@@ -468,13 +575,13 @@ export function AgentRoutinesView() {
   const renderMonth = () => (
     <section
       aria-label={t('routinesView.monthCalendarAria', { range: rangeLabel('month', anchor) })}
-      className="overflow-hidden rounded-2xl bg-border"
+      className="ui-card overflow-hidden rounded-2xl bg-surface"
     >
-      <div className="grid grid-cols-7 gap-px bg-border">
+      <div className="grid grid-cols-7 gap-px bg-border/60">
         {weekdayHeaders().map((label) => (
           <div
             key={label}
-            className="bg-surface px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle"
+            className="bg-surface-hover/45 px-2 py-2 text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle"
           >
             {label}
           </div>
@@ -486,8 +593,8 @@ export function AgentRoutinesView() {
             <div
               key={day.key}
               className={cn(
-                'min-h-[112px] bg-background p-1.5',
-                !day.inMonth && 'bg-surface/30',
+                'min-h-[116px] bg-background/50 p-1.5',
+                !day.inMonth && 'bg-surface-hover/30',
               )}
             >
               <button
@@ -496,12 +603,12 @@ export function AgentRoutinesView() {
                 aria-current={day.isToday ? 'date' : undefined}
                 aria-label={t('routinesView.openDayAria', { range: rangeLabel('day', day.date) })}
                 className={cn(
-                  'flex size-5 items-center justify-center rounded-full text-[11px] tabular-nums transition-colors duration-150',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                  'ui-btn-capsule-hover flex size-8 items-center justify-center rounded-full text-[12px] tabular-nums',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
                   day.isToday
                     ? 'bg-accent font-semibold text-accent-foreground'
                     : cn(
-                        'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
+                        'text-foreground-muted',
                         !day.inMonth && 'text-foreground-subtle',
                       ),
                 )}
@@ -526,7 +633,7 @@ export function AgentRoutinesView() {
                       count: entries.length - visible.length,
                       range: rangeLabel('day', day.date),
                     })}
-                    className="w-full rounded px-1.5 text-left text-[10px] text-foreground-subtle hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    className="ui-btn-capsule-hover flex h-8 w-full items-center rounded-lg px-1.5 text-left text-[10.5px] font-medium text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
                   >
                     +{entries.length - visible.length}
                   </button>
@@ -542,25 +649,26 @@ export function AgentRoutinesView() {
   const renderWeek = () => (
     <section
       aria-label={t('routinesView.weekCalendarAria', { range: rangeLabel('week', anchor) })}
-      className="overflow-hidden rounded-2xl bg-border"
+      className="ui-card overflow-hidden rounded-2xl bg-surface"
     >
-      <div className="grid grid-cols-7 gap-px bg-border">
+      <div className="grid grid-cols-7 gap-px bg-border/60">
         {days.map((day, index) => (
-          <div key={`head-${day.key}`} className="bg-surface px-2 py-1.5">
+          <div key={`head-${day.key}`} className="bg-surface-hover/45 px-2 py-1.5">
             <button
               type="button"
               onClick={() => openDay(day)}
               aria-label={t('routinesView.openDayAria', { range: rangeLabel('day', day.date) })}
               className={cn(
-                'flex w-full items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-wider',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                'ui-btn-capsule-hover flex min-h-8 w-full items-center justify-between gap-1 rounded-lg px-1 text-[10px] font-semibold uppercase tracking-wider',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
                 day.isToday ? 'text-accent' : 'text-foreground-subtle',
               )}
+              data-no-scale="true"
             >
               <span>{weekdayHeaders()[index]}</span>
               <span
                 className={cn(
-                  'flex size-5 items-center justify-center rounded-full text-[11px] tabular-nums',
+                  'flex size-6 items-center justify-center rounded-full text-[11px] tabular-nums',
                   day.isToday && 'bg-accent text-accent-foreground',
                 )}
               >
@@ -570,7 +678,7 @@ export function AgentRoutinesView() {
           </div>
         ))}
         {days.map((day) => (
-          <div key={`body-${day.key}`} className="min-h-[240px] bg-background p-2">
+          <div key={`body-${day.key}`} className="min-h-[240px] bg-background/50 p-2">
             <div className="space-y-1">
               {(calendar.get(day.key) ?? []).map((entry) => (
                 <RoutineChip
@@ -591,13 +699,21 @@ export function AgentRoutinesView() {
   const renderDay = () => {
     const entries = calendar.get(days[0]?.key ?? '') ?? [];
     return (
-      <section className="rounded-2xl bg-surface-hover p-2">
+      <section
+        aria-label={t('routinesView.monthCalendarAria', {
+          range: rangeLabel('day', days[0]?.date ?? anchor),
+        })}
+        className="ui-card overflow-hidden rounded-2xl bg-surface"
+      >
         {entries.length === 0 ? (
-          <p className="px-3 py-8 text-center text-[12px] text-foreground-subtle">
-            {t('routinesView.noRoutinesForDay')}
-          </p>
+          <div className="p-2.5">
+            <RoutinesEmptyState
+              icon={CalendarDays}
+              title={t('routinesView.noRoutinesForDay')}
+            />
+          </div>
         ) : (
-          <div className="space-y-0.5">
+          <div className="space-y-1.5 p-2.5">
             {entries.map((entry) => {
               const routine = entry.routine;
               const agent = agentsById[routine.agentId] ?? null;
@@ -611,12 +727,11 @@ export function AgentRoutinesView() {
                   onClick={() => openEdit(routine)}
                   aria-label={t('routinesView.editAria', { title: routine.title })}
                   className={cn(
-                    'flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-hover',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                    !routine.enabled && 'opacity-60',
+                    'flex w-full items-center gap-3 rounded-xl bg-surface/60 px-3 py-2.5 text-left transition-colors hover:bg-surface-hover/70',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
                   )}
                 >
-                  <span className="w-11 shrink-0 text-[11px] tabular-nums text-foreground-muted">
+                  <span className="w-11 shrink-0 text-[11px] font-medium tabular-nums text-foreground-muted">
                     {entry.timeLabel}
                   </span>
                   <AgentAvatar
@@ -624,15 +739,25 @@ export function AgentRoutinesView() {
                     avatar={agent?.avatar ?? DEFAULT_AGENT_AVATAR}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] text-foreground">
-                      {routine.title}
+                    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <span
+                        className={cn(
+                          'truncate text-[13px] font-medium',
+                          routine.enabled ? 'text-foreground' : 'text-foreground-muted',
+                        )}
+                      >
+                        {routine.title}
+                      </span>
+                      {!routine.enabled ? (
+                        <Badge tone="neutral">{t('routinesView.paused')}</Badge>
+                      ) : null}
+                      {meta ? <Badge tone={meta.tone}>{meta.label}</Badge> : null}
                     </span>
-                    <span className="block truncate text-[11px] text-foreground-muted">
+                    <span className="mt-0.5 block truncate text-[11px] text-foreground-muted">
                       {agent?.name ?? t('routinesView.removedAgent')} ·{' '}
                       {routineScheduleLabel(routine)}
                     </span>
                   </span>
-                  {meta ? <Badge tone={meta.tone}>{meta.label}</Badge> : null}
                 </button>
               );
             })}
@@ -643,239 +768,249 @@ export function AgentRoutinesView() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="shrink-0 border-b border-border bg-surface">
-        <PageContent className="flex flex-col gap-3 px-6 py-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="text-[13px] font-semibold">{t('routinesView.title')}</h1>
-              <p className="mt-0.5 text-[12px] text-foreground-muted">{summary}</p>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <PageContent className="px-6 py-5">
+          <RoutinesHeader>
+            <div className="flex flex-wrap items-center gap-3 px-3.5 py-3">
+              <AgentIconTile icon={CalendarDays} size="md" className="size-9" />
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-[15px] font-semibold tracking-tight text-foreground">
+                  {t('routinesView.title')}
+                </h1>
+                <p className="mt-0.5 truncate text-[11.5px] leading-4 text-foreground-muted">
+                  {summary}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <NativeSelect
+                  aria-label={t('routinesView.filterAria')}
+                  value={effectiveFilter}
+                  wrapperClassName="w-52 shrink-0"
+                  className="h-8 rounded-lg text-[12px]"
+                  onChange={(event) =>
+                    setFilterAgentId(
+                      event.target.value === 'all' ? null : event.target.value,
+                    )
+                  }
+                >
+                  <option value="all">{t('routinesView.allAgents')}</option>
+                  {filterAgents.map((agent) => (
+                    <option key={agent.id} value={agent.id}>
+                      {agent.archivedAt !== null
+                        ? t('routineEditor.archivedAgent', { name: agent.name })
+                        : agent.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+                <SegmentedControl
+                  size="sm"
+                  ariaLabel={t('routinesView.viewAria')}
+                  options={VIEW_OPTIONS.map((option) => ({
+                    value: option.value,
+                    label: t(option.labelKey as never),
+                  }))}
+                  value={mode}
+                  onChange={(value) => setMode(value as RoutineCalendarMode)}
+                />
+                <IconButton
+                  label={t('routinesView.reloadAria')}
+                  size="sm"
+                  loading={loading}
+                  onClick={() => void load()}
+                >
+                  <RefreshCw className="size-4" />
+                </IconButton>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={creatableAgents.length === 0}
+                  title={
+                    creatableAgents.length === 0
+                      ? t('routinesView.createAgentFirst')
+                      : undefined
+                  }
+                  onClick={openCreate}
+                >
+                  <Plus aria-hidden="true" className="mr-1.5 size-4" />
+                  {t('routinesView.newRoutine')}
+                </Button>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <NativeSelect
-                aria-label={t('routinesView.filterAria')}
-                value={effectiveFilter}
-                wrapperClassName="w-52 shrink-0"
-                className="h-8 text-[12px]"
-                onChange={(event) =>
-                  setFilterAgentId(
-                    event.target.value === 'all' ? null : event.target.value,
-                  )
-                }
-              >
-                <option value="all">{t('routinesView.allAgents')}</option>
-                {filterAgents.map((agent) => (
-                  <option key={agent.id} value={agent.id}>
-                    {agent.archivedAt !== null
-                      ? t('routineEditor.archivedAgent', { name: agent.name })
-                      : agent.name}
-                  </option>
-                ))}
-              </NativeSelect>
-              <SegmentedControl
-                size="sm"
-                ariaLabel={t('routinesView.viewAria')}
-                options={VIEW_OPTIONS.map((option) => ({
-                  value: option.value,
-                  label: t(option.labelKey as never),
-                }))}
-                value={mode}
-                onChange={(value) => setMode(value as RoutineCalendarMode)}
-              />
-              <IconButton
-                label={t('routinesView.reloadAria')}
-                size="sm"
-                loading={loading}
-                onClick={() => void load()}
-              >
-                <RefreshCw className="size-4" />
-              </IconButton>
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={creatableAgents.length === 0}
-                title={
-                  creatableAgents.length === 0 ? t('routinesView.createAgentFirst') : undefined
-                }
-                onClick={openCreate}
-              >
-                <Plus className="mr-1.5 size-4" />
-                {t('routinesView.newRoutine')}
-              </Button>
-            </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setAnchor(new Date())}
-            >
-              <CalendarDays className="mr-1.5 size-4" />
-              {t('routinesView.today')}
-            </Button>
-            <IconButton
-              label={t('routinesView.previousPeriod')}
-              size="sm"
-              onClick={() => shift(-1)}
-            >
-              <ChevronLeft className="size-4" />
-            </IconButton>
-            <div aria-live="polite" className="flex items-center">
-              {mode === 'month' ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={t('routinesView.chooseMonthAria')}
-                      className="text-[15px] font-semibold tracking-tight text-foreground"
-                    >
-                      {monthLabel(anchor)}
-                      <ChevronDown className="size-4 text-foreground-subtle" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
-                    <DropdownMenuLabel>{anchor.getFullYear()}</DropdownMenuLabel>
-                    {MONTH_KEYS.map((key, index) => (
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 px-3.5 py-2.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setAnchor(new Date())}
+              >
+                <CalendarDays aria-hidden="true" className="mr-1.5 size-4" />
+                {t('routinesView.today')}
+              </Button>
+              <IconButton
+                label={t('routinesView.previousPeriod')}
+                size="sm"
+                onClick={() => shift(-1)}
+              >
+                <ChevronLeft aria-hidden="true" className="size-4" />
+              </IconButton>
+              <div aria-live="polite" className="flex items-center">
+                {mode === 'month' ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={t('routinesView.chooseMonthAria')}
+                        className="text-[15px] font-semibold tracking-tight text-foreground"
+                      >
+                        {monthLabel(anchor)}
+                        <ChevronDown
+                          aria-hidden="true"
+                          className="size-4 text-foreground-subtle"
+                        />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
+                      <DropdownMenuLabel>{anchor.getFullYear()}</DropdownMenuLabel>
+                      {MONTH_KEYS.map((key, index) => (
+                        <DropdownMenuItem
+                          key={key}
+                          checked={anchor.getMonth() === index}
+                          onSelect={() =>
+                            setAnchor(new Date(anchor.getFullYear(), index, 1))
+                          }
+                        >
+                          {t(key as never)}
+                        </DropdownMenuItem>
+                      ))}
+                      <DropdownMenuSeparator />
                       <DropdownMenuItem
-                        key={key}
-                        checked={anchor.getMonth() === index}
                         onSelect={() =>
-                          setAnchor(new Date(anchor.getFullYear(), index, 1))
+                          setAnchor(
+                            new Date(anchor.getFullYear() - 1, anchor.getMonth(), 1),
+                          )
                         }
                       >
-                        {t(key as never)}
+                        {t('routinesView.previousYear', { year: anchor.getFullYear() - 1 })}
                       </DropdownMenuItem>
-                    ))}
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        setAnchor(
-                          new Date(anchor.getFullYear() - 1, anchor.getMonth(), 1),
-                        )
-                      }
-                    >
-                      {t('routinesView.previousYear', { year: anchor.getFullYear() - 1 })}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        setAnchor(
-                          new Date(anchor.getFullYear() + 1, anchor.getMonth(), 1),
-                        )
-                      }
-                    >
-                      {t('routinesView.nextYear', { year: anchor.getFullYear() + 1 })}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : (
-                <p className="px-1 text-[15px] font-semibold tracking-tight">
-                  {rangeLabel(mode, anchor)}
-                </p>
-              )}
+                      <DropdownMenuItem
+                        onSelect={() =>
+                          setAnchor(
+                            new Date(anchor.getFullYear() + 1, anchor.getMonth(), 1),
+                          )
+                        }
+                      >
+                        {t('routinesView.nextYear', { year: anchor.getFullYear() + 1 })}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : (
+                  <p className="px-1 text-[15px] font-semibold tracking-tight text-foreground">
+                    {rangeLabel(mode, anchor)}
+                  </p>
+                )}
+              </div>
+              <IconButton
+                label={t('routinesView.nextPeriod')}
+                size="sm"
+                onClick={() => shift(1)}
+              >
+                <ChevronRight aria-hidden="true" className="size-4" />
+              </IconButton>
             </div>
-            <IconButton
-              label={t('routinesView.nextPeriod')}
-              size="sm"
-              onClick={() => shift(1)}
-            >
-              <ChevronRight className="size-4" />
-            </IconButton>
+          </RoutinesHeader>
+
+          <div className="mt-4 space-y-4">
+            <AgentPlaybooksView agentId={playbookAgentId} />
+
+            {error ? (
+              <div
+                role="alert"
+                className="ui-info-card flex flex-wrap items-center gap-3 rounded-2xl bg-surface/80 px-3.5 py-3"
+              >
+                <AgentIconTile icon={AlertCircle} tone="danger" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[12px] font-medium text-foreground">
+                    {t('routinesView.loadError')}
+                  </p>
+                  <p className="mt-0.5 break-words text-[11px] text-foreground-muted">
+                    {error}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  leftIcon={<RefreshCw aria-hidden="true" className="size-3.5" />}
+                  onClick={() => void load()}
+                >
+                  {t('common:actions.retry')}
+                </Button>
+              </div>
+            ) : null}
+
+            {loading && routines.length === 0 ? (
+              <RoutinesLoadingState
+                label={t('routinesView.loading')}
+                spinnerLabel={t('routinesView.loadingAria')}
+              />
+            ) : (
+              <>
+                {mode === 'month'
+                  ? renderMonth()
+                  : mode === 'week'
+                    ? renderWeek()
+                    : renderDay()}
+
+                <RoutinesSection
+                  titleId="routines-list-heading"
+                  title={t('routinesView.allRoutines')}
+                  icon={ListChecks}
+                  count={rowRoutines.length}
+                >
+                  {rowRoutines.length === 0 ? (
+                    <RoutinesEmptyState
+                      icon={CalendarDays}
+                      title={t('routinesView.emptyTitle')}
+                      description={t('routinesView.emptyDescription')}
+                      action={
+                        creatableAgents.length > 0 ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={openCreate}
+                          >
+                            <Plus aria-hidden="true" className="mr-1.5 size-4" />
+                            {t('routinesView.newRoutine')}
+                          </Button>
+                        ) : undefined
+                      }
+                    />
+                  ) : (
+                    <div className="space-y-1.5">
+                      {rowRoutines.map((routine, index) => (
+                        <RoutineRow
+                          key={routine.id}
+                          routine={routine}
+                          agent={agentsById[routine.agentId] ?? null}
+                          busy={busyId === routine.id}
+                          delay={Math.min(index * 24, 240)}
+                          onEdit={openEdit}
+                          onToggle={(entry) => void toggle(entry)}
+                          onRun={(entry) => void runNow(entry)}
+                          onRuns={setRunsTarget}
+                          onOpenThread={openThread}
+                          onDelete={setDeleteTarget}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </RoutinesSection>
+              </>
+            )}
           </div>
         </PageContent>
-      </header>
-
-      <main className="min-h-0 flex-1 overflow-y-auto">
-        <PageContent className="px-6 py-5">
-          <AgentPlaybooksView
-            agentId={effectiveFilter === 'all' ? (creatableAgents[0]?.id ?? null) : effectiveFilter}
-          />
-          {error ? (
-            <div
-              role="alert"
-              className="mb-4 rounded-xl bg-danger-soft px-3 py-2 text-[12px] text-danger"
-            >
-              <p className="font-medium">{t('routinesView.loadError')}</p>
-              <p className="mt-0.5 text-[11px] opacity-80">{error}</p>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="mt-1 px-0"
-                onClick={() => void load()}
-              >
-                {t('common:actions.retry')}
-              </Button>
-            </div>
-          ) : null}
-
-          {loading && routines.length === 0 ? (
-            <div
-              role="status"
-              className="flex min-h-60 items-center justify-center gap-2 text-[13px] text-foreground-muted"
-            >
-              <Spinner size="sm" label={t('routinesView.loadingAria')} />
-              {t('routinesView.loading')}
-            </div>
-          ) : (
-            <div className="space-y-5">
-              {mode === 'month' ? renderMonth() : mode === 'week' ? renderWeek() : renderDay()}
-
-              <section aria-labelledby="routines-list-heading" className="space-y-2">
-                <div className="flex items-end justify-between gap-3">
-                  <h2
-                    id="routines-list-heading"
-                    className="text-[11px] font-semibold uppercase tracking-wider text-foreground-subtle"
-                  >
-                    {t('routinesView.allRoutines')}
-                  </h2>
-                  <span className="text-[11px] text-foreground-subtle">
-                    {rowRoutines.length}
-                  </span>
-                </div>
-                {rowRoutines.length === 0 ? (
-                  <div className="rounded-2xl border-dashed px-4 py-8 text-center">
-                    <p className="text-[13px] font-medium text-foreground">
-                      {t('routinesView.emptyTitle')}
-                    </p>
-                    <p className="mt-1 text-[12px] text-foreground-muted">
-                      {t('routinesView.emptyDescription')}
-                    </p>
-                    {creatableAgents.length > 0 ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        className="mt-4"
-                        onClick={openCreate}
-                      >
-                        <Plus className="mr-1.5 size-4" />
-                        {t('routinesView.newRoutine')}
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {rowRoutines.map((routine) => (
-                      <RoutineRow
-                        key={routine.id}
-                        routine={routine}
-                        agent={agentsById[routine.agentId] ?? null}
-                        busy={busyId === routine.id}
-                        onEdit={openEdit}
-                        onToggle={(entry) => void toggle(entry)}
-                        onRun={(entry) => void runNow(entry)}
-                        onRuns={setRunsTarget}
-                        onOpenThread={openThread}
-                        onDelete={setDeleteTarget}
-                      />
-                    ))}
-                  </div>
-                )}
-              </section>
-            </div>
-          )}
-        </PageContent>
-      </main>
+      </div>
 
       <AgentRoutineEditorDialog
         open={editor !== null}

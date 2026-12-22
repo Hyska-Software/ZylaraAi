@@ -82,7 +82,8 @@ describe('ThinkingLevelSlider', () => {
 
     const card = container.firstElementChild as HTMLElement;
     const track = container.querySelector('[data-level-color]') as HTMLElement;
-    expect(card.className).toContain('bg-background');
+    expect(card.className).toContain('bg-surface');
+    expect(card.className).toContain('ring-1');
     expect(card.className).toContain('focus-within:ring-2');
     expect(card.className).toContain('focus-within:ring-accent/40');
     expect(card.className).toContain('focus-within:ring-offset-background');

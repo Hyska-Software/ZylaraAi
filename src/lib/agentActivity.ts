@@ -22,6 +22,7 @@ export interface AgentActivitySource {
   tasks: AgentTask[];
   attentionTasks: AgentTask[];
   activeTurns: ActiveTurnInfo[];
+  isLoading: boolean;
   error: string | null;
   reload: () => Promise<void>;
 }
@@ -35,6 +36,7 @@ export function useAgentActivity(active: boolean): AgentActivitySource {
   const [tasks, setTasks] = useState<AgentTask[]>([]);
   const [activeTurns, setActiveTurns] = useState<ActiveTurnInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   const reload = useCallback(async () => {
     // Wrap each call: a mocked/partial API can throw synchronously, and
@@ -50,6 +52,7 @@ export function useAgentActivity(active: boolean): AgentActivitySource {
       setError(String(taskList.reason));
     }
     setActiveTurns(turnList.status === 'fulfilled' ? turnList.value : []);
+    setHasLoaded(true);
   }, []);
 
   useEffect(() => {
@@ -69,7 +72,14 @@ export function useAgentActivity(active: boolean): AgentActivitySource {
     [tasks],
   );
 
-  return { tasks, attentionTasks, activeTurns, error, reload };
+  return {
+    tasks,
+    attentionTasks,
+    activeTurns,
+    isLoading: active && !hasLoaded,
+    error,
+    reload,
+  };
 }
 
 /** Human label for a conversation shown in a cross-agent activity list. */

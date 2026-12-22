@@ -15,17 +15,27 @@ import { runPluginHostAction } from '@/lib/plugins/ui/hostActions';
 import { PluginFrame } from '@/lib/plugins/frame';
 import { usePluginUi } from '@/lib/plugins/ui/registry';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
+import { cn } from '@/lib/utils';
 import { PluginBoundary } from './PluginBoundary';
+
+export interface PluginDockTabHostProps {
+  layout: LayoutMode;
+  tabKey: string;
+  className?: string;
+  /**
+   * `panel` renders the plugin body inside the compact Clesson panel card
+   * (used by the Agents layout): padded `bg-surface` body, `.ui-card` frame and
+   * its own vertical scroll. `default` keeps the raised surface for Chat/Code.
+   */
+  appearance?: 'default' | 'panel';
+}
 
 export function PluginDockTabHost({
   layout,
   tabKey,
   className,
-}: {
-  layout: LayoutMode;
-  tabKey: string;
-  className?: string;
-}) {
+  appearance = 'default',
+}: PluginDockTabHostProps) {
   const ui = usePluginUi();
   const prefs = usePluginUiPrefs();
   const conversationId = useChatStore((state) => state.activeId);
@@ -48,6 +58,52 @@ export function PluginDockTabHost({
     panelId: tab.tabId,
     conversationId,
   };
+  const body = (
+    <>
+      {TabComponent ? (
+        <PluginBoundary plugin={tab.plugin}>
+          <TabComponent
+            plugin={tab.plugin}
+            layout={layout}
+            conversationId={conversationId}
+            tab={tab.tabId}
+          />
+        </PluginBoundary>
+      ) : tab.entry ? (
+        <PluginFrame
+          key={`${tab.pluginId}:${tab.entry}:${layout}`}
+          plugin={tab.plugin}
+          entry={tab.entry}
+          kind="dock"
+          title={title}
+          context={context}
+          className="h-full min-h-0"
+          maxHeight={100_000}
+          minHeight={240}
+          onHostAction={(action, params) => runPluginHostAction(tab.plugin, action, params)}
+        />
+      ) : null}
+    </>
+  );
+
+  if (appearance === 'panel') {
+    return (
+      <div
+        className={cn(
+          'flex h-full min-h-0 flex-col bg-surface p-2.5 @min-[28rem]:p-3',
+          className,
+        )}
+        data-plugin-dock-tab={tab.key}
+        role="region"
+        aria-label={title}
+      >
+        <div className="ui-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-surface">
+          <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={className ?? 'flex h-full min-h-0 flex-col bg-surface-raised'}
@@ -55,31 +111,7 @@ export function PluginDockTabHost({
       role="region"
       aria-label={title}
     >
-      <div className="min-h-0 flex-1">
-        {TabComponent ? (
-          <PluginBoundary plugin={tab.plugin}>
-            <TabComponent
-              plugin={tab.plugin}
-              layout={layout}
-              conversationId={conversationId}
-              tab={tab.tabId}
-            />
-          </PluginBoundary>
-        ) : tab.entry ? (
-          <PluginFrame
-            key={`${tab.pluginId}:${tab.entry}:${layout}`}
-            plugin={tab.plugin}
-            entry={tab.entry}
-            kind="dock"
-            title={title}
-            context={context}
-            className="h-full min-h-0"
-            maxHeight={100_000}
-            minHeight={240}
-            onHostAction={(action, params) => runPluginHostAction(tab.plugin, action, params)}
-          />
-        ) : null}
-      </div>
+      <div className="min-h-0 flex-1">{body}</div>
     </div>
   );
 }

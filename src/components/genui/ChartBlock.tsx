@@ -39,11 +39,13 @@ export function ChartBlock({ spec, code, title, className }: ChartBlockProps) {
   const heading = title ?? chart.title;
 
   return (
-    <div className={cn('my-3 rounded-2xl border border-border bg-surface-raised p-4', className)}>
-      {heading ? (
-        <h4 className="mb-3 text-[13px] font-semibold tracking-tight text-foreground">{heading}</h4>
-      ) : null}
-      <ChartSvg spec={chart} />
+    <div className={cn('genui-root genui-card genui-reveal my-3', className)}>
+      <div className="genui-card-body flex flex-col gap-3">
+        {heading ? (
+          <h4 className="text-[13px] font-semibold tracking-tight text-foreground">{heading}</h4>
+        ) : null}
+        <ChartSvg spec={chart} />
+      </div>
     </div>
   );
 }

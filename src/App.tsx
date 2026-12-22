@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Toaster, toast } from 'sonner';
+import { toast } from 'sonner';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { listen } from '@tauri-apps/api/event';
 import { AppShell } from '@/components/layout/AppShell';
@@ -27,7 +27,7 @@ import { PluginDockPanel } from '@/components/plugins/ui/PluginDockPanel';
 import { dockTabsForLayout } from '@/lib/plugins/ui/dock';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import { CommandPalette } from '@/components/palette/CommandPalette';
-import { TooltipProvider } from '@/components/ui';
+import { AppToaster, TooltipProvider } from '@/components/ui';
 import {
   useAgentStore,
   useAgentSuggestionStore,
@@ -802,12 +802,9 @@ export default function App() {
         <PluginSafeModeBanner />
         <PluginUiDisabledBanner />
       </ErrorBoundary>
-      <Toaster
-        className="zylara-toaster"
-        position="bottom-right"
+      <AppToaster
         theme={dark ? 'dark' : 'light'}
-        closeButton
-        toastOptions={{ closeButtonAriaLabel: t('common:shell.toasts.dismiss') }}
+        dismissLabel={t('common:shell.toasts.dismiss')}
       />
     </TooltipProvider>
   );

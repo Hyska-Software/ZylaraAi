@@ -22,7 +22,7 @@ export interface ThinkingLevelSliderProps {
   className?: string;
 }
 
-const THUMB_SIZE = 40;
+const THUMB_SIZE = 20;
 /** The track starts/ends half a thumb inside the wrapper so the thumb never clips. */
 const TRACK_INSET = THUMB_SIZE / 2;
 const DOTS = 6;
@@ -139,7 +139,7 @@ export function ThinkingLevelSlider({
   return (
     <div
       className={cn(
-        'flex flex-col gap-3 rounded-xl bg-background p-4',
+        'flex flex-col gap-3 rounded-xl bg-surface p-4 ring-1 ring-inset ring-border shadow-popover',
         'focus-within:ring-2 focus-within:ring-accent/40 focus-within:ring-offset-2 focus-within:ring-offset-background',
         className,
       )}
@@ -151,12 +151,12 @@ export function ThinkingLevelSlider({
             disabled={disabled}
             onClick={onBack}
             aria-label={t('thinking.backToList')}
-            className="rounded-md p-1 text-foreground-muted hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+            className="ui-btn-capsule-hover flex size-8 shrink-0 items-center justify-center rounded-lg text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-50"
           >
             <ChevronLeft aria-hidden className="size-4" strokeWidth={1.75} />
           </button>
         ) : (
-          <span aria-hidden className="size-6 shrink-0" />
+          <span aria-hidden className="size-8 shrink-0" />
         )}
         <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5 text-center">
           <span className="max-w-full truncate text-sm font-semibold text-foreground">
@@ -171,14 +171,14 @@ export function ThinkingLevelSlider({
           disabled={disabled}
           onClick={handleReset}
           aria-label={t('thinking.resetAria')}
-          className="rounded-md p-1 text-foreground-muted hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+          className="ui-btn-capsule-hover flex size-8 shrink-0 items-center justify-center rounded-lg text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-50"
         >
           <RotateCcw aria-hidden className="size-4" strokeWidth={1.75} />
         </button>
       </div>
 
-      <div className="relative h-12 rounded-full" data-level-color={color}>
-        <div className="absolute inset-x-5 top-1/2 h-8 -translate-y-1/2 overflow-hidden rounded-full bg-surface-active">
+      <div className="relative h-10 rounded-full" data-level-color={color}>
+        <div className="absolute inset-x-2.5 top-1/2 h-2 -translate-y-1/2 overflow-hidden rounded-full bg-surface-active ring-1 ring-inset ring-border">
           <div
             className="h-full rounded-full transition-[width,background-color] duration-150 ease-out motion-reduce:transition-none"
             style={{ width: `${percent}%`, background: color }}
@@ -201,8 +201,11 @@ export function ThinkingLevelSlider({
 
         <span
           aria-hidden
-          className="pointer-events-none absolute top-1/2 z-10 size-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground transition-[left,box-shadow] duration-150 ease-out motion-reduce:transition-none"
-          style={{ left: thumbLeft(fraction), boxShadow: `0 0 0 3px ${color}` }}
+          className="pointer-events-none absolute top-1/2 z-10 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground transition-[left,box-shadow] duration-150 ease-out motion-reduce:transition-none"
+          style={{
+            left: thumbLeft(fraction),
+            boxShadow: `0 0 0 2px ${color}, 0 6px 16px -6px ${color}`,
+          }}
         />
 
         <input
@@ -220,7 +223,7 @@ export function ThinkingLevelSlider({
           onPointerCancel={() => setPreview(null)}
           onKeyUp={handleKeyUp}
           className={cn(
-            'absolute left-5 top-1/2 z-20 h-12 w-[calc(100%-2.5rem)] -translate-y-1/2 cursor-pointer appearance-none bg-transparent opacity-0',
+            'absolute left-2.5 top-1/2 z-20 h-10 w-[calc(100%-1.25rem)] -translate-y-1/2 cursor-pointer appearance-none bg-transparent opacity-0',
             'disabled:cursor-not-allowed',
           )}
         />

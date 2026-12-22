@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const mocks = vi.hoisted(() => ({
@@ -200,7 +200,7 @@ describe('GitHubIssueView', () => {
     renderView();
 
     await screen.findByRole('heading', { name: /Crash when opening the Changes tab/ });
-    await user.click(screen.getByRole('radio', { name: 'Atividade' }));
+    await user.click(screen.getByRole('tab', { name: 'Atividade' }));
 
     expect(await screen.findByText(/adicionou a label bug/)).toBeTruthy();
     expect(screen.getByText(/atribuiu a octocat/)).toBeTruthy();
@@ -238,5 +238,43 @@ describe('GitHubIssueView', () => {
         clearMilestone: false,
       }),
     );
+  });
+
+  it('aplica as superfícies Clesson no cabeçalho, abas e conversa', async () => {
+    renderView();
+
+    const heading = await screen.findByRole('heading', {
+      name: /Crash when opening the Changes tab/,
+    });
+    expect(heading.closest('.ui-card')).toBeTruthy();
+
+    const tablist = screen.getByRole('tablist');
+    expect(tablist.className).toContain('ui-tabs-list');
+    expect(screen.getByRole('tab', { name: 'Conversa' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Atividade' })).toBeTruthy();
+
+    expect(screen.getByText('Sem descrição').closest('.ui-card')).toBeTruthy();
+    expect(document.querySelector('.ui-ambient-canvas')).toBeNull();
+  });
+
+  it('mostra a atividade em uma lista Clesson com truncamento em info-card', async () => {
+    const user = userEvent.setup();
+    renderView();
+
+    await screen.findByRole('heading', { name: /Crash when opening the Changes tab/ });
+    await user.click(screen.getByRole('tab', { name: 'Atividade' }));
+
+    const event = await screen.findByText(/adicionou a label bug/);
+    expect(event.closest('ul')?.className).toContain('ui-info-card');
+    expect(screen.getByText('Atividades mais antigas estão ocultas (limite de páginas)').closest('.ui-info-card')).toBeTruthy();
+  });
+
+  it('renderiza falhas de carregamento no alerta info-card', async () => {
+    mocks.githubIssue.mockRejectedValue(new Error('falhou ao carregar'));
+    renderView();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.className).toContain('ui-info-card');
+    expect(within(alert).getByText(/falhou ao carregar/)).toBeTruthy();
   });
 });

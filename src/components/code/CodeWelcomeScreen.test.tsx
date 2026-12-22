@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/api', () => ({ api: mocks }));
 
-import { useChatStore, useUiStore } from '@/lib/store';
+import { useAppStore, useChatStore, useUiStore } from '@/lib/store';
 import { __resetWorkspacesForTests } from './useWorkspaces';
 import { CodeWelcomeScreen } from './CodeWelcomeScreen';
 
@@ -77,6 +77,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  useAppStore.setState((state) => ({ settings: { ...state.settings, reduceMotion: false } }));
 });
 
 describe('CodeWelcomeScreen — sem workspace', () => {
@@ -160,5 +161,34 @@ describe('CodeWelcomeScreen — com workspace ativo', () => {
     expect(suggestions).toHaveLength(1);
     expect(suggestions[0]).toContain('casos de borda');
     window.removeEventListener('zylara:suggest', listener);
+  });
+
+  it('usa apenas o grid decorativo no fundo, sem glow, e a seção rotulada de sugestões', async () => {
+    const { container } = render(<CodeWelcomeScreen />);
+
+    expect(await screen.findByRole('heading', { name: 'Sugestões' })).toBeTruthy();
+    const grid = container.querySelector('.agent-grid');
+    expect(grid?.closest('[aria-hidden="true"]')).toBeTruthy();
+    expect(container.querySelector('.agent-ambient')).toBeNull();
+    expect(container.querySelector('.agent-blob')).toBeNull();
+    expect(container.querySelector('.agent-halo')).toBeNull();
+    expect(container.querySelector('.agent-frame-strong')).toBeNull();
+    const card = screen.getByRole('button', { name: /Escreva testes/ });
+    expect(card.className).toContain('ui-card');
+    expect(card.className).toContain('agent-reveal');
+    expect(card.className).toContain('agent-lift');
+    expect(card.style.animationDelay).not.toBe('');
+  });
+
+  it('remove as transformações e os atrasos das sugestões com reduceMotion', async () => {
+    useAppStore.setState((state) => ({ settings: { ...state.settings, reduceMotion: true } }));
+    render(<CodeWelcomeScreen />);
+
+    const card = await screen.findByRole('button', { name: /Escreva testes/ });
+    expect(card.className).not.toContain('agent-lift');
+    expect(card.style.animationDelay).toBe('');
+    expect(card.querySelector('span[aria-hidden="true"]')?.className).not.toContain(
+      'group-hover:scale-105',
+    );
   });
 });

@@ -18,6 +18,7 @@ import {
   Spinner,
   Tooltip,
 } from '@/components/ui';
+import { RightPanelIconTile } from '@/components/layout/RightPanelPrimitives';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { WorkspaceFileEntry } from '@/lib/types';
@@ -263,7 +264,7 @@ export function FileTree({
 
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)}>
-      <div className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1.5">
+      <div className="flex shrink-0 items-center gap-1 border-b border-border/60 bg-surface/60 px-2 py-1.5">
         <div className="relative min-w-0 flex-1">
           <Search
             aria-hidden
@@ -282,7 +283,7 @@ export function FileTree({
               type="button"
               onClick={() => setQuery('')}
               aria-label={t('code:tree.clearFilter')}
-              className="absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-foreground-subtle transition-colors duration-150 hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="ui-btn-capsule-hover absolute inset-y-0 right-1 my-auto flex size-6 items-center justify-center rounded-lg text-foreground-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               <X aria-hidden className="size-3.5" strokeWidth={2} />
             </button>
@@ -321,10 +322,11 @@ export function FileTree({
       </div>
 
       {error ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-8 text-center">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-danger-soft text-danger">
-            <CircleAlert aria-hidden className="size-4" strokeWidth={1.75} />
-          </span>
+        <div
+          role="alert"
+          className="m-2.5 flex flex-1 flex-col items-center justify-center gap-2 rounded-xl bg-danger-soft/55 px-6 py-8 text-center ring-1 ring-inset ring-danger/20"
+        >
+          <RightPanelIconTile icon={CircleAlert} tone="danger" className="size-9 rounded-xl" />
           <p className="text-[12.5px] font-medium text-foreground">{t('code:tree.errorTitle')}</p>
           <p className="max-w-64 text-[12px] leading-relaxed text-foreground-muted">{error}</p>
         </div>
@@ -333,14 +335,18 @@ export function FileTree({
           {SKELETON_ROWS.map((row) => (
             <div
               key={row}
-              className="h-6 animate-pulse rounded-md bg-surface-hover motion-reduce:animate-none"
+              className="h-6 animate-pulse rounded-md bg-surface-hover/70 motion-reduce:animate-none"
               style={{ width: `${88 - row * 9}%` }}
             />
           ))}
         </div>
       ) : visibleFileCount === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-6 py-8 text-center">
-          <Folder aria-hidden className="size-5 text-foreground-subtle" strokeWidth={1.75} />
+        <div className="m-2.5 flex flex-1 flex-col items-center justify-center gap-1.5 rounded-xl bg-surface/60 px-6 py-8 text-center ring-1 ring-inset ring-border/50">
+          <RightPanelIconTile
+            icon={normalizedQuery ? Search : Folder}
+            tone="neutral"
+            className="size-9 rounded-xl"
+          />
           <p className="text-[12.5px] font-medium text-foreground">
             {normalizedQuery ? t('code:tree.emptySearchTitle') : t('code:tree.emptyTitle')}
           </p>
@@ -396,8 +402,8 @@ export function FileTree({
                   'group flex h-7 cursor-pointer select-none items-center gap-1.5 pr-2 text-[12.5px] outline-none',
                   'transition-colors duration-150 motion-reduce:transition-none',
                   isSelected
-                    ? 'bg-accent-soft text-foreground'
-                    : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
+                    ? 'bg-accent-soft/70 text-foreground'
+                    : 'text-foreground-muted hover:bg-surface-hover/70 hover:text-foreground',
                   'focus-visible:bg-surface-hover focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
                 )}
               >
@@ -463,7 +469,7 @@ export function FileTree({
       {showCount ? (
         <div
           role="status"
-          className="shrink-0 border-t border-border px-3 py-1.5 text-[11px] tabular-nums text-foreground-subtle"
+          className="shrink-0 border-t border-border/60 bg-surface/60 px-3 py-1.5 text-[11px] tabular-nums text-foreground-subtle"
         >
           {t('code:tree.count', { visible: visibleFileCount, total })}
         </div>

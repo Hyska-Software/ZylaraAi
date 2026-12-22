@@ -69,7 +69,7 @@ export function SafeMediaImage({ src, alt, aspect, className, imageClassName }: 
         role="img"
         aria-label={alt || t('media.unavailable')}
         className={cn(
-          'flex items-center justify-center rounded-lg border border-dashed border-border bg-surface text-[11px] text-foreground-subtle',
+          'genui-empty flex items-center justify-center text-[11px]',
           ratio,
           className,
         )}
@@ -85,7 +85,7 @@ export function SafeMediaImage({ src, alt, aspect, className, imageClassName }: 
       alt={alt}
       loading="lazy"
       onError={() => setBroken(true)}
-      className={cn('w-full rounded-lg border border-border bg-surface', ratio, className, imageClassName)}
+      className={cn('genui-media w-full', ratio, className, imageClassName)}
     />
   );
 }
@@ -110,7 +110,7 @@ export function GenUISvgVisual({
         role="img"
         aria-label={alt || t('media.unavailable')}
         className={cn(
-          'flex items-center justify-center rounded-lg border border-dashed border-border bg-surface text-[11px] text-foreground-subtle',
+          'genui-empty flex items-center justify-center text-[11px]',
           aspectClass(aspect),
           className,
         )}
@@ -124,7 +124,7 @@ export function GenUISvgVisual({
       role="img"
       aria-label={alt || t('media.unavailable')}
       className={cn(
-        'flex items-center justify-center overflow-hidden rounded-lg border border-border bg-surface [&_svg]:max-h-full [&_svg]:max-w-full',
+        'genui-media flex items-center justify-center [&_svg]:max-h-full [&_svg]:max-w-full',
         aspectClass(aspect),
         className,
       )}
@@ -181,12 +181,17 @@ export function ExternalButton({
         if (safe) void openExternal(href);
       }}
       className={cn(
-        'inline-flex max-w-full shrink-0 items-center gap-1 self-start rounded-lg px-2 py-1 text-[11px] font-medium text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-default disabled:text-foreground-subtle',
+        'ui-btn-capsule-hover genui-link group/ext inline-flex max-w-full shrink-0 items-center gap-1 self-start rounded-lg px-2 py-1 text-[11px] font-medium text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-default disabled:text-foreground-subtle',
         className,
       )}
     >
       {children ?? <span className="truncate">{label}</span>}
-      {showIcon ? <ExternalLink aria-hidden className="size-3 shrink-0" /> : null}
+      {showIcon ? (
+        <ExternalLink
+          aria-hidden
+          className="size-3 shrink-0 transition-transform duration-150 group-hover/ext:translate-x-0.5 group-hover/ext:-translate-y-0.5"
+        />
+      ) : null}
     </button>
   );
 }
@@ -197,14 +202,14 @@ export function PlayOverlay({ duration }: { duration?: string }) {
   return (
     <>
       <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <span className="flex size-9 items-center justify-center rounded-full border border-border bg-surface">
+        <span className="genui-chip flex size-9 items-center justify-center rounded-full bg-surface/75 backdrop-blur-sm">
           <svg viewBox="0 0 20 20" className="size-4 translate-x-px fill-foreground">
             <path d="M5 3.5v13l11-6.5z" />
           </svg>
         </span>
       </span>
       {duration ? (
-        <span className="absolute bottom-1.5 right-1.5 rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-foreground">
+        <span className="genui-chip absolute bottom-1.5 right-1.5 rounded-md px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-foreground">
           {duration}
         </span>
       ) : null}

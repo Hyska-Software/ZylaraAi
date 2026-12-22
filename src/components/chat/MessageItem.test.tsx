@@ -191,6 +191,7 @@ describe('MessageItem — mensagem normal do usuário (regressão)', () => {
     renderMessage(message());
 
     expect(screen.getByText('Ajuste os arquivos.')).toBeTruthy();
+    expect(screen.getByText('Ajuste os arquivos.').className).toContain('ui-user-bubble');
     expect(screen.getByRole('button', { name: 'Copiar mensagem' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Editar mensagem' })).toBeTruthy();
     expect(screen.queryByRole('separator')).toBeNull();
@@ -382,5 +383,52 @@ describe('MessageItem — falha persistida', () => {
     );
 
     expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
+  });
+});
+
+describe('MessageItem — superfícies Clesson', () => {
+  it('usa cápsula viva com spinner circular enquanto a resposta é gerada', () => {
+    render(
+      <MessageItem
+        message={message({
+          id: 'a-live',
+          role: 'assistant',
+          content: '',
+          status: 'streaming',
+        })}
+        isStreaming
+        isGroupStart
+        streamPhase="starting"
+      />,
+    );
+
+    const status = screen.getByRole('status');
+    expect(status.className).toContain('ui-chat-capsule');
+    expect(status.getAttribute('data-live')).toBe('true');
+    expect(status.querySelector('svg.animate-spin')).not.toBeNull();
+    expect(status.querySelector('.ui-chat-typing-dot')).toBeNull();
+    expect(status.textContent).toContain('Gerando resposta');
+  });
+
+  it('renderiza a falha como alerta Clesson com tone danger', () => {
+    renderMessage(
+      message({
+        id: 'a-alert',
+        role: 'assistant',
+        content: '',
+        status: 'error',
+        error: {
+          message: 'quota',
+          code: 'plan_limit',
+          hint: 'Limite de uso atingido.',
+          retryable: false,
+          attempts: 1,
+        },
+      }),
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(alert.className).toContain('ui-chat-alert');
+    expect(alert.getAttribute('data-tone')).toBe('danger');
   });
 });

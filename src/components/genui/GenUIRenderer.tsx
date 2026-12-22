@@ -63,6 +63,7 @@ import {
   GenUITestRun,
 } from './components/GenUIWorkCards';
 import { GenUIAgentCard } from './components/GenUIAgentCard';
+import { cardHasActions, cardRole } from './genuiVariants';
 import { GenUICarousel, GenUIFlashcards, GenUIQuiz, GenUIWalkthrough } from './components/GenUIInteractions';
 import {
   GenUIAnnotatedCode,
@@ -93,7 +94,7 @@ interface RenderNodeProps {
 /** Fallback discreto: nunca descartar um componente em silêncio. */
 function GenUIFallback({ message }: { message: string }) {
   return (
-    <p className="rounded-xl border border-dashed border-border bg-surface px-3 py-2.5 text-xs text-foreground-subtle">
+    <p className="genui-empty genui-reveal px-3 py-2.5 text-xs">
       {message}
     </p>
   );
@@ -131,7 +132,11 @@ function GenUINode({ node, depth, surface }: RenderNodeProps) {
 
   switch (node.type) {
     case 'card':
-      return <GenUICard props={props}>{children}</GenUICard>;
+      return (
+        <GenUICard props={props} role={cardRole(node)} hasActions={cardHasActions(node)}>
+          {children}
+        </GenUICard>
+      );
     case 'stack':
       return <GenUIStack props={props}>{children}</GenUIStack>;
     case 'grid':
@@ -285,17 +290,23 @@ function GenUITabs({ node, depth, surface }: RenderNodeProps) {
   if (!panels.length) return <GenUIFallback message={t('renderer.emptyTabs')} />;
 
   return (
-    <Tabs defaultValue={`${baseId}-0`} className="w-full">
-      {/* h-auto + p-0.5: o pill agora tem 32px e pode quebrar linha sem vazar do fundo. */}
-      <TabsList className="mb-3 h-auto max-w-full flex-wrap p-0.5">
+    <Tabs defaultValue={`${baseId}-0`} className="genui-tabs w-full">
+      {/* Rail compacto (padrão context trigger/CompactRail): uma única pílula
+          com separadores finos e indicador deslizante por cima. */}
+      <TabsList className="genui-tabs-list mb-3 max-w-full flex-nowrap justify-start overflow-x-auto p-0.5 scrollbar-none">
         {panels.map((panel, index) => (
-          <TabsTrigger key={index} value={`${baseId}-${index}`} variant="pill">
+          <TabsTrigger
+            key={index}
+            value={`${baseId}-${index}`}
+            variant="pill"
+            className="genui-tab-trigger"
+          >
             {propString(panel.props, 'label', propString(panel.props, 'title', t('renderer.defaultTab', { index: index + 1 })))}
           </TabsTrigger>
         ))}
       </TabsList>
       {panels.map((panel, index) => (
-        <TabsContent key={index} value={`${baseId}-${index}`} className="flex flex-col gap-3">
+        <TabsContent key={index} value={`${baseId}-${index}`} className="genui-tab-panel flex flex-col gap-3">
           <GenUINode node={panel} depth={depth + 1} surface={surface} />
         </TabsContent>
       ))}
@@ -327,7 +338,13 @@ export interface GenUIRendererProps {
 /** Renders a sanitized generative UI spec using only whitelisted primitives. */
 export function GenUIRenderer({ spec, className, surface = 'chat' }: GenUIRendererProps) {
   return (
-    <div className={cn('flex min-w-0 flex-col gap-3 text-[13.5px] leading-relaxed text-foreground', className)}>
+    <div
+      data-genui-surface={surface}
+      className={cn(
+        'genui-root genui-stagger flex min-w-0 flex-col text-[13.5px] leading-relaxed text-foreground',
+        className,
+      )}
+    >
       {spec.components.map((component, index) => (
         <GenUINode key={index} node={component} depth={0} surface={surface} />
       ))}

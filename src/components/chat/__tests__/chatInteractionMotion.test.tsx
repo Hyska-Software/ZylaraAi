@@ -76,7 +76,7 @@ describe('chat interaction classes', () => {
     expect(actions?.className).not.toContain('translate');
   });
 
-  it('lifts citation chips only when motion is allowed', () => {
+  it('uses the capsule hover on citation chips instead of the old lift', () => {
     const chip = () =>
       screen.getByRole('button', { name: /site1\.com/ });
 
@@ -88,7 +88,8 @@ describe('chat interaction classes', () => {
         ]}
       />,
     );
-    expect(chip().className).toContain('hover:-translate-y-px');
+    expect(chip().className).toContain('ui-chat-source-chip');
+    expect(chip().className).not.toContain('hover:-translate-y-px');
     unmount();
 
     setReducedMotion(true);
@@ -105,15 +106,21 @@ describe('chat interaction classes', () => {
   it('gives welcome suggestion cards motion only when it is allowed', () => {
     setReducedMotion(false);
     const { unmount } = render(<WelcomeScreen />);
-    const iconTile = screen.getByRole('button', { name: /Pesquisar na web/ }).firstElementChild;
-    // The card lift itself is driven by motion's inline transform; the icon
-    // tile is the CSS-assertable part of the same hover feedback.
-    expect(iconTile?.className).toContain('group-hover:scale-105');
+    const card = screen.getByRole('button', { name: /Pesquisar na web/ });
+    const iconTile = card.firstElementChild;
+    // The card lift is CSS (`.agent-lift`); the icon tile keeps no hover zoom.
+    expect(card.className).toContain('agent-lift');
+    expect(card.className).toContain('agent-reveal');
+    expect(card.style.animationDelay).not.toBe('');
+    expect(iconTile?.className).not.toContain('group-hover:scale-105');
     unmount();
 
     setReducedMotion(true);
     render(<WelcomeScreen />);
-    const reducedTile = screen.getByRole('button', { name: /Pesquisar na web/ }).firstElementChild;
+    const reducedCard = screen.getByRole('button', { name: /Pesquisar na web/ });
+    const reducedTile = reducedCard.firstElementChild;
+    expect(reducedCard.className).not.toContain('agent-lift');
+    expect(reducedCard.style.animationDelay).toBe('');
     expect(reducedTile?.className).not.toContain('group-hover:scale-105');
   });
 });

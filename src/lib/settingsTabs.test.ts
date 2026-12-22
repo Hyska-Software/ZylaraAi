@@ -18,8 +18,9 @@ describe('settings tab contract', () => {
     expect(new Set(grouped).size).toBe(grouped.length);
   });
 
-  it('accepts the updates tab and plugin-owned tabs', () => {
+  it('accepts the updates tab, the voice tab and plugin-owned tabs', () => {
     expect(isSettingsTabId('updates')).toBe(true);
+    expect(isSettingsTabId('voice')).toBe(true);
     expect(isSettingsTabId('plugin:acme:panel')).toBe(true);
     expect(isSettingsTabId('plugin:acme')).toBe(false);
     expect(isSettingsTabId('unknown')).toBe(false);

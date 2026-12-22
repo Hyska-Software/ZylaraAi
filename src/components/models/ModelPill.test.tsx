@@ -247,9 +247,13 @@ describe('ModelPill (closed state)', () => {
     const nameSpan = screen.getByText('DeepSeek V4.1 Flash');
     expect(nameSpan.className).toContain('max-w-36');
     expect(nameSpan.className).toContain('@max-[42rem]:hidden');
+    // The queue/send-now actions widen the row by ~5rem, so the labels also
+    // collapse below 52rem while the toolbar flags queue actions.
+    expect(nameSpan.className).toContain('@max-[52rem]:[[data-composer-queue]_&]:hidden');
     const effortSpan = screen.getByText('Máximo');
     expect(effortSpan.className).toContain('max-w-32');
     expect(effortSpan.className).toContain('@max-[42rem]:hidden');
+    expect(effortSpan.className).toContain('@max-[52rem]:[[data-composer-queue]_&]:hidden');
     expect(modelTrigger().getAttribute('title')).toBe('DeepSeek V4.1 Flash');
     expect(thinkingTrigger().getAttribute('title')).toBe('Máximo');
   });
@@ -292,8 +296,28 @@ describe('ModelPill (closed state)', () => {
     );
 
     expect(html).toContain('GLM-5.3-Flash');
+    expect(html).toContain('h-8');
     expect(html).toContain('h-7');
-    expect(html).not.toContain('h-8');
+    expect(html).not.toMatch(/class="[^"]*\bh-9\b/);
+  });
+
+  it('groups model and effort in one borderless tokenized Clesson switcher without a divider', () => {
+    const html = closedMarkup(<ModelPill providerId={GO} modelId={CURRENT_MODEL} />);
+
+    expect(html).toContain('rounded-xl');
+    expect(html).toContain('bg-background');
+    expect(html).toContain('h-9');
+    expect(html).toContain('h-[30px]');
+    expect(html).toContain('font-bold');
+    expect(html).not.toContain('rounded-l-full');
+    expect(html).not.toContain('rounded-r-full');
+    expect(html).not.toContain('w-px');
+
+    renderPill(<ModelPill providerId={GO} modelId={CURRENT_MODEL} />);
+    const switcher = modelTrigger().parentElement as HTMLElement;
+    expect(switcher.className).not.toContain('ring-1');
+    expect(switcher.className).not.toContain('ring-border');
+    expect(switcher.className).not.toContain('focus-within:ring');
   });
 });
 

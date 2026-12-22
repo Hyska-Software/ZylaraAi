@@ -42,22 +42,17 @@ import {
 import { effectivePlanMode, useChatStore, useCodeStore, useUiStore } from '@/lib/store';
 import type { GoalAction, GoalRound, GoalStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import {
+  COMPOSER_TOOL_ACTIVE_CLASS,
+  COMPOSER_TOOL_CLASS,
+  COMPOSER_TOOL_ICON_CLASS,
+} from './composerStyles';
 import { requestGoalCreation } from './commands';
 
 /** Rounds vazio estável (evita recriar o array a cada render). */
 const EMPTY_ROUNDS: GoalRound[] = [];
 
 type GoalTone = 'neutral' | 'accent' | 'warning' | 'danger' | 'success';
-
-/** Fundo do pill por tom do estado (tokens do design system). */
-const TONE_PILL: Record<GoalTone, string> = {
-  neutral:
-    'bg-transparent text-foreground-muted hover:bg-surface-hover hover:text-foreground',
-  accent: 'bg-accent-soft text-foreground hover:bg-accent-soft',
-  warning: 'bg-warning-soft text-foreground hover:bg-warning-soft',
-  danger: 'bg-danger-soft text-foreground hover:bg-danger-soft',
-  success: 'bg-success-soft text-foreground hover:bg-success-soft',
-};
 
 /** Cor do ícone por tom (o texto mantém contraste AA sobre o fundo suave). */
 const TONE_ICON: Record<GoalTone, string> = {
@@ -73,8 +68,7 @@ const TONE_ICON: Record<GoalTone, string> = {
  * texto). Estado é comunicado por cor do ícone, spinner durante a rodada e
  * `aria-label`/tooltip completos; rounds/detalhes ficam no popover.
  */
-const ICON_PILL_CLASS_NAME =
-  'flex size-8 shrink-0 items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-60';
+const ICON_PILL_CLASS_NAME = cn(COMPOSER_TOOL_CLASS, COMPOSER_TOOL_ICON_CLASS);
 
 /** Short attention label for the pill's `title` (pause/block reason). */
 function statusHint(
@@ -272,16 +266,11 @@ export function GoalControls({
             aria-label={goalIntent ? t('goal.disable') : t('goal.create')}
             aria-pressed={goalIntent}
             onClick={toggleGoalIntent}
-            className={cn(
-              ICON_PILL_CLASS_NAME,
-              goalIntent
-                ? ' bg-accent-soft'
-                : ' bg-transparent text-foreground-muted hover:bg-surface-hover hover:text-foreground',
-            )}
+            className={cn(ICON_PILL_CLASS_NAME, goalIntent && COMPOSER_TOOL_ACTIVE_CLASS)}
           >
             <Target
               aria-hidden
-              className={cn('size-3.5 shrink-0', goalIntent ? 'text-accent' : undefined)}
+              className={cn('size-4 shrink-0', goalIntent ? 'text-accent' : undefined)}
               strokeWidth={1.75}
             />
           </button>
@@ -289,8 +278,6 @@ export function GoalControls({
       </div>
     );
   }
-
-  const toneClass = TONE_PILL[tone];
 
   return (
     <div className={cn('flex items-center', className)}>
@@ -304,16 +291,17 @@ export function GoalControls({
         <PopoverTrigger asChild>
           <button
             type="button"
+            data-tone={tone}
             aria-label={t('goal.pillAria', { status: statusLabel, round: roundLabel })}
             title={pauseHint ?? t('goal.pillTitle', { status: statusLabel, round: roundLabel })}
-            className={cn(ICON_PILL_CLASS_NAME, toneClass)}
+            className={ICON_PILL_CLASS_NAME}
           >
             {running && !reduceMotion ? (
               <Spinner size="xs" className={cn('shrink-0', TONE_ICON[tone])} />
             ) : (
               <Target
                 aria-hidden
-                className={cn('size-3.5 shrink-0', TONE_ICON[tone])}
+                className={cn('size-4 shrink-0', TONE_ICON[tone])}
                 strokeWidth={1.75}
               />
             )}
@@ -329,12 +317,12 @@ export function GoalControls({
         >
           <div
             aria-busy={busy || running || undefined}
-            className="flex max-h-[min(70vh,34rem)] flex-col gap-2 overflow-y-auto overscroll-contain p-2"
+            className="flex max-h-[min(70vh,34rem)] flex-col gap-2.5 overflow-y-auto overscroll-contain p-3"
           >
             {running ? (
               <p
                 role="status"
-                className="flex items-center gap-1.5 rounded-lg bg-accent-soft px-2.5 py-1.5 text-[11px] font-medium leading-relaxed text-foreground"
+                className="flex items-center gap-2 rounded-xl bg-accent-soft px-3 py-2 text-[11.5px] font-medium leading-relaxed text-foreground ring-1 ring-inset ring-accent/25"
               >
                 <Spinner size="xs" className="shrink-0 text-accent" />
                 <span className="min-w-0 break-words">{t('goal.running')}</span>
@@ -352,7 +340,7 @@ export function GoalControls({
             {confirmComplete ? (
               <div
                 role="status"
-                className="flex flex-col gap-2 rounded-lg bg-surface px-2.5 py-2"
+                className="flex flex-col gap-2.5 rounded-xl bg-surface px-3 py-2.5 ring-1 ring-inset ring-border/70"
               >
                 <p className="text-[12px] leading-relaxed text-foreground">
                   {t('goal.confirmBody')}
@@ -381,7 +369,7 @@ export function GoalControls({
             ) : null}
 
             {running ? (
-              <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
+              <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
                 <Button
                   size="sm"
                   variant="secondary"
@@ -396,7 +384,7 @@ export function GoalControls({
                 </span>
               </div>
             ) : goal.status === 'active' && goal.autoContinue ? (
-              <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
+              <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
                 <Button
                   size="sm"
                   variant="secondary"

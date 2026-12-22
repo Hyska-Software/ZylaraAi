@@ -610,8 +610,7 @@ pub struct ContextStats { pub used: u32, pub window: u32, pub output_cap: u32, p
   em `assistant_message.usage` (com `durationMs`). O renderer precifica com o catálogo
   (`src/lib/sessionCost.ts`) e o `CodeContextMeterChip` relê o valor derivado no máximo a cada 10 s
   enquanto o turno roda (rede de segurança para evento perdido; ocioso não mantém timer).
-- Compactação é registrada em `context/compacted` (`{messages, tokensFreed}`), separada do medidor;
-  o contador `compacted` do `ContextStats` é o total de mensagens resumidas e é somado ao breakdown
+- Compactação é registrada em `context/compacted` (`{messages, tokensFreed, method?, fallbackFrom?, afterMessageId?}`), separada do medidor; `afterMessageId` é a âncora visual no transcript (mensagem após a qual o divisor aparece; auto = mensagem do usuário do turno, manual = última mensagem estável). `method`/`fallbackFrom` alimentam o selo do divisor e eventos antigos com só `{messages, tokensFreed}` continuam válidos. `session::compaction_marks` projeta o histórico cronológico com `id = compaction-<seq>`; o comando `get_conversation` anexa essas marcas em `ConversationDetail.compactions`. O contador `compacted` do `ContextStats` é o total de mensagens resumidas e é somado ao breakdown
   seguinte. A persistência do medidor é **best-effort**: falha de append em `context/stats` é
   logada e o evento ainda chega à UI; o snapshot mantém o último valor persistido com sucesso.
 
@@ -646,8 +645,7 @@ pub struct ContextStats { pub used: u32, pub window: u32, pub output_cap: u32, p
 - **Falha** (provider erro): não compacta, emite `compaction_failed`, tenta de novo no próximo passo;
   um overflow do provedor dispara **uma** compactação forçada local e retry do mesmo passo.
 - `/compact` manual no composer (v1.5).
-- **UI**: "Contexto compactado — N mensagens resumidas · ~X tokens liberados" como card de sistema;
-  o transcript real permanece visível (só o modelo vê o resumo).
+- **UI**: `CompactionDivider` no transcript (Chat, Code e Agentes) com três estados: **compactando** (spinner + dica, `role=status`, `aria-busy`, antes da resposta em streaming), **compactado** (“Contexto compactado — N mensagens resumidas · ~X tokens liberados”, selo de método e fallback; `role=separator`) e **falha** (aviso não bloqueante com a mensagem, `role=status`). As marcas concluídas são ancoradas após `afterMessageId` (eventos legados sem âncora caem para a contagem de mensagens cobertas quando cabe), persistem via `ConversationDetail.compactions`, fazem upsert por `id` e nunca deslocam o divisor quando a âncora some. O `/compact` manual usa o mesmo ciclo ativo/sucesso/falha; o transcript real permanece visível (só o modelo vê o resumo).
 
 ### 10.4 Prompt (orçamento e cache)
 
@@ -789,7 +787,8 @@ WorkspaceChanges { summary: ChangesSummary },
 TodosUpdated { todos: Vec<TodoItem> },
 PlanUpdated { plan: PlanView },
 ContextStats { stats: ContextStats },
-Compacted { messages: u32, tokens_freed: u32 },
+Compacted { messages: u32, tokens_freed: u32, method: String, fallback_from: Option<String>,
+            mark_id: Option<String>, after_message_id: Option<String>, created_at: Option<i64> },
 JobUpdated { job: JobView },
 ProfileChanged { profile: String, permission_mode: String, plan_mode: bool },
 ErrorCode { code: String }   // já existe Error{code}

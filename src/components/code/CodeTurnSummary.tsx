@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, FileDiff } from 'lucide-react';
+import { ChatIconTile } from '@/components/chat/ChatPrimitives';
 import { buildCodeTurnSummary } from '@/lib/codeTurnSummary';
 import { formatNumber } from '@/lib/i18n/format';
 import { useUiStore } from '@/lib/store';
@@ -64,20 +65,14 @@ export function CodeTurnSummary({ message, workspaceId, className }: CodeTurnSum
     <section
       role="group"
       aria-label={t('code:turnSummary.region')}
-      className={cn(
-        'mt-3 overflow-hidden rounded-xl bg-surface-hover',
-        className,
-      )}
+      className={cn('ui-chat-panel mt-3 rounded-2xl', className)}
     >
-      <div className="flex items-center gap-2.5 px-3 py-2.5">
-        <span
-          aria-hidden
-          className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent"
-        >
+      <div className="flex items-center gap-2.5 px-2 py-1.5">
+        <ChatIconTile tone="accent" size="md">
           <FileDiff className="size-4" strokeWidth={1.9} />
-        </span>
+        </ChatIconTile>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-semibold leading-snug text-foreground">
+          <p className="truncate text-[13px] font-semibold leading-snug tracking-tight text-foreground">
             {t('code:turnSummary.files', { count: total })}
           </p>
           <p className="mt-0.5 text-[11.5px] leading-snug tabular-nums text-foreground-muted">
@@ -87,7 +82,11 @@ export function CodeTurnSummary({ message, workspaceId, className }: CodeTurnSum
         </div>
       </div>
 
-      <ul id={listId} aria-label={t('code:turnSummary.changedFilesAria')} className="border-t border-border py-1">
+      <ul
+        id={listId}
+        aria-label={t('code:turnSummary.changedFilesAria')}
+        className="flex flex-col gap-0.5 px-1 pb-1"
+      >
         {visibleFiles.map((file) => {
           const row = (
             <>
@@ -123,16 +122,16 @@ export function CodeTurnSummary({ message, workspaceId, className }: CodeTurnSum
                   }
                   aria-label={t('code:turnSummary.openDiff', { path: file.path })}
                   className={cn(
-                    'group/row flex h-7 w-full min-w-0 items-center gap-2 px-3 text-left',
-                    'transition-colors duration-150 hover:bg-surface-hover',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
+                    'group/row flex h-8 w-full min-w-0 items-center gap-2 rounded-xl px-2 text-left',
+                    'transition-colors duration-150 hover:bg-accent-soft/55',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                     'motion-reduce:transition-none',
                   )}
                 >
                   {row}
                 </button>
               ) : (
-                <div className="flex h-7 min-w-0 items-center gap-2 px-3">{row}</div>
+                <div className="flex h-8 min-w-0 items-center gap-2 rounded-xl px-2">{row}</div>
               )}
             </li>
           );
@@ -146,12 +145,11 @@ export function CodeTurnSummary({ message, workspaceId, className }: CodeTurnSum
           aria-expanded={expanded}
           aria-controls={listId}
           className={cn(
-            'flex w-full items-center justify-center gap-1 border-t border-border px-3 py-2',
-            'text-[12px] font-medium text-foreground-muted transition-colors duration-150',
-            'hover:bg-surface-hover hover:text-foreground',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
-            'motion-reduce:transition-none',
+            'ui-btn-capsule-hover flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2',
+            'text-[12px] font-medium text-foreground-muted',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
           )}
+          data-no-scale="true"
         >
           {expanded
             ? t('code:turnSummary.showLess')

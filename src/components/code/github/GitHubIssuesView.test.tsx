@@ -161,4 +161,36 @@ describe('GitHubIssuesView', () => {
       ),
     );
   });
+
+  it('renderiza a lista em cartões Clesson e a busca em ui-card', async () => {
+    render(<GitHubIssuesView tab={{ workspaceId: 'ws-1' }} />);
+
+    const title = await screen.findByText('Crash when opening the Changes tab');
+    const card = title.closest('li');
+    expect(card?.className).toContain('ui-card');
+    expect(card?.className).toContain('rounded-2xl');
+    expect(card?.className).toContain('bg-surface');
+    expect(card?.className).toContain('agent-reveal');
+    expect(screen.getByLabelText('Buscar por título…').closest('.ui-card')).toBeTruthy();
+    expect(document.querySelector('.ui-ambient-canvas')).toBeNull();
+  });
+
+  it('mostra vazio e carregamento nas superfícies Clesson', async () => {
+    mocks.githubListIssues.mockResolvedValueOnce({
+      items: [],
+      page: 1,
+      perPage: 30,
+      hasNext: false,
+    });
+    const { unmount } = render(<GitHubIssuesView tab={{ workspaceId: 'ws-1' }} />);
+    const empty = await screen.findByText('Nenhuma issue');
+    expect(empty.closest('.ui-info-card')).toBeTruthy();
+    unmount();
+
+    useGitHubStore.setState({ issues: {}, connections: {} });
+    mocks.githubListIssues.mockReturnValueOnce(new Promise(() => undefined));
+    const { container } = render(<GitHubIssuesView tab={{ workspaceId: 'ws-1' }} />);
+    await screen.findByText('Carregando do GitHub…');
+    expect(container.querySelectorAll('.agent-skeleton').length).toBeGreaterThan(0);
+  });
 });

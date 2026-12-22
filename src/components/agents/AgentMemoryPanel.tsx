@@ -205,9 +205,9 @@ export function AgentMemoryPanel({
       );
     }
     return (
-      <AgentEmptyState icon={Brain} className={className}>
-        {t('memory.saveFirst')}
-      </AgentEmptyState>
+      <div className={cn('@container space-y-3', className)}>
+        <AgentEmptyState icon={Brain}>{t('memory.saveFirst')}</AgentEmptyState>
+      </div>
     );
   }
 
@@ -415,7 +415,7 @@ export function AgentMemoryPanel({
                               setEditingId(memory.id);
                               setEditingText(memory.content);
                             }}
-                            className="block w-full whitespace-pre-wrap text-left text-[12px] leading-relaxed text-foreground hover:text-accent"
+                            className="ui-btn-capsule-hover block w-full whitespace-pre-wrap rounded-lg text-left text-[12px] leading-relaxed text-foreground"
                           >
                             {memory.content}
                           </button>
@@ -656,7 +656,10 @@ export function AgentMemoryPanel({
               <AgentSkeleton rows={3} />
             </div>
           ) : error ? (
-            <div className="agent-frame-strong flex flex-wrap items-center gap-2 rounded-xl bg-danger-soft px-3 py-2 text-[12px] text-danger">
+            <div
+              role="alert"
+              className="agent-frame-strong flex flex-wrap items-center gap-2 rounded-xl bg-danger-soft px-3 py-2 text-[12px] text-danger"
+            >
               <AlertCircle aria-hidden="true" className="size-3.5 shrink-0" />
               <span>
                 {t('memory.loadError')}
@@ -722,7 +725,7 @@ export function AgentMemoryPanel({
                             setEditingId(memory.id);
                             setEditingText(memory.content);
                           }}
-                          className="-mx-1 block w-full whitespace-pre-wrap rounded-lg px-1 py-0.5 text-left text-[12px] leading-relaxed text-foreground transition-colors hover:bg-surface-hover/50 hover:text-accent"
+                          className="ui-btn-capsule-hover -mx-1 block w-full whitespace-pre-wrap rounded-lg px-1 py-0.5 text-left text-[12px] leading-relaxed text-foreground"
                         >
                           {memory.content}
                         </button>

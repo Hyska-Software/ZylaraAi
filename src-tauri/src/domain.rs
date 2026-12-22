@@ -100,11 +100,38 @@ fn default_agent_kind() -> String {
     "zylara".to_string()
 }
 
+/// Marca persistida de uma compactação de contexto (`context/compacted`).
+///
+/// O `id` é estável (`compaction-<seq>` do evento) e permite ao renderer fazer
+/// upsert entre o evento ao vivo e o histórico recarregado. `afterMessageId` é
+/// a âncora visual no transcript (mensagem após a qual o divisor é desenhado);
+/// `messages` continua sendo o total de mensagens cobertas pelo resumo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompactionMark {
+    pub id: String,
+    #[serde(default)]
+    pub messages: u32,
+    #[serde(default)]
+    pub tokens_freed: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback_from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after_message_id: Option<String>,
+    #[serde(default)]
+    pub created_at: i64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConversationDetail {
     pub conversation: Conversation,
     pub messages: Vec<ChatMessage>,
+    /// Marcas de compactação persistidas (mais antiga → mais recente).
+    #[serde(default)]
+    pub compactions: Vec<CompactionMark>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1375,6 +1402,14 @@ fn default_true() -> bool {
     true
 }
 
+fn default_audio_dictation_language() -> String {
+    crate::audio::languages::AUTO_LANGUAGE.to_string()
+}
+
+fn default_audio_dictation_model() -> String {
+    crate::audio::models::DEFAULT_MODEL_ID.to_string()
+}
+
 /// Default compaction trigger: 85% of the model window (the historical value).
 fn default_compact_threshold_percent() -> u32 {
     85
@@ -1531,6 +1566,12 @@ pub struct Settings {
     pub legacy_layout_enabled: bool,
     /// Opt-in: replaces the reasoning selector with a sliding level control.
     pub reasoning_slider_enabled: bool,
+    /// Idioma do ditado por voz: `auto` ou um dos 20 códigos do catálogo.
+    #[serde(default = "default_audio_dictation_language")]
+    pub audio_dictation_language: String,
+    /// Modelo local do ditado (`base-q5_1` ou `small-q5_1`).
+    #[serde(default = "default_audio_dictation_model")]
+    pub audio_dictation_model: String,
     /// Root font-size multiplier relative to 16px; `DEFAULT_FONT_SCALE` is the new 100%.
     pub font_scale: f32,
     /// Custom font stack for the integrated terminal (CSS font-family list).
@@ -1774,6 +1815,8 @@ impl Default for Settings {
             compact_context_manager: false,
             legacy_layout_enabled: false,
             reasoning_slider_enabled: false,
+            audio_dictation_language: default_audio_dictation_language(),
+            audio_dictation_model: default_audio_dictation_model(),
             font_scale: DEFAULT_FONT_SCALE,
             terminal_font_family: String::new(),
             terminal_font_size: default_terminal_font_size(),

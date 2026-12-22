@@ -17,9 +17,9 @@ function ImageFallback({ description }: { description: string }) {
     <span
       role="img"
       aria-label={label}
-      className="my-2 flex w-full max-w-md flex-col items-center gap-1.5 rounded-xl border border-dashed border-border bg-surface px-4 py-6 text-center"
+      className="zylara-md-fallback my-2 flex w-full max-w-md flex-col items-center gap-1.5 px-4 py-6 text-center"
     >
-      <ImageOff aria-hidden className="size-5 text-foreground-subtle" />
+      <ImageOff aria-hidden className="size-5 text-foreground-subtle" strokeWidth={1.75} />
       <span className="text-[13px] font-medium text-foreground-muted">{t('image.unavailable')}</span>
       {description ? <span className="text-[12px] text-foreground-subtle">{description}</span> : null}
     </span>
@@ -27,9 +27,10 @@ function ImageFallback({ description }: { description: string }) {
 }
 
 /**
- * Markdown image with a lazy-loaded, token-styled frame and an accessible
- * fallback when the source is missing (sanitizer stripped it) or the load
- * fails. Only `http(s)` sources reach this component (docs §3.1).
+ * Markdown image with a lazy-loaded, token-styled tonal surface (inset hairline
+ * from `.zylara-prose img`) and an accessible fallback when the source is
+ * missing (sanitizer stripped it) or the load fails. Only `http(s)` sources
+ * reach this component (docs §3.1).
  */
 export function MarkdownImage({ src, alt, title }: MarkdownImageProps) {
   const [failed, setFailed] = useState(false);
@@ -46,7 +47,7 @@ export function MarkdownImage({ src, alt, title }: MarkdownImageProps) {
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
-      className="my-2 max-w-full rounded-xl border border-border"
+      className="zylara-md-image my-2 max-w-full"
     />
   );
 }

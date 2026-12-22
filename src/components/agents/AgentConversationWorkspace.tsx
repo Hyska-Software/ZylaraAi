@@ -50,7 +50,7 @@ export function AgentConversationWorkspace({ conversation, busy, onChanged }: {
         disabled={busy}
         onClick={() => void show()}
       >
-        <FolderOpen className="size-4" aria-hidden />
+        <FolderOpen className="size-4" aria-hidden strokeWidth={1.75} />
       </IconButton>
       <Dialog open={open} onOpenChange={(next) => { if (!saving) setOpen(next); }}>
         <DialogContent size="md">
