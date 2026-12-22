@@ -273,7 +273,8 @@ renders only the body (`PluginDockTabHost`), with no page header and no repeated
 
 - **Code and Agents**: the tab enters the `CodePanel`/`AgentPanel` strip, next to
   Files/Changes/Terminal and the agent tabs; going back to a host tab clears
-  `pluginDockTab` for that layout. In the Agents layout the body renders through
+  `pluginDockTab` for that layout. In Code the body renders full-bleed on
+  `bg-surface`, matching the host tabs; in Agents it renders through
   `PluginDockTabHost appearance="panel"` (padded `.ui-card` frame on `bg-surface`,
   matching the Screen/Routines/Browser/Data tabs).
 - **Chat**: the dock has no strip of its own, so `PluginDockPanel` wraps the

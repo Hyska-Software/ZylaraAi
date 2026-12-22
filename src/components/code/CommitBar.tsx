@@ -261,7 +261,7 @@ export function CommitBar({
   };
 
   return (
-    <div className={cn('flex shrink-0 flex-col border-t border-border bg-surface', className)}>
+    <div className={cn('flex shrink-0 flex-col border-t border-border/60 bg-surface/60', className)}>
       <div className="flex items-center gap-2 px-3 pt-2">
         <span className="text-[11px] font-medium uppercase tracking-wider text-foreground-subtle">
           {t('code:commit.section')}
@@ -288,7 +288,7 @@ export function CommitBar({
           rows={2}
           value={message}
           onChange={(event) => setMessage(event.target.value)}
-          className="min-h-16 resize-none rounded-lg text-[12.5px]"
+          className="min-h-16 resize-none rounded-xl text-[12.5px]"
         />
       </div>
 
@@ -378,7 +378,10 @@ export function CommitBar({
       </div>
 
       {suggestError ? (
-        <p role="alert" className="flex items-center gap-1.5 px-3 pb-2 text-[11.5px] text-danger">
+        <p
+          role="alert"
+          className="mx-3 mb-2 flex items-center gap-1.5 rounded-lg bg-danger-soft/60 px-2.5 py-1.5 text-[11.5px] text-danger ring-1 ring-inset ring-danger/20"
+        >
           <CircleAlert aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
           {suggestError}
         </p>
@@ -388,7 +391,7 @@ export function CommitBar({
         type="button"
         onClick={() => setLogOpen((current) => !current)}
         aria-expanded={logOpen}
-        className="flex h-8 shrink-0 items-center gap-1 border-t border-border px-3 text-[11.5px] font-medium text-foreground-muted transition-colors duration-150 hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+        className="flex h-8 shrink-0 items-center gap-1 border-t border-border/60 px-3 text-[11.5px] font-medium text-foreground-muted transition-colors duration-150 hover:bg-surface-hover/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
       >
         <ChevronRight
           aria-hidden
@@ -405,7 +408,7 @@ export function CommitBar({
       </button>
 
       {logOpen ? (
-        <div className="border-t border-border px-3 py-2">
+        <div className="border-t border-border/60 px-3 py-2">
           {logError ? (
             <p role="alert" className="text-[11.5px] text-danger">
               {logError}

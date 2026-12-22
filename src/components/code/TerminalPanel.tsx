@@ -21,6 +21,7 @@ import { CircleStop, Eraser, Plus, RotateCcw, SquareTerminal, X } from 'lucide-r
 import '@xterm/xterm/css/xterm.css';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { useSlidingIndicator } from '@/components/ui/sliding-indicator';
+import { RightPanelEmptyState } from '@/components/layout/RightPanelPrimitives';
 
 import {
   Button,
@@ -396,7 +397,7 @@ export function TerminalPanel({
         <div
           role="alert"
           title={error.detail}
-          className="flex shrink-0 items-center gap-2 border-b border-border bg-danger-soft/40 px-3 py-2 text-[12px] text-danger"
+          className="mx-2 mt-2 flex shrink-0 items-center gap-2 rounded-xl bg-danger-soft/60 px-3 py-2 text-[12px] text-danger ring-1 ring-inset ring-danger/20"
         >
           <span className="min-w-0 flex-1">{error.message}</span>
           {error.canRetry ? (
@@ -418,26 +419,33 @@ export function TerminalPanel({
         id={outputId}
         aria-labelledby={active ? `terminal-tab-${active.id}` : undefined}
         aria-busy={loading || undefined}
-        className="relative min-h-0 flex-1 overflow-hidden bg-surface"
+        className={cn(
+          'relative mx-2 mb-2 min-h-0 flex-1 overflow-hidden bg-surface',
+          showTabStrip && 'mt-2',
+        )}
       >
         <div ref={containerRef} className="absolute inset-0" />
         {tabs.length === 0 && !loading ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
-            <p className="text-[13px] font-medium text-foreground">{t('code:terminal.empty.title')}</p>
-            <p className="max-w-64 text-[12px] leading-relaxed text-foreground-muted">
-              {t('code:terminal.empty.description')}
-            </p>
-            <Button
-              ref={emptyCtaRef}
-              variant="secondary"
-              size="sm"
-              className="mt-1"
-              disabled={loading || blocked}
-              title={atLimit ? t('code:terminal.limitHint', { limit }) : undefined}
-              onClick={() => void openTerminal(surface, conversationId)}
-            >
-              {t('code:terminal.open')}
-            </Button>
+          <div className="absolute inset-0 flex items-center justify-center p-4">
+            <RightPanelEmptyState
+              icon={SquareTerminal}
+              tone="neutral"
+              title={t('code:terminal.empty.title')}
+              description={t('code:terminal.empty.description')}
+              className="w-full max-w-80"
+              action={
+                <Button
+                  ref={emptyCtaRef}
+                  variant="primary"
+                  size="sm"
+                  disabled={loading || blocked}
+                  title={atLimit ? t('code:terminal.limitHint', { limit }) : undefined}
+                  onClick={() => void openTerminal(surface, conversationId)}
+                >
+                  {t('code:terminal.open')}
+                </Button>
+              }
+            />
           </div>
         ) : null}
         {loading && tabs.length === 0 ? (
@@ -451,7 +459,7 @@ export function TerminalPanel({
       <div
         role="status"
         aria-live="polite"
-        className="flex h-6 shrink-0 items-center gap-3 border-t border-border px-3 text-[11px] text-foreground-muted"
+        className="flex h-6 shrink-0 items-center gap-3 border-t border-border/60 bg-surface/60 px-3 text-[11px] text-foreground-muted"
       >
         <span className="min-w-0 flex-1 truncate" title={active?.cwd || undefined}>
           {active ? active.cwd || active.title : t('code:terminal.noneActive')}

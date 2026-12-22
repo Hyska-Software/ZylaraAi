@@ -269,11 +269,29 @@ describe('FileTree', () => {
   it('renders honest empty and error states', () => {
     const { unmount } = render(<FileTree entries={[]} />);
     expect(screen.getByText('Nenhum arquivo para mostrar')).toBeTruthy();
+    const empty = screen.getByText('Nenhum arquivo para mostrar').parentElement;
+    expect(empty?.className).toContain('bg-surface/60');
+    expect(empty?.querySelector('span[aria-hidden="true"]')).not.toBeNull();
     unmount();
 
-    render(<FileTree entries={[]} error="Acesso negado à pasta." />);
+    const errorView = render(<FileTree entries={[]} error="Acesso negado à pasta." />);
     expect(screen.getByText('Não foi possível ler a pasta')).toBeTruthy();
     expect(screen.getByText('Acesso negado à pasta.')).toBeTruthy();
+    const alert = screen.getByRole('alert');
+    expect(alert.className).toContain('bg-danger-soft/55');
+    expect(alert.className).toContain('ring-danger/20');
+    errorView.unmount();
+
+    render(
+      <FileTree
+        entries={[{ path: 'a.ts', name: 'a.ts', isDir: false, depth: 0 }]}
+        selectedPath="a.ts"
+        totalCount={3}
+      />,
+    );
+    const selected = screen.getByRole('treeitem', { name: 'a.ts' });
+    expect(selected.className).toContain('bg-accent-soft/70');
+    expect(screen.getByRole('status').className).toContain('border-border/60');
   });
 
   it('pede carregamento ao abrir um diretório ainda sem filhos (lazy)', () => {

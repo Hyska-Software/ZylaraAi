@@ -84,6 +84,8 @@ describe('CommitBar', () => {
     const { container } = render(<CommitBar workspaceId="ws-1" hasChanges />);
     const root = container.firstElementChild as HTMLElement;
     expect(root.className).toContain('bg-surface');
+    expect(root.className).toContain('bg-surface/60');
+    expect(root.className).toContain('border-border/60');
     expect(root.className).not.toContain('bg-surface-raised');
   });
 

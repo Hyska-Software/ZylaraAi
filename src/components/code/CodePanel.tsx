@@ -739,6 +739,68 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
   // Order/set/compact signature: any change re-measures the sliding indicator.
   const tabStripLayoutKey = `${compactTabs ? 'compact' : 'wide'}:${visibleTabIds.join('|')}:${pluginTabs.map((entry) => entry.key).join('|')}:${pluginDockTabOrder.join('|')}:${pendingChanges}`;
 
+  const changesContextBar = (
+    <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 bg-surface/60 px-3 text-[12px] text-foreground-muted">
+      <GitBranch aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
+      <span className="min-w-0 flex-1 truncate">
+        {workspace ? workspace.name : t('code:panel.workspaceNone')}
+      </span>
+      {workspaceId && repoKnown ? (
+        <>
+          {/* GitHub shortcuts as icon-only buttons: the list views own the
+              create flows ("New pull request…" / "New issue…"). */}
+          <Tooltip content={t('code:github.prs.title')} side="bottom">
+            <IconButton
+              label={t('code:github.prs.title')}
+              size="sm"
+              className="size-6"
+              onClick={() => openCodePullRequests(workspaceId)}
+            >
+              <GitPullRequest aria-hidden className="size-3.5" strokeWidth={1.75} />
+            </IconButton>
+          </Tooltip>
+          <Tooltip content={t('code:github.issues.title')} side="bottom">
+            <IconButton
+              label={t('code:github.issues.title')}
+              size="sm"
+              className="size-6"
+              onClick={() => openCodeIssues(workspaceId)}
+            >
+              <CircleDot aria-hidden className="size-3.5" strokeWidth={1.75} />
+            </IconButton>
+          </Tooltip>
+          <BranchPicker
+            workspaceId={workspaceId}
+            isRepo={repoKnown}
+            currentBranch={branch}
+            ahead={panel.gitStatus?.ahead ?? 0}
+            behind={panel.gitStatus?.behind ?? 0}
+            compact={compactTabs}
+            onChanged={handleBranchChanged}
+            onRefresh={refreshAll}
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-6 shrink-0 px-2 text-[11px]"
+            leftIcon={<History className="size-3.5" strokeWidth={1.75} />}
+            onClick={() => openCodeCommits(workspaceId)}
+            aria-label={t('code:panel.commitsHistoryAria')}
+          >
+            {t('code:panel.commitsHistory')}
+          </Button>
+          <GitActionsMenu
+            workspaceId={workspaceId}
+            isRepo={repoKnown}
+            ahead={panel.gitStatus?.ahead ?? 0}
+            behind={panel.gitStatus?.behind ?? 0}
+            onRefresh={refreshAll}
+          />
+        </>
+      ) : null}
+    </div>
+  );
+
   return (
     <AnimatedSidePanel
       open={open && layout.canDock}
@@ -894,70 +956,16 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
         {showLauncher ? (
           <PanelLauncher onOpenTab={setTab} />
         ) : activePluginDock ? (
-          <PluginDockTabHost layout={hostLayout} tabKey={activePluginDock} />
+          <PluginDockTabHost
+            layout={hostLayout}
+            tabKey={activePluginDock}
+            className="flex h-full min-h-0 flex-col bg-surface"
+          />
         ) : tab === 'changes' ? (
           <div className="flex min-h-0 flex-1 flex-col">
             {/* Workspace + branch só na aba Alterações (as abas Arquivos/Terminal
                 já têm o próprio contexto no cabeçalho/título). */}
-            <div className="flex h-9 shrink-0 items-center gap-1.5 px-3 text-[12px] text-foreground-muted">
-              <GitBranch aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
-              <span className="min-w-0 flex-1 truncate">
-                {workspace ? workspace.name : t('code:panel.workspaceNone')}
-              </span>
-              {workspaceId && repoKnown ? (
-                <>
-                  {/* GitHub shortcuts as icon-only buttons: the list views own the
-                      create flows ("New pull request…" / "New issue…"). */}
-                  <Tooltip content={t('code:github.prs.title')} side="bottom">
-                    <IconButton
-                      label={t('code:github.prs.title')}
-                      size="sm"
-                      className="size-6"
-                      onClick={() => openCodePullRequests(workspaceId)}
-                    >
-                      <GitPullRequest aria-hidden className="size-3.5" strokeWidth={1.75} />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip content={t('code:github.issues.title')} side="bottom">
-                    <IconButton
-                      label={t('code:github.issues.title')}
-                      size="sm"
-                      className="size-6"
-                      onClick={() => openCodeIssues(workspaceId)}
-                    >
-                      <CircleDot aria-hidden className="size-3.5" strokeWidth={1.75} />
-                    </IconButton>
-                  </Tooltip>
-                  <BranchPicker
-                    workspaceId={workspaceId}
-                    isRepo={repoKnown}
-                    currentBranch={branch}
-                    ahead={panel.gitStatus?.ahead ?? 0}
-                    behind={panel.gitStatus?.behind ?? 0}
-                    compact={compactTabs}
-                    onChanged={handleBranchChanged}
-                    onRefresh={refreshAll}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 shrink-0 px-2 text-[11px]"
-                    leftIcon={<History className="size-3.5" strokeWidth={1.75} />}
-                    onClick={() => openCodeCommits(workspaceId)}
-                    aria-label={t('code:panel.commitsHistoryAria')}
-                  >
-                    {t('code:panel.commitsHistory')}
-                  </Button>
-                  <GitActionsMenu
-                    workspaceId={workspaceId}
-                    isRepo={repoKnown}
-                    ahead={panel.gitStatus?.ahead ?? 0}
-                    behind={panel.gitStatus?.behind ?? 0}
-                    onRefresh={refreshAll}
-                  />
-                </>
-              ) : null}
-            </div>
+            {changesContextBar}
             {workspaceId ? (
               <ChangesPanel
                 key={workspaceId}

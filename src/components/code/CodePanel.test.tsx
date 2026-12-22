@@ -313,6 +313,42 @@ describe('CodePanel — abas Arquivos / Alterações', () => {
     expect(screen.queryByText('Nenhum workspace aberto')).toBeNull();
   });
 
+  it('mantém as abas full-bleed com o mesmo bg-surface da faixa', async () => {
+    useChatStore.setState({
+      conversations: [conversation({ workspaceId: 'ws-1' })],
+      activeId: 'conv-1',
+    });
+    apiMock.listWorkspaces.mockResolvedValue([workspace()]);
+    apiMock.refreshWorkspaceTree.mockResolvedValue({
+      files: [],
+      dirs: {},
+      gitStatus: {
+        isRepo: true,
+        branch: 'main',
+        staged: [],
+        unstaged: [],
+        untracked: [],
+        conflicted: [],
+      },
+    });
+    useUiStore.setState({ codePanelTab: 'files' });
+
+    render(<CodePanel />);
+
+    const body = screen.getByRole('tabpanel');
+    expect(requiredPanel().className).toContain('bg-surface');
+    expect(body.className).not.toContain('@container');
+    expect(body.querySelector('.ui-card')).toBeNull();
+    expect(body.querySelector('input[aria-label="Filtrar arquivos"]')?.closest('.ui-card')).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Alterações' }));
+    const filter = await screen.findByRole('button', { name: 'Filtrar alterações' });
+    expect(filter.closest('.ui-card')).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Terminal' }));
+    expect(screen.getByText('Nenhum terminal aberto').closest('.ui-card')).toBeNull();
+  });
+
   it('abre o arquivo em aba central sem carregar prévia inline', async () => {
     useChatStore.setState({
       conversations: [conversation({ workspaceId: 'ws-1' })],
@@ -1480,6 +1516,10 @@ describe('CodePanel — aba de plugin no dock', () => {
     // Body renders inside the dock, without a duplicated page header.
     expect(screen.getByText('insights-body')).toBeTruthy();
     const body = screen.getByRole('tabpanel');
+    expect(body.querySelector('.ui-card')).toBeNull();
+    const host = body.querySelector('[data-plugin-dock-tab]');
+    expect(host?.className).toContain('bg-surface');
+    expect(host?.className).not.toContain('p-2.5');
     expect(within(body).queryByRole('button', { name: 'Voltar' })).toBeNull();
   });
 

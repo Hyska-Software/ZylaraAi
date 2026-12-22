@@ -176,7 +176,18 @@ describe('TerminalPanel', () => {
     // The terminal viewport must not fall back to the chat `background` tone.
     const viewport = container.querySelector('[role="tabpanel"]');
     expect(viewport?.className).toContain('bg-surface');
+    expect(viewport?.className).toContain('mx-2');
+    expect(viewport?.className).toContain('mb-2');
+    expect(viewport?.className).toContain('mt-2');
     expect(viewport?.className).not.toContain('bg-background');
+
+    const empty = screen.getByText('Nenhum terminal aberto').closest('.ui-info-card');
+    expect(empty).not.toBeNull();
+    const strip = container.querySelector('[role="tablist"]')?.parentElement;
+    expect(strip?.className).not.toContain('border-b');
+    expect(strip?.className).not.toContain('bg-surface/60');
+    const status = screen.getByText('Nenhum terminal ativo').closest('[role="status"]');
+    expect(status?.className).toContain('bg-surface/60');
   });
 
   it('applies the terminal font preference to open xterms', async () => {
@@ -567,6 +578,8 @@ describe('TerminalPanel', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Limite de 4 terminais');
+    expect(alert.className).toContain('bg-danger-soft/60');
+    expect(alert.className).toContain('ring-danger/20');
     expect(screen.queryByRole('button', { name: 'Tentar novamente' })).toBeNull();
   });
 
