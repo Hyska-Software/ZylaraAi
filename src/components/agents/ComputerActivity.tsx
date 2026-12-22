@@ -104,7 +104,7 @@ export function ComputerActivity({ conversationId }: { conversationId: string })
           {t('computerActivity.title')}
         </h3>
       </header>
-      <div className="border-t border-border/60 p-2.5">
+      <div className="p-2.5">
         {actions.length === 0 ? (
           <p className="rounded-xl bg-surface/60 px-3 py-2.5 text-[11.5px] leading-relaxed text-foreground-muted">
             {t('computerActivity.empty')}

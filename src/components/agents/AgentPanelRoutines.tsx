@@ -182,7 +182,7 @@ export function AgentPanelRoutines({ context }: { context: AgentPanelContext }) 
               }
             />
           </div>
-          <div className="flex flex-wrap gap-2 border-t border-border/60 p-2.5 @min-[28rem]:p-3">
+          <div className="flex flex-wrap gap-2 p-2.5 @min-[28rem]:p-3">
             <Button
               size="sm"
               variant="primary"
@@ -227,7 +227,7 @@ export function AgentPanelRoutines({ context }: { context: AgentPanelContext }) 
                 {t('panelRoutines.lastRuns')}
               </h3>
             </header>
-            <div className="border-t border-border/60 p-2.5 @min-[28rem]:p-3">
+            <div className="p-2.5 @min-[28rem]:p-3">
               {runsLoading ? (
                 <div
                   role="status"

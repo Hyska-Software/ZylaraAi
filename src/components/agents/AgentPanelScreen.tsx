@@ -690,7 +690,7 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
               </div>
             </header>
 
-            <div className="flex flex-col gap-2.5 border-t border-border/60 p-2.5 @min-[28rem]:p-3">
+            <div className="flex flex-col gap-2.5 p-2.5 @min-[28rem]:p-3">
               {turnActive || !hasWorkspace ? (
                 <div className="flex flex-col gap-1.5">
                   {turnActive ? (

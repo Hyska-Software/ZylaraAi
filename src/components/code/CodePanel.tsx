@@ -899,7 +899,7 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
           <div className="flex min-h-0 flex-1 flex-col">
             {/* Workspace + branch só na aba Alterações (as abas Arquivos/Terminal
                 já têm o próprio contexto no cabeçalho/título). */}
-            <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border px-3 text-[12px] text-foreground-muted">
+            <div className="flex h-9 shrink-0 items-center gap-1.5 px-3 text-[12px] text-foreground-muted">
               <GitBranch aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
               <span className="min-w-0 flex-1 truncate">
                 {workspace ? workspace.name : t('code:panel.workspaceNone')}

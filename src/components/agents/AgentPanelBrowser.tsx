@@ -491,7 +491,7 @@ export function AgentPanelBrowser({ context }: { context: AgentPanelContext }) {
           </div>
 
           {!hasWorkspace || enabled ? (
-            <div className="flex flex-col gap-2 border-t border-border/60 p-2.5 @min-[28rem]:p-3">
+            <div className="flex flex-col gap-2 p-2.5 @min-[28rem]:p-3">
               {!hasWorkspace ? (
                 <div className="rounded-xl bg-surface/60 px-3 py-2 text-[11.5px] leading-relaxed text-foreground-muted">
                   <AgentWorkspaceNotice agent={agent} conversation={conversation} />
@@ -649,7 +649,7 @@ export function AgentPanelBrowser({ context }: { context: AgentPanelContext }) {
               )}
             >
               {expanded ? (
-                <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-b border-border/60 px-3 py-1.5">
+                <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-2 px-3 py-1.5">
                   <span className="min-w-0 flex-1 truncate text-[12px] font-semibold tracking-tight text-foreground">
                     {t('browser.expandedTitle', { name: agent.name })}
                   </span>

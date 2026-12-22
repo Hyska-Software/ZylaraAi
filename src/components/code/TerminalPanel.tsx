@@ -20,6 +20,7 @@ import { CircleStop, Eraser, Plus, RotateCcw, SquareTerminal, X } from 'lucide-r
 // back to normal DOM flow (visible "WWWW…" measure text and broken rows).
 import '@xterm/xterm/css/xterm.css';
 import { Slot } from '@/components/plugins/ui/Slot';
+import { useSlidingIndicator } from '@/components/ui/sliding-indicator';
 
 import {
   Button,
@@ -83,6 +84,16 @@ export function TerminalPanel({
   const atLimit = used >= limit;
   const blocked = atLimit;
   const outputId = surface === 'center' ? 'terminal-output-center' : 'terminal-output';
+  // Same sliding tonal pill as the chat/session tabs in the Code strip: the
+  // terminal tabs keep only text/glyph state and this indicator paints the active
+  // capsule (re-measured on activation, add/remove and reorder).
+  const activeTabId = tabs.some((tab) => tab.id === activeId) ? activeId : null;
+  const tabIndicatorKey = `${activeTabId ?? ''}\u0000${tabs.map((tab) => tab.id).join('\u0000')}`;
+  const tabIndicator = useSlidingIndicator(
+    tabStripRef,
+    '[data-terminal-tab-selected="true"]',
+    tabIndicatorKey,
+  );
 
   useEffect(() => {
     const container = containerRef.current;
@@ -190,7 +201,7 @@ export function TerminalPanel({
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col bg-surface', className)}>
       {showTabStrip ? (
-        <div className="flex h-8 shrink-0 items-center gap-1 border-b border-border px-2">
+        <div className="flex h-8 shrink-0 items-center gap-1 px-2">
         <Slot name="code.terminal.toolbar" owner={{ layout: 'code' }} />
         <SortableList
           ids={tabs.map((tab) => tab.id)}
@@ -211,8 +222,25 @@ export function TerminalPanel({
                 // Suppress WebView2 autoscroll on middle click.
                 if (event.button === 1) event.preventDefault();
               }}
-              className="scrollbar-none flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+              className="scrollbar-none relative flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
             >
+              <span
+                aria-hidden="true"
+                data-terminal-tab-indicator=""
+                data-ready={tabIndicator.ready ? 'true' : 'false'}
+                className="ui-code-tab-indicator"
+                style={
+                  tabIndicator.placed
+                    ? {
+                        width: tabIndicator.width,
+                        height: tabIndicator.height,
+                        transform: `translate3d(${tabIndicator.left}px, ${tabIndicator.top}px, 0)`,
+                        borderRadius: tabIndicator.radius || undefined,
+                        opacity: 1,
+                      }
+                    : { opacity: 0 }
+                }
+              />
               {tabs.map((tab) => {
                 const selected = activeId === tab.id;
                 const itemProps = sortable.itemProps(tab.id);
@@ -220,6 +248,7 @@ export function TerminalPanel({
                   <div
                     key={tab.id}
                     role="presentation"
+                    data-terminal-tab-selected={selected ? 'true' : undefined}
                     {...sortable.dropProps(tab.id)}
                     onAuxClick={(event) => {
                       if (event.button !== 1) return;
@@ -227,9 +256,9 @@ export function TerminalPanel({
                       closeTab(tab);
                     }}
                     className={cn(
-                      'flex h-7 max-w-40 shrink-0 items-center rounded-lg text-[12px] transition-colors duration-150',
+                      'relative z-[1] flex h-7 max-w-40 shrink-0 items-center rounded-lg text-[12px] transition-colors duration-150',
                       selected
-                        ? 'bg-surface-active text-foreground'
+                        ? 'text-foreground'
                         : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
                       sortableDropClassHorizontal,
                     )}
@@ -261,7 +290,7 @@ export function TerminalPanel({
                         if (!event.defaultPrevented) handleTabKeyDown(event, tab.id);
                       }}
                       className={cn(
-                        'flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-l-lg pl-2 pr-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                        'ui-code-tab-trigger flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-l-lg pl-2 pr-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                         !sortable.disabled && 'cursor-grab active:cursor-grabbing',
                       )}
                     >

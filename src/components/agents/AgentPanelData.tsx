@@ -112,7 +112,7 @@ function DataSection({
         </h2>
         {action ? <div className="flex shrink-0 items-center gap-1.5">{action}</div> : null}
       </header>
-      <div className="border-t border-border/60 p-2.5 @min-[28rem]:p-3">{children}</div>
+      <div className="p-2.5 @min-[28rem]:p-3">{children}</div>
     </section>
   );
 }
@@ -211,7 +211,7 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
               }
             />
           </div>
-          <div className="flex flex-col gap-2 border-t border-border/60 p-2.5 @min-[28rem]:p-3">
+          <div className="flex flex-col gap-2 p-2.5 @min-[28rem]:p-3">
             <div className="flex flex-wrap gap-1.5">
               <Badge tone="neutral">{permissionLabel(agent.permissionMode, t)}</Badge>
               <Badge tone={agent.workspaceId ? 'accent' : 'neutral'}>

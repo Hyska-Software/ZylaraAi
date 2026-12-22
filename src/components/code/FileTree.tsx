@@ -263,7 +263,7 @@ export function FileTree({
 
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)}>
-      <div className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1.5">
+      <div className="flex shrink-0 items-center gap-1 px-2 py-1.5">
         <div className="relative min-w-0 flex-1">
           <Search
             aria-hidden

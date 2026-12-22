@@ -109,7 +109,7 @@ export function PrivateDesktopViewer({ conversationId, agentName, interactive, b
         expanded && 'fixed inset-2 z-[100] rounded-2xl bg-surface shadow-2xl',
       )}
     >
-      <div className="flex min-h-10 shrink-0 items-center gap-1.5 border-b border-border/60 px-3">
+      <div className="flex min-h-10 shrink-0 items-center gap-1.5 px-3">
         <span
           role="status"
           className="min-w-0 flex-1 truncate text-[11px] font-medium text-foreground-muted"

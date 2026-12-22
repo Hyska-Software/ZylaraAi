@@ -847,7 +847,7 @@ export function ChangesPanel({
         {/* Toolbar stays outside the scroll area: it must not scroll with the
             list nor count towards the empty-state height. */}
         {isRepo ? (
-          <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border px-2">
+          <div className="flex h-9 shrink-0 items-center gap-1.5 px-2">
             <ChangesFilterMenu
               value={activeFilter}
               onChange={(next) => setExplicitFilter(next)}
