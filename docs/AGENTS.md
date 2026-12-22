@@ -75,7 +75,7 @@ Identity (`name`, `role`, `description`, `avatar_json`, `department`), model
 starters, `capabilities_json`, `memory_enabled`, `workspace_id`,
 `permission_mode`, `docker_image`, pin/order and archiving.
 
-- `avatar_json` stores the persona avatar from three sources: `mascot` (36×36
+- `avatar_json` stores the persona avatar from three sources: `mascot` (12×12
   pixel-art sprite without a frame, with body, expression and color defined in
   `src/lib/agentAvatar.ts`; the color can be one of the 12 presets or a custom
   hex in `colorCustom`, and eyes/mouth automatically use the highest-contrast

@@ -35,7 +35,7 @@ describe('AgentAvatar', () => {
     expect(avatar.getAttribute('data-avatar-kind')).toBe('mascot');
     expect(avatar.getAttribute('data-avatar-shape')).toBe('mascot');
     const svg = avatar.querySelector('svg');
-    expect(svg?.getAttribute('viewBox')).toBe('0 0 36 36');
+    expect(svg?.getAttribute('viewBox')).toBe('0 0 12 12');
     expect(svg?.getAttribute('shape-rendering')).toBe('crispEdges');
     expect(fills(container)).toContain('#5865f2');
     expect(avatar.className).not.toContain('border');
