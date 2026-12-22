@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-21T01:45:14.742Z",
+ "generatedAt": "2026-12-22T22:40:30.582Z",
  "sources": {
   "docs": [
    "https://opencode.ai/v2/docs/console/go/",
@@ -1639,6 +1639,55 @@
      "description": "Multimodal Kimi model with a 1M-token context window and always-on reasoning, for coding, 3D creation and financial research",
      "tags": [
       "open-weights",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "kimi-k3.2-flash",
+     "name": "Kimi K3.2 Flash",
+     "family": "kimi",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 1048576,
+     "cost": {
+      "input": 0.3,
+      "output": 1.2,
+      "cache_read": 0.006,
+      "cache_write": 0.3
+     },
+     "releaseDate": "2026-12-22",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Smaller, faster multimodal Kimi model with a 1M-token context window and always-on reasoning for everyday coding, research, and agentic tasks",
+     "tags": [
+      "open-weights",
+      "fast",
       "reasoning",
       "vision"
      ],
@@ -3368,6 +3417,55 @@
      "status": "stable"
     },
     {
+     "id": "claude-opus-5-6",
+     "name": "Claude Opus 5.6",
+     "family": "claude",
+     "protocols": [
+      "anthropic"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2,
+      "cache_write": 5
+     },
+     "releaseDate": "2026-12-21",
+     "knowledge": "2026-10",
+     "openWeights": false,
+     "description": "Claude model for long-running agentic coding and knowledge work",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "claude-sonnet-4-5",
      "name": "Claude Sonnet 4.5",
      "family": "claude",
@@ -3572,6 +3670,55 @@
      "knowledge": "2026-06",
      "openWeights": false,
      "description": "Fast Claude model for everyday coding, agents, and knowledge work",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "claude-sonnet-5-6",
+     "name": "Claude Sonnet 5.6",
+     "family": "claude",
+     "protocols": [
+      "anthropic"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 2,
+      "output": 10,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+     },
+     "releaseDate": "2026-12-21",
+     "knowledge": "2026-10",
+     "openWeights": false,
+     "description": "Fast Claude model for well-scoped coding, agent, and enterprise workloads",
      "tags": [
       "reasoning",
       "vision"
@@ -6921,7 +7068,7 @@
       }
      },
      "releaseDate": "2026-07-08",
-     "knowledge": null,
+     "knowledge": "2026-01",
      "openWeights": false,
      "description": "xAI's Grok model for chat, coding, agentic tools, and lower hallucination risk",
      "tags": [
@@ -11042,6 +11189,55 @@
      "status": "stable"
     },
     {
+     "id": "claude-opus-5-6",
+     "name": "Claude Opus 5.6",
+     "family": "claude",
+     "protocols": [
+      "anthropic"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2,
+      "cache_write": 5
+     },
+     "releaseDate": "2026-12-21",
+     "knowledge": "2026-10",
+     "openWeights": false,
+     "description": "Claude model for long-running agentic coding and knowledge work",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "claude-sonnet-4-6",
      "name": "Claude Sonnet 4.6",
      "family": "claude",
@@ -11191,6 +11387,55 @@
      "knowledge": "2026-06",
      "openWeights": false,
      "description": "Fast Claude model for everyday coding, agents, and knowledge work",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "claude-sonnet-5-6",
+     "name": "Claude Sonnet 5.6",
+     "family": "claude",
+     "protocols": [
+      "anthropic"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 2,
+      "output": 10,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+     },
+     "releaseDate": "2026-12-21",
+     "knowledge": "2026-10",
+     "openWeights": false,
+     "description": "Fast Claude model for well-scoped coding, agent, and enterprise workloads",
      "tags": [
       "reasoning",
       "vision"
@@ -11936,7 +12181,7 @@
       }
      },
      "releaseDate": "2026-07-08",
-     "knowledge": null,
+     "knowledge": "2026-01",
      "openWeights": false,
      "description": "xAI's Grok model for chat, coding, agentic tools, and lower hallucination risk",
      "tags": [
@@ -13383,7 +13628,7 @@
        "text"
       ]
      },
-     "contextWindow": 64000,
+     "contextWindow": 65536,
      "maxOutput": 16384,
      "cost": {
       "input": 0.6,
@@ -15077,8 +15322,106 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "OPENROUTER_API_KEY",
-   "defaultModelId": "prime-intellect/intellect-4",
+   "defaultModelId": "anthropic/claude-opus-5.6",
    "models": [
+    {
+     "id": "anthropic/claude-opus-5.6",
+     "name": "Claude Opus 5.6",
+     "family": "claude",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2,
+      "cache_write": 5
+     },
+     "releaseDate": "2026-12-21",
+     "knowledge": "2026-10",
+     "openWeights": false,
+     "description": "Flagship Claude model for deep reasoning, coding, and long-horizon agents",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "anthropic/claude-sonnet-5.6",
+     "name": "Claude Sonnet 5.6",
+     "family": "claude",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 2,
+      "output": 10,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+     },
+     "releaseDate": "2026-12-21",
+     "knowledge": "2026-10",
+     "openWeights": false,
+     "description": "Balanced Claude model for coding, analysis, agent workflows, and cost control",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
     {
      "id": "deepseek/deepseek-v4.1-flash-1214",
      "name": "DeepSeek V4.1 Flash 1214",
@@ -15109,11 +15452,11 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 384000,
+     "maxOutput": 393216,
      "cost": {
-      "input": 0.034,
+      "input": 0.15,
       "output": 0.6,
-      "cache_read": 0.0165
+      "cache_read": 0.003
      },
      "releaseDate": "2026-12-14",
      "knowledge": "2025-05",
@@ -15417,8 +15760,8 @@
      "status": "stable"
     },
     {
-     "id": "upstage/solar-mini-4-5",
-     "name": "Solar Mini 4.5",
+     "id": "subquadratic/subq-savant-1.5",
+     "name": "SubQ Savant 1.5",
      "family": "default",
      "protocols": [
       "openai-chat"
@@ -15428,7 +15771,6 @@
       {
        "type": "effort",
        "values": [
-        "none",
         "minimal",
         "low",
         "medium",
@@ -15438,29 +15780,31 @@
        ]
       }
      ],
-     "attachment": false,
+     "attachment": true,
      "modalities": {
       "input": [
-       "text"
+       "text",
+       "image",
+       "pdf"
       ],
       "output": [
        "text"
       ]
      },
-     "contextWindow": 524288,
-     "maxOutput": 131072,
+     "contextWindow": 4194304,
+     "maxOutput": 32768,
      "cost": {
-      "input": 0.03,
-      "output": 0.12,
-      "cache_read": 0.003
+      "input": 0.05,
+      "output": 0.25,
+      "cache_read": 0.005
      },
-     "releaseDate": "2026-12-03",
-     "knowledge": "2026-08",
+     "releaseDate": "2026-12-21",
+     "knowledge": null,
      "openWeights": false,
-     "description": "Efficient model for low-latency assistance, extraction, and routine automation",
+     "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
      "tags": [
-      "fast",
-      "reasoning"
+      "reasoning",
+      "vision"
      ],
      "status": "stable"
     },
@@ -15672,55 +16016,6 @@
      "status": "stable"
     },
     {
-     "id": "minimax/minimax-m4",
-     "name": "MiniMax-M4",
-     "family": "minimax",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "video"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 524288,
-     "cost": {
-      "input": 0.8,
-      "output": 3.1,
-      "cache_read": 0.05
-     },
-     "releaseDate": "2026-12-03",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "MiniMax multimodal coding model for long-context reasoning and agent tasks",
-     "tags": [
-      "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "mistralai/mistral-5-flash",
      "name": "Mistral 5 Flash",
      "family": "mistral",
@@ -15911,54 +16206,6 @@
      "status": "stable"
     },
     {
-     "id": "qwen/qwen4-35b-a3b:tee",
-     "name": "Qwen4 35B A3B (TEE)",
-     "family": "qwen",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "low",
-        "high",
-        "xhigh"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "video"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 262144,
-     "cost": {
-      "input": 0.029,
-      "output": 0.175,
-      "cache_read": 0.00145
-     },
-     "releaseDate": "2026-12-04",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
-     "tags": [
-      "open-weights",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "qwen/qwen4-35b-a3b",
      "name": "Qwen4 35B-A3B",
      "family": "qwen",
@@ -16022,8 +16269,106 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "AI_GATEWAY_API_KEY",
-   "defaultModelId": "google/gemini-helium",
+   "defaultModelId": "anthropic/claude-opus-5.6",
    "models": [
+    {
+     "id": "anthropic/claude-opus-5.6",
+     "name": "Claude Opus 5.6",
+     "family": "claude",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2,
+      "cache_write": 5
+     },
+     "releaseDate": "2026-12-21",
+     "knowledge": "2026-10",
+     "openWeights": false,
+     "description": "Claude model for long-running agentic coding and knowledge work",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "anthropic/claude-sonnet-5.6",
+     "name": "Claude Sonnet 5.6",
+     "family": "claude",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "pdf"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 2,
+      "output": 10,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+     },
+     "releaseDate": "2026-12-21",
+     "knowledge": "2026-10",
+     "openWeights": false,
+     "description": "Fast Claude model for well-scoped coding, agent, and enterprise workloads",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
     {
      "id": "deepseek/deepseek-v4.1-flash-1214",
      "name": "DeepSeek V4.1 Flash 1214",
@@ -16113,6 +16458,59 @@
      "knowledge": "2025-05",
      "openWeights": true,
      "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
+     "tags": [
+      "open-weights",
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "deepseek/deepseek-v4.1-flash-1214-ultrafast",
+     "name": "DeepSeek V4.1 Flash 1214 Ultrafast",
+     "family": "deepseek",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "medium",
+        "high",
+        "max"
+       ]
+      },
+      {
+       "type": "budget_tokens",
+       "min": 1024
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 1048576,
+     "cost": {
+      "input": 0.375,
+      "output": 1.5,
+      "cache_read": 0.0075
+     },
+     "releaseDate": "2026-12-21",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Fast DeepSeek model for efficient chat, coding help, and agent loops",
      "tags": [
       "open-weights",
       "fast",
@@ -16212,52 +16610,6 @@
      "tags": [
       "reasoning",
       "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "amazon/ergo-1.0",
-     "name": "Ergo 1.0",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max"
-       ]
-      }
-     ],
-     "attachment": false,
-     "modalities": {
-      "input": [
-       "text"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 131072,
-     "cost": {
-      "input": 1,
-      "output": 3,
-      "cache_read": 0.03,
-      "cache_write": 1.25
-     },
-     "releaseDate": "2026-12-01",
-     "knowledge": "2026-05",
-     "openWeights": true,
-     "description": "Reasoning model for deliberate analysis, multi-step problem solving, and tool use",
-     "tags": [
-      "reasoning"
      ],
      "status": "stable"
     },
@@ -16385,8 +16737,8 @@
      "status": "stable"
     },
     {
-     "id": "subquadratic/subq-savant-1.4",
-     "name": "SubQ Savant 1.4",
+     "id": "subquadratic/subq-savant-1.5",
+     "name": "SubQ Savant 1.5",
      "family": "default",
      "protocols": [
       "openai-chat"
@@ -16406,8 +16758,7 @@
      "modalities": {
       "input": [
        "text",
-       "image",
-       "pdf"
+       "image"
       ],
       "output": [
        "text"
@@ -16416,10 +16767,11 @@
      "contextWindow": 4194304,
      "maxOutput": 4194304,
      "cost": {
-      "input": 0,
-      "output": 0
+      "input": 0.05,
+      "output": 0.25,
+      "cache_read": 0.005
      },
-     "releaseDate": "2026-12-02",
+     "releaseDate": "2026-12-21",
      "knowledge": null,
      "openWeights": false,
      "description": "Subquadratic's long-context reasoning model that reads up to 4M tokens in one request, with tool calling, structured outputs, and image and PDF input",
@@ -16427,37 +16779,6 @@
       "reasoning",
       "vision"
      ],
-     "status": "stable"
-    },
-    {
-     "id": "scaledown/toolcall",
-     "name": "Toolcall",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": false,
-     "reasoningOptions": [],
-     "attachment": false,
-     "modalities": {
-      "input": [
-       "text"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1000000,
-     "maxOutput": 0,
-     "cost": {
-      "input": 0,
-      "output": 0
-     },
-     "releaseDate": "2026-12-01",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Tool-capable chat model for instruction following and agentic application workflows",
-     "tags": [],
      "status": "stable"
     },
     {
@@ -16703,10 +17024,9 @@
       {
        "type": "effort",
        "values": [
-        "none",
         "low",
-        "medium",
-        "high"
+        "high",
+        "max"
        ]
       }
      ],
@@ -16751,10 +17071,9 @@
       {
        "type": "effort",
        "values": [
-        "none",
         "low",
-        "medium",
-        "high"
+        "high",
+        "max"
        ]
       }
      ],
@@ -16928,53 +17247,6 @@
      "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
      "tags": [
       "open-weights",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "stepfun/step-5",
-     "name": "Step 5",
-     "family": "step",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1000000,
-     "maxOutput": 64000,
-     "cost": {
-      "input": 1,
-      "output": 2.7,
-      "cache_read": 0.1
-     },
-     "releaseDate": "2026-12-01",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "StepFun's flagship model for agentic work, coding and professional tasks, with native text, image and video input and a 1M-token context window",
-     "tags": [
       "reasoning",
       "vision"
      ],
@@ -21184,7 +21456,7 @@
       "output": 0.3
      },
      "releaseDate": "2026-06-09",
-     "knowledge": null,
+     "knowledge": "2025-01",
      "openWeights": true,
      "description": "Compact Gemma 4 instruction model for open, self-hosted chat and reasoning",
      "tags": [
@@ -23664,8 +23936,104 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "VENICE_API_KEY",
-   "defaultModelId": "gemini-helium",
+   "defaultModelId": "claude-opus-5-6",
    "models": [
+    {
+     "id": "claude-opus-5-6",
+     "name": "Claude Opus 5.6",
+     "family": "claude",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2,
+      "cache_write": 5
+     },
+     "releaseDate": "2026-12-21",
+     "knowledge": "2026-10",
+     "openWeights": false,
+     "description": "Claude model for long-running agentic coding and knowledge work",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "claude-sonnet-5-6",
+     "name": "Claude Sonnet 5.6",
+     "family": "claude",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 128000,
+     "cost": {
+      "input": 2,
+      "output": 10,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+     },
+     "releaseDate": "2026-12-21",
+     "knowledge": "2026-10",
+     "openWeights": false,
+     "description": "Fast Claude model for well-scoped coding, agent, and enterprise workloads",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
     {
      "id": "deepseek-v4-1-flash-1214",
      "name": "DeepSeek V4.1 Flash (1214)",
@@ -23715,6 +24083,54 @@
      "status": "stable"
     },
     {
+     "id": "deepseek-v4-1-flash-1214-unrestricted",
+     "name": "DeepSeek V4.1 Flash 1214 Unrestricted",
+     "family": "deepseek",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 131072,
+     "cost": {
+      "input": 0.075,
+      "output": 0.3,
+      "cache_read": 0.00375
+     },
+     "releaseDate": "2026-12-16",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Fast DeepSeek model for efficient chat, coding help, and agent loops",
+     "tags": [
+      "open-weights",
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "abliteration-abliterated-model-large-flash-v2",
      "name": "Abliterated Large Flash v2",
      "family": "default",
@@ -23736,9 +24152,9 @@
      "contextWindow": 1000000,
      "maxOutput": 131072,
      "cost": {
-      "input": 1.25,
-      "output": 2.5,
-      "cache_read": 0.125
+      "input": 0.625,
+      "output": 1.25,
+      "cache_read": 0.0625
      },
      "releaseDate": "2026-12-16",
      "knowledge": null,
@@ -23924,53 +24340,6 @@
      "openWeights": false,
      "description": "Google's fast, efficient Gemini model for high-volume workloads, parallel subagents and everyday coding, with five thinking levels and a 1M-token context window",
      "tags": [
-      "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "glm-5-3-flash-uncensored",
-     "name": "GLM 5.3 Flash Uncensored",
-     "family": "glm",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 131072,
-     "cost": {
-      "input": 0.165,
-      "output": 0.55,
-      "cache_read": 0.033
-     },
-     "releaseDate": "2026-11-13",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "GLM vision model for visual reasoning, documents, and multimodal agents",
-     "tags": [
-      "open-weights",
       "fast",
       "reasoning",
       "vision"
@@ -24176,72 +24545,6 @@
      "status": "stable"
     },
     {
-     "id": "openai-gpt-62-sol-pro",
-     "name": "GPT-6.2 Sol Pro",
-     "family": "gpt",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1050000,
-     "maxOutput": 128000,
-     "cost": {
-      "input": 2,
-      "output": 10,
-      "cache_read": 0.1,
-      "cache_write": 2.5,
-      "tiers": [
-       {
-        "input": 4,
-        "output": 15,
-        "cache_read": 0.2,
-        "cache_write": 5,
-        "tier": {
-         "type": "context",
-         "size": 272000
-        }
-       }
-      ],
-      "context_over_200k": {
-       "input": 4,
-       "output": 15,
-       "cache_read": 0.2,
-       "cache_write": 5
-      }
-     },
-     "releaseDate": "2026-11-17",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Frontier GPT model for professional reasoning, coding, and multimodal work",
-     "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "openai-gpt-63-astra",
      "name": "GPT-6.3 Astra",
      "family": "gpt",
@@ -24339,9 +24642,9 @@
      "contextWindow": 1000000,
      "maxOutput": 131072,
      "cost": {
-      "input": 2,
-      "output": 10,
-      "cache_read": 0.2
+      "input": 1,
+      "output": 5,
+      "cache_read": 0.1
      },
      "releaseDate": "2026-12-09",
      "knowledge": null,
@@ -24618,54 +24921,6 @@
      "description": "Qwen 4 small MoE (35B total, 3B active) with vision, tool calling and reasoning",
      "tags": [
       "open-weights",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "qwen-4-max",
-     "name": "Qwen 4 Max",
-     "family": "qwen",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "low",
-        "medium",
-        "high",
-        "xhigh"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 262144,
-     "maxOutput": 65536,
-     "cost": {
-      "input": 1.875,
-      "output": 5.625,
-      "cache_read": 0.09375
-     },
-     "releaseDate": "2026-11-16",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Flagship multimodal model for coding, office productivity, frontend design, and complex agentic tasks",
-     "tags": [
-      "open-weights",
-      "reasoning",
       "vision"
      ],
      "status": "stable"
