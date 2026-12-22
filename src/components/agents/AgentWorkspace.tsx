@@ -151,14 +151,23 @@ function AgentCodeViewHeader({ title, onBack }: { title: string; onBack: () => v
 }
 
 /**
- * Adds the layout's chrome row above an agent surface. Every Agentes state goes
- * through it so the brand, the global actions and the reserved window-controls
- * corner are always present.
+ * Adds the layout's single 40px chrome row above an agent surface. Every
+ * Agentes state goes through it so the brand, the global actions and the
+ * reserved window-controls corner are always present. Threads pass their own
+ * Code-style header (`AgentThreadHeader`); other surfaces use `AgentTopBar`.
  */
-function AgentSurface({ title, children }: { title?: string; children: ReactNode }) {
+function AgentSurface({
+  title,
+  header,
+  children,
+}: {
+  title?: string;
+  header?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <AgentTopBar title={title} />
+      {header ?? <AgentTopBar title={title} />}
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
     </div>
   );
@@ -206,9 +215,9 @@ export function AgentWorkspace() {
       (codeView === 'commits' && codeCommitsTab !== null) ||
       codeView === 'goal');
 
-  /* Title of the layout's chrome row (AgentTopBar): on a thread it shows the
-     conversation title while the Clesson thread header owns the agent identity;
-     otherwise it shows the agent name or the open view. */
+  /* Title of the layout's chrome row: on non-thread surfaces `AgentTopBar`
+     shows the agent or view name; on a thread `AgentThreadHeader` is the chrome
+     row and owns both the conversation title and the agent identity. */
   const chromeTitle = agentEditor
     ? (editorAgent?.name ??
       t(agentEditor.mode === 'create' ? 'editor.titleCreate' : 'editor.titleEdit'))
@@ -318,12 +327,16 @@ export function AgentWorkspace() {
     );
   if (isThread && activeConversation && showCodeCenter) {
     return (
-      <AgentSurface title={chromeTitle}>
-        <AgentThreadHeader
-          agent={agent}
-          conversation={activeConversation}
-          onBack={clearActiveConversation}
-        />
+      <AgentSurface
+        title={chromeTitle}
+        header={
+          <AgentThreadHeader
+            agent={agent}
+            conversation={activeConversation}
+            onBack={clearActiveConversation}
+          />
+        }
+      >
         <div className="min-h-0 flex-1">
           <AgentCodeView conversationId={activeConversation.id} />
         </div>
@@ -333,12 +346,16 @@ export function AgentWorkspace() {
 
   if (isThread && activeConversation) {
     return (
-      <AgentSurface title={chromeTitle}>
-        <AgentThreadHeader
-          agent={agent}
-          conversation={activeConversation}
-          onBack={clearActiveConversation}
-        />
+      <AgentSurface
+        title={chromeTitle}
+        header={
+          <AgentThreadHeader
+            agent={agent}
+            conversation={activeConversation}
+            onBack={clearActiveConversation}
+          />
+        }
+      >
         <AgentSuggestionStrip conversationId={activeConversation.id} />
         <div className="min-h-0 flex-1">
           <ChatView

@@ -47,7 +47,6 @@ export function AgentConversationWorkspace({ conversation, busy, onChanged }: {
         label={t('conversationWorkspace.aria')}
         title={t('conversationWorkspace.aria')}
         size="sm"
-        className="rounded-xl"
         disabled={busy}
         onClick={() => void show()}
       >

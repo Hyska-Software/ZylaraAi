@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   listActiveComputerSessions: vi.fn(),
@@ -169,32 +169,41 @@ describe('AgentThreadHeader', () => {
     expect(screen.queryByRole('status', { name: 'Executando' })).toBeNull();
   });
 
-  it('não duplica o botão do painel do agente no header da thread', () => {
+  it('mantém o toggle do painel do agente na chrome row única da thread', () => {
     render(<AgentThreadHeader agent={agent} conversation={conversation} onBack={vi.fn()} />);
-    // The right panel toggle lives in the layout chrome row (AgentTopBar).
-    expect(screen.queryByRole('button', { name: /painel do agente/ })).toBeNull();
+    const header = screen.getByText('Thread').closest('header');
+    expect(header).not.toBeNull();
+    const panelToggle = within(header!).getByRole('button', { name: 'Abrir painel do agente' });
+    expect(panelToggle.closest('[data-tauri-drag-region]')).not.toBeNull();
+    fireEvent.click(panelToggle);
+    expect(useUiStore.getState().agentPanelOpen).toBe(true);
   });
 
-  it('usa o cabeçalho Clesson em ui-info-card com avatar md, papel/modelo e badge compartilhado', async () => {
+  it('usa o cabeçalho plano do layout Code em LayoutTopRow, sem ui-info-card', async () => {
     useChatStore.setState({ streamsByConversation: { 'conv-1': stream() } });
     const { container } = render(
       <AgentThreadHeader agent={agent} conversation={conversation} onBack={vi.fn()} />,
     );
     const header = container.querySelector('header');
     expect(header).not.toBeNull();
+    expect(header?.className).toContain('bg-background');
     expect(header?.className).not.toContain('border-b');
-    const bar = header?.querySelector('.ui-info-card');
-    expect(bar).not.toBeNull();
-    expect(bar?.className).toContain('rounded-2xl');
-    expect(bar?.className).toContain('min-h-12');
+    const row = header?.querySelector('[data-tauri-drag-region]');
+    expect(row).not.toBeNull();
+    expect(row?.className).toContain('h-10');
+    expect(header?.querySelector('.ui-info-card')).toBeNull();
 
-    expect(header?.querySelector('[data-avatar-kind]')?.className).toContain('size-9');
-    expect(screen.getByText('Engenheiro · deepseek-v4.1-flash')).toBeTruthy();
-    expect(header?.textContent).not.toContain('Thread');
+    const heading = within(header!).getByRole('heading', { name: 'Thread' });
+    expect(heading.classList.contains('text-[13px]')).toBe(true);
+    expect(heading.closest('[data-tauri-drag-region]')).toBe(row);
+    expect(header?.querySelector('[data-avatar-kind]')?.className).toContain('size-7');
+    expect(within(header!).getByText('Irineu')).toBeTruthy();
+    expect(within(header!).getByText('Engenheiro · deepseek-v4.1-flash')).toBeTruthy();
 
     const status = await screen.findByRole('status', { name: 'Executando' });
     const badge = status.closest('.rounded-full');
     expect(badge?.className).toContain('bg-accent-soft');
     expect(badge?.className).toContain('ring-inset');
+    expect(within(header!).getByRole('button', { name: 'Abrir painel do agente' })).toBeTruthy();
   });
 });

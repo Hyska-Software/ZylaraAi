@@ -6,10 +6,12 @@ import { AgentAvatar } from './AgentAvatar';
 import { AgentActivityDots } from './AgentActivityDots';
 import { AgentComputerControl } from './AgentComputerControl';
 import { AgentConversationWorkspace } from './AgentConversationWorkspace';
+import { AgentPanelButton } from './AgentPanelToggle';
 import { AgentSubagentsDialog } from './AgentSubagentsDialog';
 import { TASK_TERMINAL_STATUSES, taskStatusMeta } from './agentTaskStatus';
-import { modelLabel } from './agentUtils';
+import { isDefaultMainConversationTitle, modelLabel } from './agentUtils';
 import { CodeContextMeterChip } from '@/components/code/CodeAgentWidgets';
+import { LayoutTopRow } from '@/components/layout/LayoutTopRow';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { Badge, IconButton } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -80,58 +82,69 @@ export function AgentThreadHeader({
   const model = modelLabel(providers, conversation.providerId, conversation.modelId);
   const role = agent.role.trim();
   const subtitle = role ? `${role} · ${model}` : model;
+  const title =
+    conversation.isMain && isDefaultMainConversationTitle(conversation.title, t('threads.main'))
+      ? t('threads.main')
+      : conversation.title;
   return (
-    <header className="shrink-0 px-3 pb-2 pt-0.5">
-      <div className="ui-info-card flex min-h-12 min-w-0 items-center gap-2.5 rounded-2xl bg-surface/70 px-2 py-1 backdrop-blur-sm">
-        <IconButton
-          label={t('threadHeader.back')}
-          title={t('threadHeader.back')}
-          size="sm"
-          variant="ghost"
-          onClick={onBack}
-          className="size-8 shrink-0 rounded-xl"
-        >
-          <ArrowLeft className="size-4" strokeWidth={1.75} />
-        </IconButton>
-        <AgentAvatar
-          avatar={agent.avatar}
-          size="md"
-          activity={turnActive || taskActive ? 'running' : 'idle'}
-        />
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span
-              title={agent.name}
-              className="min-w-0 truncate text-[13.5px] font-semibold leading-5 tracking-tight text-foreground"
+    <header className="flex shrink-0 flex-col bg-background">
+      <LayoutTopRow
+        className="px-3"
+        leading={
+          <div className="flex min-w-0 items-center gap-2">
+            <IconButton
+              label={t('threadHeader.back')}
+              title={t('threadHeader.back')}
+              size="sm"
+              variant="ghost"
+              onClick={onBack}
             >
-              {agent.name}
-            </span>
-            {!taskId && turnActive ? (
-              <Badge variant="accent" size="sm" className="gap-1 px-2">
-                <AgentActivityDots label={t('threadHeader.running')} />
-                <span aria-hidden>{t('threadHeader.running')}</span>
-              </Badge>
-            ) : null}
-            {taskMeta ? (
-              <Badge variant={taskMeta.badge} size="sm" className="gap-1 px-2">
-                {taskActive ? (
-                  <Loader2
-                    aria-hidden
-                    className="size-3 animate-spin motion-reduce:animate-none"
-                    strokeWidth={1.75}
-                  />
+              <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.75} />
+            </IconButton>
+            <AgentAvatar
+              avatar={agent.avatar}
+              size="sm"
+              activity={turnActive || taskActive ? 'running' : 'idle'}
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <h2
+                  title={title}
+                  className="min-w-0 truncate text-[13px] font-semibold leading-5 tracking-tight text-foreground"
+                >
+                  {title}
+                </h2>
+                {!taskId && turnActive ? (
+                  <Badge variant="accent" size="sm" className="gap-1 px-2">
+                    <AgentActivityDots label={t('threadHeader.running')} />
+                    <span aria-hidden="true">{t('threadHeader.running')}</span>
+                  </Badge>
                 ) : null}
-                {t(taskMeta.labelKey as never)}
-              </Badge>
-            ) : null}
+                {taskMeta ? (
+                  <Badge variant={taskMeta.badge} size="sm" className="gap-1 px-2">
+                    {taskActive ? (
+                      <Loader2
+                        aria-hidden="true"
+                        className="size-3 animate-spin motion-reduce:animate-none"
+                        strokeWidth={1.75}
+                      />
+                    ) : null}
+                    {t(taskMeta.labelKey as never)}
+                  </Badge>
+                ) : null}
+              </div>
+              <p
+                title={`${agent.name} · ${subtitle}`}
+                className="min-w-0 truncate text-[11px] leading-4 text-foreground-muted"
+              >
+                <span className="font-medium">{agent.name}</span>
+                <span aria-hidden="true"> · </span>
+                <span>{subtitle}</span>
+              </p>
+            </div>
           </div>
-          <p
-            title={subtitle}
-            className="mt-0.5 truncate text-[11.5px] leading-4 text-foreground-muted"
-          >
-            {subtitle}
-          </p>
-        </div>
+        }
+      >
         <div className="flex shrink-0 items-center gap-1">
           <AgentComputerControl conversationId={conversation.id} />
           <div className="flex shrink-0 items-center gap-0.5">
@@ -140,11 +153,17 @@ export function AgentThreadHeader({
               name="agent.header.actions"
               owner={{ agentId: agent.id, conversationId: conversation.id }}
             />
-            <AgentConversationWorkspace conversation={conversation} busy={turnActive} onChanged={(updated) => {
-              useChatStore.setState((state) => ({
-                conversations: state.conversations.map((item) => item.id === updated.id ? updated : item),
-              }));
-            }} />
+            <AgentConversationWorkspace
+              conversation={conversation}
+              busy={turnActive}
+              onChanged={(updated) => {
+                useChatStore.setState((state) => ({
+                  conversations: state.conversations.map((item) =>
+                    item.id === updated.id ? updated : item,
+                  ),
+                }));
+              }}
+            />
           </div>
           {/* Agent threads always use the Code profile, including the internal
               workspace, so context health belongs in the thread header too. */}
@@ -164,31 +183,26 @@ export function AgentThreadHeader({
               size="sm"
               variant="ghost"
               active={workspacePanelActive}
-              className="rounded-xl"
               onClick={() => {
                 setRightPanel('workspace');
                 setCodePanelOpen(!workspacePanelActive);
                 if (!workspacePanelActive) setPanelOpen(false);
               }}
             >
-              <FolderKanban className="size-4" strokeWidth={1.75} />
+              <FolderKanban aria-hidden="true" className="size-4" strokeWidth={1.75} />
             </IconButton>
           ) : null}
-          <span
-            aria-hidden
-            className="mx-0.5 hidden h-4 w-px rounded-full bg-border sm:block"
-          />
           <IconButton
             label={t('threadHeader.editAgent')}
             title={t('threadHeader.editAgent')}
             size="sm"
-            className="rounded-xl"
             onClick={() => openEditor({ mode: 'edit', agentId: agent.id })}
           >
-            <Pencil className="size-4" aria-hidden strokeWidth={1.75} />
+            <Pencil className="size-4" aria-hidden="true" strokeWidth={1.75} />
           </IconButton>
+          <AgentPanelButton />
         </div>
-      </div>
+      </LayoutTopRow>
     </header>
   );
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   getAgentUsage: vi.fn(),
@@ -164,8 +164,8 @@ describe('AgentWorkspace — right panel', () => {
   });
 });
 
-describe('AgentWorkspace — Clesson thread header', () => {
-  it('moves the conversation title to the borderless chrome row and keeps the agent identity card below', async () => {
+describe('AgentWorkspace — thread chrome row', () => {
+  it('uses one Code-style chrome row for the thread with conversation title and agent identity', async () => {
     const conversation: Conversation = {
       id: 'conv-1',
       title: 'Planejamento Q4',
@@ -182,17 +182,22 @@ describe('AgentWorkspace — Clesson thread header', () => {
     useChatStore.setState({ conversations: [conversation], activeId: conversation.id });
     render(<AgentWorkspace />);
 
-    const chromeTitle = await screen.findByText('Planejamento Q4');
-    const chromeRow = chromeTitle.closest('[data-tauri-drag-region]');
+    const title = await screen.findByRole('heading', { name: 'Planejamento Q4' });
+    const header = title.closest('header');
+    expect(header).not.toBeNull();
+    expect(header?.querySelector('.ui-info-card')).toBeNull();
+    expect(header?.querySelector('.ui-card')).toBeNull();
+    const chromeRow = header?.querySelector('[data-tauri-drag-region]');
     expect(chromeRow).not.toBeNull();
-    expect(chromeRow?.className).not.toContain('border-b');
+    expect(chromeRow?.className).toContain('h-10');
+    expect(chromeRow?.textContent).toContain('Irineu');
+    expect(chromeRow?.textContent).toContain('Engenheiro · deepseek-v4.1-flash');
+    expect(within(header as HTMLElement).getByRole('button', { name: 'Voltar para o agente' })).toBeTruthy();
 
-    const agentName = screen.getByText('Irineu');
-    const header = agentName.closest('header');
-    expect(header?.querySelector('.ui-info-card')).not.toBeNull();
-    expect(header?.textContent).toContain('Engenheiro');
-    expect(header?.textContent).not.toContain('Planejamento Q4');
-    expect(screen.getByRole('button', { name: 'Abrir painel do agente' })).toBeTruthy();
+    const panelButtons = screen.getAllByRole('button', { name: 'Abrir painel do agente' });
+    expect(panelButtons).toHaveLength(1);
+    expect(panelButtons[0].closest('[data-tauri-drag-region]')).toBe(chromeRow);
+    expect(screen.getByTestId('chat-view')).toBeTruthy();
   });
 });
 

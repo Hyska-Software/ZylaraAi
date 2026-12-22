@@ -279,7 +279,6 @@ export function AgentSubagentsDialog({ conversationId, iconOnly = false }: {
           label={t('tasks.subagents')}
           title={t('tasks.subagents')}
           size="sm"
-          className="rounded-xl"
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={openDialog}

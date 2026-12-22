@@ -32,15 +32,22 @@ the existing usage, routine and task APIs — it adds no commands or persisted
 state, and the initial view remains `team`.
 
 The **Agents chrome and headers** follow the Clesson design system: `AgentTopBar`
-is the borderless 40px chrome row (title 13px semibold/tracking-tight; on a thread
-it shows the conversation title, otherwise the agent/view; the right-panel toggle
-lives only here). `AgentThreadHeader`, `AgentChannelView` and `AgentCodeViewHeader`
-use an inset `.ui-info-card rounded-2xl bg-surface/70` bar (`min-h-12`,
-`px-3` gutter, no bottom divider): back `IconButton`, transparent `AgentAvatar`
-(`md` on threads), 13.5px semibold name, 11.5px muted subtitle (role · model on
-threads; member summary on channels), shared `Badge` pills for running/task/leader
-states and 32px icon-only actions (`rounded-xl`, 1.75 stroke). The thread header
-never repeats the conversation title.
+is the borderless 40px chrome row on non-thread surfaces (title 13px
+semibold/tracking-tight; agent/view name; global actions and the single
+right-panel toggle stay on this row). On a thread, `AgentThreadHeader` replaces
+it as the layout's only 40px `LayoutTopRow`, following the same flat Code
+`CodeSessionHeader` composition (no `.ui-info-card`, rounded frame, blur,
+divider or bottom border): back `IconButton`, transparent `AgentAvatar` (`sm`)
+with activity, the conversation title as the 13px semibold `h2` plus
+running/task `Badge`s, an 11px muted `agent.name · role · model` meta line and,
+on the right, computer control, subagents, `agent.header.actions`, conversation
+workspace picker, `CodeContextMeterChip`, workspace panel toggle, edit and the
+single panel toggle. `AgentChannelView` and `AgentCodeViewHeader` keep their
+inset `.ui-info-card` identity bar (`min-h-12`, `rounded-2xl`, `bg-surface/70`,
+`px-3` gutter, no bottom divider): avatar/stack where the surface has a
+persona, 13px semibold name, 11px muted meta (role · model or member summary),
+shared `Badge` pills for running/task/leader states and 32px icon-only actions
+(`rounded-xl`, 1.75 stroke).
 
 Main files:
 
@@ -686,10 +693,11 @@ Full contract: `docs/DOCKER.md`.
 - The `CodePanel` (Files/Changes/Terminal) remains **separate**: the header
   buttons switch which panel occupies the dock; there is no "Code" tab inside
   `AgentPanel`.
-- Reopening: the `PanelRight` toggle in the left sidebar, the thread header and the
-  channel, and the floating button (`AgentPanelOpener`) on surfaces without a header
-  (home and archived agent) bring the panel back; collapsing it never leaves the
-  screen without a control to reopen it.
+- Reopening: the `PanelRight` toggle in the left sidebar, the layout chrome row
+  on the thread (`AgentThreadHeader`) and on the channel (`AgentTopBar`), and the
+  floating button (`AgentPanelOpener`) on surfaces without a header (home and
+  archived agent) bring the panel back; collapsing it never leaves the screen
+  without a control to reopen it.
 - State in `uiStore` (`agentPanelOpen`, `agentPanelTab`, `agentRightPanel`) and
   width in `sidePanelWidth`.
 - Screen: private desktop integrated via RFB with read-only and control modes;
@@ -777,9 +785,10 @@ Full contract: `docs/DOCKER.md`.
   in `railOrder.agent` like the other rail icons. **Overview**
   (`host:overview-agent`) is born as the first movable icon, right after the brand and
   sidebar toggle, and remains reorderable by drag.
-- The right panel toggle is exclusive to the layout's chrome row (`AgentTopBar` →
-  `AgentPanelButton`): it does not appear in the rail, nor in the masthead, nor in the
-  thread/channel header, nor as a floating shortcut — one action, one control.
+- The right panel toggle is exclusive to the layout's chrome row (`AgentPanelButton`):
+  `AgentTopBar` on non-thread surfaces and `AgentThreadHeader` (the thread's single
+  `LayoutTopRow`) on a thread. It does not appear as a second control in the rail,
+  masthead, channel header, overlay or floating shortcut — one action, one control.
 
 ### Playbooks, suggestions and file sharing
 
