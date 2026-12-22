@@ -46,6 +46,33 @@ function scheduleFrame(callback: () => void): () => void {
 }
 
 /**
+ * Layout-only box of `element` relative to `container`, ignoring CSS/WAAPI
+ * transforms (drag translate, lift scale, FLIP animations). Returns `null`
+ * when the offsetParent chain does not reach the container or layout is
+ * unavailable (e.g. jsdom), so callers can fall back to visual rects.
+ */
+function measureLayoutRect(
+  container: HTMLElement,
+  element: HTMLElement,
+): { left: number; top: number; width: number; height: number } | null {
+  let left = 0;
+  let top = 0;
+  let node: HTMLElement | null = element;
+  while (node && node !== container) {
+    left += node.offsetLeft;
+    top += node.offsetTop;
+    const parent = node.offsetParent as HTMLElement | null;
+    if (!parent || parent === node) return null;
+    node = parent;
+  }
+  if (node !== container) return null;
+  const width = element.offsetWidth;
+  const height = element.offsetHeight;
+  if (width === 0 || height === 0) return null;
+  return { left, top, width, height };
+}
+
+/**
  * Measures the active item inside a positioned track so a decorative indicator
  * can slide between tabs / segmented options (Clesson UI motion).
  *
@@ -55,12 +82,15 @@ function scheduleFrame(callback: () => void): () => void {
  *
  * `observeSelector` optionally widens the ResizeObserver to sibling items (e.g.
  * all tabs) so a resize anywhere in the strip re-measures the active geometry.
+ * `layoutGeometry` measures the untransformed layout box instead of the visual
+ * rect, avoiding stale geometry while drag/FLIP transforms are active.
  */
 export function useSlidingIndicator<T extends HTMLElement>(
   containerRef: React.RefObject<T | null>,
   activeSelector: string,
   activeKey: string | number | null | undefined,
   observeSelector: string = activeSelector,
+  layoutGeometry = false,
 ): SlidingIndicatorState {
   const [rect, setRect] = React.useState<SlidingIndicatorRect>(EMPTY_RECT);
   const [placed, setPlaced] = React.useState(false);
@@ -74,20 +104,26 @@ export function useSlidingIndicator<T extends HTMLElement>(
       setPlaced(false);
       return;
     }
-    const containerRect = container.getBoundingClientRect();
-    const activeRect = active.getBoundingClientRect();
     const computed = window.getComputedStyle(active);
     const radius = computed.borderTopLeftRadius || computed.borderRadius || '';
-    const next: SlidingIndicatorRect = {
-      left: activeRect.left - containerRect.left + container.scrollLeft,
-      top: activeRect.top - containerRect.top + container.scrollTop,
-      width: activeRect.width,
-      height: activeRect.height,
-      radius,
-    };
+    const layout = layoutGeometry ? measureLayoutRect(container, active) : null;
+    let next: SlidingIndicatorRect;
+    if (layout) {
+      next = { ...layout, radius };
+    } else {
+      const containerRect = container.getBoundingClientRect();
+      const activeRect = active.getBoundingClientRect();
+      next = {
+        left: activeRect.left - containerRect.left + container.scrollLeft,
+        top: activeRect.top - containerRect.top + container.scrollTop,
+        width: activeRect.width,
+        height: activeRect.height,
+        radius,
+      };
+    }
     setRect((previous) => (sameRect(previous, next) ? previous : next));
     setPlaced(true);
-  }, [activeSelector, containerRef]);
+  }, [activeSelector, containerRef, layoutGeometry]);
 
   useIsomorphicLayoutEffect(() => {
     measure();

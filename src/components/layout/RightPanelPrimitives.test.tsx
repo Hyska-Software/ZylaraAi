@@ -211,6 +211,66 @@ describe('RightPanelTab / RightPanelTabStrip', () => {
     expect(indicator?.style.transform).toMatch(/translate3d\(104px, 0px, 0(?:px)?\)/);
   });
 
+  it('measures layout geometry instead of dragged/scaled visual rects during drag and FLIP', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.getAttribute('role') === 'tablist') return rect(0, 40, 0, 400);
+      if (this.getAttribute('data-panel-tab-indicator') !== null) return rect(0, 0, 0, 0);
+      if (this.getAttribute('role') === 'tab') {
+        const label = this.textContent?.trim() ?? '';
+        // Visual box shifted/slightly scaled as during drag translate + lift/FLIP.
+        if (label === 'Arquivos') return rect(0, 33, 148, 230.5);
+        if (label === 'Alterações') return rect(0, 32, 96, 192);
+      }
+      return rect(0, 0, 0, 0);
+    });
+    const callbacks: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          callbacks.push(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+
+    render(
+      <RightPanelTabStrip
+        activeKey="files"
+        layoutKey="Alterações|Arquivos"
+        role="tablist"
+        aria-label="Conteúdo do painel"
+      >
+        <RightPanelTab icon={Files} label="Arquivos" selected />
+        <RightPanelTab icon={FileDiff} label="Alterações" />
+      </RightPanelTabStrip>,
+    );
+    const strip = screen.getByRole('tablist', { name: 'Conteúdo do painel' });
+    const active = screen.getByRole('tab', { name: 'Arquivos' });
+    const indicator = strip.querySelector<HTMLElement>('[data-panel-tab-indicator]');
+    // jsdom has no layout offsets yet: falls back to the (transformed) visual box.
+    expect(indicator?.style.width).toBe('82.5px');
+
+    Object.defineProperties(active, {
+      offsetParent: { configurable: true, value: strip },
+      offsetLeft: { configurable: true, value: 104 },
+      offsetTop: { configurable: true, value: 4 },
+      offsetWidth: { configurable: true, value: 80 },
+      offsetHeight: { configurable: true, value: 32 },
+    });
+    act(() => {
+      callbacks.forEach((callback) => callback([], {} as ResizeObserver));
+    });
+
+    await waitFor(() => expect(indicator?.style.width).toBe('80px'));
+    expect(indicator?.style.height).toBe('32px');
+    expect(indicator?.style.transform).toMatch(/translate3d\(104px, 4px, 0(?:px)?\)/);
+  });
+
   it('preserves the code.tab.strip plugin recipe classes and variant', () => {
     usePluginUiPrefs.setState({
       ...EMPTY_PREFS,

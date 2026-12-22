@@ -260,6 +260,7 @@ export function RightPanelTabStrip({
     '[role="tab"][aria-selected="true"]',
     indicatorKey,
     '[role="tab"]',
+    true,
   );
   const indicatorStyle = indicator.placed
     ? {

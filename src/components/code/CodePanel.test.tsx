@@ -1294,6 +1294,78 @@ describe('CodePanel — ordem das abas', () => {
     ]);
   });
 
+  it('mantém o indicador sobre a aba ativa depois de reordenar por drag-and-drop', async () => {
+    useUiStore.setState({
+      codePanelTabOrder: ['files', 'changes', 'terminal'],
+      codePanelTab: 'files',
+    });
+    const toRect = (left: number, right: number, top = 0, height = 32): DOMRect =>
+      ({
+        x: left,
+        y: top,
+        left,
+        top,
+        right,
+        bottom: top + height,
+        width: right - left,
+        height,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: HTMLElement) {
+        if (this.classList.contains('ui-panel-tabs')) return toRect(0, 400, 0, 40);
+        if (this.getAttribute('data-panel-tab-indicator') !== null) return toRect(0, 0, 0, 0);
+        if (this.getAttribute('role') === 'tab') {
+          const tabs = Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]'));
+          const index = tabs.indexOf(this);
+          if (index >= 0) {
+            // Visual rect includes the drag translate (as in a real browser).
+            const dragged = /(-?\d+(?:\.\d+)?)px/.exec(this.style.translate)?.[1];
+            const translateX = dragged ? Number(dragged) : 0;
+            return toRect(8 + index * 90 + translateX, 88 + index * 90 + translateX);
+          }
+        }
+        return toRect(0, 0, 0, 0);
+      },
+    );
+    try {
+      render(<CodePanel />);
+      const strip = screen.getByRole('tablist', { name: 'Conteúdo do painel' });
+      const filesTab = screen.getByRole('tab', { name: 'Arquivos' });
+      const indicator = strip.querySelector<HTMLElement>('[data-panel-tab-indicator]');
+      const tabIndex = () =>
+        Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]')).indexOf(filesTab);
+      Object.defineProperties(filesTab, {
+        offsetParent: { configurable: true, get: () => strip },
+        offsetLeft: { configurable: true, get: () => 8 + tabIndex() * 90 },
+        offsetTop: { configurable: true, value: 4 },
+        offsetWidth: { configurable: true, value: 80 },
+        offsetHeight: { configurable: true, value: 32 },
+      });
+
+      fireEvent.pointerDown(filesTab, { button: 0, clientX: 20, clientY: 10 });
+      fireEvent.pointerMove(window, { clientX: 150, clientY: 10 });
+      fireEvent.pointerUp(window, { clientX: 150, clientY: 10 });
+
+      await waitFor(() =>
+        expect(useUiStore.getState().codePanelTabOrder).toEqual(['changes', 'files', 'terminal']),
+      );
+      expect(screen.getAllByRole('tab').map((node) => node.textContent?.trim())).toEqual([
+        'Alterações',
+        'Arquivos',
+        'Terminal',
+      ]);
+      // Indicator tracks the active tab's final layout (left 98px), not the dragged visual offset.
+      await waitFor(() =>
+        expect(indicator?.style.transform).toMatch(/translate3d\(98px, 4px, 0(?:px)?\)/),
+      );
+      expect(indicator?.style.width).toBe('80px');
+      expect(indicator?.style.height).toBe('32px');
+    } finally {
+      rectSpy.mockRestore();
+    }
+  });
+
   it('mantém a seleção ao clicar numa aba depois de reordenar', () => {
     render(<CodePanel />);
 
