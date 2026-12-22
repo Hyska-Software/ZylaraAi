@@ -1361,6 +1361,11 @@
       "needKey": "Añade una clave de proyecto arriba para gestionar conexiones de apps.",
       "empty": "Aún no hay apps conectadas. Conecta una en el catálogo o pide al agente que conecte una app."
     },
+    "advanced": {
+      "label": "Mostrar opciones avanzadas",
+      "description": "Muestra el catálogo de toolkits disponibles. Esta opción es solo visual y no cambia las conexiones ni el acceso de los agentes.",
+      "aria": "Mostrar opciones avanzadas"
+    },
     "catalog": {
       "title": "Toolkits disponibles",
       "description": "Inicia una conexión para una app antes de que el agente use sus herramientas.",

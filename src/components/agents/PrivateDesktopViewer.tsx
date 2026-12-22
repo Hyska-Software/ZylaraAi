@@ -103,11 +103,24 @@ export function PrivateDesktopViewer({ conversationId, agentName, interactive, b
   }, [interactive]);
 
   return (
-    <div className={cn('relative flex flex-col overflow-hidden rounded-xl bg-background', expanded && 'fixed inset-2 z-[100] rounded-xl shadow-2xl')}>
-      <div className="flex min-h-10 items-center gap-2 border-b border-border px-3">
-        <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground">{t('desktopViewer.screenOf', { name: agentName })}</span>
-        <span role="status" className="text-[11px] text-foreground-muted">
-          {status === 'connected' ? (interactive ? t('desktopViewer.youControl') : t('desktopViewer.liveReadOnly')) : status === 'connecting' ? t('desktopViewer.connecting') : t('desktopViewer.disconnected')}
+    <div
+      className={cn(
+        'flex flex-col overflow-hidden bg-background',
+        expanded && 'fixed inset-2 z-[100] rounded-2xl bg-surface shadow-2xl',
+      )}
+    >
+      <div className="flex min-h-10 shrink-0 items-center gap-1.5 border-b border-border/60 px-3">
+        <span
+          role="status"
+          className="min-w-0 flex-1 truncate text-[11px] font-medium text-foreground-muted"
+        >
+          {status === 'connected'
+            ? interactive
+              ? t('desktopViewer.youControl')
+              : t('desktopViewer.liveReadOnly')
+            : status === 'connecting'
+              ? t('desktopViewer.connecting')
+              : t('desktopViewer.disconnected')}
         </span>
         {expanded ? (
           <Button size="sm" variant="secondary" disabled={busy} onClick={interactive ? onReleaseControl : onTakeControl}>
@@ -118,20 +131,33 @@ export function PrivateDesktopViewer({ conversationId, agentName, interactive, b
           {fit ? '1:1' : t('desktopViewer.fit')}
         </Button>
         <Button ref={expandButton} size="sm" variant="ghost" aria-label={expanded ? t('desktopViewer.exitExpanded') : t('desktopViewer.expand')} onClick={() => setExpanded((value) => !value)}>
-          {expanded ? <Minimize2 className="size-4" /> : <Expand className="size-4" />}
+          {expanded ? <Minimize2 aria-hidden="true" className="size-4" /> : <Expand aria-hidden="true" className="size-4" />}
         </Button>
       </div>
-      <div className={cn('relative min-h-48 bg-background', expanded ? 'min-h-0 flex-1' : 'aspect-video')}>
+      <div className={cn('relative bg-background', expanded ? 'min-h-0 flex-1' : 'aspect-video')}>
         <div ref={target} aria-label={t('desktopViewer.desktopOf', { name: agentName })} className="absolute inset-0 overflow-hidden" />
         {status !== 'connected' ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background p-4 text-center text-[12px] text-foreground-muted">
             <span>{status === 'connecting' ? t('desktopViewer.connectingDesktop') : t('desktopViewer.connectError')}</span>
             {error ? <span className="max-w-full break-words text-[11px] text-danger">{error}</span> : null}
-            {status === 'disconnected' ? <Button size="sm" variant="secondary" onClick={() => { retries.current = 0; setAttempt((value) => value + 1); }}><RefreshCw className="mr-1.5 size-3.5" />{t('desktopViewer.reconnect')}</Button> : null}
+            {status === 'disconnected' ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<RefreshCw aria-hidden="true" className="size-3.5" />}
+                onClick={() => { retries.current = 0; setAttempt((value) => value + 1); }}
+              >
+                {t('desktopViewer.reconnect')}
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </div>
-      {interactive ? <p className="border-t border-border px-3 py-1 text-[11px] text-foreground-muted">{t('desktopViewer.keyboardHint')}</p> : null}
+      {interactive ? (
+        <p className="shrink-0 border-t border-border/60 px-3 py-1.5 text-[11px] text-foreground-muted">
+          {t('desktopViewer.keyboardHint')}
+        </p>
+      ) : null}
     </div>
   );
 }

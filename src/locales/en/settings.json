@@ -1361,6 +1361,11 @@
       "needKey": "Add a project key above to manage app connections.",
       "empty": "No apps are connected yet. Start one from the catalog below or ask the agent to connect an app."
     },
+    "advanced": {
+      "label": "Show advanced options",
+      "description": "Reveals the available toolkits catalog. This option is visual only and does not change connections or agent access.",
+      "aria": "Show advanced options"
+    },
     "catalog": {
       "title": "Available toolkits",
       "description": "Start a connection for an app before the agent uses its tools.",

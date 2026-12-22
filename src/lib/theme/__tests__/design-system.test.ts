@@ -164,6 +164,16 @@ describe('Clesson-derived design-system tokens', () => {
     }
   });
 
+  it('keeps the user bubble on the neutral composer surface without accent glow', () => {
+    const block = firstBlock(readCss(), '.ui-user-bubble');
+
+    expect(block).not.toContain('var(--accent)');
+    expect(block).not.toContain('--ui-accent-shadow');
+    expect(block).not.toContain('gradient(');
+    expect(block).toContain('var(--border)');
+    expect(block).toContain('var(--ui-elevation-shadow)');
+  });
+
   it('styles native checkbox and radio controls with themes while sparing Markdown task lists', () => {
     const css = readCss();
     expect(css).toContain("input[type='checkbox']:not(.zylara-task-checkbox)");

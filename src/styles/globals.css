@@ -1168,15 +1168,10 @@
   }
   .ui-user-bubble {
     background-color: var(--user-bubble);
-    background-image: linear-gradient(
-      135deg,
-      color-mix(in oklab, var(--user-bubble) 78%, var(--accent)) 0%,
-      var(--user-bubble) 62%,
-      color-mix(in oklab, var(--user-bubble) 92%, var(--accent)) 100%
-    );
     box-shadow:
-      inset 0 0 0 1px color-mix(in oklab, var(--accent) 24%, transparent),
-      0 8px 20px -14px var(--ui-accent-shadow);
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 86%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
+      var(--ui-elevation-shadow);
   }
   /* Chat transcript surfaces (Clesson). The reading column stays frameless and
      the transcript surfaces stay transparent and borderless so the chat canvas

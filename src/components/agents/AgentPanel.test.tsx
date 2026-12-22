@@ -158,6 +158,34 @@ describe('AgentPanel — Tela', () => {
     expect(screen.getByText('Abra uma conversa com Irineu para ver o desktop.')).toBeTruthy();
   });
 
+  it('organiza a Tela em cartões Clesson com ambientes acessíveis e atalho de rotinas', async () => {
+    useUiStore.setState({ agentPanelTab: 'screen' });
+    render(<AgentPanelScreen context={context} />);
+
+    const heading = await screen.findByRole('heading', { name: 'Tela de Irineu' });
+    expect(heading.closest('.ui-card')).not.toBeNull();
+
+    const worksIn = screen.getByRole('heading', { name: 'Trabalha em' }).closest('section');
+    expect(worksIn?.className).toContain('ui-card');
+    expect(
+      within(worksIn as HTMLElement).getByRole('button', {
+        pressed: true,
+        name: /Automático/,
+      }),
+    ).toBeTruthy();
+    expect(
+      within(worksIn as HTMLElement).getByRole('button', {
+        pressed: false,
+        name: /Este computador/,
+      }),
+    ).toBeTruthy();
+
+    const routines = screen.getByRole('button', { name: /Rotinas/ });
+    expect(routines.closest('.ui-card')).not.toBeNull();
+    fireEvent.click(routines);
+    expect(useUiStore.getState().agentPanelTab).toBe('routines');
+  });
+
   it('salva o ambiente e liga a capability somente após confirmação', async () => {
     const incapableAgent: Agent = {
       ...agent,

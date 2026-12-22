@@ -76,8 +76,13 @@ must not receive `agent-*` utilities:
 
 - `src/components/agents/AgentPanel.tsx` — tab strip (Screen / Routines /
   Browser / Data) is identical to the previous release.
-- `src/components/agents/AgentPanelScreen.tsx`,
-  `AgentPanelRoutines.tsx`, `AgentPanelBrowser.tsx` — untouched.
+- `src/components/agents/AgentPanelScreen.tsx` — migrated to the compact Clesson
+  panel recipe: `.ui-card` console, "Works in" and activity cards, the
+  `RightPanelHeading` / `RightPanelIconTile` identity rows, tonal
+  `bg-surface/60` rows/wells and a `bg-background` preview stage. No `agent-*`
+  utilities, ambient backdrop or editorial reveal motion are used.
+- `src/components/agents/AgentPanelRoutines.tsx`,
+  `src/components/agents/AgentPanelBrowser.tsx` — untouched.
 - `src/components/agents/AgentPanelData.tsx` — sections keep
   `panelSectionClass = 'min-w-0 rounded-xl bg-surface-hover p-2.5 @min-[28rem]:p-3'`
   (no `agent-frame`, no `agent-reveal`).
@@ -85,11 +90,12 @@ must not receive `agent-*` utilities:
   `<AgentMemoryPanel … appearance="classic" />`.
 
 Why: the right panel is a narrow, dense, always-on companion dock shared with the
-Screen/Routines/Browser tabs and overlays. Editorial framing, ambient backdrop
-blobs and staggered entry would add noise and vertical cost there. The exception
-is deliberately narrow and is asserted in `AgentMemoryPanel.test.tsx` ("keeps
-the classic chrome for the right side panel": tablist has `rounded-lg`, no
-`agent-frame` anywhere in the DOM).
+Screen/Routines/Browser tabs and overlays. Even on the migrated Screen tab the
+editorial framing, ambient backdrop blobs and staggered entry of `AgentSurfaces`
+would add noise and vertical cost, so the panel uses only the compact Clesson
+cards and shared right-panel primitives. The exception is deliberately narrow and
+is asserted in `AgentMemoryPanel.test.tsx` ("keeps the classic chrome for the right
+side panel": tablist has `rounded-lg`, no `agent-frame` anywhere in the DOM).
 
 ### 2.3 The `AgentMemoryPanel` appearance contract
 
