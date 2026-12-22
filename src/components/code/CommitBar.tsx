@@ -303,7 +303,7 @@ export function CommitBar({
             title={suggestDisabledReason ?? t('code:commit.suggestTooltip')}
             onClick={() => void handleSuggest()}
             className={cn(
-              'ui-context-trigger flex size-8 shrink-0 items-center justify-center rounded-2xl text-foreground-muted',
+              'ui-btn-capsule flex size-8 shrink-0 items-center justify-center rounded-2xl text-foreground-muted',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
               'disabled:pointer-events-none disabled:opacity-50',
             )}
@@ -323,7 +323,7 @@ export function CommitBar({
               className={cn(
                 'inline-flex h-8 items-stretch rounded-2xl',
                 canCommit || committing
-                  ? 'ui-context-trigger text-foreground-muted'
+                  ? 'ui-btn-capsule text-foreground-muted'
                   : 'bg-surface-hover/50 text-foreground-muted opacity-50 ring-1 ring-inset ring-border/60',
               )}
             >

@@ -111,7 +111,7 @@ export function GenUISource({ props }: GenUINodeProps) {
       onClick={() => void openExternal(safeHref)}
       className={cn(
         SOURCE_BASE,
-        'genui-lift group/source hover:text-accent',
+        'group/source hover:text-accent',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
       )}
     >

@@ -3,6 +3,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
+import { IconButton } from './icon-button';
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -63,15 +64,15 @@ export const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps
         >
           {children}
           {showClose ? (
-            <DialogPrimitive.Close
-              aria-label={t('actions.close')}
-              className={cn(
-                'absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-lg text-foreground-subtle',
-                'transition-colors hover:bg-accent-soft hover:text-accent',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-              )}
-            >
-              <X className="size-4" strokeWidth={2} />
+            <DialogPrimitive.Close asChild>
+              <IconButton
+                label={t('actions.close')}
+                size="sm"
+                variant="ghost"
+                className="absolute right-3 top-3 size-8 rounded-lg"
+              >
+                <X aria-hidden className="size-4" strokeWidth={2} />
+              </IconButton>
             </DialogPrimitive.Close>
           ) : null}
         </DialogPrimitive.Content>

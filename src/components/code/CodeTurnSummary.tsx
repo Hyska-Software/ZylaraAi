@@ -145,12 +145,11 @@ export function CodeTurnSummary({ message, workspaceId, className }: CodeTurnSum
           aria-expanded={expanded}
           aria-controls={listId}
           className={cn(
-            'flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2',
-            'text-[12px] font-medium text-foreground-muted transition-colors duration-150',
-            'hover:bg-accent-soft/55 hover:text-foreground',
+            'ui-btn-capsule-hover flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2',
+            'text-[12px] font-medium text-foreground-muted',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            'motion-reduce:transition-none',
           )}
+          data-no-scale="true"
         >
           {expanded
             ? t('code:turnSummary.showLess')

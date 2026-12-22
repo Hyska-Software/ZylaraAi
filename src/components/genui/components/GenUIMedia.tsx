@@ -181,7 +181,7 @@ export function ExternalButton({
         if (safe) void openExternal(href);
       }}
       className={cn(
-        'genui-link group/ext inline-flex max-w-full shrink-0 items-center gap-1 self-start rounded-lg px-2 py-1 text-[11px] font-medium text-accent transition-colors duration-150 hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-default disabled:text-foreground-subtle',
+        'ui-btn-capsule-hover genui-link group/ext inline-flex max-w-full shrink-0 items-center gap-1 self-start rounded-lg px-2 py-1 text-[11px] font-medium text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-default disabled:text-foreground-subtle',
         className,
       )}
     >

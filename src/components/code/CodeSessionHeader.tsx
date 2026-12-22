@@ -1048,8 +1048,8 @@ export function CodeSessionHeader() {
 
   /** Shared close affordance for every tab: overlays the title end and fades in on tab hover/focus like the sidebar action trigger (always visible below lg). */
   const closeButtonClass = cn(
-    'flex size-7 shrink-0 items-center justify-center rounded-lg text-foreground-subtle',
-    'opacity-100 transition-[opacity,background-color,color] duration-150 hover:bg-surface-hover hover:text-foreground motion-reduce:transition-none',
+    'ui-btn-capsule-hover flex size-7 shrink-0 items-center justify-center rounded-lg text-foreground-subtle',
+    'opacity-100',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
     'lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100',
   );

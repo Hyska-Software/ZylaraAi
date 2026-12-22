@@ -168,7 +168,7 @@ export function DiffView({
               type="button"
               onClick={() => void handleCopyPatch()}
               aria-label={copied ? t('code:diff.copied') : t('code:diff.copy')}
-              className="flex size-7 shrink-0 items-center justify-center rounded-md text-foreground-muted transition-colors duration-150 hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="ui-btn-capsule-hover flex size-7 shrink-0 items-center justify-center rounded-md text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               <Copy aria-hidden={false} className={cn('size-3.5', copied && 'text-success')} strokeWidth={1.75} />
             </button>
@@ -255,7 +255,7 @@ export function DiffView({
                       type="button"
                       onClick={() => toggleHunk(hunkIndex)}
                       aria-expanded={expanded}
-                      className="text-[11.5px] font-medium text-accent transition-colors duration-150 hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                      className="ui-btn-capsule-hover rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
                       {expanded
                         ? t('code:diff.collapseHunk')

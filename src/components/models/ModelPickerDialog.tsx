@@ -456,12 +456,9 @@ function ModelPickerDialogBody({ onClose }: ModelPickerDialogBodyProps) {
                   title={option.title}
                   onClick={() => toggleFilter(option.value)}
                   className={cn(
-                    'ui-composer-chip inline-flex h-8 items-center rounded-full px-3 text-[12px] font-semibold ring-1 ring-inset',
-                    'transition-colors duration-150 motion-reduce:transition-none',
+                    'ui-composer-chip inline-flex h-8 items-center rounded-full px-3 text-[12px] font-semibold',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                    pressed
-                      ? 'bg-accent-soft text-accent ring-accent/40'
-                      : 'bg-transparent text-foreground-muted ring-border hover:bg-accent-soft/60 hover:text-foreground',
+                    pressed ? 'bg-accent-soft text-accent' : 'text-foreground-muted',
                   )}
                 >
                   {option.label}

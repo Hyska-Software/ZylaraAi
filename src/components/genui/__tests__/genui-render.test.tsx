@@ -316,9 +316,8 @@ describe('actions', () => {
     const third = screen.getByRole('button', { name: 'Ação três' });
     expect(first.className).toContain('ui-btn-primary');
     expect(first.className).not.toContain('border-border');
-    expect(second.className).toContain('ui-btn-motion');
-    expect(second.className).toContain('ring-border');
-    expect(third.className).toContain('ring-border');
+    expect(second.className).toContain('ui-btn-capsule');
+    expect(third.className).toContain('ui-btn-capsule');
     expect(second.className).not.toContain('border-border');
     expect(third.className).not.toContain('border-border');
   });

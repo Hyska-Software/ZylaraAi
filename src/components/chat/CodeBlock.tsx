@@ -7,7 +7,6 @@ import { cn, copyText } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useReduceMotion } from '@/components/layout/hooks';
 import { ChatIconTile } from './ChatPrimitives';
-import { chatInteraction } from './interactionMotion';
 
 // Markdown.tsx keeps importing `normalizeLanguage` from here; the language
 // aliases and the Prism theme now live in `@/lib/highlight` (shared with the
@@ -64,7 +63,6 @@ export function CodeBlock({ code, language = 'text', label, className }: CodeBlo
           className={cn(
             'ui-chat-source-chip flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-foreground-muted',
             'hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            chatInteraction(reduceMotion, '', { press: true }),
           )}
         >
           {copied ? (

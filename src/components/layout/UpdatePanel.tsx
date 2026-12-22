@@ -389,14 +389,14 @@ export function UpdatePopoverBody({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md px-2 py-1 text-[11.5px] font-medium text-foreground-muted transition-colors duration-150 hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="ui-btn-capsule-hover rounded-md px-2 py-1 text-[11.5px] font-medium text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
             {t('shell.update.notNow')}
           </button>
           <button
             type="button"
             onClick={() => void skip()}
-            className="rounded-md px-2 py-0.5 text-[10.5px] text-foreground-subtle transition-colors duration-150 hover:text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="ui-btn-capsule-hover rounded-md px-2 py-0.5 text-[10.5px] text-foreground-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
             {t('shell.update.skip')}
           </button>

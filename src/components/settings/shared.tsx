@@ -54,7 +54,8 @@ export function CollapsibleSettingsSection({
           aria-expanded={open}
           aria-controls={contentId}
           onClick={() => setOpen((current) => !current)}
-          className="flex w-full items-start gap-2 rounded-lg py-0.5 text-left transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          className="ui-btn-capsule-hover flex w-full items-start gap-2 rounded-lg py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          data-no-scale="true"
         >
           <span className="min-w-0 flex-1">
             <span className="block text-[13px] font-semibold tracking-tight text-foreground">

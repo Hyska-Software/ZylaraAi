@@ -89,10 +89,8 @@ export const ModelSearchField = React.forwardRef<HTMLInputElement, ModelSearchFi
               onClear?.();
             }}
             className={cn(
-              'absolute right-1 flex size-8 items-center justify-center rounded-lg text-foreground-subtle',
-              'transition-colors duration-150 hover:bg-accent-soft hover:text-accent',
+              'ui-btn-capsule-hover absolute right-1 flex size-8 items-center justify-center rounded-lg text-foreground-subtle',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-              'motion-reduce:transition-none',
             )}
           >
             <X aria-hidden className="size-3.5" />

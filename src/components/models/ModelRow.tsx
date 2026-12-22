@@ -167,9 +167,7 @@ export const ModelRow = React.forwardRef<HTMLDivElement, ModelRowProps>(function
           }}
           onDoubleClick={(event) => event.stopPropagation()}
           className={cn(
-            'absolute right-1 top-1/2 flex -translate-y-1/2 items-center justify-center rounded-lg',
-            'transition-[color,background-color,opacity] duration-150 motion-reduce:transition-none',
-            'hover:bg-accent-soft hover:text-accent',
+            'ui-btn-capsule-hover absolute inset-y-0 right-1 my-auto flex items-center justify-center rounded-lg',
             'focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             'size-8',
             entry.favorite

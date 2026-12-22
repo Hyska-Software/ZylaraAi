@@ -246,10 +246,10 @@ export function AgentWorkView() {
               aria-pressed={filter === value}
               onClick={() => setFilter(value)}
               className={cn(
-                'h-8 rounded-lg px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                'ui-btn-capsule-hover h-8 rounded-lg px-2.5 text-[12px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                 filter === value
                   ? 'agent-frame-strong bg-accent-soft/60 text-accent'
-                  : 'text-foreground-muted hover:bg-surface-hover/70 hover:text-foreground',
+                  : 'text-foreground-muted',
               )}
             >
               {t(`workView.filters.${value}` as never)}

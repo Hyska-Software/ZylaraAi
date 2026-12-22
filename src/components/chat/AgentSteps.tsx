@@ -194,6 +194,7 @@ function ReasoningRow({ text, streaming, label, durationMs = null }: ReasoningRo
           <button
             type="button"
             data-live={streaming ? 'true' : undefined}
+            data-no-scale="true"
             className={cn(CHAT_CAPSULE_CLASS, 'px-2 py-1')}
           >
             <ChatIconTile tone={streaming ? 'accent' : 'neutral'} size="xs">
@@ -582,6 +583,7 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
           <button
             type="button"
             data-live={working ? 'true' : undefined}
+            data-no-scale="true"
             className={cn(CHAT_CAPSULE_CLASS, 'px-2.5 py-1.5')}
           >
             <ChatIconTile tone={working ? 'accent' : 'neutral'} size="sm">
@@ -777,6 +779,7 @@ function ExecutionGroup({
             type="button"
             aria-controls={detailsId}
             data-live={live ? 'true' : undefined}
+            data-no-scale="true"
             className={cn(CHAT_CAPSULE_CLASS, 'px-2.5 py-1.5 text-[13px]')}
           >
             <ChatIconTile tone={live || running ? 'accent' : 'neutral'} size="sm">

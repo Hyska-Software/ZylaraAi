@@ -316,7 +316,7 @@ export function TerminalPanel({
                       aria-label={t('code:terminal.closeTabAria', { title: tab.title })}
                       title={t('code:terminal.closeTabTitle')}
                       onClick={() => closeTab(tab)}
-                      className="mr-0.5 flex size-6 shrink-0 items-center justify-center rounded-md text-foreground-subtle transition-colors duration-150 hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                      className="ui-btn-capsule-hover mr-0.5 flex size-6 shrink-0 items-center justify-center rounded-md text-foreground-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
                       <X aria-hidden className="size-3.5" />
                     </button>

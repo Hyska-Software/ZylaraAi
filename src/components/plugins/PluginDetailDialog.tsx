@@ -459,7 +459,7 @@ export function PluginDetailDialog({
                                   onClose();
                                   openPluginView(plugin, view.view.id);
                                 }}
-                                className="inline-flex items-center gap-1.5 rounded-lg bg-surface-hover/45 px-2.5 py-1.5 text-[11.5px] font-medium text-foreground-muted ring-1 ring-inset ring-border/50 transition-colors hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                                className="ui-btn-capsule inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-medium text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                               >
                                 <Icon aria-hidden className="size-3.5" />
                                 {pluginLabel(plugin, view.view.titleKey, view.view.title)}
@@ -477,7 +477,7 @@ export function PluginDetailDialog({
                                 onClose();
                                 openPluginPanel(plugin, panel.panel.id);
                               }}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-surface-hover/45 px-2.5 py-1.5 text-[11.5px] font-medium text-foreground-muted ring-1 ring-inset ring-border/50 transition-colors hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                              className="ui-btn-capsule inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-medium text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                             >
                               <Icon aria-hidden className="size-3.5" />
                               {pluginLabel(plugin, panel.panel.titleKey, panel.panel.title)}
@@ -496,7 +496,7 @@ export function PluginDetailDialog({
                                   .getState()
                                   .openSettings(`plugin:${tab.key}`);
                               }}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-surface-hover/45 px-2.5 py-1.5 text-[11.5px] font-medium text-foreground-muted ring-1 ring-inset ring-border/50 transition-colors hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                              className="ui-btn-capsule inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-medium text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                             >
                               <Icon aria-hidden className="size-3.5" />
                               {pluginLabel(plugin, tab.tab.titleKey, tab.tab.title)}

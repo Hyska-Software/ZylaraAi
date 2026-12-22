@@ -656,7 +656,7 @@ describe('CodeSessionHeader — workspace real', () => {
       name: 'Workspace zylara-core, branch main, alterações não commitadas',
     });
     expect(chip).toBeTruthy();
-    expect(chip.className).toContain('ui-btn-motion');
+    expect(chip.className).toContain('ui-btn-capsule-hover');
     expect(chip.className).not.toContain('bg-surface');
     expect(chip.textContent).toContain('zylara-core');
     expect(chip.textContent).toContain('main');
@@ -1055,7 +1055,7 @@ describe('CodeSessionHeader — teclado e painel', () => {
 
     const openButton = screen.getByRole('button', { name: 'Ocultar painel de arquivos' });
     expect(openButton.getAttribute('aria-pressed')).toBe('true');
-    expect(openButton.className).toContain('ui-btn-motion');
+    expect(openButton.className).toContain('hover:scale-[1.02]');
     expect(openButton.className).toContain('bg-accent-soft');
     expect(openButton.className).not.toContain('shadow-glow-sm');
 
@@ -1064,7 +1064,7 @@ describe('CodeSessionHeader — teclado e painel', () => {
     expect(useUiStore.getState().codePanelOpen).toBe(false);
     const closedButton = screen.getByRole('button', { name: 'Mostrar painel de arquivos' });
     expect(closedButton.getAttribute('aria-pressed')).toBe('false');
-    expect(closedButton.className).toContain('ui-btn-motion');
+    expect(closedButton.className).toContain('ui-btn-capsule-hover');
     expect(closedButton.className).not.toContain('shadow-glow-sm');
   });
 

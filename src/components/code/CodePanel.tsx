@@ -197,7 +197,7 @@ function PanelLauncher({ onOpenTab }: PanelLauncherProps) {
               type="button"
               aria-label={label}
               onClick={() => onOpenTab(id)}
-              className="ui-card ui-btn-motion flex h-11 w-full items-center gap-2.5 rounded-2xl px-3 text-left text-[12px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="ui-btn-capsule flex h-11 w-full items-center gap-2.5 rounded-2xl px-3 text-left text-[12px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               <Icon aria-hidden className="size-4 shrink-0 text-foreground-muted" strokeWidth={1.75} />
               <span className="min-w-0 flex-1 truncate">{label}</span>

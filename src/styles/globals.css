@@ -848,11 +848,11 @@
   .ui-btn-primary:hover:not(:disabled) {
     background-position: 100% 50%;
     box-shadow: 0 10px 28px -6px var(--ui-accent-shadow-strong);
-    transform: translateY(-1px);
+    transform: scale(1.02);
   }
   .ui-btn-primary:active:not(:disabled) {
     background-position: 70% 50%;
-    transform: scale(0.97);
+    transform: scale(0.98);
   }
   .ui-btn-motion {
     transition:
@@ -869,14 +869,23 @@
   }
   .ui-composer-tool {
     transition:
-      background-color 160ms ease,
+      background-color 180ms var(--ease-out-soft),
       color 160ms ease,
-      box-shadow 160ms ease,
+      box-shadow 180ms var(--ease-out-soft),
       transform 150ms var(--ease-out-soft);
   }
   .ui-composer-tool:hover:not(:disabled):not([aria-pressed='true']):not([data-active='true']) {
-    background-color: var(--accent-soft);
-    color: var(--foreground);
+    background-color: color-mix(in oklab, var(--surface-hover) 64%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 5%, transparent),
+      transparent
+    );
+    color: var(--foreground-muted);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+    transform: scale(1.02);
   }
   .ui-composer-tool[aria-pressed='true'],
   .ui-composer-tool[data-active='true'] {
@@ -916,34 +925,56 @@
     color: var(--success);
   }
   .ui-composer-tool:active:not(:disabled) {
-    transform: scale(0.94);
+    transform: scale(0.98);
   }
   .ui-composer-tool:disabled {
     cursor: not-allowed;
   }
   .ui-composer-chip {
+    background-color: color-mix(in oklab, var(--surface-hover) 64%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 5%, transparent),
+      transparent
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
     transition:
       background-color 160ms ease,
       color 160ms ease,
-      box-shadow 160ms ease;
+      box-shadow 180ms var(--ease-out-soft),
+      transform 150ms var(--ease-out-soft);
   }
   .ui-composer-chip:hover:not(:disabled):not([aria-pressed='true']) {
     background-color: var(--accent-soft);
-    color: var(--foreground);
+    background-image: none;
+    color: var(--accent);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--accent) 30%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent);
+    transform: scale(1.02);
+  }
+  .ui-composer-chip:active:not(:disabled) {
+    transform: scale(0.98);
   }
   .ui-composer-chip[aria-pressed='true'] {
     background-color: var(--accent-soft);
+    background-image: none;
     color: var(--accent);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--accent) 30%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent);
   }
   .ui-composer-send {
     width: 34px;
     height: 34px;
   }
   .ui-composer-send:not(:disabled):hover {
-    transform: translateY(-1px) scale(1.06);
+    transform: scale(1.02);
   }
   .ui-composer-send:not(:disabled):active {
-    transform: scale(0.92);
+    transform: scale(0.98);
   }
   .ui-composer-send:disabled {
     opacity: 1;
@@ -1041,25 +1072,11 @@
     filter: drop-shadow(0 0 7px var(--ui-accent-shadow));
   }
   .ui-sidebar-cta {
-    background-color: var(--surface-raised);
-    background-image: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--surface-raised) 92%, var(--accent) 8%),
-      var(--surface-raised)
-    );
-    box-shadow:
-      inset 0 0 0 1px color-mix(in oklab, var(--border) 88%, transparent),
-      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
-      0 12px 26px -20px var(--ui-accent-shadow);
-  }
-  .ui-sidebar-cta:hover:not(:disabled) {
-    background-color: color-mix(in oklab, var(--accent-soft) 72%, var(--surface-raised));
-    background-image: none;
-    color: var(--foreground);
-    box-shadow:
-      inset 0 0 0 1px color-mix(in oklab, var(--accent) 34%, var(--border)),
-      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 8%, transparent),
-      0 14px 28px -18px var(--ui-accent-shadow);
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      box-shadow 180ms var(--ease-out-soft),
+      transform 150ms var(--ease-out-soft);
   }
   .ui-sidebar-footer {
     box-shadow: inset 0 1px 0 0 color-mix(in oklab, var(--border) 80%, transparent);
@@ -1101,7 +1118,26 @@
       box-shadow 180ms var(--ease-out-soft),
       transform 150ms var(--ease-out-soft);
   }
-  .ui-context-trigger:hover:not(:disabled) {
+  /* Default button capsule: the neutral context-trigger surface shared by
+     Button's default variant and IconButton's default. */
+  .ui-btn-capsule {
+    background-color: color-mix(in oklab, var(--surface-hover) 64%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 5%, transparent),
+      transparent
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      box-shadow 180ms var(--ease-out-soft),
+      transform 150ms var(--ease-out-soft);
+  }
+  .ui-context-trigger:hover:not(:disabled),
+  .ui-btn-capsule:hover:not(:disabled) {
     background-color: var(--accent-soft);
     background-image: none;
     color: var(--accent);
@@ -1109,8 +1145,43 @@
       inset 0 0 0 1px color-mix(in oklab, var(--accent) 30%, var(--border)),
       inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent);
   }
-  .ui-context-trigger:active:not(:disabled) {
+  .ui-context-trigger:active:not(:disabled),
+  .ui-btn-capsule:active:not(:disabled) {
     transform: scale(0.98);
+  }
+  /* Background-less buttons (ghost/outline) reveal the default capsule on
+     hover with a subtle scale instead of the old lift + accent wash. */
+  .ui-btn-capsule-hover {
+    transition:
+      background-color 180ms var(--ease-out-soft),
+      color 160ms ease,
+      box-shadow 180ms var(--ease-out-soft),
+      transform 150ms var(--ease-out-soft);
+  }
+  .ui-btn-capsule-hover:hover:not(:disabled) {
+    background-color: color-mix(in oklab, var(--surface-hover) 64%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 5%, transparent),
+      transparent
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+    transform: scale(1.02);
+  }
+  .ui-btn-capsule-hover:active:not(:disabled) {
+    background-color: var(--accent-soft);
+    background-image: none;
+    color: var(--accent);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--accent) 30%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent);
+    transform: scale(0.98);
+  }
+  .ui-btn-capsule-hover[data-no-scale='true']:hover:not(:disabled),
+  .ui-btn-capsule-hover[data-no-scale='true']:active:not(:disabled) {
+    transform: none;
   }
   .ui-context-trigger[data-tier='warning'] {
     background-color: var(--warning-soft);
@@ -1179,16 +1250,29 @@
      theme radii, typography and motion. Only semantic/floating surfaces keep a fill. */
   .ui-chat-capsule {
     transition:
-      background-color 180ms ease,
+      background-color 180ms var(--ease-out-soft),
       color 160ms ease,
+      box-shadow 180ms var(--ease-out-soft),
       transform 160ms var(--ease-out-soft);
   }
   button.ui-chat-capsule:hover:not(:disabled) {
-    background-color: color-mix(in oklab, var(--accent-soft) 56%, transparent);
-    box-shadow: none;
+    background-color: color-mix(in oklab, var(--surface-hover) 64%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 5%, transparent),
+      transparent
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+    transform: scale(1.02);
   }
   button.ui-chat-capsule:active:not(:disabled) {
-    transform: scale(0.995);
+    transform: scale(0.98);
+  }
+  button.ui-chat-capsule[data-no-scale='true']:hover:not(:disabled),
+  button.ui-chat-capsule[data-no-scale='true']:active:not(:disabled) {
+    transform: none;
   }
   .ui-chat-capsule[data-live='true'] {
     box-shadow: none;
@@ -1269,14 +1353,25 @@
   }
   .ui-chat-source-chip {
     transition:
-      background-color 160ms ease,
+      background-color 180ms var(--ease-out-soft),
       color 160ms ease,
-      box-shadow 180ms var(--ease-out-soft);
+      box-shadow 180ms var(--ease-out-soft),
+      transform 150ms var(--ease-out-soft);
   }
   .ui-chat-source-chip:hover:not(:disabled) {
-    background-color: var(--accent-soft);
-    background-image: none;
-    box-shadow: 0 8px 18px -14px var(--ui-accent-shadow);
+    background-color: color-mix(in oklab, var(--surface-hover) 64%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 5%, transparent),
+      transparent
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+    transform: scale(1.02);
+  }
+  .ui-chat-source-chip:active:not(:disabled) {
+    transform: scale(0.98);
   }
   .ui-chat-source-card {
     transition:
@@ -1299,15 +1394,27 @@
     backdrop-filter: blur(10px);
     box-shadow: 0 12px 26px -16px hsl(var(--shadow-color) / 0.45);
     transition:
-      background-color 160ms ease,
+      background-color 180ms var(--ease-out-soft),
       color 160ms ease,
-      box-shadow 180ms var(--ease-out-soft);
+      box-shadow 180ms var(--ease-out-soft),
+      transform 150ms var(--ease-out-soft);
   }
   .ui-chat-jump:hover:not(:disabled) {
-    background-color: var(--accent-soft);
-    background-image: none;
-    color: var(--accent);
-    box-shadow: 0 10px 24px -12px var(--ui-accent-shadow);
+    background-color: color-mix(in oklab, var(--surface-hover) 64%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 5%, transparent),
+      transparent
+    );
+    color: var(--foreground-muted);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent),
+      0 12px 26px -16px hsl(var(--shadow-color) / 0.45);
+    transform: scale(1.02);
+  }
+  .ui-chat-jump:active:not(:disabled) {
+    transform: scale(0.98);
   }
   .ui-chat-jump svg {
     transition: transform 180ms var(--ease-swift);
@@ -2065,8 +2172,19 @@
     transform 160ms var(--ease-out-soft);
 }
 .genui-chip:hover:not(:disabled) {
-  background-color: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--genui-hairline-strong, var(--border));
+  background-color: color-mix(in oklab, var(--surface-hover) 64%, transparent);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--foreground) 5%, transparent),
+    transparent
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+  transform: scale(1.02);
+}
+.genui-chip:active:not(:disabled) {
+  transform: scale(0.98);
 }
 .genui-source-mark {
   display: inline-flex;
@@ -2367,7 +2485,18 @@
   transition:
     background-color 160ms ease,
     color 160ms ease,
-    box-shadow 180ms var(--ease-out-soft);
+    box-shadow 180ms var(--ease-out-soft),
+    transform 150ms var(--ease-out-soft);
+}
+.genui-step-pill:hover:not(:disabled):not([aria-current='step']) {
+  background-color: color-mix(in oklab, var(--surface-hover) 64%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+  transform: scale(1.02);
+}
+.genui-step-pill:active:not(:disabled) {
+  transform: scale(0.98);
 }
 .genui-step-pill[aria-current='step'] {
   background-color: color-mix(in oklab, var(--accent-soft) 76%, var(--surface));
@@ -2658,7 +2787,11 @@ html.reduce-motion .genui-reveal-chevron {
 }
 html.reduce-motion .genui-lift:hover,
 html.reduce-motion .genui-lift:active,
-html.reduce-motion .genui-option:active:not(:disabled) {
+html.reduce-motion .genui-option:active:not(:disabled),
+html.reduce-motion .genui-chip:hover:not(:disabled),
+html.reduce-motion .genui-chip:active:not(:disabled),
+html.reduce-motion .genui-step-pill:hover:not(:disabled),
+html.reduce-motion .genui-step-pill:active:not(:disabled) {
   transform: none !important;
 }
 html.reduce-motion .genui-lift:hover .genui-media img,
@@ -2696,7 +2829,11 @@ html.reduce-motion [data-genui-anim='draw'] {
   }
   .genui-lift:hover,
   .genui-lift:active,
-  .genui-option:active:not(:disabled) {
+  .genui-option:active:not(:disabled),
+  .genui-chip:hover:not(:disabled),
+  .genui-chip:active:not(:disabled),
+  .genui-step-pill:hover:not(:disabled),
+  .genui-step-pill:active:not(:disabled) {
     transform: none !important;
   }
   .genui-lift:hover .genui-media img,
@@ -3508,7 +3645,10 @@ html.reduce-motion .ui-btn-primary:active:not(:disabled) {
   transform: none;
 }
 
+html.reduce-motion .ui-composer-tool:hover,
 html.reduce-motion .ui-composer-tool:active,
+html.reduce-motion .ui-composer-chip:hover,
+html.reduce-motion .ui-composer-chip:active,
 html.reduce-motion .ui-composer-send:not(:disabled):hover,
 html.reduce-motion .ui-composer-send:not(:disabled):active {
   transform: none;
@@ -3516,6 +3656,8 @@ html.reduce-motion .ui-composer-send:not(:disabled):active {
 
 html.reduce-motion .ui-btn-motion:hover:not(:disabled),
 html.reduce-motion .ui-btn-motion:active:not(:disabled),
+html.reduce-motion .ui-btn-capsule-hover:hover:not(:disabled),
+html.reduce-motion .ui-btn-capsule-hover:active:not(:disabled),
 html.reduce-motion .ui-tab-trigger:hover > svg,
 html.reduce-motion .ui-code-tab-trigger:hover > svg {
   transform: none;
@@ -3538,12 +3680,17 @@ html.reduce-motion .ui-sidebar .ui-sidebar-row[data-active='true']::before {
   animation: none !important;
 }
 
-html.reduce-motion .ui-context-trigger:active:not(:disabled) {
+html.reduce-motion .ui-context-trigger:active:not(:disabled),
+html.reduce-motion .ui-btn-capsule:active:not(:disabled) {
   transform: none;
 }
 
 html.reduce-motion button.ui-chat-capsule:hover:not(:disabled),
 html.reduce-motion button.ui-chat-capsule:active:not(:disabled),
+html.reduce-motion .ui-chat-source-chip:hover:not(:disabled),
+html.reduce-motion .ui-chat-source-chip:active:not(:disabled),
+html.reduce-motion .ui-chat-jump:hover:not(:disabled),
+html.reduce-motion .ui-chat-jump:active:not(:disabled),
 html.reduce-motion .ui-chat-jump:hover svg {
   transform: none;
 }
@@ -3597,7 +3744,10 @@ html.reduce-motion .ui-rail-item:active > svg {
     background-size: 100% 100%;
   }
 
+  .ui-composer-tool:hover,
   .ui-composer-tool:active,
+  .ui-composer-chip:hover,
+  .ui-composer-chip:active,
   .ui-composer-send:not(:disabled):hover,
   .ui-composer-send:not(:disabled):active {
     transform: none;
@@ -3605,6 +3755,8 @@ html.reduce-motion .ui-rail-item:active > svg {
 
   .ui-btn-motion:hover:not(:disabled),
   .ui-btn-motion:active:not(:disabled),
+  .ui-btn-capsule-hover:hover:not(:disabled),
+  .ui-btn-capsule-hover:active:not(:disabled),
   .ui-tab-trigger:hover > svg,
   .ui-code-tab-trigger:hover > svg {
     transform: none;
@@ -3628,12 +3780,17 @@ html.reduce-motion .ui-rail-item:active > svg {
     animation: none !important;
   }
 
-  .ui-context-trigger:active:not(:disabled) {
+  .ui-context-trigger:active:not(:disabled),
+  .ui-btn-capsule:active:not(:disabled) {
     transform: none;
   }
 
   button.ui-chat-capsule:hover:not(:disabled),
   button.ui-chat-capsule:active:not(:disabled),
+  .ui-chat-source-chip:hover:not(:disabled),
+  .ui-chat-source-chip:active:not(:disabled),
+  .ui-chat-jump:hover:not(:disabled),
+  .ui-chat-jump:active:not(:disabled),
   .ui-chat-jump:hover svg {
     transform: none;
   }

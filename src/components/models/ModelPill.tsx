@@ -178,10 +178,8 @@ function PillEmptyState({ query, onClear }: PillEmptyStateProps) {
           type="button"
           onClick={onClear}
           className={cn(
-            'mt-1 rounded-lg px-2.5 py-1 text-[12px] font-medium text-accent',
-            'transition-colors duration-150 hover:bg-accent-soft',
+            'ui-btn-capsule-hover mt-1 rounded-lg px-2.5 py-1 text-[12px] font-medium text-accent',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            'motion-reduce:transition-none',
           )}
         >
           {t('picker.clearSearch')}
@@ -746,13 +744,12 @@ export function ModelPill({
             title={locked ? lockCopy?.description : name}
             onClick={handleModelSegment}
             className={cn(
-              'flex min-w-0 items-center gap-1.5 rounded-lg px-2',
-              'transition-colors duration-150 ease-out-soft focus-visible:outline-none',
-              'motion-reduce:transition-none disabled:cursor-not-allowed',
+              'ui-btn-capsule-hover flex min-w-0 items-center gap-1.5 rounded-lg px-2',
+              'focus-visible:outline-none disabled:cursor-not-allowed',
               compact ? 'h-7 gap-1 px-1.5' : 'h-[30px]',
               locked
                 ? 'cursor-not-allowed text-foreground-subtle'
-                : 'hover:bg-accent-soft hover:text-foreground',
+                : '',
               !locked && open && stage === 'model' && 'bg-accent-soft text-accent',
             )}
           >
@@ -804,14 +801,13 @@ export function ModelPill({
             title={reasoningSupported ? effortText : t('thinking.noReasoningHint')}
             onClick={handleThinkingSegment}
             className={cn(
-              'flex min-w-0 items-center gap-1.5 rounded-lg px-2',
-              'transition-colors duration-150 ease-out-soft focus-visible:outline-none',
-              'motion-reduce:transition-none disabled:cursor-not-allowed disabled:hover:bg-transparent',
+              'ui-btn-capsule-hover flex min-w-0 items-center gap-1.5 rounded-lg px-2',
+              'focus-visible:outline-none disabled:cursor-not-allowed',
               compact ? 'h-7 gap-1 px-1.5' : 'h-[30px]',
               !disabled &&
                 (open && stage === 'thinking'
                   ? 'bg-accent-soft text-accent'
-                  : 'hover:bg-accent-soft hover:text-foreground'),
+                  : ''),
             )}
           >
             <Sparkles
@@ -1015,10 +1011,8 @@ export function ModelPill({
                 type="button"
                 onClick={openFullPicker}
                 className={cn(
-                  'flex min-h-8 items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-semibold text-foreground-muted',
-                  'transition-colors duration-150 hover:bg-accent-soft hover:text-accent',
+                  'ui-btn-capsule-hover flex min-h-8 items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-semibold text-foreground-muted',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                  'motion-reduce:transition-none',
                 )}
               >
                 <SlidersHorizontal aria-hidden className="size-3.5" />

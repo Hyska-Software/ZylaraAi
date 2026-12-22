@@ -299,7 +299,7 @@ export function GenUICarousel({ props }: GenUINodeProps) {
               aria-label={t('carousel.goTo', { index: dot + 1 })}
               aria-current={dot === current ? 'true' : undefined}
               onClick={() => goTo(dot)}
-              className="flex size-6 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="ui-btn-capsule-hover flex size-6 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               <span
                 aria-hidden

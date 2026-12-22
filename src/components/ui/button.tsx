@@ -8,23 +8,21 @@ export type ButtonSize = 'sm' | 'md' | 'icon' | 'icon-sm';
 
 export const buttonVariants: Record<ButtonVariant, string> = {
   primary: 'ui-btn-primary text-accent-foreground font-semibold',
-  secondary:
-    'ui-btn-motion bg-surface-hover text-foreground ring-1 ring-inset ring-border hover:bg-surface-active hover:ring-accent/45 active:bg-surface-active',
-  ghost:
-    'ui-btn-motion text-foreground-muted hover:bg-accent-soft hover:text-accent active:bg-accent-soft active:text-accent',
+  secondary: 'ui-btn-capsule text-foreground-muted',
+  ghost: 'ui-btn-capsule-hover text-foreground-muted',
   subtle:
-    'ui-btn-motion bg-accent-soft text-accent ring-1 ring-inset ring-accent/20 hover:bg-accent-soft/80 active:bg-accent-soft/70',
+    'bg-accent-soft text-accent ring-1 ring-inset ring-accent/20 hover:bg-accent-soft/80 hover:scale-[1.02] active:scale-[0.98] active:bg-accent-soft/70 motion-reduce:transform-none',
   danger:
-    'ui-btn-motion bg-danger/10 text-danger font-semibold ring-1 ring-inset ring-danger/30 hover:bg-danger/15 active:bg-danger/20',
+    'bg-danger/10 text-danger font-semibold ring-1 ring-inset ring-danger/30 hover:bg-danger/15 hover:scale-[1.02] active:scale-[0.98] active:bg-danger/20 motion-reduce:transform-none',
   outline:
-    'ui-btn-motion bg-transparent text-foreground ring-1 ring-inset ring-border hover:bg-surface-hover hover:ring-accent/45 active:bg-surface-active',
+    'ui-btn-capsule-hover bg-transparent text-foreground ring-1 ring-inset ring-border',
 };
 
 export const buttonSizes: Record<ButtonSize, string> = {
-  sm: 'h-8 gap-1.5 rounded-lg px-2.5 text-[13px]',
-  md: 'h-9 gap-2 rounded-xl px-3.5 text-sm',
-  icon: 'size-9 rounded-xl p-0',
-  'icon-sm': 'size-8 rounded-lg p-0',
+  sm: 'h-8 gap-1.5 rounded-2xl px-2.5 text-[13px]',
+  md: 'h-9 gap-2 rounded-2xl px-3.5 text-sm',
+  icon: 'size-9 rounded-2xl p-0',
+  'icon-sm': 'size-8 rounded-2xl p-0',
 };
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {

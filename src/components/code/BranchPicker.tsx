@@ -313,12 +313,11 @@ export function BranchPicker({
           }
           title={disabledReason ?? checkedOut ?? t('code:branches.triggerTitle')}
           className={cn(
-            'inline-flex h-7 max-w-52 shrink-0 items-center gap-1.5 rounded-full bg-surface/60 px-2.5 text-[11.5px] ring-1 ring-inset ring-border/60',
-            'text-foreground-muted transition-colors duration-150',
-            'hover:bg-surface-hover/70 hover:text-foreground',
+            'ui-btn-capsule inline-flex h-7 max-w-52 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11.5px]',
+            'text-foreground-muted',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            'disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none',
-            open && 'bg-surface-hover text-foreground',
+            'disabled:pointer-events-none disabled:opacity-60',
+            open && 'text-foreground',
             className,
           )}
         >

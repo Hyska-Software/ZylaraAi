@@ -108,7 +108,7 @@ export function AgentStatsView() {
             <Button
               variant="ghost"
               size="sm"
-              className="agent-frame rounded-xl bg-surface-raised/60"
+              className="rounded-xl"
               leftIcon={<ArrowLeft aria-hidden="true" className="size-4" />}
               onClick={() => setAgentView('team')}
             >
@@ -126,7 +126,7 @@ export function AgentStatsView() {
               size="sm"
               disabled={loading}
               onClick={() => setReloadToken((value) => value + 1)}
-              className="agent-frame rounded-xl bg-surface-raised/70"
+              className="rounded-xl"
             >
               <RefreshCw aria-hidden="true" className="size-4" />
             </IconButton>
@@ -143,10 +143,10 @@ export function AgentStatsView() {
                 aria-pressed={period === item.id}
                 onClick={() => setPeriod(item.id)}
                 className={cn(
-                  'h-8 rounded-lg px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                  'ui-btn-capsule-hover h-8 rounded-lg px-2.5 text-[12px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                   period === item.id
                     ? 'agent-frame-strong bg-accent-soft/60 text-accent'
-                    : 'text-foreground-muted hover:bg-surface-hover/70 hover:text-foreground',
+                    : 'text-foreground-muted',
                 )}
               >
                 {t(item.labelKey as never)}

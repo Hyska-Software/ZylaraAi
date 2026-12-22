@@ -93,11 +93,11 @@ export function JobsBar({ jobs, onKill, onOpen, className }: JobsBarProps) {
         aria-expanded={open}
         aria-controls={listId}
         className={cn(
-          'flex w-full min-w-0 items-center gap-2.5 px-3.5 py-3 text-left',
-          'transition-colors duration-150 hover:bg-surface-hover/50 motion-reduce:transition-none',
+          'ui-btn-capsule-hover flex w-full min-w-0 items-center gap-2.5 px-3.5 py-3 text-left',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
           open && 'border-b border-border/70',
         )}
+        data-no-scale="true"
       >
         <span
           aria-hidden

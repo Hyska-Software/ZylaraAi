@@ -248,9 +248,8 @@ export function AgentChannelDialog({
                   })}
                   aria-haspopup="listbox"
                   className={cn(
-                    'flex h-9 w-full min-w-0 items-center gap-2 rounded-lg bg-surface-hover px-2.5 text-left text-sm text-foreground',
-                    'transition-[box-shadow,background-color] duration-150 hover:bg-surface-active',
-                    ' focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/20',
+                    'ui-btn-capsule flex h-9 w-full min-w-0 items-center gap-2 rounded-lg px-2.5 text-left text-sm text-foreground',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/20',
                     'disabled:cursor-not-allowed disabled:opacity-60',
                   )}
                 >

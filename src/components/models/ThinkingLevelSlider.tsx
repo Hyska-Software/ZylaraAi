@@ -151,7 +151,7 @@ export function ThinkingLevelSlider({
             disabled={disabled}
             onClick={onBack}
             aria-label={t('thinking.backToList')}
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-foreground-muted transition-colors duration-150 hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
+            className="ui-btn-capsule-hover flex size-8 shrink-0 items-center justify-center rounded-lg text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-50"
           >
             <ChevronLeft aria-hidden className="size-4" strokeWidth={1.75} />
           </button>
@@ -171,7 +171,7 @@ export function ThinkingLevelSlider({
           disabled={disabled}
           onClick={handleReset}
           aria-label={t('thinking.resetAria')}
-          className="flex size-8 shrink-0 items-center justify-center rounded-lg text-foreground-muted transition-colors duration-150 hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
+          className="ui-btn-capsule-hover flex size-8 shrink-0 items-center justify-center rounded-lg text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-50"
         >
           <RotateCcw aria-hidden className="size-4" strokeWidth={1.75} />
         </button>

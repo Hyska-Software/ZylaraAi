@@ -415,7 +415,7 @@ export function AgentMemoryPanel({
                               setEditingId(memory.id);
                               setEditingText(memory.content);
                             }}
-                            className="block w-full whitespace-pre-wrap text-left text-[12px] leading-relaxed text-foreground hover:text-accent"
+                            className="ui-btn-capsule-hover block w-full whitespace-pre-wrap rounded-lg text-left text-[12px] leading-relaxed text-foreground"
                           >
                             {memory.content}
                           </button>
@@ -725,7 +725,7 @@ export function AgentMemoryPanel({
                             setEditingId(memory.id);
                             setEditingText(memory.content);
                           }}
-                          className="-mx-1 block w-full whitespace-pre-wrap rounded-lg px-1 py-0.5 text-left text-[12px] leading-relaxed text-foreground transition-colors hover:bg-surface-hover/50 hover:text-accent"
+                          className="ui-btn-capsule-hover -mx-1 block w-full whitespace-pre-wrap rounded-lg px-1 py-0.5 text-left text-[12px] leading-relaxed text-foreground"
                         >
                           {memory.content}
                         </button>

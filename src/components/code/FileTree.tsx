@@ -283,7 +283,7 @@ export function FileTree({
               type="button"
               onClick={() => setQuery('')}
               aria-label={t('code:tree.clearFilter')}
-              className="absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-lg text-foreground-subtle transition-colors duration-150 hover:bg-surface-hover/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="ui-btn-capsule-hover absolute inset-y-0 right-1 my-auto flex size-6 items-center justify-center rounded-lg text-foreground-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               <X aria-hidden className="size-3.5" strokeWidth={2} />
             </button>

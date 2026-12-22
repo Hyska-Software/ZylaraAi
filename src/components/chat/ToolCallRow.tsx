@@ -20,7 +20,6 @@ import { useChatStore, useUiStore, type CodeSubagentTab } from '@/lib/store';
 import { api } from '@/lib/api';
 import type { ToolCallRecord, ToolImageRef } from '@/lib/types';
 import { cn, copyText, formatDuration } from '@/lib/utils';
-import { chatInteraction } from './interactionMotion';
 import { ChatIconTile } from './ChatPrimitives';
 import { CHAT_CAPSULE_CLASS, CHAT_PANEL_CLASS } from './chatStyles';
 
@@ -111,8 +110,7 @@ function ExpandedOutput({
           onClick={() => void copy()}
           aria-label={t('tool.copyOutput')}
           className={cn(
-            'flex size-7 shrink-0 items-center justify-center rounded-lg text-foreground-subtle transition-colors hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            chatInteraction(reduceMotion, '', { press: true }),
+            'ui-btn-capsule-hover flex size-7 shrink-0 items-center justify-center rounded-lg text-foreground-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
           )}
         >
           <Copy
@@ -329,6 +327,7 @@ export function ToolCallRow({
           onClick={() => setExpanded((value) => !value)}
           data-live={running ? 'true' : undefined}
           data-tone={failed ? 'danger' : undefined}
+          data-no-scale="true"
           className={cn(CHAT_CAPSULE_CLASS, 'px-2 py-1.5')}
         >
           {capsuleBody}

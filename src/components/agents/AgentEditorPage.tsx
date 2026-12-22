@@ -584,7 +584,7 @@ export function AgentEditorPage() {
                 onClick={close}
                 disabled={saving || submitting}
                 aria-label={t('editor.back')}
-                className="agent-frame h-8 shrink-0 rounded-xl bg-surface-raised/60 px-2.5 text-foreground-muted hover:bg-surface-hover/80 hover:text-foreground"
+                className="h-8 shrink-0 rounded-xl px-2.5 text-foreground-muted"
               >
                 <ArrowLeft className="size-4 sm:mr-1.5" aria-hidden="true" />
                 <span className="hidden sm:inline">{t('editor.back')}</span>

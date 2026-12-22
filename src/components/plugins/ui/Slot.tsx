@@ -94,9 +94,8 @@ function SlotEntry({
       title={title}
       aria-label={title}
       className={cn(
-        'inline-flex h-8 max-w-full items-center gap-1.5 rounded-lg bg-surface-hover/70 px-2.5 ring-1 ring-inset ring-border/60',
-        'text-[12px] font-medium text-foreground-muted transition-colors',
-        'hover:bg-accent-soft hover:text-accent',
+        'ui-btn-capsule inline-flex h-8 max-w-full items-center gap-1.5 rounded-lg px-2.5',
+        'text-[12px] font-medium text-foreground-muted',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
       )}
     >

@@ -98,7 +98,7 @@ export const CONTEXT_LEGEND_ROW_COMPACT_CLASS =
 
 /** Footer text button (copy raw usage) and primary accent-soft CTA. */
 export const CONTEXT_GHOST_BUTTON_CLASS =
-  'rounded-lg px-1.5 py-0.5 text-[11px] font-medium text-foreground-muted transition-colors duration-150 hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none';
+  'ui-btn-capsule-hover rounded-lg px-1.5 py-0.5 text-[11px] font-medium text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none';
 
 export const CONTEXT_CTA_CLASS =
-  'inline-flex items-center gap-1 self-start rounded-xl bg-accent-soft px-2.5 py-1 text-[11px] font-medium text-accent transition-colors duration-150 hover:bg-accent-soft/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none';
+  'ui-btn-capsule inline-flex items-center gap-1 self-start rounded-xl px-2.5 py-1 text-[11px] font-medium text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 motion-reduce:transition-none';

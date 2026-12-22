@@ -120,10 +120,8 @@ export function ThinkingOptions({
             aria-label={t('thinking.backToList')}
             onClick={onBack}
             className={cn(
-              'flex size-8 shrink-0 items-center justify-center rounded-lg text-foreground-subtle',
-              'transition-colors duration-150 hover:bg-accent-soft hover:text-accent',
+              'ui-btn-capsule-hover flex size-8 shrink-0 items-center justify-center rounded-lg text-foreground-subtle',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-              'motion-reduce:transition-none',
             )}
           >
             <ChevronLeft aria-hidden className="size-4" strokeWidth={1.75} />

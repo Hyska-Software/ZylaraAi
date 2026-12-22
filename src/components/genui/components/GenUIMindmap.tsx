@@ -260,7 +260,7 @@ export function GenUIMindmapExplorer({ props }: GenUINodeProps) {
                   ? t('mindmap.toggleExpand', { label: node.label })
                   : t('mindmap.toggleCollapse', { label: node.label })
               }
-              className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-foreground-subtle hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="ui-btn-capsule-hover inline-flex size-6 shrink-0 items-center justify-center rounded-md text-foreground-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               {isCollapsed ? <ChevronRight aria-hidden className="size-3.5" /> : <ChevronDown aria-hidden className="size-3.5" />}
             </button>

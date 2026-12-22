@@ -76,7 +76,7 @@ describe('chat interaction classes', () => {
     expect(actions?.className).not.toContain('translate');
   });
 
-  it('lifts citation chips only when motion is allowed', () => {
+  it('uses the capsule hover on citation chips instead of the old lift', () => {
     const chip = () =>
       screen.getByRole('button', { name: /site1\.com/ });
 
@@ -88,7 +88,8 @@ describe('chat interaction classes', () => {
         ]}
       />,
     );
-    expect(chip().className).toContain('hover:-translate-y-px');
+    expect(chip().className).toContain('ui-chat-source-chip');
+    expect(chip().className).not.toContain('hover:-translate-y-px');
     unmount();
 
     setReducedMotion(true);

@@ -86,14 +86,14 @@ describe('CommitBar', () => {
     const commit = commitButton();
     const menu = screen.getByRole('button', { name: 'Mais opções de commit' });
 
-    expect(suggest.className).toContain('ui-context-trigger');
+    expect(suggest.className).toContain('ui-btn-capsule');
     expect(suggest.className).toContain('rounded-2xl');
     // Disabled until there is a message: no active capsule hover.
-    expect(commit.parentElement?.className).not.toContain('ui-context-trigger');
+    expect(commit.parentElement?.className).not.toContain('ui-btn-capsule');
     expect(commit.parentElement?.className).toContain('opacity-50');
 
     fireEvent.change(message(), { target: { value: 'Mensagem' } });
-    expect(commit.parentElement?.className).toContain('ui-context-trigger');
+    expect(commit.parentElement?.className).toContain('ui-btn-capsule');
     expect(commit.parentElement?.className).toContain('rounded-2xl');
     expect(menu.parentElement).toBe(commit.parentElement);
     expect(commit.parentElement?.querySelector('span[aria-hidden="true"]')).not.toBeNull();

@@ -188,7 +188,7 @@ const UserMessageItem = memo(function UserMessageItem({
             label={copied ? t('message.copied') : t('message.copy')}
             size="sm"
             variant="ghost"
-            className={cn('size-8 rounded-full', chatInteraction(reduceMotion, '', { press: true }))}
+            className="size-8 rounded-full"
             onClick={() => void copy(message.content)}
           >
             {copied ? (
@@ -207,7 +207,7 @@ const UserMessageItem = memo(function UserMessageItem({
               label={t('message.edit')}
               size="sm"
               variant="ghost"
-              className={cn('size-8 rounded-full', chatInteraction(reduceMotion, '', { press: true }))}
+              className="size-8 rounded-full"
               disabled={isStreaming}
               onClick={startEditing}
             >
@@ -500,7 +500,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
               label={copied ? t('message.responseCopied') : t('message.copyResponse')}
               size="sm"
               variant="ghost"
-              className={cn('size-8 rounded-full', chatInteraction(reduceMotion, '', { press: true }))}
+              className="size-8 rounded-full"
               disabled={!message.content}
               onClick={() => void copy(message.content)}
             >
@@ -521,7 +521,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
                   label={t('message.regenerate')}
                   size="sm"
                   variant="ghost"
-                  className={cn('size-8 rounded-full', chatInteraction(reduceMotion, '', { press: true }))}
+                  className="size-8 rounded-full"
                   disabled={anyStreaming}
                   onClick={regenerate}
                 >
@@ -531,7 +531,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
                   label={t('message.useful')}
                   size="sm"
                   variant="ghost"
-                  className={cn('size-8 rounded-full', chatInteraction(reduceMotion, '', { press: true }))}
+                  className="size-8 rounded-full"
                   active={feedback === 'up'}
                   aria-pressed={feedback === 'up'}
                   onClick={() => setFeedback((current) => (current === 'up' ? null : 'up'))}
@@ -542,7 +542,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
                   label={t('message.notUseful')}
                   size="sm"
                   variant="ghost"
-                  className={cn('size-8 rounded-full', chatInteraction(reduceMotion, '', { press: true }))}
+                  className="size-8 rounded-full"
                   active={feedback === 'down'}
                   aria-pressed={feedback === 'down'}
                   onClick={() => setFeedback((current) => (current === 'down' ? null : 'down'))}

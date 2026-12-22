@@ -231,7 +231,7 @@ export function PluginsTab() {
         <Button
           size="sm"
           variant="ghost"
-          className="text-danger hover:bg-danger-soft"
+          className="text-danger"
           onClick={() => {
             if (!window.confirm(t('settings.disableAllConfirm'))) return;
             void saveSettings({ pluginsEnabled: false }).then(() =>

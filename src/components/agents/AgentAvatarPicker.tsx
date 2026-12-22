@@ -115,7 +115,7 @@ export function AgentAvatarPicker({
           size="sm"
           variant="ghost"
           disabled={disabled}
-          className="absolute right-2 top-2 z-10 h-7 rounded-lg px-2 text-[11px] text-foreground-muted hover:bg-surface-hover/70 hover:text-foreground"
+          className="absolute right-2 top-2 z-10 h-7 rounded-lg px-2 text-[11px] text-foreground-muted"
           onClick={() => {
             setCustomDraft('');
             onChange(DEFAULT_AGENT_AVATAR);

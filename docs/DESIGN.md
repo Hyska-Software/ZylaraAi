@@ -48,36 +48,44 @@ The Clesson sample's separate pixel-art character is **not** the Zylara logo. Ag
 
 These are the built-in Zylara values, not a palette to duplicate in components. `data/theme-tokens.json` and `docs/THEMES.md` define the complete token contract, including optional context and terminal colors, radii, and `ui-font`. Installed themes may override them. Map the reference's violet to `accent`/`accent-soft`, green to `success`/`success-soft`, and status yellow/red to `warning`/`danger` pairs; don't add Clesson-specific tokens or hard-code `#8b5cf6`, `#34d399`, or `rgba()` values.
 
-Rules: use semantic utilities such as `bg-background`, `text-foreground-muted`, `divide-border`, `bg-accent-soft` and `text-success`; do not use loose hex values in components. **Closed CSS `border` utilities stay forbidden** (`design-borders.test.ts` enforces it): hierarchy comes from tonal surfaces plus tokenized inset hairlines (`ring-1 ring-inset`, `.ui-card`/`.agent-frame` box-shadows built from `--border`/`--accent`), replacing the reference's four-sided strokes. `border`/`border-strong` remain for 1px dividers (`border-t|b|l|r|x|y`, `divide-*`, `hr`, `Separator`), scrollbars, slider tracks and calendar grids. Transient `:focus-visible` rings, the composer's animated track and existing Markdown frames are also allowed; GenUI follows the same borderless rule through its `.genui-*` inset hairlines. All Clesson-derived helpers (`--ui-*`, `.ui-card`, `.ui-info-card`, `.ui-composer-card`, `.ui-btn-primary`, `.ui-composer-tool`, `.ui-composer-chip`, `.ui-composer-send`, `.ui-nav-active`, `.ui-user-bubble`, `.ui-switch`, `.genui-*`) reference semantic tokens with `var()`/`color-mix`, so Light/Dark and installed themes recolor them automatically. The brand is served by vector assets (`public/brand/`, §2): `BrandMark tint="theme"` follows tokens; `tint="brand"` forces official artwork. The active send and thinking states use the accent palette (`accent`, `accent-soft`, and `accent-foreground` where contrast requires).
+Rules: use semantic utilities such as `bg-background`, `text-foreground-muted`, `divide-border`, `bg-accent-soft` and `text-success`; do not use loose hex values in components. **Closed CSS `border` utilities stay forbidden** (`design-borders.test.ts` enforces it): hierarchy comes from tonal surfaces plus tokenized inset hairlines (`ring-1 ring-inset`, `.ui-card`/`.agent-frame` box-shadows built from `--border`/`--accent`), replacing the reference's four-sided strokes. `border`/`border-strong` remain for 1px dividers (`border-t|b|l|r|x|y`, `divide-*`, `hr`, `Separator`), scrollbars, slider tracks and calendar grids. Transient `:focus-visible` rings, the composer's animated track and existing Markdown frames are also allowed; GenUI follows the same borderless rule through its `.genui-*` inset hairlines. All Clesson-derived helpers (`--ui-*`, `.ui-card`, `.ui-info-card`, `.ui-composer-card`, `.ui-btn-primary`, `.ui-btn-capsule`, `.ui-btn-capsule-hover`, `.ui-composer-tool`, `.ui-composer-chip`, `.ui-composer-send`, `.ui-nav-active`, `.ui-user-bubble`, `.ui-switch`, `.genui-*`) reference semantic tokens with `var()`/`color-mix`, so Light/Dark and installed themes recolor them automatically. The brand is served by vector assets (`public/brand/`, §2): `BrandMark tint="theme"` follows tokens; `tint="brand"` forces official artwork. The active send and thinking states use the accent palette (`accent`, `accent-soft`, and `accent-foreground` where contrast requires).
 
 ### 3.1 Button system
 
 `Button` and `IconButton` share one product-wide visual language across Chat,
-Code, Agents, Settings and the installer. The Clesson gradient primary, tinted
-danger button and state glow are translated into the shared, theme-aware variants
-through token-derived utilities — never hard-coded colors. Do not fork the
+Code, Agents, Settings and the installer. The neutral default is the Clesson
+context-trigger capsule (`.ui-btn-capsule`): translucent `surface-hover` track,
+top highlight, inset `border` hairline, muted label/glyph, `accent-soft`/`accent`
+hover and 0.98 press. Semantic variants keep the token-derived primary gradient,
+tinted danger and quiet ghost — never hard-coded colors. Do not fork the
 primitive; the variant's surface and state still establish hierarchy.
 
 | Variant | Treatment | Role |
 | --- | --- | --- |
-| `primary` | `.ui-btn-primary`: `accent` → `accent-hover` gradient with `accent-foreground` text, token glow, background-position hover, 1px lift and 0.97 press (disabled/reduced-motion neutralize the motion) | Main action |
-| `secondary` | `surface-hover` + inset `border` hairline; hover `surface-active` and `accent` hairline | Neutral supporting action |
+| `primary` | `.ui-btn-primary`: `accent` → `accent-hover` gradient with `accent-foreground` text, token glow, background-position hover, subtle 1.02 hover scale and 0.98 press (disabled/reduced-motion neutralize the motion) | Main action |
+| `secondary` | `.ui-btn-capsule`: neutral context-trigger capsule — translucent `surface-hover` track, top highlight, inset `border` hairline; hover `accent-soft` + `accent` text and accent hairline; 0.98 press | Default neutral action |
 | `subtle` | `accent-soft` + `accent` text + inset `accent/20` hairline | Low-emphasis, accent-related action |
-| `ghost` | Muted text; hover/press `accent-soft` + `accent` | Quiet action, especially in dense toolbars |
-| `outline` | Transparent foreground text + inset `border` hairline; hover `surface-hover`/`accent` | Neutral action without a permanent filled surface |
-| `danger` | Tinted `danger/10` fill + `danger` text + inset `danger/30` hairline; hover/press deepen the tint | Destructive or dangerous action |
+| `ghost` | Transparent muted text; on hover reveals the default capsule (`.ui-btn-capsule-hover`) with a subtle 1.02 scale; press uses `accent-soft` + `accent` | Quiet borderless action, especially in dense toolbars |
+| `outline` | Transparent foreground text + inset `border` hairline; hover switches to the default capsule surface with the same subtle scale | Neutral action without a permanent filled surface |
+| `danger` | Tinted `danger/10` fill + `danger` text + inset `danger/30` hairline; hover/press deepen the tint with the same capsule motion | Destructive or dangerous action |
 
 The legacy `button-primary*` theme variables stay defined for compatibility, but
 the primary variant uses `.ui-btn-primary`: every stop and glow is derived from
 the active theme's `accent`/`accent-hover`/`accent-foreground`, so Light, Dark
 and installed themes recolor it automatically. `IconButton` uses the same
-variants, defaults to `ghost`, and adds `accent-soft`/`accent` plus a small token
-glow when `active`. Focus keeps the transient accent ring; loading remains a
-spinner + `aria-busy`; disabled controls remain visibly disabled. Existing
-target sizes stay at 32/36px for text buttons and 32/36/40px for icon buttons;
-small controls use `rounded-lg`, standard controls `rounded-xl`, and large icon
-controls `rounded-2xl`. Reduced motion removes the primary lift, press and
-background-position movement while preserving its gradient and glow.
+variants and defaults to the `secondary` capsule; pass `variant="ghost"` for a
+borderless toolbar action, and `active` adds `accent-soft`/`accent` plus a small
+token glow. Focus keeps the transient accent ring; loading remains a spinner +
+`aria-busy`; disabled controls remain visibly disabled. Existing target sizes
+stay at 32/36px for text buttons and 32/36/40px for icon buttons; all button
+sizes use `rounded-2xl` so the capsule shape is consistent across variants.
+Reduced motion removes the primary hover/press movement while preserving its
+gradient and glow, and neutralizes the capsule, capsule-hover and full-width
+(`data-no-scale`) hover/press scales. The same capsule and capsule-hover recipes
+apply to the custom button families (`.ui-composer-tool`, `.ui-composer-chip`,
+`.ui-composer-send`, `button.ui-chat-capsule`, `.ui-chat-source-chip`,
+`.ui-chat-jump`, `.ui-sidebar-cta`, `.ui-context-*` CTAs, `genui-chip` and
+`genui-step-pill`), preserving each control's geometry.
 
 ### 3.2 Clesson UI patterns, adapted to Zylara
 

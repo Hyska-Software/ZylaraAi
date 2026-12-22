@@ -119,6 +119,8 @@ describe('Clesson-derived design-system tokens', () => {
       '.ui-info-card',
       '.ui-composer-card',
       '.ui-btn-primary',
+      '.ui-btn-capsule',
+      '.ui-btn-capsule-hover',
       '.ui-btn-motion',
       '.ui-composer-tool',
       '.ui-composer-chip',
@@ -270,9 +272,9 @@ describe('Clesson-derived design-system tokens', () => {
     expect(css).toMatch(/html\.reduce-motion\s+\.ui-composer-tool:active[^{]*\{[^}]*transform:\s*none/);
     expect(css).toMatch(/html\.reduce-motion\s+\.ui-composer-send:not\(:disabled\):hover/);
     expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-composer-tool:active/);
-    expect(css).toMatch(/\.ui-composer-tool:active:not\(:disabled\)\s*\{[^}]*scale\(0\.94\)/);
-    expect(css).toMatch(/\.ui-composer-send:not\(:disabled\):hover\s*\{[^}]*scale\(1\.06\)/);
-    expect(css).toMatch(/\.ui-composer-send:not\(:disabled\):active\s*\{[^}]*scale\(0\.92\)/);
+    expect(css).toMatch(/\.ui-composer-tool:active:not\(:disabled\)\s*\{[^}]*scale\(0\.98\)/);
+    expect(css).toMatch(/\.ui-composer-send:not\(:disabled\):hover\s*\{[^}]*scale\(1\.02\)/);
+    expect(css).toMatch(/\.ui-composer-send:not\(:disabled\):active\s*\{[^}]*scale\(0\.98\)/);
     // Disabled send uses only semantic tokens, never a gray/white literal.
     const disabled = firstBlock(css, '.ui-composer-send:disabled');
     expect(disabled).toContain('color-mix(');
@@ -434,8 +436,10 @@ describe('Clesson-derived design-system tokens', () => {
     expect(css).not.toContain('.ui-chat-typing-dot');
     expect(css).not.toContain('chat-dot-bounce');
     expect(css).not.toContain('.ui-chat-turn[data-streaming');
-    expect(css).not.toMatch(/\.ui-chat-(capsule|panel|divider-capsule|source-chip|source-card|queue-tray)[^{]*\{[^}]*box-shadow\s*:[^;]*inset/);
-    expect(css).toMatch(/button\.ui-chat-capsule:hover:not\(:disabled\)\s*\{[^}]*box-shadow:\s*none/);
+    expect(css).not.toMatch(/\.ui-chat-(panel|divider-capsule|source-card|queue-tray)[^{]*\{[^}]*box-shadow\s*:[^;]*inset/);
+    expect(css).toMatch(
+      /button\.ui-chat-capsule:hover:not\(:disabled\)\s*\{[^}]*box-shadow:\s*[^;]*inset/,
+    );
     expect(css).toMatch(/\.ui-chat-capsule\[data-live='true'\]\s*\{[^}]*box-shadow:\s*none/);
     expect(css).toMatch(
       /button\.ui-chat-capsule\[data-live='true'\]:hover:not\(:disabled\)\s*\{[^}]*box-shadow:\s*none/,
@@ -474,12 +478,32 @@ describe('Clesson-derived design-system tokens', () => {
     const css = readCss();
 
     expect(css).toMatch(/\.ui-context-trigger\s*\{[^}]*color-mix\(/);
+    expect(css).toMatch(/\.ui-btn-capsule\s*\{[^}]*color-mix\(/);
+    expect(css).toMatch(/\.ui-btn-capsule:hover:not\(:disabled\)\s*\{[^}]*var\(--accent-soft\)/);
+    expect(css).toMatch(/\.ui-btn-capsule-hover\s*\{[^}]*transition:/);
+    expect(css).toMatch(
+      /\.ui-btn-capsule-hover:hover:not\(:disabled\)\s*\{[^}]*color-mix\([^}]*transform:\s*scale\(1\.02\)/,
+    );
+    expect(css).toMatch(
+      /\.ui-btn-capsule-hover:active:not\(:disabled\)\s*\{[^}]*var\(--accent-soft\)/,
+    );
+    expect(css).toMatch(
+      /\.ui-btn-capsule-hover\[data-no-scale='true'\]:hover:not\(:disabled\)/,
+    );
     expect(css).toMatch(/\.ui-context-trigger\[data-tier='critical'\]\s*\{[^}]*var\(--danger-soft\)/);
     expect(css).toMatch(/\.ui-context-section\s*\{[^}]*color-mix\(/);
     expect(css).toMatch(/\.ui-context-bar\s*\{[^}]*var\(--surface-active\)/);
     expect(css).toMatch(/html\.reduce-motion\s+\.ui-context-trigger:active:not\(:disabled\)/);
+    expect(css).toMatch(/html\.reduce-motion\s+\.ui-btn-capsule:active:not\(:disabled\)/);
+    expect(css).toMatch(/html\.reduce-motion\s+\.ui-btn-capsule-hover:hover:not\(:disabled\)/);
     expect(css).toMatch(
       /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-context-trigger:active:not\(:disabled\)/,
+    );
+    expect(css).toMatch(
+      /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-btn-capsule:active:not\(:disabled\)/,
+    );
+    expect(css).toMatch(
+      /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-btn-capsule-hover:hover:not\(:disabled\)/,
     );
   });
 

@@ -217,12 +217,12 @@ function RoutineChip({
         schedule: routineScheduleLabel(routine),
       })}
       className={cn(
-        'flex w-full items-center gap-1 rounded-lg px-1.5 text-left leading-4 ring-1 ring-inset transition-colors duration-150',
+        'ui-btn-capsule-hover flex w-full items-center gap-1 rounded-lg px-1.5 text-left leading-4',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
         week ? 'py-1 text-[11px]' : 'py-0.5 text-[10.5px]',
         paused
-          ? 'bg-surface-hover/65 text-foreground-muted ring-border/60 hover:bg-surface-hover'
-          : 'bg-accent-soft/70 text-accent ring-accent/15 hover:bg-accent-soft',
+          ? 'bg-surface-hover/65 text-foreground-muted ring-1 ring-inset ring-border/60'
+          : 'bg-accent-soft/70 text-accent ring-1 ring-inset ring-accent/15',
       )}
     >
       <Clock
@@ -603,12 +603,12 @@ export function AgentRoutinesView() {
                 aria-current={day.isToday ? 'date' : undefined}
                 aria-label={t('routinesView.openDayAria', { range: rangeLabel('day', day.date) })}
                 className={cn(
-                  'flex size-8 items-center justify-center rounded-full text-[12px] tabular-nums transition-colors duration-150',
+                  'ui-btn-capsule-hover flex size-8 items-center justify-center rounded-full text-[12px] tabular-nums',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
                   day.isToday
                     ? 'bg-accent font-semibold text-accent-foreground'
                     : cn(
-                        'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
+                        'text-foreground-muted',
                         !day.inMonth && 'text-foreground-subtle',
                       ),
                 )}
@@ -633,7 +633,7 @@ export function AgentRoutinesView() {
                       count: entries.length - visible.length,
                       range: rangeLabel('day', day.date),
                     })}
-                    className="flex h-8 w-full items-center rounded-lg px-1.5 text-left text-[10.5px] font-medium text-foreground-muted hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+                    className="ui-btn-capsule-hover flex h-8 w-full items-center rounded-lg px-1.5 text-left text-[10.5px] font-medium text-foreground-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
                   >
                     +{entries.length - visible.length}
                   </button>
@@ -659,10 +659,11 @@ export function AgentRoutinesView() {
               onClick={() => openDay(day)}
               aria-label={t('routinesView.openDayAria', { range: rangeLabel('day', day.date) })}
               className={cn(
-                'flex min-h-8 w-full items-center justify-between gap-1 rounded-lg px-1 text-[10px] font-semibold uppercase tracking-wider',
+                'ui-btn-capsule-hover flex min-h-8 w-full items-center justify-between gap-1 rounded-lg px-1 text-[10px] font-semibold uppercase tracking-wider',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
                 day.isToday ? 'text-accent' : 'text-foreground-subtle',
               )}
+              data-no-scale="true"
             >
               <span>{weekdayHeaders()[index]}</span>
               <span

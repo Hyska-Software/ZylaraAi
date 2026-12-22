@@ -909,9 +909,8 @@ export function AgentChannelView({
                           'flex size-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150',
                           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                           canPost
-                            ? 'bg-linear-to-br from-accent to-accent-hover text-accent-foreground hover:brightness-105'
+                            ? 'bg-linear-to-br from-accent to-accent-hover text-accent-foreground hover:scale-[1.02] active:scale-[0.98] motion-reduce:transform-none'
                             : 'cursor-not-allowed bg-surface-active text-foreground-subtle',
-                          canPost && !reduceMotion && 'active:scale-95',
                         )}
                       >
                         <ArrowUp className="size-4" strokeWidth={2.25} />
@@ -933,9 +932,7 @@ export function AgentChannelView({
             onClick={() => scrollToBottom(reduceMotion ? 'auto' : 'smooth')}
             aria-label={t('channel.jumpToEnd')}
             className={cn(
-              'pointer-events-auto flex size-9 items-center justify-center rounded-full ',
-              'bg-surface-raised text-foreground-muted shadow-md',
-              'transition-colors duration-150 hover:bg-surface-hover hover:text-foreground',
+              'ui-btn-capsule pointer-events-auto flex size-9 items-center justify-center rounded-full text-foreground-muted',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             )}
           >
