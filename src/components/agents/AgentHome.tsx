@@ -231,14 +231,7 @@ export function AgentWelcome({
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                   )}
                 >
-                  <AgentIconTile
-                    icon={Sparkles}
-                    tone="accent"
-                    className={cn(
-                      'transition-transform duration-150 ease-out-soft',
-                      !reduceMotion && 'group-hover:scale-105',
-                    )}
-                  />
+                  <AgentIconTile icon={Sparkles} tone="accent" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-start justify-between gap-2">
                       <span className="line-clamp-2 text-[13.5px] font-medium leading-relaxed text-foreground">

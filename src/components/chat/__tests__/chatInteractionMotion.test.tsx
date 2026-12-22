@@ -108,12 +108,11 @@ describe('chat interaction classes', () => {
     const { unmount } = render(<WelcomeScreen />);
     const card = screen.getByRole('button', { name: /Pesquisar na web/ });
     const iconTile = card.firstElementChild;
-    // The card lift is CSS (`.agent-lift`); the icon tile scale is the
-    // CSS-assertable part of the same hover feedback.
+    // The card lift is CSS (`.agent-lift`); the icon tile keeps no hover zoom.
     expect(card.className).toContain('agent-lift');
     expect(card.className).toContain('agent-reveal');
     expect(card.style.animationDelay).not.toBe('');
-    expect(iconTile?.className).toContain('group-hover:scale-105');
+    expect(iconTile?.className).not.toContain('group-hover:scale-105');
     unmount();
 
     setReducedMotion(true);

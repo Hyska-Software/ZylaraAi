@@ -848,7 +848,6 @@
   .ui-btn-primary:hover:not(:disabled) {
     background-position: 100% 50%;
     box-shadow: 0 10px 28px -6px var(--ui-accent-shadow-strong);
-    transform: scale(1.02);
   }
   .ui-btn-primary:active:not(:disabled) {
     background-position: 70% 50%;
@@ -885,7 +884,6 @@
     box-shadow:
       inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
       inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
-    transform: scale(1.02);
   }
   .ui-composer-tool[aria-pressed='true'],
   .ui-composer-tool[data-active='true'] {
@@ -953,7 +951,6 @@
     box-shadow:
       inset 0 0 0 1px color-mix(in oklab, var(--accent) 30%, var(--border)),
       inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent);
-    transform: scale(1.02);
   }
   .ui-composer-chip:active:not(:disabled) {
     transform: scale(0.98);
@@ -971,7 +968,6 @@
     height: 34px;
   }
   .ui-composer-send:not(:disabled):hover {
-    transform: scale(1.02);
   }
   .ui-composer-send:not(:disabled):active {
     transform: scale(0.98);
@@ -1168,7 +1164,6 @@
     box-shadow:
       inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
       inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
-    transform: scale(1.02);
   }
   .ui-btn-capsule-hover:active:not(:disabled) {
     background-color: var(--accent-soft);
@@ -1208,7 +1203,6 @@
     box-shadow:
       inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
       inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
-    transform: scale(1.02);
   }
   .ui-menu-item[data-selected='true'],
   .ui-menu-item[data-current='true'] {
@@ -1237,7 +1231,6 @@
     box-shadow:
       inset 0 0 0 1px color-mix(in oklab, var(--accent) 30%, var(--border)),
       inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent);
-    transform: scale(1.02);
   }
   .ui-menu-item:active:not(:disabled):not([data-disabled]):not([aria-disabled='true']) {
     background-color: var(--accent-soft);
@@ -1263,7 +1256,6 @@
     box-shadow:
       inset 0 0 0 1px color-mix(in oklab, var(--danger) 32%, var(--border)),
       inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent);
-    transform: scale(1.02);
   }
   .ui-menu-item[data-variant='danger']:active:not(:disabled):not([data-disabled]):not([aria-disabled='true']) {
     background-color: var(--danger-soft);
@@ -1365,7 +1357,6 @@
     box-shadow:
       inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
       inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
-    transform: scale(1.02);
   }
   button.ui-chat-capsule:active:not(:disabled) {
     transform: scale(0.98);
@@ -1468,7 +1459,6 @@
     box-shadow:
       inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
       inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
-    transform: scale(1.02);
   }
   .ui-chat-source-chip:active:not(:disabled) {
     transform: scale(0.98);
@@ -1511,7 +1501,6 @@
       inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
       inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent),
       0 12px 26px -16px hsl(var(--shadow-color) / 0.45);
-    transform: scale(1.02);
   }
   .ui-chat-jump:active:not(:disabled) {
     transform: scale(0.98);
@@ -2281,7 +2270,6 @@
   box-shadow:
     inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
     inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
-  transform: scale(1.02);
 }
 .genui-chip:active:not(:disabled) {
   transform: scale(0.98);
@@ -2593,7 +2581,6 @@
   box-shadow:
     inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
     inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
-  transform: scale(1.02);
 }
 .genui-step-pill:active:not(:disabled) {
   transform: scale(0.98);

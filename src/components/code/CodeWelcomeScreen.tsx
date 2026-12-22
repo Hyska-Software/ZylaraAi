@@ -283,14 +283,7 @@ export function CodeWelcomeScreen() {
                     )}
                   >
                     <span className="flex w-full items-start justify-between gap-2">
-                      <AgentIconTile
-                        icon={Icon}
-                        tone="accent"
-                        className={cn(
-                          'transition-transform duration-150 ease-out-soft',
-                          !reduceMotion && 'group-hover:scale-105',
-                        )}
-                      />
+                      <AgentIconTile icon={Icon} tone="accent" />
                       <ArrowUpRight
                         aria-hidden="true"
                         className={cn(

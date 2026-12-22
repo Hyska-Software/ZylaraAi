@@ -11,9 +11,9 @@ export const buttonVariants: Record<ButtonVariant, string> = {
   secondary: 'ui-btn-capsule text-foreground-muted',
   ghost: 'ui-btn-capsule-hover text-foreground-muted',
   subtle:
-    'bg-accent-soft text-accent ring-1 ring-inset ring-accent/20 hover:bg-accent-soft/80 hover:scale-[1.02] active:scale-[0.98] active:bg-accent-soft/70 motion-reduce:transform-none',
+    'bg-accent-soft text-accent ring-1 ring-inset ring-accent/20 hover:bg-accent-soft/80 active:scale-[0.98] active:bg-accent-soft/70 motion-reduce:transform-none',
   danger:
-    'bg-danger/10 text-danger font-semibold ring-1 ring-inset ring-danger/30 hover:bg-danger/15 hover:scale-[1.02] active:scale-[0.98] active:bg-danger/20 motion-reduce:transform-none',
+    'bg-danger/10 text-danger font-semibold ring-1 ring-inset ring-danger/30 hover:bg-danger/15 active:scale-[0.98] active:bg-danger/20 motion-reduce:transform-none',
   outline:
     'ui-btn-capsule-hover bg-transparent text-foreground ring-1 ring-inset ring-border',
 };

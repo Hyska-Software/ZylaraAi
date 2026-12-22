@@ -908,7 +908,7 @@ export function AgentChannelView({
                           'flex size-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150',
                           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                           canPost
-                            ? 'bg-linear-to-br from-accent to-accent-hover text-accent-foreground hover:scale-[1.02] active:scale-[0.98] motion-reduce:transform-none'
+                            ? 'bg-linear-to-br from-accent to-accent-hover text-accent-foreground active:scale-[0.98] motion-reduce:transform-none'
                             : 'cursor-not-allowed bg-surface-active text-foreground-subtle',
                         )}
                       >

@@ -274,8 +274,9 @@ describe('Clesson-derived design-system tokens', () => {
     expect(css).toMatch(/html\.reduce-motion\s+\.ui-composer-send:not\(:disabled\):hover/);
     expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-composer-tool:active/);
     expect(css).toMatch(/\.ui-composer-tool:active:not\(:disabled\)\s*\{[^}]*scale\(0\.98\)/);
-    expect(css).toMatch(/\.ui-composer-send:not\(:disabled\):hover\s*\{[^}]*scale\(1\.02\)/);
+    expect(css).not.toMatch(/\.ui-composer-send:not\(:disabled\):hover\s*\{[^}]*scale\(/);
     expect(css).toMatch(/\.ui-composer-send:not\(:disabled\):active\s*\{[^}]*scale\(0\.98\)/);
+    expect(css).not.toMatch(/transform:\s*scale\(1\.02\)/);
     // Disabled send uses only semantic tokens, never a gray/white literal.
     const disabled = firstBlock(css, '.ui-composer-send:disabled');
     expect(disabled).toContain('color-mix(');
@@ -483,7 +484,10 @@ describe('Clesson-derived design-system tokens', () => {
     expect(css).toMatch(/\.ui-btn-capsule:hover:not\(:disabled\)\s*\{[^}]*var\(--accent-soft\)/);
     expect(css).toMatch(/\.ui-btn-capsule-hover\s*\{[^}]*transition:/);
     expect(css).toMatch(
-      /\.ui-btn-capsule-hover:hover:not\(:disabled\)\s*\{[^}]*color-mix\([^}]*transform:\s*scale\(1\.02\)/,
+      /\.ui-btn-capsule-hover:hover:not\(:disabled\)\s*\{[^}]*color-mix\(/,
+    );
+    expect(css).not.toMatch(
+      /\.ui-btn-capsule-hover:hover:not\(:disabled\)\s*\{[^}]*scale\(/,
     );
     expect(css).toMatch(
       /\.ui-btn-capsule-hover:active:not\(:disabled\)\s*\{[^}]*var\(--accent-soft\)/,
@@ -493,7 +497,10 @@ describe('Clesson-derived design-system tokens', () => {
     );
     expect(css).toMatch(/\.ui-menu-item\s*\{[^}]*transition:/);
     expect(css).toMatch(
-      /\.ui-menu-item\[data-highlighted\][^{]*\{[^}]*color-mix\([^}]*transform:\s*scale\(1\.02\)/,
+      /\.ui-menu-item\[data-highlighted\][^{]*\{[^}]*color-mix\(/,
+    );
+    expect(css).not.toMatch(
+      /\.ui-menu-item\[data-highlighted\][^{]*\{[^}]*scale\(/,
     );
     expect(css).toMatch(
       /\.ui-menu-item\[data-selected='true'\][^{]*\{[^}]*var\(--accent-soft\)/,

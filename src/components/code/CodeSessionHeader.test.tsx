@@ -1055,7 +1055,8 @@ describe('CodeSessionHeader — teclado e painel', () => {
 
     const openButton = screen.getByRole('button', { name: 'Ocultar painel de arquivos' });
     expect(openButton.getAttribute('aria-pressed')).toBe('true');
-    expect(openButton.className).toContain('hover:scale-[1.02]');
+    expect(openButton.className).not.toContain('hover:scale');
+    expect(openButton.className).toContain('hover:bg-accent-soft/80');
     expect(openButton.className).toContain('bg-accent-soft');
     expect(openButton.className).not.toContain('shadow-glow-sm');
 
