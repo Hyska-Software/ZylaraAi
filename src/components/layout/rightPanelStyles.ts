@@ -28,16 +28,16 @@ export const RIGHT_PANEL_FOOTER_CLASS =
   'ui-panel-footer flex shrink-0 items-center justify-between gap-3 px-3 py-2 text-[11px] text-foreground-subtle';
 
 /**
- * Neutral Clesson tab capsule: translucent surface-hover track, top highlight
- * and inset hairline (no accent wash, radial light or glow). Plugin recipes can
- * still override surface/radius/padding through `cn` (tailwind-merge).
+ * Transparent tab strip: layout only (no capsule surface, padding, ring or
+ * separators). Plugin recipes can still opt into a track surface/padding
+ * through `cn` (tailwind-merge), e.g. the `code.tab.strip` segmented variant.
  */
 export const RIGHT_PANEL_TAB_TRACK_CLASS =
-  'ui-panel-tabs relative flex h-10 min-w-0 flex-1 items-center gap-0.5 overflow-x-auto rounded-2xl bg-surface-hover/64 bg-linear-to-b from-foreground/5 to-transparent p-1 ring-1 ring-inset ring-border/80';
+  'ui-panel-tabs relative flex h-10 min-w-0 flex-1 items-center gap-0.5 overflow-x-auto';
 
-/** Shared 32px tab trigger; the capsule indicator paints the active pill. */
+/** Shared 32px tab trigger; matches the legacy tab size/radius. */
 export const RIGHT_PANEL_TAB_CLASS =
-  'ui-tab-trigger ui-tab-trigger-animated relative z-[1] flex h-8 shrink-0 select-none items-center gap-1.5 rounded-xl px-2.5 text-[12px] font-medium text-foreground-muted outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/40 data-[state=active]:text-foreground data-[state=active]:[&_svg]:text-accent motion-reduce:transition-none';
+  'ui-tab-trigger ui-tab-trigger-animated relative z-[1] flex h-8 shrink-0 select-none items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-foreground-muted outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/40 data-[state=active]:text-foreground data-[state=active]:[&_svg]:text-accent motion-reduce:transition-none';
 
 /** 32px tonal icon tile used in panel headers and empty states. */
 export const RIGHT_PANEL_TILE_TONE_CLASS: Record<RightPanelTone, string> = {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { FileDiff, Files, PanelRight } from 'lucide-react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EMPTY_PREFS, usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import { useUiStore } from '@/lib/store/uiStore';
@@ -21,7 +21,25 @@ beforeEach(() => {
   useUiStore.setState({ layoutMode: 'code' });
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function rect(top: number, height: number, left: number, right: number): DOMRect {
+  return {
+    x: left,
+    y: top,
+    left,
+    top,
+    right,
+    bottom: top + height,
+    width: right - left,
+    height,
+    toJSON: () => ({}),
+  } as DOMRect;
+}
 
 describe('RightPanelHeader / RightPanelFooter', () => {
   it('renders the shared hairline chrome and optional corner/drag affordances', () => {
@@ -82,6 +100,11 @@ describe('RightPanelTab / RightPanelTabStrip', () => {
 
     const tab = screen.getByRole('tab', { name: 'Arquivos' });
     expect(tab.className).toContain('ui-tab-trigger');
+    expect(tab.className).toContain('h-8');
+    expect(tab.className).toContain('rounded-lg');
+    expect(tab.className).toContain('px-2.5');
+    expect(tab.className).toContain('text-[12px]');
+    expect(tab.className).not.toContain('rounded-xl');
     expect(tab.getAttribute('aria-selected')).toBe('true');
     expect(tab.getAttribute('data-state')).toBe('active');
     expect(tab.getAttribute('title')).toBe('Arquivos');
@@ -91,10 +114,11 @@ describe('RightPanelTab / RightPanelTabStrip', () => {
     const compact = screen.getByRole('tab', { name: 'Alterações' });
     expect(compact.textContent).toBe('');
     expect(compact.className).toContain('px-2');
+    expect(compact.className).not.toContain('px-2.5');
     expect(compact.getAttribute('aria-selected')).toBe('false');
   });
 
-  it('renders the neutral capsule track and the sliding indicator', () => {
+  it('renders the transparent tab strip and the sliding indicator', () => {
     render(
       <RightPanelTabStrip activeKey="files" role="tablist" aria-label="Conteúdo do painel">
         <RightPanelTab icon={Files} label="Arquivos" selected />
@@ -104,11 +128,87 @@ describe('RightPanelTab / RightPanelTabStrip', () => {
 
     const track = screen.getByRole('tablist', { name: 'Conteúdo do painel' });
     expect(track.className).toContain('ui-panel-tabs');
-    expect(track.className).toContain('bg-surface-hover/64');
+    expect(track.className).toContain('h-10');
+    expect(track.className).not.toContain('bg-surface-hover');
+    expect(track.className).not.toContain('bg-linear-to-b');
+    expect(track.className).not.toContain('ring-1');
+    expect(track.className).not.toContain('p-1');
+    expect(track.className).not.toContain('rounded-2xl');
     const indicator = track.querySelector('[data-panel-tab-indicator]');
     expect(indicator).not.toBeNull();
     expect(indicator?.getAttribute('aria-hidden')).toBe('true');
     expect(indicator?.className).toContain('ui-tabs-indicator');
+  });
+
+  it('keeps the indicator sized to the active tab when layout/order changes or a tab resizes', async () => {
+    let activeRect: [number, number] = [8, 88];
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.getAttribute('role') === 'tablist') return rect(0, 40, 0, 400);
+      if (this.getAttribute('data-panel-tab-indicator') !== null) return rect(0, 0, 0, 0);
+      if (this.getAttribute('role') === 'tab') {
+        const label = this.textContent?.trim() ?? '';
+        if (label === 'Arquivos') return rect(0, 32, activeRect[0], activeRect[1]);
+        if (label === 'Alterações') return rect(0, 32, 96, 192);
+      }
+      return rect(0, 0, 0, 0);
+    });
+    const callbacks: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          callbacks.push(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+
+    const { rerender } = render(
+      <RightPanelTabStrip
+        activeKey="files"
+        layoutKey="Arquivos|Alterações"
+        role="tablist"
+        aria-label="Conteúdo do painel"
+      >
+        <RightPanelTab icon={Files} label="Arquivos" selected />
+        <RightPanelTab icon={FileDiff} label="Alterações" />
+      </RightPanelTabStrip>,
+    );
+    const strip = screen.getByRole('tablist', { name: 'Conteúdo do painel' });
+    const indicator = strip.querySelector<HTMLElement>('[data-panel-tab-indicator]');
+    expect(indicator?.style.width).toBe('80px');
+    expect(indicator?.style.height).toBe('32px');
+    expect(indicator?.style.transform).toMatch(/translate3d\(8px, 0px, 0(?:px)?\)/);
+
+    // Same active key, new order/layout: the tab moved, so the indicator follows it.
+    activeRect = [104, 184];
+    rerender(
+      <RightPanelTabStrip
+        activeKey="files"
+        layoutKey="Alterações|Arquivos"
+        role="tablist"
+        aria-label="Conteúdo do painel"
+      >
+        <RightPanelTab icon={Files} label="Arquivos" selected />
+        <RightPanelTab icon={FileDiff} label="Alterações" />
+      </RightPanelTabStrip>,
+    );
+    await waitFor(() =>
+      expect(indicator?.style.transform).toMatch(/translate3d\(104px, 0px, 0(?:px)?\)/),
+    );
+    expect(indicator?.style.width).toBe('80px');
+
+    // A tab resize (panel resize/compact switch) re-measures the active geometry.
+    activeRect = [104, 144];
+    act(() => {
+      callbacks.forEach((callback) => callback([], {} as ResizeObserver));
+    });
+    await waitFor(() => expect(indicator?.style.width).toBe('40px'));
+    expect(indicator?.style.transform).toMatch(/translate3d\(104px, 0px, 0(?:px)?\)/);
   });
 
   it('preserves the code.tab.strip plugin recipe classes and variant', () => {

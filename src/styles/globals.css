@@ -1562,23 +1562,6 @@
   .ui-panel-tabs {
     position: relative;
   }
-  .ui-panel-tabs [data-panel-tab-slot] + [data-panel-tab-slot] > [role='tab']::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 50%;
-    width: 1px;
-    height: 0.75rem;
-    transform: translateY(-50%);
-    background-color: color-mix(in oklab, var(--border-strong) 70%, transparent);
-    opacity: 0.85;
-    pointer-events: none;
-    transition: opacity 180ms ease;
-  }
-  .ui-panel-tabs [data-panel-tab-slot]:has(> [role='tab'][aria-selected='true']) > [role='tab']::before,
-  .ui-panel-tabs [data-panel-tab-slot]:has(> [role='tab'][aria-selected='true']) + [data-panel-tab-slot] > [role='tab']::before {
-    opacity: 0;
-  }
 
   /* CompactRail items and icon-only vertical rail tabs share the context-trigger
      selected surface (translucent surface-hover fill, top highlight and inset
@@ -3585,10 +3568,6 @@ html.reduce-motion .ui-code-tab-indicator {
   transition-duration: 0.01ms !important;
 }
 
-html.reduce-motion .ui-panel-tabs [data-panel-tab-slot] + [data-panel-tab-slot] > [role='tab']::before {
-  transition: none !important;
-}
-
 html.reduce-motion .ui-rail-item > svg {
   animation: none !important;
   transition: none !important;
@@ -3676,10 +3655,6 @@ html.reduce-motion .ui-rail-item:active > svg {
   .ui-tabs-indicator,
   .ui-segmented-indicator,
   .ui-code-tab-indicator {
-    transition: none !important;
-  }
-
-  .ui-panel-tabs [data-panel-tab-slot] + [data-panel-tab-slot] > [role='tab']::before {
     transition: none !important;
   }
 

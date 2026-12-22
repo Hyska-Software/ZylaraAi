@@ -216,6 +216,11 @@ export interface RightPanelTabStripProps extends HTMLAttributes<HTMLDivElement> 
    * host tabs and plugin dock tabs alike.
    */
   activeKey: string | number | null | undefined;
+  /**
+   * Optional layout signature (tab order/set/compact mode). Any change forces a
+   * fresh measurement even when the active key itself did not change.
+   */
+  layoutKey?: string;
   /** Optional plugin recipe component (CodePanel uses `code.tab.strip`). */
   recipeComponent?: string;
   /** SortableList container ref; receives the track element. */
@@ -224,12 +229,13 @@ export interface RightPanelTabStripProps extends HTMLAttributes<HTMLDivElement> 
 }
 
 /**
- * Neutral capsule track with one sliding indicator shared by host and plugin
+ * Transparent tab strip with one sliding indicator shared by host and plugin
  * tabs. Keyboard/ARIA semantics stay with the tab owners; this component only
- * provides the track surface and the visual indicator.
+ * provides the layout track and the visual indicator.
  */
 export function RightPanelTabStrip({
   activeKey,
+  layoutKey,
   recipeComponent,
   containerRef,
   className,
@@ -247,10 +253,13 @@ export function RightPanelTabStrip({
     },
     [containerRef],
   );
+  const indicatorKey =
+    layoutKey === undefined ? activeKey : `${activeKey ?? ''}\u0000${layoutKey}`;
   const indicator = useSlidingIndicator(
     trackRef,
     '[role="tab"][aria-selected="true"]',
-    activeKey,
+    indicatorKey,
+    '[role="tab"]',
   );
   const indicatorStyle = indicator.placed
     ? {

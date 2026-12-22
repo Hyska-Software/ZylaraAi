@@ -341,7 +341,7 @@ describe('Clesson-derived design-system tokens', () => {
     expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-tab-panel/);
   });
 
-  it('ships the shared right-sidebar chrome with tokenized hairlines and reduced-motion neutralization', () => {
+  it('ships the shared right-sidebar chrome with tokenized hairlines and transparent tabs', () => {
     const css = readCss();
 
     for (const selector of ['.ui-panel-surface', '.ui-panel-header', '.ui-panel-footer']) {
@@ -349,17 +349,11 @@ describe('Clesson-derived design-system tokens', () => {
       expect(block, `${selector} uses semantic tokens`).toContain('var(--');
       expect(block, `${selector} uses color-mix`).toContain('color-mix(');
     }
-    expect(firstBlock(css, '.ui-panel-tabs')).not.toContain('accent');
-    expect(css).toContain(
-      ".ui-panel-tabs [data-panel-tab-slot] + [data-panel-tab-slot] > [role='tab']::before",
-    );
-    expect(css).toMatch(
-      /\.ui-panel-tabs\s+\[data-panel-tab-slot\]:has\(> \[role='tab'\]\[aria-selected='true'\]\)\s+> \[role='tab'\]::before/,
-    );
-    expect(css).toMatch(/html\.reduce-motion\s+\.ui-panel-tabs\s+\[data-panel-tab-slot\]/);
-    expect(css).toMatch(
-      /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-panel-tabs\s+\[data-panel-tab-slot\]/,
-    );
+    const tabStrip = firstBlock(css, '.ui-panel-tabs');
+    expect(tabStrip).not.toContain('accent');
+    expect(tabStrip).not.toContain('background');
+    expect(tabStrip).not.toContain('box-shadow');
+    expect(css).not.toContain('.ui-panel-tabs [data-panel-tab-slot]');
   });
 
   it('ships the Clesson sidebar rail with tokenized active glow and reduced-motion neutralization', () => {

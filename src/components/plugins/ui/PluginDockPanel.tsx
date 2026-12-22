@@ -43,6 +43,7 @@ export function PluginDockPanel({ layout, tabKey, takeover = false, className }:
   const { t } = useTranslation('plugins');
   const ui = usePluginUi();
   const prefs = usePluginUiPrefs();
+  const pluginDockTabOrder = useUiStore((state) => state.pluginDockTabOrder[layout]);
   const { layout: dock, onResize, onResizeEnd, onReset } = useSidePanelResize();
   const tab = ui.panelTabs.find((entry) => entry.key === tabKey);
   const tabs = useMemo(
@@ -60,6 +61,7 @@ export function PluginDockPanel({ layout, tabKey, takeover = false, className }:
 
   if (!tab || !prefs.enabled || prefs.disabled.includes(tab.key)) return null;
   const title = pluginLabel(tab.plugin, tab.titleKey, tab.title);
+  const dockStripLayoutKey = `${tabs.map((entry) => entry.key).join('|')}:${pluginDockTabOrder.join('|')}`;
 
   return (
     <aside
@@ -72,6 +74,7 @@ export function PluginDockPanel({ layout, tabKey, takeover = false, className }:
         <RightPanelHeader reserveChrome>
           <RightPanelTabStrip
             activeKey={tab.key}
+            layoutKey={dockStripLayoutKey}
             role="tablist"
             aria-label={t('host.dockTabs')}
           >

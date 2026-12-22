@@ -52,11 +52,15 @@ function scheduleFrame(callback: () => void): () => void {
  * Placement happens without a transition; transitions are enabled one frame
  * later so the indicator fades in at rest instead of flying from 0,0. The hook
  * is purely visual — keyboard/ARIA semantics remain owned by Radix.
+ *
+ * `observeSelector` optionally widens the ResizeObserver to sibling items (e.g.
+ * all tabs) so a resize anywhere in the strip re-measures the active geometry.
  */
 export function useSlidingIndicator<T extends HTMLElement>(
   containerRef: React.RefObject<T | null>,
   activeSelector: string,
   activeKey: string | number | null | undefined,
+  observeSelector: string = activeSelector,
 ): SlidingIndicatorState {
   const [rect, setRect] = React.useState<SlidingIndicatorRect>(EMPTY_RECT);
   const [placed, setPlaced] = React.useState(false);
@@ -96,8 +100,9 @@ export function useSlidingIndicator<T extends HTMLElement>(
         ? new ResizeObserver(() => measure())
         : null;
     observer?.observe(container);
-    const active = container.querySelector<HTMLElement>(activeSelector);
-    if (active) observer?.observe(active);
+    container
+      .querySelectorAll<HTMLElement>(observeSelector)
+      .forEach((item) => observer?.observe(item));
 
     window.addEventListener('resize', measure);
     const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
@@ -112,7 +117,7 @@ export function useSlidingIndicator<T extends HTMLElement>(
       observer?.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [activeKey, activeSelector, containerRef, measure]);
+  }, [activeKey, activeSelector, observeSelector, containerRef, measure]);
 
   React.useEffect(() => {
     if (!placed || ready) return undefined;

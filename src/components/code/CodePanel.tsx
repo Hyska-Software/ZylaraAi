@@ -226,6 +226,7 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
   const openTabs = useUiStore((state) => state.codePanelOpenTabs);
   const closeTab = useUiStore((state) => state.closeCodePanelTab);
   const pluginDock = useUiStore((state) => state.pluginDockTab[hostLayout]);
+  const pluginDockTabOrder = useUiStore((state) => state.pluginDockTabOrder[hostLayout]);
   const ui = usePluginUi();
   const disabledPluginUi = usePluginUiPrefs((state) => state.disabled);
   const pluginTabs = useMemo(
@@ -735,6 +736,8 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
   // Icon-only tabs below this width keep the three labels + actions from
   // colliding at the minimum docked panel width (360–430px).
   const compactTabs = layout.width < 430;
+  // Order/set/compact signature: any change re-measures the sliding indicator.
+  const tabStripLayoutKey = `${compactTabs ? 'compact' : 'wide'}:${visibleTabIds.join('|')}:${pluginTabs.map((entry) => entry.key).join('|')}:${pluginDockTabOrder.join('|')}:${pendingChanges}`;
 
   return (
     <AnimatedSidePanel
@@ -756,6 +759,7 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
           {(sortable) => (
             <RightPanelTabStrip
               activeKey={activePluginDock ? `plugin:${activePluginDock}` : showLauncher ? null : tab}
+              layoutKey={tabStripLayoutKey}
               recipeComponent="code.tab.strip"
               containerRef={sortable.containerRef}
               role="tablist"

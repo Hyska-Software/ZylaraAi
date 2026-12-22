@@ -88,6 +88,7 @@ export function AgentPanel() {
   const tabOrder = useUiStore((state) => state.agentPanelTabOrder);
   const setTabOrder = useUiStore((state) => state.setAgentPanelTabOrder);
   const pluginDock = useUiStore((state) => state.pluginDockTab.agent);
+  const pluginDockTabOrder = useUiStore((state) => state.pluginDockTabOrder.agent);
   const ui = usePluginUi();
   const disabledPluginUi = usePluginUiPrefs((state) => state.disabled);
   const pluginTabs = useMemo(
@@ -236,6 +237,8 @@ export function AgentPanel() {
       });
   const activeTab = activeChannelId ? 'data' : tab;
   const compactTabs = panelWidth < 430;
+  // Order/set/compact signature: any change re-measures the sliding indicator.
+  const tabStripLayoutKey = `${compactTabs ? 'compact' : 'wide'}:${visibleTabs.map((entry) => entry.id).join('|')}:${pluginTabs.map((entry) => entry.key).join('|')}:${pluginDockTabOrder.join('|')}`;
 
   const selectTab = (next: AgentPanelTab) => {
     setTab(next);
@@ -306,6 +309,7 @@ export function AgentPanel() {
           {(sortable: SortableListApi) => (
             <RightPanelTabStrip
               activeKey={pluginDock ? `plugin:${pluginDock}` : activeTab}
+              layoutKey={tabStripLayoutKey}
               containerRef={sortable.containerRef}
             >
               <div

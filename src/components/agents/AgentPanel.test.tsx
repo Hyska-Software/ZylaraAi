@@ -567,17 +567,62 @@ describe('AgentPanel — ordem das abas', () => {
     });
   });
 
-  it('uses the shared right-panel header and capsule tab strip', () => {
+  it('uses the shared right-panel header and transparent tab strip', () => {
     render(<AgentPanel />);
     const aside = screen.getByRole('complementary', { name: 'Painel do agente' });
     const header = aside.querySelector('header');
     expect(header?.className).toContain('ui-panel-header');
     const track = header?.querySelector('.ui-panel-tabs');
     expect(track).not.toBeNull();
+    expect(track?.className).not.toContain('bg-surface-hover');
     expect(track?.querySelector('[data-panel-tab-indicator]')).not.toBeNull();
     const active = screenGetTab('Tela');
     expect(active.className).toContain('ui-tab-trigger');
     expect(active.getAttribute('data-state')).toBe('active');
+  });
+
+  it('remeasures the sliding indicator to the active tab after reordering', async () => {
+    const rect = (left: number, right: number, top = 0, height = 32): DOMRect =>
+      ({
+        x: left,
+        y: top,
+        left,
+        top,
+        right,
+        bottom: top + height,
+        width: right - left,
+        height,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains('ui-panel-tabs')) return rect(0, 400, 0, 40);
+      if (this.getAttribute('data-panel-tab-indicator') !== null) return rect(0, 0, 0, 0);
+      if (this.getAttribute('role') === 'tab') {
+        const tabs = Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]'));
+        const index = tabs.indexOf(this);
+        if (index >= 0) return rect(index * 90, index * 90 + 80);
+      }
+      return rect(0, 0, 0, 0);
+    });
+    try {
+      render(<AgentPanel />);
+      const indicator = screen
+        .getByRole('complementary', { name: 'Painel do agente' })
+        .querySelector<HTMLElement>('[data-panel-tab-indicator]');
+      expect(indicator?.style.width).toBe('80px');
+      expect(indicator?.style.transform).toMatch(/translate3d\(0px, 0px, 0(?:px)?\)/);
+
+      fireEvent.keyDown(screenGetTab('Tela'), { key: 'ArrowRight', altKey: true });
+
+      await waitFor(() =>
+        expect(indicator?.style.transform).toMatch(/translate3d\(90px, 0px, 0(?:px)?\)/),
+      );
+      expect(indicator?.style.width).toBe('80px');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('reordena as abas com Alt+Arrow e persiste a ordem', () => {
