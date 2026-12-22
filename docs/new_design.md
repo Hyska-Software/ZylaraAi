@@ -76,27 +76,34 @@ must not receive `agent-*` utilities:
 
 - `src/components/agents/AgentPanel.tsx` — tab strip (Screen / Routines /
   Browser / Data) is identical to the previous release.
-- `src/components/agents/AgentPanelScreen.tsx` — migrated to the compact Clesson
-  panel recipe: `.ui-card` console, "Works in" and activity cards, the
-  `RightPanelHeading` / `RightPanelIconTile` identity rows, tonal
-  `bg-surface/60` rows/wells and a `bg-background` preview stage. Selected
-  environment option cards use the `accent-soft` wash plus check indicator and
-  never a left-edge accent rail. No `agent-*` utilities, ambient backdrop or
+- `src/components/agents/AgentPanelScreen.tsx`,
+  `AgentPanelRoutines.tsx`, `AgentPanelBrowser.tsx`, `AgentPanelData.tsx` —
+  migrated to the compact Clesson panel recipe: `.ui-card` console/workspace/activity
+  cards on Screen, `.ui-card` summary/logs/routine cards on Routines, `.ui-card`
+  browser/preview cards and `RightPanelEmptyState` states on Browser, and six
+  `.ui-card` sections on Data; all use the `RightPanelHeading` /
+  `RightPanelIconTile` identity rows and tonal `bg-surface/60` rows/wells. Screen's
+  selected environment option cards use the `accent-soft` wash plus check indicator
+  and never a left-edge accent rail. No `agent-*` utilities, ambient backdrop or
   editorial reveal motion are used.
-- `src/components/agents/AgentPanelRoutines.tsx`,
-  `src/components/agents/AgentPanelBrowser.tsx` — untouched.
-- `src/components/agents/AgentPanelData.tsx` — sections keep
-  `panelSectionClass = 'min-w-0 rounded-xl bg-surface-hover p-2.5 @min-[28rem]:p-3'`
-  (no `agent-frame`, no `agent-reveal`).
+- `src/components/agents/sidebar/AgentSidebarFooter.tsx` — plugin sidebar tabs use
+  `appearance="inset"` (`PluginSidebarTabStrip`/`PluginSidebarTabHost`), matching
+  the Clesson Chat/Code sidebars.
+- Agent plugin surfaces use the Clesson hosts: `PluginDockTabHost` `appearance="panel"`
+  (padded `.ui-card` body in `AgentPanel`/`PluginDockPanel`), the Clesson
+  `PluginPageHeader`/`Badge` for plugin pages and takeovers, and tokenized inset
+  chips for declarative `Slot` actions.
+- `src/components/agents/AgentPanel.tsx` — tab strip (Screen / Routines /
+  Browser / Data) is identical to the previous release.
 - The Data tab's embedded memory section renders
-  `<AgentMemoryPanel … appearance="classic" />`.
+  `<AgentMemoryPanel … appearance="classic" />` inside its `.ui-card` section.
 
 Why: the right panel is a narrow, dense, always-on companion dock shared with the
-Screen/Routines/Browser tabs and overlays. Even on the migrated Screen tab the
-editorial framing, ambient backdrop blobs and staggered entry of `AgentSurfaces`
-would add noise and vertical cost, so the panel uses only the compact Clesson
-cards and shared right-panel primitives. The exception is deliberately narrow and
-is asserted in `AgentMemoryPanel.test.tsx` ("keeps the classic chrome for the right
+Screen/Routines/Browser tabs and overlays. Even on the migrated tabs the editorial
+framing, ambient backdrop blobs and staggered entry of `AgentSurfaces` would add
+noise and vertical cost, so the panel uses only the compact Clesson cards and
+shared right-panel primitives. The exception is deliberately narrow and is
+asserted in `AgentMemoryPanel.test.tsx` ("keeps the classic chrome for the right
 side panel": tablist has `rounded-lg`, no `agent-frame` anywhere in the DOM).
 
 ### 2.3 The `AgentMemoryPanel` appearance contract
@@ -1364,11 +1371,14 @@ Reduced motion (two layers, both required):
   use tokens and `color-mix` in CSS. Data-driven swatches/logo URLs are the
   only exception.
 - **No ambient/framed chrome in the right sidebar**: do not use `agent-*`
-  utilities, ambient backdrop or editorial reveal in `AgentPanel*` tabs; the
-  migrated Screen tab (`AgentPanelScreen`) uses only the compact Clesson panel
-  primitives (`.ui-card`, `RightPanelHeading`/`RightPanelIconTile`, tonal wells),
-  while `AgentPanel`, `AgentPanelRoutines`, `AgentPanelBrowser` and
-  `AgentPanelData` keep their current chrome and the `appearance="classic"` call.
+  utilities, ambient backdrop or editorial reveal in `AgentPanel*` tabs; all four
+  tabs (`AgentPanelScreen`, `AgentPanelRoutines`, `AgentPanelBrowser`,
+  `AgentPanelData`) use only the compact Clesson panel primitives (`.ui-card`,
+  `RightPanelHeading`/`RightPanelIconTile`, tonal wells, `RightPanelEmptyState`),
+  and the Data tab keeps the `AgentMemoryPanel appearance="classic"` call. The
+  Agents plugin hosts follow the same compact language (`inset` sidebar tabs,
+  `.ui-card` dock `panel` appearance, Clesson `PluginPageHeader`, tokenized slot
+  action chips).
 - **No left-edge selection bar/rail on compact option cards**: option cards or
   rows in panels and forms (e.g., Screen's "Works in" environment options) never
   draw a vertical accent bar pinned to the left edge. Selected state uses the
@@ -1424,8 +1434,9 @@ Reduced motion (two layers, both required):
 | `src/components/agents/AgentTemplatesDialog.tsx`, `AgentBuilderDialog.tsx` | Clesson dialogs: shared `.ui-card` Dialog, inset header tile + divider, `.ui-info-card` hint and primary loading CTA. |
 | `src/components/agents/AgentBoundaryRules.tsx` | Boundaries section, form well, decision rows with rails. |
 | `src/components/settings/AgentsTab.tsx` | Settings → Agents intro card and warning frame only; shared settings primitives unchanged. |
-| `src/components/agents/AgentPanelData.tsx` | Right sidebar Data tab — original sections, renders `AgentMemoryPanel appearance="classic"`. |
-| `src/components/agents/AgentPanel.tsx`, `AgentPanelScreen.tsx`, `AgentPanelRoutines.tsx`, `AgentPanelBrowser.tsx` | Untouched right-sidebar chrome. |
+| `src/components/agents/AgentPanelData.tsx` | Right sidebar Data tab — six `.ui-card` Clesson sections (identity, usage, conversation, tasks, audit, memory) with tonal tiles/rows and `AgentMemoryPanel appearance="classic"`. |
+| `src/components/agents/AgentPanel.tsx`, `AgentPanelScreen.tsx`, `AgentPanelRoutines.tsx`, `AgentPanelBrowser.tsx` | Shared right-sidebar chrome; all four tabs use compact Clesson cards (Screen console/workspace/activity, Routines summary/logs/list, Browser header/preview/states). |
+| `src/components/plugins/ui/PluginDockTabHost.tsx`, `PluginDockPanel.tsx`, `PluginPageHost.tsx`, `PluginSidebarTabHost.tsx`, `PluginHosts.tsx`, `Slot.tsx` | Agents plugin hosts: `panel` `.ui-card` dock body, Clesson `PluginPageHeader`/`Badge`, agent layout center page card, `inset` sidebar plugin tabs and tokenized slot action chips. |
 | `src/components/agents/AgentSurfaces.test.tsx` | Unit tests for all exports (aria-hidden, frame classes, delay, section heading/divider/action, tab name/selected/icon hidden, empty/skeleton/stat tile). |
 | `src/components/agents/AgentMemoryPanel.test.tsx` | Behavior tests + classic-chrome assertion (`rounded-lg`, no `agent-frame`). |
 | `src/lib/__tests__/design-borders.test.ts` | Global guard rejecting closed `border` frames; `.agent-frame` is the sanctioned workaround. |

@@ -14,7 +14,6 @@ import {
   Expand,
   ExternalLink,
   Globe2,
-  Loader2,
   Lock,
   Minimize2,
   Plus,
@@ -30,7 +29,12 @@ import { inputFromAgent } from './agentUtils';
 import { ComputerActivity } from './ComputerActivity';
 import { useComputerControlEvents } from './useComputerControlEvents';
 import { AgentWorkspaceNotice } from './AgentWorkspaceNotice';
-import { Badge, Button, Input, Switch } from '@/components/ui';
+import {
+  RightPanelEmptyState,
+  RightPanelHeading,
+  RightPanelIconTile,
+} from '@/components/layout/RightPanelPrimitives';
+import { Badge, Button, IconButton, Input, Spinner, Switch } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAgentStore } from '@/lib/store';
 import type { BrowserFrame, BrowserStatus } from '@/lib/types';
@@ -72,6 +76,7 @@ export function AgentPanelBrowser({ context }: { context: AgentPanelContext }) {
   currentTab.current = status?.activeTab ?? null;
   const activeTab = status?.tabs.find((tab) => tab.id === status.activeTab) ?? null;
   const enabled = agent.capabilities.browserUse;
+  const hasWorkspace = Boolean(conversation ? conversation.workspaceId : agent.workspaceId);
   useComputerControlEvents(conversationId, (control) => {
     controlRevision.current += 1;
     controlGeneration.current = control.paused && control.takenOver && control.target === 'browser' && control.generation
@@ -452,266 +457,375 @@ export function AgentPanelBrowser({ context }: { context: AgentPanelContext }) {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex flex-col gap-2 border-b border-border p-3">
-        <div className="flex items-center gap-2">
-          <Globe2 className="size-4 shrink-0 text-accent" />
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-medium text-foreground">{t('panel.tabs.browser')}</p>
-            <p className="truncate text-[11px] text-foreground-muted">
-              {status?.running
-                ? t('browser.tabsSummary', {
-                    count: status.tabs.length,
-                    executable: status.executable ?? 'Chromium/Edge',
-                  })
-                : t('browser.enableHint', { name: agent.name })}
-            </p>
-          </div>
-          <Switch
-            checked={enabled}
-            onCheckedChange={(checked) => void toggleBrowser(checked)}
-            disabled={busy}
-            aria-label={t('browser.toggleAria', { name: agent.name })}
-          />
-        </div>
-        <AgentWorkspaceNotice agent={agent} conversation={conversation} />
-        {!enabled ? null : (
-          <>
-            <div className="flex items-center gap-1">
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={!status?.running || tabBusy || !paused}
-                onClick={() => void history('back')}
-                aria-label={t('browser.back')}
-              >
-                <ArrowLeft className="size-3.5" />
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={!status?.running || tabBusy || !paused}
-                onClick={() => void history('forward')}
-                aria-label={t('browser.forward')}
-              >
-                <ArrowRight className="size-3.5" />
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={!status?.running || tabBusy || !paused}
-                onClick={() => void history('reload')}
-                aria-label={t('browser.reload')}
-              >
-                <RefreshCw className={cn('size-3.5', tabBusy && 'animate-spin')} />
-              </Button>
-              <Input
-                id="agent-browser-address"
-                value={urlDraft}
-                disabled={Boolean(status?.running && !paused)}
-                onChange={(event) => setUrlDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    void navigate();
-                  }
-                }}
-                placeholder={status?.running ? t('browser.addressPlaceholder') : 'https://…'}
-                aria-label={t('browser.addressAria')}
-                className="h-8 min-w-0 flex-1 text-[11px]"
-              />
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={!status?.running || tabBusy || !paused || !urlDraft.trim()}
-                onClick={() => void navigate()}
-                aria-label={t('browser.goAria')}
-              >
-                {tabBusy ? <Loader2 className="size-3.5 animate-spin" /> : <ExternalLink className="size-3.5" />}
-              </Button>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {status?.tabs.map((tab) => (
-                <span
-                  key={tab.id}
-                  className={cn(
-                    'group inline-flex max-w-40 items-center gap-1 rounded-lg px-2 py-1 text-[10px]',
-                    tab.active
-                      ? ' bg-accent-soft text-accent'
-                      : ' bg-surface-hover text-foreground-muted hover:bg-surface-active',
-                  )}
-                >
-                  <button
-                    type="button"
-                    onClick={() => void activateTab(tab.id)}
-                    disabled={!paused}
-                    className="min-w-0 truncate focus-visible:outline-none"
-                    title={tab.title}
-                  >
-                    {tab.title || t('browser.newTab')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void closeTab(tab.id)}
-                    disabled={tabBusy || !paused}
-                    aria-label={t('browser.closeTabAria', { title: tab.title || t('browser.tabFallback') })}
-                    className="shrink-0 rounded p-0.5 hover:bg-surface-active focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-                  >
-                    <X className="size-2.5" />
-                  </button>
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto @container">
+      <div className="flex min-w-0 flex-col gap-3 p-2.5 @min-[28rem]:gap-4 @min-[28rem]:p-3">
+        <section
+          aria-labelledby="agent-browser-heading"
+          className="ui-card overflow-hidden rounded-2xl bg-surface"
+        >
+          <div className="flex min-w-0 items-center gap-2 px-3 py-2.5">
+            <RightPanelHeading
+              icon={Globe2}
+              tone={enabled ? 'accent' : 'neutral'}
+              titleId="agent-browser-heading"
+              title={t('panel.tabs.browser')}
+              meta={
+                <span className="truncate">
+                  {status?.running
+                    ? t('browser.tabsSummary', {
+                        count: status.tabs.length,
+                        executable: status.executable ?? 'Chromium/Edge',
+                      })
+                    : t('browser.enableHint', { name: agent.name })}
                 </span>
-              ))}
+              }
+              actions={
+                <Switch
+                  checked={enabled}
+                  onCheckedChange={(checked) => void toggleBrowser(checked)}
+                  disabled={busy}
+                  aria-label={t('browser.toggleAria', { name: agent.name })}
+                />
+              }
+            />
+          </div>
+
+          {!hasWorkspace || enabled ? (
+            <div className="flex flex-col gap-2 border-t border-border/60 p-2.5 @min-[28rem]:p-3">
+              {!hasWorkspace ? (
+                <div className="rounded-xl bg-surface/60 px-3 py-2 text-[11.5px] leading-relaxed text-foreground-muted">
+                  <AgentWorkspaceNotice agent={agent} conversation={conversation} />
+                </div>
+              ) : null}
+
+              {enabled ? (
+                <>
+                  <div className="flex items-center gap-1 rounded-xl bg-surface/60 p-1.5 ring-1 ring-inset ring-border/40">
+                    <IconButton
+                      label={t('browser.back')}
+                      size="sm"
+                      disabled={!status?.running || tabBusy || !paused}
+                      onClick={() => void history('back')}
+                    >
+                      <ArrowLeft aria-hidden="true" className="size-3.5" />
+                    </IconButton>
+                    <IconButton
+                      label={t('browser.forward')}
+                      size="sm"
+                      disabled={!status?.running || tabBusy || !paused}
+                      onClick={() => void history('forward')}
+                    >
+                      <ArrowRight aria-hidden="true" className="size-3.5" />
+                    </IconButton>
+                    <IconButton
+                      label={t('browser.reload')}
+                      size="sm"
+                      disabled={!status?.running || tabBusy || !paused}
+                      onClick={() => void history('reload')}
+                    >
+                      <RefreshCw
+                        aria-hidden="true"
+                        className={cn('size-3.5', tabBusy && 'animate-spin')}
+                      />
+                    </IconButton>
+                    <Input
+                      id="agent-browser-address"
+                      value={urlDraft}
+                      disabled={Boolean(status?.running && !paused)}
+                      onChange={(event) => setUrlDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          void navigate();
+                        }
+                      }}
+                      placeholder={status?.running ? t('browser.addressPlaceholder') : 'https://…'}
+                      aria-label={t('browser.addressAria')}
+                      className="h-8 min-w-0 flex-1 text-[11px]"
+                    />
+                    <IconButton
+                      label={t('browser.goAria')}
+                      size="sm"
+                      loading={tabBusy}
+                      disabled={!status?.running || tabBusy || !paused || !urlDraft.trim()}
+                      onClick={() => void navigate()}
+                    >
+                      <ExternalLink aria-hidden="true" className="size-3.5" />
+                    </IconButton>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {status?.tabs.map((tab) => (
+                      <span
+                        key={tab.id}
+                        className={cn(
+                          'group inline-flex max-w-44 items-center gap-1 rounded-lg px-2 py-1 text-[10.5px] ring-1 ring-inset transition-colors',
+                          tab.active
+                            ? 'bg-accent-soft text-accent ring-accent/20'
+                            : 'bg-surface/60 text-foreground-muted ring-border/50 hover:bg-surface-hover/70',
+                        )}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => void activateTab(tab.id)}
+                          disabled={!paused}
+                          className="min-w-0 truncate rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                          title={tab.title}
+                        >
+                          {tab.title || t('browser.newTab')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void closeTab(tab.id)}
+                          disabled={tabBusy || !paused}
+                          aria-label={t('browser.closeTabAria', {
+                            title: tab.title || t('browser.tabFallback'),
+                          })}
+                          className="shrink-0 rounded p-0.5 hover:bg-surface-active focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                        >
+                          <X aria-hidden="true" className="size-2.5" />
+                        </button>
+                      </span>
+                    ))}
+                    <IconButton
+                      label={t('browser.newTab')}
+                      size="sm"
+                      disabled={!status?.running || tabBusy || !paused}
+                      onClick={() => void newTab()}
+                    >
+                      <Plus aria-hidden="true" className="size-3.5" />
+                    </IconButton>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+
+        {!conversationId ? (
+          <RightPanelEmptyState
+            icon={Globe2}
+            title={t('browser.openConversation', { name: agent.name })}
+          />
+        ) : !enabled ? (
+          <RightPanelEmptyState
+            icon={ShieldAlert}
+            title={t('browser.disabledHint')}
+            action={
               <Button
                 size="sm"
-                variant="ghost"
-                disabled={!status?.running || tabBusy || !paused}
-                onClick={() => void newTab()}
-                aria-label={t('browser.newTab')}
+                variant="primary"
+                disabled={busy}
+                onClick={() => void toggleBrowser(true)}
               >
-                <Plus className="size-3.5" />
+                {t('browser.enable')}
               </Button>
-            </div>
-          </>
-        )}
-      </div>
-
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
-        {!conversationId ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl bg-surface-hover p-6 text-center">
-            <Globe2 className="size-6 text-foreground-subtle" />
-            <p className="text-[12px] text-foreground-muted">
-              {t('browser.openConversation', { name: agent.name })}
-            </p>
-          </div>
-        ) : !enabled ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl bg-surface-hover p-6 text-center">
-            <ShieldAlert className="size-6 text-foreground-subtle" />
-            <p className="text-[12px] text-foreground-muted">
-              {t('browser.disabledHint')}
-            </p>
-            <Button size="sm" variant="secondary" onClick={() => void toggleBrowser(true)}>
-              {t('browser.enable')}
-            </Button>
-          </div>
+            }
+          />
         ) : !status?.running ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border-dashed bg-surface-hover p-6 text-center">
-            <Globe2 className="size-6 text-foreground-subtle" />
-            <p className="text-[12px] text-foreground-muted">
-              {t('browser.noSession')}
-            </p>
-            <p className="max-w-64 text-[11px] text-foreground-subtle">
-              {t('browser.noSessionHint')}
-            </p>
-            <Button size="sm" disabled={busy} onClick={() => void openSession()}>
-              {busy ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <Globe2 className="mr-1.5 size-3.5" />}
-              {t('browser.open')}
-            </Button>
-          </div>
+          <RightPanelEmptyState
+            icon={Globe2}
+            title={t('browser.noSession')}
+            description={t('browser.noSessionHint')}
+            action={
+              <Button
+                size="sm"
+                variant="primary"
+                loading={busy}
+                leftIcon={<Globe2 aria-hidden="true" className="size-3.5" />}
+                onClick={() => void openSession()}
+              >
+                {t('browser.open')}
+              </Button>
+            }
+          />
         ) : (
           <>
-            <div className={cn('relative flex min-h-48 flex-1 items-center justify-center overflow-hidden rounded-xl bg-background', paused && 'focus-within:ring-2 focus-within:ring-accent', expanded && 'fixed inset-2 z-[100] flex-col shadow-2xl')}>
-              {expanded ? <div className="flex h-10 w-full shrink-0 items-center gap-2 border-b border-border px-3">
-                <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground">{t('browser.expandedTitle', { name: agent.name })}</span>
-                <span className="text-[11px] text-foreground-muted">
-                  {t('browser.expandedStatus', {
-                    control: paused ? t('screen.youControl') : t('browser.viewOnly'),
-                    live: frame && clock - frame.capturedAt < 8000
-                      ? t('screen.live')
-                      : t('screen.staleFrame'),
-                  })}
-                </span>
-                <Button ref={expandedControlButton} size="sm" variant="secondary" disabled={busy || otherControl} onClick={() => (paused ? void releaseControl() : void takeControl())}>{paused ? t('screen.giveBack') : t('screen.takeControl')}</Button>
-                <Button size="sm" variant="ghost" aria-label={t('screen.exitExpanded')} onClick={() => setExpanded(false)}><Minimize2 className="size-4" /></Button>
-              </div> : null}
-              {frame ? (
-                <img
-                  src={frame.dataUrl}
-                  alt={t('browser.frameAlt', { name: agent.name, title: frame.title })}
-                  onPointerDown={(event) => pointerPreview(event, 'mousePressed')}
-                  onPointerMove={(event) => pointerPreview(event, 'mouseMoved')}
-                  onPointerUp={(event) => pointerPreview(event, 'mouseReleased')}
-                  onContextMenu={(event) => { if (paused) event.preventDefault(); }}
-                  onWheel={wheelPreview}
-                  tabIndex={-1}
+            <section
+              aria-label={t('panel.tabs.browser')}
+              className={cn(
+                'ui-card overflow-hidden rounded-2xl bg-surface',
+                expanded && 'fixed inset-2 z-[100] flex flex-col shadow-2xl',
+              )}
+            >
+              {expanded ? (
+                <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-b border-border/60 px-3 py-1.5">
+                  <span className="min-w-0 flex-1 truncate text-[12px] font-semibold tracking-tight text-foreground">
+                    {t('browser.expandedTitle', { name: agent.name })}
+                  </span>
+                  <span className="text-[11px] text-foreground-muted">
+                    {t('browser.expandedStatus', {
+                      control: paused ? t('screen.youControl') : t('browser.viewOnly'),
+                      live:
+                        frame && clock - frame.capturedAt < 8000
+                          ? t('screen.live')
+                          : t('screen.staleFrame'),
+                    })}
+                  </span>
+                  <Button
+                    ref={expandedControlButton}
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy || otherControl}
+                    onClick={() => (paused ? void releaseControl() : void takeControl())}
+                  >
+                    {paused ? t('screen.giveBack') : t('screen.takeControl')}
+                  </Button>
+                  <IconButton
+                    label={t('screen.exitExpanded')}
+                    size="sm"
+                    onClick={() => setExpanded(false)}
+                  >
+                    <Minimize2 aria-hidden="true" className="size-4" />
+                  </IconButton>
+                </div>
+              ) : null}
+
+              <div className={cn('p-2.5', expanded && 'flex min-h-0 flex-1 flex-col')}>
+                <div
                   className={cn(
-                    'min-h-0 h-full w-full object-contain',
-                    paused &&
-                      'cursor-crosshair focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                    'relative flex items-center justify-center overflow-hidden rounded-xl bg-background ring-1 ring-inset ring-border/60',
+                    expanded ? 'min-h-0 flex-1 flex-col' : 'min-h-52',
+                    paused && 'focus-within:ring-2 focus-within:ring-accent',
                   )}
-                />
-              ) : frameError ? (
-                <div className="flex flex-col items-center gap-1 p-4 text-center">
-                  <ShieldAlert className="size-5 text-warning" />
-                  <p className="text-[11px] text-foreground-muted">{t('browser.noFrame')}</p>
-                  <p className="break-words text-[10px] text-danger">{frameError}</p>
-                  <Button size="sm" variant="ghost" onClick={() => void loadFrame()}>
-                    {t('common:actions.retry')}
+                >
+                  {frame ? (
+                    <img
+                      src={frame.dataUrl}
+                      alt={t('browser.frameAlt', { name: agent.name, title: frame.title })}
+                      onPointerDown={(event) => pointerPreview(event, 'mousePressed')}
+                      onPointerMove={(event) => pointerPreview(event, 'mouseMoved')}
+                      onPointerUp={(event) => pointerPreview(event, 'mouseReleased')}
+                      onContextMenu={(event) => {
+                        if (paused) event.preventDefault();
+                      }}
+                      onWheel={wheelPreview}
+                      tabIndex={-1}
+                      className={cn(
+                        'w-full object-contain',
+                        expanded ? 'min-h-0 flex-1' : 'aspect-video',
+                        paused &&
+                          'cursor-crosshair focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                      )}
+                    />
+                  ) : frameError ? (
+                    <div className="flex flex-col items-center gap-1.5 p-5 text-center">
+                      <RightPanelIconTile
+                        icon={ShieldAlert}
+                        tone="warning"
+                        className="size-9 rounded-xl"
+                      />
+                      <p className="max-w-64 text-[12px] font-medium text-foreground">
+                        {t('browser.noFrame')}
+                      </p>
+                      <p className="max-w-full break-words text-[10px] leading-relaxed text-danger">
+                        {frameError}
+                      </p>
+                      <Button size="sm" variant="secondary" onClick={() => void loadFrame()}>
+                        {t('common:actions.retry')}
+                      </Button>
+                    </div>
+                  ) : (
+                    <Spinner size="md" className="text-accent" />
+                  )}
+                  <textarea
+                    ref={keyboardTarget}
+                    aria-label={t('browser.keyboardAria')}
+                    tabIndex={paused ? 0 : -1}
+                    className="absolute bottom-0 left-0 size-px opacity-0"
+                    onKeyDown={(event) => keyPreview(event, 'keyDown')}
+                    onKeyUp={(event) => keyPreview(event, 'keyUp')}
+                    onCompositionEnd={(event) => {
+                      enqueueText(event.data);
+                      event.currentTarget.value = '';
+                    }}
+                    onPaste={(event) => {
+                      event.preventDefault();
+                      enqueueText(event.clipboardData.getData('text'));
+                    }}
+                    onBlur={releasePressedInputs}
+                  />
+                  {paused ? (
+                    <Badge
+                      tone="warning"
+                      className="pointer-events-none absolute left-2 top-2 shadow-sm"
+                    >
+                      <Lock aria-hidden="true" className="size-2.5" />
+                      {t('browser.humanControl')}
+                    </Badge>
+                  ) : null}
+                  {!expanded ? (
+                    <IconButton
+                      label={t('browser.expand')}
+                      size="sm"
+                      variant="secondary"
+                      className="absolute right-2 top-2"
+                      onClick={() => setExpanded(true)}
+                    >
+                      <Expand aria-hidden="true" className="size-3.5" />
+                    </IconButton>
+                  ) : null}
+                </div>
+              </div>
+
+              <footer className="flex shrink-0 flex-col gap-2 border-t border-border/60 px-3 py-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span role="status">
+                    <Badge
+                      tone={frame && clock - frame.capturedAt < 8000 ? 'success' : 'warning'}
+                    >
+                      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+                      {frame && clock - frame.capturedAt < 8000
+                        ? t('screen.live')
+                        : t('screen.staleFrame')}
+                    </Badge>
+                  </span>
+                  <Badge tone="neutral">
+                    {activeTab?.title || frame?.title || t('browser.newTab')}
+                  </Badge>
+                  <span className="min-w-0 flex-1 truncate text-[10.5px] text-foreground-subtle">
+                    {activeTab?.url ?? frame?.url ?? ''}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    ref={controlButton}
+                    size="sm"
+                    variant={paused ? 'secondary' : 'primary'}
+                    disabled={busy || otherControl}
+                    loading={busy}
+                    leftIcon={
+                      paused ? (
+                        <RefreshCw aria-hidden="true" className="size-3.5" />
+                      ) : (
+                        <Lock aria-hidden="true" className="size-3.5" />
+                      )
+                    }
+                    onClick={() => (paused ? void releaseControl() : void takeControl())}
+                  >
+                    {paused ? t('screen.giveBack') : t('screen.takeControl')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy}
+                    leftIcon={<Square aria-hidden="true" className="size-3.5" />}
+                    onClick={() => void closeSession()}
+                  >
+                    {t('browser.end')}
                   </Button>
                 </div>
-              ) : (
-                <Loader2 className="size-5 animate-spin text-foreground-muted" />
-              )}
-              <textarea
-                ref={keyboardTarget}
-                aria-label={t('browser.keyboardAria')}
-                tabIndex={paused ? 0 : -1}
-                className="absolute bottom-0 left-0 size-px opacity-0"
-                onKeyDown={(event) => keyPreview(event, 'keyDown')}
-                onKeyUp={(event) => keyPreview(event, 'keyUp')}
-                onCompositionEnd={(event) => { enqueueText(event.data); event.currentTarget.value = ''; }}
-                onPaste={(event) => { event.preventDefault(); enqueueText(event.clipboardData.getData('text')); }}
-                onBlur={releasePressedInputs}
-              />
-              {paused ? (
-                <Badge tone="warning" className="absolute left-2 top-2">
-                  <Lock className="mr-1 size-2.5" />
-                  {t('browser.humanControl')}
-                </Badge>
-              ) : null}
-              {!expanded ? <Button size="sm" variant="secondary" aria-label={t('browser.expand')} className="absolute right-2 top-2" onClick={() => setExpanded(true)}><Expand className="size-3.5" /></Button> : null}
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span role="status" className="text-[10px] text-foreground-muted">
-                {frame && clock - frame.capturedAt < 8000
-                  ? t('screen.live')
-                  : t('screen.staleFrame')}
-              </span>
-              <Badge tone="neutral">
-                {activeTab?.title || frame?.title || t('browser.newTab')}
-              </Badge>
-              <span className="min-w-0 flex-1 truncate text-[10px] text-foreground-subtle">
-                {activeTab?.url ?? frame?.url ?? ''}
-              </span>
-              <Button
-                ref={controlButton}
-                size="sm"
-                variant={paused ? 'secondary' : 'primary'}
-                disabled={busy || otherControl}
-                onClick={() => (paused ? void releaseControl() : void takeControl())}
-              >
-                {busy ? (
-                  <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-                ) : paused ? (
-                  <RefreshCw className="mr-1.5 size-3.5" />
-                ) : (
-                  <Lock className="mr-1.5 size-3.5" />
-                )}
-                {paused ? t('screen.giveBack') : t('screen.takeControl')}
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => void closeSession()} disabled={busy}>
-                <Square className="mr-1.5 size-3.5" />
-                {t('browser.end')}
-              </Button>
-            </div>
-            <p className="text-[10px] leading-relaxed text-foreground-subtle">
-              {otherControl
-                ? t('browser.releaseDesktopFirst')
-                : paused
-                ? t('browser.humanControlHint')
-                : status.downloadDir
-                  ? t('browser.downloads', { dir: status.downloadDir })
-                  : null}
-            </p>
+                <p className="text-[10.5px] leading-relaxed text-foreground-subtle">
+                  {otherControl
+                    ? t('browser.releaseDesktopFirst')
+                    : paused
+                      ? t('browser.humanControlHint')
+                      : status.downloadDir
+                        ? t('browser.downloads', { dir: status.downloadDir })
+                        : null}
+                </p>
+              </footer>
+            </section>
             <ComputerActivity conversationId={conversationId} />
           </>
         )}

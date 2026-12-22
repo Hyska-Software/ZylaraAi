@@ -27,8 +27,9 @@ export interface AgentSidebarFooterProps {
 /**
  * Footer of the Agentes sidebar on the shared Clesson rail: plugin/navigation
  * rows stack above the shared settings row and layout switch. The plugin slots
- * and the contributed tab strip keep their original order, and with the compact
- * rail active the settings/layout row leaves the sidebar.
+ * keep their order, plugin sidebar tabs use the same inset track/frame as the
+ * Chat/Code sidebars, and with the compact rail active the settings/layout row
+ * leaves the sidebar.
  */
 export function AgentSidebarFooter({
   entries,
@@ -75,8 +76,8 @@ export function AgentSidebarFooter({
           );
         })}
         <Slot name="sidebar.nav.after" owner={{ layout: 'agent' }} />
-        <PluginSidebarTabStrip layout="agent" />
-        <PluginSidebarTabHost layout="agent" />
+        <PluginSidebarTabStrip layout="agent" appearance="inset" />
+        <PluginSidebarTabHost layout="agent" appearance="inset" />
       </div>
     </SidebarFooter>
   );

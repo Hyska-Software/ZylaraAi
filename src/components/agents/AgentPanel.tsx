@@ -400,7 +400,7 @@ export function AgentPanel() {
         className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
         {pluginDock ? (
-          <PluginDockTabHost layout="agent" tabKey={pluginDock} />
+          <PluginDockTabHost layout="agent" tabKey={pluginDock} appearance="panel" />
         ) : channel ? (
           <div className="flex flex-col gap-3 p-3 text-[12px] text-foreground-muted">
             <div className="flex items-center gap-2">

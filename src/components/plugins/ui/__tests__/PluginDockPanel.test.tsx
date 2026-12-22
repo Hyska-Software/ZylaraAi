@@ -198,4 +198,17 @@ describe('PluginDockPanel', () => {
     const { container } = render(<PluginDockPanel layout="chat" tabKey="missing:panel:x" />);
     expect(container.childElementCount).toBe(0);
   });
+
+  it('frames the Agents plugin dock tab in the Clesson panel card with the shared page header', () => {
+    mount();
+    useUiStore.setState({ pluginDockTab: { chat: null, code: null, agent: PANEL_KEY } });
+    const { container } = render(<PluginDockPanel layout="agent" tabKey={PANEL_KEY} />);
+
+    const host = container.querySelector('[data-plugin-dock-tab]');
+    expect(host).toBeTruthy();
+    expect(host?.className).toContain('bg-surface');
+    expect(host?.querySelector('.ui-card')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Voltar' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Insights' })).toBeTruthy();
+  });
 });

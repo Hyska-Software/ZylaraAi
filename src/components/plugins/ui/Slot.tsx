@@ -94,13 +94,13 @@ function SlotEntry({
       title={title}
       aria-label={title}
       className={cn(
-        'inline-flex h-8 max-w-full items-center gap-1.5 rounded-lg bg-surface-raised/70 px-2',
+        'inline-flex h-8 max-w-full items-center gap-1.5 rounded-lg bg-surface-hover/70 px-2.5 ring-1 ring-inset ring-border/60',
         'text-[12px] font-medium text-foreground-muted transition-colors',
-        'hover:bg-surface-hover hover:text-foreground',
+        'hover:bg-accent-soft hover:text-accent',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
       )}
     >
-      <Icon aria-hidden className="size-3.5 shrink-0" strokeWidth={2} />
+      <Icon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.75} />
       <span className="truncate">{title}</span>
     </button>
   );

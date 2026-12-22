@@ -106,7 +106,11 @@ export function PluginDockPanel({ layout, tabKey, takeover = false, className }:
       )}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <PluginDockTabHost layout={layout} tabKey={tab.key} />
+        <PluginDockTabHost
+          layout={layout}
+          tabKey={tab.key}
+          appearance={layout === 'agent' ? 'panel' : 'default'}
+        />
       </div>
 
       <PanelResizer

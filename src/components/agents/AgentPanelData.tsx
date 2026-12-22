@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
@@ -9,12 +9,12 @@ import {
   Database,
   Gauge,
   ListChecks,
-  Loader2,
   Pencil,
   Share2,
   ShieldCheck,
   Square,
   Wrench,
+  type LucideIcon,
 } from 'lucide-react';
 
 import type { AgentPanelContext } from './AgentPanel';
@@ -28,7 +28,8 @@ import {
   modelLabel,
   relativeTime,
 } from './agentUtils';
-import { Badge, Button } from '@/components/ui';
+import { RightPanelHeading, RightPanelIconTile } from '@/components/layout/RightPanelPrimitives';
+import { Badge, Button, IconButton, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
   useMessageQueueStore,
@@ -39,8 +40,6 @@ import {
 import type { AgentTask, AgentUsage, ArtifactShare, ComputerActionRecord } from '@/lib/types';
 
 type Translate = TFunction<'agents'>;
-
-const panelSectionClass = 'min-w-0 rounded-xl bg-surface-hover p-2.5 @min-[28rem]:p-3';
 
 function permissionLabel(mode: string, t: Translate): string {
   switch (mode) {
@@ -87,6 +86,36 @@ const CAPABILITIES: Array<{ key: keyof AgentPanelContext['agent']['capabilities'
   { key: 'browserUse', labelKey: 'panelData.capabilities.browser' },
   { key: 'dockerExecution', labelKey: 'panelData.capabilities.docker' },
 ];
+
+function DataSection({
+  id,
+  icon,
+  title,
+  action,
+  children,
+}: {
+  id: string;
+  icon: LucideIcon;
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className="ui-card overflow-hidden rounded-2xl bg-surface">
+      <header className="flex items-center gap-2.5 px-3 pb-2.5 pt-3">
+        <RightPanelIconTile icon={icon} tone="accent" className="size-8 rounded-lg" />
+        <h2
+          id={id}
+          className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-tight text-foreground"
+        >
+          {title}
+        </h2>
+        {action ? <div className="flex shrink-0 items-center gap-1.5">{action}</div> : null}
+      </header>
+      <div className="border-t border-border/60 p-2.5 @min-[28rem]:p-3">{children}</div>
+    </section>
+  );
+}
 
 /** Agent + conversation dashboard: identity, usage, memory, tasks and audit. */
 export function AgentPanelData({ context }: { context: AgentPanelContext }) {
@@ -155,98 +184,103 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto @container">
       <div className="flex min-w-0 flex-col gap-3 p-2.5 @min-[28rem]:gap-4 @min-[28rem]:p-3">
-        <section className={panelSectionClass}>
-          <div className="flex items-start gap-2">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
-              <Bot className="size-4" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-medium text-foreground">
-                {agent.name} · {agent.role || t('agentFallback')}
-              </p>
-              <p className="truncate text-[11px] text-foreground-muted">
-                {modelLabel(providers, agent.providerId, agent.modelId)}
-                {agent.department ? ` · ${localizedDepartment(agent.department)}` : ''}
-              </p>
-            </div>
-            <Button size="sm" variant="ghost" onClick={onEdit} aria-label={t('panelData.editAgentAria')}>
-              <Pencil className="size-3.5" />
-            </Button>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            <Badge tone="neutral">{permissionLabel(agent.permissionMode, t)}</Badge>
-            <Badge tone={agent.workspaceId ? 'accent' : 'neutral'}>
-              {agent.workspaceId ? t('panelData.folder.selected') : t('panelData.folder.internal')}
-            </Badge>
-            <Badge tone="neutral">
-              {environmentLabel(agent.computerEnvironment, t)}
-            </Badge>
-            <Badge tone={agent.archivedAt ? 'danger' : 'success'}>
-              {agent.archivedAt ? t('panelData.archived') : t('panelData.active')}
-            </Badge>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1">
-            {CAPABILITIES.map((capability) => {
-              const enabled = Boolean(agent.capabilities[capability.key]);
-              return (
-                <span
-                  key={capability.key}
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] text-foreground-muted"
-                  title={`${t(capability.labelKey as never)}: ${
-                    enabled ? t('panelData.capabilityOn') : t('panelData.capabilityOff')
-                  }`}
-                >
-                  {enabled ? (
-                    <CheckCircle2 className="size-2.5 text-success" />
-                  ) : (
-                    <Circle className="size-2.5 text-foreground-subtle" />
-                  )}
-                  {t(capability.labelKey as never)}
+        <section
+          aria-labelledby="agent-data-identity"
+          className="ui-card overflow-hidden rounded-2xl bg-surface"
+        >
+          <div className="flex min-w-0 items-center gap-2 px-3 py-2.5">
+            <RightPanelHeading
+              icon={Bot}
+              tone="accent"
+              titleId="agent-data-identity"
+              title={`${agent.name} · ${agent.role || t('agentFallback')}`}
+              meta={
+                <span className="truncate">
+                  {modelLabel(providers, agent.providerId, agent.modelId)}
+                  {agent.department ? ` · ${localizedDepartment(agent.department)}` : ''}
                 </span>
-              );
-            })}
+              }
+              actions={
+                <IconButton
+                  label={t('panelData.editAgentAria')}
+                  size="sm"
+                  onClick={onEdit}
+                >
+                  <Pencil aria-hidden="true" className="size-3.5" />
+                </IconButton>
+              }
+            />
+          </div>
+          <div className="flex flex-col gap-2 border-t border-border/60 p-2.5 @min-[28rem]:p-3">
+            <div className="flex flex-wrap gap-1.5">
+              <Badge tone="neutral">{permissionLabel(agent.permissionMode, t)}</Badge>
+              <Badge tone={agent.workspaceId ? 'accent' : 'neutral'}>
+                {agent.workspaceId ? t('panelData.folder.selected') : t('panelData.folder.internal')}
+              </Badge>
+              <Badge tone="neutral">{environmentLabel(agent.computerEnvironment, t)}</Badge>
+              <Badge tone={agent.archivedAt ? 'danger' : 'success'}>
+                {agent.archivedAt ? t('panelData.archived') : t('panelData.active')}
+              </Badge>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {CAPABILITIES.map((capability) => {
+                const enabled = Boolean(agent.capabilities[capability.key]);
+                return (
+                  <span
+                    key={capability.key}
+                    className="inline-flex items-center gap-1 rounded-lg bg-surface/60 px-2 py-1 text-[10px] leading-none text-foreground-muted ring-1 ring-inset ring-border/40"
+                    title={`${t(capability.labelKey as never)}: ${
+                      enabled ? t('panelData.capabilityOn') : t('panelData.capabilityOff')
+                    }`}
+                  >
+                    {enabled ? (
+                      <CheckCircle2 aria-hidden="true" className="size-3 text-success" />
+                    ) : (
+                      <Circle aria-hidden="true" className="size-3 text-foreground-subtle" />
+                    )}
+                    {t(capability.labelKey as never)}
+                  </span>
+                );
+              })}
+            </div>
           </div>
         </section>
 
-        <section aria-label={t('panelData.usageAria')} className={panelSectionClass}>
-          <div className="flex items-center gap-2">
-            <Gauge className="size-4 text-accent" />
-            <p className="text-[12px] font-medium text-foreground">{t('panelData.usage')}</p>
-            {loading ? <Loader2 className="size-3.5 animate-spin text-foreground-muted" /> : null}
-          </div>
-          <dl className="mt-2 grid grid-cols-1 gap-2 text-[11px] @min-[24rem]:grid-cols-2">
-            <div>
-              <dt className="text-foreground-subtle">{t('panelData.fields.turns')}</dt>
-              <dd className="font-medium text-foreground">{usage?.turns ?? 0}</dd>
-            </div>
-            <div>
-              <dt className="text-foreground-subtle">{t('panelData.fields.tokens')}</dt>
-              <dd className="font-medium text-foreground">
-                {formatUsageTokens(usage?.totalTokens ?? 0)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-foreground-subtle">{t('panelData.fields.cost')}</dt>
-              <dd className="font-medium text-foreground">
-                {formatUsageCost(usage?.cost ?? 0)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-foreground-subtle">{t('panelData.fields.lastActivity')}</dt>
-              <dd className="font-medium text-foreground">
-                {usage?.lastUsedAt ? relativeTime(usage.lastUsedAt) : '—'}
-              </dd>
-            </div>
+        <DataSection
+          id="agent-data-usage"
+          icon={Gauge}
+          title={t('panelData.usage')}
+          action={loading ? <Spinner size="sm" className="text-accent" /> : null}
+        >
+          <dl className="grid grid-cols-1 gap-1.5 @min-[24rem]:grid-cols-2">
+            {[
+              { label: t('panelData.fields.turns'), value: usage?.turns ?? 0 },
+              { label: t('panelData.fields.tokens'), value: formatUsageTokens(usage?.totalTokens ?? 0) },
+              { label: t('panelData.fields.cost'), value: formatUsageCost(usage?.cost ?? 0) },
+              {
+                label: t('panelData.fields.lastActivity'),
+                value: usage?.lastUsedAt ? relativeTime(usage.lastUsedAt) : '—',
+              },
+            ].map((metric) => (
+              <div key={metric.label} className="rounded-xl bg-surface/60 px-2.5 py-2">
+                <dt className="truncate text-[10px] uppercase tracking-wider text-foreground-subtle">
+                  {metric.label}
+                </dt>
+                <dd className="mt-0.5 truncate text-[13px] font-semibold tabular-nums text-foreground">
+                  {metric.value}
+                </dd>
+              </div>
+            ))}
           </dl>
-        </section>
+        </DataSection>
 
-        <section aria-label={t('panelData.conversationAria')} className={panelSectionClass}>
-          <div className="flex items-center gap-2">
-            <Database className="size-4 text-accent" />
-            <p className="text-[12px] font-medium text-foreground">{t('panelData.conversation')}</p>
-          </div>
+        <DataSection
+          id="agent-data-conversation"
+          icon={Database}
+          title={t('panelData.conversation')}
+        >
           {conversation ? (
-            <div className="mt-2 space-y-1.5 text-[11px] text-foreground-muted">
+            <div className="flex flex-col gap-1.5 rounded-xl bg-surface/60 p-2.5 text-[11.5px] leading-relaxed text-foreground-muted">
               <p className="truncate font-medium text-foreground">{conversation.title}</p>
               <p>
                 {t('panelData.conversationMeta', {
@@ -269,52 +303,58 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
               {activeStream ? (
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="secondary"
+                  className="mt-1 w-fit"
+                  leftIcon={<Square aria-hidden="true" className="size-3.5" />}
                   onClick={() => void stopConversation(conversation.id)}
                 >
-                  <Square className="mr-1.5 size-3.5" />
                   {t('panelData.stopTurn')}
                 </Button>
               ) : null}
             </div>
           ) : (
-            <p className="mt-2 text-[11px] text-foreground-muted">
+            <p className="rounded-xl bg-surface/60 px-3 py-2.5 text-[11.5px] leading-relaxed text-foreground-muted">
               {t('panelData.noThread')}
             </p>
           )}
-        </section>
+        </DataSection>
 
-        <section aria-label={t('panelData.tasksAria')} className={panelSectionClass}>
-          <div className="flex items-center gap-2">
-            <ListChecks className="size-4 text-accent" />
-            <p className="text-[12px] font-medium text-foreground">{t('panelData.tasks')}</p>
-            <span className="ml-auto text-[11px] text-foreground-muted">
+        <DataSection
+          id="agent-data-tasks"
+          icon={ListChecks}
+          title={t('panelData.tasks')}
+          action={
+            <span className="text-[11px] tabular-nums text-foreground-muted">
               {t('panelData.openTasks', { open: openTasks, total: tasks.length })}
             </span>
-          </div>
-          <Button size="sm" variant="secondary" className="mt-2" onClick={() => setBoardOpen(true)}>
-            <ListChecks className="mr-1.5 size-3.5" />
+          }
+        >
+          <Button
+            size="sm"
+            variant="secondary"
+            leftIcon={<ListChecks aria-hidden="true" className="size-3.5" />}
+            onClick={() => setBoardOpen(true)}
+          >
             {t('panelData.openBoard')}
           </Button>
-        </section>
+        </DataSection>
 
-        <section aria-label={t('panelData.auditAria')} className={panelSectionClass}>
-          <div className="flex items-center gap-2">
-            <Activity className="size-4 text-accent" />
-            <p className="text-[12px] font-medium text-foreground">{t('panelData.audit')}</p>
-          </div>
+        <DataSection id="agent-data-audit" icon={Activity} title={t('panelData.audit')}>
           {actions.length === 0 ? (
-            <p className="mt-2 text-[11px] text-foreground-muted">
+            <p className="rounded-xl bg-surface/60 px-3 py-2.5 text-[11.5px] leading-relaxed text-foreground-muted">
               {t('panelData.noComputerActions')}
             </p>
           ) : (
-            <ul className="mt-2 space-y-1.5">
+            <ul className="flex flex-col gap-1.5">
               {actions.map((action) => (
-                <li key={action.id} className="flex items-start gap-1.5 text-[10px]">
+                <li
+                  key={action.id}
+                  className="flex items-start gap-2 rounded-xl bg-surface/60 px-2.5 py-2 text-[10.5px] leading-relaxed"
+                >
                   {action.result === 'ok' ? (
-                    <CheckCircle2 className="mt-0.5 size-3 shrink-0 text-success" />
+                    <CheckCircle2 aria-hidden="true" className="mt-0.5 size-3 shrink-0 text-success" />
                   ) : (
-                    <ShieldCheck className="mt-0.5 size-3 shrink-0 text-warning" />
+                    <ShieldCheck aria-hidden="true" className="mt-0.5 size-3 shrink-0 text-warning" />
                   )}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-foreground">{action.tool}</span>
@@ -328,17 +368,20 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
             </ul>
           )}
           {tasks.length > 0 ? (
-            <div className="mt-3 border-t border-border/60 pt-2">
+            <div className="mt-2.5 border-t border-border/60 pt-2.5">
               <p className="text-[11px] font-medium text-foreground-muted">
                 {t('panelData.recentTasks')}
               </p>
-              <ul className="mt-1.5 space-y-1.5">
+              <ul className="mt-1.5 flex flex-col gap-1.5">
                 {[...tasks]
                   .sort((left, right) => right.updatedAt - left.updatedAt)
                   .slice(0, 5)
                   .map((task) => (
-                    <li key={task.id} className="flex items-start gap-1.5 text-[10px]">
-                      <ListChecks className="mt-0.5 size-3 shrink-0 text-accent" />
+                    <li
+                      key={task.id}
+                      className="flex items-start gap-2 rounded-xl bg-surface/60 px-2.5 py-2 text-[10.5px] leading-relaxed"
+                    >
+                      <ListChecks aria-hidden="true" className="mt-0.5 size-3 shrink-0 text-accent" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-foreground">{task.title}</span>
                         <span className="block truncate text-foreground-subtle">
@@ -352,14 +395,17 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
             </div>
           ) : null}
           {shares.length > 0 ? (
-            <div className="mt-3 border-t border-border/60 pt-2">
+            <div className="mt-2.5 border-t border-border/60 pt-2.5">
               <p className="text-[11px] font-medium text-foreground-muted">
                 {t('panelData.recentShares')}
               </p>
-              <ul className="mt-1.5 space-y-1.5">
+              <ul className="mt-1.5 flex flex-col gap-1.5">
                 {shares.map((share) => (
-                  <li key={share.id} className="flex items-start gap-1.5 text-[10px]">
-                    <Share2 className="mt-0.5 size-3 shrink-0 text-accent" />
+                  <li
+                    key={share.id}
+                    className="flex items-start gap-2 rounded-xl bg-surface/60 px-2.5 py-2 text-[10.5px] leading-relaxed"
+                  >
+                    <Share2 aria-hidden="true" className="mt-0.5 size-3 shrink-0 text-accent" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-foreground">{share.relativePath}</span>
                       <span className="block truncate text-foreground-subtle">
@@ -371,14 +417,10 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
               </ul>
             </div>
           ) : null}
-        </section>
+        </DataSection>
 
-        <section aria-label={t('panelData.memoryAria')} className={panelSectionClass}>
-          <div className="flex items-center gap-2">
-            <Wrench className="size-4 text-accent" />
-            <p className="text-[12px] font-medium text-foreground">{t('panelData.memory')}</p>
-          </div>
-          <div className="mt-2">
+        <DataSection id="agent-data-memory" icon={Wrench} title={t('panelData.memory')}>
+          <div className="rounded-xl bg-surface-hover/50 p-2">
             <AgentMemoryPanel
               agentId={agent.id}
               memoryEnabled={agent.memoryEnabled}
@@ -386,10 +428,13 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
               className="min-w-0"
             />
           </div>
-        </section>
+        </DataSection>
 
         {error ? (
-          <p className="rounded-xl bg-danger-soft px-3 py-2 text-[11px] text-danger">
+          <p
+            role="alert"
+            className="ui-info-card rounded-2xl bg-danger-soft/45 px-3 py-2.5 text-[11.5px] leading-relaxed text-danger"
+          >
             {error}
           </p>
         ) : null}
@@ -399,9 +444,9 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
             size="sm"
             variant="secondary"
             className="w-full @min-[24rem]:w-auto"
+            leftIcon={<Pencil aria-hidden="true" className="size-3.5" />}
             onClick={() => openAgentEditor({ mode: 'edit', agentId: agent.id })}
           >
-            <Pencil className="mr-1.5 size-3.5" />
             {t('panelData.editAgent')}
           </Button>
           {conversation ? (
@@ -409,9 +454,9 @@ export function AgentPanelData({ context }: { context: AgentPanelContext }) {
               size="sm"
               variant="ghost"
               className="w-full @min-[24rem]:w-auto"
+              leftIcon={<Activity aria-hidden="true" className="size-3.5" />}
               onClick={() => openThread(conversation.id)}
             >
-              <Activity className="mr-1.5 size-3.5" />
               {t('panelData.openConversation')}
             </Button>
           ) : null}

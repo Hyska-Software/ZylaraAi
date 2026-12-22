@@ -144,7 +144,7 @@ describe('PluginSidebarTabStrip', () => {
     expect(container.childElementCount).toBe(0);
   });
 
-  it('supports the inset appearance for the Chat/Code sidebars and keeps the default for Agents', () => {
+  it('supports the inset appearance for the Clesson sidebars and keeps the plain frame as default', () => {
     const { rerender } = render(<PluginSidebarTabStrip layout="chat" />);
     const defaultList = screen.getByRole('tablist');
     expect(defaultList.className).toContain('px-2');
@@ -154,6 +154,36 @@ describe('PluginSidebarTabStrip', () => {
     const insetList = screen.getByRole('tablist');
     expect(insetList.className).toContain('bg-surface-hover/55');
     expect(insetList.className).toContain('rounded-2xl');
+  });
+
+  it('uses the inset track and ui-info-card frame for an Agents plugin tab', async () => {
+    const agentTab = record();
+    const contributed = agentTab.manifest.contributes.ui.sidebarTabs?.[0];
+    if (contributed) contributed.sidebars = ['agent'];
+    setPluginSnapshot({
+      plugins: [agentTab],
+      safeMode: false,
+      pluginsEnabled: true,
+      allowTrusted: false,
+      devMode: false,
+      configFingerprint: 'test',
+    });
+
+    const { container, rerender } = render(
+      <PluginSidebarTabStrip layout="agent" appearance="inset" />,
+    );
+    const track = screen.getByRole('tablist');
+    expect(track.className).toContain('bg-surface-hover/55');
+    expect(track.className).toContain('rounded-2xl');
+    expect(screen.getByRole('tab', { name: 'Notes' })).toBeTruthy();
+
+    rerender(<PluginSidebarTabHost layout="agent" appearance="inset" />);
+    useUiStore.getState().setPluginSidebarTab('agent', TAB_KEY);
+    await waitFor(() => expect(container.querySelector('iframe')).toBeTruthy());
+    const host = container.firstElementChild as HTMLElement;
+    expect(host.className).toContain('ui-info-card');
+    expect(host.className).toContain('rounded-2xl');
+    expect(screen.getByRole('button', { name: 'Fechar' })).toBeTruthy();
   });
 
   it('reorders plugin tabs with Alt+Arrow and persists the order per layout', () => {

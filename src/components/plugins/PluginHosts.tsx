@@ -9,6 +9,8 @@ import { ArrowLeft, Puzzle } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
+import { Badge, IconButton } from '@/components/ui';
+import { RightPanelIconTile } from '@/components/layout/RightPanelPrimitives';
 import {
   pluginLabel,
   usePluginRegistry,
@@ -22,10 +24,10 @@ import type { PluginRecord } from '@/lib/plugins/types';
 
 function PluginBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-accent">
-      <Puzzle aria-hidden className="size-2.5" strokeWidth={2} />
+    <Badge tone="accent" size="sm">
+      <Puzzle aria-hidden="true" className="size-2.5" strokeWidth={1.75} />
       {t('plugins:host.pluginBadge')}
-    </span>
+    </Badge>
   );
 }
 
@@ -98,19 +100,21 @@ export function PluginPageHeader({
 }) {
   const { t } = useTranslation('plugins');
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
-      <button
-        type="button"
-        onClick={onClose}
-        className="inline-flex size-8 items-center justify-center rounded-lg text-foreground-muted hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-        aria-label={t('host.back')}
+    <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border/60 bg-surface px-2.5 py-1.5">
+      <IconButton
+        label={t('host.back')}
         title={t('host.back')}
+        size="sm"
+        onClick={onClose}
       >
-        <ArrowLeft aria-hidden className="size-4" strokeWidth={2} />
-      </button>
+        <ArrowLeft aria-hidden="true" className="size-4" />
+      </IconButton>
+      <RightPanelIconTile icon={Puzzle} tone="accent" className="size-8 rounded-lg" />
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <h1 className="truncate text-[13px] font-semibold text-foreground">{title}</h1>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <h1 className="min-w-0 truncate text-[13px] font-semibold tracking-tight text-foreground">
+            {title}
+          </h1>
           <PluginBadge />
         </div>
         <p className="truncate text-[11px] text-foreground-subtle">{subtitle}</p>
