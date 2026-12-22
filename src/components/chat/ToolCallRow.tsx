@@ -1,7 +1,8 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChevronDown,
+  ChevronRight,
   Copy,
   SquareTerminal,
   TriangleAlert,
@@ -18,7 +19,7 @@ import { useReduceMotion } from '@/components/layout/hooks';
 import { describeCodeTool, type CodeToolLabel } from '@/lib/agentTrace';
 import { useChatStore, useUiStore, type CodeSubagentTab } from '@/lib/store';
 import { api } from '@/lib/api';
-import type { ToolCallRecord, ToolImageRef } from '@/lib/types';
+import type { SubagentLiveState, ToolCallRecord, ToolImageRef } from '@/lib/types';
 import { cn, copyText, formatDuration } from '@/lib/utils';
 import { ChatIconTile } from './ChatPrimitives';
 import { CHAT_CAPSULE_CLASS, CHAT_PANEL_CLASS } from './chatStyles';
@@ -73,6 +74,178 @@ function durationMs(tool: ToolCallRecord): number | null {
     return Math.max(0, tool.finishedAt - tool.startedAt);
   }
   return parseResultDuration(tool.result);
+}
+
+type SubagentPresentation = Extract<
+  NonNullable<ToolCallRecord['presentation']>,
+  { kind: 'subagent' }
+>;
+type SubagentStatus = SubagentLiveState['status'];
+type SubagentStatusKey =
+  | 'tool.statusLive'
+  | 'tool.statusDone'
+  | 'tool.statusError'
+  | 'tool.statusCancelled';
+
+interface SubagentView {
+  description: string;
+  status: SubagentStatus;
+  steps: number | null;
+  tokens: number | null;
+  durationMs: number | null;
+  effort: string | null;
+  providerId: string | null;
+  modelId: string | null;
+  model: string | null;
+  preview: string | null;
+  error: string | null;
+  conversationId: string | null;
+}
+
+const SUBAGENT_STATUS: Record<SubagentStatus, { key: SubagentStatusKey; tone: string }> = {
+  running: { key: 'tool.statusLive', tone: 'bg-accent-soft text-accent' },
+  done: { key: 'tool.statusDone', tone: 'bg-success-soft text-success' },
+  error: { key: 'tool.statusError', tone: 'bg-danger-soft text-danger' },
+  cancelled: { key: 'tool.statusCancelled', tone: 'bg-surface-hover text-foreground-subtle' },
+};
+
+function trimmedOrNull(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Merges the live child state with the persisted `subagent` presentation so the
+ * transcript panel keeps its description, status and metrics after the turn
+ * ends (when `streaming.subagents` is gone).
+ */
+function buildSubagentView(
+  live: SubagentLiveState | null,
+  presentation: SubagentPresentation | null,
+  tool: ToolCallRecord,
+  fallbackDescription: string,
+): SubagentView | null {
+  if (!live && !presentation) return null;
+  const providerId = trimmedOrNull(live?.providerId) ?? trimmedOrNull(presentation?.providerId);
+  const modelId = trimmedOrNull(live?.modelId) ?? trimmedOrNull(presentation?.modelId);
+  const model = modelId ? (providerId ? `${providerId}/${modelId}` : modelId) : null;
+  return {
+    description:
+      trimmedOrNull(live?.description) ??
+      trimmedOrNull(presentation?.description) ??
+      fallbackDescription,
+    status: live?.status ?? (tool.status === 'error' ? 'error' : 'done'),
+    steps: typeof live?.steps === 'number' ? live.steps : (presentation?.steps ?? null),
+    tokens: live?.usage?.totalTokens ?? presentation?.usage?.totalTokens ?? null,
+    durationMs: live?.durationMs ?? presentation?.durationMs ?? null,
+    effort: trimmedOrNull(live?.effort) ?? trimmedOrNull(presentation?.effort),
+    providerId,
+    modelId,
+    model,
+    preview: trimmedOrNull(live?.text),
+    error: trimmedOrNull(live?.error),
+    conversationId:
+      trimmedOrNull(live?.conversationId) ?? trimmedOrNull(presentation?.conversationId),
+  };
+}
+
+/** Flat `.ui-chat-panel` summary of a delegated subagent, in the tool-detail rhythm. */
+function SubagentPanel({
+  view,
+  onOpenChat,
+}: {
+  view: SubagentView;
+  onOpenChat: () => void;
+}) {
+  const { t } = useTranslation('chat');
+  const status = SUBAGENT_STATUS[view.status];
+  const meta: Array<{ key: string; node: ReactNode }> = [];
+  if (view.steps != null && view.steps > 0) {
+    meta.push({
+      key: 'steps',
+      node: <span>{t('tool.steps', { count: view.steps })}</span>,
+    });
+  }
+  if (view.tokens != null) {
+    meta.push({
+      key: 'tokens',
+      node: <span>{t('tool.tokens', { tokens: view.tokens })}</span>,
+    });
+  }
+  if (view.durationMs != null && view.durationMs > 0) {
+    meta.push({ key: 'duration', node: <span>{formatDuration(view.durationMs)}</span> });
+  }
+  if (view.effort) {
+    meta.push({
+      key: 'effort',
+      node: <span>{t('tool.effort', { effort: view.effort })}</span>,
+    });
+  }
+  if (view.model) {
+    meta.push({
+      key: 'model',
+      node: (
+        <code className="min-w-0 truncate font-mono text-[10.5px] text-foreground-subtle">
+          {view.model}
+        </code>
+      ),
+    });
+  }
+  return (
+    <div className={cn(CHAT_PANEL_CLASS, 'px-2.5 py-1.5 text-[11px] text-foreground-muted')}>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+        <span
+          title={view.description}
+          className="min-w-0 flex-1 truncate text-[12px] font-semibold text-foreground"
+        >
+          {view.description}
+        </span>
+        <span
+          className={cn(
+            'shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold',
+            status.tone,
+          )}
+        >
+          {t(status.key)}
+        </span>
+        {view.conversationId ? (
+          <button
+            type="button"
+            onClick={onOpenChat}
+            aria-label={`${t('tool.openChat')}: ${view.description}`}
+            className="ui-chat-source-chip inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          >
+            {t('tool.openChat')}
+            <ChevronRight aria-hidden className="size-3.5" strokeWidth={1.9} />
+          </button>
+        ) : null}
+      </div>
+      {meta.length > 0 ? (
+        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] tabular-nums text-foreground-subtle">
+          {meta.map((item, index) => (
+            <span key={item.key} className="inline-flex min-w-0 items-center gap-2">
+              {index > 0 ? (
+                <span aria-hidden className="text-foreground-subtle">
+                  ·
+                </span>
+              ) : null}
+              {item.node}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {view.error ? (
+        <p className="mt-1 line-clamp-2 break-words text-[11px] leading-relaxed text-danger">
+          {view.error}
+        </p>
+      ) : view.preview ? (
+        <p className="mt-1 line-clamp-2 break-words text-[11px] leading-relaxed text-foreground-muted">
+          {view.preview}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 function ExpandedOutput({
@@ -226,21 +399,24 @@ export function ToolCallRow({
       : null;
   const connectLinkPresentation =
     tool.presentation?.kind === 'connect_link' ? tool.presentation : null;
-  const subagentConversationId =
-    liveSubagent?.conversationId ?? subagentPresentation?.conversationId ?? null;
+  const subagentView = buildSubagentView(
+    liveSubagent,
+    subagentPresentation,
+    tool,
+    t('tool.subagentDefault'),
+  );
 
   const openSubagentChat = () => {
-    if (!subagentConversationId) return;
+    if (!subagentView?.conversationId) return;
     const target: CodeSubagentTab = {
-      conversationId: subagentConversationId,
+      conversationId: subagentView.conversationId,
       taskCallId: liveSubagent?.taskCallId ?? tool.id,
       subagentType:
         liveSubagent?.subagentType ?? subagentPresentation?.subagentType ?? 'explore',
-      description:
-        liveSubagent?.description ?? subagentPresentation?.description ?? t('tool.subagentDefault'),
-      providerId: liveSubagent?.providerId ?? subagentPresentation?.providerId ?? null,
-      modelId: liveSubagent?.modelId ?? subagentPresentation?.modelId ?? null,
-      effort: liveSubagent?.effort ?? subagentPresentation?.effort ?? null,
+      description: subagentView.description,
+      providerId: subagentView.providerId,
+      modelId: subagentView.modelId,
+      effort: subagentView.effort,
       prompt: liveSubagent?.prompt ?? taskPrompt(tool),
     };
     if (layoutMode === 'agent') {
@@ -342,58 +518,9 @@ export function ToolCallRow({
         </div>
       )}
 
-      {liveSubagent || subagentConversationId ? (
-        <div className="ui-chat-panel ml-1 mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-xl px-2.5 py-2 text-[11px] text-foreground-muted">
-          {liveSubagent ? (
-            <>
-              <span
-                className={cn(
-                  'rounded-full px-1.5 py-0.5 text-[10px] font-semibold',
-                  liveSubagent.status === 'running'
-                    ? 'bg-accent-soft text-accent'
-                    : liveSubagent.status === 'error'
-                      ? 'bg-danger-soft text-danger'
-                      : 'bg-success-soft text-success',
-                )}
-              >
-                {liveSubagent.status === 'running'
-                  ? t('tool.statusLive')
-                  : liveSubagent.status === 'done'
-                    ? t('tool.statusDone')
-                    : liveSubagent.status === 'error'
-                      ? t('tool.statusError')
-                      : t('tool.statusCancelled')}
-              </span>
-              <span className="tabular-nums">{t('tool.steps', { count: liveSubagent.steps })}</span>
-              {liveSubagent.usage?.totalTokens != null ? (
-                <span className="tabular-nums">
-                  {t('tool.tokens', { tokens: liveSubagent.usage.totalTokens })}
-                </span>
-              ) : null}
-              {liveSubagent.effort ? (
-                <span>{t('tool.effort', { effort: liveSubagent.effort })}</span>
-              ) : null}
-              <code className="min-w-0 truncate font-mono text-[10.5px] text-foreground-subtle">
-                {liveSubagent.providerId}/{liveSubagent.modelId}
-              </code>
-              {liveSubagent.error ? (
-                <span className="min-w-0 truncate text-danger">{liveSubagent.error}</span>
-              ) : liveSubagent.text.trim() ? (
-                <span className="min-w-0 max-w-[420px] truncate text-foreground-subtle">
-                  {liveSubagent.text.trim().slice(-140)}
-                </span>
-              ) : null}
-            </>
-          ) : null}
-          {subagentConversationId ? (
-            <button
-              type="button"
-              onClick={openSubagentChat}
-              className="ui-chat-source-chip ml-auto h-7 shrink-0 rounded-full px-2.5 text-[11px] font-semibold text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-            >
-              {t('tool.openChat')}
-            </button>
-          ) : null}
+      {subagentView ? (
+        <div className="ml-1 mt-1.5 min-w-0">
+          <SubagentPanel view={subagentView} onOpenChat={openSubagentChat} />
         </div>
       ) : null}
 

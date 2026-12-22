@@ -85,10 +85,10 @@ export function MentionMenu({
                 onMouseEnter={() => onHoverIndex(index)}
                 onClick={() => onSelect(path)}
                 className={cn(
-                  'flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left',
-                  'transition-colors duration-100',
-                  active ? 'bg-accent-soft text-foreground' : 'text-foreground-muted hover:bg-accent-soft/70',
+                  'ui-menu-item flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left',
+                  active ? 'text-foreground' : 'text-foreground-muted',
                 )}
+                data-active={active ? 'true' : undefined}
               >
                 <FileCode aria-hidden className="size-4 shrink-0 text-foreground-subtle" strokeWidth={1.75} />
                 <span className="min-w-0 flex-1 truncate font-mono text-[12px]">{path}</span>

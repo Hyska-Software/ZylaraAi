@@ -175,10 +175,10 @@ export function ThinkingOptions({
               onMouseEnter={() => onActiveChange(option.id)}
               onClick={() => onSelect(option)}
               className={cn(
-                'flex cursor-default select-none items-start gap-2 rounded-lg px-2.5 py-2',
-                'transition-colors duration-150 motion-reduce:transition-none',
-                active ? 'bg-accent-soft' : 'hover:bg-accent-soft/60',
+                'ui-menu-item flex cursor-default select-none items-start gap-2 rounded-lg px-2.5 py-2',
               )}
+              data-selected={option.current ? 'true' : undefined}
+              data-no-scale="true"
             >
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">

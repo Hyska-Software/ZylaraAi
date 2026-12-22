@@ -579,12 +579,10 @@ function BranchGroupSection({
                 if (!selected && busy === null) onCheckout(branch.name);
               }}
               className={cn(
-                'flex cursor-default select-none items-center gap-2 rounded-lg py-1 pl-2 pr-1.5',
-                'transition-colors duration-150 motion-reduce:transition-none',
-                isActive && 'bg-surface-hover',
-                selected && !isActive && 'bg-accent-soft/60',
+                'ui-menu-item flex cursor-default select-none items-center gap-2 rounded-lg py-1 pl-2 pr-1.5',
                 selected && 'cursor-default',
               )}
+              data-selected={selected ? 'true' : undefined}
             >
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex min-w-0 items-center gap-1.5">

@@ -430,10 +430,11 @@ export function GitHubMultiPicker({
                     aria-pressed={active}
                     onClick={() => toggle(option.value)}
                     className={cn(
-                      'flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12px] transition-colors hover:bg-surface-hover',
+                      'ui-menu-item flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12px]',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
-                      active ? 'bg-accent-soft/60 text-foreground' : 'text-foreground-muted',
+                      active ? 'text-foreground' : 'text-foreground-muted',
                     )}
+                    data-selected={active ? 'true' : undefined}
                   >
                     <span
                       className={cn(
@@ -538,9 +539,10 @@ export function GitHubSinglePicker({
               aria-pressed={!selected}
               onClick={() => choose(null)}
               className={cn(
-                'flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12px] transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
-                !selected ? 'bg-accent-soft/60 text-foreground' : 'text-foreground-muted',
+                'ui-menu-item flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
+                !selected ? 'text-foreground' : 'text-foreground-muted',
               )}
+              data-selected={!selected ? 'true' : undefined}
             >
               <span
                 aria-hidden
@@ -562,9 +564,10 @@ export function GitHubSinglePicker({
                   aria-pressed={active}
                   onClick={() => choose(option.value)}
                   className={cn(
-                    'flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12px] transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
-                    active ? 'bg-accent-soft/60 text-foreground' : 'text-foreground-muted',
+                    'ui-menu-item flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40',
+                    active ? 'text-foreground' : 'text-foreground-muted',
                   )}
+                  data-selected={active ? 'true' : undefined}
                 >
                   <span
                     aria-hidden

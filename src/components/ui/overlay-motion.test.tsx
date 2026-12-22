@@ -49,5 +49,9 @@ describe('overlay motion', () => {
     const content = screen.getByRole('menu');
     expect(content.className).toContain('data-[state=open]:animate-menu-in');
     expect(content.className).toContain('data-[state=closed]:animate-menu-out');
+
+    const item = screen.getByRole('menuitem', { name: 'Motion item' });
+    expect(item.className).toContain('ui-menu-item');
+    expect(item.className).not.toContain('data-[highlighted]:bg-accent-soft');
   });
 });

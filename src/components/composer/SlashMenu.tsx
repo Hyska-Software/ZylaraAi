@@ -92,10 +92,9 @@ export function SlashMenu({
                     onMouseEnter={() => onHoverIndex(index)}
                     onClick={() => onSelect(command)}
                     className={cn(
-                      'flex w-full min-w-0 items-start gap-2 rounded-lg px-2 py-1.5 text-left',
-                      'transition-colors duration-100',
-                      active ? 'bg-accent-soft' : 'hover:bg-accent-soft/70',
+                      'ui-menu-item flex w-full min-w-0 items-start gap-2 rounded-lg px-2 py-1.5 text-left',
                     )}
+                    data-active={active ? 'true' : undefined}
                   >
                     <span className="mt-0.5 flex min-w-0 flex-1 items-start gap-2">
                       <span

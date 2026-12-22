@@ -772,11 +772,10 @@ export function AgentChannelView({
                           aria-selected={index === activeMentionIndex}
                           aria-label={t('channel.mentionAria', { name: member.name })}
                           className={cn(
-                            'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px]',
-                            index === activeMentionIndex
-                              ? 'bg-surface-hover text-foreground'
-                              : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground',
+                            'ui-menu-item flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px]',
+                            index === activeMentionIndex ? 'text-foreground' : 'text-foreground-muted',
                           )}
+                          data-active={index === activeMentionIndex ? 'true' : undefined}
                           onMouseEnter={() => setMentionIndex(index)}
                           onMouseDown={(event) => {
                             event.preventDefault();

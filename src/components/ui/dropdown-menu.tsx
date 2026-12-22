@@ -52,9 +52,9 @@ export const DropdownMenuItem = React.forwardRef<HTMLDivElement, DropdownMenuIte
         ref={ref}
         data-variant={variant}
         className={cn(
-          'relative flex cursor-default select-none items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] outline-none',
-          'transition-colors data-[highlighted]:bg-accent-soft data-[highlighted]:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-          'data-[variant=danger]:text-danger data-[variant=danger]:data-[highlighted]:bg-danger-soft',
+          'ui-menu-item relative flex cursor-default select-none items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] outline-none',
+          'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+          'data-[variant=danger]:text-danger',
           '[&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-foreground-subtle',
           'data-[variant=danger]:[&_svg]:text-danger',
           className,
@@ -77,8 +77,7 @@ export const DropdownMenuSubTrigger = React.forwardRef<
     <DropdownMenuPrimitive.SubTrigger
       ref={ref}
       className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] outline-none',
-        'transition-colors data-[highlighted]:bg-accent-soft data-[state=open]:bg-accent-soft',
+        'ui-menu-item relative flex cursor-default select-none items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] outline-none',
         'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className,
       )}
@@ -119,8 +118,8 @@ export const DropdownMenuCheckboxItem = React.forwardRef<
     <DropdownMenuPrimitive.CheckboxItem
       ref={ref}
       className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-lg py-1.5 pl-7 pr-2 text-[13px] outline-none',
-        'transition-colors data-[highlighted]:bg-accent-soft data-[highlighted]:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'ui-menu-item relative flex cursor-default select-none items-center gap-2 rounded-lg py-1.5 pl-7 pr-2 text-[13px] outline-none',
+        'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className,
       )}
       {...props}
@@ -142,8 +141,8 @@ export const DropdownMenuRadioItem = React.forwardRef<
     <DropdownMenuPrimitive.RadioItem
       ref={ref}
       className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-lg py-1.5 pl-7 pr-2 text-[13px] outline-none',
-        'transition-colors data-[highlighted]:bg-accent-soft data-[highlighted]:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'ui-menu-item relative flex cursor-default select-none items-center gap-2 rounded-lg py-1.5 pl-7 pr-2 text-[13px] outline-none',
+        'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className,
       )}
       {...props}

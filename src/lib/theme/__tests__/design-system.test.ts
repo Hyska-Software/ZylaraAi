@@ -121,6 +121,7 @@ describe('Clesson-derived design-system tokens', () => {
       '.ui-btn-primary',
       '.ui-btn-capsule',
       '.ui-btn-capsule-hover',
+      '.ui-menu-item',
       '.ui-btn-motion',
       '.ui-composer-tool',
       '.ui-composer-chip',
@@ -489,6 +490,23 @@ describe('Clesson-derived design-system tokens', () => {
     );
     expect(css).toMatch(
       /\.ui-btn-capsule-hover\[data-no-scale='true'\]:hover:not\(:disabled\)/,
+    );
+    expect(css).toMatch(/\.ui-menu-item\s*\{[^}]*transition:/);
+    expect(css).toMatch(
+      /\.ui-menu-item\[data-highlighted\][^{]*\{[^}]*color-mix\([^}]*transform:\s*scale\(1\.02\)/,
+    );
+    expect(css).toMatch(
+      /\.ui-menu-item\[data-selected='true'\][^{]*\{[^}]*var\(--accent-soft\)/,
+    );
+    expect(css).toMatch(
+      /\.ui-menu-item\[data-variant='danger'\][^{]*\{[^}]*var\(--danger-soft\)/,
+    );
+    expect(css).toMatch(
+      /\.ui-menu-item\[data-no-scale='true'\][^{]*\{[^}]*transform:\s*none/,
+    );
+    expect(css).toMatch(/html\.reduce-motion\s+\.ui-menu-item\[data-highlighted\]/);
+    expect(css).toMatch(
+      /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-menu-item\[data-highlighted\]/,
     );
     expect(css).toMatch(/\.ui-context-trigger\[data-tier='critical'\]\s*\{[^}]*var\(--danger-soft\)/);
     expect(css).toMatch(/\.ui-context-section\s*\{[^}]*color-mix\(/);

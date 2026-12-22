@@ -70,16 +70,17 @@ export function LayoutModeSwitch({
               aria-label={t(labelKey)}
               title={t(titleKey)}
               aria-current={active ? 'true' : undefined}
+              data-selected={active ? 'true' : undefined}
               onClick={() => {
                 setLayoutMode(value);
                 setOpen(false);
                 onSelect?.();
               }}
               className={cn(
-                'relative flex w-full cursor-default select-none items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] outline-none',
-                'transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none',
+                'ui-menu-item relative flex w-full cursor-default select-none items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] outline-none',
+                'focus-visible:outline-none',
                 '[&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-foreground-subtle',
-                active && 'bg-accent-soft text-accent [&_svg]:text-accent',
+                active && '[&_svg]:text-accent',
               )}
             >
               <Icon aria-hidden />
