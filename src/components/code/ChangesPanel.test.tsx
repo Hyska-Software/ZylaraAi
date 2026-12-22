@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   gitUnstage: vi.fn(),
   gitUnstageAll: vi.fn(),
   gitDiscard: vi.fn(),
+  gitDiscardAll: vi.fn(),
   revertFile: vi.fn(),
   gitLog: vi.fn(),
   gitCommit: vi.fn(),
@@ -31,6 +32,7 @@ import {
   ChangesPanel,
   committableRows,
   countPendingChanges,
+  discardTargetFor,
   pickBranchBase,
   rowsForGroup,
 } from './ChangesPanel';
@@ -109,6 +111,7 @@ beforeEach(() => {
   mocks.gitUnstage.mockResolvedValue(status());
   mocks.gitUnstageAll.mockResolvedValue(status());
   mocks.gitDiscard.mockResolvedValue(status());
+  mocks.gitDiscardAll.mockResolvedValue(status());
   mocks.revertFile.mockResolvedValue(true);
   mocks.gitLog.mockResolvedValue([]);
   mocks.gitCommit.mockResolvedValue(status());
@@ -204,6 +207,51 @@ describe('buildChangeRows', () => {
         session,
       ),
     ).toBe(1);
+  });
+});
+
+describe('discardTargetFor', () => {
+  it('targets staged changes first and falls back to unstaged and untracked', () => {
+    expect(discardTargetFor(status(), 'uncommitted')).toEqual({ scope: 'staged', count: 1 });
+    expect(discardTargetFor(status({ staged: [] }), 'uncommitted')).toEqual({
+      scope: 'unstaged',
+      count: 2,
+    });
+    expect(discardTargetFor(status({ staged: [] }), 'last-turn')).toEqual({
+      scope: 'unstaged',
+      count: 2,
+    });
+  });
+
+  it('respects focused filters and hides on read-only, non-repo or empty states', () => {
+    expect(discardTargetFor(status(), 'staged')).toEqual({ scope: 'staged', count: 1 });
+    expect(discardTargetFor(status({ staged: [] }), 'staged')).toBeNull();
+    expect(discardTargetFor(status(), 'unstaged')).toEqual({ scope: 'unstaged', count: 2 });
+    expect(discardTargetFor(status({ unstaged: [], untracked: [] }), 'unstaged')).toBeNull();
+    expect(discardTargetFor(status(), 'commit')).toBeNull();
+    expect(discardTargetFor(status(), 'branch')).toBeNull();
+    expect(
+      discardTargetFor(
+        status({ isRepo: false, staged: [], unstaged: [], untracked: [] }),
+        'uncommitted',
+      ),
+    ).toBeNull();
+    expect(
+      discardTargetFor(status({ staged: [], unstaged: [], untracked: [] }), 'uncommitted'),
+    ).toBeNull();
+  });
+
+  it('counts a path listed as unstaged and untracked only once', () => {
+    expect(
+      discardTargetFor(
+        status({
+          staged: [],
+          unstaged: [{ path: 'src/b.ts', status: 'M' }],
+          untracked: ['src/b.ts'],
+        }),
+        'unstaged',
+      ),
+    ).toEqual({ scope: 'unstaged', count: 1 });
   });
 });
 
@@ -807,6 +855,114 @@ describe('ChangesPanel', () => {
       ),
     );
     expect(mocks.gitStageAll).not.toHaveBeenCalled();
+  });
+
+  it('only shows the icon-only discard button when there are pending changes', () => {
+    const view = render(
+      <ChangesPanel
+        workspaceId="ws-1"
+        gitStatus={status({ staged: [], unstaged: [], untracked: [] })}
+        sessionChanges={[]}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Descartar todas as alterações' })).toBeNull();
+
+    view.rerender(<ChangesPanel workspaceId="ws-1" gitStatus={status()} sessionChanges={[]} />);
+    const button = screen.getByRole('button', { name: 'Descartar todas as alterações' });
+    expect(button.textContent).toBe('');
+    expect(button.querySelector('svg')).not.toBeNull();
+  });
+
+  it('discards staged changes first and only then the unstaged ones', async () => {
+    const onRefresh = vi.fn();
+    const view = render(
+      <ChangesPanel
+        workspaceId="ws-1"
+        gitStatus={status()}
+        sessionChanges={[]}
+        onRefresh={onRefresh}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar todas as alterações' }));
+    let dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Descartar alterações preparadas?')).toBeTruthy();
+    expect(dialog.textContent).toContain('1 arquivo preparado');
+    expect(mocks.gitDiscardAll).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Descartar preparadas' }));
+    await waitFor(() => expect(mocks.gitDiscardAll).toHaveBeenCalledWith('ws-1', 'staged'));
+    expect(onRefresh).toHaveBeenCalled();
+    expect(toastMocks.success).toHaveBeenCalledWith('1 arquivo preparado descartado');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    view.rerender(
+      <ChangesPanel
+        workspaceId="ws-1"
+        gitStatus={status({ staged: [] })}
+        sessionChanges={[]}
+        onRefresh={onRefresh}
+      />,
+    );
+    mocks.gitDiscardAll.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar todas as alterações' }));
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Descartar todas as alterações?')).toBeTruthy();
+    expect(dialog.textContent).toContain('2 arquivos não preparados');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Descartar tudo' }));
+
+    await waitFor(() => expect(mocks.gitDiscardAll).toHaveBeenCalledWith('ws-1', 'unstaged'));
+    expect(toastMocks.success).toHaveBeenCalledWith('2 arquivos descartados');
+  });
+
+  it('cancels the discard confirmation without calling the API', async () => {
+    render(<ChangesPanel workspaceId="ws-1" gitStatus={status()} sessionChanges={[]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar todas as alterações' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(mocks.gitDiscardAll).not.toHaveBeenCalled();
+  });
+
+  it('uses the focused filter group for the bulk discard', async () => {
+    render(<ChangesPanel workspaceId="ws-1" gitStatus={status()} sessionChanges={[]} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Filtrar alterações' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Não marcadas para commit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar todas as alterações' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Descartar todas as alterações?')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Descartar tudo' }));
+
+    await waitFor(() => expect(mocks.gitDiscardAll).toHaveBeenCalledWith('ws-1', 'unstaged'));
+  });
+
+  it('keeps the discard dialog open and reports failures', async () => {
+    mocks.gitDiscardAll.mockRejectedValueOnce(new Error('git falhou'));
+    render(<ChangesPanel workspaceId="ws-1" gitStatus={status()} sessionChanges={[]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar todas as alterações' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Descartar preparadas' }));
+
+    await waitFor(() => expect(toastMocks.error).toHaveBeenCalledWith('git falhou'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(mocks.gitDiscardAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables the discard button while merge conflicts exist', () => {
+    render(
+      <ChangesPanel
+        workspaceId="ws-1"
+        gitStatus={status({ conflicted: ['src/c.ts'] })}
+        sessionChanges={[]}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'Descartar todas as alterações' });
+    expect(button.hasAttribute('disabled')).toBe(true);
+    expect(button.getAttribute('title')).toBe(
+      'Resolva os conflitos de merge antes de descartar todas as alterações',
+    );
   });
 });
 

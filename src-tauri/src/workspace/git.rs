@@ -980,6 +980,96 @@ pub async fn unstage_all(root: &Path) -> Result<(), ExecError> {
     Ok(())
 }
 
+/// Max pathspecs per git invocation so long file lists stay below OS argv limits.
+const PATHSPEC_CHUNK: usize = 200;
+
+/// `git restore --worktree -- <chunks>`: restores tracked paths from the index.
+async fn restore_worktree_paths(root: &Path, paths: &[String]) -> Result<(), ExecError> {
+    for chunk in paths.chunks(PATHSPEC_CHUNK) {
+        let mut args: Vec<&str> = vec!["restore", "--worktree", "--"];
+        args.extend(chunk.iter().map(String::as_str));
+        run_git_checked(root, &args, TEXT_CAP).await?;
+    }
+    Ok(())
+}
+
+/// `git clean -f -d [-x] -- <chunks>`: removes only the given untracked paths.
+async fn clean_untracked_paths(
+    root: &Path,
+    paths: &[String],
+    include_ignored: bool,
+) -> Result<(), ExecError> {
+    for chunk in paths.chunks(PATHSPEC_CHUNK) {
+        let mut args: Vec<&str> = if include_ignored {
+            vec!["clean", "-f", "-d", "-x", "--"]
+        } else {
+            vec!["clean", "-f", "-d", "--"]
+        };
+        args.extend(chunk.iter().map(String::as_str));
+        run_git_checked(root, &args, TEXT_CAP).await?;
+    }
+    Ok(())
+}
+
+/// Discards every staged change (index + working tree of the staged paths),
+/// returning them to `HEAD`. Unstaged-only and untracked-only changes stay put.
+///
+/// Renames are listed without rename detection so the old path is restored and
+/// the new path removed. Paths added only to the index are cleaned afterwards
+/// (`-x` covers files that were force-added while matching `.gitignore`).
+pub async fn discard_staged(root: &Path) -> Result<(), ExecError> {
+    let output = run_git_checked(
+        root,
+        &["diff", "--cached", "--name-only", "-z", "--no-renames"],
+        STATUS_CAP,
+    )
+    .await?;
+    let paths: Vec<String> = output
+        .stdout
+        .split('\0')
+        .filter(|path| !path.is_empty())
+        .map(str::to_string)
+        .collect();
+    if paths.is_empty() {
+        return Ok(());
+    }
+    if has_head(root).await {
+        run_git_checked(root, &["restore", "--staged", "--", ":/"], TEXT_CAP).await?;
+    } else {
+        run_git_checked(root, &["read-tree", "--empty"], TEXT_CAP).await?;
+    }
+    // After clearing the index, originally-staged paths are either tracked
+    // working-tree changes (restore from the index/HEAD) or untracked files
+    // (staged additions that must be removed from disk).
+    let status = detect(root).await;
+    let unstaged: HashSet<&str> = status
+        .unstaged
+        .iter()
+        .map(|file| file.path.as_str())
+        .collect();
+    let (tracked, added): (Vec<String>, Vec<String>) = paths
+        .into_iter()
+        .partition(|path| unstaged.contains(path.as_str()));
+    restore_worktree_paths(root, &tracked).await?;
+    clean_untracked_paths(root, &added, true).await?;
+    Ok(())
+}
+
+/// Discards every unstaged and untracked change: tracked paths are restored
+/// from the index (so staged content is preserved) and untracked files are
+/// removed. Ignored files and merge conflicts are never touched.
+pub async fn discard_unstaged(root: &Path) -> Result<(), ExecError> {
+    let status = detect(root).await;
+    let tracked: Vec<String> = status
+        .unstaged
+        .iter()
+        .map(|file| file.path.clone())
+        .collect();
+    restore_worktree_paths(root, &tracked).await?;
+    clean_untracked_paths(root, &status.untracked, false).await?;
+    Ok(())
+}
+
 /* ------------------------------------------------------------------ */
 /* Rede: fetch / pull / push (ações explícitas do usuário)             */
 /* ------------------------------------------------------------------ */
@@ -2431,6 +2521,131 @@ mod tests {
             "unstaged: {:?}",
             status.unstaged
         );
+    }
+
+    #[tokio::test]
+    async fn discard_unstaged_restores_tracked_removes_untracked_and_keeps_staged() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        if setup_repo(temp.path()).is_none() {
+            return;
+        }
+        fs::write(temp.path().join(".gitignore"), "ignored.log\n").expect("gitignore");
+        fs::write(temp.path().join("d.txt"), "base\n").expect("criar d");
+        assert!(run_git(temp.path(), &["add", "."]));
+        assert!(run_git(temp.path(), &["commit", "-m", "extras"]));
+
+        fs::write(temp.path().join("ignored.log"), "keep\n").expect("ignorado");
+        fs::write(temp.path().join("d.txt"), "mudado\n").expect("modificar d");
+        // MM: index and working tree both differ from HEAD.
+        fs::write(temp.path().join("a.txt"), "staged\n").expect("preparar a");
+        assert!(run_git(temp.path(), &["add", "a.txt"]));
+        fs::write(temp.path().join("a.txt"), "unstaged\n").expect("modificar a de novo");
+        // Staged addition must survive an unstaged discard.
+        fs::write(temp.path().join("c.txt"), "novo preparado\n").expect("criar c");
+        assert!(run_git(temp.path(), &["add", "c.txt"]));
+        // Untracked file must be removed.
+        fs::write(temp.path().join("b.txt"), "novo\n").expect("criar b");
+
+        discard_unstaged(temp.path()).await.expect("descartar não staged");
+
+        // Working tree of MM returns to the index, keeping the staged content.
+        assert_eq!(fs::read_to_string(temp.path().join("a.txt")).expect("ler a"), "staged\n");
+        assert_eq!(fs::read_to_string(temp.path().join("d.txt")).expect("ler d"), "base\n");
+        assert!(!temp.path().join("b.txt").exists(), "b.txt deveria sumir");
+        assert_eq!(
+            fs::read_to_string(temp.path().join("ignored.log")).expect("ler ignorado"),
+            "keep\n"
+        );
+        assert_eq!(
+            fs::read_to_string(temp.path().join("c.txt")).expect("ler c"),
+            "novo preparado\n"
+        );
+
+        let status = detect(temp.path()).await;
+        assert!(status.unstaged.is_empty(), "unstaged: {:?}", status.unstaged);
+        assert!(status.untracked.is_empty(), "untracked: {:?}", status.untracked);
+        assert!(status.staged.iter().any(|file| file.path == "a.txt"));
+        assert!(status.staged.iter().any(|file| file.path == "c.txt"));
+    }
+
+    #[tokio::test]
+    async fn discard_staged_restores_staged_and_removes_new_without_touching_unstaged() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        if setup_repo(temp.path()).is_none() {
+            return;
+        }
+        for (name, content) in [
+            ("c.txt", "c\n"),
+            ("d.txt", "d\n"),
+            ("f.txt", "f\n"),
+            ("h.txt", "h\n"),
+        ] {
+            fs::write(temp.path().join(name), content).expect("criar extra");
+        }
+        assert!(run_git(temp.path(), &["add", "."]));
+        assert!(run_git(temp.path(), &["commit", "-m", "extras"]));
+
+        // Staged modification, addition, deletion and rename.
+        fs::write(temp.path().join("a.txt"), "staged\n").expect("modificar a");
+        assert!(run_git(temp.path(), &["add", "a.txt"]));
+        fs::write(temp.path().join("b.txt"), "novo\n").expect("criar b");
+        assert!(run_git(temp.path(), &["add", "b.txt"]));
+        assert!(run_git(temp.path(), &["rm", "-q", "c.txt"]));
+        assert!(run_git(temp.path(), &["mv", "d.txt", "e.txt"]));
+        // MM: staged change plus a later working-tree edit.
+        fs::write(temp.path().join("h.txt"), "staged h\n").expect("preparar h");
+        assert!(run_git(temp.path(), &["add", "h.txt"]));
+        fs::write(temp.path().join("h.txt"), "unstaged h\n").expect("modificar h de novo");
+        // Unstaged-only and untracked changes must stay untouched.
+        fs::write(temp.path().join("f.txt"), "unstaged\n").expect("modificar f");
+        fs::write(temp.path().join("g.txt"), "untracked\n").expect("criar g");
+
+        discard_staged(temp.path()).await.expect("descartar staged");
+
+        assert_eq!(fs::read_to_string(temp.path().join("a.txt")).expect("ler a"), "linha1\n");
+        assert!(!temp.path().join("b.txt").exists(), "b.txt deveria sumir");
+        assert_eq!(fs::read_to_string(temp.path().join("c.txt")).expect("ler c"), "c\n");
+        assert_eq!(fs::read_to_string(temp.path().join("d.txt")).expect("ler d"), "d\n");
+        assert!(!temp.path().join("e.txt").exists(), "e.txt deveria sumir");
+        assert_eq!(fs::read_to_string(temp.path().join("h.txt")).expect("ler h"), "h\n");
+        assert_eq!(fs::read_to_string(temp.path().join("f.txt")).expect("ler f"), "unstaged\n");
+        assert_eq!(fs::read_to_string(temp.path().join("g.txt")).expect("ler g"), "untracked\n");
+
+        let status = detect(temp.path()).await;
+        assert!(status.staged.is_empty(), "staged: {:?}", status.staged);
+        assert!(
+            status.unstaged.iter().any(|file| file.path == "f.txt"),
+            "unstaged: {:?}",
+            status.unstaged
+        );
+        assert!(
+            status.untracked.iter().any(|path| path == "g.txt"),
+            "untracked: {:?}",
+            status.untracked
+        );
+    }
+
+    #[tokio::test]
+    async fn discard_staged_in_unborn_repo_removes_staged_files() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        if !git_available() {
+            return;
+        }
+        let initialized = run_git(temp.path(), &["init", "-b", "main"])
+            || run_git(temp.path(), &["init"]);
+        if !initialized {
+            return;
+        }
+        let _ = run_git(temp.path(), &["config", "user.email", "teste@zylara.local"]);
+        let _ = run_git(temp.path(), &["config", "user.name", "Teste Zylara"]);
+        fs::write(temp.path().join("novo.txt"), "conteúdo\n").expect("criar novo");
+        assert!(run_git(temp.path(), &["add", "novo.txt"]));
+
+        discard_staged(temp.path()).await.expect("descartar staged sem HEAD");
+
+        assert!(!temp.path().join("novo.txt").exists());
+        let indexed = git_stdout(temp.path(), &["ls-files"]).unwrap_or_default();
+        assert!(indexed.trim().is_empty(), "índice deveria estar vazio: {indexed}");
     }
 
     #[tokio::test]

@@ -362,6 +362,7 @@
   "git.errors.emptyCommitMessage": "the commit message cannot be empty",
   "git.errors.invalidBranchName": "`{name}` is not a valid branch name",
   "git.errors.invalidCommitTarget": "invalid commit target: {target}",
+  "git.errors.invalidDiscardScope": "invalid discard scope: {scope}",
   "git.errors.noChangesToDescribe": "there are no changes to describe",
   "git.errors.noHeadToAmend": "there is no commit to amend",
   "git.errors.noSelectedFiles": "no file selected",

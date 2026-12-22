@@ -1382,6 +1382,47 @@
   .ui-chat-panel {
     animation: chat-panel-in 180ms var(--ease-swift);
   }
+  /* Framed subagent row: the default button-capsule surface at rest, tinted by
+     the subagent state (accent while running, danger on error; done/cancelled
+     keep the neutral button recipe). */
+  .ui-chat-subagent-card {
+    background-color: color-mix(in oklab, var(--surface-hover) 64%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--foreground) 5%, transparent),
+      transparent
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 82%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+    transition:
+      background-color 180ms var(--ease-out-soft),
+      box-shadow 180ms var(--ease-out-soft);
+  }
+  .ui-chat-subagent-card[data-state='running'] {
+    background-color: color-mix(in oklab, var(--accent-soft) 46%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--accent) 9%, transparent),
+      transparent
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--accent) 62%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
+      0 8px 20px -16px var(--ui-accent-shadow-strong);
+  }
+  .ui-chat-subagent-card[data-state='error'] {
+    background-color: color-mix(in oklab, var(--danger-soft) 52%, transparent);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--danger) 8%, transparent),
+      transparent
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--danger) 54%, var(--border)),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
+      0 8px 20px -16px color-mix(in oklab, var(--danger) 36%, transparent);
+  }
   .ui-chat-divider-line {
     height: 1px;
     background-image: linear-gradient(

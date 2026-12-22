@@ -20,6 +20,7 @@ import {
   DialogTitle,
   IconButton,
   Spinner,
+  Tooltip,
 } from '@/components/ui';
 import { RightPanelIconTile } from '@/components/layout/RightPanelPrimitives';
 import { api } from '@/lib/api';
@@ -32,6 +33,7 @@ import type {
   FileChange,
   FileChangeKind,
   FileChangeSummary,
+  GitDiscardScope,
   WorkspaceCommitDetail,
   WorkspaceGitBranches,
   WorkspaceGitCommit,
@@ -369,6 +371,40 @@ export function countPendingChanges(
   return committableRows(rows, 'all').length;
 }
 
+/** Group and file count the bulk discard action will target next. */
+export interface DiscardAllTarget {
+  scope: GitDiscardScope;
+  count: number;
+}
+
+/**
+ * Picks the next pending group the bulk discard acts on. The default filter
+ * discards staged changes first and only then the unstaged/untracked ones, so
+ * each group is confirmed separately. Focused filters act on their own group;
+ * commit/branch comparisons are read-only.
+ */
+export function discardTargetFor(
+  gitStatus: WorkspaceGitStatus | null | undefined,
+  filterKind: ChangesFilter['kind'],
+): DiscardAllTarget | null {
+  if (!gitStatus?.isRepo) return null;
+  if (filterKind === 'commit' || filterKind === 'branch') return null;
+  const stagedCount = gitStatus.staged.length;
+  const unstagedCount = new Set([
+    ...gitStatus.unstaged.map((file) => file.path),
+    ...gitStatus.untracked,
+  ]).size;
+  if (filterKind === 'staged') {
+    return stagedCount > 0 ? { scope: 'staged', count: stagedCount } : null;
+  }
+  if (filterKind === 'unstaged') {
+    return unstagedCount > 0 ? { scope: 'unstaged', count: unstagedCount } : null;
+  }
+  if (stagedCount > 0) return { scope: 'staged', count: stagedCount };
+  if (unstagedCount > 0) return { scope: 'unstaged', count: unstagedCount };
+  return null;
+}
+
 /**
  * Changes tab of the Code panel (WORKBENCH §7.2/§15).
  *
@@ -402,9 +438,10 @@ export function ChangesPanel({
   const conflicted = (gitStatus?.conflicted.length ?? 0) > 0;
 
   const [busyPath, setBusyPath] = useState<string | null>(null);
-  const [bulkBusy, setBulkBusy] = useState<'stage' | 'unstage' | null>(null);
+  const [bulkBusy, setBulkBusy] = useState<'stage' | 'unstage' | 'discard' | null>(null);
   const [confirmRow, setConfirmRow] = useState<ChangeRow | null>(null);
   const [reverting, setReverting] = useState(false);
+  const [pendingDiscard, setPendingDiscard] = useState<DiscardAllTarget | null>(null);
 
   const [selected, setSelected] = useState<ChangeRow | null>(null);
   const [diffText, setDiffText] = useState('');
@@ -529,6 +566,11 @@ export function ChangesPanel({
         return ['staged', 'unstaged', 'untracked'];
     }
   }, [filterKind, isRepo]);
+
+  const discardTarget = useMemo(
+    () => discardTargetFor(gitStatus, filterKind),
+    [filterKind, gitStatus],
+  );
 
   const sections = useMemo(
     () =>
@@ -804,6 +846,30 @@ export function ChangesPanel({
     }
   };
 
+  const confirmDiscardAll = async () => {
+    if (!pendingDiscard || !workspaceId) return;
+    const { scope, count } = pendingDiscard;
+    setBulkBusy('discard');
+    try {
+      await api.gitDiscardAll(workspaceId, scope);
+      toast.success(
+        t(
+          scope === 'staged'
+            ? 'code:changes.discardStagedSuccess'
+            : 'code:changes.discardUnstagedSuccess',
+          { count },
+        ),
+      );
+      setPendingDiscard(null);
+      closeDiff();
+      onRefresh?.();
+    } catch (error) {
+      toast.error(describeError(error, t('code:changes.discardAllError')));
+    } finally {
+      setBulkBusy(null);
+    }
+  };
+
   const confirmRevert = async () => {
     if (!confirmRow || !workspaceId) return;
     setReverting(true);
@@ -869,6 +935,26 @@ export function ChangesPanel({
             >
               {t('code:changes.count', { count: visibleRows.length })}
             </span>
+            {discardTarget ? (
+              <Tooltip content={t('code:changes.discardAll')} side="bottom">
+                <IconButton
+                  label={t('code:changes.discardAll')}
+                  title={
+                    conflicted
+                      ? t('code:changes.discardConflictTitle')
+                      : t('code:changes.discardAll')
+                  }
+                  variant="ghost"
+                  size="sm"
+                  className="size-6 shrink-0"
+                  loading={bulkBusy === 'discard'}
+                  disabled={bulkBusy !== null || busyPath !== null || conflicted}
+                  onClick={() => setPendingDiscard(discardTarget)}
+                >
+                  <Undo2 aria-hidden className="size-3.5" strokeWidth={1.75} />
+                </IconButton>
+              </Tooltip>
+            ) : null}
             {visibleStagedPaths.length > 0 ? (
               <Button
                 variant="ghost"
@@ -1181,6 +1267,53 @@ export function ChangesPanel({
             </Button>
             <Button variant="danger" size="sm" loading={reverting} onClick={() => void confirmRevert()}>
               {t('code:changes.revertDialog.confirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={pendingDiscard !== null}
+        onOpenChange={(open) => {
+          if (!open && bulkBusy !== 'discard') setPendingDiscard(null);
+        }}
+      >
+        <DialogContent size="sm">
+          <DialogHeader>
+            <DialogTitle>
+              {pendingDiscard?.scope === 'staged'
+                ? t('code:changes.discardDialog.titleStaged')
+                : t('code:changes.discardDialog.titleUnstaged')}
+            </DialogTitle>
+          </DialogHeader>
+          <DialogDescription className="px-6 pb-4">
+            {pendingDiscard
+              ? t(
+                  pendingDiscard.scope === 'staged'
+                    ? 'code:changes.discardDialog.descriptionStaged'
+                    : 'code:changes.discardDialog.descriptionUnstaged',
+                  { count: pendingDiscard.count },
+                )
+              : ''}
+          </DialogDescription>
+          <DialogFooter>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={bulkBusy === 'discard'}
+              onClick={() => setPendingDiscard(null)}
+            >
+              {t('common:actions.cancel')}
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              loading={bulkBusy === 'discard'}
+              onClick={() => void confirmDiscardAll()}
+            >
+              {pendingDiscard?.scope === 'staged'
+                ? t('code:changes.discardDialog.confirmStaged')
+                : t('code:changes.discardDialog.confirmUnstaged')}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -54,6 +54,24 @@ fn parse_commit_target(value: Option<&str>) -> Result<CommitTarget, String> {
     }
 }
 
+/// Group of pending changes targeted by the bulk discard action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DiscardScope {
+    Staged,
+    Unstaged,
+}
+
+fn parse_discard_scope(value: &str) -> Result<DiscardScope, String> {
+    match value {
+        "staged" => Ok(DiscardScope::Staged),
+        "unstaged" => Ok(DiscardScope::Unstaged),
+        other => Err(crate::i18n::t_args(
+            "git.errors.invalidDiscardScope",
+            &[("scope", other)],
+        )),
+    }
+}
+
 fn map_err(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
@@ -358,6 +376,41 @@ pub async fn git_discard(
         args.push(path.as_str());
     }
     run_git(&root, &args).await?;
+    status_of(&state, &workspace_id).await
+}
+
+/// Discards every pending change of one group (`staged` or `unstaged`).
+///
+/// `staged` returns the staged paths (index + working tree) to `HEAD`;
+/// `unstaged` restores tracked paths from the index and removes untracked
+/// files, preserving the staged content. Destructive; the UI confirms first.
+#[tauri::command]
+pub async fn git_discard_all(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    scope: String,
+) -> Result<WorkspaceGitStatus, String> {
+    let scope = parse_discard_scope(&scope)?;
+    let root = workspace_path(&state, &workspace_id)?;
+    let _guard = crate::workspace::access::acquire_mutation(
+        &root,
+        &tokio_util::sync::CancellationToken::new(),
+    )
+    .await
+    .map_err(map_err)?;
+    let status = crate::workspace::git::detect(&root).await;
+    if !status.is_repo {
+        return Err(crate::i18n::t("git.errors.notRepo"));
+    }
+    let repo_root = status.root.clone().unwrap_or(root);
+    match scope {
+        DiscardScope::Staged => crate::workspace::git::discard_staged(&repo_root)
+            .await
+            .map_err(map_err)?,
+        DiscardScope::Unstaged => crate::workspace::git::discard_unstaged(&repo_root)
+            .await
+            .map_err(map_err)?,
+    }
     status_of(&state, &workspace_id).await
 }
 
@@ -1104,6 +1157,20 @@ mod tests {
             CommitTarget::Selection
         );
         assert!(parse_commit_target(Some("index")).is_err());
+    }
+
+    #[test]
+    fn parses_discard_scopes() {
+        assert_eq!(
+            parse_discard_scope("staged").unwrap(),
+            DiscardScope::Staged
+        );
+        assert_eq!(
+            parse_discard_scope("unstaged").unwrap(),
+            DiscardScope::Unstaged
+        );
+        assert!(parse_discard_scope("").is_err());
+        assert!(parse_discard_scope("all").is_err());
     }
 
     #[test]

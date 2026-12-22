@@ -362,6 +362,7 @@
   "git.errors.emptyCommitMessage": "el mensaje del commit no puede estar vacío",
   "git.errors.invalidBranchName": "`{name}` no es un nombre de rama válido",
   "git.errors.invalidCommitTarget": "objetivo de commit no válido: {target}",
+  "git.errors.invalidDiscardScope": "ámbito de descarte no válido: {scope}",
   "git.errors.noChangesToDescribe": "no hay cambios que describir",
   "git.errors.noHeadToAmend": "no hay ningún commit que modificar",
   "git.errors.noSelectedFiles": "ningún archivo seleccionado",

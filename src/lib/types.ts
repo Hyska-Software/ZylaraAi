@@ -911,6 +911,9 @@ export interface WorkspaceGitStatus {
   conflicted: string[];
 }
 
+/** Pending-change group consumed by the bulk discard action. */
+export type GitDiscardScope = 'staged' | 'unstaged';
+
 /** One branch of the repository: local (`main`) or remote-tracking (`origin/main`). */
 export interface WorkspaceGitBranch {
   /** `main` for a local branch, `origin/main` for a remote-tracking one. */

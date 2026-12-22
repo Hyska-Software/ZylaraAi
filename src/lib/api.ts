@@ -145,6 +145,7 @@ import type {
   WorkspaceGitGraphCommit,
   WorkspaceGitBranches,
   WorkspaceGitStatus,
+  GitDiscardScope,
   WorkspaceTreeSnapshot,
 } from './types';
 import type {
@@ -863,6 +864,8 @@ export const api = {
     invoke<WorkspaceGitStatus>('git_unstage_all', { workspaceId }),
   gitDiscard: (workspaceId: string, paths: string[]) =>
     invoke<WorkspaceGitStatus>('git_discard', { workspaceId, paths }),
+  gitDiscardAll: (workspaceId: string, scope: GitDiscardScope) =>
+    invoke<WorkspaceGitStatus>('git_discard_all', { workspaceId, scope }),
   gitCommit: (
     workspaceId: string,
     message: string,

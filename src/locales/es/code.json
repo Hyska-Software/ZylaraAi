@@ -1145,6 +1145,23 @@
     "stageAll": "Preparar todo",
     "stageAllConflictTitle": "Resuelve los conflictos de merge antes de preparar todo",
     "stageAllTitle": "Añade los cambios visibles al stage",
+    "discardAll": "Descartar todos los cambios",
+    "discardConflictTitle": "Resuelve los conflictos de merge antes de descartar todos los cambios",
+    "discardAllError": "No se pudieron descartar los cambios",
+    "discardStagedSuccess_one": "{{count}} archivo preparado descartado",
+    "discardStagedSuccess_other": "{{count}} archivos preparados descartados",
+    "discardUnstagedSuccess_one": "{{count}} archivo descartado",
+    "discardUnstagedSuccess_other": "{{count}} archivos descartados",
+    "discardDialog": {
+      "titleStaged": "¿Descartar cambios preparados?",
+      "titleUnstaged": "¿Descartar todos los cambios?",
+      "descriptionStaged_one": "{{count}} archivo preparado vuelve al último commit. Los cambios no preparados se conservan. Esta acción no se puede deshacer.",
+      "descriptionStaged_other": "{{count}} archivos preparados vuelven al último commit. Los cambios no preparados se conservan. Esta acción no se puede deshacer.",
+      "descriptionUnstaged_one": "Los cambios en {{count}} archivo no preparado se pierden y los archivos nuevos se eliminan. Esta acción no se puede deshacer.",
+      "descriptionUnstaged_other": "Los cambios en {{count}} archivos no preparados se pierden y los archivos nuevos se eliminan. Esta acción no se puede deshacer.",
+      "confirmStaged": "Descartar preparados",
+      "confirmUnstaged": "Descartar todo"
+    },
     "branchButton": "Ver diff de la rama",
     "origin": "Origen: {{origin}}",
     "badge": {

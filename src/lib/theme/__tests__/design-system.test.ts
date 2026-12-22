@@ -145,6 +145,7 @@ describe('Clesson-derived design-system tokens', () => {
       '.ui-user-bubble',
       '.ui-chat-capsule',
       '.ui-chat-panel',
+      '.ui-chat-subagent-card',
       '.ui-chat-divider-line',
       '.ui-chat-divider-capsule',
       '.ui-chat-alert',
@@ -446,6 +447,31 @@ describe('Clesson-derived design-system tokens', () => {
     expect(css).toMatch(
       /button\.ui-chat-capsule\[data-live='true'\]:hover:not\(:disabled\)\s*\{[^}]*box-shadow:\s*none/,
     );
+  });
+
+  it('frames the chat subagent card with the button-capsule surface and state-toned hairlines', () => {
+    const css = readCss();
+    const base = firstBlock(css, '.ui-chat-subagent-card');
+
+    expect(base).toMatch(/background-color:\s*color-mix\([^;]*var\(--surface-hover\)\s*64%/);
+    expect(base).toMatch(/background-image:\s*linear-gradient\(/);
+    expect(base).toContain('var(--foreground) 5%');
+    expect(base).toContain('var(--foreground) 6%');
+    expect(base).toContain('color-mix(in oklab, var(--border) 82%, transparent)');
+    expect(base).toMatch(/transition:/);
+
+    const running =
+      css.match(/\.ui-chat-subagent-card\[data-state='running'\]\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(running).toContain('var(--accent-soft)');
+    expect(running).toContain('var(--accent)');
+    expect(running).toContain('var(--ui-accent-shadow-strong)');
+
+    const error =
+      css.match(/\.ui-chat-subagent-card\[data-state='error'\]\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(error).toContain('var(--danger-soft)');
+    expect(error).toContain('var(--danger)');
+
+    expect(css).not.toMatch(/\.ui-chat-subagent-card\[data-state='(done|cancelled)'\]/);
   });
 
   it('keeps the Settings rail tabs without the left-edge indicator', () => {

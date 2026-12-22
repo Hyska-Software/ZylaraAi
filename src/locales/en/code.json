@@ -1145,6 +1145,23 @@
     "stageAll": "Stage all",
     "stageAllConflictTitle": "Resolve the merge conflicts before staging everything",
     "stageAllTitle": "Adds the visible changes to the stage",
+    "discardAll": "Discard all changes",
+    "discardConflictTitle": "Resolve the merge conflicts before discarding all changes",
+    "discardAllError": "Could not discard the changes",
+    "discardStagedSuccess_one": "{{count}} staged file discarded",
+    "discardStagedSuccess_other": "{{count}} staged files discarded",
+    "discardUnstagedSuccess_one": "{{count}} file discarded",
+    "discardUnstagedSuccess_other": "{{count}} files discarded",
+    "discardDialog": {
+      "titleStaged": "Discard staged changes?",
+      "titleUnstaged": "Discard all changes?",
+      "descriptionStaged_one": "{{count}} staged file goes back to the last commit. Unstaged changes are kept. This action cannot be undone.",
+      "descriptionStaged_other": "{{count}} staged files go back to the last commit. Unstaged changes are kept. This action cannot be undone.",
+      "descriptionUnstaged_one": "The changes in {{count}} unstaged file are lost and new files are deleted. This action cannot be undone.",
+      "descriptionUnstaged_other": "The changes in {{count}} unstaged files are lost and new files are deleted. This action cannot be undone.",
+      "confirmStaged": "Discard staged",
+      "confirmUnstaged": "Discard all"
+    },
     "branchButton": "View branch diff",
     "origin": "Origin: {{origin}}",
     "badge": {

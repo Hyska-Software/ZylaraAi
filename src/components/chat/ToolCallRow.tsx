@@ -494,7 +494,15 @@ export function ToolCallRow({
   );
 
   return (
-    <li aria-label={meta.label} className={cn('min-w-0', className)}>
+    <li
+      aria-label={meta.label}
+      data-state={subagentView?.status}
+      className={cn(
+        'min-w-0',
+        subagentView && 'ui-chat-subagent-card overflow-hidden rounded-2xl p-1.5',
+        className,
+      )}
+    >
       {hasDetails ? (
         <button
           type="button"
@@ -519,7 +527,7 @@ export function ToolCallRow({
       )}
 
       {subagentView ? (
-        <div className="ml-1 mt-1.5 min-w-0">
+        <div className="mt-1 min-w-0">
           <SubagentPanel view={subagentView} onOpenChat={openSubagentChat} />
         </div>
       ) : null}
@@ -538,7 +546,7 @@ export function ToolCallRow({
       ) : null}
 
       {expanded && hasDetails ? (
-        <div className="ml-1 mt-1.5">
+        <div className={cn('mt-1.5', !subagentView && 'ml-1')}>
           <ToolImages images={tool.images ?? []} />
           {diff ? (
             <div id={detailsId} className="mt-1 overflow-hidden rounded-xl">

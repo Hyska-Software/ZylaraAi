@@ -362,6 +362,7 @@
   "git.errors.emptyCommitMessage": "a mensagem do commit não pode ser vazia",
   "git.errors.invalidBranchName": "`{name}` não é um nome de branch válido",
   "git.errors.invalidCommitTarget": "alvo de commit inválido: {target}",
+  "git.errors.invalidDiscardScope": "escopo de descarte inválido: {scope}",
   "git.errors.noChangesToDescribe": "não há alterações para descrever",
   "git.errors.noHeadToAmend": "não há commit para emendar",
   "git.errors.noSelectedFiles": "nenhum arquivo selecionado",

@@ -178,6 +178,7 @@ describe('ToolCallRow subagent chat tab', () => {
     const link = screen.getByRole('link', {
       name: 'Abrir o link de conexão com gmail em uma nova aba',
     });
+    expect(document.querySelector('.ui-chat-subagent-card')).toBeNull();
     expect(link.getAttribute('href')).toBe('https://connect.composio.dev/link/ln_x');
     expect(link.getAttribute('target')).toBe('_blank');
   });
@@ -213,6 +214,12 @@ describe('ToolCallRow subagent chat tab', () => {
     expect(panel?.className).toContain('px-2.5');
     expect(panel?.className).toContain('py-1.5');
 
+    const card = panel?.closest('.ui-chat-subagent-card');
+    expect(card).not.toBeNull();
+    expect(card?.tagName).toBe('LI');
+    expect(card?.getAttribute('data-state')).toBe('done');
+    expect(card?.querySelector('.ui-chat-capsule')).not.toBeNull();
+
     expect(screen.getByText('concluído')).toBeTruthy();
     expect(screen.getByText('3 passos')).toBeTruthy();
     expect(screen.getByText('1200 tokens')).toBeTruthy();
@@ -234,12 +241,32 @@ describe('ToolCallRow subagent chat tab', () => {
     expect(panel?.className).toContain('px-2.5');
     expect(panel?.className).toContain('py-1.5');
 
+    const card = panel?.closest('.ui-chat-subagent-card');
+    expect(card).not.toBeNull();
+    expect(card?.tagName).toBe('LI');
+    expect(card?.getAttribute('data-state')).toBe('running');
+    expect(card?.querySelector('.ui-chat-capsule')).not.toBeNull();
+
     expect(screen.getByText('ao vivo')).toBeTruthy();
     expect(screen.getByText('8 passos')).toBeTruthy();
     expect(screen.getByText('230438 tokens')).toBeTruthy();
     expect(screen.getByText('esforço high')).toBeTruthy();
     expect(screen.getByText('opencode-go/deepseek-v4.1-flash')).toBeTruthy();
     expect(screen.getByText('Achei um bug em src/app.ts:10.')).toBeTruthy();
+  });
+
+  it('marks the subagent card as error when the task fails', () => {
+    const failedTool: ToolCallRecord = {
+      ...taskTool(),
+      status: 'error',
+      result: 'falhou',
+    };
+    render(<ToolCallRow tool={failedTool} icon={Bot} />);
+
+    const card = screen.getByText('Revisar o diff').closest('.ui-chat-subagent-card');
+    expect(card).not.toBeNull();
+    expect(card?.getAttribute('data-state')).toBe('error');
+    expect(card?.textContent).toContain('falhou');
   });
 
   it('uses the neutral tone for a cancelled subagent', () => {
@@ -250,5 +277,9 @@ describe('ToolCallRow subagent chat tab', () => {
     expect(pill.className).toContain('bg-surface-hover');
     expect(pill.className).toContain('text-foreground-subtle');
     expect(pill.className).not.toContain('text-success');
+
+    const card = pill.closest('.ui-chat-subagent-card');
+    expect(card).not.toBeNull();
+    expect(card?.getAttribute('data-state')).toBe('cancelled');
   });
 });

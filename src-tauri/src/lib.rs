@@ -560,6 +560,7 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::git::git_unstage,
             commands::git::git_unstage_all,
             commands::git::git_discard,
+            commands::git::git_discard_all,
             commands::git::git_commit,
             commands::git::git_branches,
             commands::git::git_create_branch,

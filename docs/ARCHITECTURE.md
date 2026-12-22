@@ -935,7 +935,7 @@ update_goal (action edit|arm|disarm|pause|resume|complete|reopen|block|delete,
 list_goal_rounds (limit? 1..=200), goal_can_continue (auto? — preflight),
 list_jobs, get_job_output, kill_job,
 -- git (panel)
-git_status, git_diff, git_stage, git_unstage, git_discard, git_commit,
+git_status, git_diff, git_stage, git_unstage, git_discard, git_discard_all, git_commit,
 git_branches, git_create_branch, git_switch_branch, git_log, suggest_commit_message,
 -- terminal PTY
 open_terminal, write_terminal, resize_terminal, kill_terminal, close_terminal, list_terminals
