@@ -80,6 +80,26 @@ describe('CommitBar', () => {
     expect(commit.parentElement).not.toBe(suggest.parentElement);
   });
 
+  it('uses the context trigger capsule design for the commit controls', () => {
+    render(<CommitBar workspaceId="ws-1" hasChanges />);
+    const suggest = screen.getByRole('button', { name: 'Sugerir mensagem' });
+    const commit = commitButton();
+    const menu = screen.getByRole('button', { name: 'Mais opções de commit' });
+
+    expect(suggest.className).toContain('ui-context-trigger');
+    expect(suggest.className).toContain('rounded-2xl');
+    // Disabled until there is a message: no active capsule hover.
+    expect(commit.parentElement?.className).not.toContain('ui-context-trigger');
+    expect(commit.parentElement?.className).toContain('opacity-50');
+
+    fireEvent.change(message(), { target: { value: 'Mensagem' } });
+    expect(commit.parentElement?.className).toContain('ui-context-trigger');
+    expect(commit.parentElement?.className).toContain('rounded-2xl');
+    expect(menu.parentElement).toBe(commit.parentElement);
+    expect(commit.parentElement?.querySelector('span[aria-hidden="true"]')).not.toBeNull();
+    expect(commit.className).toContain('text-[11px]');
+  });
+
   it('uses the sidebar surface so the footer blends with the right panel', () => {
     const { container } = render(<CommitBar workspaceId="ws-1" hasChanges />);
     const root = container.firstElementChild as HTMLElement;
