@@ -118,12 +118,6 @@ function EnvironmentOption({
         className,
       )}
     >
-      {selected ? (
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-accent"
-        />
-      ) : null}
       <RightPanelIconTile
         icon={Icon}
         tone={selected ? 'accent' : 'neutral'}

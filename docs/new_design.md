@@ -79,8 +79,10 @@ must not receive `agent-*` utilities:
 - `src/components/agents/AgentPanelScreen.tsx` — migrated to the compact Clesson
   panel recipe: `.ui-card` console, "Works in" and activity cards, the
   `RightPanelHeading` / `RightPanelIconTile` identity rows, tonal
-  `bg-surface/60` rows/wells and a `bg-background` preview stage. No `agent-*`
-  utilities, ambient backdrop or editorial reveal motion are used.
+  `bg-surface/60` rows/wells and a `bg-background` preview stage. Selected
+  environment option cards use the `accent-soft` wash plus check indicator and
+  never a left-edge accent rail. No `agent-*` utilities, ambient backdrop or
+  editorial reveal motion are used.
 - `src/components/agents/AgentPanelRoutines.tsx`,
   `src/components/agents/AgentPanelBrowser.tsx` — untouched.
 - `src/components/agents/AgentPanelData.tsx` — sections keep
@@ -1361,10 +1363,17 @@ Reduced motion (two layers, both required):
 - **No loose hex/colors**: no `#…`, `rgb()`, `hsl()` inside agent components;
   use tokens and `color-mix` in CSS. Data-driven swatches/logo URLs are the
   only exception.
-- **No ambient/framed chrome in the right sidebar**; do not restyle
-  `AgentPanel`, `AgentPanelScreen`, `AgentPanelRoutines`, `AgentPanelBrowser`
-  or `AgentPanelData` sections, and do not remove the `appearance="classic"`
-  call.
+- **No ambient/framed chrome in the right sidebar**: do not use `agent-*`
+  utilities, ambient backdrop or editorial reveal in `AgentPanel*` tabs; the
+  migrated Screen tab (`AgentPanelScreen`) uses only the compact Clesson panel
+  primitives (`.ui-card`, `RightPanelHeading`/`RightPanelIconTile`, tonal wells),
+  while `AgentPanel`, `AgentPanelRoutines`, `AgentPanelBrowser` and
+  `AgentPanelData` keep their current chrome and the `appearance="classic"` call.
+- **No left-edge selection bar/rail on compact option cards**: option cards or
+  rows in panels and forms (e.g., Screen's "Works in" environment options) never
+  draw a vertical accent bar pinned to the left edge. Selected state uses the
+  `accent-soft` wash, inset accent hairline/ring and a check/radio indicator; the
+  sidebar active navigation rail is structural chrome and stays scoped there.
 - **No nested framed cards without hierarchy**; don't stack `AgentSurface`
   inside `AgentSurface` just for padding — use a `bg-surface/50–60` well.
 - **No gradient fills or decorative gradients on regular buttons/text**. The

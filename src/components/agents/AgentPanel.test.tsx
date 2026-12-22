@@ -167,12 +167,12 @@ describe('AgentPanel — Tela', () => {
 
     const worksIn = screen.getByRole('heading', { name: 'Trabalha em' }).closest('section');
     expect(worksIn?.className).toContain('ui-card');
-    expect(
-      within(worksIn as HTMLElement).getByRole('button', {
-        pressed: true,
-        name: /Automático/,
-      }),
-    ).toBeTruthy();
+    const selectedEnvironment = within(worksIn as HTMLElement).getByRole('button', {
+      pressed: true,
+      name: /Automático/,
+    });
+    expect(selectedEnvironment.className).toContain('bg-accent-soft/55');
+    expect(selectedEnvironment.querySelector('.absolute')).toBeNull();
     expect(
       within(worksIn as HTMLElement).getByRole('button', {
         pressed: false,
