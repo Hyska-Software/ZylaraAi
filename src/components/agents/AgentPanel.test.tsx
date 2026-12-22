@@ -665,6 +665,7 @@ describe('AgentPanel — ordem das abas', () => {
     const aside = screen.getByRole('complementary', { name: 'Painel do agente' });
     const header = aside.querySelector('header');
     expect(header?.className).toContain('ui-panel-header');
+    expect(header?.className).toContain('ui-panel-header-flush');
     const track = header?.querySelector('.ui-panel-tabs');
     expect(track).not.toBeNull();
     expect(track?.className).not.toContain('bg-surface-hover');

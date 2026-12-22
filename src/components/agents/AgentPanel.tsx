@@ -293,7 +293,7 @@ export function AgentPanel() {
       resizing={previewWidth !== null}
       onDismiss={() => setOpen(false)}
     >
-      <RightPanelHeader draggable reserveChrome>
+      <RightPanelHeader draggable reserveChrome hairline={false}>
         <SortableList
           ids={visibleTabs.map((entry) => entry.id)}
           label={t('panel.tabsAria')}

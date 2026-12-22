@@ -57,6 +57,17 @@ describe('RightPanelHeader / RightPanelFooter', () => {
     expect(header.getAttribute('data-tauri-drag-region')).toBe('true');
   });
 
+  it('drops the bottom hairline when hairline is false', () => {
+    render(
+      <RightPanelHeader hairline={false} data-testid="header">
+        <span>Painel</span>
+      </RightPanelHeader>,
+    );
+
+    const header = screen.getByTestId('header');
+    expect(header.className).toContain('ui-panel-header-flush');
+  });
+
   it('renders the footer hairline with its content', () => {
     render(
       <RightPanelFooter>

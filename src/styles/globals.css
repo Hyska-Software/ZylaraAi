@@ -1551,6 +1551,9 @@
     );
     box-shadow: inset 0 -1px 0 0 color-mix(in oklab, var(--border) 78%, transparent);
   }
+  .ui-panel-header-flush {
+    box-shadow: none;
+  }
   .ui-panel-footer {
     box-shadow: inset 0 1px 0 0 color-mix(in oklab, var(--border) 78%, transparent);
   }

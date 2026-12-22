@@ -23,6 +23,9 @@ export function rightPanelRaisedSurfaceClass(overlay: boolean): string {
 export const RIGHT_PANEL_HEADER_CLASS =
   'ui-panel-header flex min-h-10 shrink-0 items-center gap-1.5 px-2.5';
 
+/** Header variant without the bottom hairline (Code/Agents docks). */
+export const RIGHT_PANEL_HEADER_FLUSH_CLASS = 'ui-panel-header-flush';
+
 /** Bottom status row with an inset top hairline. */
 export const RIGHT_PANEL_FOOTER_CLASS =
   'ui-panel-footer flex shrink-0 items-center justify-between gap-3 px-3 py-2 text-[11px] text-foreground-subtle';

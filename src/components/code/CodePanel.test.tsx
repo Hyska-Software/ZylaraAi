@@ -467,6 +467,7 @@ describe('CodePanel — abas Arquivos / Alterações', () => {
     expect(arquivos.getAttribute('data-state')).toBe('active');
     const strip = screen.getByRole('tablist', { name: 'Conteúdo do painel' });
     expect(strip.className).toContain('ui-panel-tabs');
+    expect(strip.closest('header')?.className).toContain('ui-panel-header-flush');
     expect(strip.className).not.toContain('bg-surface-hover/64');
     expect(strip.querySelector('[data-panel-tab-indicator]')).not.toBeNull();
 

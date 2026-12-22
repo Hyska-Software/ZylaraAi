@@ -746,7 +746,7 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
       label={t('code:panel.aria')}
       resizing={previewWidth !== null}
     >
-      <RightPanelHeader draggable reserveChrome>
+      <RightPanelHeader draggable reserveChrome hairline={false}>
         <SortableList
           ids={visibleTabIds}
           label={t('code:panel.tablist')}

@@ -26,6 +26,7 @@ import { useChromeCornerReserve } from './ChromeCorner';
 import {
   RIGHT_PANEL_FOOTER_CLASS,
   RIGHT_PANEL_HEADER_CLASS,
+  RIGHT_PANEL_HEADER_FLUSH_CLASS,
   RIGHT_PANEL_SECTION_CLASS,
   RIGHT_PANEL_TAB_CLASS,
   RIGHT_PANEL_TAB_TRACK_CLASS,
@@ -39,6 +40,8 @@ export interface RightPanelHeaderProps extends HTMLAttributes<HTMLElement> {
   reserveChrome?: boolean;
   /** Makes the row a Tauri window drag region (Code/Agents docks). */
   draggable?: boolean;
+  /** Bottom hairline; disable it for docks whose header blends into the body. */
+  hairline?: boolean;
   children: ReactNode;
 }
 
@@ -46,6 +49,7 @@ export interface RightPanelHeaderProps extends HTMLAttributes<HTMLElement> {
 export function RightPanelHeader({
   reserveChrome = false,
   draggable = false,
+  hairline = true,
   className,
   children,
   ...props
@@ -58,6 +62,7 @@ export function RightPanelHeader({
       {...props}
       className={cn(
         RIGHT_PANEL_HEADER_CLASS,
+        !hairline && RIGHT_PANEL_HEADER_FLUSH_CLASS,
         draggable && DRAG_ROW_CLASS,
         reserveChrome && cornerReserve,
         className,
