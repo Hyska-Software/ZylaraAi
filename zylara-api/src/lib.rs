@@ -19,7 +19,9 @@ pub mod config;
 pub mod credits;
 pub mod crypto;
 pub mod error;
+pub mod health;
 pub mod inference;
+pub mod logging;
 pub mod mailer;
 pub mod models;
 pub mod rate_limit;
@@ -28,14 +30,13 @@ pub mod usage;
 pub mod web;
 
 use axum::extract::{DefaultBodyLimit, Request, State};
-use axum::http::{header, HeaderValue, Method, StatusCode};
+use axum::http::header::{self, HeaderName};
+use axum::http::{HeaderValue, Method};
 use axum::middleware::{self, Next};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::routing::{delete, get, patch, post};
-use axum::{Json, Router};
-use serde_json::json;
+use axum::Router;
 use tower_http::cors::{AllowOrigin, CorsLayer};
-use tower_http::trace::TraceLayer;
 
 use crate::state::AppState;
 
@@ -43,23 +44,6 @@ const INFERENCE_BODY_LIMIT: usize = 25 * 1024 * 1024;
 const CSP_HEADER: &str = "default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 const HSTS_HEADER: &str = "max-age=63072000; includeSubDomains";
 const PERMISSIONS_POLICY: &str = "camera=(), microphone=(), geolocation=(), payment=()";
-
-async fn healthz(State(state): State<AppState>) -> Response {
-    match sqlx::query_scalar::<_, i32>("SELECT 1")
-        .fetch_one(&state.pool)
-        .await
-    {
-        Ok(_) => (StatusCode::OK, Json(json!({ "status": "ok", "db": "ok" }))).into_response(),
-        Err(error) => {
-            tracing::error!(error = %error, "healthcheck do banco falhou");
-            (
-                StatusCode::SERVICE_UNAVAILABLE,
-                Json(json!({ "status": "degraded", "db": "unavailable" })),
-            )
-                .into_response()
-        }
-    }
-}
 
 async fn security_headers(
     State(state): State<AppState>,
@@ -96,6 +80,7 @@ async fn security_headers(
         || path.starts_with("/oauth/")
         || path.starts_with("/billing/")
         || path.starts_with("/auth/")
+        || path == "/healthz"
         || matches!(
             path.as_str(),
             "/login" | "/signup" | "/forgot-password" | "/reset-password" | "/verify-email"
@@ -108,14 +93,6 @@ async fn security_headers(
         headers.insert(header::PRAGMA, HeaderValue::from_static("no-cache"));
     }
     response
-}
-
-fn request_span(request: &axum::http::Request<axum::body::Body>) -> tracing::Span {
-    tracing::info_span!(
-        "http_request",
-        method = %request.method(),
-        path = %request.uri().path()
-    )
 }
 
 fn cors_layer(state: &AppState) -> CorsLayer {
@@ -149,8 +126,9 @@ fn cors_layer(state: &AppState) -> CorsLayer {
             header::AUTHORIZATION,
             header::CONTENT_TYPE,
             header::ACCEPT,
-            header::HeaderName::from_static("x-api-key"),
+            HeaderName::from_static("x-api-key"),
         ])
+        .expose_headers([HeaderName::from_static("x-request-id")])
 }
 
 fn api_routes() -> Router<AppState> {
@@ -227,15 +205,22 @@ pub fn build_router(state: AppState) -> Router {
         .route("/oauth/token", post(auth::oauth::token))
         .route("/oauth/revoke", post(auth::oauth::revoke))
         .route("/webhooks/stripe", post(billing::webhooks::stripe_webhook))
-        .route("/healthz", get(healthz));
+        .route("/healthz", get(health::healthz));
 
+    let request_state = state.clone();
     let security_state = state.clone();
     Router::new()
         .merge(web_routes)
         .merge(api_routes())
         .merge(inference_routes())
         .layer(cors)
-        .layer(middleware::from_fn_with_state(security_state, security_headers))
-        .layer(TraceLayer::new_for_http().make_span_with(request_span))
+        .layer(middleware::from_fn_with_state(
+            request_state,
+            logging::request_middleware,
+        ))
+        .layer(middleware::from_fn_with_state(
+            security_state,
+            security_headers,
+        ))
         .with_state(state)
 }

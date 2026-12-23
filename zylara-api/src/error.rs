@@ -157,12 +157,20 @@ impl std::fmt::Display for ApiError {
 
 impl std::error::Error for ApiError {}
 
+pub type ApiResult<T> = Result<T, ApiError>;
+
+/// Código estável do erro anexado à resposta HTTP para o access log registrar
+/// `error_code` sem expor detalhes adicionais ao cliente.
+#[derive(Debug, Clone)]
+pub struct ApiErrorCode(pub String);
+
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = self.status;
+        let code = self.code.clone();
         let body = self.into_json();
-        (status, Json(body)).into_response()
+        let mut response = (status, Json(body)).into_response();
+        response.extensions_mut().insert(ApiErrorCode(code));
+        response
     }
 }
-
-pub type ApiResult<T> = Result<T, ApiError>;

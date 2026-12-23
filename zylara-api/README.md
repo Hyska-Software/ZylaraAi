@@ -99,15 +99,22 @@ Ver `.env.example`. Segredos nunca devem ser commitados. Em produção, sirva o 
 - `NON_STREAMING_TIMEOUT_SECS` (padrão `120`) e `INFERENCE_CONCURRENCY` (padrão `64`) limitam respostas não-stream e concorrência de inferência.
 - **Migração de dados legados:** após aplicar a migration `0004_security.sql`, rode `cargo run --bin backfill-encryption`, confirme `--verify` com zero pendências e só então aplique manualmente `migrations-manual/0006_drop_plaintext.sql` (backup verificado antes). O código não lê mais colunas em texto plano.
 - O compose de desenvolvimento publica Postgres/Mailpit/API apenas em `127.0.0.1`; não use `APP_ENV=production` dentro dele. O container de runtime roda como usuário não-root.
-- Tokens sensíveis não devem aparecer em logs: o `TraceLayer` registra apenas método e path (sem query string). Proxy reverso deve redigir `token`, `code`, `key` e `api_key`.
+- Tokens sensíveis não aparecem em logs: o access log estruturado (console + `active_logs`) registra request id, método, path sem query string, status, latência, ator, `error_code`, upstream/modelo e metadados de uso; IP/User-Agent só como hash. Prompts, respostas, corpos, headers de autorização, cookies, query strings, e-mails e chaves são descartados/redigidos antes do console e do banco. Ainda assim, configure o proxy reverso para redigir `token`, `code`, `key` e `api_key` das URLs de acesso.
 - Retenção, rotação de chaves, resposta a incidentes e checklist de cutover: ver [`docs/SECURITY.md`](docs/SECURITY.md).
+
+### Logs e health
+
+- **Logs**: `src/logging/` inicializa um subscriber `tracing` com dois destinos — console sanitizado e persistência assíncrona em `active_logs` (lote, fila limitada, retry curto e flush no shutdown gracioso). `RUST_LOG` (padrão `info`) filtra ambos; probes de `/healthz` ficam em `debug` para não poluir; `active_logs` persiste alvos da própria API (`zylara_api…`), enquanto logs de dependências ficam só no console. Campos: `level`, `target`, `message`, `request_id`, `method`, `path`, `route`, `status`, `latency_ms`, `user_id`, `api_key_id`, `ip_hash`, `user_agent_hash`, `error_code`, `upstream`, `model_id` e `metadata JSONB`. A inferência registra tokens/custo/latência/TTFT/`usage_estimated`/protocolo sem conteúdo. Retenção: `ACTIVE_LOG_RETENTION_DAYS` (padrão 30 dias), limpeza horária no loop de segurança. Toda resposta devolve `x-request-id` gerado pelo servidor.
+- **Health**: `GET /healthz` (público) retorna `status`, `service`, `version`, `environment`, `timestamp`, `startedAt`, `uptimeSeconds`, `db` e `checks` (`database`, `migrations`, `catalog`, `sync`, `cleanup`, `inference`). HTTP 503 somente para banco/migrations indisponíveis; catálogo/sync/cleanup degradados retornam 200 com `status:"degraded"`. Sem segredos/erros/SQL no corpo; timeout de 2 s, cache de 2 s e rate limit `HEALTH_RPM` (padrão 120/min por IP; `0` desativa). Contrato completo em [`docs/API.md`](docs/API.md#5-health).
 
 ## Estrutura
 
 ```
 src/
-  main.rs / lib.rs          bootstrap, router, CORS, healthz
-  config.rs, state.rs       configuração e AppState (pool, HTTP, mailer, rate limit)
+  main.rs / lib.rs          bootstrap, router, CORS, security headers, healthz
+  logging/                  console sanitizado + active_logs, request id e access log
+  health.rs                 healthcheck público (db, migrations, catálogo, sync, cleanup, inferência)
+  config.rs, state.rs       configuração e AppState (pool, HTTP, mailer, rate limit, health)
   auth/                     senha, sessão web, Google OIDC, OAuth PKCE, API keys
   web/                      páginas mínimas (login/cadastro/consentimento/retorno)
   models/                   registry, motor de preços, sync oficial dos upstreams
@@ -115,8 +122,10 @@ src/
   billing/                  Stripe REST, Checkout, webhooks
   inference/                proxy dos 4 protocolos, parsers de uso, settlement
   account/, usage/          endpoints de conta, cota, ledger, API keys e uso
-migrations/                 schema Postgres (aplicado no boot)
+migrations/                 schema Postgres (aplicado no boot; inclui 0006_active_logs)
 config/                     upstreams.toml (operacional) e credit_packs.json
 docs/API.md                 contrato HTTP
 tests/integration.rs        fluxos ponta a ponta com Postgres real + mocks
 ```
+
+Novas variáveis: `ACTIVE_LOG_RETENTION_DAYS` (1–3650, padrão `30`) e `HEALTH_RPM` (padrão `120`; `0` desativa o rate limit do health).

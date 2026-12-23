@@ -11,6 +11,9 @@ use crate::config::Config;
 use crate::mailer::Mailer;
 use crate::rate_limit::RateLimiter;
 
+/// Máximo de conexões do pool principal (informado no `/healthz` e usado por `connect_db`).
+pub const DB_POOL_MAX_CONNECTIONS: u32 = 10;
+
 #[derive(Debug, Clone)]
 pub struct GoogleJwk {
     pub kid: String,
@@ -28,6 +31,7 @@ pub struct AppState {
     pub password_semaphore: Arc<Semaphore>,
     pub inference_semaphore: Arc<Semaphore>,
     pub google_jwks: Arc<tokio::sync::Mutex<Option<(Instant, Vec<GoogleJwk>)>>>,
+    pub health: Arc<crate::health::HealthState>,
 }
 
 impl AppState {
@@ -52,6 +56,7 @@ impl AppState {
             password_semaphore: Arc::new(Semaphore::new(password_permits)),
             inference_semaphore: Arc::new(Semaphore::new(inference_permits)),
             google_jwks: Arc::new(tokio::sync::Mutex::new(None)),
+            health: Arc::new(crate::health::HealthState::new()),
         }
     }
 
@@ -76,7 +81,7 @@ pub fn default_http_client() -> reqwest::Client {
 
 pub async fn connect_db(database_url: &str) -> anyhow::Result<PgPool> {
     let pool = PgPoolOptions::new()
-        .max_connections(10)
+        .max_connections(DB_POOL_MAX_CONNECTIONS)
         .acquire_timeout(Duration::from_secs(10))
         .connect(database_url)
         .await?;
@@ -110,15 +115,25 @@ pub async fn cleanup_security_tables(pool: &PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Hourly cleanup task started by the server.
-pub fn spawn_cleanup_loop(pool: PgPool) {
+/// Hourly cleanup task started by the server: transient auth/rate-limit rows,
+/// `active_logs` beyond retention and the health heartbeat.
+pub fn spawn_cleanup_loop(state: AppState) {
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_secs(3600));
         loop {
             interval.tick().await;
-            if let Err(error) = cleanup_security_tables(&pool).await {
-                tracing::warn!(error = %error, "falha na limpeza de tabelas de segurança");
+            let started = chrono::Utc::now();
+            let security = cleanup_security_tables(&state.pool).await;
+            let logs = crate::logging::store::cleanup_active_logs(
+                &state.pool,
+                state.config.active_log_retention_days,
+            )
+            .await;
+            let error = security.err().or_else(|| logs.err());
+            if let Some(ref error) = error {
+                tracing::warn!(error = %error, "falha na limpeza periódica");
             }
+            state.health.record_cleanup(started, error.is_none());
         }
     });
 }

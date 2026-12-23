@@ -2,7 +2,7 @@
 
 Base de produção: `https://api.zylara.dev` (site/console: `https://zylara.dev`).
 Em dev: `http://localhost:8080`. Todas as respostas são JSON (exceto páginas HTML mínimas e streams SSE).
-Boas práticas: envie `X-Request-Id` ou use o `x-request-id` devolvido em toda resposta de inferência.
+Boas práticas: cada requisição recebe um `x-request-id` (UUID) gerado pelo servidor e devolvido em toda resposta; o header é exposto no CORS. O `X-Request-Id` enviado pelo cliente é registrado apenas como `clientRequestId` em log sanitizado e **nunca** é usado como id de cobrança/uso.
 
 ## 1. Autenticação
 
@@ -137,8 +137,39 @@ Cada rota usa o envelope do seu protocolo, sempre com um código estável:
 
 Códigos: `invalid_api_key` (401), `insufficient_credits` (402, `details.requiredMicros/availableMicros`), `quota_exceeded` (402, `details.resetAt`), `invalid_request`/`bad_request` (400), `protocol_not_supported` (400), `model_not_found` (404), `model_unavailable` (404/503), `catalog_not_ready` (503), `rate_limited` (429), `request_too_large` (413), `upstream_unavailable` (502/504). Erros 4xx/5xx do upstream antes do stream liberam o hold e não custam créditos.
 
-Limites: corpo de inferência até 25 MB; rate limit compartilhado em Postgres por API key (`INFERENCE_RPM`, padrão 120/min; `/v1/models` tem limite mais folgado), limite de concorrência (`INFERENCE_CONCURRENCY`, padrão 64), timeout total de resposta não-stream (`NON_STREAMING_TIMEOUT_SECS`, padrão 120 s) e limite de 32 MB para respostas não-stream. Logs não registram prompts, respostas, headers de autorização, query strings sensíveis nem chaves. Respostas sensíveis usam `Cache-Control: no-store`; páginas HTML enviam CSP, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy: no-referrer` e HSTS sob HTTPS.
+Limites: corpo de inferência até 25 MB; rate limit compartilhado em Postgres por API key (`INFERENCE_RPM`, padrão 120/min; `/v1/models` tem limite mais folgado), limite de concorrência (`INFERENCE_CONCURRENCY`, padrão 64), timeout total de resposta não-stream (`NON_STREAMING_TIMEOUT_SECS`, padrão 120 s) e limite de 32 MB para respostas não-stream. Logs (console e `active_logs`) são estruturados e sanitizados: registram request id, método, path sem query string, status, latência, ator (`userId`/`apiKeyId`), `errorCode`, upstream/modelo e metadados de uso; IP e User-Agent só como hash. Nunca registram prompts, respostas, corpos, cookies, headers de autorização, query strings sensíveis, e-mails nem chaves; mensagens são redigidas/truncadas. `active_logs` tem retenção configurável (`ACTIVE_LOG_RETENTION_DAYS`, padrão 30 dias) e limpeza horária. Respostas sensíveis usam `Cache-Control: no-store`; páginas HTML enviam CSP, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy: no-referrer` e HSTS sob HTTPS.
 
 ## 5. Health
 
-`GET /healthz` → `200 {"status":"ok","db":"ok"}` ou `503 {"status":"degraded","db":"unavailable"}`.
+`GET /healthz` — público, sem autenticação, somente leitura, sem parâmetros de entrada e sem efeitos colaterais. Retorna JSON (camelCase) com uma allowlist de dados de saúde:
+
+```json
+{
+  "status": "ok",
+  "service": "zylara-api",
+  "version": "0.1.0",
+  "environment": "production",
+  "timestamp": "2026-01-01T12:00:00Z",
+  "startedAt": "2026-01-01T10:00:00Z",
+  "uptimeSeconds": 7200,
+  "db": "ok",
+  "checks": {
+    "database": {"status": "ok", "latencyMs": 1, "pool": {"size": 10, "idle": 9, "max": 10}},
+    "migrations": {"status": "ok"},
+    "catalog": {"status": "ok", "modelsEnabled": 42, "modelsPriced": 42},
+    "sync": {
+      "status": "ok",
+      "catalog": {"status": "ok", "lastRunStatus": "ok", "lastFinishedAt": "…", "lastSuccessAt": "…"},
+      "prices": {"status": "ok", "lastRunStatus": "ok", "lastFinishedAt": "…", "lastSuccessAt": "…"}
+    },
+    "cleanup": {"status": "ok", "lastRunAt": "…"},
+    "inference": {"status": "ok", "availableSlots": 64, "concurrencyLimit": 64}
+  }
+}
+```
+
+- `status` geral: `ok` ou `degraded`. HTTP `200` para `ok`/`degraded`; **HTTP `503` somente** quando `checks.database.status != "ok"` ou `checks.migrations.status != "ok"` (nesse caso `status:"degraded"` e `db:"unavailable"`).
+- Checks: `database` (`ok|unavailable` + latência e pool), `migrations` (`ok|pending|unavailable`), `catalog` (`ok|not_ready|unavailable` + contagens), `sync.catalog`/`sync.prices` (`ok|failed|stale|never|unavailable`; `stale` após 36 h sem sucesso), `cleanup` (`ok|pending|degraded`; `degraded` se falhou ou está sem execução há mais de 2 h), `inference` (`ok` + slots disponíveis/limite).
+- `status` geral fica `degraded` para banco/migrations fora de `ok`, catálogo `not_ready`/`unavailable`, sync `degraded`/`unavailable` ou cleanup `degraded`; `never`/`pending` são neutros (primeiro boot/sem upstreams).
+- Segurança do endpoint público: ignora query string, corpo e cookies; sem autenticação; apenas checks internos read-only (sem chamadas a Stripe/Google/SMTP/upstreams); timeout total de 2 s; cache interno de 2 s; rate limit por IP (hash) `HEALTH_RPM` (padrão 120/min; `0` desativa; excedeu → `429` + `Retry-After`); `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow` e os headers de segurança globais. Nunca devolve mensagens de erro, SQL, DSN, variáveis de ambiente, segredos, URLs internas, flags de configuração ou dados de usuários — detalhes ficam somente nos logs/`active_logs`.
+- Compatibilidade: mantém `status` e `db`; `status` pode ser `degraded` também por catálogo/sync/cleanup (consumidores devem usar o HTTP status + `checks`).

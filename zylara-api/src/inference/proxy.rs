@@ -38,6 +38,8 @@ const UPSTREAM_HEADERS_TIMEOUT_SECS: u64 = 120;
 const MAX_UPSTREAM_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
 
 pub struct ProxyRequest {
+    /// Request id gerado pelo middleware HTTP (reaproveitado no billing/uso).
+    pub request_id: Option<String>,
     pub protocol: Protocol,
     pub path_model: Option<String>,
     pub google_action: Option<String>,
@@ -60,8 +62,16 @@ async fn collect_limited_body(
     Ok(buffer.freeze())
 }
 
-pub async fn handle_proxy(state: AppState, headers: HeaderMap, request: ProxyRequest) -> Response {
-    let request_id = Uuid::new_v4().to_string();
+pub async fn handle_proxy(
+    state: AppState,
+    headers: HeaderMap,
+    mut request: ProxyRequest,
+) -> Response {
+    let request_id = request
+        .request_id
+        .take()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| Uuid::new_v4().to_string());
     let style = request.protocol.error_style();
     let result = proxy_inner(&state, &headers, request, &request_id).await;
     let mut response = match result {
@@ -218,6 +228,59 @@ fn build_usage_record(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+fn log_inference_completion(
+    ctx: &SettlementContext,
+    usage: &TokenUsage,
+    cost_micro_usd: i64,
+    usage_estimated: bool,
+    status: &str,
+    error_code: &str,
+    ttft_ms: Option<i64>,
+    latency_ms: i64,
+) {
+    let ttft_ms = ttft_ms.unwrap_or(-1);
+    if status == "completed" {
+        tracing::info!(
+            target: "zylara_api::inference",
+            request_id = %ctx.request_id,
+            upstream = %ctx.upstream,
+            model_id = %ctx.model_id,
+            protocol = %ctx.protocol.as_str(),
+            status = %status,
+            input_tokens = usage.input,
+            cache_read_tokens = usage.cache_read,
+            cache_write_tokens = usage.cache_write,
+            output_tokens = usage.output,
+            cost_micro_usd,
+            usage_estimated,
+            latency_ms,
+            ttft_ms,
+            error_code = %error_code,
+            "inferência concluída"
+        );
+    } else {
+        tracing::warn!(
+            target: "zylara_api::inference",
+            request_id = %ctx.request_id,
+            upstream = %ctx.upstream,
+            model_id = %ctx.model_id,
+            protocol = %ctx.protocol.as_str(),
+            status = %status,
+            input_tokens = usage.input,
+            cache_read_tokens = usage.cache_read,
+            cache_write_tokens = usage.cache_write,
+            output_tokens = usage.output,
+            cost_micro_usd,
+            usage_estimated,
+            latency_ms,
+            ttft_ms,
+            error_code = %error_code,
+            "inferência finalizada sem conclusão"
+        );
+    }
+}
+
 async fn finalize_hold(
     ctx: &SettlementContext,
     usage: TokenUsage,
@@ -226,9 +289,12 @@ async fn finalize_hold(
     error_code: Option<String>,
     ttft_ms: Option<i64>,
 ) {
+    let latency_ms = i64::try_from(ctx.started_instant.elapsed().as_millis()).unwrap_or(i64::MAX);
     match quote_usage(&ctx.cost, &usage) {
         Ok(quote) => {
             let cost = quote.cost_micro_usd.min(MAX_COST_MICRO_USD);
+            let log_usage = usage.clone();
+            let log_error_code = error_code.clone().unwrap_or_default();
             let record = build_usage_record(
                 ctx,
                 usage,
@@ -240,14 +306,48 @@ async fn finalize_hold(
                 error_code,
                 ttft_ms,
             );
-            if let Err(error) = settle_hold(&ctx.pool, ctx.hold_id, ctx.user_id, &record).await {
-                tracing::error!(error = %error, request_id = %ctx.request_id, "falha ao liquidar hold");
-                let _ = release_hold(&ctx.pool, ctx.hold_id).await;
+            match settle_hold(&ctx.pool, ctx.hold_id, ctx.user_id, &record).await {
+                Ok(_settlement) => {
+                    log_inference_completion(
+                        ctx,
+                        &log_usage,
+                        cost,
+                        usage_estimated,
+                        status,
+                        &log_error_code,
+                        ttft_ms,
+                        latency_ms,
+                    );
+                }
+                Err(error) => {
+                    tracing::error!(error = %error, request_id = %ctx.request_id, "falha ao liquidar hold");
+                    let _ = release_hold(&ctx.pool, ctx.hold_id).await;
+                    log_inference_completion(
+                        ctx,
+                        &log_usage,
+                        0,
+                        usage_estimated,
+                        "error",
+                        "settlement_failed",
+                        ttft_ms,
+                        latency_ms,
+                    );
+                }
             }
         }
         Err(error) => {
             tracing::error!(error = %error, request_id = %ctx.request_id, "preço inválido na liquidação; hold liberado");
             let _ = release_hold(&ctx.pool, ctx.hold_id).await;
+            log_inference_completion(
+                ctx,
+                &usage,
+                0,
+                usage_estimated,
+                "error",
+                "invalid_price",
+                ttft_ms,
+                latency_ms,
+            );
         }
     }
 }
@@ -257,6 +357,19 @@ async fn record_failure(
     http_status: Option<i32>,
     error_code: &str,
 ) {
+    let latency_ms = i64::try_from(ctx.started_instant.elapsed().as_millis()).unwrap_or(i64::MAX);
+    tracing::warn!(
+        target: "zylara_api::inference",
+        request_id = %ctx.request_id,
+        upstream = %ctx.upstream,
+        model_id = %ctx.model_id,
+        protocol = %ctx.protocol.as_str(),
+        status = "error",
+        error_code = %error_code,
+        http_status = http_status.unwrap_or(0),
+        latency_ms,
+        "inferência falhou"
+    );
     let record = build_usage_record(
         ctx,
         TokenUsage::default(),
@@ -364,6 +477,7 @@ async fn proxy_inner(
         ));
     }
     let target = target_for(state, model)?;
+    crate::logging::record_inference(&target.id, &model.public_id);
 
     let snapshot = load_wallet_snapshot(&state.pool, api_auth.user_id)
         .await

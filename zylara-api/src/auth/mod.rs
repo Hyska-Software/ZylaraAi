@@ -164,6 +164,7 @@ pub async fn require_account(
         scopes,
     };
     auth.require(scope)?;
+    crate::logging::record_actor(Some(user_id), None);
     Ok(auth)
 }
 
@@ -218,6 +219,7 @@ pub async fn require_api_key(state: &AppState, headers: &HeaderMap) -> ApiResult
             "Escopo necessário: inference",
         ));
     }
+    crate::logging::record_actor(Some(user_id), Some(api_key_id));
     Ok(ApiKeyAuth {
         user_id,
         api_key_id,

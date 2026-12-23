@@ -51,7 +51,7 @@ async fn reset_database(pool: &PgPool) {
                   oauth_access_tokens, oauth_refresh_tokens, api_keys, wallets, credit_holds,
                   credit_ledger, purchases, stripe_events, account_limits, usage_records,
                   upstream_models, model_prices, model_sync_runs, oauth_login_states,
-                  rate_limit_buckets, security_audit_log RESTART IDENTITY CASCADE",
+                  rate_limit_buckets, security_audit_log, active_logs RESTART IDENTITY CASCADE",
     )
     .execute(pool)
     .await
@@ -2003,6 +2003,271 @@ async fn concurrent_refund_events_do_not_over_reverse_credits() {
         overview["credits"]["balanceMicros"], 5_000_000,
         "total reversal must equal the 50% cumulative refund, not double-count"
     );
+}
+
+#[tokio::test]
+async fn healthz_reports_complete_safe_health_and_request_id() {
+    let _guard = test_lock().lock().await;
+    let Some(env) = setup_env(false).await else {
+        eprintln!("ignored: TEST_DATABASE_URL/DATABASE_URL não definido");
+        return;
+    };
+
+    // Fresh database without a synced catalog: DB/migrations are ok, the API serves,
+    // and health is explicit about the catalog not being ready yet.
+    let (status, headers, body) = send(
+        &env.app,
+        get_request("/healthz", &[("user-agent", "zylara-test/1.0")]),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    let content_type = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
+    assert!(content_type.starts_with("application/json"), "{content_type}");
+    let request_id = headers
+        .get("x-request-id")
+        .and_then(|value| value.to_str().ok())
+        .expect("x-request-id no healthz");
+    assert!(Uuid::parse_str(request_id).is_ok(), "request id inválido: {request_id}");
+    assert!(headers
+        .get(header::CACHE_CONTROL)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .contains("no-store"));
+    assert_eq!(
+        headers.get("x-content-type-options").and_then(|value| value.to_str().ok()),
+        Some("nosniff")
+    );
+
+    let value: Value = serde_json::from_slice(&body).expect("json");
+    assert_eq!(value["status"], "degraded");
+    assert_eq!(value["db"], "ok");
+    assert_eq!(value["service"], "zylara-api");
+    assert_eq!(value["version"], env!("CARGO_PKG_VERSION"));
+    assert!(value["uptimeSeconds"].is_u64());
+    assert_eq!(value["checks"]["database"]["status"], "ok");
+    assert_eq!(value["checks"]["database"]["pool"]["max"], 10);
+    assert_eq!(value["checks"]["migrations"]["status"], "ok");
+    assert_eq!(value["checks"]["catalog"]["status"], "not_ready");
+    assert_eq!(value["checks"]["catalog"]["modelsEnabled"], 0);
+    assert_eq!(value["checks"]["catalog"]["modelsPriced"], 0);
+    assert_eq!(value["checks"]["sync"]["status"], "never");
+    assert_eq!(value["checks"]["cleanup"]["status"], "pending");
+    assert_eq!(value["checks"]["inference"]["status"], "ok");
+    assert_eq!(value["checks"]["inference"]["concurrencyLimit"], 64);
+
+    let text = String::from_utf8_lossy(&body).to_ascii_lowercase();
+    for forbidden in ["database_url", "postgres://", "password", "secret", "error", "stripe"] {
+        assert!(!text.contains(forbidden), "health expôs `{forbidden}`: {text}");
+    }
+
+    // After the sync, a fresh state (new cache) reports full health.
+    let reports = sync_all(&env.pool, &env.state.http, &env.state.config).await;
+    assert!(reports.iter().all(|report| report.ok), "{reports:?}");
+    let fresh_state = AppState::with_http(
+        env.pool.clone(),
+        (*env.state.config).clone(),
+        env.mailer.clone(),
+        env.state.http.clone(),
+    );
+    let fresh_app = zylara_api::build_router(fresh_state);
+    let (status, _, body) = send(&fresh_app, get_request("/healthz", &[])).await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    let value: Value = serde_json::from_slice(&body).expect("json");
+    assert_eq!(value["status"], "ok", "{value}");
+    assert_eq!(value["checks"]["catalog"]["status"], "ok");
+    assert!(value["checks"]["catalog"]["modelsPriced"].as_i64().unwrap() > 0);
+    assert_eq!(value["checks"]["sync"]["status"], "ok");
+    assert_eq!(value["checks"]["sync"]["catalog"]["status"], "ok");
+    assert_eq!(value["checks"]["sync"]["prices"]["status"], "ok");
+}
+
+#[tokio::test]
+async fn healthz_returns_503_without_leaking_database_details() {
+    let _guard = test_lock().lock().await;
+    let Some(env) = setup_env(false).await else {
+        eprintln!("ignored: TEST_DATABASE_URL/DATABASE_URL não definido");
+        return;
+    };
+    env.pool.close().await;
+    let (status, headers, body) = send(&env.app, get_request("/healthz", &[])).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert!(headers.get("x-request-id").is_some());
+    let value: Value = serde_json::from_slice(&body).expect("json");
+    assert_eq!(value["status"], "degraded");
+    assert_eq!(value["db"], "unavailable");
+    assert_eq!(value["checks"]["database"]["status"], "unavailable");
+    let text = String::from_utf8_lossy(&body).to_ascii_lowercase();
+    for forbidden in ["closed", "sql", "postgres", "database_url", "password", "secret", "error"] {
+        assert!(!text.contains(forbidden), "health expôs `{forbidden}`: {text}");
+    }
+}
+
+#[tokio::test]
+async fn active_logs_store_and_cleanup_respect_retention() {
+    use sqlx::Row;
+    use zylara_api::logging::LogRecord;
+
+    let _guard = test_lock().lock().await;
+    let Some(env) = setup_env(false).await else {
+        eprintln!("ignored: TEST_DATABASE_URL/DATABASE_URL não definido");
+        return;
+    };
+    let now = chrono::Utc::now();
+    let mut fresh = LogRecord::new(now, "info", "zylara_api::http", "http_request");
+    fresh.request_id = Some("req-test".into());
+    fresh.method = Some("GET".into());
+    fresh.path = Some("/v1/models".into());
+    fresh.route = Some("/v1/models".into());
+    fresh.status = Some(200);
+    fresh.latency_ms = Some(12);
+    fresh.user_id = Some(Uuid::new_v4());
+    fresh.metadata = json!({ "input_tokens": 10 });
+    let expired = LogRecord::new(
+        now - chrono::Duration::days(40),
+        "warn",
+        "zylara_api::test",
+        "registro antigo",
+    );
+
+    zylara_api::logging::store::insert_records(&env.pool, &[fresh, expired])
+        .await
+        .expect("insert active_logs");
+    let removed = zylara_api::logging::store::cleanup_active_logs(&env.pool, 30)
+        .await
+        .expect("cleanup active_logs");
+    assert_eq!(removed, 1);
+
+    let rows = sqlx::query(
+        "SELECT level, target, message, request_id, method, path, status, latency_ms, user_id, metadata
+           FROM active_logs",
+    )
+    .fetch_all(&env.pool)
+    .await
+    .expect("select active_logs");
+    assert_eq!(rows.len(), 1);
+    let row = &rows[0];
+    assert_eq!(row.get::<String, _>("level"), "info");
+    assert_eq!(row.get::<String, _>("target"), "zylara_api::http");
+    assert_eq!(row.get::<String, _>("message"), "http_request");
+    assert_eq!(
+        row.get::<Option<String>, _>("request_id").as_deref(),
+        Some("req-test")
+    );
+    assert_eq!(row.get::<Option<String>, _>("method").as_deref(), Some("GET"));
+    assert_eq!(row.get::<Option<String>, _>("path").as_deref(), Some("/v1/models"));
+    assert_eq!(row.get::<Option<i32>, _>("status"), Some(200));
+    assert_eq!(row.get::<Option<i64>, _>("latency_ms"), Some(12));
+    assert!(row.get::<Option<Uuid>, _>("user_id").is_some());
+    assert_eq!(row.get::<Value, _>("metadata")["input_tokens"], 10);
+}
+
+#[tokio::test]
+async fn request_middleware_persists_access_logs_with_actor_and_request_id() {
+    use std::sync::atomic::AtomicU64;
+    use sqlx::Row;
+    use tokio::sync::{mpsc, oneshot};
+    use tracing::instrument::WithSubscriber;
+    use tracing_subscriber::prelude::*;
+    use zylara_api::logging::layer::DatabaseLogLayer;
+    use zylara_api::logging::store::{self, WriterCommand};
+
+    let _guard = test_lock().lock().await;
+    let Some(env) = setup_env(false).await else {
+        eprintln!("ignored: TEST_DATABASE_URL/DATABASE_URL não definido");
+        return;
+    };
+    let (tx, rx) = mpsc::channel(64);
+    let dropped = Arc::new(AtomicU64::new(0));
+    let cmd_tx = store::spawn_writer(rx, dropped.clone());
+    cmd_tx
+        .send(WriterCommand::SetPool(env.pool.clone()))
+        .await
+        .expect("set pool");
+
+    // 401 route: access log at WARN with stable error code.
+    let subscriber = tracing_subscriber::registry().with(DatabaseLogLayer::new(tx.clone(), dropped.clone()));
+    let (status, headers, _) = send(&env.app, get_request("/v1/models", &[]))
+        .with_subscriber(subscriber)
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let unauth_request_id = headers
+        .get("x-request-id")
+        .and_then(|value| value.to_str().ok())
+        .expect("x-request-id")
+        .to_string();
+    assert!(Uuid::parse_str(&unauth_request_id).is_ok());
+
+    // Authenticated inference route: access log carries user_id/api_key_id.
+    let session = bootstrap_user(&env, "logging-access@example.com").await;
+    let api_key = create_api_key(&env, &session.access_token).await;
+    let auth = bearer(&api_key);
+    let subscriber = tracing_subscriber::registry().with(DatabaseLogLayer::new(tx, dropped));
+    let (status, headers, _) = send(&env.app, get_request("/v1/models", &[("authorization", &auth)]))
+        .with_subscriber(subscriber)
+        .await;
+    // Catálogo ainda não sincronizado neste banco de teste: o erro 503 é
+    // registrado no access log com o ator autenticado e o código estável.
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    let auth_request_id = headers
+        .get("x-request-id")
+        .and_then(|value| value.to_str().ok())
+        .expect("x-request-id")
+        .to_string();
+
+    let (ack_tx, ack_rx) = oneshot::channel();
+    cmd_tx
+        .send(WriterCommand::Flush(ack_tx))
+        .await
+        .expect("flush command");
+    tokio::time::timeout(std::time::Duration::from_secs(5), ack_rx)
+        .await
+        .expect("flush timeout")
+        .expect("flush ack");
+
+    let row = sqlx::query(
+        "SELECT level, method, path, route, status, error_code, ip_hash, user_id, api_key_id
+           FROM active_logs
+          WHERE request_id = $1 AND target = 'zylara_api::http'
+          ORDER BY id DESC LIMIT 1",
+    )
+    .bind(&unauth_request_id)
+    .fetch_optional(&env.pool)
+    .await
+    .expect("select access log")
+    .expect("access log 401 persistido");
+    assert_eq!(row.get::<String, _>("level"), "warn");
+    assert_eq!(row.get::<Option<String>, _>("method").as_deref(), Some("GET"));
+    assert_eq!(row.get::<Option<String>, _>("path").as_deref(), Some("/v1/models"));
+    assert_eq!(row.get::<Option<String>, _>("route").as_deref(), Some("/v1/models"));
+    assert_eq!(row.get::<Option<i32>, _>("status"), Some(401));
+    assert_eq!(
+        row.get::<Option<String>, _>("error_code").as_deref(),
+        Some("invalid_api_key")
+    );
+    assert!(row.get::<Option<String>, _>("ip_hash").is_some());
+
+    let row = sqlx::query(
+        "SELECT level, status, error_code, user_id, api_key_id
+           FROM active_logs
+          WHERE request_id = $1 AND target = 'zylara_api::http'
+          ORDER BY id DESC LIMIT 1",
+    )
+    .bind(&auth_request_id)
+    .fetch_optional(&env.pool)
+    .await
+    .expect("select access log")
+    .expect("access log 200 persistido");
+    assert_eq!(row.get::<String, _>("level"), "error");
+    assert_eq!(row.get::<Option<i32>, _>("status"), Some(503));
+    assert_eq!(
+        row.get::<Option<String>, _>("error_code").as_deref(),
+        Some("catalog_not_ready")
+    );
+    assert_eq!(row.get::<Option<Uuid>, _>("user_id"), Some(session.user_id));
+    assert!(row.get::<Option<Uuid>, _>("api_key_id").is_some());
 }
 
 #[allow(dead_code)]

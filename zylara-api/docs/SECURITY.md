@@ -17,6 +17,12 @@ rotação de chaves, resposta a incidentes e checklist de produção.
 - **Nunca persistidos**: prompts, respostas de inferência, streams, cabeçalhos
   de autorização, chaves de API em texto plano, dados de cartão (Stripe Checkout
   hospedado).
+- **Logs operacionais (`active_logs`)**: o console e o Postgres recebem eventos
+  estruturados sanitizados (request id, método, path sem query, status, latência,
+  ator, `error_code`, upstream/modelo e metadados de uso). Nunca são persistidos
+  prompts, respostas, corpos, cookies, headers de autorização, query strings,
+  e-mails, tokens ou API keys; IP e User-Agent só como hash e segredos
+  conhecidos são redigidos/truncados antes de console e banco.
 - **Metadados**: uso guarda modelo, tokens, custo, latência e status; ledger
   guarda valores, referências e metadados operacionais sem IDs Stripe em claro.
 
@@ -40,6 +46,7 @@ confirmar que não há ciphertexts usando-a (prefixo `v1:<key_id>:`).
 | `api_keys` | 365 dias | revogação lógica; `expires_at` impede uso |
 | `usage_records`, `credit_ledger` | obrigação financeira/contratual | não apagar automaticamente; anonimizar apenas se exigido legalmente |
 | `security_audit_log` | 1 ano (recomendado) | política do operador; IP/User-Agent apenas como hash |
+| `active_logs` | `ACTIVE_LOG_RETENTION_DAYS` (padrão 30 dias) | `cleanup_active_logs` horário por `occurred_at`; sem corpos/segredos, IP/UA como hash |
 | `stripe_events` | 180 dias (recomendado) | após processado; nunca apagar eventos `processing`/`failed` sem investigação |
 
 Não há endpoint de exclusão/exportação de conta nesta versão; solicitações LGPD
@@ -63,6 +70,9 @@ devem ser tratadas pelo operador com backup e trilha de auditoria.
    `status='failed'` em `stripe_events`, preços anômalos no sync, erros de
    decriptação e crescimento de `security_audit_log`.
 8. Remover chaves de desenvolvimento e credenciais padrão do ambiente.
+9. `GET /healthz` é público por design: monitore status HTTP/`checks`, mantenha
+   `HEALTH_RPM` (padrão 120/min por IP) e não coloque segredos em respostas;
+   detalhes de falha ficam nos logs e em `active_logs` (retenção padrão 30 dias).
 
 ## 4. Rotação de segredos
 

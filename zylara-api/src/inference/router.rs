@@ -1,6 +1,6 @@
 //! Inference HTTP handlers and `/v1/models`.
 
-use axum::extract::{Path, State};
+use axum::extract::{Extension, Path, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
@@ -11,6 +11,7 @@ use crate::auth::require_api_key;
 use crate::error::ErrorStyle;
 use crate::inference::proxy::{handle_proxy, ProxyRequest};
 use crate::inference::usage_parse::Protocol;
+use crate::logging::RequestId;
 use crate::models::ModelRegistry;
 use crate::state::AppState;
 
@@ -67,6 +68,7 @@ async fn models_inner(
 /// `POST /v1/chat/completions`.
 pub async fn chat_completions(
     State(state): State<AppState>,
+    Extension(request_id): Extension<RequestId>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
@@ -74,6 +76,7 @@ pub async fn chat_completions(
         state,
         headers,
         ProxyRequest {
+            request_id: Some(request_id.0),
             protocol: Protocol::OpenAiChat,
             path_model: None,
             google_action: None,
@@ -86,6 +89,7 @@ pub async fn chat_completions(
 /// `POST /v1/responses`.
 pub async fn responses(
     State(state): State<AppState>,
+    Extension(request_id): Extension<RequestId>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
@@ -93,6 +97,7 @@ pub async fn responses(
         state,
         headers,
         ProxyRequest {
+            request_id: Some(request_id.0),
             protocol: Protocol::OpenAiResponses,
             path_model: None,
             google_action: None,
@@ -105,6 +110,7 @@ pub async fn responses(
 /// `POST /v1/messages`.
 pub async fn messages(
     State(state): State<AppState>,
+    Extension(request_id): Extension<RequestId>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
@@ -112,6 +118,7 @@ pub async fn messages(
         state,
         headers,
         ProxyRequest {
+            request_id: Some(request_id.0),
             protocol: Protocol::Anthropic,
             path_model: None,
             google_action: None,
@@ -124,6 +131,7 @@ pub async fn messages(
 /// `POST /v1beta/models/{model}:streamGenerateContent` and `:generateContent`.
 pub async fn google_generate(
     State(state): State<AppState>,
+    Extension(request_id): Extension<RequestId>,
     headers: HeaderMap,
     Path(model_action): Path<String>,
     body: Bytes,
@@ -136,6 +144,7 @@ pub async fn google_generate(
         state,
         headers,
         ProxyRequest {
+            request_id: Some(request_id.0),
             protocol: Protocol::Google,
             path_model: Some(model),
             google_action: action,

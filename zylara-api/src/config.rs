@@ -158,6 +158,10 @@ pub struct Config {
     pub streaming_total_timeout_secs: u64,
     pub non_streaming_timeout_secs: u64,
     pub inference_concurrency: usize,
+    /// Dias de retenção dos logs operacionais em `active_logs`.
+    pub active_log_retention_days: i64,
+    /// Requisições por minuto (por IP) permitidas em `GET /healthz`; 0 desativa.
+    pub health_rpm: u32,
     pub price_max_change_factor: f64,
     pub trusted_proxy_cidrs: Vec<IpNet>,
     pub crypto: Crypto,
@@ -331,6 +335,13 @@ impl Config {
             "PRICE_MAX_CHANGE_FACTOR precisa ser um número finito maior que 1"
         );
 
+        let active_log_retention_days = env_i64("ACTIVE_LOG_RETENTION_DAYS", 30);
+        anyhow::ensure!(
+            (1..=3650).contains(&active_log_retention_days),
+            "ACTIVE_LOG_RETENTION_DAYS inválido (use 1 a 3650 dias): {active_log_retention_days}"
+        );
+        let health_rpm = env_u32("HEALTH_RPM", 120);
+
         let crypto = match (
             env_non_empty("DATA_ENCRYPTION_KEYS"),
             env_non_empty("BLIND_INDEX_KEY"),
@@ -402,6 +413,8 @@ impl Config {
             streaming_total_timeout_secs: env_u64("STREAMING_TOTAL_TIMEOUT_SECS", 1800),
             non_streaming_timeout_secs: env_u64("NON_STREAMING_TIMEOUT_SECS", 120),
             inference_concurrency: env_u64("INFERENCE_CONCURRENCY", 64).max(1) as usize,
+            active_log_retention_days,
+            health_rpm,
             price_max_change_factor,
             trusted_proxy_cidrs,
             crypto,
@@ -412,6 +425,15 @@ impl Config {
 
     pub fn is_production(&self) -> bool {
         self.environment.is_production()
+    }
+
+    /// Nome público do ambiente exposto no healthcheck (`production`/`development`).
+    pub fn environment_name(&self) -> &'static str {
+        if self.is_production() {
+            "production"
+        } else {
+            "development"
+        }
     }
 
     fn validate(&self) -> Result<()> {
@@ -530,6 +552,8 @@ impl Config {
             streaming_total_timeout_secs: 1800,
             non_streaming_timeout_secs: 120,
             inference_concurrency: 64,
+            active_log_retention_days: 30,
+            health_rpm: 120,
             price_max_change_factor: 5.0,
             trusted_proxy_cidrs: Vec::new(),
             crypto: Crypto::for_tests(),
