@@ -511,7 +511,7 @@
     "steps_one": "{{count}} step",
     "steps_other": "{{count}} steps",
     "tokens": "{{tokens}} tokens",
-    "effort": "effort {{effort}}",
+    "effort": "Effort: {{effort}}",
     "openChat": "Open chat",
     "subagentDefault": "Subagent",
     "subagentAlreadyOpen": "This subagent is already open in a tab."

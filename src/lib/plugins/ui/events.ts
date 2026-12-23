@@ -40,11 +40,48 @@ export function emitPluginEvent(name: string, detail: Record<string, unknown>): 
   }
 }
 
+/**
+ * Broadcasts a harness mode toggle: forwards the normalized `mode/changed`
+ * event to subscribed plugins and wakes every composer chip so multiple
+ * layouts/composers stay in sync.
+ */
+export function emitPluginModeChanged(
+  conversationId: string | null | undefined,
+  mode: string,
+  active: boolean,
+): void {
+  emitPluginEvent('mode/changed', { conversationId: conversationId ?? null, mode, active });
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('zylara:plugin-mode-changed', {
+        detail: { conversationId: conversationId ?? null, mode, active },
+      }),
+    );
+  }
+}
+
+function conversationSignature(): string {
+  const state = useChatStore.getState();
+  const activeId = state.activeId;
+  if (!activeId) return '';
+  const conversation = state.conversations.find((entry) => entry.id === activeId);
+  if (!conversation) return activeId;
+  return [
+    activeId,
+    conversation.updatedAt ?? '',
+    conversation.title ?? '',
+    conversation.messageCount ?? '',
+    conversation.pinned ? '1' : '0',
+    conversation.lastStatus ?? '',
+  ].join(':');
+}
+
 /** Subscribes to host stores and forwards normalized events. */
 export function startPluginEventBridge(): () => void {
   let lastLayout = useUiStore.getState().layoutMode;
   let lastPage = '';
   let lastConversation = useChatStore.getState().activeId;
+  let lastConversationSignature = conversationSignature();
   let lastStreaming = useChatStore.getState().streaming;
   let lastMessageCount = 0;
   let lastDock = '';
@@ -91,6 +128,13 @@ export function startPluginEventBridge(): () => void {
         layout: useUiStore.getState().layoutMode,
       });
       lastMessageCount = readMessages();
+    }
+    const signature = conversationSignature();
+    if (signature !== lastConversationSignature) {
+      lastConversationSignature = signature;
+      if (state.activeId) {
+        emitPluginEvent('conversation/updated', { conversationId: state.activeId });
+      }
     }
     const count = readMessages();
     if (count > lastMessageCount && state.activeId) {

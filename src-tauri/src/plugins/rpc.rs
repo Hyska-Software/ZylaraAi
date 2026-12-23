@@ -5,7 +5,7 @@
 //! is allowlisted, HTTPS-only, redirect-revalidated and blocks loopback/private
 //! targets (including DNS answers).
 
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::Path;
 use std::time::Duration;
 
@@ -20,48 +20,137 @@ use super::PluginManager;
 const MAX_SETTINGS_JSON: usize = 256 * 1024;
 const MAX_NET_REDIRECTS: usize = 3;
 
+const MAX_PACKAGE_REDIRECTS: usize = 3;
+
+/// Result of a bounded, SSRF-hardened HTTPS GET.
+pub struct SafeFetch {
+    /// HTTP status (200, 304, …).
+    pub status: u16,
+    pub body: Vec<u8>,
+    pub etag: Option<String>,
+}
+
 /// Downloads a plugin package without trusting the network stack.
 ///
 /// The shared `AppState::http` client follows redirects to any host (including
-/// loopback and link-local metadata endpoints), so package download paths use
-/// this helper instead: HTTPS only, one validated DNS pin per hop, redirects
-/// followed manually (max 3) and every hop re-checked against `is_forbidden_ip`.
+/// loopback and link-local metadata endpoints), so package and registry
+/// downloads use this helper instead: HTTPS only, no URL credentials, one
+/// validated DNS pin per hop, redirects followed manually (max 3) and every hop
+/// re-checked against `is_forbidden_ip`.
 pub async fn fetch_package_bytes(url: &str, limit: usize, timeout: Duration) -> Result<Vec<u8>> {
+    let fetched = fetch_url(url, limit, timeout, None).await?;
+    if fetched.status == 304 {
+        bail!("PLUGIN_PACKAGE_HTTP: unexpected 304 response");
+    }
+    Ok(fetched.body)
+}
+
+/// Canonical host plus DNS answers for a URL. Literal IPv4/IPv6 hosts never hit
+/// the resolver (so `[::1]`/`::1` rules cannot be skipped by bracketed parsing),
+/// and domain lookups are bounded by the request timeout.
+async fn resolve_url_host(
+    url: &url::Url,
+    timeout: Duration,
+    prefix: &str,
+) -> Result<(String, bool, Vec<SocketAddr>)> {
+    let port = url.port_or_known_default().unwrap_or(443);
+    match url.host() {
+        Some(url::Host::Ipv4(ip)) => Ok((
+            ip.to_string(),
+            false,
+            vec![SocketAddr::new(IpAddr::V4(ip), port)],
+        )),
+        Some(url::Host::Ipv6(ip)) => Ok((
+            ip.to_string(),
+            false,
+            vec![SocketAddr::new(IpAddr::V6(ip), port)],
+        )),
+        Some(url::Host::Domain(domain)) => {
+            let host = permissions::canonical_net_host(domain)
+                .ok_or_else(|| anyhow::anyhow!("{prefix}: invalid host"))?;
+            let lookup = tokio::net::lookup_host((host.as_str(), port));
+            let resolved = tokio::time::timeout(timeout, lookup)
+                .await
+                .map_err(|_| anyhow::anyhow!("{prefix}: host resolution timed out"))?
+                .with_context(|| format!("{prefix}: cannot resolve host"))?;
+            let addresses = resolved.collect::<Vec<_>>();
+            if addresses.is_empty() {
+                bail!("{prefix}: host did not resolve");
+            }
+            Ok((host, true, addresses))
+        }
+        None => bail!("{prefix}: URL has no host"),
+    }
+}
+
+fn pinned_client(
+    host: &str,
+    is_domain: bool,
+    addresses: &[SocketAddr],
+    timeout: Duration,
+) -> Result<reqwest::Client> {
+    let mut builder = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(timeout)
+        .user_agent(format!("Zylara/{}", env!("CARGO_PKG_VERSION")));
+    if is_domain {
+        for address in addresses {
+            builder = builder.resolve(host, *address);
+        }
+    }
+    builder.build().context("cannot build HTTP client")
+}
+
+/// Safe conditional GET used by the store (ETag → 304 without a body).
+pub async fn fetch_url(
+    url: &str,
+    limit: usize,
+    timeout: Duration,
+    etag: Option<&str>,
+) -> Result<SafeFetch> {
     let mut current = url::Url::parse(url).context("PLUGIN_PACKAGE_URL: invalid URL")?;
-    for redirect in 0..=MAX_NET_REDIRECTS {
+    for redirect in 0..=MAX_PACKAGE_REDIRECTS {
         if current.scheme() != "https" {
-            bail!("PLUGIN_PACKAGE_URL: package URL must use https");
+            bail!("PLUGIN_PACKAGE_URL: URL must use https");
         }
-        let host = current
-            .host_str()
-            .ok_or_else(|| anyhow::anyhow!("PLUGIN_PACKAGE_URL: URL has no host"))?
-            .to_string();
-        let port = current.port_or_known_default().unwrap_or(443);
-        let addresses = tokio::net::lookup_host((host.as_str(), port))
-            .await
-            .context("PLUGIN_PACKAGE_URL: cannot resolve host")?
-            .collect::<Vec<_>>();
-        if addresses.is_empty() {
-            bail!("PLUGIN_PACKAGE_URL: host did not resolve");
+        if !current.username().is_empty() || current.password().is_some() {
+            bail!("PLUGIN_PACKAGE_URL: credentials in URL are not allowed");
         }
+        let (host, is_domain, addresses) =
+            resolve_url_host(&current, timeout, "PLUGIN_PACKAGE_URL").await?;
         if addresses.iter().any(|address| is_forbidden_ip(address.ip())) {
             bail!("PLUGIN_PACKAGE_URL: private/loopback target is not allowed");
         }
-        let mut builder = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(timeout)
-            .user_agent(format!("Zylara/{}", env!("CARGO_PKG_VERSION")));
-        for address in &addresses {
-            builder = builder.resolve(&host, *address);
+        let client = pinned_client(&host, is_domain, &addresses, timeout)?;
+        let mut request = client.get(current.clone());
+        // The ETag belongs to the original resource; do not forward it across
+        // an origin/host redirect.
+        if redirect == 0 {
+            if let Some(etag) = etag.filter(|value| !value.trim().is_empty()) {
+                request = request.header(reqwest::header::IF_NONE_MATCH, etag);
+            }
         }
-        let client = builder.build().context("cannot build HTTP client")?;
-        let response = client
-            .get(current.clone())
+        let response = request
             .send()
             .await
             .context("PLUGIN_PACKAGE_HTTP: download failed")?;
         let status = response.status();
-        if matches!(status.as_u16(), 301 | 302 | 303 | 307 | 308) && redirect < MAX_NET_REDIRECTS {
+        let response_etag = response
+            .headers()
+            .get(reqwest::header::ETAG)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_string);
+        if status == reqwest::StatusCode::NOT_MODIFIED {
+            return Ok(SafeFetch {
+                status: status.as_u16(),
+                body: Vec::new(),
+                etag: response_etag,
+            });
+        }
+        if matches!(status.as_u16(), 301 | 302 | 303 | 307 | 308) {
+            if redirect >= MAX_PACKAGE_REDIRECTS {
+                bail!("PLUGIN_PACKAGE_HTTP: too many redirects");
+            }
             let location = response
                 .headers()
                 .get(reqwest::header::LOCATION)
@@ -75,13 +164,27 @@ pub async fn fetch_package_bytes(url: &str, limit: usize, timeout: Duration) -> 
         }
         let mut bytes = Vec::new();
         let mut response = response;
-        while let Some(chunk) = response.chunk().await.context("PLUGIN_PACKAGE_HTTP: stream failed")? {
-            if bytes.len() + chunk.len() > limit {
-                bail!("PLUGIN_PACKAGE_TOO_LARGE: package exceeds the limit");
+        if response
+            .content_length()
+            .is_some_and(|length| length > limit as u64)
+        {
+            bail!("PLUGIN_PACKAGE_TOO_LARGE: response exceeds the limit");
+        }
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .context("PLUGIN_PACKAGE_HTTP: stream failed")?
+        {
+            if bytes.len().saturating_add(chunk.len()) > limit {
+                bail!("PLUGIN_PACKAGE_TOO_LARGE: response exceeds the limit");
             }
             bytes.extend_from_slice(&chunk);
         }
-        return Ok(bytes);
+        return Ok(SafeFetch {
+            status: status.as_u16(),
+            body: bytes,
+            etag: response_etag,
+        });
     }
     bail!("PLUGIN_PACKAGE_HTTP: too many redirects")
 }
@@ -96,7 +199,9 @@ fn params_size(params: &Value) -> Option<usize> {
 fn origin_of(url: &url::Url) -> (String, String, u16) {
     (
         url.scheme().to_string(),
-        url.host_str().unwrap_or_default().to_ascii_lowercase(),
+        url.host_str()
+            .and_then(permissions::canonical_net_host)
+            .unwrap_or_default(),
         url.port_or_known_default().unwrap_or(0),
     )
 }
@@ -244,9 +349,11 @@ impl PluginManager {
         let previous = self
             .db()
             .plugin_state_get(plugin_id, &key)?
-            .map(|raw| raw.len() as u64)
+            .map(|raw| key.len() as u64 + raw.len() as u64)
             .unwrap_or(0);
-        let next = current.saturating_sub(previous).saturating_add(raw.len() as u64);
+        let next = current
+            .saturating_sub(previous)
+            .saturating_add(key.len() as u64 + raw.len() as u64);
         if next > contract::limits().kv_bytes {
             bail!("PLUGIN_QUOTA_KV: plugin storage exceeds the 5 MiB limit");
         }
@@ -307,6 +414,20 @@ impl PluginManager {
         let raw = serde_json::to_string(&value)?;
         if raw.len() > MAX_SETTINGS_JSON {
             bail!("PLUGIN_QUOTA_SETTINGS: setting exceeds 256 KiB");
+        }
+        let _guard = self.kv_lock.lock();
+        let current = self.db().plugin_data_bytes(plugin_id).unwrap_or(0);
+        let previous = self
+            .db()
+            .plugin_setting_get(plugin_id, &key)?
+            .map(|raw| key.len() as u64 + raw.len() as u64)
+            .unwrap_or(0);
+        let next = current
+            .saturating_sub(previous)
+            .saturating_add(key.len() as u64)
+            .saturating_add(raw.len() as u64);
+        if next > contract::limits().data_bytes {
+            bail!("PLUGIN_QUOTA_DATA: plugin data exceeds the 100 MiB limit");
         }
         self.db().plugin_setting_set(plugin_id, &key, &raw)?;
         Ok(json!({ "ok": true }))
@@ -372,16 +493,26 @@ impl PluginManager {
         if text.trim().is_empty() {
             bail!("PLUGIN_RPC_INVALID: draft text is required");
         }
+        let active = self.active_conversation().ok_or_else(|| {
+            anyhow::anyhow!("PLUGIN_NO_ACTIVE_CONVERSATION: select a conversation first")
+        })?;
+        let requested = params
+            .get("conversationId")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
+        if let Some(requested) = requested {
+            if requested != active {
+                bail!("PLUGIN_PERMISSION_DENIED: `{requested}` is not the selected conversation");
+            }
+        }
+        let conversation_id = active;
         let mode = params
             .get("mode")
             .and_then(Value::as_str)
             .filter(|mode| matches!(*mode, "append" | "replace" | "prepend"))
             .unwrap_or("append")
             .to_string();
-        let conversation_id = params
-            .get("conversationId")
-            .and_then(Value::as_str)
-            .map(str::to_string);
         if let Some(app) = self.app() {
             use tauri::Emitter;
             let _ = app.emit(
@@ -394,7 +525,7 @@ impl PluginManager {
                 }),
             );
         }
-        Ok(json!({ "ok": true }))
+        Ok(json!({ "ok": true, "conversationId": conversation_id }))
     }
 
     fn log_rpc(&self, plugin_id: &str, params: &Value) -> Result<Value> {
@@ -474,22 +605,25 @@ impl PluginManager {
 
     fn chat_read(&self, _plugin_id: &str, grants: &[String], params: &Value) -> Result<Value> {
         permissions::require(grants, "chat.read")?;
+        let active = self.active_conversation().ok_or_else(|| {
+            anyhow::anyhow!("PLUGIN_NO_ACTIVE_CONVERSATION: select a conversation first")
+        })?;
         let conversation_id = params
             .get("conversationId")
             .and_then(Value::as_str)
-            .unwrap_or_default();
-        if conversation_id.is_empty() {
-            bail!("PLUGIN_RPC_INVALID: conversationId is required");
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| anyhow::anyhow!("PLUGIN_RPC_INVALID: conversationId is required"))?;
+        if conversation_id != active {
+            bail!("PLUGIN_PERMISSION_DENIED: `{conversation_id}` is not the selected conversation");
         }
-        let Some(detail) = self.db().get_conversation_detail(conversation_id)? else {
+        let Some(conversation) = self.db().get_conversation(conversation_id)? else {
             bail!("PLUGIN_RPC_NOT_FOUND: conversation not found");
         };
-        let messages: Vec<Value> = detail
-            .messages
+        let messages: Vec<Value> = self
+            .db()
+            .list_recent_messages(conversation_id, 100)?
             .iter()
-            .rev()
-            .take(100)
-            .rev()
             .map(|message| {
                 json!({
                     "id": message.id,
@@ -505,11 +639,11 @@ impl PluginManager {
             .collect();
         Ok(json!({
             "conversation": {
-                "id": detail.conversation.id,
-                "title": detail.conversation.title,
-                "mode": detail.conversation.mode,
-                "providerId": detail.conversation.provider_id,
-                "modelId": detail.conversation.model_id,
+                "id": conversation.id,
+                "title": conversation.title,
+                "mode": conversation.mode,
+                "providerId": conversation.provider_id,
+                "modelId": conversation.model_id,
             },
             "messages": messages,
         }))
@@ -517,21 +651,22 @@ impl PluginManager {
 
     fn chat_list(&self, _plugin_id: &str, grants: &[String]) -> Result<Value> {
         permissions::require(grants, "chat.read")?;
+        let Some(active) = self.active_conversation() else {
+            return Ok(json!({ "conversations": [] }));
+        };
         let conversations = self
             .db()
-            .list_conversations()?
-            .into_iter()
-            .take(200)
+            .get_conversation(&active)?
             .map(|conversation| {
-                json!({
+                vec![json!({
                     "id": conversation.id,
                     "title": conversation.title,
                     "mode": conversation.mode,
                     "updatedAt": conversation.updated_at,
                     "messageCount": conversation.message_count,
-                })
+                })]
             })
-            .collect::<Vec<_>>();
+            .unwrap_or_default();
         Ok(json!({ "conversations": conversations }))
     }
 
@@ -630,31 +765,15 @@ impl PluginManager {
         let mut final_url = current.to_string();
         for redirect in 0..=MAX_NET_REDIRECTS {
             self.validate_net_url(&current, grants)?;
-            let host = current
-                .host_str()
-                .ok_or_else(|| anyhow::anyhow!("PLUGIN_NET_BLOCKED: URL has no host"))?
-                .to_string();
-            let port = current.port_or_known_default().unwrap_or(443);
-            let addresses = tokio::net::lookup_host((host.as_str(), port))
-                .await
-                .context("cannot resolve host")?
-                .collect::<Vec<_>>();
-            if addresses.is_empty() {
-                bail!("PLUGIN_NET_BLOCKED: host did not resolve");
-            }
+            let timeout_duration = Duration::from_secs(timeout);
+            let (host, is_domain, addresses) =
+                resolve_url_host(&current, timeout_duration, "PLUGIN_NET_BLOCKED").await?;
             for address in &addresses {
                 if is_forbidden_ip(address.ip()) {
                     bail!("PLUGIN_NET_BLOCKED: private/loopback target");
                 }
             }
-            let mut builder = reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .timeout(Duration::from_secs(timeout))
-                .user_agent(format!("Zylara/{}", env!("CARGO_PKG_VERSION")));
-            for address in &addresses {
-                builder = builder.resolve(&host, *address);
-            }
-            let client = builder.build().context("cannot build HTTP client")?;
+            let client = pinned_client(&host, is_domain, &addresses, timeout_duration)?;
             let request = client
                 .request(
                     reqwest::Method::from_bytes(method.as_bytes()).context("invalid method")?,
@@ -730,8 +849,8 @@ impl PluginManager {
         }
         let host = url
             .host_str()
-            .ok_or_else(|| anyhow::anyhow!("PLUGIN_NET_BLOCKED: URL has no host"))?
-            .to_ascii_lowercase();
+            .and_then(permissions::canonical_net_host)
+            .ok_or_else(|| anyhow::anyhow!("PLUGIN_NET_BLOCKED: URL has no host"))?;
         if matches!(
             host.as_str(),
             "localhost" | "metadata.google.internal" | "metadata" | "instance-data"
@@ -775,8 +894,21 @@ impl PluginManager {
     /// path is re-canonicalized and the metadata compared (`std` exposes no
     /// portable file id on Windows).
     fn open_verified(path: &Path) -> Result<std::fs::File> {
+        Self::open_verified_with(path, false)
+    }
+
+    /// Same identity/no-follow checks as [`Self::open_verified`], but opens for
+    /// writing so `fs.write` can truncate and overwrite an existing file.
+    fn open_verified_for_write(path: &Path) -> Result<std::fs::File> {
+        Self::open_verified_with(path, true)
+    }
+
+    fn open_verified_with(path: &Path, writable: bool) -> Result<std::fs::File> {
         let mut options = std::fs::OpenOptions::new();
         options.read(true);
+        if writable {
+            options.write(true);
+        }
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt as _;
@@ -886,8 +1018,8 @@ impl PluginManager {
             Ok(file) => file,
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
                 // Existing file: verify the handle is the path that passed the
-                // grant check, then truncate through the handle (never by path).
-                let file = Self::open_verified(&path)?;
+                // grant check, then truncate through the writable handle.
+                let file = Self::open_verified_for_write(&path)?;
                 file.set_len(0)?;
                 file
             }
@@ -944,34 +1076,69 @@ impl PluginManager {
     }
 }
 
-fn is_forbidden_ip(ip: IpAddr) -> bool {
-    // IPv4-mapped IPv6 (`::ffff:127.0.0.1`) reaches the same host as the v4
-    // address, so it must be classified by its v4 form.
-    if let IpAddr::V6(v6) = ip {
-        if let Some(v4) = v6.to_ipv4_mapped() {
-            return is_forbidden_ip(IpAddr::V4(v4));
-        }
-    }
+pub fn is_forbidden_ip(ip: IpAddr) -> bool {
     match ip {
-        IpAddr::V4(ip) => {
-            ip.is_private()
-                || ip.is_loopback()
-                || ip.is_link_local()
-                || ip.is_broadcast()
-                || ip.is_documentation()
-                || ip.is_unspecified()
-                || ip.octets()[0] == 0
-                || (ip.octets()[0] == 100 && (64..=127).contains(&ip.octets()[1]))
-                || ip == Ipv4Addr::new(169, 254, 169, 254)
-        }
+        IpAddr::V4(ip) => is_forbidden_v4(ip),
         IpAddr::V6(ip) => {
+            // IPv4-mapped (`::ffff:127.0.0.1`) and IPv4-compatible (`::127.0.0.1`)
+            // addresses reach the same v4 host.
+            if let Some(v4) = ip.to_ipv4_mapped().or_else(|| ip.to_ipv4()) {
+                return is_forbidden_v4(v4);
+            }
+            let segments = ip.segments();
+            // NAT64 well-known prefix 64:ff9b::/96 and 6to4 2002::/16 embed IPv4.
+            if segments[0] == 0x0064
+                && segments[1] == 0xff9b
+                && segments[2..6] == [0, 0, 0, 0]
+            {
+                return is_forbidden_v4(Ipv4Addr::new(
+                    (segments[6] >> 8) as u8,
+                    segments[6] as u8,
+                    (segments[7] >> 8) as u8,
+                    segments[7] as u8,
+                ));
+            }
+            if segments[0] == 0x2002 {
+                return is_forbidden_v4(Ipv4Addr::new(
+                    (segments[1] >> 8) as u8,
+                    segments[1] as u8,
+                    (segments[2] >> 8) as u8,
+                    segments[2] as u8,
+                ));
+            }
             ip.is_loopback()
                 || ip.is_unspecified()
                 || ip.is_unique_local()
                 || ip.is_unicast_link_local()
                 || ip.is_multicast()
+                // Deprecated site-local fec0::/10, discard-only 100::/64,
+                // documentation 2001:db8::/32 and Teredo 2001::/32.
+                || (segments[0] & 0xffc0) == 0xfec0
+                || (segments[0] == 0x0100 && segments[1] == 0 && segments[2] == 0 && segments[3] == 0)
+                || (segments[0] == 0x2001 && segments[1] == 0x0db8)
+                || (segments[0] == 0x2001 && segments[1] == 0x0000)
         }
     }
+}
+
+fn is_forbidden_v4(ip: Ipv4Addr) -> bool {
+    let octets = ip.octets();
+    ip.is_private()
+        || ip.is_loopback()
+        || ip.is_link_local()
+        || ip.is_broadcast()
+        || ip.is_documentation()
+        || ip.is_unspecified()
+        || ip.is_multicast()
+        || octets[0] == 0
+        // Carrier-grade NAT 100.64.0.0/10.
+        || (octets[0] == 100 && (64..=127).contains(&octets[1]))
+        // IETF protocol assignments 192.0.0.0/24, deprecated 6to4 relay
+        // 192.88.99.0/24, benchmarking 198.18.0.0/15 and reserved 240.0.0.0/4.
+        || (octets[0] == 192 && octets[1] == 0 && octets[2] == 0)
+        || (octets[0] == 192 && octets[1] == 88 && octets[2] == 99)
+        || (octets[0] == 198 && (18..=19).contains(&octets[1]))
+        || octets[0] >= 240
 }
 
 #[cfg(test)]

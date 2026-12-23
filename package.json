@@ -1,7 +1,7 @@
 {
   "name": "zylara",
   "private": true,
-  "version": "0.20.0",
+  "version": "0.21.0",
   "type": "module",
   "description": "Zylara — chat desktop com harness de agentes, provedores OpenCode Go e Zen",
   "scripts": {
@@ -28,11 +28,11 @@
     "plugin:pack": "node scripts/plugin/cli.mjs pack",
     "plugin:verify": "node scripts/plugin/cli.mjs verify",
     "plugin:fixtures": "node scripts/plugin/build-fixtures.mjs",
+    "plugin:fixtures:check": "node scripts/plugin/build-fixtures.mjs --check",
     "catalog:sync": "node scripts/sync-catalog.mjs",
     "brand": "node scripts/build-brand.mjs",
-    "verify:models": "node scripts/verify-models.mjs",
     "test": "vitest run",
-    "test:scripts": "node --test scripts/__tests__/catalog-sources.test.mjs scripts/__tests__/plugin-surfaces.test.mjs scripts/__tests__/provider-seeds.test.mjs scripts/__tests__/acp-registry.test.mjs scripts/__tests__/extract-release-notes.test.mjs scripts/__tests__/native-build-env.test.mjs",
+    "test:scripts": "node --test scripts/__tests__/catalog-sources.test.mjs scripts/__tests__/plugin-surfaces.test.mjs scripts/__tests__/provider-seeds.test.mjs scripts/__tests__/acp-registry.test.mjs scripts/__tests__/extract-release-notes.test.mjs scripts/__tests__/native-build-env.test.mjs scripts/__tests__/plugin-package-format.test.mjs scripts/__tests__/plugin-cli.test.mjs scripts/__tests__/plugin-review.test.mjs scripts/__tests__/plugin-create.test.mjs scripts/__tests__/plugin-fixtures.test.mjs",
     "test:installer": "node --test scripts/installer/__tests__/shared.test.mjs scripts/installer/__tests__/config.test.mjs scripts/installer/__tests__/release.test.mjs scripts/installer/__tests__/version.test.mjs scripts/installer/__tests__/unix.test.mjs",
     "test:watch": "vitest",
     "i18n:check": "node scripts/check-i18n.mjs && node scripts/check-ui-copy.mjs && node scripts/check-rust-copy.mjs"

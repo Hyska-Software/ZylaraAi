@@ -43,17 +43,16 @@ function list(values) {
 }
 
 function slotRows() {
-  return (contract.slots ?? [])
-    .filter((slot) => !reservedSlots.has(slot.id))
-    .map((slot) => [
-      `\`${slot.id}\``,
-      slot.kind,
-      slot.scope,
-      list(slot.layouts),
-      list(slot.modes),
-      list(slot.props),
-      slot.description ?? '',
-    ]);
+  return (contract.slots ?? []).map((slot) => [
+    `\`${slot.id}\``,
+    slot.kind,
+    slot.scope,
+    list(slot.layouts),
+    list(slot.modes),
+    list(slot.props),
+    reservedSlots.has(slot.id) ? 'reserved' : 'available',
+    slot.description ?? '',
+  ]);
 }
 
 function componentRows() {
@@ -165,9 +164,9 @@ function contractBlock(kind) {
       '',
       '### Slots',
       '',
-      'Reserved slots are not mounted by this host version; a manifest that targets one is rejected.',
+      'Slots marked `reserved` are not mounted by this host version; a manifest that targets one is rejected.',
       '',
-      table(['Slot', 'Kind', 'Scope', 'Layouts', 'Modes', 'Props', 'Description'], slotRows()),
+      table(['Slot', 'Kind', 'Scope', 'Layouts', 'Modes', 'Props', 'Status', 'Description'], slotRows()),
       '',
       '### Components',
       '',
@@ -178,6 +177,15 @@ function contractBlock(kind) {
       '### Style recipe enums',
       '',
       table(['Recipe key', 'Allowed values'], recipeRows()),
+    );
+  }
+  // Manifest and UI skills both carry the complete generated contract, so the
+  // icon allowlist is generated from `contract.uiIcons` in both places.
+  if (kind === 'manifest' || kind === 'ui') {
+    sections.push(
+      '### Icons accepted by declarative contributions',
+      '',
+      `${list((contract.uiIcons ?? []).map((icon) => `\`${icon}\``))}. Unknown icons fall back to \`Puzzle\`.`,
     );
   }
   if (kind === 'manifest' || kind === 'agent') {
@@ -204,10 +212,6 @@ function contractBlock(kind) {
       '### Theme tokens',
       '',
       table(['Token', 'Class'], themeRows()),
-      '',
-      '### Icons accepted by declarative contributions',
-      '',
-      '`Plug`, `Puzzle`, `Sparkles`, `GitBranch`, `Globe`, `Database`, `Terminal`, `PanelRight`, `LayoutGrid`, `Wand2`, `Bot`, `Zap`, `ListChecks`, `Library`, `Activity`. Unknown icons fall back to `Puzzle`.',
     );
   }
   return sections.join('\n');

@@ -47,6 +47,7 @@ mod update;
 mod workspace;
 
 use tauri::{Emitter, Manager};
+use tauri_plugin_deep_link::DeepLinkExt;
 
 pub fn run() {
     plugins::capture_deep_links(std::env::args());
@@ -95,6 +96,7 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
         // secrets file.
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             if let Some(url) = plugins::capture_deep_links(argv) {
+                plugins::clear_pending_deep_link();
                 let _ = app.emit("zylara:plugin-deep-link", url);
             }
             // A hidden window has no taskbar entry: bring it back instead of
@@ -147,6 +149,20 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             }
         })
         .setup(|app| {
+            // Deep links opened at runtime (`zylara://plugin?...`) arrive
+            // through the deep-link plugin rather than process args.
+            let deep_link_app = app.handle().clone();
+            app.deep_link().on_open_url(move |event| {
+                let urls: Vec<String> = event
+                    .urls()
+                    .into_iter()
+                    .map(|url| url.to_string())
+                    .collect();
+                if let Some(url) = plugins::capture_deep_links(urls) {
+                    plugins::clear_pending_deep_link();
+                    let _ = deep_link_app.emit("zylara:plugin-deep-link", url);
+                }
+            });
             crate::state::ensure_dirs(app.handle()).expect("failed to create app dirs");
             let state = crate::state::AppState::init(app.handle())
                 .expect("failed to initialize Zylara state");
@@ -632,6 +648,8 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::plugins::plugin_runtime_ready,
             commands::plugins::plugin_leave_safe_mode,
             commands::plugins::take_plugin_deep_link,
+            commands::plugins::plugin_set_active_conversation,
+            commands::plugins::rotate_plugin_registry_key,
             commands::plugins::get_plugin_locales,
             commands::plugins::plugin_asset_text,
             commands::plugins::store_refresh,

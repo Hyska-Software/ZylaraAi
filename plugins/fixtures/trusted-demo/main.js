@@ -173,7 +173,7 @@ host.registerPlugin({
       { id: 'lab-runtime', title: 'Runtime lab command', command: 'lab-runtime' },
       () => host.ui.toast('Runtime command', 'Registered by the trusted plugin'),
     );
-    host.events.on('layout/changed', (detail) => {
+    host.on('layout/changed', (detail) => {
       host.log('debug', `layout ${detail.layout}`);
     });
     host.replaceComponent('chat.welcome', WelcomeOverride);

@@ -58,6 +58,9 @@ use permissions::{ERR_PERMISSION_DENIED, ERR_PERMISSION_UNKNOWN};
 
 const STAGING_DIR: &str = ".staging";
 const BOOT_MARKER: &str = "plugin-boot.json";
+/// Base64 image payload cap shared by tool-result validation and conversion.
+const MAX_TOOL_IMAGE_BASE64_BYTES: usize = 6 * 1024 * 1024;
+const MAX_TOOL_SUMMARY_CHARS: usize = 2_000;
 
 static GLOBAL_MANAGER: LazyLock<RwLock<Option<Weak<PluginManager>>>> =
     LazyLock::new(|| RwLock::new(None));
@@ -102,6 +105,12 @@ pub fn capture_deep_links<I: IntoIterator<Item = String>>(args: I) -> Option<Str
 
 pub fn take_pending_deep_link() -> Option<String> {
     PENDING_DEEP_LINK.lock().take()
+}
+
+/// Clears the startup pending link once a runtime event already delivered it,
+/// so a later renderer mount cannot process the same deep link twice.
+pub fn clear_pending_deep_link() {
+    *PENDING_DEEP_LINK.lock() = None;
 }
 
 pub fn set_global_manager(manager: &Arc<PluginManager>) {
@@ -441,8 +450,14 @@ pub struct PluginManager {
     http: reqwest::Client,
     options: RwLock<PluginOptions>,
     forced_safe_mode: RwLock<bool>,
+    /// The explicit `--safe-mode`/`--disable-plugins` flag (or test override).
+    /// Unlike the crash marker this cannot be cleared at runtime.
+    cli_safe_mode: bool,
     state: RwLock<RuntimeState>,
     pending: Mutex<HashMap<String, PendingCall>>,
+    /// Last conversation selected by the user in the host UI. `chat.*` RPCs are
+    /// scoped to this conversation instead of any conversation id a plugin sends.
+    active_conversation: RwLock<Option<String>>,
     /// Sliding one-minute budget per plugin for `plugin_rpc` calls. The broker is
     /// reachable by any mounted sandboxed UI, so an untrusted loop must not be
     /// able to grow the audit table (or the CPU) without bound.
@@ -506,27 +521,9 @@ impl PluginManager {
         url: &str,
         expected_sha256: Option<&str>,
     ) -> Result<PluginRecord> {
-        let parsed = url::Url::parse(url)?;
-        if parsed.scheme() != "https" {
-            bail!("PLUGIN_PACKAGE_URL: package URL must use https");
-        }
-        let mut response = self
-            .http
-            .get(parsed)
-            .timeout(std::time::Duration::from_secs(120))
-            .send()
-            .await?;
-        if !response.status().is_success() {
-            bail!("PLUGIN_PACKAGE_HTTP: status {}", response.status());
-        }
         let limit = contract::limits().trusted_package_bytes as usize;
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await? {
-            if bytes.len() + chunk.len() > limit {
-                bail!("PLUGIN_PACKAGE_TOO_LARGE: package exceeds the limit");
-            }
-            bytes.extend_from_slice(&chunk);
-        }
+        let bytes =
+            rpc::fetch_package_bytes(url, limit, std::time::Duration::from_secs(120)).await?;
         if let Some(expected) = expected_sha256 {
             let actual = signature::sha256_hex(&bytes);
             if !actual.eq_ignore_ascii_case(expected.trim()) {
@@ -551,13 +548,15 @@ impl PluginManager {
         if package.verified.is_none() && !self.options().dev_mode {
             bail!("PLUGIN_UNSIGNED: a signed package is required");
         }
-        let grants = Some(permissions::normalize_permissions(&manifest.permissions));
+        // Fail-closed consent: the agent stages the package with every declared
+        // permission recorded as NOT granted. Activation may only happen after
+        // the user explicitly grants them in the consent flow.
         self.install_package_with_mode(
             package,
             InstallOptions {
                 source: source.to_string(),
                 allow_unsigned: self.options().dev_mode,
-                granted_permissions: grants,
+                granted_permissions: Some(Vec::new()),
             },
             false,
             InstallMode::Agent,
@@ -635,8 +634,10 @@ impl PluginManager {
             http,
             options: RwLock::new(PluginOptions::from_settings(settings, forced)),
             forced_safe_mode: RwLock::new(forced),
+            cli_safe_mode: forced_safe_mode,
             state: RwLock::new(RuntimeState::default()),
             pending: Mutex::new(HashMap::new()),
+            active_conversation: RwLock::new(None),
             rpc_window: Mutex::new(HashMap::new()),
             kv_lock: Mutex::new(()),
             install_lock: Mutex::new(()),
@@ -645,6 +646,11 @@ impl PluginManager {
             integrity_checked: std::sync::atomic::AtomicBool::new(false),
             host_ready: std::sync::atomic::AtomicBool::new(false),
         });
+        // Enforce `limits.auditRetentionDays` at boot; audit rows are tiny but
+        // otherwise grow without bound across upgrades.
+        let retention_ms = contract::limits().audit_retention_days.saturating_mul(86_400_000);
+        let cutoff = crate::domain::now_ms().saturating_sub(retention_ms as i64);
+        let _ = manager.db.plugin_audit_prune(cutoff);
         // Record the self handle once; async registry flows use it to offload
         // their blocking install tail to the Tokio blocking pool.
         let _ = manager.self_ref.set(Arc::downgrade(&manager));
@@ -728,7 +734,7 @@ impl PluginManager {
             } else if options.safe_mode {
                 effective = false;
                 reason = Some("safe_mode".to_string());
-            } else if stored.trusted && !options.allow_trusted {
+            } else if manifest.is_trusted() && !options.allow_trusted {
                 effective = false;
                 reason = Some("trusted_disabled".to_string());
             } else if !manifest.supports_current_app() {
@@ -754,7 +760,16 @@ impl PluginManager {
                 .all(|permission| permissions::granted_any(&grants, permission))
             {
                 effective = false;
-                reason = Some("permissions_incomplete".to_string());
+                reason = Some(
+                    if matches!(
+                        stored.disabled_reason.as_deref(),
+                        Some("activation_required" | "permissions_revoked")
+                    ) {
+                        stored.disabled_reason.clone().unwrap_or_default()
+                    } else {
+                        "permissions_incomplete".to_string()
+                    },
+                );
             }
             if stored.enabled && !effective && reason.as_deref() == Some("missing_files") {
                 let _ =
@@ -1223,6 +1238,21 @@ impl PluginManager {
                 "PLUGIN_NOT_ACTIVE: plugin `{plugin_id}` is not enabled"
             ));
         };
+        // `emit` succeeds even with no listener, so the host-ready flag (set by
+        // `plugin_runtime_ready` when the renderer mounts the runtime) is the
+        // real signal. Check it BEFORE inserting pending state or emitting: a
+        // refused call must never hand code to a renderer that may already have
+        // received the event.
+        let Some(app) = self.app.clone() else {
+            return ToolOutcome::error(
+                "PLUGIN_RUNTIME_UNAVAILABLE: the plugin host is not attached to a window",
+            );
+        };
+        if !self.host_ready.load(std::sync::atomic::Ordering::SeqCst) {
+            return ToolOutcome::error(
+                "PLUGIN_RUNTIME_UNAVAILABLE: the plugin host is not attached to a window",
+            );
+        }
         let wire_name = tool_wire_name(plugin_id, &tool.name);
         let call_id = uuid::Uuid::new_v4().to_string();
         let timeout_secs = tool
@@ -1252,20 +1282,11 @@ impl PluginManager {
             conversation_id: conversation_id.to_string(),
             turn_id: turn_id.to_string(),
         };
-        let emitted = self
-            .app
-            .as_ref()
-            .map(|app| app.emit("zylara:plugin-tool-call", &payload).is_ok())
-            .unwrap_or(false);
-        // `emit` succeeds even with no listener, so the host-ready flag (set by
-        // `plugin_runtime_ready` when the renderer mounts the runtime) is the
-        // real signal. Without it the turn would wait the full timeout for an
-        // answer that can never arrive.
-        if !emitted || !self.host_ready.load(std::sync::atomic::Ordering::SeqCst) {
+        if let Err(error) = app.emit("zylara:plugin-tool-call", &payload) {
             self.pending.lock().remove(&call_id);
-            return ToolOutcome::error(
-                "PLUGIN_RUNTIME_UNAVAILABLE: the plugin host is not attached to a window",
-            );
+            return ToolOutcome::error(format!(
+                "PLUGIN_RUNTIME_UNAVAILABLE: cannot emit the plugin call ({error})"
+            ));
         }
         let _ = self.db.plugin_audit(
             plugin_id,
@@ -1379,18 +1400,35 @@ impl PluginManager {
         if result.content.chars().count() > contract::limits().tool_result_chars * 2 {
             bail!("PLUGIN_RESULT_TOO_LARGE: plugin result exceeds the limit");
         }
+        if result
+            .summary
+            .as_deref()
+            .is_some_and(|summary| summary.chars().count() > MAX_TOOL_SUMMARY_CHARS)
+        {
+            bail!("PLUGIN_RESULT_TOO_LARGE: plugin result summary exceeds the limit");
+        }
         if result.images.len() > 4 {
             bail!("PLUGIN_RESULT_INVALID: at most 4 images per result");
         }
         for image in &result.images {
             if !matches!(
-                image.mime_type.to_ascii_lowercase().as_str(),
+                image.mime_type.trim().to_ascii_lowercase().as_str(),
                 "image/png" | "image/jpeg" | "image/webp" | "image/gif"
             ) {
                 bail!("PLUGIN_RESULT_INVALID: image type `{}` is not allowed", image.mime_type);
             }
-            if image.data_base64.len() > contract::limits().network_bytes as usize {
+            if image.data_base64.len() > MAX_TOOL_IMAGE_BASE64_BYTES {
                 bail!("PLUGIN_RESULT_TOO_LARGE: image exceeds the limit");
+            }
+            let decoded_image = {
+                use base64::Engine as _;
+                base64::engine::general_purpose::STANDARD.decode(image.data_base64.trim())
+            };
+            if image.data_base64.trim().is_empty() || decoded_image.is_err() {
+                bail!("PLUGIN_RESULT_INVALID: image dataBase64 is not valid base64");
+            }
+            if image.width > 16_384 || image.height > 16_384 {
+                bail!("PLUGIN_RESULT_INVALID: image dimensions exceed the limit");
             }
         }
         if let Some(presentation) = &result.presentation {
@@ -1404,7 +1442,19 @@ impl PluginManager {
                     .get("source")
                     .and_then(Value::as_str)
                     .ok_or_else(|| anyhow::anyhow!("PLUGIN_RESULT_INVALID: genui.source is required"))?;
-                let analysis = crate::tools::genui::analyze(source);
+                // A plugin tool may only present GenUI components contributed by
+                // the plugin that owns the pending call.
+                let own_components: Vec<_> =
+                    crate::tools::genui::extension::active_components()
+                        .into_iter()
+                        .filter(|component| component.plugin_id == plugin_id)
+                        .collect();
+                let extra = crate::tools::genui::extension::component_map(&own_components);
+                let analysis = crate::tools::genui::analyze_with_for(
+                    source,
+                    crate::tools::genui::GenUiSurface::Chat,
+                    &extra,
+                );
                 if !analysis.is_ok() {
                     let first = analysis
                         .errors()
@@ -1508,6 +1558,11 @@ impl PluginManager {
         if settings.plugin_safe_mode {
             bail!("PLUGIN_SAFE_MODE: disable safe mode in Settings → Plugins first");
         }
+        if self.cli_safe_mode {
+            bail!(
+                "PLUGIN_SAFE_MODE: the app was started with --safe-mode/--disable-plugins; restart without the flag"
+            );
+        }
         *self.forced_safe_mode.write() = false;
         let next = PluginOptions::from_settings(settings, false);
         *self.options.write() = next;
@@ -1539,6 +1594,22 @@ impl PluginManager {
         let root = dunce::canonicalize(&plugin.root).ok()?;
         let path = dunce::canonicalize(root.join(relative)).ok()?;
         if !path.starts_with(&root) || !path.is_file() {
+            return None;
+        }
+        // Re-check the protected names after resolving links: a symlink with an
+        // innocuous name must not expose signing material inside the root.
+        let canonical_relative = path
+            .strip_prefix(&root)
+            .ok()?
+            .to_string_lossy()
+            .replace('\\', "/")
+            .to_ascii_lowercase();
+        if canonical_relative.ends_with(".key")
+            || canonical_relative.ends_with("/publisher.pem")
+            || canonical_relative == "publisher.pem"
+            || canonical_relative.ends_with("/publisher.pub")
+            || canonical_relative == "publisher.pub"
+        {
             return None;
         }
         Some(path)
@@ -1742,6 +1813,14 @@ impl PluginManager {
         if let Some(verified) = &package.verified {
             self.check_publisher_key(verified, options.allow_unsigned, allow_key_rotation)?;
         }
+        if let Some(reason) = self.db.plugin_revoked(&manifest.id, &manifest.version)? {
+            bail!(
+                "PLUGIN_REVOKED: version {} of `{}` was revoked ({reason})",
+                manifest.version,
+                manifest.id
+            );
+        }
+        self.validate_provider_namespace(&manifest)?;
         package::resolve_tools(&package)?;
         let permissions_list = permissions::normalize_permissions(&manifest.permissions);
         permissions::validate_declared(&permissions_list)?;
@@ -1954,6 +2033,44 @@ impl PluginManager {
             .ok_or_else(|| anyhow::anyhow!("PLUGIN_RECORD_MISSING: installed plugin disappeared"))
     }
 
+    /// Rejects namespaces that sanitize to an existing plugin provider id.
+    /// `provider_id` collapses punctuation, so `com.acme.x` and `com-acme-x`
+    /// could otherwise fight over the same provider/credential slot.
+    fn validate_provider_namespace(&self, manifest: &PluginManifest) -> Result<()> {
+        if manifest.contributes.providers.is_empty() {
+            return Ok(());
+        }
+        let mut own = HashSet::new();
+        for provider in &manifest.contributes.providers {
+            let id = providers_support::provider_id(&manifest.id, &provider.id);
+            if !own.insert(id.clone()) {
+                bail!(
+                    "PLUGIN_PROVIDER_COLLISION: provider namespace `{id}` is declared more than once by `{}`",
+                    manifest.id
+                );
+            }
+        }
+        for stored in self.db.plugin_list()? {
+            if stored.id == manifest.id {
+                continue;
+            }
+            let Ok(other) = serde_json::from_str::<PluginManifest>(&stored.manifest_json) else {
+                continue;
+            };
+            for provider in &other.contributes.providers {
+                let id = providers_support::provider_id(&stored.id, &provider.id);
+                if own.contains(&id) {
+                    bail!(
+                        "PLUGIN_PROVIDER_COLLISION: provider namespace `{id}` of `{}` collides with installed plugin `{}`; uninstall the conflicting plugin first",
+                        manifest.id,
+                        stored.id
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn install_dev_package(
         &self,
         package: package::PackageFiles,
@@ -1961,6 +2078,7 @@ impl PluginManager {
         granted_permissions: Option<Vec<String>>,
     ) -> Result<PluginRecord> {
         let manifest = package.manifest.clone();
+        self.validate_provider_namespace(&manifest)?;
         package::resolve_tools(&package)?;
         permissions::validate_declared(&manifest.permissions)?;
         let granted = self.resolve_grants(&manifest, granted_permissions)?;
@@ -2182,6 +2300,7 @@ impl PluginManager {
         let Some(stored) = self.db.plugin_get(plugin_id)? else {
             bail!("PLUGIN_NOT_FOUND: `{plugin_id}` is not installed");
         };
+        let manifest: PluginManifest = serde_json::from_str(&stored.manifest_json)?;
         if enabled {
             if let Some(reason) = self.db.plugin_revoked(plugin_id, &stored.version)? {
                 bail!(
@@ -2195,15 +2314,16 @@ impl PluginManager {
             if self.options().safe_mode {
                 bail!("PLUGIN_SAFE_MODE: leave safe mode before enabling plugins");
             }
-            if stored.trusted && !self.options().allow_trusted {
+            if manifest.is_trusted() && !self.options().allow_trusted {
                 bail!("PLUGIN_TRUSTED_DISABLED: trusted plugins are disabled");
-            }
-            let manifest: PluginManifest = serde_json::from_str(&stored.manifest_json)?;
-            if !Path::new(&stored.root).is_dir() {
-                bail!("PLUGIN_FILES_MISSING: reinstall the plugin before enabling it");
             }
             if !manifest.supports_current_app() {
                 bail!("PLUGIN_INCOMPATIBLE_APP: the plugin targets an unsupported app version");
+            }
+            let declared = stored_permissions(&manifest);
+            permissions::validate_declared(&declared)?;
+            if !Path::new(&stored.root).is_dir() {
+                bail!("PLUGIN_FILES_MISSING: reinstall the plugin before enabling it");
             }
             let grants = self.db.plugin_granted_permissions(plugin_id)?;
             let missing: Vec<&str> = manifest
@@ -2253,28 +2373,33 @@ impl PluginManager {
         for permission in &declared {
             map.insert(permission.clone(), granted_set.contains(permission));
         }
-        self.db.plugin_replace_permissions(plugin_id, &map)?;
         // Revoking a declared permission disables the plugin; the user can
         // grant it again and re-enable. This prevents half-working contributions.
         let revoked: Vec<&String> = declared
             .iter()
             .filter(|permission| !granted_set.contains(*permission))
             .collect();
-        if !revoked.is_empty() && stored.enabled {
+        let disable = !revoked.is_empty() && stored.enabled;
+        let next_enabled = stored.enabled && !disable;
+        let next_reason = if disable {
+            Some("permissions_revoked".to_string())
+        } else {
+            stored.disabled_reason.clone()
+        };
+        self.db.plugin_update_permissions_and_enabled(
+            plugin_id,
+            &map,
+            next_enabled,
+            next_reason.as_deref(),
+        )?;
+        if disable {
             self.fail_pending_for(plugin_id, "PLUGIN_DISABLED: a permission was revoked");
-            self.db.plugin_set_enabled(
-                plugin_id,
-                false,
-                Some("permissions_revoked"),
-            )?;
             let _ = self.db.plugin_audit(
                 plugin_id,
                 "permissions",
                 None,
                 &format!("disabled: revoked {}", revoked.iter().map(|p| p.as_str()).collect::<Vec<_>>().join(",")),
             );
-        } else {
-            let _ = self.db.plugin_set_enabled(plugin_id, stored.enabled, None);
         }
         self.reload();
         self.emit_changed();
@@ -2310,36 +2435,87 @@ impl PluginManager {
         }
         // Re-read the previous version from disk and verify it: the files live
         // inside the plugin root, so anything with `fs.write` (or a local
-        // process) could have edited them after the install. A signed package is
-        // verified against its own `META-INF/signature.json`.
+        // process) could have edited them after the install. The embedded
+        // signature must also match the publisher/key pinned in the database.
         let previous = package::read_dev_folder(Path::new(&root))
             .with_context(|| format!("PLUGIN_ROLLBACK_INTEGRITY: cannot re-read `{root}`"))?;
+        if previous.manifest.id != plugin_id || previous.manifest.version != version {
+            bail!("PLUGIN_ROLLBACK_INTEGRITY: previous root does not match `{plugin_id}@{version}`");
+        }
+        let manifest = previous.manifest.clone();
+        if stored
+            .publisher_id
+            .as_deref()
+            .is_some_and(|publisher| publisher != manifest.publisher.id)
+        {
+            bail!(
+                "PLUGIN_PUBLISHER_CHANGED: previous version belongs to another publisher (`{}`)",
+                manifest.publisher.id
+            );
+        }
+        if let Some(reason) = self
+            .db
+            .plugin_revoked(&manifest.id, &manifest.version)?
+        {
+            bail!(
+                "PLUGIN_REVOKED: version {} of `{}` was revoked ({reason})",
+                manifest.version,
+                manifest.id
+            );
+        }
+        permissions::validate_declared(&permissions::normalize_permissions(&manifest.permissions))?;
+        self.validate_provider_namespace(&manifest)?;
+        package::resolve_tools(&previous)?;
         let mut signature_status = "unsigned".to_string();
+        let mut verified_key: Option<signature::VerifiedKey> = None;
         let signature_path = Path::new(&root).join(signature::SIGNATURE_PATH);
         if signature_path.is_file() {
             let raw = std::fs::read(&signature_path)
                 .context("PLUGIN_ROLLBACK_INTEGRITY: cannot read the previous signature")?;
             let signature: signature::PackageSignature = serde_json::from_slice(&raw)
                 .context("PLUGIN_ROLLBACK_INTEGRITY: previous signature is invalid")?;
-            signature::verify_package(&previous.files, &signature).context(
+            let verified = signature::verify_package(&previous.files, &signature).context(
                 "PLUGIN_ROLLBACK_INTEGRITY: the previous version was modified after install",
             )?;
+            if verified.publisher_id != manifest.publisher.id {
+                bail!(
+                    "PLUGIN_ROLLBACK_INTEGRITY: previous signature publisher `{}` does not match manifest publisher `{}`",
+                    verified.publisher_id,
+                    manifest.publisher.id
+                );
+            }
+            if !manifest.publisher.key_id.trim().is_empty()
+                && !verified.key_id.eq_ignore_ascii_case(manifest.publisher.key_id.trim())
+            {
+                bail!(
+                    "PLUGIN_ROLLBACK_INTEGRITY: previous signature keyId `{}` does not match manifest keyId `{}`",
+                    verified.key_id,
+                    manifest.publisher.key_id
+                );
+            }
+            self.check_publisher_key(&verified, false, false)
+                .context("PLUGIN_ROLLBACK_INTEGRITY: previous publisher key is no longer trusted")?;
+            if stored
+                .key_fingerprint
+                .as_deref()
+                .is_some_and(|fingerprint| fingerprint != verified.fingerprint)
+            {
+                bail!(
+                    "PLUGIN_KEY_CHANGED: previous version was signed by a different publisher key"
+                );
+            }
             signature_status = "verified".to_string();
+            verified_key = Some(verified);
+        } else if !self.options().dev_mode && stored.source != "dev" {
+            bail!("PLUGIN_ROLLBACK_INTEGRITY: previous version is unsigned");
         }
-        if previous.manifest.id != plugin_id || previous.manifest.version != version {
-            bail!("PLUGIN_ROLLBACK_INTEGRITY: previous root does not match `{plugin_id}@{version}`");
-        }
-        let manifest = previous.manifest.clone();
         let manifest_json = serde_json::to_string(&manifest)?;
         let current_grants = self.db.plugin_permissions(plugin_id)?;
-        let grants: BTreeMap<String, bool> = manifest
-            .permissions
-            .iter()
+        let grants: BTreeMap<String, bool> = permissions::normalize_permissions(&manifest.permissions)
+            .into_iter()
             .map(|permission| {
-                (
-                    permission.clone(),
-                    current_grants.get(permission).copied().unwrap_or(false),
-                )
+                let granted = current_grants.get(&permission).copied().unwrap_or(false);
+                (permission, granted)
             })
             .collect();
         let permissions_complete = grants.values().all(|granted| *granted);
@@ -2347,19 +2523,33 @@ impl PluginManager {
         let current_version = stored.version.clone();
         let mut next = stored.clone();
         next.version = version.clone();
+        next.api_version = manifest.api_version;
         next.root = root;
+        next.trusted = manifest.is_trusted();
+        next.signature_status = signature_status;
+        next.publisher_id = Some(manifest.publisher.id.clone());
+        next.publisher_name = Some(manifest.publisher.name.clone());
+        next.key_id = verified_key
+            .as_ref()
+            .map(|verified| verified.key_id.clone())
+            .or_else(|| {
+                (!manifest.publisher.key_id.trim().is_empty())
+                    .then(|| manifest.publisher.key_id.clone())
+            });
+        next.key_fingerprint = verified_key.as_ref().map(|verified| verified.fingerprint.clone());
         next.manifest_json = manifest_json;
         next.updated_at = crate::domain::now_ms();
         next.previous_version = Some(current_version);
         next.previous_root = Some(current_root);
         next.package_hash = previous.package_hash;
-        next.signature_status = signature_status;
+        next.size_bytes = previous.files.values().map(|bytes| bytes.len() as u64).sum::<u64>() as i64;
         if !permissions_complete {
             next.enabled = false;
             next.disabled_reason = Some("permissions_incomplete".to_string());
+        } else if next.enabled {
+            next.disabled_reason = None;
         }
-        self.db.plugin_upsert(&next)?;
-        self.db.plugin_replace_permissions(plugin_id, &grants)?;
+        self.db.plugin_replace_atomic(&next, &grants)?;
         let _ = self
             .db
             .plugin_audit(plugin_id, "rollback", None, &format!("rolled back to {version}"));
@@ -2367,6 +2557,19 @@ impl PluginManager {
         self.emit_changed();
         self.record(plugin_id)
             .ok_or_else(|| anyhow::anyhow!("PLUGIN_NOT_FOUND: `{plugin_id}` disappeared"))
+    }
+
+    pub fn active_conversation(&self) -> Option<String> {
+        self.active_conversation.read().clone()
+    }
+
+    /// Tracks the conversation selected by the user; called by the host when
+    /// the active conversation changes. `None` clears the selection.
+    pub fn set_active_conversation(&self, conversation_id: Option<String>) {
+        let next = conversation_id
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty());
+        *self.active_conversation.write() = next;
     }
 
     pub fn plugin_root(&self, plugin_id: &str) -> Result<PathBuf> {
@@ -2381,6 +2584,7 @@ impl PluginManager {
         if !self.options().dev_mode {
             bail!("PLUGIN_DEV_DISABLED: enable developer mode in Settings → Plugins");
         }
+        let _mutation = self.install_lock.lock();
         let rows = self.db.plugin_list()?;
         for row in rows {
             if row.source != "dev" {
@@ -2392,26 +2596,62 @@ impl PluginManager {
             let root = PathBuf::from(&row.root);
             let package = package::read_dev_folder(&root)?;
             let manifest = package.manifest.clone();
+            if manifest.id != row.id {
+                bail!(
+                    "PLUGIN_DEV_ID_CHANGED: manifest id `{}` does not match installed `{}`",
+                    manifest.id,
+                    row.id
+                );
+            }
+            if let Some(reason) = self
+                .db
+                .plugin_revoked(&manifest.id, &manifest.version)?
+            {
+                bail!(
+                    "PLUGIN_REVOKED: version {} of `{}` was revoked ({reason})",
+                    manifest.version,
+                    manifest.id
+                );
+            }
+            permissions::validate_declared(&stored_permissions(&manifest))?;
+            self.validate_provider_namespace(&manifest)?;
+            package::resolve_tools(&package)?;
             let mut next = row.clone();
             next.version = manifest.version.clone();
+            next.api_version = manifest.api_version;
+            next.trusted = manifest.is_trusted();
+            next.signature_status = "dev".to_string();
+            next.publisher_id = Some(manifest.publisher.id.clone());
+            next.publisher_name = Some(manifest.publisher.name.clone());
+            next.key_id = (!manifest.publisher.key_id.trim().is_empty())
+                .then(|| manifest.publisher.key_id.clone());
+            next.key_fingerprint = None;
+            next.package_hash = package.package_hash.clone();
+            next.size_bytes =
+                package.files.values().map(|bytes| bytes.len() as u64).sum::<u64>() as i64;
             next.manifest_json = serde_json::to_string(&manifest)?;
             next.updated_at = crate::domain::now_ms();
-            self.db.plugin_upsert(&next)?;
-            let grants = package
-                .manifest
-                .permissions
-                .iter()
+            let existing_grants = self
+                .db
+                .plugin_granted_permissions(&row.id)
+                .unwrap_or_default();
+            let grants = permissions::normalize_permissions(&manifest.permissions)
+                .into_iter()
                 .map(|permission| {
-                    (
-                        permission.clone(),
-                        self.db
-                            .plugin_granted_permissions(&row.id)
-                            .map(|grants| permissions::granted_any(&grants, permission))
-                            .unwrap_or(false),
-                    )
+                    let granted = permissions::granted_any(&existing_grants, &permission);
+                    (permission, granted)
                 })
                 .collect::<BTreeMap<_, _>>();
-            self.db.plugin_replace_permissions(&row.id, &grants)?;
+            let permissions_complete = grants.values().all(|granted| *granted);
+            next.enabled = if !permissions_complete { false } else { row.enabled };
+            next.disabled_reason = if !permissions_complete {
+                Some("permissions_incomplete".to_string())
+            } else if row.disabled_reason.as_deref() == Some("permissions_incomplete") {
+                None
+            } else {
+                row.disabled_reason.clone()
+            };
+            self.db.plugin_replace_atomic(&next, &grants)?;
             let _ = self
                 .db
                 .plugin_log(&row.id, "info", "development plugin reloaded");
@@ -2892,7 +3132,7 @@ fn params_digest(value: &Value) -> String {
 /// Bounded copy of the plugin's tool output. The ToolOutcome content is capped
 /// again by the harness; this protects the RPC and DB boundaries first.
 fn plugin_image(image: PluginToolImage) -> Option<ToolImage> {
-    if image.data_base64.len() > 6 * 1024 * 1024 {
+    if image.data_base64.len() > MAX_TOOL_IMAGE_BASE64_BYTES {
         return None;
     }
     // Validation lowercases the mime type; consume it the same way so an

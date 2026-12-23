@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Bot, Loader2 } from 'lucide-react';
+import { AlertTriangle, Bot, Loader2, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { subagentTypeLabel } from '@/components/agents/agentUtils';
 import { Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
+import { effortLabel, modelDisplayName } from '@/lib/catalog';
 import { useChatStore, useUiStore, type CodeSubagentTab } from '@/lib/store';
 import type { Conversation } from '@/lib/types';
-import { cn } from '@/lib/utils';
+import { cn, formatTokens } from '@/lib/utils';
 import {
   conversationSubagentRows,
   type ConversationSubagentRow,
@@ -195,6 +196,14 @@ export function ConversationSubagents({ conversationId, className }: Conversatio
           const meta = STATUS_META[row.status];
           const key = row.conversationId || row.taskCallId;
           const label = row.description || row.conversationId || '';
+          const modelName = modelDisplayName(row.providerId, row.modelId);
+          const modelRoute = row.modelId
+            ? row.providerId
+              ? `${row.providerId}/${row.modelId}`
+              : row.modelId
+            : undefined;
+          const effort = row.effort ? effortLabel(row.effort) : null;
+          const showLiveMetrics = row.live && (row.steps > 0 || row.tokens != null);
           return (
             <li key={key}>
               <button
@@ -222,24 +231,35 @@ export function ConversationSubagents({ conversationId, className }: Conversatio
                   </span>
                   <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[10px] leading-3 text-foreground-subtle">
                     <span className="shrink-0">{subagentTypeLabel(row.subagentType)}</span>
-                    {row.modelId ? (
+                    {modelName ? (
                       <>
                         <span aria-hidden className="shrink-0 opacity-60">
                           ·
                         </span>
-                        <code className="min-w-0 flex-1 truncate font-mono text-[9.5px]">
-                          {row.modelId}
-                        </code>
+                        <span
+                          title={modelRoute}
+                          className="min-w-0 flex-1 truncate text-[10px] font-medium text-foreground-muted"
+                        >
+                          {modelName}
+                        </span>
                       </>
                     ) : null}
                   </span>
-                  {row.live && (row.steps > 0 || row.tokens != null) ? (
-                    <span className="mt-0.5 flex items-center gap-1.5 text-[9.5px] leading-3 tabular-nums text-foreground-subtle">
-                      {row.steps > 0 ? (
+                  {effort || showLiveMetrics ? (
+                    <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9.5px] leading-3 tabular-nums text-foreground-subtle">
+                      {effort ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-active/70 px-1.5 py-0.5 text-[10px] font-medium leading-none text-foreground-muted ring-1 ring-inset ring-border/60">
+                          <Sparkles aria-hidden className="size-2.5 text-accent" strokeWidth={1.9} />
+                          {t('chat:tool.effort', { effort })}
+                        </span>
+                      ) : null}
+                      {showLiveMetrics && row.steps > 0 ? (
                         <span>{t('chat:tool.steps', { count: row.steps })}</span>
                       ) : null}
-                      {row.tokens != null ? (
-                        <span>{t('chat:tool.tokens', { tokens: row.tokens })}</span>
+                      {showLiveMetrics && row.tokens != null ? (
+                        <span>
+                          {t('chat:tool.tokens', { tokens: formatTokens(row.tokens) })}
+                        </span>
                       ) : null}
                     </span>
                   ) : null}

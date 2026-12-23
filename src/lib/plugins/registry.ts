@@ -175,8 +175,26 @@ export function pluginContributesUi(plugin: PluginRecord): boolean {
     ui.panels.length > 0 ||
     ui.slots.length > 0 ||
     ui.settingsTabs.length > 0 ||
-    ui.css.length > 0
+    (ui.sidebarTabs?.length ?? 0) > 0 ||
+    ui.css.length > 0 ||
+    ui.presets.length > 0 ||
+    ui.variants.length > 0 ||
+    ui.genui.components.length > 0
   );
+}
+
+/**
+ * Permission required to replace or wrap a host component. `layout.shell` is
+ * the exception: replacing the shell is governed by `ui.shell`, while wrapping
+ * it still uses the scoped `ui.override:layout.shell` grant.
+ */
+export function pluginComponentPermission(
+  componentId: string,
+  mode: 'replace' | 'wrap' = 'replace',
+): string {
+  return mode === 'replace' && componentId === 'layout.shell'
+    ? 'ui.shell'
+    : `ui.override:${componentId}`;
 }
 
 export function riskForPermission(permission: PluginPermissionView): string {
@@ -185,6 +203,30 @@ export function riskForPermission(permission: PluginPermissionView): string {
 
 function trustedFor(pluginId: string): TrustedRegistration | null {
   return trusted.get(pluginId) ?? null;
+}
+
+/**
+ * Resolves a trusted component for a manifest contribution: the declared
+ * `component` id wins when present, then the dedicated lane map (`views`,
+ * `panels`, …) and finally the generic components map keyed by id.
+ */
+function trustedContributionComponent(
+  registration: TrustedRegistration | null,
+  direct: Map<string, PluginComponent> | null | undefined,
+  id: string,
+  componentId?: string | null,
+): PluginComponent | null {
+  if (!registration) return null;
+  if (componentId) {
+    const declared = registration.components.get(componentId);
+    if (declared) return declared;
+  }
+  return (
+    direct?.get(id) ??
+    registration.components.get(componentId ?? id) ??
+    registration.components.get(id) ??
+    null
+  );
 }
 
 let state: PluginRegistryState = {
@@ -284,8 +326,12 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
     }
     if (hasPermission(plugin, 'ui.view')) {
       plugin.manifest.contributes.ui.views.forEach((view) => {
-        const component =
-          registration?.views.get(view.id) ?? registration?.components.get(view.id) ?? null;
+        const component = trustedContributionComponent(
+          registration,
+          registration?.views,
+          view.id,
+          view.component,
+        );
         views.push({
           plugin,
           view,
@@ -350,8 +396,12 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
     }
     if (hasPermission(plugin, 'ui.sidebar')) {
       (plugin.manifest.contributes.ui.sidebarTabs ?? []).forEach((tab) => {
-        const component =
-          registration?.components.get(tab.id) ?? null;
+        const component = trustedContributionComponent(
+          registration,
+          null,
+          tab.id,
+          tab.component,
+        );
         uiSidebarTabs.push({
           key: `${plugin.id}:sidebar:${tab.id}`,
           pluginId: plugin.id,
@@ -370,8 +420,12 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
     }
     if (hasPermission(plugin, 'ui.panel')) {
       plugin.manifest.contributes.ui.panels.forEach((panel) => {
-        const component =
-          registration?.panels.get(panel.id) ?? registration?.components.get(panel.id) ?? null;
+        const component = trustedContributionComponent(
+          registration,
+          registration?.panels,
+          panel.id,
+          panel.component,
+        );
         // A panel is a dock tab unless it explicitly opts into takeover
         // (`tab: false`). The old `?? apiVersion >= 2` turned every v1 panel into
         // a full-dock takeover, contradicting docs/PLUGINS.md §3.
@@ -466,7 +520,7 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
       }
       for (const [componentId, componentFn] of registration.overrides) {
         if (pluginComponentReserved(componentId)) continue;
-        if (!allow(`ui.override:${componentId}`)) continue;
+        if (!allow(pluginComponentPermission(componentId))) continue;
         const layouts = intersectLayouts(undefined, componentLayouts(componentId));
         if (layouts.length === 0) continue;
         uiReplacements.push({
@@ -516,13 +570,13 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
           componentFn: registration.shell,
         });
       }
-      if (allow('ui.slot')) {
-        uiSlots.push(
-          ...registration.uiSlots.filter(
-            (entry) => !pluginSlotReserved(entry.slot) && allow(`ui.slot:${entry.slot}`),
-          ),
-        );
-      }
+      // Per-slot grants are filtered below; a base `ui.slot` grant is not
+      // required (the contract scopes every slot permission as `ui.slot:<id>`).
+      uiSlots.push(
+        ...registration.uiSlots.filter(
+          (entry) => !pluginSlotReserved(entry.slot) && allow(`ui.slot:${entry.slot}`),
+        ),
+      );
       if (allow('ui.view')) uiPages.push(...registration.uiPages);
       if (allow('ui.panel')) uiPanelTabs.push(...registration.uiPanelTabs);
       if (allow('ui.nav')) uiNav.push(...registration.uiNav);
@@ -536,7 +590,7 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
       if (allow('ui.genui')) uiGenui.push(...registration.uiGenui);
       for (const entry of registration.uiReplacements) {
         if (pluginComponentReserved(entry.component)) continue;
-        if (!allow(`ui.override:${entry.component}`)) continue;
+        if (!allow(pluginComponentPermission(entry.component))) continue;
         const layouts = intersectLayouts(entry.layouts, componentLayouts(entry.component));
         if (layouts.length === 0) continue;
         uiReplacements.push({ ...entry, layouts });
@@ -587,10 +641,12 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
     }
     if (hasPermission(plugin, 'ui.settings')) {
       plugin.manifest.contributes.ui.settingsTabs.forEach((tab) => {
-        const component =
-          registration?.settingsTabs.get(tab.id) ??
-          registration?.components.get(tab.id) ??
-          null;
+        const component = trustedContributionComponent(
+          registration,
+          registration?.settingsTabs,
+          tab.id,
+          tab.component,
+        );
         settingsTabs.push({
           plugin,
           tab,
@@ -616,7 +672,12 @@ function build(snapshot: PluginSnapshot): PluginRegistryState {
     }
     if (hasPermission(plugin, 'ui.artifact')) {
       plugin.manifest.contributes.artifactViewers.forEach((viewer) => {
-        const component = registration?.artifactViewers.get(viewer.id) ?? null;
+        const component = trustedContributionComponent(
+          registration,
+          registration?.artifactViewers,
+          viewer.id,
+          viewer.component,
+        );
         artifactViewers.push({
           plugin,
           viewer,
@@ -938,6 +999,8 @@ export function pluginActionKey(action: PluginAction): string {
       return `external:${action.url}`;
     case 'execute':
       return `execute:${action.method}`;
+    case 'closeOverlays':
+      return 'closeOverlays';
     default:
       return 'unknown';
   }

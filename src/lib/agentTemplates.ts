@@ -272,6 +272,74 @@ export function templateCapabilities(template: AgentTemplate): AgentCapabilities
   return { ...DEFAULT_AGENT_CAPABILITIES, ...template.capabilities };
 }
 
+const BOOLEAN_CAPABILITY_KEYS = [
+  ['webSearch', 'web_search'],
+  ['fileAccess', 'file_access'],
+  ['codeExecution', 'code_execution'],
+  ['delegation', 'delegation'],
+  ['automation', 'automation'],
+  ['sharedMemory', 'shared_memory'],
+  ['skillsWrite', 'skills_write'],
+  ['createAgents', 'create_agents'],
+  ['computerUse', 'computer_use'],
+  ['screenCapture', 'screen_capture'],
+  ['browserUse', 'browser_use'],
+  ['dockerExecution', 'docker_execution'],
+] as const;
+
+const LIST_CAPABILITY_KEYS = [
+  ['skills', 'skills'],
+  ['tools', 'tools'],
+  ['mcpServers', 'mcp_servers'],
+] as const;
+
+function rawCapabilityValue(
+  raw: Record<string, unknown>,
+  camel: string,
+  snake: string,
+): { present: boolean; value: unknown } {
+  // The manifest contract is snake_case; accept the camelCase alias when the
+  // historical key is absent (never let a second key widen a restriction).
+  if (snake !== camel && Object.prototype.hasOwnProperty.call(raw, snake)) {
+    return { present: true, value: raw[snake] };
+  }
+  if (Object.prototype.hasOwnProperty.call(raw, camel)) {
+    return { present: true, value: raw[camel] };
+  }
+  return { present: false, value: undefined };
+}
+
+/**
+ * Normalizes a plugin template's raw capabilities object. Manifests use the
+ * historical snake_case names (`code_execution`, `web_search`, …), while newer
+ * packages may use the camelCase contract; both are accepted. Unknown keys are
+ * ignored and `shellExecution` is never granted by a plugin template.
+ */
+export function normalizePluginTemplateCapabilities(
+  raw: Record<string, unknown> | null | undefined,
+): Partial<AgentCapabilities> {
+  const capabilities: Partial<AgentCapabilities> = { shellExecution: false };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return capabilities;
+  for (const [camel, snake] of BOOLEAN_CAPABILITY_KEYS) {
+    const { present, value } = rawCapabilityValue(raw, camel, snake);
+    if (!present || typeof value !== 'boolean') continue;
+    (capabilities as Record<string, unknown>)[camel] = value;
+  }
+  for (const [camel, snake] of LIST_CAPABILITY_KEYS) {
+    const { present, value } = rawCapabilityValue(raw, camel, snake);
+    if (!present) continue;
+    if (value === null) {
+      (capabilities as Record<string, unknown>)[camel] = null;
+      continue;
+    }
+    if (!Array.isArray(value)) continue;
+    (capabilities as Record<string, unknown>)[camel] = value.filter(
+      (entry): entry is string => typeof entry === 'string',
+    );
+  }
+  return capabilities;
+}
+
 /** Plugin templates as gallery entries. Capabilities can only narrow the
  * defaults, exactly like the bundled templates. */
 export function pluginAgentTemplates(
@@ -293,11 +361,7 @@ export function pluginAgentTemplates(
     departmentKey: '',
     instructionsKey: '',
     starterKeys: [],
-    capabilities: {
-      ...template.capabilities,
-      // Plugin templates may only narrow access; shell stays an explicit user choice.
-      shellExecution: false,
-    } as Partial<AgentCapabilities>,
+    capabilities: normalizePluginTemplateCapabilities(template.capabilities),
     memoryEnabled: false,
     permissionMode: (template.permissionMode ?? undefined) as PermissionMode | undefined,
     literal: {

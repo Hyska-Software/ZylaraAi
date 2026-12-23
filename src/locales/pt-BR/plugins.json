@@ -73,7 +73,15 @@
     "installed": "Instalado",
     "updateFrom": "Atualizar de v{{version}}",
     "permissions": "permissões",
-    "publisherUnknown": "Publisher do registry"
+    "publisherUnknown": "Publisher do registry",
+    "keyChangedBody": "A chave de assinatura do registry mudou ({{error}}). Confirme a rotação apenas se confiar na nova chave do registry.",
+    "rotateKey": "Rotacionar chave",
+    "rotationTitle": "Rotacionar chave de assinatura do registry?",
+    "rotationDescription": "Digite a URL completa do registry para aceitar a nova chave de assinatura. Faça isso apenas se confiar no operador do registry.",
+    "rotationPlaceholder": "Digite a URL do registry",
+    "rotationConfirm": "Rotacionar chave",
+    "rotating": "Rotacionando chave…",
+    "rotated": "Chave do registry rotacionada"
   },
   "footer": {
     "registry": "Registry: {{url}}",

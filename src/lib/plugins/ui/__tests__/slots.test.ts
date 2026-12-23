@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { electChain, selectSlotContributions, whenMatches } from '@/lib/plugins/ui/slots';
 import { orderedContributions, pickWinner } from '@/lib/plugins/ui/registry';
@@ -100,6 +100,19 @@ describe('slot routing', () => {
     expect(electChain([select], { role: 'user' })).toBeUndefined();
     expect(whenMatches({ role: 'user' }, { role: 'user' })).toBe(true);
     expect(whenMatches({ role: 'user' }, { role: 'assistant' })).toBe(false);
+  });
+
+  it('checks when before calling a chain selector', () => {
+    const select = vi.fn(() => ({ matched: true }));
+    const guarded = slot({
+      key: 'guarded',
+      when: { role: 'user' },
+      select,
+    });
+    const fallback = slot({ key: 'fallback', when: { role: 'assistant' } });
+    const elected = electChain([guarded, fallback], { role: 'assistant' });
+    expect(select).not.toHaveBeenCalled();
+    expect(elected?.key).toBe('fallback');
   });
 
   it('turns style recipes into token utilities', () => {

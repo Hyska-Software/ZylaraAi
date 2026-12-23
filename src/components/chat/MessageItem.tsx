@@ -652,7 +652,12 @@ function MessageRole(props: MessageItemProps) {
           <ComponentSlot
             name="chat.message.user"
             fallback={UserMessageItem as unknown as PluginComponent}
-            props={props as unknown as Record<string, unknown>}
+            props={
+              {
+                ...props,
+                conversationId: props.message.conversationId,
+              } as unknown as Record<string, unknown>
+            }
           />
         }
       />
@@ -683,7 +688,12 @@ function MessageRole(props: MessageItemProps) {
         <ComponentSlot
           name="chat.message.assistant"
           fallback={AssistantMessageItem as unknown as PluginComponent}
-          props={props as unknown as Record<string, unknown>}
+          props={
+            {
+              ...props,
+              conversationId: props.message.conversationId,
+            } as unknown as Record<string, unknown>
+          }
         />
       }
     />

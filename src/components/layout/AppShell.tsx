@@ -83,6 +83,7 @@ export function AppShell({
   const { t } = useTranslation('common');
   const resolvedSidebarLabel = sidebarLabel ?? t('shell.sidebar.aria');
   const sidebarOpen = useUiStore((state) => state.sidebarOpen);
+  const layoutMode = useUiStore((state) => state.layoutMode);
   const setSidebarOpen = useUiStore((state) => state.setSidebarOpen);
   const sidebarWidth = useUiStore((state) => state.sidebarWidth);
   const setSidebarWidth = useUiStore((state) => state.setSidebarWidth);
@@ -196,7 +197,7 @@ export function AppShell({
           <ComponentSlot
             name="layout.right-panel"
             fallback={RightPanelFallback}
-            props={{ children: rightPanel }}
+            props={{ children: rightPanel, layout: layoutMode }}
           />
         </div>
 

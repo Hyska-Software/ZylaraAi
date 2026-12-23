@@ -17,6 +17,7 @@ import {
   type ResolvedArtifactViewer,
 } from '@/lib/plugins/registry';
 import { PluginFrame, reportPluginFailure } from '@/lib/plugins/frame';
+import { runPluginHostAction } from '@/lib/plugins/ui/hostActions';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import { Slot } from './ui/Slot';
 import type { ArtifactContent } from '@/lib/types';
@@ -31,14 +32,29 @@ function PluginBadge() {
   );
 }
 
-class PluginContributionBoundary extends Component<
+function pluginIdentity(plugin: PluginRecord): string {
+  return `${plugin.id}:${plugin.version}:${plugin.updatedAt}`;
+}
+
+export class PluginContributionBoundary extends Component<
   { plugin: PluginRecord; children: ReactNode },
-  { failed: boolean }
+  { failed: boolean; identity: string }
 > {
-  state = { failed: false };
+  state = { failed: false, identity: pluginIdentity(this.props.plugin) };
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  componentDidUpdate() {
+    // A plugin update/reinstall replaces the contribution: clear the sticky
+    // crash state so the fixed version can render without an app restart.
+    const identity = pluginIdentity(this.props.plugin);
+    if (this.state.failed && identity !== this.state.identity) {
+      this.setState({ failed: false, identity });
+    } else if (identity !== this.state.identity) {
+      this.setState({ identity });
+    }
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -92,11 +108,13 @@ export function PluginPageHeader({
   subtitle,
   pluginId,
   onClose,
+  children,
 }: {
   title: string;
   subtitle: string;
   pluginId: string;
   onClose: () => void;
+  children?: ReactNode;
 }) {
   const { t } = useTranslation('plugins');
   return (
@@ -119,6 +137,7 @@ export function PluginPageHeader({
         </div>
         <p className="truncate text-[11px] text-foreground-subtle">{subtitle}</p>
       </div>
+      {children}
       <PluginSlot
         slot="plugins.detail.actions"
         context={{ pluginId }}
@@ -154,6 +173,7 @@ export function PluginSettingsTabPanel({ tabKey }: { tabKey: string }) {
   }
   return (
     <PluginFrame
+      key={`${tab.plugin.id}:${tab.tab.entry}:${tab.plugin.version}:${tab.plugin.updatedAt}`}
       plugin={tab.plugin}
       entry={tab.tab.entry}
       kind="settings"
@@ -161,6 +181,7 @@ export function PluginSettingsTabPanel({ tabKey }: { tabKey: string }) {
       context={{ tabKey }}
       minHeight={280}
       maxHeight={900}
+      onHostAction={(action, params) => runPluginHostAction(tab.plugin, action, params)}
     />
   );
 }
@@ -205,6 +226,7 @@ export function PluginArtifactViewer({
   if (!viewer.viewer.entry) return null;
   return (
     <PluginFrame
+      key={`${plugin.id}:${viewer.viewer.entry}:${plugin.version}:${plugin.updatedAt}`}
       plugin={plugin}
       entry={viewer.viewer.entry}
       kind="artifact"
@@ -213,6 +235,7 @@ export function PluginArtifactViewer({
       className={cn('min-h-[240px]', className)}
       maxHeight={100_000}
       minHeight={240}
+      onHostAction={(action, params) => runPluginHostAction(plugin, action, params)}
     />
   );
 }

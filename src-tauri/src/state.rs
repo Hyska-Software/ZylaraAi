@@ -22,6 +22,20 @@ pub struct DynamicModels {
     pub models: Vec<ModelInfo>,
 }
 
+/// Keys of `dynamic` whose provider no longer exists in the merged view.
+fn stale_dynamic_model_ids(
+    dynamic: &HashMap<String, DynamicModels>,
+    known: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    let mut stale: Vec<String> = dynamic
+        .keys()
+        .filter(|provider_id| !known(provider_id))
+        .cloned()
+        .collect();
+    stale.sort();
+    stale
+}
+
 /// Um turno em andamento: token de cancelamento + conversa dona.
 ///
 /// Guardar a conversa permite que o preflight do objetivo
@@ -345,12 +359,10 @@ impl AppState {
         self.set_catalog_auto_refreshed_at(file.last_auto_refresh_at);
         let mut guard = self.dynamic_models.write();
         for (provider_id, entry) in file.providers {
-            // Account model lists are kept for bundled, user-defined and plugin
-            // providers alike; a provider removed since the cache was written is
-            // dropped instead of resurfacing as a ghost.
-            let known = self.catalog.provider(&provider_id).is_some()
-                || crate::providers::custom::is_custom_id(&provider_id)
-                || self.plugins.provider(&provider_id).is_some();
+            // Account model lists are kept for bundled, user-defined, ACP and
+            // plugin providers alike; a provider removed since the cache was
+            // written is dropped instead of resurfacing as a ghost.
+            let known = self.provider(&provider_id).is_some();
             if known {
                 guard.insert(
                     provider_id,
@@ -384,6 +396,78 @@ impl AppState {
 
     pub fn clear_dynamic_models(&self) {
         self.dynamic_models.write().clear();
+    }
+
+    /// Removes the cached account model list of one provider (used when the
+    /// provider is removed or its plugin is disabled/uninstalled).
+    pub fn clear_dynamic_models_for(&self, provider_id: &str) {
+        let removed = { self.dynamic_models.write().remove(provider_id).is_some() };
+        if removed {
+            let _ = self.persist_models_cache();
+        }
+    }
+
+    /// Persists the current account model lists and auto-refresh marker. Shared
+    /// by refresh commands and lifecycle pruning so stale provider entries don't
+    /// resurrect on the next boot.
+    pub fn persist_models_cache(&self) -> anyhow::Result<()> {
+        #[derive(serde::Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Entry {
+            fetched_at: i64,
+            models: Vec<ModelInfo>,
+        }
+        #[derive(serde::Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct File {
+            version: u32,
+            providers: std::collections::BTreeMap<String, Entry>,
+            last_auto_refresh_at: Option<i64>,
+        }
+        let mut providers = std::collections::BTreeMap::new();
+        for provider in &self.catalog_with_plugins().providers {
+            if let Some(dynamic) = self.dynamic_models_for(&provider.id) {
+                providers.insert(
+                    provider.id.clone(),
+                    Entry {
+                        fetched_at: dynamic.fetched_at,
+                        models: dynamic.models,
+                    },
+                );
+            }
+        }
+        let file = File {
+            version: 1,
+            providers,
+            last_auto_refresh_at: self.catalog_auto_refreshed_at(),
+        };
+        let raw = serde_json::to_string_pretty(&file)?;
+        let path = self.data_dir.join("models-cache.json");
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, raw)?;
+        std::fs::rename(&tmp, &path)?;
+        Ok(())
+    }
+
+    /// Drops cached account model lists whose provider no longer exists in the
+    /// merged view (bundled, custom, ACP or plugin). Called by plugin/provider
+    /// lifecycle commands so an uninstalled provider cannot resurface as a ghost.
+    pub fn prune_unknown_dynamic_models(&self) {
+        let stale = {
+            let guard = self.dynamic_models.read();
+            stale_dynamic_model_ids(&guard, |provider_id| {
+                self.provider(provider_id).is_some()
+            })
+        };
+        if stale.is_empty() {
+            return;
+        }
+        let mut guard = self.dynamic_models.write();
+        for provider_id in stale {
+            guard.remove(&provider_id);
+        }
+        drop(guard);
+        let _ = self.persist_models_cache();
     }
 
     /// Timestamp of the last automatic startup catalog refresh (ms since epoch).
@@ -629,13 +713,16 @@ pub(crate) fn acp_model_from_db(
     }
 
     /// Model lookup used by the harness: dynamic (account) list first, then the
-    /// bundled catalog, user providers and plugin contributions.
+    /// bundled catalog, user providers and plugin contributions. An orphan
+    /// dynamic cache entry never makes a removed provider known.
     pub fn model(&self, provider_id: &str, model_id: &str) -> Option<ModelInfo> {
+        self.provider(provider_id)?;
+        let dynamic = self.dynamic_models_for(provider_id);
         self.catalog
             .model(provider_id, model_id)
             .cloned()
             .or_else(|| {
-                self.dynamic_models_for(provider_id)?
+                dynamic?
                     .models
                     .into_iter()
                     .find(|model| model.id == model_id)
@@ -934,6 +1021,22 @@ mod tests {
                 values: vec!["none".into(), "high".into(), "default".into()]
             }]
         );
+    }
+
+    #[test]
+    fn prune_helper_detects_orphan_dynamic_model_lists() {
+        let mut dynamic = std::collections::HashMap::new();
+        for provider_id in ["openai", "plugin__gone__gateway"] {
+            dynamic.insert(
+                provider_id.to_string(),
+                super::DynamicModels {
+                    fetched_at: 1,
+                    models: Vec::new(),
+                },
+            );
+        }
+        let stale = super::stale_dynamic_model_ids(&dynamic, |provider_id| provider_id == "openai");
+        assert_eq!(stale, vec!["plugin__gone__gateway".to_string()]);
     }
 
     #[test]

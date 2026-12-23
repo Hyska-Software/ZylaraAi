@@ -27,6 +27,7 @@ import {
   unloadTrustedPlugin,
 } from '@/lib/plugins/trusted';
 import { usePluginStore } from '@/lib/plugins/store';
+import { useUiStore } from '@/lib/store/uiStore';
 import type { PluginManifest, PluginRecord, PluginSnapshot } from '@/lib/plugins/types';
 
 type TrustedTestGlobals = typeof globalThis & {
@@ -179,5 +180,94 @@ describe('trusted loader', () => {
 
     expect(mocks.pluginAssetText).not.toHaveBeenCalled();
     expect(loadedTrustedPluginIds()).not.toContain(inactive.id);
+  });
+
+  it('cancels an initial pending load when the plugin is unloaded', async () => {
+    const plugin = record();
+    usePluginStore.setState({ snapshot: snapshot(plugin) });
+    let resolveAsset: ((value: string) => void) | undefined;
+    mocks.pluginAssetText.mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveAsset = resolve;
+        }),
+    );
+
+    const pending = loadTrustedPlugin(plugin);
+    expect(mocks.pluginAssetText).toHaveBeenCalledTimes(1);
+    unloadTrustedPlugin(plugin.id);
+    resolveAsset?.(`globalThis.__trustedCalls = (globalThis.__trustedCalls || 0) + 1;`);
+    await pending;
+
+    expect(trustedGlobals.__trustedCalls).toBeUndefined();
+    expect(loadedTrustedPluginIds()).not.toContain(plugin.id);
+  });
+
+  it('starts a fresh load and discards a stale pending load when the target changes', async () => {
+    const plugin = record();
+    usePluginStore.setState({ snapshot: snapshot(plugin) });
+    const script = `
+      host.registerPlugin({
+        activate() {
+          globalThis.__trustedCalls = (globalThis.__trustedCalls || 0) + 1;
+        },
+      });
+    `;
+    let resolveFirst: ((value: string) => void) | undefined;
+    mocks.pluginAssetText
+      .mockImplementationOnce(
+        () =>
+          new Promise<string>((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(script);
+
+    const first = loadTrustedPlugin(plugin);
+    const updated = record({ updatedAt: 2 });
+    usePluginStore.setState({ snapshot: snapshot(updated) });
+    const second = loadTrustedPlugin(updated);
+    await second;
+    resolveFirst?.(script);
+    await first;
+
+    expect(trustedGlobals.__trustedCalls).toBe(1);
+    expect(loadedTrustedPluginIds()).toContain(plugin.id);
+    unloadTrustedPlugin(plugin.id);
+  });
+
+  it('routes pages registered during activate through the canonical host action', async () => {
+    const plugin = record();
+    plugin.permissions.push({
+      id: 'ui.view',
+      granted: true,
+      risk: 'low',
+      scoped: false,
+      description: 'views',
+      trustedOnly: false,
+    });
+    useUiStore.setState({
+      layoutMode: 'code',
+      pluginPages: { chat: null, code: null, agent: null },
+      pluginDockTab: { chat: null, code: null, agent: null },
+      pluginDockClosed: { chat: false, code: false, agent: false },
+    });
+    usePluginStore.setState({ snapshot: snapshot(plugin) });
+    mocks.pluginAssetText.mockResolvedValueOnce(`
+      host.registerPlugin({
+        activate(host) {
+          host.ui.registerPage({ id: 'main', title: 'Main', layouts: ['code'] }, () => null);
+          host.ui.openPage('main');
+        },
+      });
+    `);
+
+    await loadTrustedPlugin(plugin);
+
+    expect(useUiStore.getState().pluginPages.code).toEqual({
+      pluginId: plugin.id,
+      pageId: 'main',
+    });
+    unloadTrustedPlugin(plugin.id);
   });
 });

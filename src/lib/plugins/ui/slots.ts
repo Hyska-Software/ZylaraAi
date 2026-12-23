@@ -62,6 +62,9 @@ export function electChainMatch(
   owner: SlotOwner,
 ): { entry: SlotContribution; matched: unknown } | undefined {
   for (const entry of contributions) {
+    // A declarative `when` guard always filters first: a selector only runs for
+    // entries whose owner actually satisfies the contribution's predicate.
+    if (!whenMatches(entry.when, owner)) continue;
     if (entry.select) {
       try {
         const matched = entry.select(owner);
@@ -71,7 +74,7 @@ export function electChainMatch(
       }
       continue;
     }
-    if (whenMatches(entry.when, owner)) return { entry, matched: owner };
+    return { entry, matched: owner };
   }
   return undefined;
 }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { Conversation, SubagentLiveState } from '@/lib/types';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ChatMessage, Conversation, SubagentLiveState, ToolCallRecord } from '@/lib/types';
 
 const mocks = vi.hoisted(() => ({
   listSubagentConversations: vi.fn(),
@@ -43,6 +43,7 @@ function liveState(taskCallId: string, conversationId: string): SubagentLiveStat
     prompt: 'list files',
     providerId: 'opencode-go',
     modelId: 'deepseek-v4.1-flash',
+    effort: 'high',
     status: 'running',
     startedAt: 10,
     steps: 5,
@@ -50,7 +51,7 @@ function liveState(taskCallId: string, conversationId: string): SubagentLiveStat
     reasoning: '',
     trace: [],
     toolCalls: [],
-    usage: { totalTokens: 240 },
+    usage: { totalTokens: 23_301_446 },
   };
 }
 
@@ -106,7 +107,9 @@ describe('ConversationSubagents', () => {
     expect(iconTile.className).toContain('size-6');
     expect(iconTile.className).toContain('ring-1');
     expect(iconTile.className).toContain('bg-surface-hover/70');
-    expect(items[0].querySelector('.font-mono')?.textContent).toBe('deepseek-v4.1-flash');
+    const model = within(items[0]).getByText('DeepSeek V4.1 Flash');
+    expect(model.getAttribute('title')).toBe('opencode-go/deepseek-v4.1-flash');
+    expect(within(items[0]).queryByText('deepseek-v4.1-flash')).toBeNull();
 
     const statusPill = items[0].lastElementChild as HTMLElement;
     expect(statusPill.className).toContain('rounded-full');
@@ -135,8 +138,11 @@ describe('ConversationSubagents', () => {
     render(<ConversationSubagents conversationId="parent-1" />);
 
     const row = await screen.findByRole('button', { name: /Abrir chat: explorar arquivos/ });
-    await waitFor(() => expect(row.textContent).toContain('5'));
-    expect(row.textContent).toContain('240');
+    await waitFor(() => expect(row.textContent).toContain('5 passos'));
+    expect(row.textContent).toContain('23.3M tokens');
+    expect(row.textContent).toContain('DeepSeek V4.1 Flash');
+    const effort = within(row).getByText('Esforço: Alto');
+    expect(effort.className).toContain('rounded-full');
     expect(row.textContent).toContain('em execução');
 
     const iconTile = row.firstElementChild as HTMLElement;
@@ -145,6 +151,47 @@ describe('ConversationSubagents', () => {
     expect(statusPill.className).toContain('bg-accent-soft/80');
     expect(statusPill.textContent).toContain('em execução');
     expect(statusPill.querySelector('.animate-spin')).not.toBeNull();
+  });
+
+  it('shows localized effort for a persisted child without live state', async () => {
+    mocks.listSubagentConversations.mockResolvedValue([child('child-1', 'task-1', 10)]);
+    const tool: ToolCallRecord = {
+      id: 'task-1',
+      name: 'task',
+      arguments: '{}',
+      status: 'done',
+      result: null,
+      presentation: {
+        kind: 'subagent',
+        description: 'Revisar o diff',
+        subagentType: 'review',
+        conversationId: 'child-1',
+        providerId: 'opencode-go',
+        modelId: 'deepseek-v4.1-flash',
+        effort: 'xhigh',
+        steps: 3,
+        usage: { totalTokens: 2_500_000 },
+      },
+    };
+    const parent: ChatMessage = {
+      id: 'message-1',
+      conversationId: 'parent-1',
+      role: 'assistant',
+      content: '',
+      status: 'complete',
+      toolCalls: [tool],
+      citations: [],
+      attachments: [],
+      createdAt: 1,
+    };
+    useChatStore.setState({ messagesByConversation: { 'parent-1': [parent] } });
+
+    render(<ConversationSubagents conversationId="parent-1" />);
+
+    const row = await screen.findByRole('button', { name: /Abrir chat: child-1/ });
+    expect(within(row).getByText('DeepSeek V4.1 Flash')).toBeTruthy();
+    expect(within(row).getByText('Esforço: Muito alto')).toBeTruthy();
+    expect(row.textContent).not.toContain('xhigh');
   });
 
   it('opens a retained child as a Code subagent tab', async () => {

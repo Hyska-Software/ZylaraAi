@@ -8599,6 +8599,7 @@ impl Db {
         tx.execute("DELETE FROM prompt_snapshots WHERE conversation_id = ?1", [id])?;
         tx.execute("DELETE FROM cache_state WHERE conversation_id = ?1", [id])?;
         tx.execute("DELETE FROM cache_samples WHERE conversation_id = ?1", [id])?;
+        tx.execute("DELETE FROM plugin_cache_state WHERE conversation_id = ?1", [id])?;
         tx.execute("DELETE FROM composio_sessions WHERE conversation_id = ?1", [id])?;
         tx.execute("DELETE FROM acp_events WHERE conversation_id = ?1", [id])?;
         tx.execute("DELETE FROM acp_sessions WHERE conversation_id = ?1", [id])?;
@@ -8683,6 +8684,11 @@ impl Db {
             tx.execute("DELETE FROM prompt_snapshots WHERE conversation_id = ?1", [id])?;
             tx.execute("DELETE FROM cache_state WHERE conversation_id = ?1", [id])?;
             tx.execute("DELETE FROM cache_samples WHERE conversation_id = ?1", [id])?;
+            // Fingerprint of the plugin configuration cached per conversation.
+            tx.execute(
+                "DELETE FROM plugin_cache_state WHERE conversation_id = ?1",
+                [id],
+            )?;
             // Turn billing/usage (including subagent usage aggregated into the
             // parent; an ephemeral conversation must not leave orphan rows).
             tx.execute("DELETE FROM usage_log WHERE conversation_id = ?1", [id])?;
@@ -9590,6 +9596,29 @@ impl Db {
         let rows = stmt.query_map([conversation_id], |row| message_from_row(row))?;
         rows.collect::<rusqlite::Result<Vec<_>>>()
             .context("falha ao listar mensagens")
+    }
+
+    /// Last `limit` messages in chronological order without loading the whole
+    /// transcript (used by mediated plugin `chat.read`).
+    pub fn list_recent_messages(
+        &self,
+        conversation_id: &str,
+        limit: u32,
+    ) -> anyhow::Result<Vec<ChatMessage>> {
+        let conn = self.conn.lock();
+        let limit = limit.clamp(1, 500) as i64;
+        let sql = format!(
+            "SELECT {MESSAGE_COLUMNS} FROM (\
+               SELECT {MESSAGE_COLUMNS} FROM messages WHERE conversation_id = ?1 \
+               ORDER BY created_at DESC, id DESC LIMIT ?2\
+             ) ORDER BY created_at, id"
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(rusqlite::params![conversation_id, limit], |row| {
+            message_from_row(row)
+        })?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()
+            .context("falha ao listar mensagens recentes")
     }
 
     // Somente os testes de persistência leem mensagens individuais; a produção não usa.
@@ -10650,6 +10679,7 @@ impl Db {
             "cache_samples",
             "cache_state",
             "prompt_snapshots",
+            "plugin_cache_state",
             "code_events",
             "file_journal",
             "session_summaries",
@@ -16282,6 +16312,8 @@ mod tests {
             .expect("snapshot");
         db.upsert_render_decision(&render_decision_for(&message.id, "image"))
             .expect("decisão");
+        db.plugin_set_cache_fingerprint(&conversation.id, "fp-1")
+            .expect("plugin cache");
 
         db.delete_conversation(&conversation.id)
             .expect("apagar conversa");
@@ -16302,6 +16334,10 @@ mod tests {
             .list_render_decisions(&message.id)
             .expect("decisões")
             .is_empty());
+        assert!(db
+            .plugin_cache_fingerprint(&conversation.id)
+            .expect("plugin cache")
+            .is_none());
 
         // `reset` limpa as tabelas de cache também.
         let other = db
@@ -16323,6 +16359,8 @@ mod tests {
             .expect("snapshot reset");
         db.upsert_render_decision(&render_decision_for("msg-reset", "image"))
             .expect("decisão reset");
+        db.plugin_set_cache_fingerprint(&other.id, "fp-reset")
+            .expect("plugin cache reset");
 
         db.reset().expect("reset");
         assert!(db.list_surface_items(&other.id).expect("surface").is_empty());
@@ -16336,6 +16374,10 @@ mod tests {
             .list_render_decisions("msg-reset")
             .expect("decisões")
             .is_empty());
+        assert!(db
+            .plugin_cache_fingerprint(&other.id)
+            .expect("plugin cache reset")
+            .is_none());
     }
 
     #[test]

@@ -22,90 +22,92 @@ plugin GenUI components read `plugin-genui`.
 
 ### Slots
 
-Reserved slots are not mounted by this host version; a manifest that targets one is rejected.
+Slots marked `reserved` are not mounted by this host version; a manifest that targets one is rejected.
 
-| Slot | Kind | Scope | Layouts | Modes | Props | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `titlebar.actions` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Actions at the end of the layout's top chrome row. |
-| `app.titlebar.brand` | single | root | chat, code, agent | trusted | — | App icon in the chrome (icon only, no wordmark). |
-| `app.overlay` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Floating layer above the shell. |
-| `chat.sidebar.header` | list | layout | chat | declarative, sandbox, trusted | — | Header of the chat sidebar. |
-| `chat.sidebar.footer` | list | layout | chat | declarative, sandbox, trusted | — | Footer of the chat sidebar. |
-| `sidebar.nav.before` | list | layout | chat, code, agent | declarative, sandbox, trusted | — | Content before the navigation items. |
-| `sidebar.nav.after` | list | layout | chat, code, agent | declarative, sandbox, trusted | — | Content after the navigation items. |
-| `sidebar.conversation.row.frame` | hoc | layout | chat, code | trusted | conversation, active | Wraps each conversation row. |
-| `code.sidebar.header` | list | layout | code | declarative, sandbox, trusted | — | Header of the code sidebar. |
-| `code.sidebar.footer` | list | layout | code | declarative, sandbox, trusted | — | Footer of the code sidebar. |
-| `agent.sidebar.header` | list | layout | agent | declarative, sandbox, trusted | — | Header of the agents sidebar. |
-| `agent.sidebar.footer` | list | layout | agent | declarative, sandbox, trusted | — | Footer of the agents sidebar. |
-| `agent.thread.row.frame` | hoc | layout | agent | trusted | conversation, active | Wraps each agent thread row. |
-| `agent.channel.row.frame` | hoc | layout | agent | trusted | channel, active | Wraps each agent channel row. |
-| `chat.header.actions` | list | conversation | chat, code | declarative, sandbox, trusted | — | Actions in the chat header. |
-| `chat.header.leading` | list | conversation | chat, code | declarative, sandbox, trusted | — | Content before the chat header title. |
-| `chat.header.trailing` | list | conversation | chat, code | declarative, sandbox, trusted | — | Content after the chat header actions. |
-| `chat.view.frame` | hoc | layout | chat, code | trusted | — | Wraps the whole chat column. |
-| `chat.messages.before` | list | conversation | chat, code | declarative, sandbox, trusted | — | Content above the message list. |
-| `chat.messages.after` | list | conversation | chat, code | declarative, sandbox, trusted | — | Content below the message list. |
-| `chat.message.list.frame` | hoc | conversation | chat, code | trusted | messages, streaming | Wraps the message list. |
-| `chat.message.before` | chain | message | chat, code | declarative, sandbox, trusted | — | Chain before each message. |
-| `chat.message.after` | chain | message | chat, code | declarative, sandbox, trusted | — | Chain after each message. |
-| `chat.message.node` | keyed | message | chat, code | declarative, sandbox, trusted | message, role | Role-specific message takeover (user, assistant, system, goal-round). |
-| `chat.message.body.frame` | hoc | message | chat, code | trusted | — | Wraps the message body. |
-| `chat.reasoning.body.frame` | hoc | message | chat, code | trusted | — | Wraps the reasoning body. |
-| `chat.message.tool` | keyed | message | chat, code | trusted | tool | Per-tool renderer keyed by tool name. |
-| `chat.message.tool.group.frame` | hoc | message | chat, code | trusted | — | Wraps each tool group. |
-| `chat.message.usage` | single | message | chat, code | trusted | — | Token/usage footer of a message. |
-| `chat.message.usage.actions` | list | message | chat, code | declarative, sandbox, trusted | — | Actions next to the usage footer. |
-| `chat.message.attachments.frame` | hoc | message | chat, code | trusted | attachments | Wraps message attachment chips. |
-| `chat.message.artifacts.frame` | hoc | message | chat, code | trusted | artifacts | Wraps message artifact cards. |
-| `chat.message.citations.frame` | hoc | message | chat, code | trusted | citations | Wraps message citations. |
-| `chat.message.actions` | list | message | chat, code | declarative, sandbox, trusted | — | Actions after each message. |
-| `chat.markdown.fence` | keyed | message | chat, code | trusted | language, code | Fence renderer keyed by language. |
-| `chat.turn.error.frame` | hoc | conversation | chat, code | trusted | — | Wraps the turn error banner. |
-| `chat.queue.frame` | hoc | conversation | chat, code | trusted | — | Wraps the queued message bar. |
-| `chat.scroll.jump` | single | conversation | chat, code | trusted | — | Jump-to-latest control. |
-| `chat.composer.frame` | hoc | composer | chat, code | trusted | — | Wraps the composer card. |
-| `chat.composer.input.frame` | hoc | composer | chat, code | trusted | — | Wraps the composer input. |
-| `chat.composer.toolbar` | list | composer | chat, code | declarative, sandbox, trusted | draft | Composer toolbar items. |
-| `chat.composer.actions` | list | composer | chat, code | declarative, sandbox, trusted | streaming, canSend | Actions next to send/stop. |
-| `chat.composer.attachments` | list | composer | chat, code | declarative, sandbox, trusted | — | Content above the composer input. |
-| `chat.composer.notice` | list | composer | chat, code | declarative, sandbox, trusted | — | Notice row above the composer. |
-| `chat.composer.slash` | list | composer | chat, code | declarative, sandbox, trusted | query | Extra slash-command rows. |
-| `chat.welcome.actions` | list | layout | chat, code | declarative, sandbox, trusted | — | Actions on the welcome screen. |
-| `chat.welcome.suggestions` | list | layout | chat, code | declarative, sandbox, trusted | — | Suggestion chips on the welcome screen. |
-| `code.header.actions` | list | conversation | code | declarative, sandbox, trusted | workspaceId | Actions in the code session header. |
-| `code.session.header.frame` | hoc | layout | code | trusted | — | Wraps the code session header. |
-| `code.tabs.before` | list | layout | code | declarative, sandbox, trusted | — | Content before the code tab strip. |
-| `code.tabs.after` | list | layout | code | declarative, sandbox, trusted | — | Content after the code tab strip. |
-| `code.tab.strip.frame` | hoc | layout | code | trusted | — | Wraps the code tab strip. |
-| `code.panel.header` | list | layout | code | declarative, sandbox, trusted | — | Header of the code right panel. |
-| `code.panel.tabs` | list | layout | code | declarative, sandbox, trusted | — | Extra tabs in the code right panel. |
-| `code.panel.body.frame` | hoc | layout | code | trusted | — | Wraps the code right panel body. |
-| `code.terminal.toolbar` | list | layout | code | declarative, sandbox, trusted | — | Actions in the terminal toolbar. |
-| `code.diff.toolbar` | list | layout | code | declarative, sandbox, trusted | — | Actions in the diff toolbar. |
-| `code.welcome.actions` | list | layout | code | declarative, sandbox, trusted | — | Actions on the code welcome screen. |
-| `agent.header.actions` | list | layout | agent | declarative, sandbox, trusted | — | Actions in the agent thread header. |
-| `agent.panel.tabs` | list | layout | agent | declarative, sandbox, trusted | — | Extra tabs in the agent right panel. |
-| `agent.panel.header` | list | layout | agent | declarative, sandbox, trusted | — | Header of the agent right panel. |
-| `right.panel.header` | list | layout | chat, agent | declarative, sandbox, trusted | — | Header of the right dock (the Code layout uses code.panel.header). |
-| `right.panel.body.frame` | hoc | layout | chat, agent | trusted | — | Wraps the active right dock panel (the Code layout uses code.panel.body.frame). |
-| `settings.plugins.header` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Header of the plugins settings tab. |
-| `settings.rail.before` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Content before the settings rail items. |
-| `settings.rail.after` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Content after the settings rail items. |
-| `settings.page.header` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Header of the active settings page. |
-| `palette.actions` | list | root | chat, code, agent | declarative, trusted | query | Extra rows in the command palette. |
-| `palette.footer` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Footer of the command palette. |
-| `plugins.detail.actions` | list | root | chat, code, agent | declarative, sandbox, trusted | pluginId | Actions in the plugin detail dialog. |
-| `plugins.view.header` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Header of the plugins page. |
-| `artifact.preview.toolbar` | list | root | chat, code, agent | declarative, sandbox, trusted | artifactId, artifactKind, mimeType | Toolbar of the artifact preview. |
-| `artifact.card.actions` | list | root | chat, code, agent | declarative, sandbox, trusted | artifactId, artifactKind | Actions on an artifact card. |
-| `agent.thread.view.frame` | hoc | layout | agent | trusted | agentId, conversationId | Wraps the agent thread view. |
-| `agent.channel.view.frame` | hoc | layout | agent | trusted | channelId | Wraps the agent channel view. |
-| `agent.channel.message.before` | chain | message | agent | declarative, sandbox, trusted | agentId, channelId, message | Chain before each channel message. |
-| `agent.channel.message.after` | chain | message | agent | declarative, sandbox, trusted | agentId, channelId, message | Chain after each channel message. |
-| `agent.channel.message.body.frame` | hoc | message | agent | trusted | agentId, channelId, message | Wraps the channel message body. |
-| `agent.channel.composer.frame` | hoc | composer | agent | trusted | agentId, channelId | Wraps the channel composer. |
-| `agent.channel.composer.actions` | list | composer | agent | declarative, sandbox, trusted | agentId, channelId | Actions next to the channel composer. |
+| Slot | Kind | Scope | Layouts | Modes | Props | Status | Description |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `titlebar.actions` | list | root | chat, code, agent | declarative, sandbox, trusted | — | available | Actions at the end of the layout's top chrome row. |
+| `app.titlebar.brand` | single | root | chat, code, agent | trusted | — | available | App icon in the chrome (icon only, no wordmark). |
+| `app.overlay` | list | root | chat, code, agent | declarative, sandbox, trusted | — | available | Floating layer above the shell. |
+| `chat.sidebar.header` | list | layout | chat | declarative, sandbox, trusted | — | available | Header of the chat sidebar. |
+| `chat.sidebar.footer` | list | layout | chat | declarative, sandbox, trusted | — | available | Footer of the chat sidebar. |
+| `sidebar.nav.before` | list | layout | chat, code, agent | declarative, sandbox, trusted | — | available | Content before the navigation items. |
+| `sidebar.nav.after` | list | layout | chat, code, agent | declarative, sandbox, trusted | — | available | Content after the navigation items. |
+| `sidebar.conversation.row.frame` | hoc | layout | chat, code | trusted | conversation, active | available | Wraps each conversation row. |
+| `code.sidebar.header` | list | layout | code | declarative, sandbox, trusted | — | available | Header of the code sidebar. |
+| `code.sidebar.footer` | list | layout | code | declarative, sandbox, trusted | — | available | Footer of the code sidebar. |
+| `agent.sidebar.header` | list | layout | agent | declarative, sandbox, trusted | — | available | Header of the agents sidebar. |
+| `agent.sidebar.footer` | list | layout | agent | declarative, sandbox, trusted | — | available | Footer of the agents sidebar. |
+| `agent.thread.row.frame` | hoc | layout | agent | trusted | conversation, active | available | Wraps each agent thread row. |
+| `agent.channel.row.frame` | hoc | layout | agent | trusted | channel, active | available | Wraps each agent channel row. |
+| `chat.header.actions` | list | conversation | chat, code | declarative, sandbox, trusted | — | available | Actions in the chat header. |
+| `chat.header.leading` | list | conversation | chat, code | declarative, sandbox, trusted | — | available | Content before the chat header title. |
+| `chat.header.trailing` | list | conversation | chat, code | declarative, sandbox, trusted | — | available | Content after the chat header actions. |
+| `chat.view.frame` | hoc | layout | chat, code | trusted | — | available | Wraps the whole chat column. |
+| `chat.messages.before` | list | conversation | chat, code | declarative, sandbox, trusted | — | available | Content above the message list. |
+| `chat.messages.after` | list | conversation | chat, code | declarative, sandbox, trusted | — | available | Content below the message list. |
+| `chat.message.list.frame` | hoc | conversation | chat, code | trusted | messages, streaming | available | Wraps the message list. |
+| `chat.message.before` | chain | message | chat, code | declarative, sandbox, trusted | — | available | Chain before each message. |
+| `chat.message.after` | chain | message | chat, code | declarative, sandbox, trusted | — | available | Chain after each message. |
+| `chat.message.node` | keyed | message | chat, code | declarative, sandbox, trusted | message, role | available | Role-specific message takeover (user, assistant, system, goal-round). |
+| `chat.message.body.frame` | hoc | message | chat, code | trusted | — | available | Wraps the message body. |
+| `chat.reasoning.body.frame` | hoc | message | chat, code | trusted | — | available | Wraps the reasoning body. |
+| `chat.message.tool` | keyed | message | chat, code | trusted | tool | available | Per-tool renderer keyed by tool name. |
+| `chat.message.tool.group.frame` | hoc | message | chat, code | trusted | — | available | Wraps each tool group. |
+| `chat.message.usage` | single | message | chat, code | trusted | — | available | Token/usage footer of a message. |
+| `chat.message.usage.actions` | list | message | chat, code | declarative, sandbox, trusted | — | available | Actions next to the usage footer. |
+| `chat.message.attachments.frame` | hoc | message | chat, code | trusted | attachments | available | Wraps message attachment chips. |
+| `chat.message.artifacts.frame` | hoc | message | chat, code | trusted | artifacts | available | Wraps message artifact cards. |
+| `chat.message.citations.frame` | hoc | message | chat, code | trusted | citations | available | Wraps message citations. |
+| `chat.message.actions` | list | message | chat, code | declarative, sandbox, trusted | — | available | Actions after each message. |
+| `chat.markdown.fence` | keyed | message | chat, code | trusted | language, code | available | Fence renderer keyed by language. |
+| `chat.turn.error.frame` | hoc | conversation | chat, code | trusted | — | available | Wraps the turn error banner. |
+| `chat.queue.frame` | hoc | conversation | chat, code | trusted | — | available | Wraps the queued message bar. |
+| `chat.scroll.jump` | single | conversation | chat, code | trusted | — | available | Jump-to-latest control. |
+| `chat.composer.frame` | hoc | composer | chat, code | trusted | — | available | Wraps the composer card. |
+| `chat.composer.input.frame` | hoc | composer | chat, code | trusted | — | available | Wraps the composer input. |
+| `chat.composer.toolbar` | list | composer | chat, code | declarative, sandbox, trusted | draft | available | Composer toolbar items. |
+| `chat.composer.actions` | list | composer | chat, code | declarative, sandbox, trusted | streaming, canSend | available | Actions next to send/stop. |
+| `chat.composer.attachments` | list | composer | chat, code | declarative, sandbox, trusted | — | available | Content above the composer input. |
+| `chat.composer.notice` | list | composer | chat, code | declarative, sandbox, trusted | — | available | Notice row above the composer. |
+| `chat.composer.slash` | list | composer | chat, code | declarative, sandbox, trusted | query | available | Extra slash-command rows. |
+| `chat.welcome.actions` | list | layout | chat, code | declarative, sandbox, trusted | — | available | Actions on the welcome screen. |
+| `chat.welcome.suggestions` | list | layout | chat, code | declarative, sandbox, trusted | — | available | Suggestion chips on the welcome screen. |
+| `code.header.actions` | list | conversation | code | declarative, sandbox, trusted | workspaceId | available | Actions in the code session header. |
+| `code.session.header.frame` | hoc | layout | code | trusted | — | available | Wraps the code session header. |
+| `code.tabs.before` | list | layout | code | declarative, sandbox, trusted | — | available | Content before the code tab strip. |
+| `code.tabs.after` | list | layout | code | declarative, sandbox, trusted | — | available | Content after the code tab strip. |
+| `code.tab.strip.frame` | hoc | layout | code | trusted | — | available | Wraps the code tab strip. |
+| `code.panel.header` | list | layout | code | declarative, sandbox, trusted | — | available | Header of the code right panel. |
+| `code.panel.tabs` | list | layout | code | declarative, sandbox, trusted | — | available | Extra tabs in the code right panel. |
+| `code.panel.body.frame` | hoc | layout | code | trusted | — | available | Wraps the code right panel body. |
+| `code.terminal.toolbar` | list | layout | code | declarative, sandbox, trusted | — | available | Actions in the terminal toolbar. |
+| `code.diff.toolbar` | list | layout | code | declarative, sandbox, trusted | — | available | Actions in the diff toolbar. |
+| `code.welcome.actions` | list | layout | code | declarative, sandbox, trusted | — | available | Actions on the code welcome screen. |
+| `agent.header.actions` | list | layout | agent | declarative, sandbox, trusted | — | available | Actions in the agent thread header. |
+| `agent.tabs` | list | layout | agent | declarative, sandbox, trusted | — | reserved | Extra tabs in the agents center. |
+| `agent.panel.tabs` | list | layout | agent | declarative, sandbox, trusted | — | available | Extra tabs in the agent right panel. |
+| `agent.panel.header` | list | layout | agent | declarative, sandbox, trusted | — | available | Header of the agent right panel. |
+| `right.panel.header` | list | layout | chat, agent | declarative, sandbox, trusted | — | available | Header of the right dock (the Code layout uses code.panel.header). |
+| `right.panel.tabs` | list | layout | chat, agent | declarative, sandbox, trusted | — | reserved | Extra tabs in the right dock. |
+| `right.panel.body.frame` | hoc | layout | chat, agent | trusted | — | available | Wraps the active right dock panel (the Code layout uses code.panel.body.frame). |
+| `settings.plugins.header` | list | root | chat, code, agent | declarative, sandbox, trusted | — | available | Header of the plugins settings tab. |
+| `settings.rail.before` | list | root | chat, code, agent | declarative, sandbox, trusted | — | available | Content before the settings rail items. |
+| `settings.rail.after` | list | root | chat, code, agent | declarative, sandbox, trusted | — | available | Content after the settings rail items. |
+| `settings.page.header` | list | root | chat, code, agent | declarative, sandbox, trusted | — | available | Header of the active settings page. |
+| `palette.actions` | list | root | chat, code, agent | declarative, trusted | query | available | Extra rows in the command palette. |
+| `palette.footer` | list | root | chat, code, agent | declarative, sandbox, trusted | — | available | Footer of the command palette. |
+| `plugins.detail.actions` | list | root | chat, code, agent | declarative, sandbox, trusted | pluginId | available | Actions in the plugin detail dialog. |
+| `plugins.view.header` | list | root | chat, code, agent | declarative, sandbox, trusted | — | available | Header of the plugins page. |
+| `artifact.preview.toolbar` | list | root | chat, code, agent | declarative, sandbox, trusted | artifactId, artifactKind, mimeType | available | Toolbar of the artifact preview. |
+| `artifact.card.actions` | list | root | chat, code, agent | declarative, sandbox, trusted | artifactId, artifactKind | available | Actions on an artifact card. |
+| `agent.thread.view.frame` | hoc | layout | agent | trusted | agentId, conversationId | available | Wraps the agent thread view. |
+| `agent.channel.view.frame` | hoc | layout | agent | trusted | channelId | available | Wraps the agent channel view. |
+| `agent.channel.message.before` | chain | message | agent | declarative, sandbox, trusted | agentId, channelId, message | available | Chain before each channel message. |
+| `agent.channel.message.after` | chain | message | agent | declarative, sandbox, trusted | agentId, channelId, message | available | Chain after each channel message. |
+| `agent.channel.message.body.frame` | hoc | message | agent | trusted | agentId, channelId, message | available | Wraps the channel message body. |
+| `agent.channel.composer.frame` | hoc | composer | agent | trusted | agentId, channelId | available | Wraps the channel composer. |
+| `agent.channel.composer.actions` | list | composer | agent | declarative, sandbox, trusted | agentId, channelId | available | Actions next to the channel composer. |
 
 ### Components
 
@@ -176,6 +178,9 @@ Components marked `reserved` still support variants/presets but cannot be replac
 | `text` | `xs`, `sm`, `base`, `lg` |
 | `avatar` | `show`, `hide` |
 | `motion` | `none`, `fade`, `slide` |
+### Icons accepted by declarative contributions
+
+`Plug`, `Puzzle`, `Sparkles`, `GitBranch`, `Globe`, `Database`, `Terminal`, `PanelRight`, `LayoutGrid`, `Wand2`, `Bot`, `Zap`, `ListChecks`, `Library`, `Activity`. Unknown icons fall back to `Puzzle`.
 ### Theme tokens
 
 | Token | Class |
@@ -232,10 +237,6 @@ Components marked `reserved` still support variants/presets but cannot be replac
 | `--radius-2xl` | optional length |
 | `--radius-3xl` | optional length |
 | `ui-font` | optional keyword (sans\|mono) |
-
-### Icons accepted by declarative contributions
-
-`Plug`, `Puzzle`, `Sparkles`, `GitBranch`, `Globe`, `Database`, `Terminal`, `PanelRight`, `LayoutGrid`, `Wand2`, `Bot`, `Zap`, `ListChecks`, `Library`, `Activity`. Unknown icons fall back to `Puzzle`.
 <!-- END GENERATED:contract -->
 
 ## Sandbox runtime
@@ -273,7 +274,7 @@ A sandboxed plugin is an HTML package loaded in an iframe without
 | `locale` | active locale string |
 | `context` | `{ conversationId, layoutMode, pluginId, viewId/panelId/tab, ... }` |
 | `theme` | `{ tokens: Record<string,string>, dark: boolean, reduceMotion: boolean }` |
-| `ui` | `openPage(pageId, {layout?})`, `openPanelTab(tabId, {layout?})`, `closePanelTab()`, `setLayout(layout)`, `openSettings(tab?)`, `toast(title, body?)`, `setBadge(navId, badge)` |
+| `ui` | `openPage(pageId, {layout?})`, `openPanelTab(tabId, {layout?})`, `closePanelTab()`, `toast(title, body?)`, `setBadge(navId, badge)`. `setLayout`/`openSettings` are trusted host-only and denied to sandboxed frames |
 | `rpc(method, params?)` | mediated RPC; see `plugin-agent` |
 | `on(event, handler)` | returns unsubscribe; `onEvent` is an alias |
 | `onGenui(handler)` | receives GenUI props for a trusted/sandbox GenUI render |
@@ -335,7 +336,7 @@ height?}> }`.
   colors. Respect `theme.dark` and `theme.reduceMotion`.
 - CSS may target your own package classes. Host DOM classes and attributes are
   not a public API; do not depend on Tailwind internals or host structure.
-  Global CSS is trusted-only and should be scoped defensively.
+  Global CSS requires `ui.css.global` (available to every lane) and should be scoped defensively.
 
 ## Commands and actions
 

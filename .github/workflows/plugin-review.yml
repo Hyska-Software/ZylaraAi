@@ -15,35 +15,78 @@ on:
   pull_request:
     paths:
       - "plugins/**/*.zplugin"
+      - "plugins/fixtures/**"
+      - "data/plugin-*.json"
+      - "scripts/plugin/**"
+      - "scripts/check-plugin-surfaces.mjs"
+
+permissions:
+  contents: read
 
 jobs:
   review:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - name: Static review
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          ALLOW_HIGH_RISK: ${{ inputs.allow_high_risk }}
+          PACKAGE_INPUT: ${{ inputs.package }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          flags=()
-          if [ "${{ inputs.allow_high_risk }}" = "true" ]; then
+          flags=(--json)
+          # High-risk acknowledgement is only available on manual dispatch; PRs
+          # must never bypass the review gate.
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ] && [ "${ALLOW_HIGH_RISK:-}" = "true" ]; then
             flags+=(--allow-high-risk)
           fi
-          if [ -n "${{ inputs.package }}" ]; then
-            packages=("${{ inputs.package }}")
-          else
-            mapfile -t packages < <(find plugins -name '*.zplugin' -print)
-            if [ "${#packages[@]}" -eq 0 ]; then
-              echo "No plugin packages changed."
-              exit 0
+          packages=()
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            package="${PACKAGE_INPUT:-}"
+            if [ -z "$package" ]; then
+              echo "package input is required for workflow_dispatch"
+              exit 1
             fi
+            case "$package" in
+              /*|*..*|*\\*)
+                echo "invalid package path: $package"
+                exit 1
+                ;;
+              *.zplugin)
+                ;;
+              *)
+                echo "package must be a .zplugin file: $package"
+                exit 1
+                ;;
+            esac
+            if [ ! -f "$package" ]; then
+              echo "package not found: $package"
+              exit 1
+            fi
+            packages+=("$package")
+          else
+            if [ -z "${BASE_SHA:-}" ]; then
+              echo "base SHA is missing"
+              exit 1
+            fi
+            mapfile -t packages < <(git diff --name-only --diff-filter=ACMRT "${BASE_SHA}" HEAD -- '*.zplugin')
+          fi
+          if [ "${#packages[@]}" -eq 0 ]; then
+            echo "No plugin packages changed."
+            echo "[]" > review.json
+            exit 0
           fi
           status=0
-          node scripts/plugin/review.mjs "${packages[@]}" "${flags[@]}" --json > review.json || status=$?
-          cat review.json
+          node scripts/plugin/review.mjs "${packages[@]}" "${flags[@]}" > review.json || status=$?
+          cat review.json || true
           exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()

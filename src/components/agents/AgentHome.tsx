@@ -334,6 +334,8 @@ export function AgentHome({ agent }: { agent: Agent }) {
         name="agent.thread.view"
         fallback={ChatView as unknown as PluginComponent}
         props={{
+          agentId: agent.id,
+          conversationId: main?.id ?? null,
           welcome: (
             <AgentWelcome
               agent={agent}

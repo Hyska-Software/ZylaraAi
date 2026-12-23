@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   openPluginsDir: vi.fn(),
   storeRefresh: vi.fn(),
+  rotatePluginRegistryKey: vi.fn(),
   checkPluginUpdates: vi.fn(),
 }));
 
@@ -12,13 +13,14 @@ vi.mock('@/lib/api', () => ({
   api: {
     openPluginsDir: mocks.openPluginsDir,
     storeRefresh: mocks.storeRefresh,
+    rotatePluginRegistryKey: mocks.rotatePluginRegistryKey,
     checkPluginUpdates: mocks.checkPluginUpdates,
   },
 }));
 
 import { PluginsView } from '@/components/plugins/PluginsView';
 import { usePluginStore } from '@/lib/plugins/store';
-import { useUiStore } from '@/lib/store';
+import { useAppStore, useUiStore } from '@/lib/store';
 import type { PluginRecord } from '@/lib/plugins/types';
 
 const emptyUi = {
@@ -221,5 +223,114 @@ describe('PluginsView — linha de chrome', () => {
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Descobrir' }), { button: 0 });
     expect(container.querySelectorAll('.agent-skeleton').length).toBeGreaterThan(0);
     expect(screen.queryByText('Registry indisponível')).toBeNull();
+  });
+
+  it('does not treat another plugin from the same publisher as the installed plugin', async () => {
+    useAppStore.setState({
+      settings: {
+        ...useAppStore.getState().settings,
+        pluginRegistryUrl: 'https://registry.example/index.json',
+      },
+    });
+    const installed = installedPlugin({
+      id: 'com.acme.alpha',
+      name: 'Alpha',
+      publisherId: 'acme',
+      publisherName: 'Acme Labs',
+      keyFingerprint: 'acme-publisher-key',
+    });
+    usePluginStore.setState({
+      snapshot: {
+        plugins: [installed],
+        safeMode: false,
+        pluginsEnabled: true,
+        allowTrusted: false,
+        devMode: false,
+        configFingerprint: '',
+      },
+      store: {
+        plugins: [
+          {
+            id: 'com.acme.beta',
+            name: 'Beta',
+            version: '1.0.0',
+            apiVersion: 2,
+            publisher: {
+              id: 'acme',
+              name: 'Acme Labs',
+              keyId: 'acme-key',
+              publicKey: 'acme-publisher-key',
+            },
+            summary: 'Another plugin from Acme',
+            description: '',
+            packageUrl: 'https://registry.example/beta.zplugin',
+            packageSha256: null,
+            packageSize: null,
+            minAppVersion: null,
+            channel: 'stable',
+            permissions: ['ui.view'],
+            yanked: false,
+            publishedAt: null,
+            registryUrl: 'https://registry.example/index.json',
+            keyFingerprint: 'acme-publisher-key',
+          },
+        ],
+        revoked: [],
+        sourceUrl: 'https://registry.example/index.json',
+        fetchedAt: 1,
+        registryName: 'Test',
+        signatureKeyId: 'registry-key',
+      },
+      storeLoading: false,
+      storeError: null,
+    });
+
+    render(<PluginsView />);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Descobrir' }), { button: 0 });
+    const card = (await screen.findByText('Beta')).closest('li') as HTMLElement;
+
+    expect(within(card).getByRole('button', { name: 'Instalar' })).toBeTruthy();
+    expect(within(card).queryByText('Instalado')).toBeNull();
+  });
+
+  it('offers typed registry key rotation after PLUGIN_REGISTRY_KEY_CHANGED', async () => {
+    const registryUrl = 'https://registry.example/index.json';
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, pluginRegistryUrl: registryUrl },
+    });
+    const emptyView = {
+      plugins: [],
+      revoked: [],
+      sourceUrl: registryUrl,
+      fetchedAt: 1,
+      registryName: 'Test',
+      signatureKeyId: 'registry-key',
+    };
+    mocks.rotatePluginRegistryKey.mockResolvedValue(emptyView);
+    mocks.storeRefresh.mockResolvedValue(emptyView);
+    mocks.checkPluginUpdates.mockResolvedValue([]);
+    usePluginStore.setState({
+      store: emptyView,
+      storeLoading: false,
+      storeError: 'PLUGIN_REGISTRY_KEY_CHANGED: registry key is not the pinned key',
+    });
+
+    render(<PluginsView />);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Descobrir' }), { button: 0 });
+    expect(await screen.findByRole('button', { name: 'Rotacionar chave' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Rotacionar chave' }));
+
+    const input = await screen.findByPlaceholderText('Digite a URL do registry');
+    fireEvent.change(input, { target: { value: 'https://other.example/index.json' } });
+    const buttons = screen.getAllByRole('button', { name: 'Rotacionar chave' });
+    const confirm = buttons[buttons.length - 1] as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(input, { target: { value: registryUrl } });
+    expect(confirm.disabled).toBe(false);
+    fireEvent.click(confirm);
+
+    await waitFor(() =>
+      expect(mocks.rotatePluginRegistryKey).toHaveBeenCalledWith(registryUrl, registryUrl),
+    );
   });
 });

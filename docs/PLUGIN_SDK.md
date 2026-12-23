@@ -39,6 +39,14 @@ persist state and `ZylaraPlugin.t('key', 'fallback')` for i18n. To navigate
 between the plugin's own contributions use `ZylaraPlugin.openView(id)`,
 `openPanel(id)` and `closeOverlays()` (there is no API to open another plugin's views).
 
+`PluginUiApi` (the sandbox `ZylaraPlugin.ui` surface) exposes `openPage`,
+`openPanelTab`, `closePanelTab`, `toast` and `setBadge`. `setLayout` and
+`openSettings` are **not** part of the sandbox API: `runPluginHostAction`
+rejects them with `PLUGIN_HOST_ACTION_DENIED` even though the virtual SDK
+script contains the methods. Trusted main-webview code uses
+`PluginTrustedUiApi` / `PluginTrustedHost` (adds `setLayout`, `openSettings`,
+`inspect` and registration methods).
+
 A tool can return `presentation` with `{ kind: 'genui', source }`. The host
 validates `source` with the same GenUI contract as the Chat before rendering; an
 invalid block becomes a tool error and does not break the timeline.
@@ -74,14 +82,18 @@ host.registerPlugin({
 Errors from a trusted plugin isolate the contribution and disable the plugin after 3
 failures. Shared React avoids two copies of React and invalid hooks.
 The `host.stores.{ui,app,chat}` bridge exposes `getState/setState/subscribe` only
-to the trusted lane; sandboxed code never receives these objects.
+to the trusted lane; sandboxed code never receives these objects. The typed
+`PluginTrustedHost` covers the documented subset (`host.ui`, registrations,
+`host.on`, `host.rpc`, `host.notify`, `host.log`). Listeners use
+`host.on('layout/changed', …)`; there is no `host.events` namespace.
 
 ## Types
 
 `packages/plugin-sdk/src/contract.generated.ts` contains `PLUGIN_API_VERSION`,
-`SLOT_IDS`, `COMPONENT_IDS`, `PERMISSION_IDS`, `RESERVED_PERMISSION_IDS` and
-`PLUGIN_LIMITS`. Keep the manifest in sync with the contract; the backend
-rejects unknown ids/slots/permissions.
+`SLOT_IDS`, `COMPONENT_IDS`, `PERMISSION_IDS`, `UNSCOPED_PERMISSION_IDS`,
+`SCOPED_PERMISSION_IDS`, `RESERVED_PERMISSION_IDS` and `PLUGIN_LIMITS`. Keep the
+manifest in sync with the contract; the backend rejects unknown ids/slots/
+permissions.
 
 `packages/plugin-sdk/src/index.ts` types the contributions:
 
@@ -92,11 +104,25 @@ rejects unknown ids/slots/permissions.
 | `SidebarTabContribution` | `ui.sidebarTabs` | `sidebars`, `entry`/`component`, `order`, `badge`; permission `ui.sidebar` |
 | `ProviderContribution` | `providers` | `icon`, `authHeader`, `authPrefix`, `headers` (no credentials); permission `providers` |
 
-`PluginPermission` is derived from `PERMISSION_IDS` and accepts the scopes
-(`ui.slot:*`, `ui.override:*`, `events:*`, `net:*`, `fs.read:*`, `fs.write:*`).
-`ReservedPermission` lists what the host publishes but **does not** implement
-(`process.spawn`, `dialog`) — declaring one of those fails with
+`PluginPermission` is derived from `UNSCOPED_PERMISSION_IDS` (the contract
+permissions with `scoped: false`) plus the scoped templates `ui.slot:<slot>`,
+`ui.override:<component>`, `events:<scope>`, `net:<host>`, `fs.read:<glob>` and
+`fs.write:<glob>`. Bare scoped bases (`ui.slot`, `ui.override`, `fs.read`,
+`fs.write`, `net`, `events`) are not assignable: Rust rejects them and validates
+the scope (existing non-reserved id, host, absolute glob or declared event
+scope). `--allow-high-risk`/`--allow-binaries`/`--allow-suspicious` are review
+flags, not SDK permissions. `ReservedPermission` lists what the host publishes but **does not**
+implement (`process.spawn`, `dialog`) — declaring one of those fails with
 `PLUGIN_PERMISSION_RESERVED`.
+
+`Manifest` includes the official fields `description`, `author`, `homepage`,
+`icon`, `engines`, `trusted`, `publisher.keyId`/`homepage`, `contributes` and
+`runtime` (`entry` accepts `string | null`; a trusted runtime requires a string
+entry and `trusted: true`).
+
+`PluginInit` mirrors the `init` message the frame receives: `type`, `pluginId`,
+`locale`, `theme`, `localeBundle`, `context`, `kind` and optional `slot` /
+`layout` context (the host sends `slot` and `layout` in the same message).
 
 `plugins/fixtures/modes-demo` is the runnable example: two modes (`review` with
 `promptFile` + `writes: "blocked"`, `deep-dive` inline) and an agent template

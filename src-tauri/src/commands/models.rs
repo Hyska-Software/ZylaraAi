@@ -5,9 +5,8 @@
 //! (OpenAI / ChatGPT plan) are refreshed through `refresh_provider_models` and
 //! merged here, so the renderer, the picker and the harness see the same list.
 
-use std::path::PathBuf;
-
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
+#[cfg(test)]
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, State};
@@ -17,7 +16,7 @@ use crate::config;
 use crate::domain::CatalogView;
 use crate::state::AppState;
 
-const CACHE_FILE: &str = "models-cache.json";
+#[cfg(test)]
 const CACHE_VERSION: u32 = 1;
 
 /* ------------------------------------------------------------------ */
@@ -591,6 +590,7 @@ pub fn merge_models(provider: &ProviderInfo, remote: &[RemoteModel]) -> Vec<Mode
 /* Disk cache (survives restart; never contains credentials)           */
 /* ------------------------------------------------------------------ */
 
+#[cfg(test)]
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CacheEntry {
@@ -598,6 +598,7 @@ struct CacheEntry {
     models: Vec<ModelInfo>,
 }
 
+#[cfg(test)]
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CacheFile {
@@ -610,34 +611,8 @@ struct CacheFile {
     last_auto_refresh_at: Option<i64>,
 }
 
-fn cache_path(state: &AppState) -> PathBuf {
-    state.data_dir.join(CACHE_FILE)
-}
-
-fn save_models_cache(app: &AppHandle, state: &AppState) -> anyhow::Result<()> {
-    let mut providers = std::collections::BTreeMap::new();
-    for provider in &state.catalog_with_plugins().providers {
-        if let Some(dynamic) = state.dynamic_models_for(&provider.id) {
-            providers.insert(
-                provider.id.clone(),
-                CacheEntry {
-                    fetched_at: dynamic.fetched_at,
-                    models: dynamic.models,
-                },
-            );
-        }
-    }
-    let file = CacheFile {
-        version: CACHE_VERSION,
-        providers,
-        last_auto_refresh_at: state.catalog_auto_refreshed_at(),
-    };
-    let raw = serde_json::to_string_pretty(&file)?;
-    let tmp = cache_path(state).with_extension("json.tmp");
-    std::fs::write(&tmp, raw)?;
-    std::fs::rename(&tmp, cache_path(state))?;
-    let _ = app;
-    Ok(())
+fn save_models_cache(_app: &AppHandle, state: &AppState) -> anyhow::Result<()> {
+    state.persist_models_cache()
 }
 
 /* ------------------------------------------------------------------ */
@@ -659,10 +634,10 @@ pub fn catalog_view(app: &AppHandle, state: &AppState) -> CatalogView {
     for provider in &mut catalog.providers {
         provider.models = state.models(&provider.id);
     }
-    let provider_ids: Vec<String> = catalog.providers.iter().map(|p| p.id.clone()).collect();
+    let keys = config::all_key_status(app, &catalog.providers);
     CatalogView {
         catalog,
-        keys: config::all_key_status(app, &provider_ids),
+        keys,
         auth: crate::oauth::statuses(app, &state.catalog),
         remote_refreshed_at: refreshed_at(state),
         acp_agents: state
@@ -710,6 +685,7 @@ pub fn delete_custom_provider(
     provider_id: String,
 ) -> Result<CatalogView, String> {
     crate::providers::custom::remove(&state.db, &provider_id).map_err(|error| error.to_string())?;
+    state.prune_unknown_dynamic_models();
     Ok(catalog_view(&app, &state))
 }
 
@@ -744,6 +720,7 @@ pub async fn refresh_provider_models_impl(
         .map_err(anyhow::Error::msg)?;
     let merged = merge_models(&provider, &remote);
     state.set_dynamic_models(provider_id, merged, crate::domain::now_ms());
+    state.prune_unknown_dynamic_models();
     save_models_cache(app, state)?;
     Ok(catalog_view(app, state))
 }
@@ -781,6 +758,7 @@ async fn refresh_all_providers(app: &AppHandle, state: &AppState) -> bool {
     if refreshed {
         let _ = save_models_cache(app, state);
     }
+    state.prune_unknown_dynamic_models();
     refreshed
 }
 

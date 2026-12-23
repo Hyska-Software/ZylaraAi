@@ -9,6 +9,7 @@ import {
   AlertTriangle,
   Download,
   FolderOpen,
+  KeyRound,
   Link2,
   Puzzle,
   RefreshCw,
@@ -50,6 +51,7 @@ import { useAppStore } from '@/lib/store';
 import { useUiStore } from '@/lib/store/uiStore';
 import { usePluginStore } from '@/lib/plugins/store';
 import { pluginContributesUi, usePluginRegistry } from '@/lib/plugins/registry';
+import { pluginVersionIsNewer } from '@/lib/plugins/version';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import { commandSlashName } from '@/lib/plugins/host';
 import { builtinSlashCommandNames } from '@/components/composer/commands';
@@ -75,7 +77,8 @@ type ConsentTarget =
   | { kind: 'folder'; path: string; inspection: PluginPackageInspection }
   | { kind: 'url'; url: string; inspection: PluginPackageInspection }
   | { kind: 'store'; candidate: RegistryPlugin }
-  | { kind: 'update'; update: PluginUpdateInfo };
+  | { kind: 'update'; update: PluginUpdateInfo }
+  | { kind: 'enable'; pluginId: string };
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -85,6 +88,23 @@ function formatBytes(bytes: number): string {
 
 function installedFor(plugins: PluginRecord[], id: string): PluginRecord | undefined {
   return plugins.find((plugin) => plugin.id === id);
+}
+
+/**
+ * Record whose pinned key represents a publisher when computing `keyChanged`.
+ * This fallback is only for key-rotation consent; it must never be treated as
+ * "this plugin is installed" (another plugin from the same publisher can have
+ * a different id/version).
+ */
+function publisherKeyPluginFor(
+  plugins: PluginRecord[],
+  id: string,
+  publisherId: string,
+): PluginRecord | undefined {
+  return (
+    installedFor(plugins, id) ??
+    plugins.find((plugin) => plugin.publisherId === publisherId && plugin.keyFingerprint)
+  );
 }
 
 function PluginToolbar({ children }: { children: ReactNode }) {
@@ -412,6 +432,7 @@ export function PluginsView({
   const updatesLoading = usePluginStore((state) => state.updatesLoading);
   const busy = usePluginStore((state) => state.busyPluginId) !== null;
   const settings = useAppStore((state) => state.settings);
+  const registryUrl = settings.pluginRegistryUrl?.trim() ?? '';
   const pluginRegistry = usePluginRegistry();
   const setSettingsOpen = useUiStore((state) => state.openSettings);
   const setActiveView = useUiStore((state) => state.setActiveView);
@@ -433,8 +454,12 @@ export function PluginsView({
   const [urlDialog, setUrlDialog] = useState(false);
   const [urlValue, setUrlValue] = useState('');
   const [urlBusy, setUrlBusy] = useState(false);
+  const [rotationDialog, setRotationDialog] = useState(false);
+  const [rotationConfirmation, setRotationConfirmation] = useState('');
+  const [rotationBusy, setRotationBusy] = useState(false);
   const discoveryRequested = useRef(false);
   const updatesRequested = useRef(false);
+  const registryKeyChanged = Boolean(storeError?.includes('PLUGIN_REGISTRY_KEY_CHANGED'));
   const conflictMessages = useMemo(() => {
     const builtins = new Set(builtinSlashCommandNames());
     const names = new Map(pluginRegistry.plugins.map((plugin) => [plugin.id, plugin.name]));
@@ -608,11 +633,11 @@ export function PluginsView({
     if (!consent) return null;
     if (consent.kind === 'store') {
       const candidate = consent.candidate;
-      const installed =
-        installedFor(snapshot.plugins, candidate.id) ??
-        snapshot.plugins.find(
-          (plugin) => plugin.publisherId === candidate.publisher.id && plugin.keyFingerprint,
-        );
+      const keyPlugin = publisherKeyPluginFor(
+        snapshot.plugins,
+        candidate.id,
+        candidate.publisher.id,
+      );
       return {
         id: candidate.id,
         name: candidate.name,
@@ -625,12 +650,12 @@ export function PluginsView({
         ),
         engineOk: true,
         keyChanged: Boolean(
-          installed?.keyFingerprint &&
+          keyPlugin?.keyFingerprint &&
             candidate.keyFingerprint &&
-            installed.keyFingerprint !== candidate.keyFingerprint,
+            keyPlugin.keyFingerprint !== candidate.keyFingerprint,
         ),
         keyFingerprint: candidate.keyFingerprint,
-        previousKeyFingerprint: installed?.keyFingerprint,
+        previousKeyFingerprint: keyPlugin?.keyFingerprint,
       };
     }
     if (consent.kind === 'update') {
@@ -656,14 +681,34 @@ export function PluginsView({
         previousKeyFingerprint: installed?.keyFingerprint,
       };
     }
+    if (consent.kind === 'enable') {
+      const installed = installedFor(snapshot.plugins, consent.pluginId);
+      if (!installed) return null;
+      const declared = installed.permissions.map((permission) => permission.id);
+      const missing = installed.permissions
+        .filter((permission) => !permission.granted)
+        .map((permission) => permission.id);
+      return {
+        id: installed.id,
+        name: installed.name,
+        version: installed.version,
+        publisher: installed.publisherName,
+        signatureStatus: installed.signatureStatus,
+        permissions: declared,
+        newPermissions: missing,
+        trusted: installed.trusted,
+        engineOk: true,
+        keyChanged: false,
+      };
+    }
     return consentFromInspection(
       consent.inspection,
       [],
-      installedFor(snapshot.plugins, consent.inspection.manifest.id) ??
-        snapshot.plugins.find(
-          (plugin) =>
-            plugin.publisherId === consent.inspection.publisherId && plugin.keyFingerprint,
-        ),
+      publisherKeyPluginFor(
+        snapshot.plugins,
+        consent.inspection.manifest.id,
+        consent.inspection.publisherId,
+      ),
     );
   }, [consent, snapshot.plugins, t]);
 
@@ -698,6 +743,10 @@ export function PluginsView({
         await usePluginStore
           .getState()
           .updatePlugin(consent.update.pluginId, permissions, allowKeyRotation);
+      } else if (consent.kind === 'enable') {
+        const store = usePluginStore.getState();
+        await store.setPermissions(consent.pluginId, permissions);
+        await store.setEnabled(consent.pluginId, true);
       }
       toast.success(t('toasts.installComplete'));
       setConsent(null);
@@ -710,7 +759,30 @@ export function PluginsView({
     }
   };
 
+  const confirmRegistryRotation = async () => {
+    if (!registryUrl || rotationBusy || rotationConfirmation.trim() !== registryUrl) return;
+    setRotationBusy(true);
+    try {
+      await usePluginStore
+        .getState()
+        .rotateRegistryKey(registryUrl, rotationConfirmation.trim());
+      setRotationDialog(false);
+      setRotationConfirmation('');
+      toast.success(t('store.rotated'));
+    } catch (error) {
+      toast.error(t('errors.actionFailed'), { description: String(error) });
+    } finally {
+      setRotationBusy(false);
+    }
+  };
+
   const togglePlugin = async (plugin: PluginRecord, enabled: boolean) => {
+    if (enabled && plugin.permissions.some((permission) => !permission.granted)) {
+      // Agent/staging installs (and any plugin with missing grants) need an
+      // explicit consent step before enabling; never call setEnabled directly.
+      setConsent({ kind: 'enable', pluginId: plugin.id });
+      return;
+    }
     try {
       await usePluginStore.getState().setEnabled(plugin.id, enabled);
     } catch (error) {
@@ -914,7 +986,9 @@ export function PluginsView({
                 title={t('store.unavailableTitle')}
                 body={
                   storeError
-                    ? t('store.unavailableBody', { error: storeError })
+                    ? registryKeyChanged
+                      ? t('store.keyChangedBody', { error: storeError })
+                      : t('store.unavailableBody', { error: storeError })
                     : t('store.configureBody')
                 }
                 action={
@@ -926,6 +1000,19 @@ export function PluginsView({
                     >
                       {t('actions.settings')}
                     </Button>
+                    {settings.pluginRegistryUrl && registryKeyChanged ? (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        leftIcon={<KeyRound aria-hidden="true" className="size-3.5" />}
+                        onClick={() => {
+                          setRotationConfirmation('');
+                          setRotationDialog(true);
+                        }}
+                      >
+                        {t('store.rotateKey')}
+                      </Button>
+                    ) : null}
                     {settings.pluginRegistryUrl ? (
                       <Button
                         size="sm"
@@ -944,13 +1031,10 @@ export function PluginsView({
             ) : (
               <CatalogGrid className="2xl:grid-cols-3">
                 {discover.map((candidate) => {
-                  const installed =
-                    installedFor(snapshot.plugins, candidate.id) ??
-                    snapshot.plugins.find(
-                      (plugin) =>
-                        plugin.publisherId === candidate.publisher.id && plugin.keyFingerprint,
-                    );
-                  const isNewer = Boolean(installed && installed.version !== candidate.version);
+                  const installed = installedFor(snapshot.plugins, candidate.id);
+                  const isNewer = Boolean(
+                    installed && pluginVersionIsNewer(candidate.version, installed.version),
+                  );
                   const disabled =
                     busy ||
                     Boolean(installed && !isNewer) ||
@@ -1071,6 +1155,50 @@ export function PluginsView({
               onClick={() => void inspectUrl()}
             >
               {urlBusy ? t('url.inspecting') : t('url.inspect')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={rotationDialog} onOpenChange={setRotationDialog}>
+        <DialogContent className="w-[520px] max-w-[calc(100vw-2rem)]" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle className="text-[15px]">{t('store.rotationTitle')}</DialogTitle>
+            <DialogDescription className="text-[12px] text-foreground-muted">
+              {t('store.rotationDescription')}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="break-all rounded-xl bg-surface/80 px-3 py-2 font-mono text-[11px] text-foreground-muted">
+            {registryUrl}
+          </p>
+          <Input
+            value={rotationConfirmation}
+            onChange={(event) => setRotationConfirmation(event.target.value)}
+            placeholder={t('store.rotationPlaceholder')}
+            aria-label={t('store.rotationPlaceholder')}
+            autoFocus
+          />
+          <DialogFooter>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={rotationBusy}
+              onClick={() => setRotationDialog(false)}
+            >
+              {t('consent.cancel')}
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              loading={rotationBusy}
+              disabled={
+                rotationBusy ||
+                !registryUrl ||
+                rotationConfirmation.trim() !== registryUrl
+              }
+              onClick={() => void confirmRegistryRotation()}
+            >
+              {rotationBusy ? t('store.rotating') : t('store.rotationConfirm')}
             </Button>
           </DialogFooter>
         </DialogContent>

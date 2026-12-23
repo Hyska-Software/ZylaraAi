@@ -47,19 +47,17 @@ export function PluginSidebarTabHost({
   const tab = (ui.sidebarTabs ?? []).find(
     (entry) => entry.key === activeKey && entry.sidebars.includes(layout),
   );
-  const unavailable = !prefs.enabled || (activeKey ? prefs.disabled.includes(activeKey) : false);
+  const stale = Boolean(activeKey && (!tab || prefs.disabled.includes(activeKey)));
 
   useEffect(() => {
-    if (!activeKey) return;
+    if (!activeKey || !stale) return;
     // The selected tab can disappear (plugin disabled/uninstalled, permission
-    // revoked). Clearing the key keeps the strip and the body in sync; the body
-    // renders an unavailable state instead of an empty region.
-    if (unavailable || !tab) {
-      useUiStore.getState().setPluginSidebarTab(layout, null);
-    }
-  }, [activeKey, layout, tab, unavailable, prefs.enabled]);
+    // revoked) or be disabled by the user; clear only then. The global UI switch
+    // merely hides the tab so its selection survives turning UI back on.
+    useUiStore.getState().setPluginSidebarTab(layout, null);
+  }, [activeKey, layout, stale]);
 
-  if (!tab || unavailable) return null;
+  if (!tab || stale || !prefs.enabled) return null;
   const title = pluginLabel(tab.plugin, tab.titleKey, tab.title);
   const TabComponent = tab.component;
   const context = {
@@ -90,6 +88,7 @@ export function PluginSidebarTabHost({
         {TabComponent ? (
           <PluginBoundary plugin={tab.plugin}>
             <TabComponent
+              key={`${tab.plugin.id}:${tab.plugin.version}:${tab.plugin.updatedAt}`}
               plugin={tab.plugin}
               layout={layout}
               conversationId={conversationId}
@@ -98,7 +97,7 @@ export function PluginSidebarTabHost({
           </PluginBoundary>
         ) : tab.entry ? (
           <PluginFrame
-            key={`${tab.pluginId}:${tab.entry}:${layout}`}
+            key={`${tab.pluginId}:${tab.entry}:${layout}:${tab.plugin.version}:${tab.plugin.updatedAt}`}
             plugin={tab.plugin}
             entry={tab.entry}
             kind="panel"

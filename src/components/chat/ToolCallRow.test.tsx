@@ -72,7 +72,7 @@ function liveSubagent(overrides: Partial<SubagentLiveState> = {}): SubagentLiveS
     reasoning: '',
     trace: [],
     toolCalls: [],
-    usage: { totalTokens: 230438 },
+    usage: { totalTokens: 23_301_446 },
     ...overrides,
   };
 }
@@ -222,9 +222,11 @@ describe('ToolCallRow subagent chat tab', () => {
 
     expect(screen.getByText('concluído')).toBeTruthy();
     expect(screen.getByText('3 passos')).toBeTruthy();
-    expect(screen.getByText('1200 tokens')).toBeTruthy();
-    expect(screen.getByText('esforço high')).toBeTruthy();
-    expect(screen.getByText('opencode-go/deepseek-v4.1-flash')).toBeTruthy();
+    expect(screen.getByText('1.2K tokens')).toBeTruthy();
+    expect(screen.getByText('Esforço: Alto')).toBeTruthy();
+    const model = screen.getByText('DeepSeek V4.1 Flash');
+    expect(model.getAttribute('title')).toBe('opencode-go/deepseek-v4.1-flash');
+    expect(screen.queryByText('opencode-go/deepseek-v4.1-flash')).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Abrir chat: Revisar o diff' }),
     ).toBeTruthy();
@@ -249,9 +251,9 @@ describe('ToolCallRow subagent chat tab', () => {
 
     expect(screen.getByText('ao vivo')).toBeTruthy();
     expect(screen.getByText('8 passos')).toBeTruthy();
-    expect(screen.getByText('230438 tokens')).toBeTruthy();
-    expect(screen.getByText('esforço high')).toBeTruthy();
-    expect(screen.getByText('opencode-go/deepseek-v4.1-flash')).toBeTruthy();
+    expect(screen.getByText('23.3M tokens')).toBeTruthy();
+    expect(screen.getByText('Esforço: Alto')).toBeTruthy();
+    expect(screen.getByText('DeepSeek V4.1 Flash')).toBeTruthy();
     expect(screen.getByText('Achei um bug em src/app.ts:10.')).toBeTruthy();
   });
 

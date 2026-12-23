@@ -236,11 +236,17 @@ describe('buildModelGroups (global search)', () => {
     const groups = buildModelGroups(allProviders, { query: 'opus' });
     const labels = groupLabels(groups);
     expect(labels.length).toBeGreaterThan(0);
-    // Claude Opus existe no gateway (Zen) e no provedor Anthropic direto.
-    expect(
-      labels.every((label) => label === 'Zen · Claude' || label === 'Anthropic · Claude'),
-    ).toBe(true);
+    // Zen and Anthropic both expose Claude Opus; any other configured provider
+    // with a matching model must also appear under its own provider label.
+    expect(labels).toEqual(
+      expect.arrayContaining(['Zen · Claude', 'Anthropic · Claude']),
+    );
+    expect(labels.every((label) => label.endsWith(' · Claude'))).toBe(true);
     const providerIds = flattenGroups(groups).map((entry) => entry.providerId);
+    const expectedProviders = allProviders.filter((provider) =>
+      provider.models.some((model) => modelMatchesQuery(model, provider, 'opus')),
+    );
+    expect(new Set(providerIds)).toEqual(new Set(expectedProviders.map((provider) => provider.id)));
     expect(providerIds).toContain(zen.id);
     expect(providerIds).toContain('anthropic');
   });

@@ -1652,18 +1652,12 @@ fn code_tool_definitions_with_mcp(
                 // Plugin modes apply to plugin tools in the Code profile too:
                 // `writes: "blocked"` and `tools.remove` must not be bypassed by
                 // the overlay that appends plugin tools after the static catalog.
-                if ctx
-                    .mode_tools_remove
-                    .iter()
-                    .any(|name| name == &definition.name)
-                {
-                    continue;
-                }
-                if ctx.mode_writes_blocked
-                    && manager
-                        .tool_risk(&definition.name)
-                        .is_some_and(|risk| risk == "write" || risk == "shell")
-                {
+                if !crate::tools::plugin_tool_allowed_by_mode_deltas(
+                    &ctx.mode_tools_remove,
+                    ctx.mode_writes_blocked,
+                    &definition.name,
+                    manager.tool_risk(&definition.name).as_deref(),
+                ) {
                     continue;
                 }
                 if !definitions.iter().any(|known| known.name == definition.name) {
@@ -2817,6 +2811,19 @@ pub async fn run_turn(
                 agent
                     .as_ref()
                     .map_or(true, |agent| agent.capabilities.allows_mcp_server(&tool.server))
+            })
+            .filter(|tool| {
+                if options
+                    .plugin_mode_tools_remove
+                    .iter()
+                    .any(|name| name == &tool.wire_name || name == &tool.name)
+                {
+                    return false;
+                }
+                // MCP tools do not carry a mutability annotation; `writes:
+                // blocked` must fail closed so a mutating server tool cannot
+                // bypass the mode.
+                !options.plugin_mode_writes_blocked
             })
             .collect()
     } else {
@@ -6165,7 +6172,9 @@ fn code_enabled_specs(
                 !spec.name.starts_with("composio__") || crate::tools::composio::composio_ready()
             })
             .collect();
-    // A plugin mode can re-expose a catalog tool that a flag disabled.
+    // A plugin mode can re-expose a catalog tool that a flag disabled, but never
+    // against the global gates or the active mode's own restrictions (the same
+    // rules as the base catalog and the Chat `apply_plugin_mode_tools`).
     if !ctx.mode_tools_add.is_empty() {
         for spec in crate::tools::registry::code_spec_refs() {
             if !ctx.mode_tools_add.iter().any(|name| name == spec.name) {
@@ -6178,6 +6187,32 @@ fn code_enabled_specs(
                 continue;
             }
             if !settings.shell_enabled && crate::tools::registry::is_shell_tool(spec.name) {
+                continue;
+            }
+            if !crate::tools::mode_spec_allowed(
+                spec.name,
+                settings.web_search_enabled,
+                settings.file_creation_enabled,
+                settings.code_execution_enabled,
+                settings.genui_enabled,
+            ) {
+                continue;
+            }
+            // Plugin Studio is only exposed in Plugin Creator mode.
+            if spec.name == crate::tools::plugins_studio::NAME && !ctx.creator_mode {
+                continue;
+            }
+            // Subagents keep the read-only scout or autonomous worker catalog.
+            if subagent
+                && if subagent_write {
+                    !code::subagent::worker_tools().contains(&spec.name)
+                } else {
+                    !code::subagent::readonly_tools().contains(&spec.name)
+                }
+            {
+                continue;
+            }
+            if ctx.mode_tools_remove.iter().any(|name| name == spec.name) {
                 continue;
             }
             if ctx.mode_writes_blocked && spec.mutating {
@@ -16684,6 +16719,66 @@ mod agent_loop_tests {
             .collect();
         assert!(!names.contains(&"validate_ui"), "{names:?}");
         assert!(names.contains(&"read_file"), "{names:?}");
+    }
+
+    #[test]
+    fn mode_tools_add_respects_global_gates_and_removals() {
+        let mut context = code::context::CodeTurnContext::default();
+        context.root = Some(PathBuf::from("C:/workspace"));
+        context.mode_tools_add = vec![
+            "web_search".to_string(),
+            "validate_ui".to_string(),
+            "write_file".to_string(),
+            "run_command".to_string(),
+        ];
+        let mut settings = Settings::default();
+        settings.web_search_enabled = false;
+        settings.genui_enabled = false;
+        settings.shell_enabled = false;
+        let names: Vec<&str> = code_enabled_specs(&context, &settings, 0, false)
+            .iter()
+            .map(|spec| spec.name)
+            .collect();
+        for name in ["web_search", "validate_ui", "run_command"] {
+            assert!(!names.contains(&name), "mode add re-exposed {name}: {names:?}");
+        }
+
+        // With the flags enabled, neither `tools.remove` nor `writes: blocked`
+        // may be bypassed by `tools.add`.
+        settings.web_search_enabled = true;
+        settings.genui_enabled = true;
+        settings.shell_enabled = true;
+        context.mode_tools_add = vec![
+            "web_search".to_string(),
+            "write_file".to_string(),
+            "run_command".to_string(),
+        ];
+        context.mode_tools_remove = vec!["web_search".to_string()];
+        context.mode_writes_blocked = true;
+        let names: Vec<&str> = code_enabled_specs(&context, &settings, 0, false)
+            .iter()
+            .map(|spec| spec.name)
+            .collect();
+        for name in ["web_search", "write_file", "run_command"] {
+            assert!(!names.contains(&name), "mode add bypassed a restriction for {name}: {names:?}");
+        }
+        assert!(names.contains(&"read_file"), "{names:?}");
+
+        // Subagent catalogs stay restricted even when a mode asks for the tool.
+        let mut subagent = code::context::CodeTurnContext::default();
+        subagent.root = Some(PathBuf::from("C:/workspace"));
+        subagent.mode_tools_add = vec![
+            "write_file".to_string(),
+            "run_command".to_string(),
+            "plugin_studio".to_string(),
+        ];
+        let names: Vec<&str> = code_enabled_specs(&subagent, &settings, 1, false)
+            .iter()
+            .map(|spec| spec.name)
+            .collect();
+        for name in ["write_file", "run_command", "plugin_studio"] {
+            assert!(!names.contains(&name), "read-only subagent received {name}: {names:?}");
+        }
     }
 
     #[test]

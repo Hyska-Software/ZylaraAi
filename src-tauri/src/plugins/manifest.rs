@@ -330,6 +330,7 @@ pub enum PluginAction {
         #[serde(default)]
         params: Option<Value>,
     },
+    CloseOverlays,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -624,22 +625,38 @@ pub struct AgentTemplateContribution {
 }
 
 /// Capability keys a template may restrict (mirrors `AgentCapabilities`).
+/// Snake_case is the documented manifest form; camelCase aliases are accepted
+/// so manifests and serialized agent payloads agree.
 const TEMPLATE_CAPABILITY_KEYS: &[&str] = &[
     "web_search",
+    "webSearch",
     "file_access",
+    "fileAccess",
     "code_execution",
+    "codeExecution",
+    "shell_execution",
+    "shellExecution",
     "delegation",
     "automation",
     "shared_memory",
+    "sharedMemory",
     "skills_write",
+    "skillsWrite",
     "create_agents",
+    "createAgents",
     "computer_use",
+    "computerUse",
     "screen_capture",
+    "screenCapture",
     "browser_use",
+    "browserUse",
     "docker_execution",
+    "dockerExecution",
     "skills",
     "tools",
     "mcp_servers",
+    "mcpServers",
+    "composio",
 ];
 
 impl PluginManifest {
@@ -766,6 +783,7 @@ impl PluginManifest {
         if self.permissions.len() > 64 {
             bail!("too many permissions");
         }
+        permissions::validate_declared(&self.permissions)?;
 
         for slot in &self.contributes.ui.slots {
             let spec = contract::slot_spec(&slot.slot)
@@ -870,6 +888,9 @@ impl PluginManifest {
             }
             if let Some(component) = &view.component {
                 validate_component_name(component, "view")?;
+                if !trusted_ui {
+                    bail!("view `{}` declares `component` outside the trusted runtime", view.id);
+                }
             }
             if view.entry.is_none() && view.component.is_none() {
                 bail!("view `{}` needs `entry` or `component`", view.id);
@@ -929,6 +950,12 @@ impl PluginManifest {
             }
             if let Some(component) = &panel.component {
                 validate_component_name(component, "panel")?;
+                if !trusted_ui {
+                    bail!(
+                        "panel `{}` declares `component` outside the trusted runtime",
+                        panel.id
+                    );
+                }
             }
             if panel.entry.is_none() && panel.component.is_none() {
                 bail!("panel `{}` needs `entry` or `component`", panel.id);
@@ -971,6 +998,12 @@ impl PluginManifest {
             }
             if let Some(component) = &tab.component {
                 validate_component_name(component, "settings tab")?;
+                if !trusted_ui {
+                    bail!(
+                        "settings tab `{}` declares `component` outside the trusted runtime",
+                        tab.id
+                    );
+                }
             }
             if tab.entry.is_none() && tab.component.is_none() {
                 bail!("settings tab `{}` needs `entry` or `component`", tab.id);
@@ -1272,6 +1305,12 @@ impl PluginManifest {
             }
             if let Some(component) = &viewer.component {
                 validate_component_name(component, "artifact viewer")?;
+                if !trusted_ui {
+                    bail!(
+                        "artifact viewer `{}` declares `component` outside the trusted runtime",
+                        viewer.id
+                    );
+                }
             }
             if viewer.entry.is_none() && viewer.component.is_none() {
                 bail!("artifact viewer `{}` needs `entry` or `component`", viewer.id);
@@ -1304,6 +1343,12 @@ impl PluginManifest {
             }
             if let Some(component) = &tab.component {
                 validate_component_name(component, "sidebar tab")?;
+                if !trusted_ui {
+                    bail!(
+                        "sidebar tab `{}` declares `component` outside the trusted runtime",
+                        tab.id
+                    );
+                }
             }
             if tab.entry.is_none() && tab.component.is_none() {
                 bail!("sidebar tab `{}` needs `entry` or `component`", tab.id);
@@ -1553,12 +1598,16 @@ fn validate_action(manifest: &PluginManifest, action: &PluginAction) -> Result<(
             if method.trim().is_empty() || method.chars().count() > 120 {
                 bail!("action method must have 1..=120 characters");
             }
+            if !manifest.has_permission("commands") {
+                bail!("command action `execute` requires the `commands` permission");
+            }
             if let Some(params) = params {
                 if serde_json::to_vec(params).map(|bytes| bytes.len()).unwrap_or(0) > 64 * 1024 {
                     bail!("action params exceed 64 KiB");
                 }
             }
         }
+        PluginAction::CloseOverlays => {}
     }
     Ok(())
 }
@@ -1790,25 +1839,60 @@ pub struct Semver {
 }
 
 pub fn parse_semver(value: &str) -> Result<Semver> {
-    let value = value.trim().trim_start_matches(['v', 'V']);
-    if value.is_empty()
-        || !value
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '.' | '-' | '+'))
-        || value.contains("..")
-        || value.contains("++")
-    {
+    if value.is_empty() || value.trim() != value {
         bail!("invalid semantic version");
     }
-    let core = value.split(['-', '+']).next().unwrap_or(value);
+    let (without_build, prerelease) = match value.split_once('+') {
+        Some((core, build)) => {
+            if build.is_empty()
+                || build.split('.').any(|part| {
+                    part.is_empty()
+                        || !part
+                            .chars()
+                            .all(|character| character.is_ascii_alphanumeric() || character == '-')
+                })
+            {
+                bail!("invalid semantic version build metadata");
+            }
+            (core, None)
+        }
+        None => (value, None),
+    };
+    let (core, prerelease) = match without_build.split_once('-') {
+        Some((core, prerelease)) => (core, Some(prerelease)),
+        None => (without_build, prerelease),
+    };
+    if let Some(prerelease) = prerelease {
+        if prerelease.is_empty() {
+            bail!("invalid semantic version prerelease");
+        }
+        for part in prerelease.split('.') {
+            if part.is_empty()
+                || !part
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric() || character == '-')
+            {
+                bail!("invalid semantic version prerelease");
+            }
+            if part.chars().all(|character| character.is_ascii_digit())
+                && part.len() > 1
+                && part.starts_with('0')
+            {
+                bail!("numeric prerelease identifiers must not have leading zeros");
+            }
+        }
+    }
     let parts: Vec<&str> = core.split('.').collect();
     if parts.len() != 3 {
         bail!("expected MAJOR.MINOR.PATCH");
     }
     let mut numbers = [0u64; 3];
     for (index, part) in parts.iter().enumerate() {
-        if part.is_empty() || !part.chars().all(|character| character.is_ascii_digit()) {
-            bail!("`{part}` is not a number");
+        if part.is_empty()
+            || !part.chars().all(|character| character.is_ascii_digit())
+            || (part.len() > 1 && part.starts_with('0'))
+        {
+            bail!("`{part}` is not a valid numeric identifier");
         }
         numbers[index] = part.parse().map_err(|_| anyhow::anyhow!("`{part}` is too large"))?;
     }
@@ -2339,5 +2423,46 @@ mod tests {
         value["contributes"]["ui"]["genui"]["components"][0]["render"] =
             serde_json::json!({ "kind": "trusted", "component": "metricView" });
         assert!(parse(value).is_err());
+    }
+
+    #[test]
+    fn rejects_invalid_scoped_permissions_and_untrusted_components() {
+        let mut value = manifest_v2_json();
+        value["permissions"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!("ui.slot:not-a-real-slot"));
+        assert!(parse(value).is_err());
+
+        let mut value = manifest_v2_json();
+        value["contributes"]["ui"]["views"][0]["component"] =
+            serde_json::json!("notesView");
+        assert!(parse(value).is_err());
+    }
+
+    #[test]
+    fn parses_close_overlays_command_action() {
+        let mut value = manifest_v2_json();
+        value["permissions"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!("ui.command"));
+        value["contributes"]["ui"]["commands"] = serde_json::json!([{
+            "id": "close-overlays",
+            "title": "Close plugin overlays",
+            "action": { "kind": "closeOverlays" }
+        }]);
+        let manifest = parse(value).expect("closeOverlays action");
+        assert_eq!(manifest.contributes.ui.commands.len(), 1);
+    }
+
+    #[test]
+    fn semantic_version_is_canonical_across_rust_and_schema() {
+        for valid in ["0.1.0", "1.2.3-rc.1", "1.2.3+build.7", "1.2.3-beta.2+meta"] {
+            assert!(parse_semver(valid).is_ok(), "{valid}");
+        }
+        for invalid in ["v1.2.3", "01.2.3", "1.2.3-", "1.2.3-01", "1.2.3+", "1.2"] {
+            assert!(parse_semver(invalid).is_err(), "{invalid}");
+        }
     }
 }

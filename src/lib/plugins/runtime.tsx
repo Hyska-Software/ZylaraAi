@@ -19,18 +19,39 @@ import {
   sendToBackendFrames,
   PluginBackendFrame,
 } from './frame';
-import { emitTrustedEvent, loadTrustedPlugin, loadedTrustedPluginIds, unloadTrustedPlugin } from './trusted';
+import {
+  emitTrustedEvent,
+  loadTrustedPlugin,
+  loadedTrustedPluginIds,
+  pendingTrustedPluginIds,
+  unloadTrustedPlugin,
+} from './trusted';
 import { startPluginEventBridge } from './ui/events';
 import { pluginUiState, subscribePluginUi } from './ui/registry';
 import { setPluginGenuiComponents } from '@/lib/genui/extension';
+import { pluginI18nKey } from './i18n';
 import type {
   PluginNotificationEvent,
+  PluginRecord,
   PluginToolCallEvent,
   PluginToolResult,
 } from './types';
 
 const backendRequested = new Set<string>();
 const backendWaiters = new Map<string, Set<() => void>>();
+
+function pluginRuntimeAllowed(pluginId: string): PluginRecord | null {
+  const snapshot = usePluginStore.getState().snapshot;
+  if (snapshot.safeMode || !snapshot.pluginsEnabled) return null;
+  const plugin = snapshot.plugins.find((candidate) => candidate.id === pluginId);
+  if (!plugin || !plugin.active || !plugin.enabled) return null;
+  return plugin;
+}
+
+function backendAllowed(pluginId: string): boolean {
+  const plugin = pluginRuntimeAllowed(pluginId);
+  return Boolean(plugin?.hasBackend);
+}
 
 function notifyBackendMounted(pluginId: string) {
   const waiters = backendWaiters.get(pluginId);
@@ -40,6 +61,10 @@ function notifyBackendMounted(pluginId: string) {
 }
 
 export function requestBackend(pluginId: string) {
+  // The global kill switch, safe mode and plugin enabled/active flags are
+  // checked here as well as in the mounted-frame filter: a queued tool call or
+  // command must never boot a hidden backend after plugins were disabled.
+  if (!backendAllowed(pluginId)) return Promise.resolve();
   backendRequested.add(pluginId);
   window.dispatchEvent(new CustomEvent('zylara:plugin-backend-requested'));
   return new Promise<void>((resolve) => {
@@ -81,6 +106,14 @@ async function runTool(event: PluginToolCallEvent): Promise<PluginToolResult> {
     callId: event.callId,
     nonce: event.nonce,
   };
+  const runtimePlugin = pluginRuntimeAllowed(event.pluginId);
+  if (!runtimePlugin) {
+    return {
+      ...base,
+      content: 'PLUGIN_DISABLED: plugins are disabled, inactive or in safe mode',
+      isError: true,
+    };
+  }
   const registration = trustedPluginRegistration(event.pluginId);
   const handler =
     registration?.toolHandlers.get(event.tool) ??
@@ -112,9 +145,7 @@ async function runTool(event: PluginToolCallEvent): Promise<PluginToolResult> {
       };
     }
   }
-  const plugin = usePluginStore
-    .getState()
-    .snapshot.plugins.find((candidate) => candidate.id === event.pluginId);
+  const plugin = runtimePlugin;
   if (plugin?.hasBackend) {
     await requestBackend(event.pluginId);
     return invokeBackendTool(event.pluginId, event);
@@ -186,6 +217,7 @@ export function PluginRuntime() {
   const snapshot = usePluginStore((state) => state.snapshot);
   const [requested, setRequested] = useState<string[]>([]);
   const readySent = useRef(false);
+  const recentDeepLinks = useRef(new Map<string, number>());
 
   useEffect(() => {
     const onRequested = () => setRequested([...backendRequested]);
@@ -201,6 +233,7 @@ export function PluginRuntime() {
         plugin.enabled &&
         plugin.trusted &&
         snapshot.pluginsEnabled &&
+        snapshot.allowTrusted &&
         !snapshot.safeMode,
     );
     const activeIds = new Set(trustedPlugins.map((plugin) => plugin.id));
@@ -213,8 +246,13 @@ export function PluginRuntime() {
     setRequested([...backendRequested]);
     const trustedLoads = trustedPlugins.map((plugin) => loadTrustedPlugin(plugin));
     // Unload trusted code as soon as the plugin is disabled/removed or safe
-    // mode is entered. The loader keeps its own map, so this is idempotent.
-    for (const pluginId of loadedTrustedPluginIds()) {
+    // mode/allowTrusted/pluginsEnabled is turned off. Include in-flight loads:
+    // the initial asset fetch is not in `loaded` yet, but must still be
+    // cancelled so it cannot register after the switch changed.
+    for (const pluginId of [
+      ...loadedTrustedPluginIds(),
+      ...pendingTrustedPluginIds(),
+    ]) {
       if (!activeIds.has(pluginId)) unloadTrustedPlugin(pluginId);
     }
     if (!readySent.current && usePluginStore.getState().initialized) {
@@ -276,6 +314,15 @@ export function PluginRuntime() {
       .catch(() => {});
     const openDeepLink = (url: string) => {
       if (!url || !/^https:\/\//i.test(url)) return;
+      // The initial args path and the `on_open_url` event can deliver the same
+      // URL in quick succession; suppress the duplicate navigation/consent.
+      const now = Date.now();
+      const seen = recentDeepLinks.current;
+      if (now - (seen.get(url) ?? 0) < 2_000) return;
+      seen.set(url, now);
+      if (seen.size > 32) {
+        for (const [key, at] of seen) if (now - at > 10_000) seen.delete(key);
+      }
       const ui = useUiStore.getState();
       ui.setLayoutMode('chat');
       ui.setActiveView('plugins');
@@ -309,6 +356,8 @@ export function PluginRuntime() {
         params: unknown;
       };
       if (!detail?.pluginId) return;
+      const plugin = pluginRuntimeAllowed(detail.pluginId);
+      if (!plugin) return;
       const registration = trustedPluginRegistration(detail.pluginId);
       const handler = registration?.commands.get(detail.method);
       if (handler) {
@@ -350,19 +399,36 @@ export function PluginRuntime() {
   }, []);
 
   useEffect(() => {
+    const sync = () => {
+      if (typeof api.pluginSetActiveConversation !== 'function') return;
+      void api
+        .pluginSetActiveConversation(useChatStore.getState().activeId ?? null)
+        .catch(() => {});
+    };
+    sync();
+    let last = useChatStore.getState().activeId ?? null;
+    return useChatStore.subscribe((state) => {
+      const next = state.activeId ?? null;
+      if (next === last) return;
+      last = next;
+      sync();
+    });
+  }, []);
+
+  useEffect(() => {
     const sync = () => setPluginGenuiComponents(pluginUiState().genui);
     sync();
     return subscribePluginUi(sync);
   }, []);
 
   useEffect(() => {
-    if (!snapshot.safeMode) return;
+    if (!snapshot.safeMode && snapshot.pluginsEnabled) return;
     for (const pluginId of [...backendRequested]) {
       backendReady.delete(pluginId);
       backendRequested.delete(pluginId);
     }
     setRequested([]);
-  }, [snapshot.safeMode]);
+  }, [snapshot.safeMode, snapshot.pluginsEnabled]);
 
   const backendPlugins = snapshot.plugins.filter(
     (plugin) =>
@@ -370,6 +436,7 @@ export function PluginRuntime() {
       plugin.enabled &&
       plugin.hasBackend &&
       requested.includes(plugin.id) &&
+      snapshot.pluginsEnabled &&
       !snapshot.safeMode,
   );
 
@@ -378,7 +445,7 @@ export function PluginRuntime() {
     <div aria-hidden className="hidden">
       {backendPlugins.map((plugin) => (
         <PluginBackendFrame
-          key={`${plugin.id}:${plugin.version}`}
+          key={`${plugin.id}:${plugin.version}:${plugin.updatedAt}`}
           plugin={plugin}
           onReady={() => markBackendReady(plugin.id)}
         />
@@ -389,5 +456,7 @@ export function PluginRuntime() {
 
 export function usePluginStrings(): (pluginId: string, key: string, fallback?: string) => string {
   return (pluginId, key, fallback) =>
-    i18n.t(`plugins:${pluginId}.${key}`, { defaultValue: fallback ?? key }) as string;
+    i18n.t(`plugins:${pluginI18nKey(pluginId)}.${key}`, {
+      defaultValue: fallback ?? key,
+    }) as string;
 }

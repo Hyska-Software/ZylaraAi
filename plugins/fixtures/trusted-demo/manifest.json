@@ -16,6 +16,7 @@
     "ui.nav",
     "ui.panel",
     "ui.command",
+    "commands",
     "ui.variant",
     "ui.preset",
     "ui.genui",

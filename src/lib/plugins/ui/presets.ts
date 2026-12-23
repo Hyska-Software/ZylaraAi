@@ -35,6 +35,7 @@ export function applyPresetForLayout(
   const root = document.documentElement;
   if (!enabled || !selected) {
     delete root.dataset.zylaraPreset;
+    delete root.dataset.zylaraDensity;
     return;
   }
   const preset = presets.find(
@@ -42,6 +43,7 @@ export function applyPresetForLayout(
   );
   if (!preset) {
     delete root.dataset.zylaraPreset;
+    delete root.dataset.zylaraDensity;
     return;
   }
   const dark = root.classList.contains('dark');

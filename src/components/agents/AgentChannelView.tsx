@@ -163,6 +163,7 @@ export function AgentChannelView({
   const [showJump, setShowJump] = useState(false);
   const reduceMotion = useReduceMotion();
   const activeChannelId = useUiStore((state) => state.activeChannelId);
+  const activeAgentId = useUiStore((state) => state.activeAgentId);
   const setActiveChannelId = useUiStore((state) => state.setActiveChannelId);
 
   useEffect(() => {
@@ -489,6 +490,7 @@ export function AgentChannelView({
   const leader = channel.leaderAgentId
     ? (members.find((member) => member.id === channel.leaderAgentId) ?? null)
     : null;
+  const slotAgentId = activeAgentId ?? channel.leaderAgentId ?? null;
   const canPost = draft.trim().length > 0 || attachments.length > 0;
 
   return (
@@ -622,13 +624,13 @@ export function AgentChannelView({
                 if (message.role === 'system') {
                   return (
                     <Fragment key={message.id}>
-                      <Slot name="agent.channel.message.before" owner={{ channelId: channel.id, message }} />
+                      <Slot name="agent.channel.message.before" owner={{ agentId: message.agentId ?? slotAgentId, channelId: channel.id, message }} />
                       <div className={cn('flex justify-center', spacing)}>
                         <p className="rounded-full bg-surface-hover px-3 py-1 text-[11px] text-foreground-muted">
                           {message.content}
                         </p>
                       </div>
-                      <Slot name="agent.channel.message.after" owner={{ channelId: channel.id, message }} />
+                      <Slot name="agent.channel.message.after" owner={{ agentId: message.agentId ?? slotAgentId, channelId: channel.id, message }} />
                     </Fragment>
                   );
                 }
@@ -636,7 +638,7 @@ export function AgentChannelView({
                 if (message.role === 'user') {
                   return (
                     <Fragment key={message.id}>
-                      <Slot name="agent.channel.message.before" owner={{ channelId: channel.id, message }} />
+                      <Slot name="agent.channel.message.before" owner={{ agentId: message.agentId ?? slotAgentId, channelId: channel.id, message }} />
                     <div
                       className={cn('group/message flex flex-col items-end', spacing)}
                     >
@@ -650,7 +652,7 @@ export function AgentChannelView({
                       {message.content ? (
                         <Slot
                           name="agent.channel.message.body.frame"
-                          owner={{ channelId: channel.id, message }}
+                          owner={{ agentId: message.agentId ?? slotAgentId, channelId: channel.id, message }}
                         >
                           <div className="max-w-[80%] whitespace-pre-wrap break-words rounded-3xl bg-user-bubble px-4 py-2.5 text-[15px] leading-relaxed text-foreground">
                             {message.content}
@@ -663,14 +665,14 @@ export function AgentChannelView({
                         </div>
                       ) : null}
                     </div>
-                    <Slot name="agent.channel.message.after" owner={{ channelId: channel.id, message }} />
+                    <Slot name="agent.channel.message.after" owner={{ agentId: message.agentId ?? slotAgentId, channelId: channel.id, message }} />
                     </Fragment>
                   );
                 }
 
                 return (
                   <Fragment key={message.id}>
-                    <Slot name="agent.channel.message.before" owner={{ channelId: channel.id, message }} />
+                    <Slot name="agent.channel.message.before" owner={{ agentId: message.agentId ?? slotAgentId, channelId: channel.id, message }} />
                   <div
                     className={cn('group/message flex items-start gap-3', spacing)}
                   >
@@ -685,7 +687,7 @@ export function AgentChannelView({
                       </p>
                       <Slot
                         name="agent.channel.message.body.frame"
-                        owner={{ channelId: channel.id, message }}
+                        owner={{ agentId: message.agentId ?? slotAgentId, channelId: channel.id, message }}
                       >
                         <Markdown content={message.content} />
                       </Slot>
@@ -694,7 +696,7 @@ export function AgentChannelView({
                       </div>
                     </div>
                   </div>
-                    <Slot name="agent.channel.message.after" owner={{ channelId: channel.id, message }} />
+                    <Slot name="agent.channel.message.after" owner={{ agentId: message.agentId ?? slotAgentId, channelId: channel.id, message }} />
                   </Fragment>
                 );
               })}
@@ -749,7 +751,7 @@ export function AgentChannelView({
             <>
               <Slot
                 name="agent.channel.composer.frame"
-                owner={{ channelId: channel.id }}
+                owner={{ agentId: slotAgentId, channelId: channel.id }}
               >
               <div
                 className="relative rounded-3xl bg-surface-raised shadow-sm transition-colors duration-150"
@@ -886,7 +888,7 @@ export function AgentChannelView({
                   </IconButton>
                   <Slot
                     name="agent.channel.composer.actions"
-                    owner={{ channelId: channel.id, active: true }}
+                    owner={{ agentId: slotAgentId, channelId: channel.id, active: true }}
                   />
                   <div className="ml-auto flex items-center gap-1.5">
                     {sending ? (

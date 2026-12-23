@@ -2,7 +2,7 @@
  * Install/update consent. Permissions are shown before anything is extracted;
  * trusted/critical permissions and new permissions are called out explicitly.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, KeyRound, ShieldCheck, ShieldQuestion } from 'lucide-react';
 
@@ -68,14 +68,24 @@ export function PluginConsentDialog({
   const [allowUnsigned, setAllowUnsigned] = useState(false);
   const [trustedPhrase, setTrustedPhrase] = useState('');
   const [keyPhrase, setKeyPhrase] = useState('');
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const dataKey = data
+    ? `${mode}:${data.id}:${data.version}:${data.signatureStatus}:${data.trusted ? '1' : '0'}:${
+        data.keyChanged ? '1' : '0'
+      }:${data.permissions.join('|')}:${(data.newPermissions ?? []).join('|')}`
+    : '';
 
   useEffect(() => {
-    if (!open || !data) return;
-    setChecked(Object.fromEntries(data.permissions.map((permission) => [permission, true])));
+    const current = dataRef.current;
+    if (!open || !current) return;
+    setChecked(Object.fromEntries(current.permissions.map((permission) => [permission, true])));
     setAllowUnsigned(false);
     setTrustedPhrase('');
     setKeyPhrase('');
-  }, [open, data]);
+    // Reset only when the consent target identity changes (or the dialog opens),
+    // never on a busy/parent re-render that happens during confirmation.
+  }, [open, dataKey]);
   const keyChanged = Boolean(data?.keyChanged);
 
   const trusted =

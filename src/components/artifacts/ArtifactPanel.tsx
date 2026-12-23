@@ -61,7 +61,13 @@ function SidePanelModeButton({ mode, canDock, onToggle }: SidePanelModeButtonPro
   const disabled = !canDock && !docked;
   const tooltip = disabled ? t('artifacts:panel.dockDisabledTooltip') : label;
   const button = (
-    <IconButton label={label} size="sm" active={docked} disabled={disabled} onClick={onToggle}>
+    <IconButton
+      label={label}
+      size="sm"
+      aria-pressed={docked || undefined}
+      disabled={disabled}
+      onClick={onToggle}
+    >
       <PanelRight className="size-4" />
     </IconButton>
   );

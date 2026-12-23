@@ -59,9 +59,15 @@ describe('formatTokens', () => {
     [null, '—'],
     [undefined, '—'],
     [420, '420'],
+    [999, '999'],
     [1500, '1.5K'],
     [15_000, '15K'],
     [1_500_000, '1.5M'],
+    [23_301_446, '23.3M'],
+    [1_000_000_000, '1.0B'],
+    [1_500_000_000, '1.5B'],
+    [2_500_000_000_000, '2.5T'],
+    [3_200_000_000_000_000, '3.2Q'],
   ])('formats %s as %s', (input, expected) => {
     expect(formatTokens(input as number | null | undefined)).toBe(expected);
   });

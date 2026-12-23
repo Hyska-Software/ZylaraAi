@@ -20,6 +20,7 @@ import {
 } from '@/lib/plugins/host';
 import { getPluginRegistryState } from '@/lib/plugins/registry';
 import { pluginUiState } from '@/lib/plugins/ui/registry';
+import { emitPluginModeChanged } from '@/lib/plugins/ui/events';
 import { useChatStore, useUiStore } from '@/lib/store';
 
 /** Stable group ids (labels are resolved through `SLASH_GROUP_LABEL_KEYS`). */
@@ -250,13 +251,7 @@ async function togglePluginMode(key: string, defaultOn: boolean): Promise<void> 
   const state = await api.pluginModesState(conversationId);
   const active = state.on.includes(key) || (defaultOn && !state.off.includes(key));
   await api.setPluginMode(conversationId, key, !active);
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(
-      new CustomEvent('zylara:plugin-mode-changed', {
-        detail: { conversationId, mode: key, active: !active },
-      }),
-    );
-  }
+  emitPluginModeChanged(conversationId, key, !active);
 }
 
 /**

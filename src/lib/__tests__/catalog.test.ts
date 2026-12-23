@@ -10,6 +10,7 @@ import {
   getProvider,
   groupByFamily,
   modelBadges,
+  modelDisplayName,
   providerLabel,
   providerAuth,
   reasoningLabel,
@@ -41,6 +42,26 @@ describe('catalog providers', () => {
     expect(deepseek.name).toContain('DeepSeek V4.1 Flash');
     expect(deepseek.protocols).toContain('openai-chat');
     expect(deepseek.reasoningOptions.some((option) => option.type === 'effort')).toBe(true);
+  });
+});
+
+describe('modelDisplayName', () => {
+  it('returns the catalog name for a provider/model pair', () => {
+    expect(modelDisplayName('opencode-go', 'deepseek-v4.1-flash')).toBe('DeepSeek V4.1 Flash');
+  });
+
+  it('falls back to the unique model id when the provider differs', () => {
+    expect(modelDisplayName('custom-provider', 'deepseek-v4.1-flash')).toBe('DeepSeek V4.1 Flash');
+  });
+
+  it('keeps an unknown model id readable as-is', () => {
+    expect(modelDisplayName('custom-provider', 'my-model')).toBe('my-model');
+    expect(modelDisplayName(null, 'my-model')).toBe('my-model');
+  });
+
+  it('returns null for missing or blank model ids', () => {
+    expect(modelDisplayName('opencode-go', null)).toBeNull();
+    expect(modelDisplayName('opencode-go', '  ')).toBeNull();
   });
 });
 

@@ -4,9 +4,50 @@
 //! the persisted grants of the plugin. Capability errors use stable codes so the
 //! UI can offer an actionable fix.
 
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+
 use anyhow::{bail, Result};
 
 use super::contract;
+
+/// Canonical host used by URL checks and `net:` grants: domains are lowercased
+/// (trailing dot removed), IPv4 is normalized and IPv6 is accepted either as a
+/// URL-bracketed literal (`[::1]`) or bare (`::1`) and normalized to its
+/// unbracketed compressed form.
+pub fn canonical_net_host(host: &str) -> Option<String> {
+    let mut trimmed = host.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if let Some(inner) = trimmed
+        .strip_prefix('[')
+        .and_then(|value| value.strip_suffix(']'))
+    {
+        return inner.parse::<Ipv6Addr>().ok().map(|ip| ip.to_string());
+    }
+    if trimmed.contains(':') {
+        return trimmed.parse::<Ipv6Addr>().ok().map(|ip| ip.to_string());
+    }
+    trimmed = trimmed.trim_end_matches('.');
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.is_empty()
+        || lower.len() > 253
+        || lower.starts_with('.')
+        || lower.ends_with('.')
+        || lower.contains("..")
+    {
+        return None;
+    }
+    if lower.parse::<Ipv4Addr>().is_ok()
+        || lower
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '-' | '_'))
+    {
+        Some(lower)
+    } else {
+        None
+    }
+}
 
 pub const ERR_PERMISSION_DENIED: &str = "PLUGIN_PERMISSION_DENIED";
 pub const ERR_PERMISSION_UNKNOWN: &str = "PLUGIN_PERMISSION_UNKNOWN";
@@ -24,12 +65,15 @@ pub fn normalize_permissions(permissions: &[String]) -> Vec<String> {
 
 pub fn validate_declared(permissions: &[String]) -> Result<()> {
     for permission in permissions {
-        if !contract::permission_known(permission) {
-            bail!("{ERR_PERMISSION_UNKNOWN}: `{permission}` is not a known permission");
-        }
         let base = contract::permission_base(permission);
+        // Reserved ids are intentionally not present in `permissions`, so this
+        // check must come before `permission_known` to return the stable
+        // PLUGIN_PERMISSION_RESERVED code.
         if contract::permission_reserved(permission) {
             bail!("PLUGIN_PERMISSION_RESERVED: `{base}` is not implemented by this host");
+        }
+        if !contract::permission_known(permission) {
+            bail!("{ERR_PERMISSION_UNKNOWN}: `{permission}` is not a known permission");
         }
         let scoped = contract::permission_scoped(base);
         match permission.split_once(':') {
@@ -86,17 +130,21 @@ fn validate_scope(base: &str, scope: &str) -> Result<()> {
             }
         }
         "host" => {
-            let host = scope.strip_prefix("*.").unwrap_or(scope);
-            if host.is_empty()
-                || host.len() > 253
-                || host.contains(['/', '\\', ':', ' ', '@', '#', '?', '*'])
-                || host.starts_with('.')
-                || host.ends_with('.')
-                || !host
-                    .chars()
-                    .all(|ch| ch.is_ascii_alphanumeric() || ch == '.' || ch == '-' || ch == '_')
+            let wildcard = scope.starts_with("*.");
+            let raw = scope.strip_prefix("*.").unwrap_or(scope);
+            if raw.is_empty()
+                || raw.starts_with('.')
+                || raw.ends_with('.')
+                || raw.contains("..")
+                || raw.contains(['/', '\\', ' ', '@', '#', '?', '*'])
             {
                 bail!("{ERR_PERMISSION_UNKNOWN}: `{base}:{scope}` is not a valid host");
+            }
+            let Some(host) = canonical_net_host(raw) else {
+                bail!("{ERR_PERMISSION_UNKNOWN}: `{base}:{scope}` is not a valid host");
+            };
+            if wildcard && host.parse::<IpAddr>().is_ok() {
+                bail!("{ERR_PERMISSION_UNKNOWN}: `{base}:{scope}` cannot wildcard an IP address");
             }
         }
         "path" => {
@@ -180,10 +228,9 @@ pub fn require_any(grants: &[String], required: &[&str]) -> Result<()> {
 /// `net:*.example.com` matches its subdomains. A bare host never widens to its
 /// subdomains: the consent dialog shows exactly what was declared.
 pub fn net_host_allowed(grants: &[String], host: &str) -> bool {
-    let host = host.trim().trim_end_matches('.').to_ascii_lowercase();
-    if host.is_empty() {
+    let Some(host) = canonical_net_host(host) else {
         return false;
-    }
+    };
     grants.iter().any(|grant| {
         let Some(scope) = grant.strip_prefix("net:") else {
             return false;
@@ -191,10 +238,18 @@ pub fn net_host_allowed(grants: &[String], host: &str) -> bool {
         if scope == "*" {
             return true;
         }
-        let scope = scope.trim().trim_end_matches('.').to_ascii_lowercase();
         if let Some(family) = scope.strip_prefix("*.") {
-            return !family.is_empty() && host.ends_with(&format!(".{family}"));
+            let Some(family) = canonical_net_host(family) else {
+                return false;
+            };
+            if family.parse::<IpAddr>().is_ok() {
+                return false;
+            }
+            return host.ends_with(&format!(".{family}"));
         }
+        let Some(scope) = canonical_net_host(scope) else {
+            return false;
+        };
         host == scope
     })
 }
@@ -277,6 +332,18 @@ mod tests {
         assert!(validate_declared(&["net:*.exa*mple.com".to_string()]).is_err());
         assert!(validate_declared(&["net:*.".to_string()]).is_err());
         assert!(validate_declared(&["net:*".to_string()]).is_ok());
+    }
+
+    #[test]
+    fn ipv6_net_grants_use_canonical_host_form() {
+        for grant in ["net:[2001:db8::1]", "net:2001:0db8::1"] {
+            assert!(validate_declared(&[grant.to_string()]).is_ok(), "{grant}");
+        }
+        assert!(validate_declared(&["net:*.2001:db8::1".to_string()]).is_err());
+        let grants = vec!["net:[2001:db8::1]".to_string()];
+        assert!(net_host_allowed(&grants, "2001:db8::1"));
+        assert!(net_host_allowed(&grants, "[2001:0db8::1]"));
+        assert!(!net_host_allowed(&grants, "2001:db8::2"));
     }
 
     #[test]

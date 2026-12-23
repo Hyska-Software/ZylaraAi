@@ -6,7 +6,7 @@
 //! keys. Index metadata is advisory: the package itself must still carry a
 //! valid publisher signature.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -116,6 +116,40 @@ fn default_channel() -> String {
     "stable".to_string()
 }
 
+/// Registry key/integrity errors must surface to the UI (key-rotation dialog)
+/// instead of being silently hidden by another registry or a fallback version.
+fn is_hard_registry_error(error: &anyhow::Error) -> bool {
+    let message = format!("{error:#}");
+    [
+        "PLUGIN_REGISTRY_KEY_CHANGED",
+        "PLUGIN_REGISTRY_KEY_REVOKED",
+        "PLUGIN_REGISTRY_INVALID",
+        "PLUGIN_REGISTRY_UNSIGNED",
+        "PLUGIN_REGISTRY_SIGNATURE_INVALID",
+    ]
+    .iter()
+    .any(|code| message.contains(code))
+}
+
+/// Only transport-level package download failures are safe to retry against
+/// another registry candidate. Signature/hash/revocation/consent errors are
+/// hard failures and must never silently downgrade to an older version.
+fn is_retryable_package_error(error: &anyhow::Error) -> bool {
+    let message = format!("{error:#}");
+    message.contains("PLUGIN_PACKAGE_HTTP: download failed")
+        || message.contains("PLUGIN_PACKAGE_HTTP: stream failed")
+        || message.contains("PLUGIN_PACKAGE_URL: cannot resolve host")
+        || message.contains("PLUGIN_PACKAGE_URL: host did not resolve")
+        || message.contains("PLUGIN_PACKAGE_URL: host resolution timed out")
+}
+
+fn candidate_app_compatible(candidate: &RegistryPlugin) -> bool {
+    !candidate
+        .min_app_version
+        .as_deref()
+        .is_some_and(|minimum| version::is_newer(minimum, env!("CARGO_PKG_VERSION")))
+}
+
 /// Splits the configured registry setting into independent signed registries.
 /// Commas/newlines/semicolons let enterprises combine an official registry with
 /// a company mirror without changing the settings schema.
@@ -149,7 +183,125 @@ fn publisher_fingerprint(public_key: &str) -> Option<String> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(public_key.trim())
         .ok()?;
-    Some(super::signature::key_fingerprint(&bytes))
+    (bytes.len() == 32).then(|| super::signature::key_fingerprint(&bytes))
+}
+
+fn valid_semver_prefix(version: &str) -> bool {
+    let core = version.split(['-', '+']).next().unwrap_or("");
+    let parts: Vec<&str> = core.split('.').collect();
+    parts.len() == 3
+        && parts.iter().all(|part| {
+            !part.is_empty()
+                && part.bytes().all(|byte| byte.is_ascii_digit())
+                && !(part.len() > 1 && part.starts_with('0'))
+        })
+}
+
+fn valid_sha256_hex(value: &str) -> bool {
+    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+/// Structural validation applied to a signed registry before its key is pinned
+/// or any revocation/update is derived from it.
+fn validate_registry_index(index: &RegistryIndex) -> Result<()> {
+    if index.schema_version != REGISTRY_SCHEMA_VERSION {
+        bail!(
+            "PLUGIN_REGISTRY_UNSUPPORTED: schemaVersion {}",
+            index.schema_version
+        );
+    }
+    let limits = super::contract::limits();
+    let mut ids = HashSet::new();
+    for plugin in &index.plugins {
+        super::manifest::validate_plugin_id(&plugin.id)
+            .with_context(|| format!("registry plugin `{}`", plugin.id))?;
+        if !ids.insert(plugin.id.as_str()) {
+            bail!("PLUGIN_REGISTRY_INVALID: duplicate plugin id `{}`", plugin.id);
+        }
+        if plugin.name.trim().is_empty() {
+            bail!("PLUGIN_REGISTRY_INVALID: `{}` has no name", plugin.id);
+        }
+        if !valid_semver_prefix(&plugin.version) {
+            bail!(
+                "PLUGIN_REGISTRY_INVALID: `{}` has invalid version `{}`",
+                plugin.id,
+                plugin.version
+            );
+        }
+        if plugin.package_url.trim().is_empty() {
+            bail!("PLUGIN_REGISTRY_INVALID: `{}` has no packageUrl", plugin.id);
+        }
+        let Some(hash) = plugin.package_sha256.as_deref() else {
+            bail!(
+                "PLUGIN_REGISTRY_INVALID: `{}` has no packageSha256",
+                plugin.id
+            );
+        };
+        if !valid_sha256_hex(hash.trim()) {
+            bail!(
+                "PLUGIN_REGISTRY_INVALID: `{}` has an invalid packageSha256",
+                plugin.id
+            );
+        }
+        if plugin
+            .package_size
+            .is_some_and(|size| size > limits.trusted_package_bytes)
+        {
+            bail!(
+                "PLUGIN_REGISTRY_INVALID: `{}` exceeds the package size limit",
+                plugin.id
+            );
+        }
+        if !matches!(plugin.channel.as_str(), "stable" | "beta") {
+            bail!(
+                "PLUGIN_REGISTRY_INVALID: `{}` has invalid channel `{}`",
+                plugin.id,
+                plugin.channel
+            );
+        }
+        if plugin
+            .min_app_version
+            .as_deref()
+            .is_some_and(|minimum| !minimum.is_empty() && !valid_semver_prefix(minimum))
+        {
+            bail!(
+                "PLUGIN_REGISTRY_INVALID: `{}` has invalid minAppVersion",
+                plugin.id
+            );
+        }
+        if plugin.publisher.id.trim().is_empty() || plugin.publisher.name.trim().is_empty() {
+            bail!("PLUGIN_REGISTRY_INVALID: `{}` has an invalid publisher", plugin.id);
+        }
+        let public_key = plugin.publisher.public_key.trim();
+        let key_len = {
+            use base64::Engine as _;
+            base64::engine::general_purpose::STANDARD
+                .decode(public_key)
+                .ok()
+                .map(|bytes| bytes.len())
+        };
+        if public_key.is_empty() || key_len != Some(32) {
+            bail!(
+                "PLUGIN_REGISTRY_INVALID: `{}` has an invalid publisher publicKey",
+                plugin.id
+            );
+        }
+        permissions::validate_declared(&plugin.permissions).with_context(|| {
+            format!("PLUGIN_REGISTRY_INVALID: `{}` permissions", plugin.id)
+        })?;
+    }
+    for revoked in &index.revoked {
+        super::manifest::validate_plugin_id(&revoked.id)
+            .with_context(|| format!("registry revoked plugin `{}`", revoked.id))?;
+        if !valid_semver_prefix(&revoked.version) {
+            bail!(
+                "PLUGIN_REGISTRY_INVALID: revoked `{}` has invalid version `{}`",
+                revoked.id,
+                revoked.version
+            );
+        }
+    }
+    Ok(())
 }
 
 fn cache_json_valid(body: &str) -> bool {
@@ -176,6 +328,35 @@ fn resolve_package_url(registry_url: &str, package_url: &str) -> Result<String> 
 
 impl PluginManager {
     async fn load_registry(&self, url: &str, force: bool) -> Result<(RegistryIndex, PluginStoreView, VerifiedKey)> {
+        self.load_registry_with_rotation(url, force, false).await
+    }
+
+    /// Explicit, user-confirmed rotation of the key pinned to a registry URL.
+    /// The caller must echo the exact registry URL as confirmation.
+    pub async fn rotate_registry_key(
+        &self,
+        url: &str,
+        confirmation: &str,
+    ) -> Result<PluginStoreView> {
+        let url = url.trim();
+        if url.is_empty() {
+            bail!("PLUGIN_REGISTRY_NOT_CONFIGURED: set a registry URL in Settings → Plugins");
+        }
+        if confirmation.trim() != url {
+            bail!(
+                "PLUGIN_REGISTRY_ROTATION_UNCONFIRMED: type the registry URL to confirm the key rotation"
+            );
+        }
+        let (_, view, _) = self.load_registry_with_rotation(url, true, true).await?;
+        Ok(view)
+    }
+
+    async fn load_registry_with_rotation(
+        &self,
+        url: &str,
+        force: bool,
+        allow_registry_rotation: bool,
+    ) -> Result<(RegistryIndex, PluginStoreView, VerifiedKey)> {
         let url = url.trim();
         if url.is_empty() {
             bail!("PLUGIN_REGISTRY_NOT_CONFIGURED: set a registry URL in Settings → Plugins");
@@ -226,49 +407,58 @@ impl PluginManager {
             .context("PLUGIN_REGISTRY_SIGNATURE_INVALID: registry signature does not match")?;
         let registry_publisher = format!("registry:{url}");
         // Trust-on-first-use is per registry URL, not per `(url, keyId)`: a new
-        // index signed with a different key id must not silently pin a new key,
-        // otherwise whoever controls the host can rotate the trust root.
+        // index signed with a different key id must not silently pin a new key.
+        // Pinning/rotation only happens after the whole index validates below.
         let pinned = self.db().plugin_publisher_keys(&registry_publisher)?;
+        let mut needs_pin = false;
+        let mut needs_rotation = false;
         if let Some(existing) = pinned
             .iter()
             .find(|key| key.key_id == verified.key_id)
         {
-            if existing.revoked || existing.public_key != verified.public_key {
-                bail!("PLUGIN_REGISTRY_KEY_CHANGED: registry key is not the pinned key");
+            if existing.revoked {
+                bail!(
+                    "PLUGIN_REGISTRY_KEY_REVOKED: registry `{url}` key `{}` was revoked",
+                    verified.key_id
+                );
+            }
+            if existing.public_key != verified.public_key {
+                if !allow_registry_rotation {
+                    bail!("PLUGIN_REGISTRY_KEY_CHANGED: registry key is not the pinned key");
+                }
+                needs_rotation = true;
             }
         } else if let Some(existing) = pinned.first() {
-            let rotated_same_key = existing.public_key == verified.public_key;
-            bail!(
-                "PLUGIN_REGISTRY_KEY_CHANGED: registry `{url}` is pinned to key `{}`; the index is signed by `{}` ({})",
-                existing.key_id,
-                verified.key_id,
-                if rotated_same_key { "same key material" } else { "different key material" }
-            );
+            if !allow_registry_rotation {
+                let rotated_same_key = existing.public_key == verified.public_key;
+                bail!(
+                    "PLUGIN_REGISTRY_KEY_CHANGED: registry `{url}` is pinned to key `{}`; the index is signed by `{}` ({})",
+                    existing.key_id,
+                    verified.key_id,
+                    if rotated_same_key { "same key material" } else { "different key material" }
+                );
+            }
+            needs_rotation = true;
         } else {
+            needs_pin = true;
+        }
+        let index: RegistryIndex =
+            serde_json::from_value(value).context("PLUGIN_REGISTRY_INVALID: registry shape")?;
+        validate_registry_index(&index)?;
+        if needs_rotation {
+            self.db().plugin_rotate_publisher_key(
+                &registry_publisher,
+                &verified.key_id,
+                &verified.public_key,
+                &verified.fingerprint,
+            )?;
+        } else if needs_pin {
             self.db().plugin_pin_publisher(
                 &registry_publisher,
                 &verified.key_id,
                 &verified.public_key,
                 &verified.fingerprint,
             )?;
-        }
-        let index: RegistryIndex =
-            serde_json::from_value(value).context("PLUGIN_REGISTRY_INVALID: registry shape")?;
-        if index.schema_version != REGISTRY_SCHEMA_VERSION {
-            bail!(
-                "PLUGIN_REGISTRY_UNSUPPORTED: schemaVersion {}",
-                index.schema_version
-            );
-        }
-        for plugin in &index.plugins {
-            super::manifest::validate_plugin_id(&plugin.id)
-                .with_context(|| format!("registry plugin `{}`", plugin.id))?;
-            if plugin.package_url.trim().is_empty() {
-                bail!("PLUGIN_REGISTRY_INVALID: `{}` has no packageUrl", plugin.id);
-            }
-            permissions::validate_declared(&plugin.permissions).with_context(|| {
-                format!("PLUGIN_REGISTRY_INVALID: `{}` permissions", plugin.id)
-            })?;
         }
         self.apply_revocations(&index)?;
         let view = PluginStoreView {
@@ -310,6 +500,11 @@ impl PluginManager {
             if !self.options().dev_mode {
                 bail!("PLUGIN_REGISTRY_LOCAL_BLOCKED: enable developer mode for local registries");
             }
+            let metadata = std::fs::metadata(&path)
+                .with_context(|| format!("cannot read registry {}", path.display()))?;
+            if metadata.len() > MAX_REGISTRY_BYTES as u64 {
+                bail!("PLUGIN_REGISTRY_INVALID: registry exceeds 4 MiB");
+            }
             let raw = std::fs::read_to_string(&path)
                 .with_context(|| format!("cannot read registry {}", path.display()))?;
             if raw.len() > MAX_REGISTRY_BYTES {
@@ -322,37 +517,31 @@ impl PluginManager {
         if parsed.scheme() != "https" {
             bail!("PLUGIN_REGISTRY_INVALID: registry URL must use https");
         }
-        let mut request = self.http().get(parsed.clone()).timeout(std::time::Duration::from_secs(20));
-        if let Some(etag) = etag {
-            request = request.header(reqwest::header::IF_NONE_MATCH, etag);
-        }
-        let response = request.send().await.context("registry request failed")?;
-        if response.status() == reqwest::StatusCode::NOT_MODIFIED {
+        // The registry download uses the same SSRF-hardened fetch as packages:
+        // no automatic redirects, DNS pin per hop and private/loopback blocked.
+        let fetched = super::rpc::fetch_url(
+            url,
+            MAX_REGISTRY_BYTES,
+            std::time::Duration::from_secs(20),
+            etag,
+        )
+        .await
+        .context("registry request failed")?;
+        if fetched.status == 304 {
             if let Some((etag, body, fetched_at)) = self
                 .db()
                 .plugin_store_cache_get(&format!("registry:{url}"))?
             {
-                return Ok((body, etag, fetched_at));
+                return Ok((body, fetched.etag.or(etag), fetched_at));
             }
             bail!("PLUGIN_REGISTRY_INVALID: 304 without cache");
         }
-        if !response.status().is_success() {
-            bail!("PLUGIN_REGISTRY_HTTP: status {}", response.status());
+        let etag = fetched.etag;
+        let body = String::from_utf8(fetched.body).context("registry is not UTF-8")?;
+        if body.len() > MAX_REGISTRY_BYTES {
+            bail!("PLUGIN_REGISTRY_INVALID: registry exceeds 4 MiB");
         }
-        let etag = response
-            .headers()
-            .get(reqwest::header::ETAG)
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_string);
-        let mut body = Vec::new();
-        let mut response = response;
-        while let Some(chunk) = response.chunk().await? {
-            if body.len() + chunk.len() > MAX_REGISTRY_BYTES {
-                bail!("PLUGIN_REGISTRY_INVALID: registry exceeds 4 MiB");
-            }
-            body.extend_from_slice(&chunk);
-        }
-        Ok((String::from_utf8(body).context("registry is not UTF-8")?, etag, now))
+        Ok((body, etag, now))
     }
 
     pub async fn store_view(&self, url: &str, force: bool) -> Result<PluginStoreView> {
@@ -369,14 +558,19 @@ impl PluginManager {
         for registry_url in &urls {
             match self.load_registry(registry_url, force).await {
                 Ok((_, view, _)) => views.push(view),
-                Err(error) => last_error = Some(error),
+                Err(error) => {
+                    if is_hard_registry_error(&error) {
+                        return Err(error);
+                    }
+                    last_error = Some(error);
+                }
             }
         }
         let Some(first) = views.first() else {
             return Err(last_error.unwrap_or_else(|| anyhow::anyhow!("PLUGIN_REGISTRY_INVALID")));
         };
-        let mut plugins = BTreeMap::new();
-        let mut revoked = BTreeMap::new();
+        let mut plugins: BTreeMap<String, RegistryPlugin> = BTreeMap::new();
+        let mut revoked: BTreeMap<(String, String), RevokedPlugin> = BTreeMap::new();
         let mut fetched_at = 0;
         let mut registry_names = Vec::new();
         let mut signature_key_id = None;
@@ -385,7 +579,17 @@ impl PluginManager {
             registry_names.push(view.registry_name.clone());
             signature_key_id = signature_key_id.or_else(|| view.signature_key_id.clone());
             for plugin in &view.plugins {
-                plugins.entry(plugin.id.clone()).or_insert_with(|| plugin.clone());
+                let replace = match plugins.get(&plugin.id) {
+                    None => true,
+                    Some(current) => match (current.yanked, plugin.yanked) {
+                        (true, false) => true,
+                        (false, true) => false,
+                        _ => version::is_newer(&plugin.version, &current.version),
+                    },
+                };
+                if replace {
+                    plugins.insert(plugin.id.clone(), plugin.clone());
+                }
             }
             for entry in &view.revoked {
                 revoked
@@ -411,7 +615,7 @@ impl PluginManager {
     /// developer mode (there is no separate channel setting yet), so a stable
     /// user never receives a candidate the publisher marked as beta.
     fn channel_allowed(&self, channel: &str) -> bool {
-        channel == "stable" || self.options().dev_mode
+        matches!(channel, "stable" | "beta") && (channel == "stable" || self.options().dev_mode)
     }
 
     pub async fn check_updates(&self, url: &str, force: bool) -> Result<Vec<PluginUpdateInfo>> {
@@ -419,57 +623,62 @@ impl PluginManager {
         if urls.is_empty() {
             bail!("PLUGIN_REGISTRY_NOT_CONFIGURED: set a registry URL in Settings → Plugins");
         }
-        let mut candidates: HashMap<String, RegistryPlugin> = HashMap::new();
+        let mut indexes: Vec<RegistryIndex> = Vec::new();
         let mut revoked: HashSet<(String, String)> = HashSet::new();
-        let mut loaded_any = false;
         let mut last_error = None;
         for registry_url in &urls {
             match self.load_registry(registry_url, force).await {
                 Ok((index, _, _)) => {
-                    loaded_any = true;
                     for entry in &index.revoked {
                         revoked.insert((entry.id.clone(), entry.version.clone()));
                     }
-                    for plugin in index.plugins {
-                        let replace = candidates
-                            .get(&plugin.id)
-                            .map_or(true, |current| version::is_newer(&plugin.version, &current.version));
-                        if replace {
-                            candidates.insert(plugin.id.clone(), plugin);
-                        }
-                    }
+                    indexes.push(index);
                 }
-                Err(error) => last_error = Some(error),
+                Err(error) => {
+                    if is_hard_registry_error(&error) {
+                        return Err(error);
+                    }
+                    last_error = Some(error);
+                }
             }
         }
-        if !loaded_any {
+        if indexes.is_empty() {
             return Err(last_error.unwrap_or_else(|| anyhow::anyhow!("PLUGIN_REGISTRY_INVALID")));
         }
         let mut updates = Vec::new();
         for stored in self.db().plugin_list()? {
-            let Some(candidate) = candidates.get(&stored.id) else {
+            // Evaluate every candidate across all registries, then pick the
+            // highest one that is still eligible. A yanked/revoked top version
+            // must not hide an older version that is safe to offer.
+            let mut best: Option<&RegistryPlugin> = None;
+            for index in &indexes {
+                for candidate in index.plugins.iter().filter(|plugin| plugin.id == stored.id) {
+                    if candidate.yanked
+                        || self.is_revoked(index, &candidate.id, &candidate.version)
+                        || revoked.contains(&(candidate.id.clone(), candidate.version.clone()))
+                        || self
+                            .db()
+                            .plugin_revoked(&candidate.id, &candidate.version)?
+                            .is_some()
+                    {
+                        continue;
+                    }
+                    if !version::is_newer(&candidate.version, &stored.version)
+                        || !self.channel_allowed(&candidate.channel)
+                        || !candidate_app_compatible(candidate)
+                    {
+                        continue;
+                    }
+                    if best.map_or(true, |current| {
+                        version::is_newer(&candidate.version, &current.version)
+                    }) {
+                        best = Some(candidate);
+                    }
+                }
+            }
+            let Some(candidate) = best else {
                 continue;
             };
-            if candidate.version == stored.version
-                || !version::is_newer(&candidate.version, &stored.version)
-            {
-                continue;
-            }
-            if candidate.yanked
-                || revoked.contains(&(stored.id.clone(), candidate.version.clone()))
-            {
-                continue;
-            }
-            if !self.channel_allowed(&candidate.channel) {
-                continue;
-            }
-            if candidate
-                .min_app_version
-                .as_deref()
-                .is_some_and(|minimum| version::is_newer(minimum, env!("CARGO_PKG_VERSION")))
-            {
-                continue;
-            }
             let current_grants = self.db().plugin_granted_permissions(&stored.id)?;
             let new_permissions = candidate
                 .permissions
@@ -521,30 +730,102 @@ impl PluginManager {
             bail!("PLUGIN_REGISTRY_NOT_CONFIGURED: set a registry URL in Settings → Plugins");
         }
         let mut last_error = None;
+        let mut raw_candidates: Vec<(String, RegistryIndex, RegistryPlugin)> = Vec::new();
         for registry_url in &urls {
-            let (index, _, _) = match self.load_registry(registry_url, false).await {
-                Ok(loaded) => loaded,
-                Err(error) => {
-                    last_error = Some(error);
-                    continue;
+            match self.load_registry(registry_url, false).await {
+                Ok((index, _, _)) => {
+                    if let Some(candidate) = index
+                        .plugins
+                        .iter()
+                        .find(|plugin| plugin.id == plugin_id)
+                        .cloned()
+                    {
+                        raw_candidates.push((registry_url.clone(), index, candidate));
+                    }
                 }
-            };
-            let Some(candidate) = index
-                .plugins
-                .iter()
-                .find(|plugin| plugin.id == plugin_id)
-            else {
+                Err(error) => {
+                    if is_hard_registry_error(&error) {
+                        return Err(error);
+                    }
+                    last_error = Some(error);
+                }
+            }
+        }
+        // Filter eligibility across every registry before sorting, so a yanked
+        // or revoked top version does not hide a lower eligible version and a
+        // hard install error can never silently fall back to an older build.
+        let mut candidates: Vec<(String, RegistryIndex, RegistryPlugin)> = Vec::new();
+        for (registry_url, index, candidate) in raw_candidates {
+            if candidate.yanked
+                || self.is_revoked(&index, &candidate.id, &candidate.version)
+                || self
+                    .db()
+                    .plugin_revoked(&candidate.id, &candidate.version)?
+                    .is_some()
+            {
+                last_error = Some(anyhow::anyhow!(
+                    "PLUGIN_REVOKED: `{}@{}` is yanked or revoked",
+                    candidate.id,
+                    candidate.version
+                ));
                 continue;
-            };
-            return self
+            }
+            if !self.channel_allowed(&candidate.channel) {
+                last_error = Some(anyhow::anyhow!(
+                    "PLUGIN_CHANNEL_BLOCKED: `{}` is published on the `{}` channel",
+                    candidate.id,
+                    candidate.channel
+                ));
+                continue;
+            }
+            if !candidate_app_compatible(&candidate) {
+                last_error = Some(anyhow::anyhow!(
+                    "PLUGIN_INCOMPATIBLE: `{}@{}` requires a newer Zylara",
+                    candidate.id,
+                    candidate.version
+                ));
+                continue;
+            }
+            candidates.push((registry_url, index, candidate));
+        }
+        if candidates.is_empty() {
+            if let Some(error) = last_error {
+                return Err(error);
+            }
+            bail!("PLUGIN_NOT_FOUND: `{plugin_id}` is not in any configured registry");
+        }
+        candidates.sort_by(|left, right| {
+            if version::is_newer(&left.2.version, &right.2.version) {
+                std::cmp::Ordering::Less
+            } else if version::is_newer(&right.2.version, &left.2.version) {
+                std::cmp::Ordering::Greater
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        });
+        let mut last_error = None;
+        for (registry_url, index, candidate) in candidates {
+            match self
                 .install_registry_candidate(
-                    registry_url,
+                    &registry_url,
                     &index,
-                    candidate,
+                    &candidate,
                     granted_permissions.clone(),
                     allow_key_rotation,
                 )
-                .await;
+                .await
+            {
+                Ok(record) => return Ok(record),
+                Err(error) => {
+                    if is_retryable_package_error(&error) {
+                        last_error = Some(error);
+                        continue;
+                    }
+                    // Signature, hash, revocation, channel or consent failures
+                    // must surface; never downgrade to another registry version.
+                    return Err(error);
+                }
+            }
         }
         if let Some(error) = last_error {
             return Err(error);
@@ -562,6 +843,10 @@ impl PluginManager {
     ) -> Result<super::PluginRecord> {
         if candidate.yanked
             || self.is_revoked(index, &candidate.id, &candidate.version)
+            || self
+                .db()
+                .plugin_revoked(&candidate.id, &candidate.version)?
+                .is_some()
         {
             bail!("PLUGIN_REVOKED: this version is not installable");
         }

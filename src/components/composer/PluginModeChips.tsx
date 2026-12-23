@@ -14,6 +14,7 @@ import { Tooltip } from '@/components/ui';
 import { api } from '@/lib/api';
 import { pluginIcon } from '@/lib/plugins/icons';
 import { usePluginStore } from '@/lib/plugins/store';
+import { emitPluginModeChanged } from '@/lib/plugins/ui/events';
 import type { PluginModesView, PluginModeView } from '@/lib/plugins/types';
 import { cn } from '@/lib/utils';
 import { COMPOSER_CHIP_ACTIVE_CLASS, COMPOSER_CHIP_CLASS } from './composerStyles';
@@ -82,9 +83,11 @@ export function PluginModeChips({ conversationId, profile, className }: PluginMo
   const toggle = async (mode: PluginModeView) => {
     if (pending || typeof api.setPluginMode !== 'function') return;
     setPending(mode.key);
+    const nextActive = !isActive(state, mode);
     try {
-      const next = await api.setPluginMode(conversationId, mode.key, !isActive(state, mode));
+      const next = await api.setPluginMode(conversationId, mode.key, nextActive);
       setState(next);
+      emitPluginModeChanged(conversationId, mode.key, nextActive);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
     } finally {

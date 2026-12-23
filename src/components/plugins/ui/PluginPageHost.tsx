@@ -78,7 +78,7 @@ export function PluginPageHost({
     </PluginBoundary>
   ) : page.entry ? (
     <PluginFrame
-      key={`${page.pluginId}:${page.entry}:${layout}`}
+      key={`${page.pluginId}:${page.entry}:${layout}:${page.plugin.version}:${page.plugin.updatedAt}`}
       plugin={page.plugin}
       entry={page.entry}
       kind="view"

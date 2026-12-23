@@ -38,7 +38,9 @@ import {
 } from '@/components/ui';
 import { AgentIconTile } from '@/components/agents/AgentSurfaces';
 import { api } from '@/lib/api';
+import { openExternalUrl } from '@/components/chat/external';
 import { PluginSlot } from './PluginHosts';
+import { PluginConsentDialog, type PluginConsentData } from './PluginConsentDialog';
 import { openPluginPanel, openPluginView } from '@/lib/plugins/host';
 import { pluginIcon } from '@/lib/plugins/icons';
 import { pluginLabel, pluginContributesUi, usePluginRegistry } from '@/lib/plugins/registry';
@@ -53,6 +55,7 @@ import type {
   PluginRecord,
   PluginRisk,
   PluginToolCallRow,
+  PluginUpdateInfo,
 } from '@/lib/plugins/types';
 import { pluginIconUrl } from '@/lib/plugins/urls';
 
@@ -136,6 +139,11 @@ export function PluginDetailDialog({
   const [secretKey, setSecretKey] = useState('');
   const [secretValue, setSecretValue] = useState('');
   const [secretNames, setSecretNames] = useState<string[]>([]);
+  const devMode = usePluginStore((state) => state.snapshot.devMode);
+  const [consent, setConsent] = useState<
+    { kind: 'enable' } | { kind: 'update'; update: PluginUpdateInfo } | null
+  >(null);
+  const [consentBusy, setConsentBusy] = useState(false);
 
   useEffect(() => {
     if (!plugin) return;
@@ -151,6 +159,8 @@ export function PluginDetailDialog({
     setUninstallOpen(false);
     setSecretKey('');
     setSecretValue('');
+    setConsent(null);
+    setConsentBusy(false);
     void usePluginStore
       .getState()
       .listSecrets(plugin.id)
@@ -196,7 +206,6 @@ export function PluginDetailDialog({
   const update = updates.find((entry) => entry.pluginId === pluginId);
 
   if (!plugin || !pluginId) return null;
-
   const copyDiagnostics = async () => {
     const snapshot = usePluginStore.getState().snapshot;
     const payload = {
@@ -276,7 +285,94 @@ export function PluginDetailDialog({
     }
   };
 
+  const updateKeyChanged = Boolean(
+    update?.keyFingerprint &&
+      plugin.keyFingerprint &&
+      plugin.keyFingerprint !== update.keyFingerprint,
+  );
+  const consentData: PluginConsentData | null = useMemo(() => {
+    if (!consent) return null;
+    return consent.kind === 'update'
+      ? {
+          id: plugin.id,
+          name: plugin.name,
+          version: consent.update.latestVersion,
+          publisher: plugin.publisherName,
+          signatureStatus: 'verified',
+          permissions: consent.update.permissions,
+          newPermissions: consent.update.newPermissions,
+          trusted:
+            plugin.trusted ||
+            consent.update.permissions.some((permission) =>
+              permission.startsWith('unsafe.renderer'),
+            ),
+          engineOk: true,
+          keyChanged: updateKeyChanged,
+          keyFingerprint: consent.update.keyFingerprint,
+          previousKeyFingerprint: plugin.keyFingerprint,
+        }
+      : {
+          id: plugin.id,
+          name: plugin.name,
+          version: plugin.version,
+          publisher: plugin.publisherName,
+          signatureStatus: plugin.signatureStatus,
+          permissions: plugin.permissions.map((permission) => permission.id),
+          newPermissions: plugin.permissions
+            .filter((permission) => !permission.granted)
+            .map((permission) => permission.id),
+          trusted: plugin.trusted,
+          engineOk: true,
+          keyChanged: false,
+        };
+  }, [consent, plugin, updateKeyChanged]);
+
+  const handleToggle = (checked: boolean) => {
+    if (checked && plugin.permissions.some((permission) => !permission.granted)) {
+      setConsent({ kind: 'enable' });
+      return;
+    }
+    void run(() => usePluginStore.getState().setEnabled(plugin.id, checked));
+  };
+
+  const handleUpdate = () => {
+    if (!update) return;
+    if (update.newPermissions.length > 0 || updateKeyChanged) {
+      setConsent({ kind: 'update', update });
+      return;
+    }
+    const granted = plugin.permissions
+      .filter((permission) => permission.granted && update.permissions.includes(permission.id))
+      .map((permission) => permission.id);
+    void run(() => usePluginStore.getState().updatePlugin(plugin.id, granted));
+  };
+
+  const confirmConsent = async (
+    permissions: string[],
+    _allowUnsigned: boolean,
+    allowKeyRotation: boolean,
+  ) => {
+    if (!consent) return;
+    setConsentBusy(true);
+    try {
+      if (consent.kind === 'enable') {
+        const store = usePluginStore.getState();
+        await store.setPermissions(plugin.id, permissions);
+        await store.setEnabled(plugin.id, true);
+      } else {
+        await usePluginStore.getState().updatePlugin(plugin.id, permissions, allowKeyRotation);
+      }
+      setConsent(null);
+      toast.success(t('toasts.installComplete'));
+    } catch (error) {
+      toast.error(t('detail.actionFailed'), { description: String(error) });
+    } finally {
+      setConsentBusy(false);
+    }
+  };
+
   return (
+    <>
     <Dialog open={Boolean(pluginId)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="h-[620px] w-[760px] max-w-[calc(100vw-2rem)] gap-0 p-0" aria-describedby={undefined}>
         <DialogHeader className="shrink-0 border-b border-border/70 px-5 pb-3 pr-14 pt-5">
@@ -308,9 +404,7 @@ export function PluginDetailDialog({
             <Switch
               checked={plugin.enabled}
               disabled={busy}
-              onCheckedChange={(checked) =>
-                void run(() => usePluginStore.getState().setEnabled(plugin.id, checked))
-              }
+              onCheckedChange={handleToggle}
               aria-label={t('detail.enableAria')}
             />
           </div>
@@ -429,11 +523,7 @@ export function PluginDetailDialog({
                         variant="subtle"
                         className="w-fit"
                         leftIcon={<ExternalLink aria-hidden="true" className="size-3.5" />}
-                        onClick={() =>
-                          void api
-                            .pluginRpc(plugin.id, 'opener.open', { url: plugin.homepage })
-                            .catch((error) => toast.error(String(error)))
-                        }
+                        onClick={() => void openExternalUrl(plugin.homepage ?? '')}
                       >
                         {t('detail.homepage')}
                       </Button>
@@ -528,13 +618,7 @@ export function PluginDetailDialog({
                           variant="secondary"
                           disabled={busy}
                           leftIcon={<RefreshCw aria-hidden="true" className="size-3.5" />}
-                          onClick={() =>
-                            void run(() =>
-                              usePluginStore
-                                .getState()
-                                .updatePlugin(plugin.id, update.permissions),
-                            )
-                          }
+                          onClick={handleUpdate}
                         >
                           {t('actions.update')}
                         </Button>
@@ -1011,6 +1095,18 @@ export function PluginDetailDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    <PluginConsentDialog
+      open={consent !== null}
+      onOpenChange={(open) => !open && setConsent(null)}
+      data={consentData}
+      busy={consentBusy || busy}
+      mode={consent?.kind === 'update' ? 'update' : 'install'}
+      devMode={devMode}
+      onConfirm={(permissions, allowUnsigned, allowKeyRotation) =>
+        void confirmConsent(permissions, allowUnsigned, allowKeyRotation)
+      }
+    />
+    </>
   );
 }
 

@@ -7,7 +7,7 @@
  * the artifact panel uses. Without it a plugin panel rendered straight into the
  * right-panel slot has no width and squeezes the conversation.
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Files, X } from 'lucide-react';
 
@@ -29,6 +29,7 @@ import { rightPanelRaisedSurfaceClass } from '@/components/layout/rightPanelStyl
 import { PluginPageHeader } from '../PluginHosts';
 import { PluginDockTabHost } from './PluginDockTabHost';
 import { PluginDockTabStrip } from './PluginDockTabStrip';
+import { Slot } from './Slot';
 
 export interface PluginDockPanelProps {
   layout: LayoutMode;
@@ -45,7 +46,16 @@ export function PluginDockPanel({ layout, tabKey, takeover = false, className }:
   const prefs = usePluginUiPrefs();
   const pluginDockTabOrder = useUiStore((state) => state.pluginDockTabOrder[layout]);
   const { layout: dock, onResize, onResizeEnd, onReset } = useSidePanelResize();
-  const tab = ui.panelTabs.find((entry) => entry.key === tabKey);
+  const tab = useMemo(() => {
+    const canonical = dockTabsForLayout(ui.panelTabs, layout, prefs.disabled).find(
+      (entry) => entry.key === tabKey,
+    );
+    if (canonical) return canonical;
+    return ui.panelTabs.find(
+      (entry) =>
+        entry.key === tabKey && entry.layouts.includes(layout) && entry.takeover,
+    );
+  }, [layout, prefs.disabled, tabKey, ui.panelTabs]);
   const tabs = useMemo(
     () => dockTabsForLayout(ui.panelTabs, layout, prefs.disabled),
     [prefs.disabled, ui.panelTabs, layout],
@@ -59,7 +69,17 @@ export function PluginDockPanel({ layout, tabKey, takeover = false, className }:
     if (takeover) state.dismissPluginDockTakeover(layout);
   };
 
-  if (!tab || !prefs.enabled || prefs.disabled.includes(tab.key)) return null;
+  const stale = !tab || prefs.disabled.includes(tabKey);
+  useEffect(() => {
+    if (!stale) return;
+    const state = useUiStore.getState();
+    // Auto-heal a stale dock key when the panel vanished or was disabled; a
+    // global `prefs.enabled=false` only hides the dock and preserves the key.
+    if (state.pluginDockTab[layout] === tabKey) state.closePluginDockTab(layout);
+    if (takeover) state.dismissPluginDockTakeover(layout);
+  }, [layout, prefs.disabled, stale, tabKey, takeover]);
+
+  if (!tab || stale || !prefs.enabled) return null;
   const title = pluginLabel(tab.plugin, tab.titleKey, tab.title);
   const dockStripLayoutKey = `${tabs.map((entry) => entry.key).join('|')}:${pluginDockTabOrder.join('|')}`;
 
@@ -90,6 +110,7 @@ export function PluginDockPanel({ layout, tabKey, takeover = false, className }:
             </div>
             <PluginDockTabStrip layout={layout} />
           </RightPanelTabStrip>
+          <Slot name="right.panel.header" layout={layout} owner={{ layout }} className="shrink-0" />
           <Tooltip content={t('host.close')} side="bottom">
             <IconButton label={t('host.close')} size="sm" onClick={close}>
               <X aria-hidden className="size-4" />
@@ -102,15 +123,19 @@ export function PluginDockPanel({ layout, tabKey, takeover = false, className }:
           subtitle={tab.plugin.name}
           pluginId={tab.pluginId}
           onClose={close}
-        />
+        >
+          <Slot name="right.panel.header" layout={layout} owner={{ layout }} className="shrink-0" />
+        </PluginPageHeader>
       )}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <PluginDockTabHost
-          layout={layout}
-          tabKey={tab.key}
-          appearance={layout === 'agent' ? 'panel' : 'default'}
-        />
+        <Slot name="right.panel.body.frame" layout={layout} owner={{ layout }} className="flex min-h-0 flex-1 flex-col">
+          <PluginDockTabHost
+            layout={layout}
+            tabKey={tab.key}
+            appearance={layout === 'agent' ? 'panel' : 'default'}
+          />
+        </Slot>
       </div>
 
       <PanelResizer

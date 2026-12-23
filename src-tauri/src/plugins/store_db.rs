@@ -261,6 +261,51 @@ impl Db {
         Ok(())
     }
 
+    /// Replaces the installed row and its grant map in one transaction (used by
+    /// rollback and dev reload, which must never leave metadata and grants from
+    /// different versions).
+    pub fn plugin_replace_atomic(
+        &self,
+        plugin: &StoredPlugin,
+        grants: &BTreeMap<String, bool>,
+    ) -> Result<()> {
+        let conn = self.connection();
+        let tx = conn.unchecked_transaction()?;
+        upsert_plugin_row(&tx, plugin)?;
+        replace_permissions_row(&tx, &plugin.id, grants)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Replaces the grant map and the enabled/disabled state atomically.
+    pub fn plugin_update_permissions_and_enabled(
+        &self,
+        id: &str,
+        grants: &BTreeMap<String, bool>,
+        enabled: bool,
+        reason: Option<&str>,
+    ) -> Result<()> {
+        let conn = self.connection();
+        let tx = conn.unchecked_transaction()?;
+        replace_permissions_row(&tx, id, grants)?;
+        tx.execute(
+            "UPDATE plugins SET enabled = ?2, disabled_reason = ?3, updated_at = ?4 WHERE id = ?1",
+            params![id, enabled as i64, reason, crate::domain::now_ms()],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Removes audit rows older than `before_ms` (auditRetentionDays).
+    pub fn plugin_audit_prune(&self, before_ms: i64) -> Result<usize> {
+        let conn = self.connection();
+        let removed = conn.execute(
+            "DELETE FROM plugin_audit WHERE created_at < ?1",
+            params![before_ms],
+        )?;
+        Ok(removed)
+    }
+
     /// Removes the package rows of a plugin while keeping its KV, settings and
     /// secrets (uninstall with `keepData`).
     pub fn plugin_forget(&self, id: &str) -> Result<()> {
@@ -366,6 +411,36 @@ impl Db {
         Ok(())
     }
 
+    pub fn plugin_settings_bytes(&self, id: &str) -> Result<u64> {
+        let conn = self.connection();
+        let bytes: i64 = conn.query_row(
+            "SELECT COALESCE(SUM(LENGTH(CAST(key AS BLOB)) + LENGTH(CAST(value_json AS BLOB))), 0) \
+             FROM plugin_settings WHERE plugin_id = ?1",
+            params![id],
+            |row| row.get(0),
+        )?;
+        Ok(bytes.max(0) as u64)
+    }
+
+    pub fn plugin_logs_bytes(&self, id: &str) -> Result<u64> {
+        let conn = self.connection();
+        let bytes: i64 = conn.query_row(
+            "SELECT COALESCE(SUM(LENGTH(CAST(message AS BLOB)) + 32), 0) \
+             FROM plugin_logs WHERE plugin_id = ?1",
+            params![id],
+            |row| row.get(0),
+        )?;
+        Ok(bytes.max(0) as u64)
+    }
+
+    /// Total persisted plugin data (KV + settings + logs) for `limits.dataBytes`.
+    pub fn plugin_data_bytes(&self, id: &str) -> Result<u64> {
+        Ok(self
+            .plugin_state_bytes(id)?
+            .saturating_add(self.plugin_settings_bytes(id)?)
+            .saturating_add(self.plugin_logs_bytes(id)?))
+    }
+
     pub fn plugin_settings_all(&self, id: &str) -> Result<BTreeMap<String, String>> {
         let conn = self.connection();
         let mut statement =
@@ -455,7 +530,7 @@ impl Db {
         conn.execute(
             "DELETE FROM plugin_logs WHERE plugin_id = ?1 AND id NOT IN (\
              SELECT id FROM (\
-               SELECT id, SUM(LENGTH(message) + 32) OVER (ORDER BY id DESC) AS total \
+               SELECT id, SUM(LENGTH(CAST(message AS BLOB)) + 32) OVER (ORDER BY id DESC) AS total \
                FROM plugin_logs WHERE plugin_id = ?1\
              ) WHERE total <= ?2 ORDER BY id DESC)",
             params![id, budget],
@@ -731,6 +806,14 @@ impl Db {
              ON CONFLICT(conversation_id) DO UPDATE SET fingerprint = excluded.fingerprint, \
              updated_at = excluded.updated_at",
             params![conversation_id, fingerprint, crate::domain::now_ms()],
+        )?;
+        Ok(())
+    }
+
+    pub fn plugin_delete_cache_fingerprint(&self, conversation_id: &str) -> Result<()> {
+        self.connection().execute(
+            "DELETE FROM plugin_cache_state WHERE conversation_id = ?1",
+            params![conversation_id],
         )?;
         Ok(())
     }

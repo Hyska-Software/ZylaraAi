@@ -1037,7 +1037,7 @@ export function CodeSessionHeader() {
     <IconButton
       label={panelLabel}
       size="sm"
-      variant={codePanelOpen ? 'subtle' : 'ghost'}
+      variant="ghost"
       aria-pressed={codePanelOpen}
       disabled={!canDock}
       onClick={toggleCodePanel}

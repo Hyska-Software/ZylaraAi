@@ -18,21 +18,21 @@ interface PluginBoundaryState {
 }
 
 export class PluginBoundary extends Component<PluginBoundaryProps, PluginBoundaryState> {
-  state: PluginBoundaryState = { failed: false, version: this.props.plugin.version };
+  state: PluginBoundaryState = {
+    failed: false,
+    version: `${this.props.plugin.id}:${this.props.plugin.version}:${this.props.plugin.updatedAt}`,
+  };
 
   static getDerivedStateFromError(): Partial<PluginBoundaryState> {
     return { failed: true };
   }
 
-  componentDidUpdate(previous: PluginBoundaryProps) {
+  componentDidUpdate() {
     // An update that fixes the component must clear the sticky error state,
     // otherwise the slot keeps showing "render failed" until the app restarts.
-    if (
-      this.state.failed &&
-      (previous.plugin.version !== this.props.plugin.version ||
-        previous.plugin.updatedAt !== this.props.plugin.updatedAt)
-    ) {
-      this.setState({ failed: false, version: this.props.plugin.version });
+    const identity = `${this.props.plugin.id}:${this.props.plugin.version}:${this.props.plugin.updatedAt}`;
+    if (identity !== this.state.version) {
+      this.setState({ failed: false, version: identity });
     }
   }
 

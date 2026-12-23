@@ -52,6 +52,7 @@ interface PluginState {
   init: () => Promise<void>;
   reload: () => Promise<void>;
   refreshStore: (force?: boolean) => Promise<void>;
+  rotateRegistryKey: (url: string, confirmation: string) => Promise<PluginStoreView>;
   checkUpdates: (force?: boolean) => Promise<void>;
   inspectPackage: (path: string) => Promise<PluginPackageInspection>;
   installPackage: (
@@ -248,8 +249,15 @@ async function runAutoUpdate(): Promise<void> {
     });
     if (eligible.length === 0) return;
     for (const update of eligible) {
+      const plugin = installed.find((candidate) => candidate.id === update.pluginId);
+      const granted =
+        plugin?.permissions
+          .filter(
+            (permission) => permission.granted && update.permissions.includes(permission.id),
+          )
+          .map((permission) => permission.id) ?? [];
       try {
-        await api.updatePlugin(update.pluginId, null, update.permissions);
+        await api.updatePlugin(update.pluginId, null, granted);
       } catch {
         // A failed auto-update keeps the previous version and stays visible in
         // Updates for a manual retry.
@@ -344,6 +352,24 @@ export const usePluginStore = create<PluginState>()((set, get) => ({
         storeLoading: false,
         storeError: error instanceof Error ? error.message : String(error),
       });
+    }
+  },
+
+  rotateRegistryKey: async (url, confirmation) => {
+    set({ storeLoading: true, storeError: null });
+    try {
+      const store = await api.rotatePluginRegistryKey(url, confirmation);
+      set({ store, storeLoading: false });
+      // Rebuild the merged view and updates for configurations with multiple
+      // registries; refreshStore owns storeError on that follow-up fetch.
+      await get().refreshStore(true);
+      return store;
+    } catch (error) {
+      set({
+        storeLoading: false,
+        storeError: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
     }
   },
 
@@ -473,6 +499,14 @@ export const usePluginStore = create<PluginState>()((set, get) => ({
   },
 
   setEnabled: async (pluginId, enabled) => {
+    if (enabled) {
+      const plugin = get().snapshot.plugins.find((candidate) => candidate.id === pluginId);
+      if (plugin?.permissions.some((permission) => !permission.granted)) {
+        throw new Error(
+          `PLUGIN_PERMISSIONS_REQUIRED: grant the declared permissions before enabling ${pluginId}`,
+        );
+      }
+    }
     set({ busyPluginId: pluginId });
     try {
       const plugin = await api.setPluginEnabled(pluginId, enabled);

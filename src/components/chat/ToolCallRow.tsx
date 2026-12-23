@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
+  Sparkles,
   SquareTerminal,
   TriangleAlert,
   type LucideIcon,
@@ -17,10 +18,11 @@ import { GenUIBlock } from '@/components/genui';
 import { Spinner } from '@/components/ui';
 import { useReduceMotion } from '@/components/layout/hooks';
 import { describeCodeTool, type CodeToolLabel } from '@/lib/agentTrace';
+import { effortLabel, modelDisplayName } from '@/lib/catalog';
 import { useChatStore, useUiStore, type CodeSubagentTab } from '@/lib/store';
 import { api } from '@/lib/api';
 import type { SubagentLiveState, ToolCallRecord, ToolImageRef } from '@/lib/types';
-import { cn, copyText, formatDuration } from '@/lib/utils';
+import { cn, copyText, formatDuration, formatTokens } from '@/lib/utils';
 import { ChatIconTile } from './ChatPrimitives';
 import { CHAT_CAPSULE_CLASS, CHAT_PANEL_CLASS } from './chatStyles';
 
@@ -160,6 +162,7 @@ function SubagentPanel({
 }) {
   const { t } = useTranslation('chat');
   const status = SUBAGENT_STATUS[view.status];
+  const modelName = modelDisplayName(view.providerId, view.modelId);
   const meta: Array<{ key: string; node: ReactNode }> = [];
   if (view.steps != null && view.steps > 0) {
     meta.push({
@@ -170,7 +173,7 @@ function SubagentPanel({
   if (view.tokens != null) {
     meta.push({
       key: 'tokens',
-      node: <span>{t('tool.tokens', { tokens: view.tokens })}</span>,
+      node: <span>{t('tool.tokens', { tokens: formatTokens(view.tokens) })}</span>,
     });
   }
   if (view.durationMs != null && view.durationMs > 0) {
@@ -179,16 +182,24 @@ function SubagentPanel({
   if (view.effort) {
     meta.push({
       key: 'effort',
-      node: <span>{t('tool.effort', { effort: view.effort })}</span>,
+      node: (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-active/70 px-1.5 py-0.5 text-[10px] font-medium leading-none text-foreground-muted ring-1 ring-inset ring-border/60">
+          <Sparkles aria-hidden className="size-2.5 text-accent" strokeWidth={1.9} />
+          {t('tool.effort', { effort: effortLabel(view.effort) })}
+        </span>
+      ),
     });
   }
-  if (view.model) {
+  if (modelName) {
     meta.push({
       key: 'model',
       node: (
-        <code className="min-w-0 truncate font-mono text-[10.5px] text-foreground-subtle">
-          {view.model}
-        </code>
+        <span
+          title={view.model ?? undefined}
+          className="min-w-0 truncate text-[10.5px] font-medium text-foreground-muted"
+        >
+          {modelName}
+        </span>
       ),
     });
   }

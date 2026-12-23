@@ -41,6 +41,26 @@ describe('plugin presets', () => {
     expect(document.documentElement.dataset.zylaraPreset).toBeUndefined();
   });
 
+  it('clears the density marker on every exit path', () => {
+    applyPresetForLayout('chat', preset.key, [preset], true);
+    expect(document.documentElement.dataset.zylaraDensity).toBe('compact');
+
+    applyPresetForLayout('chat', preset.key, [preset], false);
+    expect(document.documentElement.dataset.zylaraDensity).toBeUndefined();
+    expect(document.documentElement.dataset.zylaraPreset).toBeUndefined();
+
+    applyPresetForLayout('chat', preset.key, [preset], true);
+    expect(document.documentElement.dataset.zylaraDensity).toBe('compact');
+    applyPresetForLayout('chat', null, [preset], true);
+    expect(document.documentElement.dataset.zylaraDensity).toBeUndefined();
+
+    applyPresetForLayout('chat', preset.key, [preset], true);
+    expect(document.documentElement.dataset.zylaraDensity).toBe('compact');
+    applyPresetForLayout('chat', 'missing:preset:key', [preset], true);
+    expect(document.documentElement.dataset.zylaraDensity).toBeUndefined();
+    expect(document.documentElement.dataset.zylaraPreset).toBeUndefined();
+  });
+
   it('drops tokens outside the theme allowlist', () => {
     applyPresetForLayout(
       'chat',

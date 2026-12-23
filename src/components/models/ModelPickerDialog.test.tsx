@@ -5,7 +5,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { TooltipProvider } from '@/components/ui';
 import { ModelPickerDialog } from '@/components/models/ModelPickerDialog';
 import { isCuratedProvider, providers } from '@/lib/catalog';
-import { modelSupportsVision } from '@/lib/modelMenu';
+import { modelMatchesQuery, modelSupportsVision } from '@/lib/modelMenu';
 import type { ChatMessage, Conversation } from '@/lib/types';
 import {
   MODEL_LOCKED_DESCRIPTION,
@@ -57,6 +57,14 @@ const GO_FREE_COUNT = GO_MODELS.filter((model) => model.status === 'free').lengt
 const GO_VISION_FREE_COUNT = GO_MODELS.filter(
   (model) => model.status === 'free' && modelSupportsVision(model),
 ).length;
+const OPUS_SEARCH_COUNT = CATALOG_PROVIDERS.filter(
+  (provider) => provider.id === 'opencode-zen' || provider.id === 'anthropic',
+).reduce(
+  (total, provider) =>
+    total +
+    provider.models.filter((model) => modelMatchesQuery(model, provider, 'opus')).length,
+  0,
+);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -223,8 +231,9 @@ describe('ModelPickerDialog', () => {
     expect(screen.getAllByText('Zen · Claude').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Anthropic · Claude').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('option', { name: /Claude Opus 5\.5/ })).toHaveLength(2);
-    // 6 variantes no Zen + 6 na Anthropic.
-    expect(modelCount()).toBe(12);
+    // Zen and Anthropic expose the same Claude models; count every Opus match
+    // from the catalog instead of hardcoding the current variant total.
+    expect(modelCount()).toBe(OPUS_SEARCH_COUNT);
     // The provider dropdown gives way to the global-search label.
     expect(screen.queryByRole('button', { name: 'Provedores' })).toBeNull();
     expect(screen.getByRole('listbox', { name: 'Resultados da busca de modelos' })).toBeTruthy();

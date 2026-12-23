@@ -292,27 +292,25 @@ pub async fn run_code(ctx: &ToolCtx, args: &Value) -> ToolOutcome {
         if source.starts_with("http://") {
             return ToolOutcome::error("PLUGIN_PACKAGE_URL: package URL must use https");
         }
-        if ctx.workspace.is_some() {
-            if let Err(outcome) = crate::tools::code::exec::policy_check(
-                ctx,
-                NAME,
-                RiskClass::Write,
-                true,
-                Some(source.as_str()),
-                false,
-                None,
-                ApprovalDetail::Other {
-                    text: i18n::t_args(
-                        "tools.plugins.install.approvalDetail",
-                        &[("source", source.as_str())],
-                    ),
-                },
-                &i18n::t("tools.plugins.install.approvalTitle"),
-            )
-            .await
-            {
-                return outcome;
-            }
+        if let Err(outcome) = crate::tools::code::exec::policy_check(
+            ctx,
+            NAME,
+            RiskClass::Write,
+            true,
+            Some(source.as_str()),
+            false,
+            None,
+            ApprovalDetail::Other {
+                text: i18n::t_args(
+                    "tools.plugins.install.approvalDetail",
+                    &[("source", source.as_str())],
+                ),
+            },
+            &i18n::t("tools.plugins.install.approvalTitle"),
+        )
+        .await
+        {
+            return outcome;
         }
         return install_url(&source).await;
     }
@@ -376,5 +374,53 @@ mod tests {
         assert_eq!(VALIDATE_SPEC.risk, crate::domain::RiskClass::Read);
         assert!(!VALIDATE_SPEC.mutating);
         assert!(VALIDATE_SPEC.description.contains("without installing"));
+    }
+
+    fn code_ctx_without_workspace() -> ToolCtx {
+        ToolCtx {
+            agent_options: crate::domain::TurnOptions::default(),
+            db: std::sync::Arc::new(crate::db::Db::open_in_memory().expect("db")),
+            http: reqwest::Client::new(),
+            conversation_id: "conv-1".into(),
+            message_id: "msg-1".into(),
+            tool_call_id: "call-1".into(),
+            turn_id: "turn-1".into(),
+            workspace: None,
+            settings: crate::domain::Settings::default(),
+            cancel: tokio_util::sync::CancellationToken::new(),
+            agent_hooks: None,
+            data_dir: std::env::temp_dir().join("zylara-plugin-tools-test"),
+            approval: None,
+            observed: None,
+            journal_owner: None,
+            emit: None,
+            rules: Vec::new(),
+            jobs: None,
+            questions: None,
+            turn_kind: crate::domain::TurnKind::User,
+            mcp: None,
+            subagent: None,
+            enabled_tools: std::sync::Arc::new(Default::default()),
+            subagent_budget: std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0)),
+            subagent_slots: std::sync::Arc::new(tokio::sync::Semaphore::new(1)),
+            skills_roots: Vec::new(),
+            allowed_skills: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn code_install_from_url_requires_a_trusted_workspace() {
+        let ctx = code_ctx_without_workspace();
+        let outcome = run_code(
+            &ctx,
+            &json!({ "source": "https://plugins.example.test/demo.zplugin" }),
+        )
+        .await;
+        assert!(outcome.is_error, "{}", outcome.content);
+        assert!(
+            outcome.content.contains("FS_NO_WORKSPACE"),
+            "{}",
+            outcome.content
+        );
     }
 }

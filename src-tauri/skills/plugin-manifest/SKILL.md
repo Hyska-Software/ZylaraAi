@@ -39,7 +39,9 @@ contains the entire contract. Do not read application documentation.
 ```
 
 `contributes` is optional as a whole and each child is optional. `runtime` is
-optional and defaults to no UI. Every declared contribution requires its
+required, and `runtime.ui` must be one of `none`, `declarative`, `sandbox` or
+`trusted`; a trusted runtime also requires `trusted: true`, `runtime.entry` and
+the `unsafe.renderer` permission. Every declared contribution requires its
 permission; a contribution without its permission is rejected.
 
 ## Generated contract tables
@@ -55,90 +57,92 @@ permission; a contribution without its permission is rejected.
 
 ### Slots
 
-Reserved slots are not mounted by this host version; a manifest that targets one is rejected.
+Slots marked `reserved` are not mounted by this host version; a manifest that targets one is rejected.
 
-| Slot | Kind | Scope | Layouts | Modes | Props | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| `titlebar.actions` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Actions at the end of the layout's top chrome row. |
-| `app.titlebar.brand` | single | root | chat, code, agent | trusted | — | App icon in the chrome (icon only, no wordmark). |
-| `app.overlay` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Floating layer above the shell. |
-| `chat.sidebar.header` | list | layout | chat | declarative, sandbox, trusted | — | Header of the chat sidebar. |
-| `chat.sidebar.footer` | list | layout | chat | declarative, sandbox, trusted | — | Footer of the chat sidebar. |
-| `sidebar.nav.before` | list | layout | chat, code, agent | declarative, sandbox, trusted | — | Content before the navigation items. |
-| `sidebar.nav.after` | list | layout | chat, code, agent | declarative, sandbox, trusted | — | Content after the navigation items. |
-| `sidebar.conversation.row.frame` | hoc | layout | chat, code | trusted | conversation, active | Wraps each conversation row. |
-| `code.sidebar.header` | list | layout | code | declarative, sandbox, trusted | — | Header of the code sidebar. |
-| `code.sidebar.footer` | list | layout | code | declarative, sandbox, trusted | — | Footer of the code sidebar. |
-| `agent.sidebar.header` | list | layout | agent | declarative, sandbox, trusted | — | Header of the agents sidebar. |
-| `agent.sidebar.footer` | list | layout | agent | declarative, sandbox, trusted | — | Footer of the agents sidebar. |
-| `agent.thread.row.frame` | hoc | layout | agent | trusted | conversation, active | Wraps each agent thread row. |
-| `agent.channel.row.frame` | hoc | layout | agent | trusted | channel, active | Wraps each agent channel row. |
-| `chat.header.actions` | list | conversation | chat, code | declarative, sandbox, trusted | — | Actions in the chat header. |
-| `chat.header.leading` | list | conversation | chat, code | declarative, sandbox, trusted | — | Content before the chat header title. |
-| `chat.header.trailing` | list | conversation | chat, code | declarative, sandbox, trusted | — | Content after the chat header actions. |
-| `chat.view.frame` | hoc | layout | chat, code | trusted | — | Wraps the whole chat column. |
-| `chat.messages.before` | list | conversation | chat, code | declarative, sandbox, trusted | — | Content above the message list. |
-| `chat.messages.after` | list | conversation | chat, code | declarative, sandbox, trusted | — | Content below the message list. |
-| `chat.message.list.frame` | hoc | conversation | chat, code | trusted | messages, streaming | Wraps the message list. |
-| `chat.message.before` | chain | message | chat, code | declarative, sandbox, trusted | — | Chain before each message. |
-| `chat.message.after` | chain | message | chat, code | declarative, sandbox, trusted | — | Chain after each message. |
-| `chat.message.node` | keyed | message | chat, code | declarative, sandbox, trusted | message, role | Role-specific message takeover (user, assistant, system, goal-round). |
-| `chat.message.body.frame` | hoc | message | chat, code | trusted | — | Wraps the message body. |
-| `chat.reasoning.body.frame` | hoc | message | chat, code | trusted | — | Wraps the reasoning body. |
-| `chat.message.tool` | keyed | message | chat, code | trusted | tool | Per-tool renderer keyed by tool name. |
-| `chat.message.tool.group.frame` | hoc | message | chat, code | trusted | — | Wraps each tool group. |
-| `chat.message.usage` | single | message | chat, code | trusted | — | Token/usage footer of a message. |
-| `chat.message.usage.actions` | list | message | chat, code | declarative, sandbox, trusted | — | Actions next to the usage footer. |
-| `chat.message.attachments.frame` | hoc | message | chat, code | trusted | attachments | Wraps message attachment chips. |
-| `chat.message.artifacts.frame` | hoc | message | chat, code | trusted | artifacts | Wraps message artifact cards. |
-| `chat.message.citations.frame` | hoc | message | chat, code | trusted | citations | Wraps message citations. |
-| `chat.message.actions` | list | message | chat, code | declarative, sandbox, trusted | — | Actions after each message. |
-| `chat.markdown.fence` | keyed | message | chat, code | trusted | language, code | Fence renderer keyed by language. |
-| `chat.turn.error.frame` | hoc | conversation | chat, code | trusted | — | Wraps the turn error banner. |
-| `chat.queue.frame` | hoc | conversation | chat, code | trusted | — | Wraps the queued message bar. |
-| `chat.scroll.jump` | single | conversation | chat, code | trusted | — | Jump-to-latest control. |
-| `chat.composer.frame` | hoc | composer | chat, code | trusted | — | Wraps the composer card. |
-| `chat.composer.input.frame` | hoc | composer | chat, code | trusted | — | Wraps the composer input. |
-| `chat.composer.toolbar` | list | composer | chat, code | declarative, sandbox, trusted | draft | Composer toolbar items. |
-| `chat.composer.actions` | list | composer | chat, code | declarative, sandbox, trusted | streaming, canSend | Actions next to send/stop. |
-| `chat.composer.attachments` | list | composer | chat, code | declarative, sandbox, trusted | — | Content above the composer input. |
-| `chat.composer.notice` | list | composer | chat, code | declarative, sandbox, trusted | — | Notice row above the composer. |
-| `chat.composer.slash` | list | composer | chat, code | declarative, sandbox, trusted | query | Extra slash-command rows. |
-| `chat.welcome.actions` | list | layout | chat, code | declarative, sandbox, trusted | — | Actions on the welcome screen. |
-| `chat.welcome.suggestions` | list | layout | chat, code | declarative, sandbox, trusted | — | Suggestion chips on the welcome screen. |
-| `code.header.actions` | list | conversation | code | declarative, sandbox, trusted | workspaceId | Actions in the code session header. |
-| `code.session.header.frame` | hoc | layout | code | trusted | — | Wraps the code session header. |
-| `code.tabs.before` | list | layout | code | declarative, sandbox, trusted | — | Content before the code tab strip. |
-| `code.tabs.after` | list | layout | code | declarative, sandbox, trusted | — | Content after the code tab strip. |
-| `code.tab.strip.frame` | hoc | layout | code | trusted | — | Wraps the code tab strip. |
-| `code.panel.header` | list | layout | code | declarative, sandbox, trusted | — | Header of the code right panel. |
-| `code.panel.tabs` | list | layout | code | declarative, sandbox, trusted | — | Extra tabs in the code right panel. |
-| `code.panel.body.frame` | hoc | layout | code | trusted | — | Wraps the code right panel body. |
-| `code.terminal.toolbar` | list | layout | code | declarative, sandbox, trusted | — | Actions in the terminal toolbar. |
-| `code.diff.toolbar` | list | layout | code | declarative, sandbox, trusted | — | Actions in the diff toolbar. |
-| `code.welcome.actions` | list | layout | code | declarative, sandbox, trusted | — | Actions on the code welcome screen. |
-| `agent.header.actions` | list | layout | agent | declarative, sandbox, trusted | — | Actions in the agent thread header. |
-| `agent.panel.tabs` | list | layout | agent | declarative, sandbox, trusted | — | Extra tabs in the agent right panel. |
-| `agent.panel.header` | list | layout | agent | declarative, sandbox, trusted | — | Header of the agent right panel. |
-| `right.panel.header` | list | layout | chat, agent | declarative, sandbox, trusted | — | Header of the right dock (the Code layout uses code.panel.header). |
-| `right.panel.body.frame` | hoc | layout | chat, agent | trusted | — | Wraps the active right dock panel (the Code layout uses code.panel.body.frame). |
-| `settings.plugins.header` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Header of the plugins settings tab. |
-| `settings.rail.before` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Content before the settings rail items. |
-| `settings.rail.after` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Content after the settings rail items. |
-| `settings.page.header` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Header of the active settings page. |
-| `palette.actions` | list | root | chat, code, agent | declarative, trusted | query | Extra rows in the command palette. |
-| `palette.footer` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Footer of the command palette. |
-| `plugins.detail.actions` | list | root | chat, code, agent | declarative, sandbox, trusted | pluginId | Actions in the plugin detail dialog. |
-| `plugins.view.header` | list | root | chat, code, agent | declarative, sandbox, trusted | — | Header of the plugins page. |
-| `artifact.preview.toolbar` | list | root | chat, code, agent | declarative, sandbox, trusted | artifactId, artifactKind, mimeType | Toolbar of the artifact preview. |
-| `artifact.card.actions` | list | root | chat, code, agent | declarative, sandbox, trusted | artifactId, artifactKind | Actions on an artifact card. |
-| `agent.thread.view.frame` | hoc | layout | agent | trusted | agentId, conversationId | Wraps the agent thread view. |
-| `agent.channel.view.frame` | hoc | layout | agent | trusted | channelId | Wraps the agent channel view. |
-| `agent.channel.message.before` | chain | message | agent | declarative, sandbox, trusted | agentId, channelId, message | Chain before each channel message. |
-| `agent.channel.message.after` | chain | message | agent | declarative, sandbox, trusted | agentId, channelId, message | Chain after each channel message. |
-| `agent.channel.message.body.frame` | hoc | message | agent | trusted | agentId, channelId, message | Wraps the channel message body. |
-| `agent.channel.composer.frame` | hoc | composer | agent | trusted | agentId, channelId | Wraps the channel composer. |
-| `agent.channel.composer.actions` | list | composer | agent | declarative, sandbox, trusted | agentId, channelId | Actions next to the channel composer. |
+| Slot | Kind | Scope | Layouts | Modes | Props | Status | Description |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `titlebar.actions` | list | root | chat, code, agent | declarative, sandbox, trusted | — | available | Actions at the end of the layout's top chrome row. |
+| `app.titlebar.brand` | single | root | chat, code, agent | trusted | — | available | App icon in the chrome (icon only, no wordmark). |
+| `app.overlay` | list | root | chat, code, agent | declarative, sandbox, trusted | — | available | Floating layer above the shell. |
+| `chat.sidebar.header` | list | layout | chat | declarative, sandbox, trusted | — | available | Header of the chat sidebar. |
+| `chat.sidebar.footer` | list | layout | chat | declarative, sandbox, trusted | — | available | Footer of the chat sidebar. |
+| `sidebar.nav.before` | list | layout | chat, code, agent | declarative, sandbox, trusted | — | available | Content before the navigation items. |
+| `sidebar.nav.after` | list | layout | chat, code, agent | declarative, sandbox, trusted | — | available | Content after the navigation items. |
+| `sidebar.conversation.row.frame` | hoc | layout | chat, code | trusted | conversation, active | available | Wraps each conversation row. |
+| `code.sidebar.header` | list | layout | code | declarative, sandbox, trusted | — | available | Header of the code sidebar. |
+| `code.sidebar.footer` | list | layout | code | declarative, sandbox, trusted | — | available | Footer of the code sidebar. |
+| `agent.sidebar.header` | list | layout | agent | declarative, sandbox, trusted | — | available | Header of the agents sidebar. |
+| `agent.sidebar.footer` | list | layout | agent | declarative, sandbox, trusted | — | available | Footer of the agents sidebar. |
+| `agent.thread.row.frame` | hoc | layout | agent | trusted | conversation, active | available | Wraps each agent thread row. |
+| `agent.channel.row.frame` | hoc | layout | agent | trusted | channel, active | available | Wraps each agent channel row. |
+| `chat.header.actions` | list | conversation | chat, code | declarative, sandbox, trusted | — | available | Actions in the chat header. |
+| `chat.header.leading` | list | conversation | chat, code | declarative, sandbox, trusted | — | available | Content before the chat header title. |
+| `chat.header.trailing` | list | conversation | chat, code | declarative, sandbox, trusted | — | available | Content after the chat header actions. |
+| `chat.view.frame` | hoc | layout | chat, code | trusted | — | available | Wraps the whole chat column. |
+| `chat.messages.before` | list | conversation | chat, code | declarative, sandbox, trusted | — | available | Content above the message list. |
+| `chat.messages.after` | list | conversation | chat, code | declarative, sandbox, trusted | — | available | Content below the message list. |
+| `chat.message.list.frame` | hoc | conversation | chat, code | trusted | messages, streaming | available | Wraps the message list. |
+| `chat.message.before` | chain | message | chat, code | declarative, sandbox, trusted | — | available | Chain before each message. |
+| `chat.message.after` | chain | message | chat, code | declarative, sandbox, trusted | — | available | Chain after each message. |
+| `chat.message.node` | keyed | message | chat, code | declarative, sandbox, trusted | message, role | available | Role-specific message takeover (user, assistant, system, goal-round). |
+| `chat.message.body.frame` | hoc | message | chat, code | trusted | — | available | Wraps the message body. |
+| `chat.reasoning.body.frame` | hoc | message | chat, code | trusted | — | available | Wraps the reasoning body. |
+| `chat.message.tool` | keyed | message | chat, code | trusted | tool | available | Per-tool renderer keyed by tool name. |
+| `chat.message.tool.group.frame` | hoc | message | chat, code | trusted | — | available | Wraps each tool group. |
+| `chat.message.usage` | single | message | chat, code | trusted | — | available | Token/usage footer of a message. |
+| `chat.message.usage.actions` | list | message | chat, code | declarative, sandbox, trusted | — | available | Actions next to the usage footer. |
+| `chat.message.attachments.frame` | hoc | message | chat, code | trusted | attachments | available | Wraps message attachment chips. |
+| `chat.message.artifacts.frame` | hoc | message | chat, code | trusted | artifacts | available | Wraps message artifact cards. |
+| `chat.message.citations.frame` | hoc | message | chat, code | trusted | citations | available | Wraps message citations. |
+| `chat.message.actions` | list | message | chat, code | declarative, sandbox, trusted | — | available | Actions after each message. |
+| `chat.markdown.fence` | keyed | message | chat, code | trusted | language, code | available | Fence renderer keyed by language. |
+| `chat.turn.error.frame` | hoc | conversation | chat, code | trusted | — | available | Wraps the turn error banner. |
+| `chat.queue.frame` | hoc | conversation | chat, code | trusted | — | available | Wraps the queued message bar. |
+| `chat.scroll.jump` | single | conversation | chat, code | trusted | — | available | Jump-to-latest control. |
+| `chat.composer.frame` | hoc | composer | chat, code | trusted | — | available | Wraps the composer card. |
+| `chat.composer.input.frame` | hoc | composer | chat, code | trusted | — | available | Wraps the composer input. |
+| `chat.composer.toolbar` | list | composer | chat, code | declarative, sandbox, trusted | draft | available | Composer toolbar items. |
+| `chat.composer.actions` | list | composer | chat, code | declarative, sandbox, trusted | streaming, canSend | available | Actions next to send/stop. |
+| `chat.composer.attachments` | list | composer | chat, code | declarative, sandbox, trusted | — | available | Content above the composer input. |
+| `chat.composer.notice` | list | composer | chat, code | declarative, sandbox, trusted | — | available | Notice row above the composer. |
+| `chat.composer.slash` | list | composer | chat, code | declarative, sandbox, trusted | query | available | Extra slash-command rows. |
+| `chat.welcome.actions` | list | layout | chat, code | declarative, sandbox, trusted | — | available | Actions on the welcome screen. |
+| `chat.welcome.suggestions` | list | layout | chat, code | declarative, sandbox, trusted | — | available | Suggestion chips on the welcome screen. |
+| `code.header.actions` | list | conversation | code | declarative, sandbox, trusted | workspaceId | available | Actions in the code session header. |
+| `code.session.header.frame` | hoc | layout | code | trusted | — | available | Wraps the code session header. |
+| `code.tabs.before` | list | layout | code | declarative, sandbox, trusted | — | available | Content before the code tab strip. |
+| `code.tabs.after` | list | layout | code | declarative, sandbox, trusted | — | available | Content after the code tab strip. |
+| `code.tab.strip.frame` | hoc | layout | code | trusted | — | available | Wraps the code tab strip. |
+| `code.panel.header` | list | layout | code | declarative, sandbox, trusted | — | available | Header of the code right panel. |
+| `code.panel.tabs` | list | layout | code | declarative, sandbox, trusted | — | available | Extra tabs in the code right panel. |
+| `code.panel.body.frame` | hoc | layout | code | trusted | — | available | Wraps the code right panel body. |
+| `code.terminal.toolbar` | list | layout | code | declarative, sandbox, trusted | — | available | Actions in the terminal toolbar. |
+| `code.diff.toolbar` | list | layout | code | declarative, sandbox, trusted | — | available | Actions in the diff toolbar. |
+| `code.welcome.actions` | list | layout | code | declarative, sandbox, trusted | — | available | Actions on the code welcome screen. |
+| `agent.header.actions` | list | layout | agent | declarative, sandbox, trusted | — | available | Actions in the agent thread header. |
+| `agent.tabs` | list | layout | agent | declarative, sandbox, trusted | — | reserved | Extra tabs in the agents center. |
+| `agent.panel.tabs` | list | layout | agent | declarative, sandbox, trusted | — | available | Extra tabs in the agent right panel. |
+| `agent.panel.header` | list | layout | agent | declarative, sandbox, trusted | — | available | Header of the agent right panel. |
+| `right.panel.header` | list | layout | chat, agent | declarative, sandbox, trusted | — | available | Header of the right dock (the Code layout uses code.panel.header). |
+| `right.panel.tabs` | list | layout | chat, agent | declarative, sandbox, trusted | — | reserved | Extra tabs in the right dock. |
+| `right.panel.body.frame` | hoc | layout | chat, agent | trusted | — | available | Wraps the active right dock panel (the Code layout uses code.panel.body.frame). |
+| `settings.plugins.header` | list | root | chat, code, agent | declarative, sandbox, trusted | — | available | Header of the plugins settings tab. |
+| `settings.rail.before` | list | root | chat, code, agent | declarative, sandbox, trusted | — | available | Content before the settings rail items. |
+| `settings.rail.after` | list | root | chat, code, agent | declarative, sandbox, trusted | — | available | Content after the settings rail items. |
+| `settings.page.header` | list | root | chat, code, agent | declarative, sandbox, trusted | — | available | Header of the active settings page. |
+| `palette.actions` | list | root | chat, code, agent | declarative, trusted | query | available | Extra rows in the command palette. |
+| `palette.footer` | list | root | chat, code, agent | declarative, sandbox, trusted | — | available | Footer of the command palette. |
+| `plugins.detail.actions` | list | root | chat, code, agent | declarative, sandbox, trusted | pluginId | available | Actions in the plugin detail dialog. |
+| `plugins.view.header` | list | root | chat, code, agent | declarative, sandbox, trusted | — | available | Header of the plugins page. |
+| `artifact.preview.toolbar` | list | root | chat, code, agent | declarative, sandbox, trusted | artifactId, artifactKind, mimeType | available | Toolbar of the artifact preview. |
+| `artifact.card.actions` | list | root | chat, code, agent | declarative, sandbox, trusted | artifactId, artifactKind | available | Actions on an artifact card. |
+| `agent.thread.view.frame` | hoc | layout | agent | trusted | agentId, conversationId | available | Wraps the agent thread view. |
+| `agent.channel.view.frame` | hoc | layout | agent | trusted | channelId | available | Wraps the agent channel view. |
+| `agent.channel.message.before` | chain | message | agent | declarative, sandbox, trusted | agentId, channelId, message | available | Chain before each channel message. |
+| `agent.channel.message.after` | chain | message | agent | declarative, sandbox, trusted | agentId, channelId, message | available | Chain after each channel message. |
+| `agent.channel.message.body.frame` | hoc | message | agent | trusted | agentId, channelId, message | available | Wraps the channel message body. |
+| `agent.channel.composer.frame` | hoc | composer | agent | trusted | agentId, channelId | available | Wraps the channel composer. |
+| `agent.channel.composer.actions` | list | composer | agent | declarative, sandbox, trusted | agentId, channelId | available | Actions next to the channel composer. |
 
 ### Components
 
@@ -209,6 +213,9 @@ Components marked `reserved` still support variants/presets but cannot be replac
 | `text` | `xs`, `sm`, `base`, `lg` |
 | `avatar` | `show`, `hide` |
 | `motion` | `none`, `fade`, `slide` |
+### Icons accepted by declarative contributions
+
+`Plug`, `Puzzle`, `Sparkles`, `GitBranch`, `Globe`, `Database`, `Terminal`, `PanelRight`, `LayoutGrid`, `Wand2`, `Bot`, `Zap`, `ListChecks`, `Library`, `Activity`. Unknown icons fall back to `Puzzle`.
 ### Permissions
 
 | Permission | Scoped | Trusted only | Risk | Description |
@@ -329,6 +336,73 @@ Components marked `reserved` still support variants/presets but cannot be replac
     "publisher",
     "runtime"
   ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "apiVersion": {
+            "const": 2
+          }
+        },
+        "required": [
+          "apiVersion"
+        ]
+      },
+      "then": {
+        "properties": {
+          "schemaVersion": {
+            "const": 2
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "runtime"
+        ],
+        "properties": {
+          "runtime": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "const": "trusted"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "trusted"
+        ],
+        "properties": {
+          "trusted": {
+            "const": true
+          },
+          "runtime": {
+            "required": [
+              "entry"
+            ],
+            "properties": {
+              "entry": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "trusted": {
+            "const": false
+          }
+        }
+      }
+    }
+  ],
   "properties": {
     "schemaVersion": {
       "enum": [
@@ -338,7 +412,7 @@ Components marked `reserved` still support variants/presets but cannot be replac
     },
     "id": {
       "type": "string",
-      "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)+$",
+      "pattern": "^(?!.*(?:^|[._-])(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:$|[._-]))(?!(?:zylara|core|app|system|builtin|official|tauri|com\\.zylara|app\\.zylara)(?:$|\\.))(?=.{1,128}$)(?=.*[.-])(?!.*\\.\\.)[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$",
       "maxLength": 128
     },
     "name": {
@@ -348,7 +422,7 @@ Components marked `reserved` still support variants/presets but cannot be replac
     },
     "version": {
       "type": "string",
-      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-((?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$"
     },
     "apiVersion": {
       "enum": [
@@ -395,7 +469,7 @@ Components marked `reserved` still support variants/presets but cannot be replac
       "properties": {
         "id": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9._-]*$",
+          "pattern": "^[A-Za-z0-9._-]+$",
           "maxLength": 64
         },
         "name": {
@@ -405,7 +479,7 @@ Components marked `reserved` still support variants/presets but cannot be replac
         },
         "keyId": {
           "type": "string",
-          "maxLength": 128
+          "maxLength": 120
         },
         "homepage": {
           "type": "string",
@@ -438,10 +512,16 @@ Components marked `reserved` still support variants/presets but cannot be replac
           ]
         },
         "entry": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "backend": {
-          "type": "object",
+          "type": [
+            "object",
+            "null"
+          ],
           "required": [
             "kind",
             "entry"
@@ -811,7 +891,7 @@ Components marked `reserved` still support variants/presets but cannot be replac
             "url": {
               "type": "string",
               "format": "uri",
-              "pattern": "^https://"
+              "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://"
             }
           },
           "additionalProperties": false
@@ -832,6 +912,18 @@ Components marked `reserved` still support variants/presets but cannot be replac
             "params": {}
           },
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "closeOverlays"
+            }
+          },
+          "additionalProperties": false
         }
       ]
     },
@@ -839,6 +931,48 @@ Components marked `reserved` still support variants/presets but cannot be replac
       "type": "object",
       "required": [
         "slot"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "entry"
+          ]
+        },
+        {
+          "required": [
+            "component"
+          ]
+        },
+        {
+          "required": [
+            "action"
+          ]
+        }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "entry"
+                  ]
+                },
+                {
+                  "required": [
+                    "component"
+                  ]
+                }
+              ]
+            }
+          }
+        }
       ],
       "properties": {
         "slot": {
@@ -913,6 +1047,18 @@ Components marked `reserved` still support variants/presets but cannot be replac
       "required": [
         "id",
         "title"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "entry"
+          ]
+        },
+        {
+          "required": [
+            "component"
+          ]
+        }
       ],
       "properties": {
         "id": {
@@ -1356,6 +1502,18 @@ Components marked `reserved` still support variants/presets but cannot be replac
         "id",
         "title"
       ],
+      "anyOf": [
+        {
+          "required": [
+            "entry"
+          ]
+        },
+        {
+          "required": [
+            "component"
+          ]
+        }
+      ],
       "properties": {
         "id": {
           "type": "string",
@@ -1740,7 +1898,121 @@ Components marked `reserved` still support variants/presets but cannot be replac
           }
         },
         "capabilities": {
-          "type": "object"
+          "type": "object",
+          "properties": {
+            "web_search": {
+              "type": "boolean"
+            },
+            "webSearch": {
+              "type": "boolean"
+            },
+            "file_access": {
+              "type": "boolean"
+            },
+            "fileAccess": {
+              "type": "boolean"
+            },
+            "code_execution": {
+              "type": "boolean"
+            },
+            "codeExecution": {
+              "type": "boolean"
+            },
+            "shell_execution": {
+              "type": "boolean"
+            },
+            "shellExecution": {
+              "type": "boolean"
+            },
+            "delegation": {
+              "type": "boolean"
+            },
+            "automation": {
+              "type": "boolean"
+            },
+            "shared_memory": {
+              "type": "boolean"
+            },
+            "sharedMemory": {
+              "type": "boolean"
+            },
+            "skills_write": {
+              "type": "boolean"
+            },
+            "skillsWrite": {
+              "type": "boolean"
+            },
+            "create_agents": {
+              "type": "boolean"
+            },
+            "createAgents": {
+              "type": "boolean"
+            },
+            "computer_use": {
+              "type": "boolean"
+            },
+            "computerUse": {
+              "type": "boolean"
+            },
+            "screen_capture": {
+              "type": "boolean"
+            },
+            "screenCapture": {
+              "type": "boolean"
+            },
+            "browser_use": {
+              "type": "boolean"
+            },
+            "browserUse": {
+              "type": "boolean"
+            },
+            "docker_execution": {
+              "type": "boolean"
+            },
+            "dockerExecution": {
+              "type": "boolean"
+            },
+            "skills": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "tools": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "mcp_servers": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "mcpServers": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "composio": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
         },
         "permissionMode": {
           "enum": [
@@ -1759,6 +2031,18 @@ Components marked `reserved` still support variants/presets but cannot be replac
         "id",
         "title",
         "sidebars"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "entry"
+          ]
+        },
+        {
+          "required": [
+            "component"
+          ]
+        }
       ],
       "properties": {
         "id": {
@@ -1813,8 +2097,19 @@ Components marked `reserved` still support variants/presets but cannot be replac
       "required": [
         "id",
         "title",
-        "mimeTypes",
-        "entry"
+        "mimeTypes"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "entry"
+          ]
+        },
+        {
+          "required": [
+            "component"
+          ]
+        }
       ],
       "properties": {
         "id": {
@@ -1865,7 +2160,7 @@ Components marked `reserved` still support variants/presets but cannot be replac
 - `name` is 1–80 characters. `description` is at most 4,000 characters.
   `version` is SemVer. `engines.zylara` is a semver range; `>=0.10.0 <1.0.0` is
   the safe default.
-- `publisher.id` matches `^[a-z0-9][a-z0-9._-]*$` (max 64); `publisher.name` is
+- `publisher.id` matches `^[A-Za-z0-9._-]+$` (max 64); `publisher.name` is
   1–120; `publisher.keyId` is at most 120 and must match the studio signature.
   Do not edit the publisher block created by `plugin_studio init`.
 - `permissions` is unique, at most 64 entries. Scoped permissions require a

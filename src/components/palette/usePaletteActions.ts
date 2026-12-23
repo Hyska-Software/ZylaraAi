@@ -59,6 +59,7 @@ import {
   type ResolvedView,
 } from '@/lib/plugins/registry';
 import { usePluginStore } from '@/lib/plugins/store';
+import { dockTabsForLayout } from '@/lib/plugins/ui/dock';
 import { usePluginUi } from '@/lib/plugins/ui/registry';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import {
@@ -827,14 +828,9 @@ export function usePaletteActions(): PaletteAction[] {
       run: () => openPluginView(view.plugin, view.view.id),
     });
   }
-  for (const tab of pluginUi.panelTabs) {
-    if (
-      !pluginUiPrefs.enabled ||
-      !tab.layouts.includes(layoutMode) ||
-      pluginUiPrefs.disabled.includes(tab.key)
-    ) {
-      continue;
-    }
+  for (const tab of pluginUiPrefs.enabled
+    ? dockTabsForLayout(pluginUi.panelTabs, layoutMode, pluginUiPrefs.disabled)
+    : []) {
     actions.push({
       id: `plugin-panel-${tab.key}`,
       group: 'plugins',

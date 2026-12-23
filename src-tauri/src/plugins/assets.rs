@@ -260,6 +260,10 @@ pub fn sdk_js() -> &'static str {
       emit('init', data);
     } else if (data.type === 'theme') {
       applyTheme(data.theme);
+      if (init) {
+        if (typeof data.locale === 'string' && data.locale) init.locale = data.locale;
+        if (data.localeBundle && typeof data.localeBundle === 'object') init.localeBundle = data.localeBundle;
+      }
       emit('theme', data.theme);
     } else if (data.type === 'context') {
       if (init) init.context = data.context || {};
@@ -321,7 +325,7 @@ pub fn sdk_js() -> &'static str {
     },
     openView(viewId) { return hostAction('openPage', { page: String(viewId), layout: null }); },
     openPanel(panelId) { return hostAction('openPanelTab', { tab: String(panelId), layout: null }); },
-    closeOverlays() { return hostAction('closePanelTab', {}); },
+    closeOverlays() { return hostAction('closeOverlays', {}); },
     openExternal(url) { return rpc('opener.open', { url }); },
     ready() { post({ type: 'ready' }); },
   };
@@ -359,6 +363,8 @@ mod tests {
         assert!(sdk.contains("onGenui"));
         assert!(sdk.contains("host-action"));
         assert!(sdk.contains("openPage"));
+        assert!(sdk.contains("hostAction('closeOverlays'"));
+        assert!(sdk.contains("data.localeBundle"));
         assert!(!sdk.contains("__TAURI__"));
     }
 }

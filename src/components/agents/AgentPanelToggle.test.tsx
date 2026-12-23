@@ -23,7 +23,10 @@ describe('AgentPanelToggle', () => {
 
     expect(useUiStore.getState().agentPanelOpen).toBe(true);
     expect(useUiStore.getState().agentRightPanel).toBe('agent');
-    expect(screen.getByRole('button', { name: 'Recolher painel do agente' })).toBeTruthy();
+    const activeButton = screen.getByRole('button', { name: 'Recolher painel do agente' });
+    expect(activeButton.getAttribute('aria-pressed')).toBe('true');
+    expect(activeButton.className).not.toContain('bg-accent-soft');
+    expect(activeButton.className).not.toContain('text-accent');
   });
 
   it('switches the dock back to the agent panel when the workspace owned it', () => {

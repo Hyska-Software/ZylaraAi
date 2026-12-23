@@ -1055,9 +1055,9 @@ describe('CodeSessionHeader — teclado e painel', () => {
 
     const openButton = screen.getByRole('button', { name: 'Ocultar painel de arquivos' });
     expect(openButton.getAttribute('aria-pressed')).toBe('true');
-    expect(openButton.className).not.toContain('hover:scale');
-    expect(openButton.className).toContain('hover:bg-accent-soft/80');
-    expect(openButton.className).toContain('bg-accent-soft');
+    expect(openButton.className).toContain('ui-btn-capsule-hover');
+    expect(openButton.className).not.toContain('bg-accent-soft');
+    expect(openButton.className).not.toContain('text-accent');
     expect(openButton.className).not.toContain('shadow-glow-sm');
 
     fireEvent.click(openButton);
@@ -1066,6 +1066,8 @@ describe('CodeSessionHeader — teclado e painel', () => {
     const closedButton = screen.getByRole('button', { name: 'Mostrar painel de arquivos' });
     expect(closedButton.getAttribute('aria-pressed')).toBe('false');
     expect(closedButton.className).toContain('ui-btn-capsule-hover');
+    expect(closedButton.className).not.toContain('bg-accent-soft');
+    expect(closedButton.className).not.toContain('text-accent');
     expect(closedButton.className).not.toContain('shadow-glow-sm');
   });
 

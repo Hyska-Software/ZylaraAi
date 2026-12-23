@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "name": "Zylara fixtures",
-  "generatedAt": "2026-11-17T00:45:41.922Z",
+  "generatedAt": "2026-12-23T00:12:21.780Z",
   "plugins": [
     {
       "id": "com.acme.gateway",
       "name": "Acme Gateway",
       "version": "1.0.0",
-      "apiVersion": 1,
+      "apiVersion": 2,
       "publisher": {
         "id": "acme",
         "name": "Acme",
@@ -17,7 +17,7 @@
       "summary": "Declarative OpenAI-compatible provider fixture.",
       "description": "Declarative OpenAI-compatible provider fixture.",
       "packageUrl": "provider-demo-1.0.0.zplugin",
-      "packageSha256": "51715792672e0cd5d66b909b0e2916505b78d2e28e275302845a7c6dfb6991eb",
+      "packageSha256": "9f5899edfe6fa1deaf509fe992104cd35a9a1580d28570edd4b94584542de411",
       "packageSize": 2183,
       "minAppVersion": "0.11.0",
       "channel": "stable",
@@ -25,7 +25,7 @@
         "providers"
       ],
       "yanked": false,
-      "publishedAt": "2026-11-17T00:45:41.898Z"
+      "publishedAt": "2026-12-23T00:12:21.764Z"
     },
     {
       "id": "com.acme.modes",
@@ -41,16 +41,16 @@
       "summary": "Harness modes and an agent template contributed by a plugin.",
       "description": "Harness modes and an agent template contributed by a plugin.",
       "packageUrl": "modes-demo-1.0.0.zplugin",
-      "packageSha256": "0c688d199a560a5db421a5eaddcfd8f6fd43b0b32c872bbace24dd7fd136d662",
+      "packageSha256": "d0f2ff2b5566c936ea636ff2e767aff7e56c1ede1e8654ce504011cb9eb71062",
       "packageSize": 2984,
-      "minAppVersion": "0.11.0",
+      "minAppVersion": "0.12.0",
       "channel": "stable",
       "permissions": [
         "agent.modes",
         "agent.templates"
       ],
       "yanked": false,
-      "publishedAt": "2026-11-17T00:45:41.894Z"
+      "publishedAt": "2026-12-23T00:12:21.761Z"
     },
     {
       "id": "com.acme.notes",
@@ -66,9 +66,9 @@
       "summary": "Reference sandboxed plugin: nav tab, dock tab, variants, preset, scoped CSS, GenUI, tools and skills.",
       "description": "Reference sandboxed plugin: nav tab, dock tab, variants, preset, scoped CSS, GenUI, tools and skills.",
       "packageUrl": "sandbox-demo-1.2.0.zplugin",
-      "packageSha256": "f8ad8b6d5149415db0ae3ed1e8eacb83f7e88aab033c52293a14acddc6d6d9f4",
-      "packageSize": 20878,
-      "minAppVersion": "0.11.0",
+      "packageSha256": "330a7d657b33a080c77532e27abaf71baf2b0f7dfa1254dff17cbad3af2dfdcb",
+      "packageSize": 20915,
+      "minAppVersion": "0.10.0",
       "channel": "stable",
       "permissions": [
         "ui.slot:chat.composer.toolbar",
@@ -91,7 +91,7 @@
         "hotkeys"
       ],
       "yanked": false,
-      "publishedAt": "2026-11-17T00:45:41.902Z"
+      "publishedAt": "2026-12-23T00:12:21.766Z"
     },
     {
       "id": "com.acme.surfaces",
@@ -107,9 +107,9 @@
       "summary": "Trusted acceptance fixture: wraps the code workbench, replaces the settings page and adds a command palette action.",
       "description": "Trusted acceptance fixture: wraps the code workbench, replaces the settings page and adds a command palette action.",
       "packageUrl": "surfaces-demo-1.0.0.zplugin",
-      "packageSha256": "726747762ebcb01f506f57e6fceba879a140b13f214dce90a90ef9a5d64dd1d4",
+      "packageSha256": "dba91d11296364b11c874b883a7ea671765658af71f6bfca86ed6044104934b2",
       "packageSize": 4015,
-      "minAppVersion": "0.11.0",
+      "minAppVersion": "0.12.0",
       "channel": "stable",
       "permissions": [
         "unsafe.renderer",
@@ -118,7 +118,7 @@
         "ui.slot:palette.actions"
       ],
       "yanked": false,
-      "publishedAt": "2026-11-17T00:45:41.905Z"
+      "publishedAt": "2026-12-23T00:12:21.767Z"
     },
     {
       "id": "com.acme.trusted-demo",
@@ -134,9 +134,9 @@
       "summary": "Trusted reference plugin: React page/panel, per-layout nav, variants, presets, GenUI and an agent tool.",
       "description": "Trusted reference plugin: React page/panel, per-layout nav, variants, presets, GenUI and an agent tool.",
       "packageUrl": "trusted-demo-1.0.0.zplugin",
-      "packageSha256": "ee3696287336de5461a6af321ba41d243c1b1c6b6a79c6a55d4c9405c34629ba",
-      "packageSize": 15885,
-      "minAppVersion": "0.11.0",
+      "packageSha256": "9577a5a1064a262a2ffe3605dc0429bd8987ca98a93e6359f17a37d24bc1f333",
+      "packageSize": 16147,
+      "minAppVersion": "0.10.0",
       "channel": "stable",
       "permissions": [
         "unsafe.renderer",
@@ -146,6 +146,7 @@
         "ui.nav",
         "ui.panel",
         "ui.command",
+        "commands",
         "ui.variant",
         "ui.preset",
         "ui.genui",
@@ -160,7 +161,7 @@
         "providers"
       ],
       "yanked": false,
-      "publishedAt": "2026-11-17T00:45:41.909Z"
+      "publishedAt": "2026-12-23T00:12:21.768Z"
     }
   ],
   "revoked": [],
@@ -169,6 +170,6 @@
     "algorithm": "ed25519",
     "keyId": "registry-fixture-2026",
     "publicKey": "WO4w8KkOFvUAd+1BbK94946rGnviHQvKID39iRaEgXc=",
-    "signature": "7z28D4mlAkq9ZBOhYLu7N+wZNr/f6oHhKzt1lESISCUyAP3kpPe6WNKF6V7vwMW+9bbdBj9jNvzejYk7V6jQBA=="
+    "signature": "DJZsVc25tkbdh3bKMPtMxlCxvtLkVWd++vb4U98HRH4UDqrsLETaOuCv1Z9CsfvUBo6GaO2c6uhT7Ta1FBn8Cg=="
   }
 }

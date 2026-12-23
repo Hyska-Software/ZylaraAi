@@ -24,6 +24,7 @@ export type PluginAction =
   | { kind: 'openPanelTab'; target: string; layout?: PluginLayoutId | null }
   | { kind: 'setLayout'; target: PluginLayoutId }
   | { kind: 'openSettings'; target?: string | null }
+  | { kind: 'closeOverlays' }
   | { kind: 'setVariant'; component: string; target: string }
   | { kind: 'setPreset'; target: string; layout?: PluginLayoutId | null }
   | { kind: 'toggleMode'; target: string }

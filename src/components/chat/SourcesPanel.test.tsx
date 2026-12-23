@@ -341,6 +341,8 @@ describe('SourcesPanel — modo docked', () => {
 
     const undock = screen.getByRole('button', { name: 'Soltar painel sobre o chat' });
     expect(undock.getAttribute('aria-pressed')).toBe('true');
+    expect(undock.className).not.toContain('bg-accent-soft');
+    expect(undock.className).not.toContain('text-accent');
 
     fireEvent.click(undock);
 

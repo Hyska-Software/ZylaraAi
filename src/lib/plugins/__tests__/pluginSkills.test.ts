@@ -135,17 +135,17 @@ describe('bundled plugin skills', () => {
     }
   });
 
-  it('covers every contract id and recipe value', () => {
+  it('covers every contract id, icon and recipe value', () => {
     const body = allBodies();
     const contract = readJson('data/plugin-contract.json');
-    const reservedSlots = new Set<string>(contract.reservedSlots ?? []);
     const ids = [
-      ...(contract.slots ?? [])
-        .filter((entry: { id: string }) => !reservedSlots.has(entry.id))
-        .map((entry: { id: string }) => entry.id),
+      ...(contract.slots ?? []).map((entry: { id: string }) => entry.id),
       ...(contract.components ?? []).map((entry: { id: string }) => entry.id),
+      ...(contract.reservedSlots ?? []),
+      ...(contract.reservedComponents ?? []),
       ...(contract.permissions ?? []).map((entry: { id: string }) => entry.id),
       ...(contract.events ?? []).map((entry: { name: string }) => entry.name),
+      ...(contract.uiIcons ?? []),
     ];
     for (const id of ids) expect(body, `missing contract id ${id}`).toContain(id);
     for (const [key, values] of Object.entries(contract.styleRecipes ?? {})) {

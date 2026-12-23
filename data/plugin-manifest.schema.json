@@ -5,17 +5,47 @@
   "description": "Canonical manifest.json shipped inside a .zplugin package. The Rust validator in src-tauri/src/plugins/manifest.rs is authoritative; this schema mirrors it for editors and CI.",
   "type": "object",
   "required": ["schemaVersion", "id", "name", "version", "apiVersion", "publisher", "runtime"],
+  "allOf": [
+    {
+      "if": { "properties": { "apiVersion": { "const": 2 } }, "required": ["apiVersion"] },
+      "then": { "properties": { "schemaVersion": { "const": 2 } } }
+    },
+    {
+      "if": {
+        "required": ["runtime"],
+        "properties": {
+          "runtime": {
+            "required": ["ui"],
+            "properties": { "ui": { "const": "trusted" } }
+          }
+        }
+      },
+      "then": {
+        "required": ["trusted"],
+        "properties": {
+          "trusted": { "const": true },
+          "runtime": {
+            "required": ["entry"],
+            "properties": { "entry": { "type": "string" } }
+          }
+        }
+      },
+      "else": {
+        "properties": { "trusted": { "const": false } }
+      }
+    }
+  ],
   "properties": {
     "schemaVersion": { "enum": [1, 2] },
     "id": {
       "type": "string",
-      "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)+$",
+      "pattern": "^(?!.*(?:^|[._-])(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:$|[._-]))(?!(?:zylara|core|app|system|builtin|official|tauri|com\\.zylara|app\\.zylara)(?:$|\\.))(?=.{1,128}$)(?=.*[.-])(?!.*\\.\\.)[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$",
       "maxLength": 128
     },
     "name": { "type": "string", "minLength": 1, "maxLength": 80 },
     "version": {
       "type": "string",
-      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-((?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$"
     },
     "apiVersion": { "enum": [1, 2] },
     "description": { "type": "string", "maxLength": 4000 },
@@ -32,9 +62,9 @@
       "type": "object",
       "required": ["id", "name"],
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$", "maxLength": 64 },
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$", "maxLength": 64 },
         "name": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "keyId": { "type": "string", "maxLength": 128 },
+        "keyId": { "type": "string", "maxLength": 120 },
         "homepage": { "type": "string", "format": "uri" }
       },
       "additionalProperties": false
@@ -53,9 +83,9 @@
       "required": ["ui"],
       "properties": {
         "ui": { "enum": ["none", "declarative", "sandbox", "trusted"] },
-        "entry": { "type": "string" },
+        "entry": { "type": ["string", "null"] },
         "backend": {
-          "type": "object",
+          "type": ["object", "null"],
           "required": ["kind", "entry"],
           "properties": {
             "kind": { "const": "js" },
@@ -118,13 +148,32 @@
         { "type": "object", "required": ["kind", "target"], "properties": { "kind": { "const": "setPreset" }, "target": { "type": "string", "maxLength": 128 }, "layout": { "enum": ["chat", "code", "agent"] } }, "additionalProperties": false },
         { "type": "object", "required": ["kind", "target"], "properties": { "kind": { "const": "toggleMode" }, "target": { "type": "string", "maxLength": 160 } }, "additionalProperties": false },
         { "type": "object", "required": ["kind", "text"], "properties": { "kind": { "const": "insertDraft" }, "text": { "type": "string", "maxLength": 16000 } }, "additionalProperties": false },
-        { "type": "object", "required": ["kind", "url"], "properties": { "kind": { "const": "openExternal" }, "url": { "type": "string", "format": "uri", "pattern": "^https://" } }, "additionalProperties": false },
-        { "type": "object", "required": ["kind", "method"], "properties": { "kind": { "const": "execute" }, "method": { "type": "string" }, "params": {} }, "additionalProperties": false }
+        { "type": "object", "required": ["kind", "url"], "properties": { "kind": { "const": "openExternal" }, "url": { "type": "string", "format": "uri", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://" } }, "additionalProperties": false },
+        { "type": "object", "required": ["kind", "method"], "properties": { "kind": { "const": "execute" }, "method": { "type": "string" }, "params": {} }, "additionalProperties": false },
+        { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "closeOverlays" } }, "additionalProperties": false }
       ]
     },
     "slot": {
       "type": "object",
       "required": ["slot"],
+      "anyOf": [
+        { "required": ["entry"] },
+        { "required": ["component"] },
+        { "required": ["action"] }
+      ],
+      "allOf": [
+        {
+          "if": { "required": ["action"] },
+          "then": {
+            "not": {
+              "anyOf": [
+                { "required": ["entry"] },
+                { "required": ["component"] }
+              ]
+            }
+          }
+        }
+      ],
       "properties": {
         "slot": { "type": "string" },
         "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
@@ -146,6 +195,10 @@
     "view": {
       "type": "object",
       "required": ["id", "title"],
+      "anyOf": [
+        { "required": ["entry"] },
+        { "required": ["component"] }
+      ],
       "properties": {
         "id": { "type": "string", "maxLength": 64 },
         "title": { "type": "string", "maxLength": 120 },
@@ -287,6 +340,10 @@
     "settingsTab": {
       "type": "object",
       "required": ["id", "title"],
+      "anyOf": [
+        { "required": ["entry"] },
+        { "required": ["component"] }
+      ],
       "properties": {
         "id": { "type": "string", "maxLength": 64 },
         "title": { "type": "string", "maxLength": 120 },
@@ -422,7 +479,41 @@
         "instructions": { "type": "string", "maxLength": 8000 },
         "instructionsFile": { "type": "string", "maxLength": 200 },
         "starters": { "type": "array", "maxItems": 8, "items": { "type": "string", "maxLength": 300 } },
-        "capabilities": { "type": "object" },
+        "capabilities": {
+          "type": "object",
+          "properties": {
+            "web_search": { "type": "boolean" },
+            "webSearch": { "type": "boolean" },
+            "file_access": { "type": "boolean" },
+            "fileAccess": { "type": "boolean" },
+            "code_execution": { "type": "boolean" },
+            "codeExecution": { "type": "boolean" },
+            "shell_execution": { "type": "boolean" },
+            "shellExecution": { "type": "boolean" },
+            "delegation": { "type": "boolean" },
+            "automation": { "type": "boolean" },
+            "shared_memory": { "type": "boolean" },
+            "sharedMemory": { "type": "boolean" },
+            "skills_write": { "type": "boolean" },
+            "skillsWrite": { "type": "boolean" },
+            "create_agents": { "type": "boolean" },
+            "createAgents": { "type": "boolean" },
+            "computer_use": { "type": "boolean" },
+            "computerUse": { "type": "boolean" },
+            "screen_capture": { "type": "boolean" },
+            "screenCapture": { "type": "boolean" },
+            "browser_use": { "type": "boolean" },
+            "browserUse": { "type": "boolean" },
+            "docker_execution": { "type": "boolean" },
+            "dockerExecution": { "type": "boolean" },
+            "skills": { "type": ["array", "null"], "items": { "type": "string" } },
+            "tools": { "type": ["array", "null"], "items": { "type": "string" } },
+            "mcp_servers": { "type": ["array", "null"], "items": { "type": "string" } },
+            "mcpServers": { "type": ["array", "null"], "items": { "type": "string" } },
+            "composio": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
         "permissionMode": { "enum": ["read_only", "edit", "autonomous", "review"] }
       },
       "additionalProperties": false
@@ -430,6 +521,10 @@
     "sidebarTab": {
       "type": "object",
       "required": ["id", "title", "sidebars"],
+      "anyOf": [
+        { "required": ["entry"] },
+        { "required": ["component"] }
+      ],
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
         "title": { "type": "string", "maxLength": 80 },
@@ -445,7 +540,11 @@
     },
     "artifactViewer": {
       "type": "object",
-      "required": ["id", "title", "mimeTypes", "entry"],
+      "required": ["id", "title", "mimeTypes"],
+      "anyOf": [
+        { "required": ["entry"] },
+        { "required": ["component"] }
+      ],
       "properties": {
         "id": { "type": "string", "maxLength": 64 },
         "title": { "type": "string", "maxLength": 120 },

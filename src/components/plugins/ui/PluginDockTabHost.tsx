@@ -6,12 +6,13 @@
  * content (trusted component or sandboxed `entry` iframe). Rendering another
  * page header here used to push a "back" affordance below the real tab strip.
  */
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { useChatStore } from '@/lib/store/chatStore';
 import { useUiStore, type LayoutMode } from '@/lib/store/uiStore';
 import { pluginLabel } from '@/lib/plugins/registry';
 import { runPluginHostAction } from '@/lib/plugins/ui/hostActions';
+import { dockTabsForLayout } from '@/lib/plugins/ui/dock';
 import { PluginFrame } from '@/lib/plugins/frame';
 import { usePluginUi } from '@/lib/plugins/ui/registry';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
@@ -39,17 +40,31 @@ export function PluginDockTabHost({
   const ui = usePluginUi();
   const prefs = usePluginUiPrefs();
   const conversationId = useChatStore((state) => state.activeId);
-  const tab = ui.panelTabs.find(
-    (entry) => entry.key === tabKey && entry.layouts.includes(layout),
-  );
-  const unavailable = !prefs.enabled || prefs.disabled.includes(tabKey);
+  const tab = useMemo(() => {
+    const canonical = dockTabsForLayout(ui.panelTabs, layout, prefs.disabled).find(
+      (entry) => entry.key === tabKey,
+    );
+    if (canonical) return canonical;
+    // Takeover panels replace the host dock and are intentionally outside the
+    // strip list; still resolve them by key so their content can mount.
+    return ui.panelTabs.find(
+      (entry) =>
+        entry.key === tabKey && entry.layouts.includes(layout) && entry.takeover,
+    );
+  }, [layout, prefs.disabled, tabKey, ui.panelTabs]);
+  const stale = !tab || prefs.disabled.includes(tabKey);
   useEffect(() => {
-    if (!unavailable) return;
+    if (!stale) return;
     const state = useUiStore.getState();
-    state.closePluginDockTab(layout);
+    // Auto-heal a stale dock key: the contribution disappeared (plugin
+    // disabled/removed, permission revoked, user disabled the tab) so leaving
+    // the key set would render an empty region forever. Turning the global
+    // plugin-UI switch off is not stale state: keep the selection so enabling
+    // UI again restores the same tab.
+    if (state.pluginDockTab[layout] === tabKey) state.closePluginDockTab(layout);
     if (tab?.takeover) state.dismissPluginDockTakeover(layout);
-  }, [unavailable, layout, tab?.takeover]);
-  if (!tab || unavailable) return null;
+  }, [stale, layout, tab?.takeover, tabKey]);
+  if (!tab || stale || !prefs.enabled) return null;
   const title = pluginLabel(tab.plugin, tab.titleKey, tab.title);
   const TabComponent = tab.component;
   const context = {
@@ -63,6 +78,7 @@ export function PluginDockTabHost({
       {TabComponent ? (
         <PluginBoundary plugin={tab.plugin}>
           <TabComponent
+            key={`${tab.plugin.id}:${tab.plugin.version}:${tab.plugin.updatedAt}`}
             plugin={tab.plugin}
             layout={layout}
             conversationId={conversationId}
@@ -71,7 +87,7 @@ export function PluginDockTabHost({
         </PluginBoundary>
       ) : tab.entry ? (
         <PluginFrame
-          key={`${tab.pluginId}:${tab.entry}:${layout}`}
+          key={`${tab.pluginId}:${tab.entry}:${layout}:${tab.plugin.version}:${tab.plugin.updatedAt}`}
           plugin={tab.plugin}
           entry={tab.entry}
           kind="dock"

@@ -102,7 +102,7 @@ pub async fn install_plugin(
     let turns_active = !state.active_turns().is_empty();
     // ZIP parsing, hashing and extraction are blocking; keep them off the
     // Tokio worker so the command never stalls the runtime.
-    tauri::async_runtime::spawn_blocking(move || {
+    let record = tauri::async_runtime::spawn_blocking(move || {
         let path = std::path::Path::new(&path);
         let existing = manager
             .inspect(path)
@@ -126,7 +126,9 @@ pub async fn install_plugin(
             .map_err(to_error)
     })
     .await
-    .map_err(to_error)?
+    .map_err(to_error)??;
+    state.prune_unknown_dynamic_models();
+    Ok(record)
 }
 
 #[tauri::command]
@@ -138,7 +140,7 @@ pub async fn install_plugin_folder(
     let granted_permissions = require_consent(granted_permissions)?;
     let manager = state.plugins.clone();
     let turns_active = !state.active_turns().is_empty();
-    tauri::async_runtime::spawn_blocking(move || {
+    let record = tauri::async_runtime::spawn_blocking(move || {
         let path = std::path::Path::new(&path);
         let existing = manager
             .inspect_dev_folder(path)
@@ -154,7 +156,9 @@ pub async fn install_plugin_folder(
             .map_err(to_error)
     })
     .await
-    .map_err(to_error)?
+    .map_err(to_error)??;
+    state.prune_unknown_dynamic_models();
+    Ok(record)
 }
 
 #[tauri::command]
@@ -184,7 +188,7 @@ pub async fn install_plugin_url(
     // Extraction, signature verification and the atomic swap are blocking: run
     // them off the Tokio worker like the file/folder install paths do.
     let manager = state.plugins.clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    let record = tauri::async_runtime::spawn_blocking(move || {
         manager
             .install_bytes_with_rotation(
                 &bytes,
@@ -198,7 +202,9 @@ pub async fn install_plugin_url(
             .map_err(to_error)
     })
     .await
-    .map_err(to_error)?
+    .map_err(to_error)??;
+    state.prune_unknown_dynamic_models();
+    Ok(record)
 }
 
 #[tauri::command]
@@ -216,7 +222,9 @@ pub async fn uninstall_plugin(
         manager.uninstall(&plugin_id, keep_data).map_err(to_error)
     })
     .await
-    .map_err(to_error)?
+    .map_err(to_error)??;
+    state.prune_unknown_dynamic_models();
+    Ok(())
 }
 
 #[tauri::command]
@@ -225,9 +233,11 @@ pub fn set_plugin_enabled(
     plugin_id: String,
     enabled: bool,
 ) -> Result<PluginRecord, String> {
-    manager(&state)
+    let record = manager(&state)
         .set_enabled(&plugin_id, enabled)
-        .map_err(to_error)
+        .map_err(to_error)?;
+    state.prune_unknown_dynamic_models();
+    Ok(record)
 }
 
 #[tauri::command]
@@ -236,9 +246,11 @@ pub fn set_plugin_permissions(
     plugin_id: String,
     permissions: Vec<String>,
 ) -> Result<PluginRecord, String> {
-    manager(&state)
+    let record = manager(&state)
         .set_permissions(&plugin_id, permissions)
-        .map_err(to_error)
+        .map_err(to_error)?;
+    state.prune_unknown_dynamic_models();
+    Ok(record)
 }
 
 #[tauri::command]
@@ -323,7 +335,9 @@ pub fn plugin_dev_reload(
 ) -> Result<(), String> {
     manager(&state)
         .dev_reload(plugin_id.as_deref())
-        .map_err(to_error)
+        .map_err(to_error)?;
+    state.prune_unknown_dynamic_models();
+    Ok(())
 }
 
 #[tauri::command]
@@ -345,6 +359,30 @@ pub fn plugin_leave_safe_mode(
 #[tauri::command]
 pub fn take_plugin_deep_link() -> Option<String> {
     crate::plugins::take_pending_deep_link()
+}
+
+/// Tracks which conversation the user currently has selected. `chat.*` RPCs
+/// are scoped to this conversation so a plugin cannot enumerate or read other
+/// conversations without the user selecting them.
+#[tauri::command]
+pub fn plugin_set_active_conversation(
+    state: State<'_, AppState>,
+    conversation_id: Option<String>,
+) -> Result<(), String> {
+    manager(&state).set_active_conversation(conversation_id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn rotate_plugin_registry_key(
+    state: State<'_, AppState>,
+    url: String,
+    confirmation: String,
+) -> Result<PluginStoreView, String> {
+    manager(&state)
+        .rotate_registry_key(&url, &confirmation)
+        .await
+        .map_err(to_error)
 }
 
 #[tauri::command]
@@ -419,7 +457,7 @@ pub async fn update_plugin(
     let url = url
         .filter(|url| !url.trim().is_empty())
         .unwrap_or(settings.plugin_registry_url);
-    manager(&state)
+    let record = manager(&state)
         .update_from_registry_with_rotation(
             &url,
             &plugin_id,
@@ -427,7 +465,9 @@ pub async fn update_plugin(
             allow_key_rotation.unwrap_or(false),
         )
         .await
-        .map_err(to_error)
+        .map_err(to_error)?;
+    state.prune_unknown_dynamic_models();
+    Ok(record)
 }
 
 #[tauri::command]
@@ -447,7 +487,7 @@ pub async fn install_plugin_store(
     if manager(&state).record(&plugin_id).is_some() && !state.active_turns().is_empty() {
         return Err(active_turn_error("updating a plugin"));
     }
-    manager(&state)
+    let record = manager(&state)
         .install_from_registry_with_rotation(
             &url,
             &plugin_id,
@@ -455,7 +495,9 @@ pub async fn install_plugin_store(
             allow_key_rotation.unwrap_or(false),
         )
         .await
-        .map_err(to_error)
+        .map_err(to_error)?;
+    state.prune_unknown_dynamic_models();
+    Ok(record)
 }
 
 #[tauri::command]
@@ -467,11 +509,13 @@ pub async fn rollback_plugin(
         return Err(active_turn_error("rolling back a plugin"));
     }
     let manager = state.plugins.clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    let record = tauri::async_runtime::spawn_blocking(move || {
         manager.rollback(&plugin_id).map_err(to_error)
     })
     .await
-    .map_err(to_error)?
+    .map_err(to_error)??;
+    state.prune_unknown_dynamic_models();
+    Ok(record)
 }
 
 #[tauri::command]

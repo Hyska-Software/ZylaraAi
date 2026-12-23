@@ -29,9 +29,11 @@ export type ArtifactPreviewProps = ArtifactViewProps;
 export function ArtifactPreview({ content, className, showArtifactActions }: ArtifactPreviewProps) {
   const { artifact } = content;
   const ui = usePluginUi();
-  const pluginUiEnabled = usePluginUiPrefs((state) => state.enabled);
+  const prefs = usePluginUiPrefs();
+  const pluginUiEnabled = prefs.enabled;
   const mime = artifact.mimeType.trim().toLowerCase();
   const viewer = (pluginUiEnabled ? [...ui.artifactViewers] : [])
+    .filter((entry) => !prefs.disabled.includes(entry.key))
     .sort((left, right) => left.priority - right.priority)
     .find((entry) =>
       entry.mimeTypes.some((pattern) => {

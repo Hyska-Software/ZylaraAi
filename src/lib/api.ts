@@ -1179,6 +1179,10 @@ export const api = {
   pluginRuntimeReady: () => invoke<void>('plugin_runtime_ready'),
   pluginLeaveSafeMode: () => invoke<void>('plugin_leave_safe_mode'),
   takePluginDeepLink: () => invoke<string | null>('take_plugin_deep_link'),
+  pluginSetActiveConversation: (conversationId: string | null) =>
+    invoke<void>('plugin_set_active_conversation', { conversationId }),
+  rotatePluginRegistryKey: (url: string, confirmation: string) =>
+    invoke<PluginStoreView>('rotate_plugin_registry_key', { url, confirmation }),
   getPluginLocales: () => invoke<PluginLocaleBundle>('get_plugin_locales'),
   pluginAssetText: (pluginId: string, path: string) =>
     invoke<string>('plugin_asset_text', { pluginId, path }),

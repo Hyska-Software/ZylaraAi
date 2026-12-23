@@ -92,6 +92,20 @@ export function findModel(modelId: string): { provider: ProviderInfo; model: Mod
   return null;
 }
 
+/**
+ * Human-readable model name for compact metadata: prefers the exact provider
+ * entry, falls back to a unique id lookup, and keeps unknown ids untouched.
+ */
+export function modelDisplayName(
+  providerId: string | null | undefined,
+  modelId: string | null | undefined,
+): string | null {
+  const id = modelId?.trim();
+  if (!id) return null;
+  const model = (providerId ? getModel(providerId, id) : undefined) ?? findModel(id)?.model;
+  return model?.name ?? id;
+}
+
 export function providerLabel(providerId: string): string {
   return getProvider(providerId)?.shortName ?? providerId;
 }

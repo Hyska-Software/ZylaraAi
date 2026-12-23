@@ -94,9 +94,7 @@ pub async fn execute(ctx: &ToolCtx, call: &ToolCallRecord) -> ToolOutcome {
                 "network" => RiskClass::Network,
                 _ => RiskClass::Read,
             };
-            if matches!(risk, RiskClass::Write | RiskClass::Shell)
-                && call_ctx.workspace.is_some()
-            {
+            if matches!(risk, RiskClass::Write | RiskClass::Shell) {
                 let detail = crate::domain::ApprovalDetail::Other {
                     text: format!(
                         "Plugin `{plugin_id}` tool `{}` requested this action.",

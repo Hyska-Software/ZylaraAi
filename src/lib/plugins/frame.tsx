@@ -10,6 +10,7 @@ import {
   forwardRef,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -21,7 +22,6 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
 import { useUiStore } from '@/lib/store/uiStore';
 import { PLUGIN_LIMITS } from './contract';
-import { pluginUiState } from './ui/registry';
 import { useThemeRevision } from '@/lib/theme/useThemeRevision';
 import { cn } from '@/lib/utils';
 import { usePluginStore } from './store';
@@ -225,6 +225,18 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
     const pendingTools = useRef(
       new Map<string, { resolve: (result: PluginToolResult) => void; nonce: string }>(),
     );
+    const pluginRef = useRef(plugin);
+    pluginRef.current = plugin;
+    const entryRef = useRef(entry);
+    entryRef.current = entry;
+    const kindRef = useRef(kind);
+    kindRef.current = kind;
+    const onHostActionRef = useRef(onHostAction);
+    onHostActionRef.current = onHostAction;
+    const minHeightRef = useRef(minHeight);
+    minHeightRef.current = minHeight;
+    const maxHeightRef = useRef(maxHeight);
+    maxHeightRef.current = maxHeight;
     const contextRef = useRef(context);
     contextRef.current = context;
     const readyRef = useRef(false);
@@ -241,17 +253,27 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
     const callbackRef = useRef({ onReady, onError });
     callbackRef.current = { onReady, onError };
     const backend = kind === 'backend';
-    const reservation = useRef<{ done: boolean; release: (() => void) | null }>({
-      done: false,
-      release: null,
-    });
-    // Reserved during render so the frame is never mounted over the budget.
-    if (kind === 'slot' && !reservation.current.done) {
-      reservation.current.done = true;
-      reservation.current.release = reserveSlotFrame(plugin.id);
-    }
-    const overBudget = kind === 'slot' && reservation.current.release === null;
-    useEffect(() => () => reservation.current.release?.(), []);
+    // Reserve after commit instead of during render: a render that React
+    // discards/aborts must not leak a slot-frame unit from the module budget.
+    // Owning the reservation in a layout effect keeps mount/unmount counts exact.
+    const [slotReservation, setSlotReservation] = useState<'pending' | 'allowed' | 'over'>(() =>
+      kind === 'slot' ? 'pending' : 'allowed',
+    );
+    useLayoutEffect(() => {
+      if (kind !== 'slot') {
+        setSlotReservation('allowed');
+        return;
+      }
+      const release = reserveSlotFrame(plugin.id);
+      if (!release) {
+        setSlotReservation('over');
+        return;
+      }
+      setSlotReservation('allowed');
+      return release;
+    }, [kind, plugin.id]);
+    const overBudget = kind === 'slot' && slotReservation === 'over';
+    const waitingSlot = kind === 'slot' && slotReservation === 'pending';
 
     const send = (message: Record<string, unknown>) => {
       // `targetOrigin` must stay '*' while the frame has an opaque origin
@@ -283,18 +305,44 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
       return true;
     };
 
+    function localePayload(): { locale: string; localeBundle: Record<string, unknown> } {
+      const locale = i18n.language || readTheme().locale || 'en';
+      const entries = usePluginStore.getState().localeBundle.entries[pluginRef.current.id];
+      const pick = (value: unknown): Record<string, unknown> | null =>
+        value && typeof value === 'object' && !Array.isArray(value)
+          ? (value as Record<string, unknown>)
+          : null;
+      const base = locale.split('-')[0];
+      const bundle =
+        pick(entries?.[locale]) ??
+        (base !== locale ? pick(entries?.[base]) : null) ??
+        pick(entries?.en) ??
+        {};
+      return { locale, localeBundle: bundle };
+    }
+
+    function genuiPropsMessage(): Record<string, unknown> {
+      const raw = contextRef.current?.props;
+      return {
+        type: 'genui-props',
+        props:
+          raw && typeof raw === 'object' && !Array.isArray(raw)
+            ? (raw as Record<string, unknown>)
+            : {},
+      };
+    }
+
     function initMessage(): Record<string, unknown> {
       const theme = readTheme();
-      const locale = i18n.language || theme.locale;
-      const bundle = usePluginStore.getState().localeBundle.entries[plugin.id]?.[locale] ?? {};
+      const { locale, localeBundle } = localePayload();
       return {
         type: 'init',
-        pluginId: plugin.id,
+        pluginId: pluginRef.current.id,
         locale,
         theme,
-        localeBundle: bundle,
+        localeBundle,
         context: contextRef.current ?? {},
-        kind,
+        kind: kindRef.current,
         slot: slot ?? null,
         layout: useUiStore.getState().layoutMode,
       };
@@ -311,13 +359,17 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
         return null;
       }
     })();
+    const frameOriginRef = useRef(frameOrigin);
+    frameOriginRef.current = frameOrigin;
 
     useEffect(() => {
       const onMessage = (event: MessageEvent) => {
         if (event.source !== frameRef.current?.contentWindow) return;
-        if (event.origin !== 'null' && event.origin !== frameOrigin) return;
+        const origin = frameOriginRef.current;
+        if (event.origin !== 'null' && (origin === null || event.origin !== origin)) return;
         const data = event.data as Record<string, unknown> | null;
         if (!data || data.token !== token || typeof data.type !== 'string') return;
+        const currentPlugin = pluginRef.current;
         if (data.type === 'ready') {
           const first = !readyRef.current;
           readyRef.current = true;
@@ -326,6 +378,7 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
           // and replays `ready` used to reset itself and never reached the
           // 3-failure limit. `loadTrustedPlugin` clears it after a real load.
           send(initMessage());
+          if (kindRef.current === 'genui') send(genuiPropsMessage());
           // `ready` is replayable by the frame (it may re-init after its own
           // reload) but the host callback must run once per mount.
           if (first) callbackRef.current.onReady?.();
@@ -339,7 +392,12 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
           if (!allowMessage()) return;
           const next = Number(data.height);
           if (Number.isFinite(next)) {
-            setHeight(Math.max(minHeight, Math.min(maxHeight, Math.round(next))));
+            setHeight(
+              Math.max(
+                minHeightRef.current,
+                Math.min(maxHeightRef.current, Math.round(next)),
+              ),
+            );
           }
           return;
         }
@@ -349,19 +407,39 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
           return;
         }
         if (!backend && data.type === 'openView' && typeof data.viewId === 'string') {
-          useUiStore.getState().openPluginPage({ pluginId: plugin.id, pageId: data.viewId });
+          // Legacy raw message from frames that bypass the SDK helper. Route it
+          // through the same permission-checked host action; never open a page
+          // directly from the frame message.
+          if (!allowMessage()) return;
+          const handler = onHostActionRef.current;
+          if (handler) {
+            void Promise.resolve()
+              .then(() => handler('openPage', { page: data.viewId, layout: null }))
+              .catch(() => {});
+          }
           return;
         }
         if (!backend && data.type === 'openPanel' && typeof data.panelId === 'string') {
-          const tab = pluginUiState().panelTabs.find(
-            (entry) => entry.pluginId === plugin.id && entry.tabId === data.panelId,
-          );
-          if (tab) useUiStore.getState().openPluginDockTab(tab.key);
+          if (!allowMessage()) return;
+          const handler = onHostActionRef.current;
+          if (handler) {
+            void Promise.resolve()
+              .then(() => handler('openPanelTab', { tab: data.panelId, layout: null }))
+              .catch(() => {});
+          }
           return;
         }
         if (!backend && data.type === 'closeOverlays') {
-          useUiStore.getState().closePluginPage();
-          useUiStore.getState().closePluginDockTab();
+          if (!allowMessage()) return;
+          const handler = onHostActionRef.current;
+          if (handler) {
+            void Promise.resolve()
+              .then(() => handler('closeOverlays', {}))
+              .catch(() => {});
+          } else {
+            useUiStore.getState().closePluginPage();
+            useUiStore.getState().closePluginDockTab();
+          }
           return;
         }
         if (!backend && data.type === 'host-action') {
@@ -372,11 +450,15 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
             typeof data.params === 'object' && data.params
               ? (data.params as Record<string, unknown>)
               : {};
-          if (!onHostAction) {
+          const handler = onHostActionRef.current;
+          if (!handler) {
             send({ type: 'host-action-result', id, error: 'PLUGIN_HOST_ACTION_UNSUPPORTED' });
             return;
           }
-          void Promise.resolve(onHostAction(action, params))
+          // `Promise.resolve().then(...)` turns a synchronous throw from the
+          // handler into the same error result as a rejected promise.
+          void Promise.resolve()
+            .then(() => handler(action, params))
             .then((result) => send({ type: 'host-action-result', id, result }))
             .catch((error) =>
               send({
@@ -406,7 +488,7 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
             ? (raw.images.slice(0, 4) as PluginToolResult['images'])
             : undefined;
           pending.resolve({
-            pluginId: plugin.id,
+            pluginId: currentPlugin.id,
             callId,
             nonce: pending.nonce,
             content,
@@ -427,16 +509,22 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
             paramsSize = Number.MAX_SAFE_INTEGER;
           }
           if (paramsSize > PLUGIN_LIMITS.rpcBytes) {
-            send({ type: 'rpc-result', id, error: 'PLUGIN_RPC_TOO_LARGE' });
+            send({
+              type: 'rpc-result',
+              id,
+              pluginId: currentPlugin.id,
+              error: 'PLUGIN_RPC_TOO_LARGE',
+            });
             return;
           }
           void api
-            .pluginRpc(plugin.id, method, data.params ?? {})
-            .then((result) => send({ type: 'rpc-result', id, result }))
+            .pluginRpc(currentPlugin.id, method, data.params ?? {})
+            .then((result) => send({ type: 'rpc-result', id, pluginId: currentPlugin.id, result }))
             .catch((error) =>
               send({
                 type: 'rpc-result',
                 id,
+                pluginId: currentPlugin.id,
                 error: error instanceof Error ? error.message : String(error),
               }),
             );
@@ -444,15 +532,20 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
       };
       window.addEventListener('message', onMessage);
       return () => window.removeEventListener('message', onMessage);
-      // `token`/plugin/kind are stable for the frame; context is delivered via ref.
+      // `token`/`backend` are the only stable coupling; plugin/entry/context and
+      // callbacks are read through refs so a theme/context/language change does
+      // not recreate the listener.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [token, plugin.id, backend, minHeight, maxHeight, i18n.language]);
+    }, [token, backend]);
 
     useEffect(() => {
       if (!ready) return;
+      const { locale, localeBundle } = localePayload();
       send({
         type: 'theme',
         theme: readTheme(),
+        locale,
+        localeBundle,
       });
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [themeRevision, i18n.language, ready]);
@@ -460,6 +553,7 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
     useEffect(() => {
       if (!ready) return;
       send({ type: 'context', context: contextRef.current ?? {} });
+      if (kindRef.current === 'genui') send(genuiPropsMessage());
       // `contextKey` is the serialized context; the frame receives the latest
       // props without re-sending locale/theme or remounting.
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -468,7 +562,7 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
     useEffect(() => {
       setArmed(true);
       const record = {
-        pluginId: plugin.id,
+        pluginId: pluginRef.current.id,
         isReady: () => readyRef.current,
         send,
       };
@@ -476,9 +570,11 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
       return () => {
         liveFrames.delete(record);
         setArmed(false);
-        for (const { resolve, nonce } of pendingTools.current.values()) {
+        const pluginId = pluginRef.current.id;
+        for (const [callId, { resolve, nonce }] of pendingTools.current) {
           resolve({
-            callId: '',
+            pluginId,
+            callId,
             nonce,
             content: 'PLUGIN_FRAME_UNMOUNTED: the plugin view was closed',
             isError: true,
@@ -486,14 +582,16 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
         }
         pendingTools.current.clear();
       };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     useEffect(() => {
       if (!armed || ready || failed) return;
       const timer = window.setTimeout(() => {
-        const message = `PLUGIN_FRAME_TIMEOUT: ${plugin.name} did not initialize ${entry}`;
+        const current = pluginRef.current;
+        const message = `PLUGIN_FRAME_TIMEOUT: ${current.name} did not initialize ${entryRef.current}`;
         setFailed(message);
-        reportPluginFailure(plugin, message);
+        reportPluginFailure(current, message);
         callbackRef.current.onError?.(message);
       }, FRAME_LOAD_TIMEOUT_MS);
       return () => window.clearTimeout(timer);
@@ -505,8 +603,10 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
       send,
       invokeTool: (toolEvent) => {
         const { promise, resolve } = deferred<PluginToolResult>();
-        if (!ready) {
+        const current = pluginRef.current;
+        if (!readyRef.current) {
           resolve({
+            pluginId: current.id,
             callId: toolEvent.callId,
             nonce: toolEvent.nonce,
             content: 'PLUGIN_BACKEND_NOT_READY: plugin backend is still loading',
@@ -526,6 +626,7 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
           if (!pending) return;
           pendingTools.current.delete(toolEvent.callId);
           pending.resolve({
+            pluginId: current.id,
             callId: toolEvent.callId,
             nonce: toolEvent.nonce,
             content: 'PLUGIN_BACKEND_TIMEOUT: no answer from the plugin backend',
@@ -560,9 +661,19 @@ export const PluginFrame = forwardRef<PluginFrameHandle, PluginFrameProps>(
         </div>
       );
     }
+    if (waitingSlot) {
+      return (
+        <div
+          aria-hidden="true"
+          className={cn('w-full', className)}
+          style={{ minHeight }}
+          data-plugin-frame-pending={plugin.id}
+        />
+      );
+    }
 
     const src = armed
-      ? `${pluginAssetUrl(plugin.id, entry)}?zylaraNonce=${encodeURIComponent(nonce)}&zylaraPlugin=${encodeURIComponent(plugin.id)}`
+      ? `${pluginAssetUrl(pluginRef.current.id, entryRef.current)}?zylaraNonce=${encodeURIComponent(nonce)}&zylaraPlugin=${encodeURIComponent(pluginRef.current.id)}`
       : undefined;
     return (
       <iframe

@@ -511,7 +511,7 @@
     "steps_one": "{{count}} passo",
     "steps_other": "{{count}} passos",
     "tokens": "{{tokens}} tokens",
-    "effort": "esforço {{effort}}",
+    "effort": "Esforço: {{effort}}",
     "openChat": "Abrir chat",
     "subagentDefault": "Subagente",
     "subagentAlreadyOpen": "Este subagente já está aberto em uma aba."

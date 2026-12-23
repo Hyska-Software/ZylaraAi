@@ -65,4 +65,36 @@ describe('PluginConsentDialog', () => {
     await userEvent.setup().type(input, 'com.acme.notes');
     expect((confirm as HTMLButtonElement).disabled).toBe(false);
   });
+
+  it('keeps user checks across a rerender with an equivalent data object', async () => {
+    const { rerender } = render(
+      <PluginConsentDialog
+        open
+        onOpenChange={() => {}}
+        data={{ ...data }}
+        busy={false}
+        mode="install"
+        devMode={false}
+        onConfirm={vi.fn()}
+      />,
+    );
+    const boxes = screen.getAllByRole('checkbox');
+    const box = boxes[0] as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    await userEvent.setup().click(box);
+    expect(box.checked).toBe(false);
+
+    rerender(
+      <PluginConsentDialog
+        open
+        onOpenChange={() => {}}
+        data={{ ...data }}
+        busy
+        mode="install"
+        devMode={false}
+        onConfirm={vi.fn()}
+      />,
+    );
+    expect((screen.getAllByRole('checkbox')[0] as HTMLInputElement).checked).toBe(false);
+  });
 });

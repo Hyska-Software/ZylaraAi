@@ -38,6 +38,57 @@ export function dockTabsForLayout(
   return orderedContributions([...unique.values()]);
 }
 
+const DOCK_LAYOUTS: LayoutId[] = ['chat', 'code', 'agent'];
+
+/**
+ * Canonical dock tab of one plugin panel in `layout` (trusted registration wins
+ * over the manifest duplicate). Used by routing (`openPanelTab`) and palettes
+ * so the key they persist is always one the dock can resolve.
+ */
+export function findDockTabForLayout(
+  panelTabs: readonly PanelTabSpec[],
+  pluginId: string,
+  tabId: string,
+  layout: LayoutId,
+  disabled: readonly string[] = [],
+): PanelTabSpec | undefined {
+  return dockTabsForLayout(panelTabs, layout, disabled).find(
+    (tab) =>
+      tab.pluginId === pluginId && (tab.tabId === tabId || tab.key === tabId),
+  );
+}
+
+/**
+ * Resolves a plugin panel to the layout where it is actually a dock tab,
+ * preferring the requested layout and then the current one.
+ */
+export function resolveDockTabForLayouts(
+  panelTabs: readonly PanelTabSpec[],
+  pluginId: string,
+  tabId: string,
+  options: {
+    preferred?: LayoutId | null;
+    current?: LayoutId | null;
+    disabled?: readonly string[];
+  } = {},
+): { tab: PanelTabSpec; layout: LayoutId } | null {
+  const disabled = options.disabled ?? [];
+  const matches = DOCK_LAYOUTS.flatMap((layout) => {
+    const tab = findDockTabForLayout(panelTabs, pluginId, tabId, layout, disabled);
+    return tab ? [{ tab, layout }] : [];
+  });
+  if (matches.length === 0) return null;
+  if (options.preferred) {
+    const preferred = matches.find((entry) => entry.layout === options.preferred);
+    if (preferred) return preferred;
+  }
+  if (options.current) {
+    const current = matches.find((entry) => entry.layout === options.current);
+    if (current) return current;
+  }
+  return matches[0] ?? null;
+}
+
 /**
  * True when a strip slot contribution (`code.panel.tabs`, `agent.panel.tabs`, …)
  * is only a declarative shortcut to a tab that is already rendered in that same

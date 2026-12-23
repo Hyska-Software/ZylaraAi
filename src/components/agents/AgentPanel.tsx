@@ -95,6 +95,13 @@ export function AgentPanel() {
     () => dockTabsForLayout(ui.panelTabs, 'agent', disabledPluginUi),
     [disabledPluginUi, ui.panelTabs],
   );
+  const activePluginDock = useMemo(
+    () =>
+      pluginDock && pluginTabs.some((entry) => entry.key === pluginDock)
+        ? pluginDock
+        : null,
+    [pluginDock, pluginTabs],
+  );
   const setOpen = useUiStore((state) => state.setAgentPanelOpen);
   const openEditor = useUiStore((state) => state.openAgentEditor);
   const activeAgentId = useUiStore((state) => state.activeAgentId);
@@ -308,7 +315,7 @@ export function AgentPanel() {
         >
           {(sortable: SortableListApi) => (
             <RightPanelTabStrip
-              activeKey={pluginDock ? `plugin:${pluginDock}` : activeTab}
+              activeKey={activePluginDock ? `plugin:${activePluginDock}` : activeTab}
               layoutKey={tabStripLayoutKey}
               containerRef={sortable.containerRef}
             >
@@ -318,7 +325,7 @@ export function AgentPanel() {
                 className="flex min-w-0 flex-1 items-center gap-0.5"
               >
                 {visibleTabs.map((entry) => {
-                  const selected = !pluginDock && activeTab === entry.id;
+                  const selected = !activePluginDock && activeTab === entry.id;
                   const label = t(entry.labelKey as never);
                   const Icon = entry.icon;
                   const { ref: itemRef, onKeyDown: itemKeyDown, ...itemRest } = sortable.itemProps(entry.id);
@@ -365,6 +372,7 @@ export function AgentPanel() {
           filter={(entry) => !isRedundantDockTabAction(entry, pluginTabs)}
         />
         <Slot name="agent.panel.header" owner={{ layout: 'agent' }} />
+        <Slot name="right.panel.header" layout="agent" owner={{ layout: 'agent' }} className="shrink-0" />
         {agent ? (
           <Tooltip content={t('panel.editAgent')} side="bottom">
             <IconButton label={t('panel.editAgent')} size="sm" onClick={context?.onEdit}>
@@ -399,8 +407,9 @@ export function AgentPanel() {
         aria-labelledby={`agent-panel-tab-${activeTab}`}
         className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
-        {pluginDock ? (
-          <PluginDockTabHost layout="agent" tabKey={pluginDock} appearance="panel" />
+        <Slot name="right.panel.body.frame" layout="agent" owner={{ layout: 'agent' }}>
+        {activePluginDock ? (
+          <PluginDockTabHost layout="agent" tabKey={activePluginDock} appearance="panel" />
         ) : channel ? (
           <div className="flex flex-col gap-3 p-3 text-[12px] text-foreground-muted">
             <div className="flex items-center gap-2">
@@ -437,6 +446,7 @@ export function AgentPanel() {
             {t('panel.selectAgent')}
           </div>
         )}
+        </Slot>
       </div>
 
       {!overlay ? (

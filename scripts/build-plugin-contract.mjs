@@ -44,6 +44,7 @@ const ACTION_REQUIRED = {
   insertDraft: ['text'],
   openExternal: ['url'],
   execute: ['method'],
+  closeOverlays: [],
 };
 const ACTION_KINDS = Object.keys(ACTION_REQUIRED);
 /** Mirrors the agent `PermissionMode` enum. */
@@ -473,6 +474,16 @@ ${stringArray(contract.permissions.map((permission) => permission.scope ?? 'none
 ] as const;
 export type PluginPermissionScope = (typeof PERMISSION_SCOPES)[number];
 
+export const UNSCOPED_PERMISSION_IDS = [
+${stringArray(contract.permissions.filter((permission) => !permission.scoped).map((permission) => permission.id))}
+] as const;
+export type PluginUnscopedPermission = (typeof UNSCOPED_PERMISSION_IDS)[number];
+
+export const SCOPED_PERMISSION_IDS = [
+${stringArray(contract.permissions.filter((permission) => permission.scoped).map((permission) => permission.id))}
+] as const;
+export type PluginScopedPermissionBase = (typeof SCOPED_PERMISSION_IDS)[number];
+
 export const WILDCARD_PERMISSIONS = [
 ${stringArray(contract.permissions.filter((permission) => permission.wildcard === true).map((permission) => permission.id))}
 ] as const;
@@ -555,6 +566,185 @@ function checkManifestSchema() {
   const permissionMode = schema.$defs?.agentTemplate?.properties?.permissionMode?.enum;
   if (JSON.stringify(permissionMode) !== JSON.stringify(AGENT_PERMISSION_MODES)) {
     fail('schema: agentTemplate.permissionMode enum diverges from the validator');
+  }
+  const templateCapabilityKeys = [
+    'web_search',
+    'webSearch',
+    'file_access',
+    'fileAccess',
+    'code_execution',
+    'codeExecution',
+    'shell_execution',
+    'shellExecution',
+    'delegation',
+    'automation',
+    'shared_memory',
+    'sharedMemory',
+    'skills_write',
+    'skillsWrite',
+    'create_agents',
+    'createAgents',
+    'computer_use',
+    'computerUse',
+    'screen_capture',
+    'screenCapture',
+    'browser_use',
+    'browserUse',
+    'docker_execution',
+    'dockerExecution',
+    'skills',
+    'tools',
+    'mcp_servers',
+    'mcpServers',
+    'composio',
+  ];
+  const capabilities = schema.$defs?.agentTemplate?.properties?.capabilities;
+  if (!capabilities || capabilities.type !== 'object' || capabilities.additionalProperties !== false) {
+    fail('schema: agentTemplate.capabilities must be a closed object');
+  }
+  for (const key of templateCapabilityKeys) {
+    if (!(key in (capabilities.properties ?? {}))) {
+      fail(`schema: agentTemplate.capabilities is missing \`${key}\``);
+    }
+  }
+  if (Object.keys(capabilities.properties ?? {}).length !== templateCapabilityKeys.length) {
+    fail('schema: agentTemplate.capabilities contains an unknown key');
+  }
+  const versionPattern = schema.properties?.version?.pattern;
+  if (typeof versionPattern !== 'string') fail('schema: version pattern is missing');
+  let versionRegex;
+  try {
+    versionRegex = new RegExp(versionPattern);
+  } catch (error) {
+    fail(`schema: version pattern is invalid: ${error.message}`);
+  }
+  for (const version of ['0.1.0', '1.2.3-rc.1', '1.2.3+build.7', '1.2.3-beta.2+meta']) {
+    if (!versionRegex.test(version)) fail(`schema: version pattern must accept \`${version}\``);
+  }
+  for (const version of ['01.2.3', '1.2.3-', '1.2.3-01', 'v1.2.3', '1.2']) {
+    if (versionRegex.test(version)) fail(`schema: version pattern must reject \`${version}\``);
+  }
+  const runtimeProps = runtime.properties ?? {};
+  const entryType = runtimeProps.entry?.type;
+  const entryTypes = Array.isArray(entryType) ? entryType : [entryType];
+  if (!entryTypes.includes('string') || !entryTypes.includes('null')) {
+    fail('schema: runtime.entry must accept string or null (Rust Option<String>)');
+  }
+  const backendType = runtimeProps.backend?.type;
+  const backendTypes = Array.isArray(backendType) ? backendType : [backendType];
+  if (!backendTypes.includes('object') || !backendTypes.includes('null')) {
+    fail('schema: runtime.backend must accept object or null (Rust Option<PluginBackend>)');
+  }
+  const requiresAnyOf = (definition, fields, label) => {
+    const branches = definition?.anyOf ?? definition?.oneOf ?? [];
+    if (!Array.isArray(branches) || branches.length === 0) {
+      fail(`schema: ${label} must declare anyOf/oneOf for ${fields.join('|')}`);
+    }
+    for (const field of fields) {
+      if (!branches.some((branch) => (branch.required ?? []).includes(field))) {
+        fail(`schema: ${label} must allow requiring \`${field}\``);
+      }
+    }
+  };
+  const rejectRequired = (definition, fields, label) => {
+    for (const field of fields) {
+      if ((definition?.required ?? []).includes(field)) {
+        fail(`schema: ${label} must not require \`${field}\` unconditionally`);
+      }
+    }
+  };
+  for (const name of ['view', 'settingsTab', 'sidebarTab', 'artifactViewer']) {
+    const definition = schema.$defs?.[name];
+    if (!definition) fail(`schema: $defs.${name} is missing`);
+    requiresAnyOf(definition, ['entry', 'component'], name);
+    rejectRequired(definition, ['entry', 'component'], name);
+  }
+  const slotDefinition = schema.$defs?.slot;
+  if (!slotDefinition) fail('schema: $defs.slot is missing');
+  requiresAnyOf(slotDefinition, ['entry', 'component', 'action'], 'slot');
+  rejectRequired(slotDefinition, ['entry', 'component', 'action'], 'slot');
+  const openExternal = (action.oneOf ?? []).find(
+    (branch) => branch.properties?.kind?.const === 'openExternal',
+  );
+  const urlPattern = openExternal?.properties?.url?.pattern;
+  if (typeof urlPattern !== 'string') {
+    fail('schema: openExternal.url pattern is missing');
+  }
+  let urlRegex;
+  try {
+    urlRegex = new RegExp(urlPattern);
+  } catch (error) {
+    fail(`schema: openExternal.url pattern is invalid: ${error.message}`);
+  }
+  for (const url of ['https://example.com/a', 'http://example.com/a']) {
+    if (!urlRegex.test(url)) fail(`schema: openExternal.url must accept \`${url}\``);
+  }
+  for (const url of ['ftp://example.com', 'javascript:alert(1)', 'file:///etc/passwd']) {
+    if (urlRegex.test(url)) fail(`schema: openExternal.url must reject \`${url}\``);
+  }
+  const idPattern = schema.properties?.id?.pattern;
+  if (typeof idPattern !== 'string') fail('schema: id pattern is missing');
+  let idRegex;
+  try {
+    idRegex = new RegExp(idPattern);
+  } catch (error) {
+    fail(`schema: id pattern is invalid: ${error.message}`);
+  }
+  for (const id of [
+    'com.acme.notes',
+    'com.acme.github',
+    'com.acme.com10',
+    'my_plugin.name',
+    'com.acme.my-plugin',
+    'a_b.c',
+  ]) {
+    if (!idRegex.test(id)) fail(`schema: id pattern must accept \`${id}\` (matches Rust)`);
+  }
+  for (const id of [
+    'zylara.github',
+    'com.zylara.foo',
+    'app.zylara.foo',
+    'github',
+    'Com.Acme',
+    'a..b',
+    'com.con',
+    'com.acme.com1',
+    'com.acme.lpt9',
+    'a',
+    'com.',
+    '.com',
+    'com..acme',
+    'com.acme_',
+    '_com.acme',
+    'a_b',
+    'com/acme',
+    'com.acme ',
+  ]) {
+    if (idRegex.test(id)) fail(`schema: id pattern must reject \`${id}\` (matches Rust)`);
+  }
+  let permissionRegex;
+  try {
+    permissionRegex = new RegExp(pattern);
+  } catch (error) {
+    fail(`schema: permissions pattern is invalid: ${error.message}`);
+  }
+  for (const permission of ['ui.slot', 'ui.override', 'fs.read', 'fs.write', 'net', 'events']) {
+    if (permissionRegex.test(permission)) {
+      fail(`schema: scoped permission base \`${permission}\` must not match bare`);
+    }
+  }
+  for (const permission of [
+    'ui.slot:chat.composer.toolbar',
+    'ui.override:chat.welcome',
+    'fs.read:C:/work/**',
+    'fs.write:C:/work/**',
+    'net:api.example.com',
+    'events:chat',
+    'storage',
+  ]) {
+    if (!permissionRegex.test(permission)) {
+      fail(`schema: permission pattern must accept \`${permission}\``);
+    }
   }
 }
 

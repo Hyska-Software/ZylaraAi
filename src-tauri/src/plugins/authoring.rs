@@ -73,7 +73,7 @@ fn collect(
             if EXCLUDED_DIRS.contains(&name.as_str()) {
                 continue;
             }
-            if name == "META-INF" {
+            if name.eq_ignore_ascii_case("META-INF") {
                 continue;
             }
             collect(root, &path, files, total, max_files)?;
@@ -94,9 +94,11 @@ fn collect(
             .join("/");
         validate_relative_path(&relative)
             .with_context(|| format!("plugin path `{relative}` is unsafe"))?;
+        let relative_lower = relative.to_ascii_lowercase();
         if relative == SIGNATURE_PATH
             || relative.ends_with(".zplugin")
-            || relative.starts_with("META-INF/")
+            || relative_lower == "meta-inf"
+            || relative_lower.starts_with("meta-inf/")
         {
             continue;
         }

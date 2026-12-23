@@ -26,7 +26,7 @@ export function AgentPanelButton({ className }: { className?: string }) {
         title={label}
         size="sm"
         variant="ghost"
-        active={active}
+        aria-pressed={active || undefined}
         className={className}
         onClick={() => {
           setRightPanel('agent');

@@ -6,7 +6,7 @@
  */
 export * from './contract.generated';
 
-import { PERMISSION_IDS, RESERVED_PERMISSION_IDS } from './contract.generated';
+import { RESERVED_PERMISSION_IDS, UNSCOPED_PERMISSION_IDS } from './contract.generated';
 
 export interface PluginInit {
   type: 'init';
@@ -20,6 +20,8 @@ export interface PluginInit {
   localeBundle: Record<string, unknown>;
   context: Record<string, unknown>;
   kind: string;
+  slot?: string | null;
+  layout?: string;
 }
 
 export interface ToolInvocation {
@@ -41,14 +43,59 @@ export interface ToolResult {
   }>;
 }
 
+/**
+ * Sandboxed iframe SDK UI surface (`window.ZylaraPlugin.ui`).
+ *
+ * `setLayout` and `openSettings` are host actions denied to sandboxed frames by
+ * `runPluginHostAction` (`PLUGIN_HOST_ACTION_DENIED`), so they are intentionally
+ * absent here. Trusted main-webview code uses `PluginTrustedUiApi` instead.
+ */
 export interface PluginUiApi {
   openPage(pageId: string, options?: { layout?: 'chat' | 'code' | 'agent' }): Promise<unknown>;
   openPanelTab(tabId: string, options?: { layout?: 'chat' | 'code' | 'agent' }): Promise<unknown>;
   closePanelTab(): Promise<unknown>;
-  setLayout(layout: 'chat' | 'code' | 'agent'): Promise<unknown>;
-  openSettings(tab?: string): Promise<unknown>;
   toast(title: string, body?: string): Promise<unknown>;
   setBadge(navId: string, badge: string | null): Promise<unknown>;
+}
+
+/**
+ * Trusted-lane UI API (main webview only, `host.ui`).
+ *
+ * Only reachable from `main.js`; it adds layout switching, settings navigation
+ * and introspection on top of the sandboxed surface. Registration methods
+ * require their matching declared + granted permission.
+ */
+export interface PluginTrustedUiApi {
+  openPage(pageId: string, options?: { layout?: 'chat' | 'code' | 'agent' }): void;
+  openPanelTab(tabId: string, options?: { layout?: 'chat' | 'code' | 'agent' }): void;
+  closePanelTab(): void;
+  setLayout(layout: 'chat' | 'code' | 'agent'): void;
+  openSettings(tab?: string): void;
+  toast(title: string, body?: string): void;
+  inspect(): {
+    slots: string[];
+    components: string[];
+    pages: string[];
+    nav: string[];
+  };
+}
+
+/** Trusted `host` subset documented in docs/PLUGIN_SDK.md. */
+export interface PluginTrustedHost {
+  ui: PluginTrustedUiApi;
+  registerView(id: string, component: unknown): void;
+  registerPanel(id: string, component: unknown): void;
+  registerComponent(id: string, component: unknown): void;
+  replaceComponent(id: string, component: unknown): void;
+  wrapComponent(id: string, wrapper: unknown): void;
+  replaceShell(component: unknown): void;
+  addGlobalCss(css: string): void;
+  registerToolHandler(name: string, handler: (input: { tool: string; arguments: unknown }) => unknown): void;
+  registerCommandHandler(name: string, handler: (params: unknown) => unknown): void;
+  on(event: string, handler: (detail: unknown) => void): () => void;
+  rpc<T = unknown>(method: string, params?: Record<string, unknown>): Promise<T>;
+  notify(title: string, body?: string): void;
+  log(level: string, message: string): void;
 }
 
 export interface PluginApi {
@@ -79,12 +126,14 @@ declare global {
 }
 
 /**
- * Scoped grants and the base ids published by the contract. `PERMISSION_IDS`
- * comes from `data/plugin-contract.json`, so a contract change reaches the SDK
- * through `pnpm plugin:contract`.
+ * Valid manifest permissions. Unscoped permissions come from the contract;
+ * scoped bases require a scope (`foo:...`) and their concrete scope is
+ * validated by the host at install time. The bare scoped bases (`ui.slot`,
+ * `ui.override`, `fs.read`, `fs.write`, `net`, `events`) are deliberately
+ * excluded.
  */
 export type PluginPermission =
-  | (typeof PERMISSION_IDS)[number]
+  | (typeof UNSCOPED_PERMISSION_IDS)[number]
   | `ui.slot:${string}`
   | `ui.override:${string}`
   | `events:${string}`
@@ -211,7 +260,10 @@ export interface Manifest {
   apiVersion: 1 | 2;
   description?: string;
   author?: string;
-  publisher: { id: string; name: string; keyId?: string };
+  homepage?: string;
+  icon?: string;
+  engines?: { zylara?: string };
+  publisher: { id: string; name: string; keyId?: string; homepage?: string };
   permissions: PluginPermission[];
   contributes?: PluginContributions;
   runtime: {

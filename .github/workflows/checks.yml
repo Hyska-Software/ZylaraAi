@@ -19,6 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
+        with:
+          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -26,6 +28,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Plugin contract, skills and surface parity
         run: pnpm plugin:check
+      - name: Plugin fixtures parity (no rewrite)
+        run: pnpm plugin:fixtures:check
       - name: i18n
         run: pnpm i18n:check
       - name: TypeScript
@@ -40,6 +44,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
+        with:
+          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -62,4 +68,4 @@ jobs:
         run: cargo test --lib plugins::
       - name: Backend check
         working-directory: src-tauri
-        run: cargo check --lib
+        run: cargo check

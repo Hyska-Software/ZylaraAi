@@ -347,6 +347,51 @@ export const PERMISSION_SCOPES = [
 ] as const;
 export type PluginPermissionScope = (typeof PERMISSION_SCOPES)[number];
 
+export const UNSCOPED_PERMISSION_IDS = [
+    "ui.view",
+    "ui.nav",
+    "ui.panel",
+    "ui.settings",
+    "ui.command",
+    "ui.artifact",
+    "ui.sidebar",
+    "ui.variant",
+    "ui.preset",
+    "ui.genui",
+    "ui.css.global",
+    "ui.shell",
+    "ui.theme",
+    "commands",
+    "hotkeys",
+    "settings",
+    "agent.tools",
+    "agent.prompt",
+    "agent.skills",
+    "agent.modes",
+    "agent.templates",
+    "chat.read",
+    "chat.write",
+    "secrets.use",
+    "secrets.read",
+    "storage",
+    "clipboard.read",
+    "notifications",
+    "opener",
+    "providers",
+    "unsafe.renderer",
+] as const;
+export type PluginUnscopedPermission = (typeof UNSCOPED_PERMISSION_IDS)[number];
+
+export const SCOPED_PERMISSION_IDS = [
+    "ui.slot",
+    "ui.override",
+    "fs.read",
+    "fs.write",
+    "net",
+    "events",
+] as const;
+export type PluginScopedPermissionBase = (typeof SCOPED_PERMISSION_IDS)[number];
+
 export const WILDCARD_PERMISSIONS = [
     "net",
 ] as const;

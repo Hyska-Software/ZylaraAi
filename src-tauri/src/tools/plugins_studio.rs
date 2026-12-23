@@ -628,7 +628,18 @@ fn plugin_file_path(plugin_dir: &Path, raw: &str) -> anyhow::Result<PathBuf> {
     }
     validate_relative_path(path)
         .map_err(|error| anyhow::anyhow!("PLUGIN_STUDIO_PATH: {error}"))?;
-    if path == "META-INF" || path.starts_with("META-INF/") {
+    if path.eq_ignore_ascii_case("META-INF")
+        || (path.len() > 9 && path.as_bytes()[..9].eq_ignore_ascii_case(b"META-INF/"))
+    {
+        return Err(anyhow::anyhow!(
+            "PLUGIN_STUDIO_PATH: META-INF is studio-managed and cannot be read, written or removed"
+        ));
+    }
+    if path
+        .split('/')
+        .next()
+        .is_some_and(|first| first.eq_ignore_ascii_case("META-INF"))
+    {
         return Err(anyhow::anyhow!(
             "PLUGIN_STUDIO_PATH: META-INF is studio-managed and cannot be read, written or removed"
         ));
@@ -1195,6 +1206,18 @@ mod tests {
         write.path = Some(STUDIO_FILE.to_string());
         write.content = Some("{}".to_string());
         assert!(write_file(&studio, &write).is_err());
+
+        // Windows/macOS resolve META-INF case-insensitively: lower/mixed-case
+        // paths must be refused too.
+        let mut lower_read = args("read", "com.acme.notes");
+        lower_read.plugin = Some("com.acme.notes".to_string());
+        lower_read.path = Some("meta-inf/publisher.key".to_string());
+        assert!(read_file(&studio, &lower_read).is_err());
+        let mut mixed_write = args("write", "com.acme.notes");
+        mixed_write.plugin = Some("com.acme.notes".to_string());
+        mixed_write.path = Some("Meta-Inf/studio.json".to_string());
+        mixed_write.content = Some("{}".to_string());
+        assert!(write_file(&studio, &mixed_write).is_err());
     }
 
     #[test]

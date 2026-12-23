@@ -74,6 +74,7 @@ function SlotEntry({
   if (entry.entry) {
     return (
       <PluginFrame
+        key={`${entry.plugin.id}:${entry.entry}:${layout}:${entry.plugin.version}:${entry.plugin.updatedAt}`}
         plugin={entry.plugin}
         entry={entry.entry}
         kind="slot"

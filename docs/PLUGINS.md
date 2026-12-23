@@ -53,8 +53,9 @@ Rules the host guarantees today and that a plugin cannot bypass:
   the critical permission the stylesheet is ignored.
 - **Package integrity.** Installation writes files and DB in one transaction
   (with a `.old`/`.new` swap on disk), rollback re-verifies the signature of the
-  previous version and boot compares the files' digest with the recorded hash
-  (`integrity_failed` when it diverges).
+  previous version and revalidates declared permissions, provider namespace and
+  tools against the recorded state, and boot compares the files' digest with the
+  recorded hash (`integrity_failed` when it diverges).
 - **Store.** Registry key pinning is per URL (changing `keyId` requires
   consent), `packageSha256` is mandatory and the default channel is `stable`
   (`beta` only in developer mode).
@@ -81,22 +82,30 @@ symlink, ADS, reserved Windows names, case-insensitive collision, ZIP bomb
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "com.acme.notes",
   "name": "Acme Notes",
   "version": "1.2.0",
   "description": "Notes panel",
-  "apiVersion": 1,
-  "engines": { "zylara": ">=0.11.0 <1.0.0" },
+  "homepage": "https://acme.example/notes",
+  "icon": "assets/icon.svg",
+  "apiVersion": 2,
+  "engines": { "zylara": ">=0.12.0 <1.0.0" },
   "publisher": { "id": "acme", "name": "Acme", "keyId": "acme-2026" },
   "permissions": [
     "ui.slot:chat.composer.toolbar",
     "ui.view",
     "ui.panel",
     "ui.command",
+    "ui.sidebar",
+    "ui.settings",
+    "ui.artifact",
     "agent.tools",
     "agent.prompt",
     "agent.skills",
+    "agent.modes",
+    "agent.templates",
+    "providers",
     "storage",
     "net:api.example.com"
   ],
@@ -108,13 +117,15 @@ symlink, ADS, reserved Windows names, case-insensitive collision, ZIP bomb
         "title": "Notes",
         "surface": "chat",
         "location": "sidebar",
+        "layouts": ["chat", "code"],
         "entry": "ui/page.html"
       }],
       "panels": [{
         "id": "notes-panel",
         "title": "Notes",
         "entry": "ui/panel.html",
-        "dock": "right"
+        "dock": "right",
+        "layouts": ["chat", "code"]
       }],
       "commands": [{
         "id": "open",
@@ -190,14 +201,17 @@ symlink, ADS, reserved Windows names, case-insensitive collision, ZIP bomb
   },
   "runtime": {
     "ui": "sandbox",
-    "entry": null,
     "backend": { "kind": "js", "entry": "backend/index.html" }
   }
 }
 ```
 
-Trusted plugins use `"runtime": { "ui": "trusted", "entry": "main.js" }` and
-`"trusted": true`.
+`runtime` is required and `runtime.ui` must be named (`none`, `declarative`,
+`sandbox` or `trusted`); `runtime.entry` may be omitted or `null` outside the
+trusted lane. Trusted plugins use `"runtime": { "ui": "trusted", "entry": "main.js" }`
+and `"trusted": true` (both must agree), plus `unsafe.renderer`. Every
+`schemaVersion: 2` manifest uses explicit `layouts` for views; an `execute`
+action requires the `commands` permission and `openExternal` requires `opener`.
 
 ## 3. Slots and components
 
@@ -465,10 +479,18 @@ Catalog and risk in `data/plugin-contract.json`. Scopes:
   `ui.css.global`, `ui.theme`
 - `agent.tools`, `agent.prompt`, `agent.skills`, `agent.modes`, `agent.templates`
 - `providers`, `chat.read`, `chat.write`, `commands`, `hotkeys`, `events:<scope>`
-  (the scope must be a declared event scope)
+  (the scope must be a declared event scope), `notifications`, `opener`,
+  `clipboard.read`, `settings`, `storage`
+- Declarative `execute` actions require `commands` (the handler is registered
+  with `registerCommandHandler`); `openExternal` requires `opener`; `notify`
+  requires `notifications`.
+- `ui.slot:<slot>` and `ui.override:<component>` must name an existing,
+  non-reserved contract id; `ui.override` requires the trusted lane.
 - `net:<host>` (HTTPS, **exact** host — subdomains require `net:*.domain.com`;
-  allowlist, redirects revalidated by origin, loopback/private blocked —
-  including IPv4 mapped in IPv6 and multicast). `net:*` is the **only** wildcard
+  allowlist, redirects revalidated by origin, DNS pinned per hop and bounded by
+  timeout; loopback/private blocked — including IPv4 mapped in IPv6 and
+  multicast; IPv6 literals accepted as `net:[2001:db8::1]` or canonical
+  `net:2001:db8::1`). `net:*` is the **only** wildcard
   accepted without a family scope.
 - `fs.read:<glob>`, `fs.write:<glob>` (absolute path, no `..`, glob only in the
   last segment; `fs.read:*` is not a grant)
@@ -476,6 +498,11 @@ Catalog and risk in `data/plugin-contract.json`. Scopes:
 The Rust broker exposes: `storage.*`, `settings.*`, `secrets.has/names`,
 `net.request` (with secret injection), `chat.read`, `chat.list`, `log`,
 `notify`, `opener.open`, `clipboard.read`, `fs.read/write/list` and `ping`.
+`chat.read`, `chat.list` and `chat.draft` are scoped to the conversation the
+user currently has selected (`plugin_set_active_conversation`): another
+conversation id is refused with `PLUGIN_PERMISSION_DENIED` (or
+`PLUGIN_NO_ACTIVE_CONVERSATION` when none is selected), and `chat.list` only
+returns that conversation.
 No generic `invoke`. Denial always becomes `PLUGIN_PERMISSION_DENIED` and is
 audited.
 
@@ -511,10 +538,13 @@ third parties and allows recovering one by one.
 
 The registry is signed JSON (Ed25519); the signature covers the canonical JSON
 without the `signature` field. The registry key is pinned **by the registry URL**:
-an index signed by another `keyId` is refused with `PLUGIN_REGISTRY_KEY_CHANGED`
-until the user consents to the rotation. Publisher keys are also pinned; a
-change requires typed confirmation of the plugin id (`PLUGIN_KEY_CHANGED`) and
-the old key is revoked after installation. A revoked key blocks updates.
+an index signed by another `keyId` or different key material is refused with
+`PLUGIN_REGISTRY_KEY_CHANGED`. Rotation is never silent: it requires
+`rotate_plugin_registry_key(url, confirmation)` with the exact URL as typed
+confirmation, and the new index must pass full validation before the pin
+changes; a revoked key still blocks. Publisher keys are also pinned; a change requires explicit
+confirmation of the plugin id (`PLUGIN_KEY_CHANGED`) and the old key is revoked
+after installation. A revoked key blocks updates.
 
 The client downloads over HTTPS/limit, requires `packageSha256` (an index
 without a hash is invalid), validates the manifest id/version and the publisher
@@ -523,8 +553,13 @@ is offered by default — `beta` candidates require developer mode
 (`PLUGIN_CHANNEL_BLOCKED` outside it). `yanked`, `minAppVersion`, revocations
 and HTTP cache (ETag) are in the index. The local registry (`file://` or path)
 only works in developer mode. Multiple registries (official + company) can be
-configured separated by comma/line; each index has an independent pinned key and
-the UI shows the candidate's channel/origin.
+configured separated by comma/line; each index has an independent pinned key.
+The merged view/updates/install use the highest eligible version (non-yanked,
+non-revoked, channel/engine valid) across registries; install only falls back on
+a transport download failure, never on signature/revocation/consent errors, and
+hard registry errors (including `PLUGIN_REGISTRY_KEY_CHANGED`) surface instead of
+being hidden. The UI offers typed-URL key rotation when the pinned registry key
+changes, and the UI shows each candidate's channel/origin.
 
 Local fixtures: `plugins/fixtures/registry.json` (sign/regenerate with the CLI).
 
@@ -568,24 +603,35 @@ The agent can also install a plugin through the `install_plugin` tool:
 ## 11. CLI and fixtures
 
 ```bash
-node scripts/plugin/cli.mjs init plugins/fixtures/sandbox-demo com.acme.notes
-node scripts/plugin/cli.mjs build plugins/fixtures/sandbox-demo plugins/fixtures/sandbox-demo-1.2.0.zplugin \
-  --key plugins/fixtures/sandbox-demo/META-INF/publisher.pem \
-  --key-id acme-fixture-2026 --publisher acme
+node scripts/plugin/cli.mjs init my-plugin com.example.my-plugin
+node scripts/plugin/cli.mjs pack my-plugin my-plugin.zplugin \
+  --key my-plugin/META-INF/publisher.pem
+node scripts/plugin/cli.mjs dev my-plugin
+node scripts/plugin/cli.mjs build my-plugin my-plugin.zplugin \
+  --key my-plugin/META-INF/publisher.pem
+node scripts/plugin/cli.mjs sign package.zplugin --key publisher.pem --out package.signed.zplugin
 node scripts/plugin/cli.mjs pack plugins/fixtures/sandbox-demo plugins/fixtures/sandbox-demo-1.2.0.zplugin \
   --key plugins/fixtures/sandbox-demo/META-INF/publisher.pem \
   --key-id acme-fixture-2026 --publisher acme
-node scripts/plugin/cli.mjs sign package.zplugin --key publisher.pem --out package.signed.zplugin
 node scripts/plugin/cli.mjs verify plugins/fixtures/sandbox-demo-1.2.0.zplugin
 node scripts/plugin/cli.mjs publish package.signed.zplugin --registry plugins/fixtures \
   --key plugins/fixtures/registry-fixture.pem --channel stable
 node scripts/plugin/cli.mjs registry plugins/fixtures --base-url "" \
   --key plugins/fixtures/registry-fixture.pem --key-id registry-fixture-2026 \
-  --out plugins/fixtures/registry.json
+  --name "Zylara fixtures" --out plugins/fixtures/registry.json
 ```
 
-`init` also generates an Ed25519 fixture pair. Never reuse the fixture keys for
-a real publisher.
+`init` refuses to overwrite a non-empty directory and generates a schema v2 /
+API v2 manifest (slot, view with explicit `layouts`, command, backend, skill,
+locale, `.gitignore` and an Ed25519 fixture pair). `pack`/`build` validate the
+manifest, reject signing material and require the signature to bind
+`publisherId` and, when present, `publisher.keyId`; `verify` refuses unsigned
+packages. `registry` derives each entry's `minAppVersion` from
+`engines.zylara` (`*`/empty → `0.1.0`) and records `packageSha256` from the
+package bytes. `publish` validates the package before copying it into the
+registry directory and rewriting `registry.json` (never copying a file onto
+itself). Never reuse the fixture keys for a real publisher; the registry key is
+pinned per URL and rotation requires the explicit URL confirmation (see §9).
 
 ## 12. Plugin Creator mode (`/creator`)
 
@@ -623,8 +669,11 @@ after approval.
 
 - `pnpm typecheck`
 - `pnpm test`
+- `pnpm test:scripts`
 - `pnpm i18n:check`
 - `pnpm plugin:check` (contract, skills and mounted surfaces)
+- `pnpm plugin:fixtures:check` (verifies every `.zplugin` and `registry.json`
+  without rewriting fixtures; `pnpm plugin:fixtures` regenerates them)
 - `cd src-tauri && cargo check`
 - `cd src-tauri && cargo test --lib plugins::`
 - Manual smoke: install `.zplugin`, open view/panel/sidebar tab, grant/revoke

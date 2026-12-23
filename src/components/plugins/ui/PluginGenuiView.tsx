@@ -2,6 +2,7 @@
 import { copyText } from '@/lib/utils';
 import { PluginBoundary } from './PluginBoundary';
 import { PluginFrame } from '@/lib/plugins/frame';
+import { runPluginHostAction } from '@/lib/plugins/ui/hostActions';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import type { PluginGenuiComponent } from '@/lib/genui/extension';
 
@@ -32,6 +33,7 @@ export function PluginGenuiView({
   if (entry.render.entry) {
     return (
       <PluginFrame
+        key={`${entry.plugin.id}:${entry.render.entry}:${entry.plugin.version}:${entry.plugin.updatedAt}`}
         plugin={entry.plugin}
         entry={entry.render.entry}
         kind="genui"
@@ -39,6 +41,9 @@ export function PluginGenuiView({
         context={{ props }}
         minHeight={entry.render.height ?? 160}
         maxHeight={480}
+        onHostAction={(action, params) =>
+          runPluginHostAction(entry.plugin, action, params)
+        }
       />
     );
   }

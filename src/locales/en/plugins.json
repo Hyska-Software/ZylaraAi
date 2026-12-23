@@ -73,7 +73,15 @@
     "installed": "Installed",
     "updateFrom": "Update from v{{version}}",
     "permissions": "permissions",
-    "publisherUnknown": "Registry publisher"
+    "publisherUnknown": "Registry publisher",
+    "keyChangedBody": "The registry signing key changed ({{error}}). Confirm the rotation only if you trust the new registry key.",
+    "rotateKey": "Rotate key",
+    "rotationTitle": "Rotate registry signing key?",
+    "rotationDescription": "Type the full registry URL to accept the new signing key. Only do this if you trust the registry operator.",
+    "rotationPlaceholder": "Type the registry URL",
+    "rotationConfirm": "Rotate key",
+    "rotating": "Rotating key…",
+    "rotated": "Registry key rotated"
   },
   "footer": {
     "registry": "Registry: {{url}}",

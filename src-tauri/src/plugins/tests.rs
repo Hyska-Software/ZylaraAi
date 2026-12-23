@@ -73,6 +73,14 @@ fn build_package_with_key(
 ) -> Vec<u8> {
     let mut manifest = manifest(version, permissions);
     manifest["publisher"]["keyId"] = serde_json::json!(key_id);
+    package_from_manifest(manifest, seed, key_id)
+}
+
+fn package_from_manifest(manifest: Value, seed: [u8; 32], key_id: &str) -> Vec<u8> {
+    let publisher_id = manifest["publisher"]["id"]
+        .as_str()
+        .unwrap_or("acme")
+        .to_string();
     let mut files: BTreeMap<String, Vec<u8>> = BTreeMap::from([
         ("manifest.json".to_string(), serde_json::to_vec(&manifest).unwrap()),
         (
@@ -94,12 +102,70 @@ fn build_package_with_key(
         ("locales/en.json".to_string(), br#"{"views":{"demo":"Demo"}}"#.to_vec()),
     ]);
     let key = ed25519_dalek::SigningKey::from_bytes(&seed);
-    let signature = signature::sign_package(&files, "acme", key_id, &key);
+    let signature = signature::sign_package(&files, &publisher_id, key_id, &key);
     files.insert(
         signature::SIGNATURE_PATH.to_string(),
         serde_json::to_vec(&signature).unwrap(),
     );
     zip_files(&files)
+}
+
+fn public_key_base64(seed: [u8; 32]) -> String {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD.encode(
+        ed25519_dalek::SigningKey::from_bytes(&seed)
+            .verifying_key()
+            .to_bytes(),
+    )
+}
+
+fn write_signed_registry(
+    dir: &std::path::Path,
+    package: &std::path::Path,
+    version: &str,
+) -> std::path::PathBuf {
+    std::fs::create_dir_all(dir).expect("registry dir");
+    let package_name = package.file_name().unwrap().to_string_lossy().to_string();
+    let package_bytes = std::fs::read(package).expect("package bytes");
+    std::fs::copy(package, dir.join(&package_name)).expect("copy package next to registry");
+    let package_sha256 = signature::sha256_hex(&package_bytes);
+    let document = json!({
+        "schemaVersion": 1,
+        "name": format!("Registry {version}"),
+        "generatedAt": "2026-11-14T00:00:00Z",
+        "plugins": [{
+            "id": "com.acme.demo",
+            "name": "Demo",
+            "version": version,
+            "apiVersion": 1,
+            "publisher": {
+                "id": "acme",
+                "name": "Acme",
+                "keyId": "acme-2026",
+                "publicKey": public_key_base64([42u8; 32]),
+            },
+            "summary": "Demo plugin",
+            "packageUrl": package_name,
+            "packageSha256": package_sha256,
+            "packageSize": package_bytes.len(),
+            "minAppVersion": "0.1.0",
+            "channel": "stable",
+            "permissions": ["ui.view", "agent.tools", "agent.prompt", "agent.skills"],
+        }],
+        "revoked": [],
+    });
+    let canonical = signature::canonical_json_bytes(&document).unwrap();
+    let registry_key = ed25519_dalek::SigningKey::from_bytes(&[9u8; 32]);
+    let signed = signature::sign_registry(&canonical, "registry-2026", &registry_key);
+    let mut output = document;
+    output["signature"] = serde_json::to_value(signed).unwrap();
+    let registry_path = dir.join("registry.json");
+    std::fs::write(
+        &registry_path,
+        serde_json::to_vec_pretty(&output).unwrap(),
+    )
+    .expect("write registry");
+    registry_path
 }
 
 fn zip_files(files: &BTreeMap<String, Vec<u8>>) -> Vec<u8> {
@@ -193,6 +259,12 @@ fn parses_plugin_deep_links_without_scheme_smuggling() {
     .expect("convenience deep link");
     assert_eq!(convenience, "https://example.com/convenience.zplugin");
     let _ = super::take_pending_deep_link();
+    let captured = super::capture_deep_links(vec![
+        "zylara://plugin/install?url=https%3A%2F%2Fexample.com%2Fcleared.zplugin".to_string(),
+    ])
+    .expect("deep link to clear");
+    super::clear_pending_deep_link();
+    assert!(super::take_pending_deep_link().is_none(), "{captured}");
     assert!(super::capture_deep_links(vec![
         "zylara://plugin/install?url=http%3A%2F%2Fevil.example%2Fplugin.zplugin".to_string()
     ])
@@ -290,8 +362,8 @@ fn agent_install_stages_the_plugin_disabled_until_the_user_activates_it() {
     assert!(!record.active);
     assert_eq!(record.disabled_reason.as_deref(), Some("activation_required"));
     assert!(
-        record.permissions.iter().all(|permission| permission.granted),
-        "activation is a single user decision; permissions stay recorded until then"
+        record.permissions.iter().all(|permission| !permission.granted),
+        "agent install must stage zero grants; activation needs explicit consent"
     );
     assert!(manager.active_ids().is_empty(), "no contribution may load");
     assert!(
@@ -304,6 +376,19 @@ fn agent_install_stages_the_plugin_disabled_until_the_user_activates_it() {
         .expect_err("agent install must not replace an installed plugin");
     assert!(duplicate.to_string().contains("PLUGIN_ALREADY_INSTALLED"));
 
+    let denied = manager
+        .set_enabled("com.acme.demo", true)
+        .expect_err("enabling before granting permissions must fail closed");
+    assert!(denied.to_string().contains("PLUGIN_PERMISSIONS_REQUIRED"), "{denied:#}");
+
+    let declared: Vec<String> = record
+        .permissions
+        .iter()
+        .map(|permission| permission.id.clone())
+        .collect();
+    manager
+        .set_permissions("com.acme.demo", declared)
+        .expect("user grants declared permissions");
     let activated = manager
         .set_enabled("com.acme.demo", true)
         .expect("user activation");
@@ -973,6 +1058,7 @@ fn registry_checks_updates_without_trusting_the_index_alone() {
             },
             "summary": "Demo plugin",
             "packageUrl": "https://example.invalid/demo.zplugin",
+            "packageSha256": "a".repeat(64),
             "permissions": ["agent.tools", "net:api.example.com"],
             "channel": "stable"
         }],
@@ -1308,4 +1394,257 @@ fn reserved_permissions_are_rejected_by_the_manifest() {
             "`{reserved}` must not be installable"
         );
     }
+}
+
+#[test]
+fn colliding_provider_namespaces_are_rejected_at_install() {
+    let temp = tempfile::tempdir().expect("temp");
+    let manager = manager(&temp, &Settings::default());
+    let provider_manifest = |id: &str| {
+        let mut value = manifest("1.0.0", &["providers"]);
+        value["id"] = json!(id);
+        value["contributes"]["providers"] = json!([{
+            "id": "gw",
+            "name": "Gateway",
+            "baseUrl": "https://api.example/v1",
+            "models": [{ "id": "m1", "name": "M1" }]
+        }]);
+        value
+    };
+    let first = write_package(
+        temp.path(),
+        "first.zplugin",
+        &package_from_manifest(provider_manifest("com.acme.gatewayx"), [42u8; 32], "acme-2026"),
+    );
+    install_active(&manager, &first);
+    assert!(manager
+        .providers()
+        .iter()
+        .any(|provider| provider.id == "plugin__com_acme_gatewayx__gw"));
+    let second = write_package(
+        temp.path(),
+        "second.zplugin",
+        &package_from_manifest(provider_manifest("com-acme-gatewayx"), [42u8; 32], "acme-2026"),
+    );
+    let error = manager
+        .install(
+            &second,
+            super::InstallOptions {
+                source: "test".to_string(),
+                allow_unsigned: false,
+                granted_permissions: None,
+            },
+        )
+        .expect_err("colliding namespace must be rejected");
+    assert!(
+        format!("{error:#}").contains("PLUGIN_PROVIDER_COLLISION"),
+        "{error:#}"
+    );
+}
+
+#[test]
+fn revoked_version_cannot_be_reinstalled_from_file() {
+    let temp = tempfile::tempdir().expect("temp");
+    let manager = manager(&temp, &Settings::default());
+    manager
+        .db()
+        .plugin_revocation_record("com.acme.demo", "1.0.0", "test-cve")
+        .expect("record revocation");
+    let path = write_package(temp.path(), "revoked.zplugin", &build_package("1.0.0", &[]));
+    let error = manager
+        .install(
+            &path,
+            super::InstallOptions {
+                source: "test".to_string(),
+                allow_unsigned: false,
+                granted_permissions: Some(Vec::new()),
+            },
+        )
+        .expect_err("revoked version must not install");
+    assert!(format!("{error:#}").contains("PLUGIN_REVOKED"), "{error:#}");
+    assert!(manager.record("com.acme.demo").is_none());
+}
+
+#[test]
+fn rollback_rejects_tampered_previous_root() {
+    let temp = tempfile::tempdir().expect("temp");
+    let manager = manager(&temp, &Settings::default());
+    let v1 = write_package(temp.path(), "v1.zplugin", &build_package("1.0.0", &[]));
+    install_active(&manager, &v1);
+    let v2_path = write_package(temp.path(), "v2.zplugin", &build_package("1.1.0", &[]));
+    let v2_permissions = package::read_file(&v2_path, true)
+        .expect("read v2")
+        .manifest
+        .permissions;
+    manager
+        .install(
+            &v2_path,
+            super::InstallOptions {
+                source: "test".to_string(),
+                allow_unsigned: false,
+                granted_permissions: Some(v2_permissions),
+            },
+        )
+        .expect("update v2");
+    let stored = manager.db().plugin_get("com.acme.demo").unwrap().unwrap();
+    let previous_root = stored.previous_root.expect("previous root");
+    std::fs::write(
+        std::path::Path::new(&previous_root).join("ui/page.html"),
+        b"<html>tampered</html>",
+    )
+    .expect("tamper previous version");
+    let error = manager.rollback("com.acme.demo").expect_err("tampered rollback");
+    assert!(
+        format!("{error:#}").contains("PLUGIN_ROLLBACK_INTEGRITY"),
+        "{error:#}"
+    );
+    assert_eq!(
+        manager.record("com.acme.demo").expect("record").version,
+        "1.1.0"
+    );
+}
+
+#[test]
+fn plugin_fs_write_overwrites_existing_file_within_grant() {
+    let temp = tempfile::tempdir().expect("temp");
+    let settings = Settings {
+        plugin_dev_mode: true,
+        ..Settings::default()
+    };
+    let manager = manager(&temp, &settings);
+    let scope = format!(
+        "fs.write:{}/**",
+        temp.path().to_string_lossy().replace('\\', "/")
+    );
+    let path = write_package(
+        temp.path(),
+        "fs-write.zplugin",
+        &build_package("1.0.0", &[scope.as_str()]),
+    );
+    install_active(&manager, &path);
+    let file = temp.path().join("out.txt");
+    std::fs::write(&file, "old content").expect("seed file");
+    let runtime = tokio::runtime::Runtime::new().expect("runtime");
+    let result = runtime
+        .block_on(manager.rpc(
+            "com.acme.demo",
+            "fs.write",
+            json!({ "path": file.to_string_lossy(), "content": "new content" }),
+        ))
+        .expect("overwrite");
+    assert_eq!(result["bytes"], 11);
+    assert_eq!(
+        std::fs::read_to_string(&file).expect("read back"),
+        "new content"
+    );
+}
+
+#[test]
+fn multi_registry_view_and_install_pick_the_newest_version() {
+    let temp = tempfile::tempdir().expect("temp");
+    let settings = Settings {
+        plugin_dev_mode: true,
+        ..Settings::default()
+    };
+    let manager = manager(&temp, &settings);
+    let v1 = write_package(temp.path(), "v1.zplugin", &build_package("1.0.0", &[]));
+    let v2 = write_package(temp.path(), "v2.zplugin", &build_package("1.1.0", &[]));
+    let registry_one = write_signed_registry(&temp.path().join("reg1"), &v1, "1.0.0");
+    let registry_two = write_signed_registry(&temp.path().join("reg2"), &v2, "1.1.0");
+    let urls = format!(
+        "{}, {}",
+        registry_one.to_string_lossy(),
+        registry_two.to_string_lossy()
+    );
+    let runtime = tokio::runtime::Runtime::new().expect("runtime");
+    let view = runtime
+        .block_on(manager.store_view(&urls, true))
+        .expect("merged registry view");
+    let demo = view
+        .plugins
+        .iter()
+        .find(|plugin| plugin.id == "com.acme.demo")
+        .expect("demo entry");
+    assert_eq!(demo.version, "1.1.0");
+    let installed = runtime
+        .block_on(manager.install_from_registry(
+            &urls,
+            "com.acme.demo",
+            Some(vec![
+                "ui.view".to_string(),
+                "agent.tools".to_string(),
+                "agent.prompt".to_string(),
+                "agent.skills".to_string(),
+            ]),
+        ))
+        .expect("install newest from second registry");
+    assert_eq!(installed.version, "1.1.0");
+}
+
+#[test]
+fn chat_rpc_is_scoped_to_the_selected_conversation() {
+    let temp = tempfile::tempdir().expect("temp");
+    let settings = Settings {
+        plugin_dev_mode: true,
+        ..Settings::default()
+    };
+    let manager = manager(&temp, &settings);
+    let path = write_package(
+        temp.path(),
+        "chat.zplugin",
+        &build_package("1.0.0", &["chat.read", "chat.write"]),
+    );
+    install_active(&manager, &path);
+    let first = manager
+        .db()
+        .create_conversation("First", "test", "test")
+        .expect("conversation one");
+    let second = manager
+        .db()
+        .create_conversation("Second", "test", "test")
+        .expect("conversation two");
+    let runtime = tokio::runtime::Runtime::new().expect("runtime");
+    let no_selection = runtime
+        .block_on(manager.rpc(
+            "com.acme.demo",
+            "chat.read",
+            json!({ "conversationId": first.id.clone() }),
+        ))
+        .expect_err("without a selected conversation reads must fail");
+    assert!(
+        no_selection
+            .to_string()
+            .contains("PLUGIN_NO_ACTIVE_CONVERSATION"),
+        "{no_selection:#}"
+    );
+    manager.set_active_conversation(Some(first.id.clone()));
+    let other = runtime
+        .block_on(manager.rpc(
+            "com.acme.demo",
+            "chat.read",
+            json!({ "conversationId": second.id.clone() }),
+        ))
+        .expect_err("other conversation must be denied");
+    assert!(other.to_string().contains("PLUGIN_PERMISSION_DENIED"), "{other:#}");
+    let selected = runtime
+        .block_on(manager.rpc(
+            "com.acme.demo",
+            "chat.read",
+            json!({ "conversationId": first.id.clone() }),
+        ))
+        .expect("selected conversation is readable");
+    assert_eq!(selected["conversation"]["id"], first.id);
+    let list = runtime
+        .block_on(manager.rpc("com.acme.demo", "chat.list", json!({})))
+        .expect("chat.list");
+    assert_eq!(list["conversations"].as_array().unwrap().len(), 1);
+    assert_eq!(list["conversations"][0]["id"], first.id);
+    let draft_other = runtime
+        .block_on(manager.rpc(
+            "com.acme.demo",
+            "chat.draft",
+            json!({ "conversationId": second.id.clone(), "text": "hi" }),
+        ))
+        .expect_err("draft for other conversation must be denied");
+    assert!(draft_other.to_string().contains("PLUGIN_PERMISSION_DENIED"));
 }

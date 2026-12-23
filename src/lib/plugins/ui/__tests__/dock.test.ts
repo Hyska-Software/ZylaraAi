@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { dockTabsForLayout, isRedundantDockTabAction } from '@/lib/plugins/ui/dock';
+import {
+  dockTabsForLayout,
+  findDockTabForLayout,
+  isRedundantDockTabAction,
+  resolveDockTabForLayouts,
+} from '@/lib/plugins/ui/dock';
 import type { PanelTabSpec, SlotContribution } from '@/lib/plugins/ui/types';
 
 const plugin = { id: 'com.acme.insights', name: 'Session Insights' } as never;
@@ -86,6 +91,64 @@ describe('dockTabsForLayout', () => {
       'code',
     );
     expect(tabs.map((entry) => entry.tabId)).toEqual(['a', 'b']);
+  });
+});
+
+describe('canonical dock tab routing', () => {
+  it('resolves the trusted duplicate key and prefers the requested layout', () => {
+    const manifest = tab({
+      key: 'com.acme.insights:panel:insights',
+      layouts: ['chat', 'code'],
+    });
+    const trusted = tab({
+      key: 'com.acme.insights:ui:panel:insights',
+      source: 'trusted',
+      layouts: ['chat', 'code'],
+      component: () => null,
+    });
+    expect(
+      findDockTabForLayout(
+        [manifest, trusted],
+        'com.acme.insights',
+        'insights',
+        'chat',
+      )?.key,
+    ).toBe(trusted.key);
+    expect(
+      resolveDockTabForLayouts(
+        [manifest, trusted],
+        'com.acme.insights',
+        'insights',
+        { preferred: 'code', current: 'chat' },
+      ),
+    ).toEqual({ tab: trusted, layout: 'code' });
+    expect(
+      resolveDockTabForLayouts(
+        [tab({ layouts: ['agent'] })],
+        'com.acme.insights',
+        'insights',
+        { preferred: 'chat', current: 'chat' },
+      ),
+    ).toMatchObject({ layout: 'agent' });
+    expect(
+      resolveDockTabForLayouts(
+        [tab({ layouts: ['chat'] })],
+        'com.acme.insights',
+        'insights',
+        { preferred: 'code', current: 'chat' },
+      ),
+    ).toMatchObject({ layout: 'chat' });
+  });
+
+  it('returns null when the panel has no dock tab', () => {
+    expect(
+      resolveDockTabForLayouts(
+        [tab({ takeover: true })],
+        'com.acme.insights',
+        'insights',
+        { current: 'chat' },
+      ),
+    ).toBeNull();
   });
 });
 

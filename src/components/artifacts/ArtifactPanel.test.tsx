@@ -450,6 +450,8 @@ describe('ArtifactPanel — modo fixo (docked)', () => {
     expect(useUiStore.getState().sidePanelMode).toBe('docked');
     const unpinButton = screen.getByRole('button', { name: 'Soltar painel sobre o chat' });
     expect(unpinButton.getAttribute('aria-pressed')).toBe('true');
+    expect(unpinButton.className).not.toContain('bg-accent-soft');
+    expect(unpinButton.className).not.toContain('text-accent');
     expect(panel().className).toContain('relative');
 
     fireEvent.click(unpinButton);

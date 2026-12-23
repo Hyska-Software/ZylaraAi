@@ -9,9 +9,13 @@ import { useChatStore } from '@/lib/store';
 import { useUiStore } from '@/lib/store/uiStore';
 import { pluginUiState } from './ui/registry';
 import { usePluginUiPrefs } from './ui/prefs';
-import { runPluginHostAction } from './ui/hostActions';
 import {
-  panelByKey,
+  pickSupportedLayout,
+  runPluginHostAction,
+} from './ui/hostActions';
+import { resolveDockTabForLayouts } from './ui/dock';
+import { emitPluginModeChanged } from './ui/events';
+import {
   pluginHasPermission,
   pluginLabel,
   viewByKey,
@@ -47,17 +51,25 @@ export function openPluginView(
     toast.error(t('plugins:errors.permissionDenied', { permission: 'ui.view' }));
     return;
   }
+  const ui = useUiStore.getState();
+  const current = ui.layoutMode;
   const page = pluginUiState().pages.find(
     (entry) => entry.pluginId === plugin.id && entry.pageId === viewId,
   );
-  const current = useUiStore.getState().layoutMode;
-  const targetLayout =
-    layout ??
-    (page && page.layouts.includes(current) ? current : page?.layouts[0]) ??
-    undefined;
-  if (targetLayout) useUiStore.getState().setLayoutMode(targetLayout);
+  if (page) {
+    const target = pickSupportedLayout(page.layouts, layout ?? null, current);
+    if (!target) {
+      toast.error(t('plugins:errors.viewMissing', { id: viewId }));
+      return;
+    }
+    if (target !== current) ui.setLayoutMode(target);
+    useUiStore.getState().openPluginPage({ pluginId: plugin.id, pageId: viewId }, target);
+    return;
+  }
+  if (layout) ui.setLayoutMode(layout);
   else switchLayoutForSurface(view.view.surface);
-  useUiStore.getState().openPluginPage({ pluginId: plugin.id, pageId: viewId }, targetLayout);
+  const finalLayout = useUiStore.getState().layoutMode;
+  useUiStore.getState().openPluginPage({ pluginId: plugin.id, pageId: viewId }, finalLayout);
 }
 
 export function openPluginPanel(
@@ -65,19 +77,22 @@ export function openPluginPanel(
   panelId: string,
   layout?: 'chat' | 'code' | 'agent' | null,
 ): void {
-  const key = `${plugin.id}:${panelId}`;
-  if (!panelByKey(key)) {
-    toast.error(t('plugins:errors.panelMissing', { id: panelId }));
-    return;
-  }
   if (!pluginHasPermission(plugin, 'ui.panel')) {
     toast.error(t('plugins:errors.permissionDenied', { permission: 'ui.panel' }));
     return;
   }
-  const tab = pluginUiState().panelTabs.find(
-    (entry) => entry.pluginId === plugin.id && entry.tabId === panelId,
-  );
-  if (tab) useUiStore.getState().openPluginDockTab(tab.key, layout ?? undefined);
+  const ui = useUiStore.getState();
+  const resolved = resolveDockTabForLayouts(pluginUiState().panelTabs, plugin.id, panelId, {
+    preferred: layout ?? null,
+    current: ui.layoutMode,
+    disabled: usePluginUiPrefs.getState().disabled,
+  });
+  if (!resolved) {
+    toast.error(t('plugins:errors.panelMissing', { id: panelId }));
+    return;
+  }
+  if (resolved.layout !== ui.layoutMode) ui.setLayoutMode(resolved.layout);
+  useUiStore.getState().openPluginDockTab(resolved.tab.key, resolved.layout);
 }
 
 export async function runPluginAction(
@@ -109,6 +124,9 @@ export async function runPluginAction(
       return;
     case 'openSettings':
       useUiStore.getState().openSettings((action.target ?? undefined) as never);
+      return;
+    case 'closeOverlays':
+      runPluginHostAction(plugin, 'closeOverlays', {});
       return;
     case 'setVariant': {
       if (!pluginHasPermission(plugin, 'ui.variant')) {
@@ -163,11 +181,7 @@ export async function runPluginAction(
         if (!mode) return;
         const active = state.on.includes(mode.key) || (mode.defaultOn && !state.off.includes(mode.key));
         await api.setPluginMode(conversationId, mode.key, !active);
-        window.dispatchEvent(
-          new CustomEvent('zylara:plugin-mode-changed', {
-            detail: { conversationId, mode: mode.key, active: !active },
-          }),
-        );
+        emitPluginModeChanged(conversationId, mode.key, !active);
       } catch (error) {
         toast.error(error instanceof Error ? error.message : String(error));
       }

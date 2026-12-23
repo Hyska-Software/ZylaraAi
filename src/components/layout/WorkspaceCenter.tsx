@@ -263,6 +263,8 @@ export function WorkspaceCenter() {
           name="chat.view"
           fallback={ChatView as unknown as PluginComponent}
           props={{
+            conversationId: activeId,
+            layout: layoutMode,
             welcome: isCode ? (
               <ComponentSlot
                 name="code.welcome"

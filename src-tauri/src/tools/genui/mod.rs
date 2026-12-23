@@ -226,9 +226,12 @@ pub fn analyze(source: &str) -> Analysis {
     analyze_with(source, &BTreeMap::new())
 }
 
-/// Analyze a block for a specific layout surface (Chat, Code or Agents).
+/// Analyze a block for a specific layout surface (Chat, Code or Agents),
+/// including the GenUI components contributed by active plugins.
 pub fn analyze_for(source: &str, surface: GenUiSurface) -> Analysis {
-    analyze_with_for(source, surface, &BTreeMap::new())
+    let components = extension::active_components();
+    let extra = extension::component_map(&components);
+    analyze_with_for(source, surface, &extra)
 }
 
 pub fn analyze_with(
@@ -238,7 +241,9 @@ pub fn analyze_with(
     analyze_with_for(source, GenUiSurface::Chat, extra)
 }
 
-fn analyze_with_for(
+/// Core analyzer shared by `validate_ui`, plugin tool results and markdown
+/// scanning. `extra` carries plugin-contributed component specs.
+pub fn analyze_with_for(
     source: &str,
     surface: GenUiSurface,
     extra: &BTreeMap<String, super::genui::contract::ComponentSpec>,
@@ -532,12 +537,14 @@ pub fn scan_markdown_blocks_with(text: &str, surface: GenUiSurface) -> Vec<Analy
     let mut analyses = Vec::new();
     let mut in_block = false;
     let mut buffer = String::new();
+    let components = extension::active_components();
+    let extra = extension::component_map(&components);
 
     for line in text.lines() {
         let trimmed = line.trim_start();
         if in_block {
             if trimmed.starts_with("```") {
-                analyses.push(analyze_for(&buffer, surface));
+                analyses.push(analyze_with_for(&buffer, surface, &extra));
                 buffer.clear();
                 in_block = false;
             } else {

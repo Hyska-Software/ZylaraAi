@@ -319,9 +319,13 @@ fn apply_plugin_mode_tools(options: &TurnOptions, tools: &mut Vec<ToolDefinition
                 && !tools.iter().any(|tool| tool.name == candidate.name)
                 && tool_allowed(options, &candidate.name)
                 // A mode can re-expose a catalog tool, but never against the
-                // global settings: re-adding `run_code` with code execution
-                // disabled only produces a tool that always fails.
+                // global settings or another mode's explicit removal.
                 && mode_tool_flag_enabled(options, &candidate.name)
+                && !options
+                    .plugin_mode_tools_remove
+                    .iter()
+                    .any(|name| name == &candidate.name)
+                && !(candidate.name.starts_with("composio__") && options.composio_disabled)
                 && !(options.plugin_mode_writes_blocked
                     && crate::tools::registry::spec_is_mutating(&candidate.name))
             {
@@ -334,11 +338,30 @@ fn apply_plugin_mode_tools(options: &TurnOptions, tools: &mut Vec<ToolDefinition
 /// Global settings that gate a catalog tool. `tools.add` from a plugin mode must
 /// respect them, otherwise the tool reappears in the prompt and every call is
 /// rejected at execution time.
-fn mode_tool_flag_enabled(options: &TurnOptions, name: &str) -> bool {
+pub fn mode_tool_flag_enabled(options: &TurnOptions, name: &str) -> bool {
+    mode_spec_allowed(
+        name,
+        options.web_search,
+        options.create_files,
+        options.run_code,
+        options.genui_enabled,
+    )
+}
+
+/// Pure form of [`mode_tool_flag_enabled`] shared with the Code catalog, which
+/// keeps the same global gates in `Settings` instead of `TurnOptions`.
+pub fn mode_spec_allowed(
+    name: &str,
+    web_search: bool,
+    create_files: bool,
+    run_code: bool,
+    genui_enabled: bool,
+) -> bool {
     match name {
-        "web_search" => options.web_search,
-        "run_code" => options.run_code,
-        "create_file" | "write_file" | "edit_file" => options.create_files,
+        "web_search" => web_search,
+        "run_code" => run_code,
+        "create_file" | "write_file" | "edit_file" => create_files,
+        "validate_ui" => genui_enabled,
         _ => true,
     }
 }
@@ -353,19 +376,62 @@ pub fn plugin_tool_allowed_by_modes(
     name: &str,
     risk: Option<&str>,
 ) -> bool {
+    plugin_tool_allowed_by_mode_deltas(
+        &options.plugin_mode_tools_remove,
+        options.plugin_mode_writes_blocked,
+        name,
+        risk,
+    )
+}
+
+/// Shared delta check for callers that carry `mode_tools_remove` and
+/// `mode_writes_blocked` directly (the Code turn context).
+pub fn plugin_tool_allowed_by_mode_deltas(
+    tools_remove: &[String],
+    writes_blocked: bool,
+    name: &str,
+    risk: Option<&str>,
+) -> bool {
+    if tools_remove.iter().any(|removed| removed == name) {
+        return false;
+    }
+    if writes_blocked && risk.is_some_and(|risk| risk == "write" || risk == "shell") {
+        return false;
+    }
+    true
+}
+
+/// Stable error code when the active plugin modes forbid executing `name`.
+///
+/// This is the execution boundary matching `apply_plugin_mode_tools`: a tool
+/// hidden by a mode can never execute even if the model hallucinates the call.
+/// `plugin_risk` is the plugin tool's `risk` when the name belongs to a plugin.
+pub fn plugin_mode_blocks_call(
+    options: &TurnOptions,
+    name: &str,
+    plugin_risk: Option<&str>,
+) -> Option<&'static str> {
     if options
         .plugin_mode_tools_remove
         .iter()
         .any(|removed| removed == name)
     {
-        return false;
+        return Some("PLUGIN_MODE_TOOL_BLOCKED");
     }
-    if options.plugin_mode_writes_blocked
-        && risk.is_some_and(|risk| risk == "write" || risk == "shell")
-    {
-        return false;
+    if options.plugin_mode_writes_blocked {
+        let plugin_mutating = plugin_risk.is_some_and(|risk| risk == "write" || risk == "shell");
+        if crate::tools::registry::spec_is_mutating(name) || plugin_mutating {
+            return Some("PLUGIN_MODE_WRITES_BLOCKED");
+        }
     }
-    true
+    None
+}
+
+/// Whether a plugin tool is exposed in the Chat profile. The Chat executor is
+/// the Chat boundary, so code-only plugin tools are rejected even if called by
+/// name (the catalog also filters them through `manager.tool_definitions`).
+pub fn plugin_tool_allowed_in_chat(tool: &crate::plugins::ToolContribution) -> bool {
+    tool.profiles.iter().any(|profile| profile == "chat")
 }
 
 /// Execute a tool call. Must never panic: failures are returned as `ToolOutcome::error`.
@@ -376,42 +442,62 @@ pub async fn execute(rt: &ToolRuntime, call: &ToolCallRecord) -> ToolOutcome {
             &[("tool", &call.name)],
         ));
     }
+    // Active plugin modes are an execution boundary, not only a prompt hint:
+    // a tool removed by a mode or mutating tool under `writes: "blocked"` never
+    // dispatches, even if the model hallucinates the call.
+    let manager = crate::plugins::global_manager();
+    let plugin_owner = manager
+        .as_ref()
+        .and_then(|manager| manager.tool_owner(&call.name));
+    let plugin_risk = plugin_owner
+        .as_ref()
+        .map(|(_, tool)| tool.risk.as_str());
+    if let Some(code) = plugin_mode_blocks_call(&rt.options, &call.name, plugin_risk) {
+        return ToolOutcome::error(format!(
+            "{code}: a ferramenta `{}` está bloqueada pelos modos de plugin ativos",
+            call.name
+        ));
+    }
     let arguments = match parse_arguments(&call.arguments) {
         Ok(arguments) => arguments,
         Err(error) => return ToolOutcome::error(error),
     };
 
-    if let Some(manager) = crate::plugins::global_manager() {
-        if let Some((plugin_id, tool)) = manager.tool_owner(&call.name) {
-            if let Err(denied) = rt
-                .approve_plugin_tool(&plugin_id, &tool, &call.id)
-                .await
-            {
-                let _ = manager.db().plugin_audit(
-                    &plugin_id,
-                    &format!("approval:{}", tool.name),
-                    None,
-                    "denied",
-                );
-                return denied;
-            }
+    if let (Some(manager), Some((plugin_id, tool))) = (manager, plugin_owner) {
+        if !plugin_tool_allowed_in_chat(&tool) {
+            return ToolOutcome::error(format!(
+                "PLUGIN_TOOL_PROFILE: a ferramenta `{}` do plugin `{plugin_id}` não está habilitada no perfil Chat",
+                call.name
+            ));
+        }
+        if let Err(denied) = rt
+            .approve_plugin_tool(&plugin_id, &tool, &call.id)
+            .await
+        {
             let _ = manager.db().plugin_audit(
                 &plugin_id,
                 &format!("approval:{}", tool.name),
                 None,
-                "allowed",
+                "denied",
             );
-            return manager
-                .execute_tool(
-                    &plugin_id,
-                    &tool,
-                    arguments,
-                    &rt.conversation_id,
-                    &rt.message_id,
-                    &rt.cancel,
-                )
-                .await;
+            return denied;
         }
+        let _ = manager.db().plugin_audit(
+            &plugin_id,
+            &format!("approval:{}", tool.name),
+            None,
+            "allowed",
+        );
+        return manager
+            .execute_tool(
+                &plugin_id,
+                &tool,
+                arguments,
+                &rt.conversation_id,
+                &rt.message_id,
+                &rt.cancel,
+            )
+            .await;
     }
 
     let outcome = match call.name.as_str() {
@@ -436,6 +522,9 @@ pub async fn execute(rt: &ToolRuntime, call: &ToolCallRecord) -> ToolOutcome {
         "list_artifacts" => artifact_library::run_list(rt, &arguments).await,
         "read_artifact" => artifact_library::run_read(rt, &arguments).await,
         // Validação local do bloco `ui`; não depende de flags do turno.
+        "validate_ui" if !rt.options.genui_enabled => ToolOutcome::error(
+            "TOOL_NOT_ENABLED: validate_ui is disabled in this conversation",
+        ),
         "validate_ui" => genui::run(
             &arguments,
             if rt.options.agent_id.is_some() {
@@ -934,5 +1023,167 @@ mod tests {
             .await
             .expect_err("no approval channel");
         assert!(unavailable.content.contains("PLUGIN_APPROVAL_UNAVAILABLE"));
+    }
+
+    fn mode_test_runtime(options: TurnOptions) -> ToolRuntime {
+        ToolRuntime {
+            db: std::sync::Arc::new(Db::open_in_memory().expect("db")),
+            http: reqwest::Client::new(),
+            conversation_id: "conv-1".to_string(),
+            message_id: "msg-1".to_string(),
+            options,
+            settings: Settings::default(),
+            cancel: CancellationToken::new(),
+            agent_hooks: None,
+            data_dir: std::env::temp_dir().join("zylara-tools-mode-test"),
+            skills_roots: Vec::new(),
+            approval: None,
+            emit: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn plugin_mode_remove_blocks_tool_execution() {
+        let runtime = mode_test_runtime(TurnOptions {
+            plugin_mode_tools_remove: vec!["install_plugin".to_string()],
+            ..TurnOptions::default()
+        });
+        let mut call = ToolCallRecord::running("call-install", "install_plugin");
+        call.arguments = json!({ "source": "https://example.test/plugin.zplugin" }).to_string();
+        let outcome = execute(&runtime, &call).await;
+        assert!(outcome.is_error, "{}", outcome.content);
+        assert!(
+            outcome.content.contains("PLUGIN_MODE_TOOL_BLOCKED"),
+            "{}",
+            outcome.content
+        );
+    }
+
+    #[tokio::test]
+    async fn plugin_mode_writes_blocked_blocks_mutating_builtin_execution() {
+        let runtime = mode_test_runtime(TurnOptions {
+            plugin_mode_writes_blocked: true,
+            ..TurnOptions::default()
+        });
+        for name in ["install_plugin", "run_code", "create_file"] {
+            let mut call = ToolCallRecord::running(format!("call-{name}"), name);
+            call.arguments = "{}".to_string();
+            let outcome = execute(&runtime, &call).await;
+            assert!(outcome.is_error, "{name}: {}", outcome.content);
+            assert!(
+                outcome.content.contains("PLUGIN_MODE_WRITES_BLOCKED"),
+                "{name}: {}",
+                outcome.content
+            );
+        }
+        // Read-only tools remain executable under `writes: "blocked"`.
+        let call = ToolCallRecord::running("call-skills", "list_skills");
+        let outcome = execute(&runtime, &call).await;
+        assert!(
+            !outcome.content.contains("PLUGIN_MODE_WRITES_BLOCKED"),
+            "{}",
+            outcome.content
+        );
+    }
+
+    #[test]
+    fn plugin_mode_blocks_plugin_tools_by_risk() {
+        let mut options = TurnOptions {
+            plugin_mode_writes_blocked: true,
+            ..TurnOptions::default()
+        };
+        assert_eq!(
+            plugin_mode_blocks_call(&options, "plugin__com_acme__write", Some("write")),
+            Some("PLUGIN_MODE_WRITES_BLOCKED")
+        );
+        assert_eq!(
+            plugin_mode_blocks_call(&options, "plugin__com_acme__shell", Some("shell")),
+            Some("PLUGIN_MODE_WRITES_BLOCKED")
+        );
+        assert_eq!(
+            plugin_mode_blocks_call(&options, "plugin__com_acme__read", Some("read")),
+            None
+        );
+        options.plugin_mode_tools_remove = vec!["plugin__com_acme__read".to_string()];
+        assert_eq!(
+            plugin_mode_blocks_call(&options, "plugin__com_acme__read", Some("read")),
+            Some("PLUGIN_MODE_TOOL_BLOCKED")
+        );
+    }
+
+    #[test]
+    fn mode_tool_flag_enabled_respects_genui_and_global_flags() {
+        let mut options = TurnOptions::default();
+        assert!(mode_tool_flag_enabled(&options, "validate_ui"));
+        options.genui_enabled = false;
+        assert!(!mode_tool_flag_enabled(&options, "validate_ui"));
+        assert!(!definitions(&options)
+            .iter()
+            .any(|tool| tool.name == "validate_ui"));
+
+        options.web_search = false;
+        options.run_code = false;
+        options.create_files = false;
+        for name in ["web_search", "run_code", "create_file"] {
+            assert!(
+                !mode_tool_flag_enabled(&options, name),
+                "{name} deveria respeitar a flag"
+            );
+        }
+        // Mode `tools.add` cannot re-expose a tool the settings disabled.
+        options.plugin_mode_tools_add = vec![
+            "web_search".to_string(),
+            "run_code".to_string(),
+            "create_file".to_string(),
+            "validate_ui".to_string(),
+        ];
+        let names: Vec<String> = definitions(&options)
+            .into_iter()
+            .map(|tool| tool.name)
+            .collect();
+        assert!(!names
+            .iter()
+            .any(|name| ["web_search", "run_code", "create_file", "validate_ui"].contains(&name.as_str())));
+    }
+
+    #[test]
+    fn mode_tools_add_respects_removals_and_composio_gate() {
+        let mut options = TurnOptions::default();
+        options.plugin_mode_tools_add = vec!["web_search".to_string()];
+        options.plugin_mode_tools_remove = vec!["web_search".to_string()];
+        assert!(!definitions(&options)
+            .iter()
+            .any(|tool| tool.name == "web_search"));
+
+        options.plugin_mode_tools_remove.clear();
+        assert!(definitions(&options)
+            .iter()
+            .any(|tool| tool.name == "web_search"));
+
+        options.composio_disabled = true;
+        options.plugin_mode_tools_add = vec!["composio__search".to_string()];
+        assert!(!definitions(&options)
+            .iter()
+            .any(|tool| tool.name == "composio__search"));
+    }
+
+    #[test]
+    fn plugin_tool_profile_filter_targets_chat() {
+        let chat: crate::plugins::ToolContribution = serde_json::from_value(json!({
+            "name": "lookup",
+            "description": "Look up a record.",
+            "parameters": { "type": "object", "properties": {} },
+            "profiles": ["chat", "code"]
+        }))
+        .expect("chat tool");
+        assert!(plugin_tool_allowed_in_chat(&chat));
+        let code_only: crate::plugins::ToolContribution = serde_json::from_value(json!({
+            "name": "code_lookup",
+            "description": "Code only.",
+            "parameters": { "type": "object", "properties": {} },
+            "profiles": ["code"]
+        }))
+        .expect("code tool");
+        assert!(!plugin_tool_allowed_in_chat(&code_only));
     }
 }

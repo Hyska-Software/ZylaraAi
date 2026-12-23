@@ -73,7 +73,15 @@
     "installed": "Instalado",
     "updateFrom": "Actualizar desde v{{version}}",
     "permissions": "permisos",
-    "publisherUnknown": "Publisher del registry"
+    "publisherUnknown": "Publisher del registry",
+    "keyChangedBody": "La clave de firma del registry cambió ({{error}}). Confirma la rotación solo si confías en la nueva clave del registry.",
+    "rotateKey": "Rotar clave",
+    "rotationTitle": "¿Rotar clave de firma del registry?",
+    "rotationDescription": "Escribe la URL completa del registry para aceptar la nueva clave de firma. Hazlo solo si confías en el operador del registry.",
+    "rotationPlaceholder": "Escribe la URL del registry",
+    "rotationConfirm": "Rotar clave",
+    "rotating": "Rotando clave…",
+    "rotated": "Clave del registry rotada"
   },
   "footer": {
     "registry": "Registry: {{url}}",

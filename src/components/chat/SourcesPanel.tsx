@@ -100,7 +100,7 @@ export function SourcesPanel() {
     <IconButton
       label={modeToggleLabel}
       size="sm"
-      active={mode === 'docked'}
+      aria-pressed={mode === 'docked' || undefined}
       disabled={modeToggleDisabled}
       onClick={() => setMode(mode === 'docked' ? 'overlay' : 'docked')}
     >

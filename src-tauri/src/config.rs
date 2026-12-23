@@ -26,6 +26,7 @@ use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
+use crate::catalog::ProviderInfo;
 use crate::domain::{ProviderKeyStatus, Settings, DEFAULT_FONT_SCALE};
 
 /* ------------------------------------------------------------------ */
@@ -1157,16 +1158,24 @@ fn cli_entry_ids(provider_id: &str) -> &'static [&'static str] {
     }
 }
 
-/// Environment variable each provider uses by default when the catalog did not
-/// provide one (`ProviderInfo.authEnv`). The legacy shared `OPENCODE_API_KEY`
-/// remains the fallback for the Go/Zen gateways.
-fn default_auth_env(provider_id: &str) -> &'static str {
+/// Environment variable each bundled provider uses by default when the catalog
+/// did not provide one (`ProviderInfo.authEnv`). Plugin and user-defined
+/// providers are deliberately absent: their credentials only come from the
+/// per-provider entry in `secrets.json` (or an explicit non-empty `auth_env` in
+/// the bundled catalog), never from a host-wide fallback such as
+/// `OPENCODE_API_KEY`.
+fn bundled_auth_env(provider_id: &str) -> Option<&'static str> {
     match provider_id {
-        "openai" => "OPENAI_API_KEY",
-        "anthropic" => "ANTHROPIC_API_KEY",
-        "gemini" => "GEMINI_API_KEY",
-        _ => "OPENCODE_API_KEY",
+        "openai" => Some("OPENAI_API_KEY"),
+        "anthropic" => Some("ANTHROPIC_API_KEY"),
+        "gemini" => Some("GEMINI_API_KEY"),
+        "opencode-go" | "opencode-zen" => Some("OPENCODE_API_KEY"),
+        _ => None,
     }
+}
+
+fn default_auth_env(provider_id: &str) -> &'static str {
+    bundled_auth_env(provider_id).unwrap_or("")
 }
 
 fn env_key(name: &str) -> Option<String> {
@@ -1201,12 +1210,12 @@ fn api_key_from_secrets_file(secrets: &SecretsFile, provider_id: &str) -> Option
 }
 
 /// Provider-aware env lookup. `auth_env` comes from `ProviderInfo.authEnv`; when
-/// empty the built-in default for the provider is used. The OpenCode gateways
-/// keep the legacy shared `OPENCODE_API_KEY` fallback.
+/// empty only bundled providers fall back to their built-in env name. Unknown
+/// ids (plugin, custom, ACP) never inherit `OPENCODE_API_KEY`.
 pub fn api_key_from_env(provider_id: &str, auth_env: &str) -> Option<String> {
     let declared = auth_env.trim();
     let name = if declared.is_empty() {
-        default_auth_env(provider_id)
+        bundled_auth_env(provider_id)?
     } else {
         declared
     };
@@ -1696,6 +1705,19 @@ where
 }
 
 /// Status of the credential(s) of one provider (`has_key` = usable offline).
+pub fn key_status_for(app: &AppHandle, provider: &ProviderInfo) -> ProviderKeyStatus {
+    let secrets = load_secrets(app);
+    key_status_with(&secrets, &provider.id, || {
+        api_key_from_env(&provider.id, &provider.auth_env)
+            .map(|key| (key, "env"))
+            .or_else(|| {
+                api_key_from_opencode_cli(&provider.id).map(|key| (key, "opencode-cli"))
+            })
+    })
+}
+
+/// Status by id without catalog metadata (kept for callers that only know the
+/// id). Prefer [`key_status_for`] so a catalog `authEnv` is honored.
 pub fn key_status(app: &AppHandle, provider_id: &str) -> ProviderKeyStatus {
     let secrets = load_secrets(app);
     key_status_with(&secrets, provider_id, || {
@@ -1705,8 +1727,11 @@ pub fn key_status(app: &AppHandle, provider_id: &str) -> ProviderKeyStatus {
     })
 }
 
-pub fn all_key_status(app: &AppHandle, providers: &[String]) -> Vec<ProviderKeyStatus> {
-    providers.iter().map(|p| key_status(app, p)).collect()
+pub fn all_key_status(app: &AppHandle, providers: &[ProviderInfo]) -> Vec<ProviderKeyStatus> {
+    providers
+        .iter()
+        .map(|provider| key_status_for(app, provider))
+        .collect()
 }
 
 /* ------------------------------------------------------------------ */
@@ -2276,6 +2301,21 @@ mod tests {
         );
         std::env::remove_var(name);
         assert_eq!(api_key_from_env("anthropic", name), None);
+    }
+
+    #[test]
+    fn plugin_and_custom_providers_never_inherit_host_env_credentials() {
+        assert_eq!(default_auth_env("plugin__com_acme_gateway__gw"), "");
+        assert_eq!(default_auth_env("custom__acme"), "");
+        assert_eq!(
+            api_key_from_env("plugin__com_acme_gateway__gw", ""),
+            None,
+            "plugin providers must only use their own secret entry"
+        );
+        assert_eq!(api_key_from_env("custom__acme", ""), None);
+        assert_eq!(api_key_from_env("plugin__com_acme_gateway__gw", "   "), None);
+        // A bundled provider still resolves its own default env var.
+        assert_eq!(default_auth_env("openai"), "OPENAI_API_KEY");
     }
 
     #[test]

@@ -26,15 +26,10 @@ fn to_error(error: impl std::fmt::Display) -> String {
 /* ------------------------------------------------------------------ */
 
 fn settings_view(app: &AppHandle, state: &AppState) -> SettingsView {
-    let provider_ids: Vec<String> = state
-        .catalog_with_plugins()
-        .providers
-        .iter()
-        .map(|provider| provider.id.clone())
-        .collect();
+    let catalog = state.catalog_with_plugins();
     SettingsView {
         settings: config::load_settings(app),
-        keys: config::all_key_status(app, &provider_ids),
+        keys: config::all_key_status(app, &catalog.providers),
         // `oauth::statuses` is the single source of truth: one entry per catalog
         // provider (OAuth registration or API key), in catalog order.
         auth: state.auth_statuses(app),
@@ -237,6 +232,10 @@ pub fn reset_app_data(app: AppHandle, state: State<'_, AppState>) -> Result<(), 
     state.audio.shutdown();
     state.cancel_all();
     state.db.reset().map_err(to_error)?;
+    // Plugin state/caches reference the data just cleared: republish the
+    // manager snapshot so the renderer and the next turns see a consistent view.
+    state.plugins.reload();
+    state.plugins.emit_changed();
     // D13: apaga também o arquivo de credenciais (API keys + OAuth) e o cache de
     // modelos. O hook roda sob o lock de RMW do config, depois de cancelar
     // logins e refreshes pendentes: nada recria credenciais no meio do reset (N4).
@@ -246,7 +245,7 @@ pub fn reset_app_data(app: AppHandle, state: State<'_, AppState>) -> Result<(), 
     let _ = clear_dir(&config::data_dir(&app).map_err(to_error)?.join("acp"));
     let data_dir = config::data_dir(&app).map_err(to_error)?;
     let _ = clear_dir(&data_dir.join("audio"));
-    for sub in ["attachments", "artifacts", "themes"] {
+    for sub in ["attachments", "artifacts", "themes", "plugin-studio"] {
         clear_dir(&data_dir.join(sub)).map_err(|error| {
             crate::i18n::t_args(
                 "settings.errors.clearDir",

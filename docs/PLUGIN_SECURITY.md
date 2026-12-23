@@ -28,9 +28,15 @@ checks grants persisted in Rust and audits each capability.
   rollback re-verifies the previous version's signature and boot compares the
   digest of active packages against the recorded hash.
 - Pinned publisher/registry keys; the **registry** key is pinned by URL
-  (`keyId` change rejected with `PLUGIN_REGISTRY_KEY_CHANGED`); a revoked key
-  blocks. Publisher rotation requires typed consent and revokes the previous key
-  after installing.
+  (`keyId` or key material change rejected with `PLUGIN_REGISTRY_KEY_CHANGED` on
+  normal refreshes; explicit rotation requires the `rotate_plugin_registry_key`
+  confirmation and full validation; a revoked key blocks).
+  Publisher rotation requires typed consent and revokes the previous key after
+  installing.
+- Package reader limits: 50 MiB package / 200 MiB trusted, 20 MiB single file,
+  100:1 compression ratio, 2000 files; package/unpacked limits are enforced
+  before extraction (ratio and declared size checked before inflating). Signing
+  material (`*.key`, `publisher.pem`) is rejected.
 - Fail-closed consent: without an explicit permission list the plugin installs
   disabled with zero grants; `fs.*:*`, `ui.slot:*` and `ui.override:*` are not
   valid grants.
@@ -81,7 +87,9 @@ API. The renderer also only applies contributions whose permission is granted
   `cookie` and `host` are rejected in the manifest; the key enters through the
   normal form and stays in `secrets.json`.
 - `chat.write` is mediated by `chat.draft` (the backend emits the text and the host
-  applies it to the composer); the plugin never writes to the DOM.
+  applies it to the composer); the plugin never writes to the DOM. `chat.read`,
+  `chat.list` and `chat.draft` are bound to the conversation currently selected
+  in the host, so a plugin cannot enumerate or read other conversations.
 
 ## Safe mode and crash loop
 

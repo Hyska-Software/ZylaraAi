@@ -54,8 +54,7 @@ fn validate_fallback(state: &AppState, input: &AgentInput) -> Result<(), String>
             if provider_id == input.provider_id && model_id == input.model_id {
                 return Ok(());
             }
-            let known_provider = state.provider(provider_id).is_some()
-                || state.dynamic_models_for(provider_id).is_some();
+            let known_provider = state.provider(provider_id).is_some();
             if !known_provider {
                 return Err(crate::i18n::t_args(
                     "agents.commands.fallbackProviderMissing",
@@ -122,6 +121,57 @@ fn permission_mode_rank(mode: &str) -> u8 {
     }
 }
 
+/// Maps a template capability key to the camelCase field name serialized by
+/// [`crate::agents::AgentCapabilities`]. Manifests use snake_case keys
+/// (`code_execution`), while the serialized agent payload is camelCase
+/// (`codeExecution`); camelCase keys are accepted too.
+fn template_capability_key(key: &str) -> Option<&'static str> {
+    match key {
+        "web_search" | "webSearch" => Some("webSearch"),
+        "file_access" | "fileAccess" => Some("fileAccess"),
+        "code_execution" | "codeExecution" => Some("codeExecution"),
+        "shell_execution" | "shellExecution" => Some("shellExecution"),
+        "delegation" => Some("delegation"),
+        "automation" => Some("automation"),
+        "shared_memory" | "sharedMemory" => Some("sharedMemory"),
+        "skills_write" | "skillsWrite" => Some("skillsWrite"),
+        "create_agents" | "createAgents" => Some("createAgents"),
+        "computer_use" | "computerUse" => Some("computerUse"),
+        "screen_capture" | "screenCapture" => Some("screenCapture"),
+        "browser_use" | "browserUse" => Some("browserUse"),
+        "docker_execution" | "dockerExecution" => Some("dockerExecution"),
+        "skills" => Some("skills"),
+        "tools" => Some("tools"),
+        "mcp_servers" | "mcpServers" => Some("mcpServers"),
+        "composio" => Some("composio"),
+        _ => None,
+    }
+}
+
+/// Enforces the deny-only template contract: every capability the template
+/// restricts must stay at least as restricted in the agent input. Unknown
+/// capability keys are rejected instead of silently ignored.
+fn validate_template_capabilities(
+    narrowed: &serde_json::Map<String, Value>,
+    capabilities: &crate::agents::AgentCapabilities,
+) -> Result<(), String> {
+    let input_capabilities = serde_json::to_value(capabilities)
+        .map_err(|error| format!("AGENT_TEMPLATE_INVALID: {error}"))?;
+    for (raw_key, value) in narrowed {
+        let key = template_capability_key(raw_key).ok_or_else(|| {
+            format!("AGENT_TEMPLATE_INVALID: unknown capability `{raw_key}` in plugin template")
+        })?;
+        let current = input_capabilities.get(key).cloned().unwrap_or(Value::Null);
+        if template_capability_widened(value, &current) {
+            return Err(crate::i18n::t_args(
+                "agents.commands.templateWidened",
+                &[("capability", key)],
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn validate_template(state: &AppState, input: &AgentInput) -> Result<(), String> {
     let Some(reference) = input.template.as_ref() else {
         return Ok(());
@@ -152,17 +202,7 @@ fn validate_template(state: &AppState, input: &AgentInput) -> Result<(), String>
         .capabilities
         .as_object()
         .ok_or_else(|| crate::i18n::t("agents.commands.templateInvalid").to_string())?;
-    let input_capabilities = serde_json::to_value(&input.capabilities)
-        .map_err(|error| format!("AGENT_TEMPLATE_INVALID: {error}"))?;
-    for (key, value) in narrowed {
-        let current = input_capabilities.get(key).cloned().unwrap_or(Value::Null);
-        if template_capability_widened(value, &current) {
-            return Err(crate::i18n::t_args(
-                "agents.commands.templateWidened",
-                &[("capability", key)],
-            ));
-        }
-    }
+    validate_template_capabilities(narrowed, &input.capabilities)?;
     // `permissionMode` is deny-only as well: a template cannot start the agent
     // in a more autonomous mode than the one chosen in the editor.
     if let Some(declared) = template.permission_mode.as_deref() {
@@ -189,9 +229,9 @@ fn validate_template(state: &AppState, input: &AgentInput) -> Result<(), String>
 }
 
 fn validate_model(state: &AppState, input: &AgentInput) -> Result<(), String> {
-    let known_provider = state.provider(&input.provider_id).is_some()
-        || state.dynamic_models_for(&input.provider_id).is_some();
-    if !known_provider {
+    // The merged provider view includes bundled, custom, ACP and plugin
+    // providers. An orphan dynamic model cache entry is never a provider.
+    if state.provider(&input.provider_id).is_none() {
         return Err(crate::i18n::t_args(
             "agents.commands.providerMissing",
             &[("provider_id", &input.provider_id)],
@@ -472,7 +512,7 @@ pub fn duplicate_agent(state: State<'_, AppState>, agent_id: String) -> Result<A
         permission_mode: current.permission_mode,
         docker_image: current.docker_image,
         computer_environment: current.computer_environment,
-        template: None,
+        template: current.template.clone(),
     };
     let input = crate::agents::normalize_input(input).map_err(to_error)?;
     validate_model(&state, &input)?;
@@ -592,8 +632,7 @@ pub async fn suggest_agent(
     if prompt.chars().count() > 4_000 {
         return Err(crate::i18n::t("agents.errors.briefTooLong"));
     }
-    let known_provider = state.provider(&provider_id).is_some()
-        || state.dynamic_models_for(&provider_id).is_some();
+    let known_provider = state.provider(&provider_id).is_some();
     if !known_provider {
         return Err(crate::i18n::t_args(
             "agents.commands.providerMissing",
@@ -765,8 +804,7 @@ pub async fn revise_agent(
         .ok_or_else(|| {
             crate::i18n::t_args("agents.commands.notFound", &[("agent_id", &agent_id)])
         })?;
-    let known_provider = state.provider(&provider_id).is_some()
-        || state.dynamic_models_for(&provider_id).is_some();
+    let known_provider = state.provider(&provider_id).is_some();
     if !known_provider || state.model(&provider_id, &model_id).is_none() {
         return Err(crate::i18n::t_args(
             "agents.commands.routeUnavailable",
@@ -1082,7 +1120,7 @@ pub fn delete_agent_boundary_rule(
 
 #[cfg(test)]
 mod template_tests {
-    use super::template_capability_widened;
+    use super::{template_capability_widened, validate_template_capabilities};
     use serde_json::json;
 
     #[test]
@@ -1110,8 +1148,76 @@ mod template_tests {
     }
 
     #[test]
+    fn narrowed_objects_compare_nested_fields() {
+        assert!(template_capability_widened(
+            &json!({ "enabled": false }),
+            &json!({ "enabled": true })
+        ));
+        assert!(!template_capability_widened(
+            &json!({ "enabled": false }),
+            &json!({ "enabled": false })
+        ));
+        // Missing nested field is the inherited default (enabled).
+        assert!(template_capability_widened(
+            &json!({ "enabled": false }),
+            &json!({})
+        ));
+        // `null` (inherit everything) widens any object restriction.
+        assert!(template_capability_widened(
+            &json!({ "enabled": false }),
+            &json!(null)
+        ));
+    }
+
+    #[test]
     fn enabled_capabilities_are_ignored() {
         assert!(!template_capability_widened(&json!(true), &json!(true)));
         assert!(!template_capability_widened(&json!(true), &json!(false)));
+    }
+
+    #[test]
+    fn snake_case_template_capability_narrows_camel_case_input() {
+        let narrowed = json!({ "code_execution": false });
+        let mut capabilities = crate::agents::AgentCapabilities::default();
+        capabilities.code_execution = false;
+        assert!(
+            validate_template_capabilities(
+                narrowed.as_object().expect("object"),
+                &capabilities
+            )
+            .is_ok()
+        );
+
+        // Re-enabling what the template disabled must be rejected, and the
+        // error names the camelCase capability serialized on the agent.
+        capabilities.code_execution = true;
+        let error = validate_template_capabilities(
+            narrowed.as_object().expect("object"),
+            &capabilities,
+        )
+        .expect_err("re-enabling codeExecution must fail");
+        assert!(error.contains("codeExecution"), "{error}");
+
+        // camelCase keys from the editor/manifest are accepted too.
+        let camel = json!({ "codeExecution": false });
+        capabilities.code_execution = false;
+        assert!(validate_template_capabilities(
+            camel.as_object().expect("object"),
+            &capabilities
+        )
+        .is_ok());
+    }
+
+    #[test]
+    fn unknown_template_capability_is_rejected() {
+        let narrowed = json!({ "not_a_capability": false });
+        let capabilities = crate::agents::AgentCapabilities::default();
+        let error = validate_template_capabilities(
+            narrowed.as_object().expect("object"),
+            &capabilities,
+        )
+        .expect_err("unknown capability must fail");
+        assert!(error.contains("AGENT_TEMPLATE_INVALID"), "{error}");
+        assert!(error.contains("not_a_capability"), "{error}");
     }
 }

@@ -39,6 +39,7 @@ import type {
   VariantSpec,
 } from './ui/types';
 import {
+  pluginComponentPermission,
   pluginHasPermission,
   refreshTrustedPlugin,
   registerTrustedPlugin,
@@ -47,6 +48,7 @@ import {
   type TrustedRegistration,
 } from './registry';
 import { usePluginStore } from './store';
+import { runPluginHostAction } from './ui/hostActions';
 import { pluginUiState } from './ui/registry';
 import type { PluginRecord } from './types';
 
@@ -61,10 +63,47 @@ const loaded = new Map<
   }
 >();
 const loading = new Map<string, Promise<void>>();
+/** Target identity (`signature|version|updatedAt`) of each in-flight load. */
+const loadingTargets = new Map<string, string>();
+const loadTargets = new Map<string, string>();
 const failures = new Map<string, number>();
 /** Granted-permission signature per loaded plugin (see `loadTrustedPlugin`). */
 const signatures = new Map<string, string>();
 const eventHandlers = new Map<string, Map<string, Set<(detail: unknown) => void>>>();
+
+function loadTargetKey(plugin: PluginRecord): string {
+  return `${grantedSignature(plugin)}|${plugin.version}|${plugin.updatedAt}`;
+}
+
+function trustedPluginEligible(plugin: PluginRecord): boolean {
+  const snapshot = usePluginStore.getState().snapshot;
+  return Boolean(
+    plugin.trusted &&
+      plugin.active &&
+      plugin.enabled &&
+      snapshot.allowTrusted &&
+      snapshot.pluginsEnabled &&
+      !snapshot.safeMode,
+  );
+}
+
+/**
+ * Revalidates an in-flight trusted load against the live store snapshot. A
+ * snapshot can change while `pluginAssetText()` or `activate()` is awaiting;
+ * registering stale code would keep revoked permissions or a disabled plugin
+ * alive until the next snapshot.
+ */
+function currentTrustedPlugin(plugin: PluginRecord, token: number): PluginRecord | null {
+  if (loadTokens.get(plugin.id) !== token) return null;
+  const snapshot = usePluginStore.getState().snapshot;
+  if (!snapshot.allowTrusted || !snapshot.pluginsEnabled || snapshot.safeMode) return null;
+  const current = snapshot.plugins.find((candidate) => candidate.id === plugin.id);
+  if (!current || !current.trusted || !current.active || !current.enabled) return null;
+  if (current.version !== plugin.version || current.updatedAt !== plugin.updatedAt) return null;
+  if (grantedSignature(current) !== grantedSignature(plugin)) return null;
+  if (!pluginHasPermission(current, 'unsafe.renderer')) return null;
+  return current;
+}
 
 function requirePermission(plugin: PluginRecord, permission: string): boolean {
   if (pluginHasPermission(plugin, permission)) return true;
@@ -78,6 +117,7 @@ function createHost(plugin: PluginRecord, registration: TrustedRegistration) {
   const log = (level: string, message: string) => {
     void api.pluginRpc(plugin.id, 'log', { level, message }).catch(() => {});
   };
+  let flushUiChanged = () => {};
   const host = {
     plugin: {
       id: plugin.id,
@@ -117,22 +157,30 @@ function createHost(plugin: PluginRecord, registration: TrustedRegistration) {
         order,
         priority,
       });
-      const dispose = <T extends { key: string }>(list: T[], key: string) => () => {
-        const index = list.findIndex((entry) => entry.key === key);
-        if (index >= 0) list.splice(index, 1);
-        refreshTrustedPlugin(plugin.id);
-      };
       // Registrations happen inside `activate()`; publishing the whole UI
       // projection once per registration made a plugin with 20 surfaces rebuild
       // and republish every list 20 times. One microtask coalesces them.
       let flushScheduled = false;
+      const flushChanged = () => {
+        if (!flushScheduled) return;
+        flushScheduled = false;
+        refreshTrustedPlugin(plugin.id);
+      };
+      flushUiChanged = flushChanged;
       const changed = () => {
         if (flushScheduled) return;
         flushScheduled = true;
         queueMicrotask(() => {
+          if (!flushScheduled) return;
           flushScheduled = false;
           refreshTrustedPlugin(plugin.id);
         });
+      };
+      const dispose = <T extends { key: string }>(list: T[], key: string) => () => {
+        const index = list.findIndex((entry) => entry.key === key);
+        if (index >= 0) list.splice(index, 1);
+        flushChanged();
+        refreshTrustedPlugin(plugin.id);
       };
       const push = <T extends { key: string }>(list: T[], entry: T) => {
         const existing = list.findIndex((item) => item.key === entry.key);
@@ -191,11 +239,7 @@ function createHost(plugin: PluginRecord, registration: TrustedRegistration) {
           if (pluginComponentReserved(spec.component)) {
             throw new Error(`PLUGIN_COMPONENT_RESERVED: ${spec.component}`);
           }
-          ensure(
-            spec.component === 'layout.shell'
-              ? 'ui.shell'
-              : `ui.override:${spec.component}`,
-          );
+          ensure(pluginComponentPermission(spec.component));
           if (registration.uiReplacements.length >= 64) {
             throw new Error('PLUGIN_LIMIT_REACHED: replacements');
           }
@@ -428,18 +472,32 @@ function createHost(plugin: PluginRecord, registration: TrustedRegistration) {
           return push(registration.uiCss, entry);
         },
         openPage(pageId: string, opts?: { layout?: LayoutId }) {
-          const layout = opts?.layout ?? useUiStore.getState().layoutMode;
-          useUiStore.getState().openPluginPage({ pluginId: plugin.id, pageId }, layout);
+          flushChanged();
+          runPluginHostAction(
+            plugin,
+            'openPage',
+            {
+              page: pageId,
+              layout: opts?.layout ?? null,
+            },
+            registration,
+          );
         },
         openPanelTab(tabId: string, opts?: { layout?: LayoutId }) {
-          const layout = opts?.layout ?? useUiStore.getState().layoutMode;
-          const tab = pluginUiState().panelTabs.find(
-            (entry) => entry.pluginId === plugin.id && entry.tabId === tabId,
+          flushChanged();
+          runPluginHostAction(
+            plugin,
+            'openPanelTab',
+            {
+              tab: tabId,
+              layout: opts?.layout ?? null,
+            },
+            registration,
           );
-          if (tab) useUiStore.getState().openPluginDockTab(tab.key, layout);
         },
         closePanelTab() {
-          useUiStore.getState().closePluginDockTab();
+          flushChanged();
+          runPluginHostAction(plugin, 'closePanelTab', {}, registration);
         },
         setLayout(layout: LayoutId) {
           useUiStore.getState().setLayoutMode(layout);
@@ -487,10 +545,12 @@ function createHost(plugin: PluginRecord, registration: TrustedRegistration) {
         };
         registration.uiCommands.push(command);
         registration.commands.set(spec.id, handler);
+        refreshTrustedPlugin(plugin.id);
         return () => {
           const index = registration.uiCommands.findIndex((entry) => entry.id === spec.id);
           if (index >= 0) registration.uiCommands.splice(index, 1);
           registration.commands.delete(spec.id);
+          refreshTrustedPlugin(plugin.id);
         };
       },
     },
@@ -570,7 +630,7 @@ function createHost(plugin: PluginRecord, registration: TrustedRegistration) {
         throw new Error(`unknown component id: ${id}`);
       }
       if (pluginComponentReserved(id)) throw new Error(`PLUGIN_COMPONENT_RESERVED: ${id}`);
-      if (!requirePermission(plugin, id === 'layout.shell' ? 'ui.shell' : `ui.override:${id}`)) {
+      if (!requirePermission(plugin, pluginComponentPermission(id))) {
         return;
       }
       registration.overrides.set(id, component);
@@ -581,7 +641,7 @@ function createHost(plugin: PluginRecord, registration: TrustedRegistration) {
         throw new Error(`unknown component id: ${id}`);
       }
       if (pluginComponentReserved(id)) throw new Error(`PLUGIN_COMPONENT_RESERVED: ${id}`);
-      if (!requirePermission(plugin, `ui.override:${id}`)) return;
+      if (!requirePermission(plugin, pluginComponentPermission(id, 'wrap'))) return;
       const list = registration.wrappers.get(id) ?? [];
       list.push(wrapper);
       registration.wrappers.set(id, list);
@@ -626,18 +686,21 @@ function createHost(plugin: PluginRecord, registration: TrustedRegistration) {
     },
     rpc: (method: string, params?: unknown) => api.pluginRpc(plugin.id, method, params ?? {}),
     openView(viewId: string) {
-      useUiStore.getState().openPluginPage({ pluginId: plugin.id, pageId: viewId });
+      flushUiChanged();
+      runPluginHostAction(plugin, 'openPage', { page: viewId, layout: null }, registration);
     },
     openPanel(panelId: string) {
-      const tab = pluginUiState().panelTabs.find(
-        (entry) => entry.pluginId === plugin.id && entry.tabId === panelId,
+      flushUiChanged();
+      runPluginHostAction(
+        plugin,
+        'openPanelTab',
+        { tab: panelId, layout: null },
+        registration,
       );
-      if (tab) useUiStore.getState().openPluginDockTab(tab.key);
     },
     closeOverlays() {
-      const state = useUiStore.getState();
-      state.closePluginPage();
-      state.closePluginDockTab();
+      flushUiChanged();
+      runPluginHostAction(plugin, 'closeOverlays', {}, registration);
     },
     layoutMode() {
       return useUiStore.getState().layoutMode;
@@ -706,32 +769,27 @@ export function emitTrustedEvent(pluginId: string, event: string, detail: unknow
 const loadTokens = new Map<string, number>();
 
 async function loadTrustedPluginInner(plugin: PluginRecord, token: number): Promise<void> {
-  const settings = usePluginStore.getState().snapshot;
-  if (
-    !plugin.trusted ||
-    !plugin.active ||
-    !plugin.enabled ||
-    !settings.allowTrusted ||
-    settings.safeMode ||
-    !settings.pluginsEnabled
-  ) {
+  const current = currentTrustedPlugin(plugin, token);
+  if (!current) return;
+  if (!pluginHasPermission(current, 'unsafe.renderer')) {
+    toast.error(i18n.t('plugins:errors.trustedPermission'), { description: current.name });
     return;
   }
-  if (!pluginHasPermission(plugin, 'unsafe.renderer')) {
-    toast.error(i18n.t('plugins:errors.trustedPermission'), { description: plugin.name });
-    return;
-  }
-  const entry = plugin.mainScript;
+  const entry = current.mainScript;
   if (!entry) return;
   let source: string;
   try {
-    source = await api.pluginAssetText(plugin.id, entry);
+    source = await api.pluginAssetText(current.id, entry);
   } catch (error) {
-    toast.error(i18n.t('plugins:errors.trustedLoadFailed', { name: plugin.name }), {
+    if (!currentTrustedPlugin(plugin, token)) return;
+    toast.error(i18n.t('plugins:errors.trustedLoadFailed', { name: current.name }), {
       description: error instanceof Error ? error.message : String(error),
     });
     return;
   }
+  // The snapshot may have changed while the asset request was pending (plugin
+  // disabled, permission revoked, trusted lane/safe mode toggled).
+  if (!currentTrustedPlugin(plugin, token)) return;
   const registration: TrustedRegistration = {
     pluginId: plugin.id,
     views: new Map(),
@@ -809,9 +867,10 @@ async function loadTrustedPluginInner(plugin: PluginRecord, token: number): Prom
       });
       if (typeof result === 'function') activateCleanup = result as () => void;
     }
-    if (loadTokens.get(plugin.id) !== token) {
-      // A newer load won the race: `activate()` already ran, so its cleanup and
-      // `deactivate` must run before the registration is discarded.
+    if (!currentTrustedPlugin(plugin, token)) {
+      // A newer load won the race, the plugin was disabled/revoked, or the
+      // trusted switch/safe mode changed: activation already ran, so its
+      // cleanup and `deactivate` must run before the registration is discarded.
       try {
         activateCleanup?.();
       } catch {
@@ -836,6 +895,9 @@ async function loadTrustedPluginInner(plugin: PluginRecord, token: number): Prom
     failures.delete(plugin.id);
   } catch (error) {
     unregisterSafe(registration);
+    // Cancellations are not plugin failures: a stale load must not trip the
+    // three-strike disable path or toast an error after the plugin was revoked.
+    if (!currentTrustedPlugin(plugin, token)) return;
     const count = (failures.get(plugin.id) ?? 0) + 1;
     failures.set(plugin.id, count);
     console.error(`[plugin ${plugin.id}] trusted load failed`, error);
@@ -851,26 +913,42 @@ async function loadTrustedPluginInner(plugin: PluginRecord, token: number): Prom
 }
 
 export function loadTrustedPlugin(plugin: PluginRecord): Promise<void> {
+  if (!trustedPluginEligible(plugin)) {
+    if (loaded.has(plugin.id) || loading.has(plugin.id)) unloadTrustedPlugin(plugin.id);
+    return Promise.resolve();
+  }
   const signature = grantedSignature(plugin);
+  const target = loadTargetKey(plugin);
   const existing = loaded.get(plugin.id);
-  const permissionsChanged =
-    existing !== undefined && signatures.get(plugin.id) !== signature;
   if (
     existing &&
-    !permissionsChanged &&
+    signatures.get(plugin.id) === signature &&
+    loadTargets.get(plugin.id) === target &&
     existing.version === plugin.version &&
     existing.updatedAt === plugin.updatedAt
   ) {
     return Promise.resolve();
   }
   const pending = loading.get(plugin.id);
-  if (pending) return pending;
+  if (pending && loadingTargets.get(plugin.id) === target) return pending;
+  if (pending) {
+    // The target (permissions/version/updatedAt) changed while a load was in
+    // flight: invalidate it and start a fresh load for the current snapshot.
+    loadTokens.set(plugin.id, (loadTokens.get(plugin.id) ?? 0) + 1);
+    loading.delete(plugin.id);
+    loadingTargets.delete(plugin.id);
+  }
   if (loaded.has(plugin.id)) unloadTrustedPlugin(plugin.id);
   signatures.set(plugin.id, signature);
   const token = (loadTokens.get(plugin.id) ?? 0) + 1;
   loadTokens.set(plugin.id, token);
+  loadTargets.set(plugin.id, target);
+  loadingTargets.set(plugin.id, target);
   const promise = loadTrustedPluginInner(plugin, token).finally(() => {
-    if (loading.get(plugin.id) === promise) loading.delete(plugin.id);
+    if (loading.get(plugin.id) === promise) {
+      loading.delete(plugin.id);
+      loadingTargets.delete(plugin.id);
+    }
   });
   loading.set(plugin.id, promise);
   return promise;
@@ -903,9 +981,17 @@ export function loadedTrustedPluginIds(): string[] {
   return [...loaded.keys()];
 }
 
+/** In-flight loads (including the initial load that is not in `loaded` yet). */
+export function pendingTrustedPluginIds(): string[] {
+  return [...loading.keys()];
+}
+
 export function unloadTrustedPlugin(pluginId: string) {
   loadTokens.set(pluginId, (loadTokens.get(pluginId) ?? 0) + 1);
   loading.delete(pluginId);
+  loadingTargets.delete(pluginId);
+  loadTargets.delete(pluginId);
+  signatures.delete(pluginId);
   const entry = loaded.get(pluginId);
   if (!entry) return;
   // Drop the entry before running cleanup: a re-entrant or repeated unload

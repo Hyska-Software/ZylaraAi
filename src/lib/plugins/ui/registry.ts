@@ -95,8 +95,14 @@ export function hasPluginUiContributions(state: PluginUiState, layout?: LayoutId
     state.pages.some((page) => visible(page.layouts)) ||
     state.panelTabs.some((tab) => visible(tab.layouts)) ||
     state.slots.some((slot) => visible(slot.layouts)) ||
+    (state.sidebarTabs ?? []).some((tab) => visible(tab.sidebars)) ||
     state.settingsTabs.length > 0 ||
-    state.artifactViewers.length > 0
+    state.artifactViewers.length > 0 ||
+    state.variants.some((variant) => visible(variant.layouts)) ||
+    state.presets.some((preset) => visible(preset.layouts)) ||
+    state.css.some((entry) => visible(entry.layouts)) ||
+    state.genui.length > 0 ||
+    (state.modes ?? []).length > 0
   );
 }
 
