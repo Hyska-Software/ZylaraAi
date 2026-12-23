@@ -1867,11 +1867,15 @@
     "archivedDescription_zero": "This agent is archived. Its {{count}} conversations are preserved, but new turns are blocked until you restore it."
   },
   "threadHeader": {
-    "back": "Back to the agent",
     "running": "Running",
     "collapseWorkspace": "Collapse workspace tools",
     "openWorkspace": "Open workspace tools",
     "editAgent": "Edit agent"
+  },
+  "tabs": {
+    "label": "Agent conversations",
+    "newConversation": "New conversation",
+    "close": "Close {{title}}"
   },
   "routineRuns": {
     "title": "Runs of {{title}}",
@@ -2142,10 +2146,11 @@
     "agentCount_other": "{{count}} agents",
     "activeRuns_one": "{{count}} run in progress",
     "activeRuns_other": "{{count}} runs in progress",
-    "newThreadAria": "New conversation with {{name}}",
     "emptyHint": "Create a persona with a role, model and memory.",
     "expandThreads": "Expand conversations",
     "collapseThreads": "Collapse conversations",
+    "expandThreadsAria": "Expand conversations of {{name}}",
+    "collapseThreadsAria": "Collapse conversations of {{name}}",
     "threadOptions": "Options for {{title}}",
     "queueTitle": "{{count}} message(s) queued",
     "awaitingApproval": "Waiting for approval",

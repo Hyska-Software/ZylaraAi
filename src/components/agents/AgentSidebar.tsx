@@ -188,16 +188,14 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
     onClose?.();
   };
 
-  useEffect(() => {
-    if (activeAgentId) {
-      setExpanded((current) => {
-        if (current.has(activeAgentId)) return current;
-        const next = new Set(current);
-        next.add(activeAgentId);
-        return next;
-      });
-    }
-  }, [activeAgentId]);
+  const toggleThreads = (agentId: string) => {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(agentId)) next.delete(agentId);
+      else next.add(agentId);
+      return next;
+    });
+  };
 
   const loadChannels = useCallback(() => {
     void Promise.all([api.listAgentChannels(), api.listAgentChannelInboxCounts()])
@@ -272,12 +270,6 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
     const mainConversation = threadsFor(agent.id).find((thread) => thread.isMain);
     if (mainConversation) void openConversation(mainConversation.id);
     else clearActiveConversation();
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (activeAgentId === agent.id && next.has(agent.id)) next.delete(agent.id);
-      else next.add(agent.id);
-      return next;
-    });
     onClose?.();
   };
 
@@ -537,6 +529,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
       threadsDisabled={false}
       onReorderThreads={(ids) => handleReorderThreads(agent, ids)}
       onSelect={() => selectAgent(agent)}
+      onToggleThreads={() => toggleThreads(agent.id)}
       onNewThread={() => newThread(agent)}
       onEdit={() => openEditor({ mode: 'edit', agentId: agent.id })}
       onAvatar={() => openAvatarEditor(agent.id)}

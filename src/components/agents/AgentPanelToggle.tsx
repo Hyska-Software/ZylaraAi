@@ -6,9 +6,10 @@ import { useUiStore } from '@/lib/store';
 
 /**
  * Opens/closes the agent right panel. It is mounted once per surface chrome
- * row: `AgentTopBar` on non-thread surfaces and `AgentThreadHeader` on threads
- * (both render through `LayoutTopRow`), so every surface of the layout exposes
- * the exact same control and state semantics without duplicating it.
+ * row: `AgentTopBar` on non-conversation surfaces and `AgentTabsHeader` on
+ * active agent conversations (both render through `LayoutTopRow`), so every
+ * surface of the layout exposes the exact same control and state semantics
+ * without duplicating it.
  */
 export function AgentPanelButton({ className }: { className?: string }) {
   const { t } = useTranslation('agents');

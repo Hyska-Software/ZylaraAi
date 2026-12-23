@@ -129,6 +129,11 @@ function openMenu(trigger: HTMLElement): void {
   fireEvent.pointerDown(trigger, { button: 0, pointerType: 'mouse' });
 }
 
+/** Conversation lists are collapsed by default; tests opt in explicitly. */
+async function expandAgentThreads(name = 'Irineu'): Promise<void> {
+  fireEvent.click(await screen.findByRole('button', { name: `Expandir conversas de ${name}` }));
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.listAgentChannels.mockResolvedValue([]);
@@ -192,6 +197,7 @@ describe('AgentSidebar — gutter e rail do design system', () => {
     const aside = screen.getByRole('complementary', { name: 'Agentes' });
     expect(aside.className).toContain('ui-sidebar');
 
+    await expandAgentThreads();
     const label = await screen.findByText('Planejamento');
     const threadRow = label.closest('button');
     expect(threadRow?.className).toContain('ui-sidebar-row');
@@ -219,6 +225,7 @@ describe('AgentSidebar — scrollbar', () => {
   it('hides the sidebar scrollbar without disabling scrolling', async () => {
     render(<AgentSidebar />);
 
+    await expandAgentThreads();
     const label = await screen.findByText('Planejamento');
     const scroller = label.closest('button')?.closest('.overflow-y-auto');
     expect(scroller).not.toBeNull();
@@ -363,12 +370,12 @@ describe('AgentSidebar — department group reordering', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Buscar agentes ou conversas' }));
 
     expect(useUiStore.getState().commandPaletteOpen).toBe(true);
-    expect(screen.getByText('Planejamento')).toBeTruthy();
+    expect(screen.getByText('Irineu')).toBeTruthy();
   });
 });
 
 describe('AgentSidebar — thread lifecycle', () => {
-  it('opens the main conversation and toggles the thread list from the agent row', async () => {
+  it('opens the main conversation without expanding the list; the list button next to the actions menu toggles it', async () => {
     const main = thread({
       id: 'main-1',
       title: 'Conversa principal',
@@ -387,18 +394,45 @@ describe('AgentSidebar — thread lifecycle', () => {
 
     await waitFor(() => expect(useChatStore.getState().activeId).toBe(main.id));
     expect(mocks.getConversation).toHaveBeenCalledWith(main.id);
-    expect(await screen.findByText('Conversa principal')).toBeTruthy();
+    expect(screen.queryByText('Conversa principal')).toBeNull();
 
     const agentButton = agentName.closest('button');
     const agentRow = agentButton?.parentElement;
-    expect(agentRow?.querySelector('button[aria-controls]')).toBeNull();
-    expect(agentRow?.querySelector('svg.lucide-chevron-right')).toBeNull();
     expect(agentButton?.querySelector('[data-avatar-kind]')?.className).toContain('size-9');
+    const expandButton = screen.getByRole('button', { name: 'Expandir conversas de Irineu' });
+    expect(expandButton.getAttribute('aria-expanded')).toBe('false');
+    expect(expandButton.getAttribute('aria-controls')).toBe('agent-sidebar-threads-agent-1');
+
+    fireEvent.click(expandButton);
+    expect(await screen.findByText('Conversa principal')).toBeTruthy();
+    const collapseButton = screen.getByRole('button', { name: 'Recolher conversas de Irineu' });
+    expect(collapseButton.getAttribute('aria-expanded')).toBe('true');
 
     fireEvent.click(agentName);
+    expect(useChatStore.getState().activeId).toBe(main.id);
+    expect(screen.getByText('Conversa principal')).toBeTruthy();
 
+    fireEvent.click(collapseButton);
     await waitFor(() => expect(screen.queryByText('Conversa principal')).toBeNull());
     expect(useChatStore.getState().activeId).toBe(main.id);
+  });
+
+  it('keeps the active agent conversation list closed by default and opens it from the explicit button', async () => {
+    const main = thread({
+      id: 'main-1',
+      title: 'Conversa principal',
+      isMain: true,
+    });
+    useChatStore.setState({ conversations: [main], activeId: null });
+    render(<AgentSidebar />);
+
+    expect(await screen.findByText('Irineu')).toBeTruthy();
+    expect(screen.queryByText('Conversa principal')).toBeNull();
+    const expandButton = screen.getByRole('button', { name: 'Expandir conversas de Irineu' });
+    expect(expandButton.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(expandButton);
+    expect(await screen.findByText('Conversa principal')).toBeTruthy();
   });
 
   it('shows task-owned threads under the receiving agent and opens them normally', async () => {
@@ -422,6 +456,7 @@ describe('AgentSidebar — thread lifecycle', () => {
 
     render(<AgentSidebar />);
 
+    await expandAgentThreads();
     fireEvent.click(await screen.findByTitle('Tarefa delegada'));
 
     expect(openConversation).toHaveBeenCalledWith(taskThread.id);
@@ -431,6 +466,7 @@ describe('AgentSidebar — thread lifecycle', () => {
 
   it('renames an agent thread from its menu', async () => {
     render(<AgentSidebar />);
+    await expandAgentThreads();
     openMenu(await screen.findByRole('button', { name: 'Opções de Planejamento' }));
     fireEvent.click(await screen.findByText('Renomear'));
     const input = await screen.findByLabelText('Título da conversa');
@@ -451,6 +487,7 @@ describe('AgentSidebar — thread lifecycle', () => {
     useChatStore.setState({ conversations: [main], activeId: null });
     render(<AgentSidebar />);
 
+    await expandAgentThreads();
     const options = await screen.findByRole('button', {
       name: 'Opções de Conversa principal',
     });
@@ -479,6 +516,7 @@ describe('AgentSidebar — thread lifecycle', () => {
     });
     render(<AgentSidebar />);
 
+    await expandAgentThreads();
     openMenu(
       await screen.findByRole('button', { name: 'Opções de Conversa principal' }),
     );
@@ -488,6 +526,7 @@ describe('AgentSidebar — thread lifecycle', () => {
 
   it('pins and exports a thread from the same menu', async () => {
     render(<AgentSidebar />);
+    await expandAgentThreads();
     openMenu(await screen.findByRole('button', { name: 'Opções de Planejamento' }));
     expect(screen.queryByRole('menuitem', { name: 'Limpar' })).toBeNull();
     fireEvent.click(await screen.findByText('Fixar'));
@@ -507,12 +546,14 @@ describe('AgentSidebar — thread status', () => {
       },
     });
     render(<AgentSidebar />);
+    await expandAgentThreads();
     expect(await screen.findByLabelText('Último turno falhou')).toBeTruthy();
   });
 
   it('anima o avatar e mostra os pontos quando uma thread está rodando', async () => {
     useChatStore.setState({ streamsByConversation: { 'thread-1': stream() } });
     const { container } = render(<AgentSidebar />);
+    await expandAgentThreads();
     await screen.findByText('Planejamento');
     expect(container.querySelector('[data-activity="running"]')).not.toBeNull();
     expect(
@@ -522,6 +563,7 @@ describe('AgentSidebar — thread status', () => {
 
   it('mantém o avatar idle quando nenhuma thread está rodando', async () => {
     const { container } = render(<AgentSidebar />);
+    await expandAgentThreads();
     await screen.findByText('Planejamento');
     expect(container.querySelector('[data-activity="running"]')).toBeNull();
     expect(screen.queryAllByRole('status', { name: 'Respondendo' })).toHaveLength(0);
@@ -677,6 +719,7 @@ describe('AgentSidebar — primary conversation', () => {
     });
     render(<AgentSidebar />);
 
+    await expandAgentThreads();
     const mainRow = await screen.findByTitle('Diário · Conversa principal');
     const pinnedRow = screen.getByTitle('Pinned');
     expect(
@@ -782,6 +825,7 @@ describe('AgentSidebar — reordenação por teclado', () => {
 
     render(<AgentSidebar />);
 
+    await expandAgentThreads();
     fireEvent.keyDown(screen.getByRole('button', { name: /^Conversa 1/ }), {
       key: 'ArrowDown',
       altKey: true,
@@ -862,13 +906,14 @@ describe('AgentSidebar — compact activity bar', () => {
     expect(screen.queryByLabelText('Buscar agentes ou conversas')).toBeNull();
   });
 
-  it('leaves the integrated search launcher to the compact rail', () => {
+  it('leaves the integrated search launcher to the compact rail', async () => {
     useAppStore.setState({
       settings: { ...useAppStore.getState().settings, legacyLayoutEnabled: false },
     });
     render(<AgentSidebar />);
 
     expect(screen.queryByRole('button', { name: 'Buscar agentes ou conversas' })).toBeNull();
+    await expandAgentThreads();
     expect(screen.getByText('Planejamento')).toBeTruthy();
   });
 
@@ -895,11 +940,11 @@ describe('AgentSidebar — compact activity bar', () => {
 describe('AgentSidebar — novo desenho', () => {
   it('mostra o cabeçalho com contador de personas e ações agrupadas', async () => {
     render(<AgentSidebar />);
-    await screen.findByText('Planejamento');
+    await screen.findByText('Irineu');
 
     expect(screen.getByText('Agentes')).toBeTruthy();
     expect(screen.getByTitle('1 agente')).toBeTruthy();
-    // The right panel toggle belongs to the layout chrome row (AgentTopBar).
+    // The right panel toggle belongs to the layout chrome row (`AgentTabsHeader`/`AgentTopBar`).
     expect(screen.queryByRole('button', { name: /painel do agente/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Quadro de tarefas' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Novo agente' })).toBeTruthy();
@@ -910,12 +955,12 @@ describe('AgentSidebar — novo desenho', () => {
 
     expect(await screen.findByRole('button', { name: 'Buscar agentes ou conversas' })).toBeTruthy();
     expect(screen.queryByRole('combobox')).toBeNull();
-    expect(screen.getByText('Planejamento')).toBeTruthy();
+    expect(screen.getByText('Irineu')).toBeTruthy();
   });
 
   it('não mostra a faixa de atividade sem turnos em execução', async () => {
     render(<AgentSidebar />);
-    await screen.findByText('Planejamento');
+    await screen.findByText('Irineu');
     expect(screen.queryByLabelText(/turno\(s\) em andamento/)).toBeNull();
   });
 
@@ -939,9 +984,14 @@ describe('AgentSidebar — novo desenho', () => {
     expect(await screen.findByRole('button', { name: /^Irineu/ })).toBeTruthy();
   });
 
-  it('expõe a ação rápida de nova conversa na linha do agente', async () => {
+  it('expõe o botão de lista de conversas ao lado do menu de ações na linha do agente', async () => {
     render(<AgentSidebar />);
-    expect(await screen.findByRole('button', { name: 'Nova conversa com Irineu' })).toBeTruthy();
+    const listButton = await screen.findByRole('button', {
+      name: 'Expandir conversas de Irineu',
+    });
+    const optionsButton = screen.getByRole('button', { name: 'Opções de Irineu' });
+    expect(listButton.nextElementSibling).toBe(optionsButton);
+    expect(screen.queryByRole('button', { name: 'Nova conversa com Irineu' })).toBeNull();
   });
 
   it('mantém a criação de canal no cabeçalho da seção Canais', async () => {
@@ -973,7 +1023,7 @@ describe('AgentSidebar — novo desenho', () => {
 describe('AgentSidebar — Clesson rail design system', () => {
   it('adopts ui-sidebar, the raised CTA, the nav search row and the active agent shell', async () => {
     render(<AgentSidebar />);
-    await screen.findByText('Planejamento');
+    await screen.findByText('Irineu');
 
     const aside = screen.getByRole('complementary', { name: 'Agentes' });
     expect(aside.className).toContain('ui-sidebar');
@@ -999,6 +1049,7 @@ describe('AgentSidebar — Clesson rail design system', () => {
     useUiStore.setState({ activeChannelId: 'channel-1' });
     render(<AgentSidebar />);
 
+    await expandAgentThreads();
     const label = await screen.findByText('Planejamento');
     const threadButton = label.closest('button') as HTMLElement;
     const threadShell = threadButton.parentElement as HTMLElement;
@@ -1023,7 +1074,7 @@ describe('AgentSidebar — Clesson rail design system', () => {
     });
     mocks.listAgentChannels.mockResolvedValue([channel()]);
     render(<AgentSidebar />);
-    await screen.findByText('Planejamento');
+    await screen.findByText('Irineu');
 
     const settings = screen.getByRole('button', { name: 'Configurações' });
     expect(settings.className).toContain('ui-sidebar-row');

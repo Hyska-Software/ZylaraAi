@@ -1867,11 +1867,15 @@
     "archivedDescription_zero": "Este agente está arquivado. As {{count}} conversas continuam preservadas, mas novos turnos ficam bloqueados até restaurar."
   },
   "threadHeader": {
-    "back": "Voltar para o agente",
     "running": "Executando",
     "collapseWorkspace": "Recolher ferramentas do workspace",
     "openWorkspace": "Abrir ferramentas do workspace",
     "editAgent": "Editar agente"
+  },
+  "tabs": {
+    "label": "Conversas do agente",
+    "newConversation": "Nova conversa",
+    "close": "Fechar {{title}}"
   },
   "routineRuns": {
     "title": "Execuções de {{title}}",
@@ -2142,10 +2146,11 @@
     "agentCount_other": "{{count}} agentes",
     "activeRuns_one": "{{count}} execução em andamento",
     "activeRuns_other": "{{count}} execuções em andamento",
-    "newThreadAria": "Nova conversa com {{name}}",
     "emptyHint": "Crie uma persona com papel, modelo e memória.",
     "expandThreads": "Expandir conversas",
     "collapseThreads": "Recolher conversas",
+    "expandThreadsAria": "Expandir conversas de {{name}}",
+    "collapseThreadsAria": "Recolher conversas de {{name}}",
     "threadOptions": "Opções de {{title}}",
     "queueTitle": "{{count}} mensagem(ns) na fila",
     "awaitingApproval": "Aguardando aprovação",

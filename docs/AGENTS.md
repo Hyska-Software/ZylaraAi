@@ -32,17 +32,23 @@ the existing usage, routine and task APIs — it adds no commands or persisted
 state, and the initial view remains `team`.
 
 The **Agents chrome and headers** follow the Clesson design system: `AgentTopBar`
-is the borderless 40px chrome row on non-thread surfaces (title 13px
+is the borderless 40px chrome row on non-conversation surfaces (title 13px
 semibold/tracking-tight; agent/view name; global actions and the single
-right-panel toggle stay on this row). On a thread, `AgentThreadHeader` replaces
-it as the layout's only 40px `LayoutTopRow`, following the same flat Code
-`CodeSessionHeader` composition (no `.ui-info-card`, rounded frame, blur,
-divider or bottom border): back `IconButton`, transparent `AgentAvatar` (`sm`)
-with activity, the conversation title as the 13px semibold `h2` plus
-running/task `Badge`s, an 11px muted `agent.name · role · model` meta line and,
-on the right, computer control, subagents, `agent.header.actions`, conversation
-workspace picker, `CodeContextMeterChip`, workspace panel toggle, edit and the
-single panel toggle. `AgentChannelView` and `AgentCodeViewHeader` keep their
+right-panel toggle stay on this row). An active agent conversation replaces it
+with `AgentTabsHeader` as the layout's only 40px `LayoutTopRow`, following the
+Code `CodeSessionHeader` tab strip (flat `bg-background`, no `.ui-info-card`,
+rounded frame, blur, divider or bottom border): the selected agent's open
+conversations are tabs (`role="tablist"`, `.ui-code-tab-indicator`, sliding
+indicator, `h-8` triggers, close overlay on secondary tabs, keyboard and
+horizontal wheel support). The main conversation is pinned first with the
+transparent `AgentAvatar` (`xs`, activity-aware) and is not closable; other tabs
+use `MessagesSquare`; `+` creates another conversation of the agent. Running
+turns/tasks show compact indicators on the tab, and the main tab tooltip keeps
+`agent.name · role · model`. On the right, the row keeps computer control,
+subagents, `agent.header.actions`, conversation workspace picker,
+`CodeContextMeterChip`, workspace panel toggle, edit and the single panel
+toggle. Tabs are kept per agent in `AgentWorkspace` (in memory for the
+session), so switching agents swaps the visible tab set. `AgentChannelView` and `AgentCodeViewHeader` keep their
 inset `.ui-info-card` identity bar (`min-h-12`, `rounded-2xl`, `bg-surface/70`,
 `px-3` gutter, no bottom divider): avatar/stack where the surface has a
 persona, 13px semibold name, 11px muted meta (role · model or member summary),
@@ -127,13 +133,16 @@ recreated by the backfill for old databases and by `reset`. It is born with
 in the agent's history and is the destination of all routine runs.
 The main conversation cannot be unpinned or deleted on its own; it is removed together
 with the agent when there are no other conversations. Clicking an agent in the sidebar
-opens its main conversation and toggles its conversation list; collapsing the list leaves
-the conversation open. The thread header returns to the agent home. Editing the persona
+opens its main conversation automatically (the main tab is pinned first) and no
+longer expands its conversation list; the list opens only from the list button next
+to the agent's actions menu. The tabs show the selected agent's open conversations;
+`+` starts another conversation tab, and secondary tabs can be closed back to their
+neighbor or the main tab. Editing the persona
 syncs the main conversation's route/workspace/permission while it is empty; after
 the first message the normal thread freeze applies. `list_agent_threads`
 keeps sorting by recency; Sidebar/Home apply main-first ordering. Task-owned
 conversations (`conversations.task_id`) appear under their owner like regular
-threads as soon as the runner creates and links them; the thread header and Task
+threads as soon as the runner creates and links them; the conversation tabs and Task
 Board continue to expose the task status and controls. Channel-owned threads stay
 hidden from agent lists.
 
@@ -705,8 +714,8 @@ Full contract: `docs/DOCKER.md`.
   buttons switch which panel occupies the dock; there is no "Code" tab inside
   `AgentPanel`.
 - Reopening: the `PanelRight` toggle in the left sidebar, the layout chrome row
-  on the thread (`AgentThreadHeader`) and on the channel (`AgentTopBar`), and the
-  floating button (`AgentPanelOpener`) on surfaces without a header (home and
+  on the active conversation (`AgentTabsHeader`) and on the channel (`AgentTopBar`),
+  and the floating button (`AgentPanelOpener`) on surfaces without a header (home and
   archived agent) bring the panel back; collapsing it never leaves the screen
   without a control to reopen it.
 - State in `uiStore` (`agentPanelOpen`, `agentPanelTab`, `agentRightPanel`) and
@@ -769,8 +778,11 @@ Full contract: `docs/DOCKER.md`.
   groups enter the natural alphabetical position.
 - The agent row is a 46px two-line `rounded-2xl` shell on the rail (`data-active`
   drives the rail/accent wash; avatar, name, role, capabilities and neutral
-  conversation count) with hover-only 28px `IconButton` actions (**+** new
-  conversation and **…** menu) over a `w-16` tokenized scrim. Nested threads are
+  conversation count) with hover-only 28px `IconButton` actions (**conversation
+  list** toggle and **…** menu, adjacent) over a `w-16` tokenized scrim. Clicking
+  the row opens the main conversation; it never expands the list automatically.
+  The list toggle carries `aria-expanded`/`aria-controls` and its panel stays
+  collapsed by default. Nested threads are
   32px `rounded-2xl` rows with their active rail on a shell separate from the
   SortableList drop container, keeping time/status, queue badge, options menu with
   Stop and a `w-11` scrim. Channels are 36px single-line `rounded-2xl` rows with
@@ -797,8 +809,8 @@ Full contract: `docs/DOCKER.md`.
   (`host:overview-agent`) is born as the first movable icon, right after the brand and
   sidebar toggle, and remains reorderable by drag.
 - The right panel toggle is exclusive to the layout's chrome row (`AgentPanelButton`):
-  `AgentTopBar` on non-thread surfaces and `AgentThreadHeader` (the thread's single
-  `LayoutTopRow`) on a thread. It does not appear as a second control in the rail,
+  `AgentTopBar` on non-conversation surfaces and `AgentTabsHeader` (the active
+  conversation's single `LayoutTopRow`) on a thread. It does not appear as a second control in the rail,
   masthead, channel header, overlay or floating shortcut — one action, one control.
 
 ### Playbooks, suggestions and file sharing
