@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-22T22:40:30.582Z",
+ "generatedAt": "2026-12-23T14:56:23.616Z",
  "sources": {
   "docs": [
    "https://opencode.ai/v2/docs/console/go/",
@@ -15452,11 +15452,11 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 393216,
+     "maxOutput": 4096,
      "cost": {
-      "input": 0.15,
-      "output": 0.6,
-      "cache_read": 0.003
+      "input": 0.019,
+      "output": 0.13,
+      "cache_read": 0.0006
      },
      "releaseDate": "2026-12-14",
      "knowledge": "2025-05",
@@ -15807,39 +15807,6 @@
       "vision"
      ],
      "status": "stable"
-    },
-    {
-     "id": "scaledown/toolcall-fast:free",
-     "name": "Toolcall Fast (free)",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": false,
-     "reasoningOptions": [],
-     "attachment": false,
-     "modalities": {
-      "input": [
-       "text"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 100000,
-     "maxOutput": 90000,
-     "cost": {
-      "input": 0,
-      "output": 0
-     },
-     "releaseDate": "2026-12-15",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Efficient model for low-latency assistance, extraction, and routine automation",
-     "tags": [
-      "free"
-     ],
-     "status": "free"
     },
     {
      "id": "google/gemini-helium",
@@ -16200,6 +16167,54 @@
      "openWeights": true,
      "description": "Muse Glimmer 1.5 is a 30-billion-parameter dense open-weight multimodal model from Meta Superintelligence Labs, distilled from Muse Wonder for local agentic and coding workflows with a 1M-token context window.",
      "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "qwen/qwen4-35b-a3b:tee",
+     "name": "Qwen4 35B A3B (TEE)",
+     "family": "qwen",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "high",
+        "xhigh"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 262144,
+     "cost": {
+      "input": 0.029,
+      "output": 0.175,
+      "cache_read": 0.00145
+     },
+     "releaseDate": "2026-12-04",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
+     "tags": [
+      "open-weights",
       "reasoning",
       "vision"
      ],
@@ -16614,48 +16629,6 @@
      "status": "stable"
     },
     {
-     "id": "recursive/flint-v1.1",
-     "name": "Flint v1.1",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high"
-       ]
-      }
-     ],
-     "attachment": false,
-     "modalities": {
-      "input": [
-       "text"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 262144,
-     "maxOutput": 262144,
-     "cost": {
-      "input": 0,
-      "output": 0
-     },
-     "releaseDate": "2026-12-02",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Reasoning model for deliberate analysis, multi-step problem solving, and tool use",
-     "tags": [
-      "reasoning"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "google/gemini-nano-banana-3",
      "name": "Gemini Nano Banana 3",
      "family": "default",
@@ -16733,6 +16706,54 @@
      "description": "MagicPath design model that turns a page brief and optional reference images into one complete HTML page",
      "tags": [
       "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "upstage/solar-mini-4.5",
+     "name": "Solar Mini 4.5",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": false,
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 524288,
+     "maxOutput": 131072,
+     "cost": {
+      "input": 0.03,
+      "output": 0.12,
+      "cache_read": 0.003
+     },
+     "releaseDate": "2026-12-03",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Efficient model for low-latency assistance, extraction, and routine automation",
+     "tags": [
+      "fast",
+      "reasoning"
      ],
      "status": "stable"
     },
@@ -16994,7 +17015,7 @@
        "text"
       ]
      },
-     "contextWindow": 1000000,
+     "contextWindow": 1048576,
      "maxOutput": 262144,
      "cost": {
       "input": 0.8,
