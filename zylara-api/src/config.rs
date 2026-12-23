@@ -14,10 +14,13 @@ use serde::{Deserialize, Serialize};
 pub const DEFAULT_UPSTREAMS_TOML: &str = include_str!("../config/upstreams.toml");
 pub const DEFAULT_CREDIT_PACKS_JSON: &str = include_str!("../config/credit_packs.json");
 
-/// Daily catalog/price sync: 20:00 (8 PM) in `America/Sao_Paulo` by default.
-/// Override with `CATALOG_SYNC_HOUR` (0-23) and `CATALOG_SYNC_TIMEZONE` (IANA).
-pub const DEFAULT_CATALOG_SYNC_HOUR: u32 = 20;
-pub const DEFAULT_CATALOG_SYNC_TIMEZONE: &str = "America/Sao_Paulo";
+/// Daily model-catalog sync: 19:00 (7 PM) in `America/Sao_Paulo` by default.
+/// Override with `CATALOG_SYNC_HOUR` (0-23) and `SYNC_TIMEZONE` (IANA).
+pub const DEFAULT_CATALOG_SYNC_HOUR: u32 = 19;
+/// Daily price sync (models.dev): 20:00 (8 PM) in `America/Sao_Paulo` by default.
+/// Override with `PRICE_SYNC_HOUR` (0-23) and `SYNC_TIMEZONE` (IANA).
+pub const DEFAULT_PRICE_SYNC_HOUR: u32 = 20;
+pub const DEFAULT_SYNC_TIMEZONE: &str = "America/Sao_Paulo";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmtpSecurity {
@@ -109,10 +112,12 @@ pub struct Config {
     pub stripe_automatic_tax: bool,
     /// models.dev catalog URL (prices and capabilities, same feed as the app).
     pub models_dev_url: String,
-    /// Hour (0-23) of the daily catalog/price sync in `catalog_sync_tz`.
+    /// Hour (0-23) of the daily catalog (models) sync in `sync_tz`.
     pub catalog_sync_hour: u32,
-    /// IANA timezone of the daily catalog/price sync.
-    pub catalog_sync_tz: Tz,
+    /// Hour (0-23) of the daily price sync (models.dev) in `sync_tz`.
+    pub price_sync_hour: u32,
+    /// IANA timezone of both daily syncs.
+    pub sync_tz: Tz,
     pub hold_ttl_secs: i64,
     pub credit_currency: String,
     pub credit_packs: Vec<CreditPack>,
@@ -165,13 +170,20 @@ fn trim_slash(value: &str) -> String {
 }
 
 /// Parses an IANA timezone name (`America/Sao_Paulo`, `UTC`, ...).
-pub fn parse_catalog_sync_timezone(raw: &str) -> Result<Tz> {
+pub fn parse_sync_timezone(raw: &str) -> Result<Tz> {
     let trimmed = raw.trim();
     trimmed.parse::<Tz>().map_err(|_| {
         anyhow::anyhow!(
-            "CATALOG_SYNC_TIMEZONE inválido: `{raw}` (use um nome IANA, ex.: America/Sao_Paulo ou UTC)"
+            "SYNC_TIMEZONE inválido: `{raw}` (use um nome IANA, ex.: America/Sao_Paulo ou UTC)"
         )
     })
+}
+
+/// Reads an hour-of-day env var (0-23).
+fn env_hour(key: &str, default: u32) -> Result<u32> {
+    let raw = env_u64(key, default as u64);
+    anyhow::ensure!(raw <= 23, "{key} inválido (0-23): {raw}");
+    Ok(raw as u32)
 }
 
 fn parse_smtp_security(raw: &str) -> SmtpSecurity {
@@ -221,15 +233,9 @@ impl Config {
             "STRIPE_PORTAL_RETURN_URL",
             &format!("{public_web_url}/"),
         );
-        let catalog_sync_hour_raw = env_u64("CATALOG_SYNC_HOUR", DEFAULT_CATALOG_SYNC_HOUR as u64);
-        anyhow::ensure!(
-            catalog_sync_hour_raw <= 23,
-            "CATALOG_SYNC_HOUR inválido (0-23): {catalog_sync_hour_raw}"
-        );
-        let catalog_sync_tz = parse_catalog_sync_timezone(&env_or(
-            "CATALOG_SYNC_TIMEZONE",
-            DEFAULT_CATALOG_SYNC_TIMEZONE,
-        ))?;
+        let catalog_sync_hour = env_hour("CATALOG_SYNC_HOUR", DEFAULT_CATALOG_SYNC_HOUR)?;
+        let price_sync_hour = env_hour("PRICE_SYNC_HOUR", DEFAULT_PRICE_SYNC_HOUR)?;
+        let sync_tz = parse_sync_timezone(&env_or("SYNC_TIMEZONE", DEFAULT_SYNC_TIMEZONE))?;
 
         Ok(Self {
             bind_addr: env_or("API_BIND_ADDR", "0.0.0.0:8080"),
@@ -266,8 +272,9 @@ impl Config {
                 "MODELS_DEV_URL",
                 crate::models::models_dev::DEFAULT_MODELS_DEV_URL,
             ),
-            catalog_sync_hour: catalog_sync_hour_raw as u32,
-            catalog_sync_tz,
+            catalog_sync_hour,
+            price_sync_hour,
+            sync_tz,
             hold_ttl_secs: env_i64("HOLD_TTL_SECS", 35 * 60),
             credit_currency,
             credit_packs,
@@ -341,7 +348,8 @@ impl Config {
             stripe_automatic_tax: false,
             models_dev_url: crate::models::models_dev::DEFAULT_MODELS_DEV_URL.to_string(),
             catalog_sync_hour: DEFAULT_CATALOG_SYNC_HOUR,
-            catalog_sync_tz: chrono_tz::America::Sao_Paulo,
+            price_sync_hour: DEFAULT_PRICE_SYNC_HOUR,
+            sync_tz: chrono_tz::America::Sao_Paulo,
             hold_ttl_secs: 35 * 60,
             credit_currency: packs.currency,
             credit_packs: packs.packs,
@@ -443,22 +451,24 @@ mod tests {
     }
 
     #[test]
-    fn catalog_sync_schedule_defaults_to_8pm_sao_paulo() {
+    fn daily_schedules_default_to_7pm_catalog_and_8pm_prices_in_sao_paulo() {
         let config = Config::for_tests(
             "http://localhost:8080",
             "postgres://test",
             Vec::new(),
             HashMap::new(),
         );
-        assert_eq!(config.catalog_sync_hour, 20);
-        assert_eq!(config.catalog_sync_tz, chrono_tz::America::Sao_Paulo);
+        assert_eq!(config.catalog_sync_hour, 19);
+        assert_eq!(config.price_sync_hour, 20);
+        assert_eq!(config.sync_tz, chrono_tz::America::Sao_Paulo);
         assert_eq!(
-            parse_catalog_sync_timezone("America/Sao_Paulo").unwrap(),
+            parse_sync_timezone("America/Sao_Paulo").unwrap(),
             chrono_tz::America::Sao_Paulo
         );
-        assert_eq!(parse_catalog_sync_timezone("UTC").unwrap(), chrono_tz::UTC);
-        assert!(parse_catalog_sync_timezone("Mars/Olympus").is_err());
-        assert!(parse_catalog_sync_timezone("").is_err());
+        assert_eq!(parse_sync_timezone("UTC").unwrap(), chrono_tz::UTC);
+        assert!(parse_sync_timezone("Mars/Olympus").is_err());
+        assert!(parse_sync_timezone("").is_err());
+        assert_eq!(env_hour("SYNC_TEST_MISSING_HOUR", 19).unwrap(), 19);
     }
 
     #[test]

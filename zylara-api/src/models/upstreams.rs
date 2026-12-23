@@ -1,8 +1,9 @@
 //! Upstream catalog fetchers. Models (availability) come from each provider's
-//! official models API. Prices and capabilities come from the models.dev
-//! catalog — the same source the app uses for its API-key providers — and the
-//! models API inline `cost`/`pricing` metadata is only a fallback when
-//! models.dev has no entry for a model. No price is ever hardcoded in this crate.
+//! official models API. Capabilities are enriched with the models.dev catalog —
+//! the same source the app uses for its API-key providers — which is also the
+//! price source read by the daily price job (inline `cost`/`pricing` returned
+//! by a models API is kept in `raw` only as a fallback). No price is ever
+//! hardcoded in this crate.
 
 use anyhow::{bail, Context, Result};
 use serde_json::{json, Map, Value};
@@ -28,9 +29,10 @@ pub struct SyncedModel {
     pub description: Option<String>,
     pub tags: Vec<String>,
     pub status: String,
-    pub cost: CostInfo,
+    /// Original model entry from the official models API (kept in
+    /// `upstream_models.raw`; the price job reads inline `cost`/`pricing` from
+    /// it as a fallback when models.dev has no price for the model).
     pub raw: Value,
-    pub price_source: String,
 }
 
 #[derive(Debug, Clone)]
@@ -38,7 +40,6 @@ pub struct UpstreamFetch {
     pub models: Vec<SyncedModel>,
     pub source_urls: Vec<String>,
     pub models_seen: usize,
-    pub prices_seen: usize,
 }
 
 struct Candidate {
@@ -55,7 +56,6 @@ struct Candidate {
     description: Option<String>,
     tags: Vec<String>,
     status: String,
-    inline_cost: Option<CostInfo>,
     raw: Value,
 }
 
@@ -233,12 +233,6 @@ pub fn parse_cost_entry(entry: &Value) -> Option<CostInfo> {
     Some(cost)
 }
 
-fn inline_cost_from(item: &Map<String, Value>) -> Option<CostInfo> {
-    let cost = item.get("cost").or_else(|| item.get("pricing"))?;
-    let wrapper = json!({ "cost": cost });
-    parse_cost_value(&wrapper)
-}
-
 fn family_for(upstream: &str, id: &str) -> String {
     let lower = id.to_ascii_lowercase();
     if lower.contains("claude") {
@@ -401,7 +395,6 @@ fn parse_openai_like(upstream: &str, document: &Value) -> Vec<Candidate> {
             .map(str::trim)
             .filter(|name| !name.is_empty() && *name != id)
             .map(str::to_string);
-        let inline_cost = inline_cost_from(object);
         candidates.push(Candidate {
             id: id.to_string(),
             display_name: display,
@@ -439,7 +432,6 @@ fn parse_openai_like(upstream: &str, document: &Value) -> Vec<Candidate> {
             } else {
                 "stable".into()
             },
-            inline_cost,
             raw: item,
         });
     }
@@ -514,7 +506,6 @@ fn parse_anthropic(document: &Value) -> Vec<Candidate> {
         if pdf {
             input.push("pdf");
         }
-        let inline_cost = inline_cost_from(object);
         candidates.push(Candidate {
             id: id.to_string(),
             display_name: object
@@ -536,7 +527,6 @@ fn parse_anthropic(document: &Value) -> Vec<Candidate> {
             } else {
                 "stable".into()
             },
-            inline_cost,
             raw: item,
         });
     }
@@ -575,7 +565,6 @@ fn parse_google(document: &Value) -> Vec<Candidate> {
         if lower.contains("embed") {
             continue;
         }
-        let inline_cost = inline_cost_from(object);
         candidates.push(Candidate {
             id: id.to_string(),
             display_name: object
@@ -596,7 +585,6 @@ fn parse_google(document: &Value) -> Vec<Candidate> {
                 .map(str::to_string),
             tags: Vec::new(),
             status: "stable".into(),
-            inline_cost,
             raw: item,
         });
     }
@@ -624,10 +612,11 @@ fn prettify_id(id: &str) -> String {
         .join(" ")
 }
 
-/// Fetches the official model list for one upstream and prices each chat model
-/// with the same source the app uses: the models.dev catalog bucket mapped by
-/// `models_dev_provider`. Inline `cost`/`pricing` from the models API is only a
-/// fallback when models.dev has no cost for that model.
+/// Fetches the official model list for one upstream and enriches each chat
+/// model with the models.dev catalog bucket mapped by `models_dev_provider`
+/// (same source as the app catalog). Prices are not written here: the daily
+/// price job reads models.dev, with inline `cost`/`pricing` from `raw` as a
+/// fallback when models.dev has no price for a model.
 pub async fn fetch_upstream(
     http: &reqwest::Client,
     upstream: &UpstreamConfig,
@@ -650,7 +639,6 @@ pub async fn fetch_upstream(
 
     let provider_key = upstream.models_dev_provider();
     let md_bucket = models_dev.and_then(|catalog| catalog.provider(provider_key));
-    let md_source = models_dev.map(|catalog| catalog.source_url().to_string());
 
     let mut models = Vec::new();
     for candidate in candidates {
@@ -658,17 +646,6 @@ pub async fn fetch_upstream(
         // Same filter as the app catalog: entries whose declared outputs have no
         // text (audio/image/TTS models) are not chat models.
         if md.is_some_and(|model| !model.speaks_text()) {
-            continue;
-        }
-        let (cost, price_source) = match md.and_then(|model| model.cost.clone()) {
-            Some(cost) => (cost, md_source.clone().unwrap_or_default()),
-            None => match candidate.inline_cost.clone() {
-                Some(cost) => (cost, upstream.models_url.clone()),
-                None => continue,
-            },
-        };
-        if let Err(error) = cost.validate() {
-            tracing::warn!(upstream = %upstream.id, model = %candidate.id, "preço inválido ignorado: {error}");
             continue;
         }
         let family = family_for(&upstream.id, &candidate.id);
@@ -722,36 +699,23 @@ pub async fn fetch_upstream(
             description,
             tags: candidate.tags,
             status: candidate.status,
-            cost,
             raw: candidate.raw,
-            price_source,
         });
     }
-    let prices_seen = models.len();
     if models.is_empty() {
-        let reason = if models_dev.is_none() {
-            "models.dev indisponível e a API oficial não trouxe preços".to_string()
-        } else if md_bucket.is_none() {
-            format!("models.dev sem o provedor `{provider_key}`")
-        } else {
-            format!("sem preço no models.dev (`{provider_key}`) nem na resposta oficial")
-        };
         bail!(
-            "nenhum modelo de {} tinha preço utilizável ({reason})",
+            "nenhum modelo de chat restou para {} após o filtro de modalidades",
             upstream.id
         );
     }
     let mut source_urls = vec![upstream.models_url.clone()];
-    if let Some(source) = md_source {
-        if models.iter().any(|model| model.price_source == source) {
-            source_urls.push(source);
-        }
+    if let (Some(catalog), Some(_)) = (models_dev, md_bucket) {
+        source_urls.push(catalog.source_url().to_string());
     }
     Ok(UpstreamFetch {
         models,
         source_urls,
         models_seen,
-        prices_seen,
     })
 }
 
@@ -808,7 +772,7 @@ mod tests {
     }
 
     #[test]
-    fn openai_like_filters_non_chat_models_and_extracts_prices() {
+    fn openai_like_filters_non_chat_models() {
         let document = json!({
             "data": [
                 { "id": "gpt-6.1-sol", "cost": { "input": 2.0, "output": 10.0 } },
@@ -820,8 +784,8 @@ mod tests {
         let candidates = parse_openai_like("openai", &document);
         let ids: Vec<&str> = candidates.iter().map(|c| c.id.as_str()).collect();
         assert_eq!(ids, vec!["gpt-6.1-sol", "gpt-6-luna"]);
-        assert!(candidates[0].inline_cost.is_some());
-        assert!(candidates[1].inline_cost.is_none());
+        // The raw entry is kept so the price job can read inline cost as fallback.
+        assert_eq!(candidates[0].raw["cost"]["input"], 2.0);
     }
 
     #[test]

@@ -29,7 +29,7 @@ use uuid::Uuid;
 
 use zylara_api::config::{Config, UpstreamConfig};
 use zylara_api::mailer::{Mailer, MemoryMailer};
-use zylara_api::models::sync::sync_all;
+use zylara_api::models::sync::{sync_all, sync_catalog, sync_prices};
 use zylara_api::state::{connect_db, default_http_client, run_migrations, AppState};
 
 fn test_lock() -> &'static tokio::sync::Mutex<()> {
@@ -69,6 +69,8 @@ struct MockState {
     upstream_last_body: Arc<Mutex<Option<Value>>>,
     upstream_last_auth: Arc<Mutex<Option<String>>>,
     stripe_last_checkout: Arc<Mutex<Option<HashMap<String, String>>>>,
+    /// `(input, output)` USD/MTok of `gpt-test` in the mock models.dev catalog.
+    models_dev_price: Arc<Mutex<(f64, f64)>>,
 }
 
 async fn mock_models(AxumState(state): AxumState<MockState>, headers: HeaderMap) -> Response {
@@ -110,7 +112,10 @@ async fn mock_models(AxumState(state): AxumState<MockState>, headers: HeaderMap)
 
 /// Same shape as `https://models.dev/api.json` (provider buckets → models),
 /// mirroring the app catalog's price source for the API-key providers.
-async fn mock_models_dev() -> Response {
+async fn mock_models_dev(AxumState(state): AxumState<MockState>) -> Response {
+    let (input, output) = *state.models_dev_price.lock().unwrap();
+    let tier_input = input * 2.0;
+    let tier_output = output * 2.0;
     Json(json!({
         "openai": {
             "id": "openai",
@@ -120,15 +125,15 @@ async fn mock_models_dev() -> Response {
                     "name": "GPT Test",
                     "description": "Modelo de teste do models.dev",
                     "cost": {
-                        "input": 1,
-                        "output": 10,
-                        "cache_read": 1,
-                        "cache_write": 1,
+                        "input": input,
+                        "output": output,
+                        "cache_read": input,
+                        "cache_write": input,
                         "tiers": [{
-                            "input": 2,
-                            "output": 20,
-                            "cache_read": 2,
-                            "cache_write": 2,
+                            "input": tier_input,
+                            "output": tier_output,
+                            "cache_read": tier_input,
+                            "cache_write": tier_input,
                             "tier": { "type": "context", "size": 128000 }
                         }]
                     },
@@ -243,6 +248,7 @@ async fn start_mock() -> (String, MockState) {
         upstream_last_body: Arc::new(Mutex::new(None)),
         upstream_last_auth: Arc::new(Mutex::new(None)),
         stripe_last_checkout: Arc::new(Mutex::new(None)),
+        models_dev_price: Arc::new(Mutex::new((1.0, 10.0))),
     };
     let app = Router::new()
         .route("/v1/models", get(mock_models))
@@ -887,16 +893,19 @@ async fn catalog_sync_streaming_settlement_quota_and_revocation_flow() {
         env.mock.upstream_last_auth.lock().unwrap().as_deref(),
         Some("Bearer sk-upstream-test")
     );
-    let sync_runs: (i64,) = sqlx::query_as("SELECT COUNT(*)::BIGINT FROM model_sync_runs")
-        .fetch_one(&env.pool)
+    // A full sync = catalog job + prices job: one run row per kind.
+    let kinds: Vec<(String,)> = sqlx::query_as("SELECT kind FROM model_sync_runs ORDER BY kind")
+        .fetch_all(&env.pool)
         .await
         .unwrap();
-    assert_eq!(sync_runs.0, 1);
+    assert_eq!(kinds, vec![("catalog".to_string(),), ("prices".to_string(),)]);
     let models_dev_url = format!("{}/models.dev.json", env.mock_base);
-    let (source_urls,): (Value,) = sqlx::query_as("SELECT source_urls FROM model_sync_runs LIMIT 1")
-        .fetch_one(&env.pool)
-        .await
-        .unwrap();
+    let (source_urls,): (Value,) = sqlx::query_as(
+        "SELECT source_urls FROM model_sync_runs WHERE kind = 'catalog' LIMIT 1",
+    )
+    .fetch_one(&env.pool)
+    .await
+    .unwrap();
     assert!(source_urls
         .as_array()
         .unwrap()
@@ -1168,6 +1177,106 @@ async fn catalog_sync_streaming_settlement_quota_and_revocation_flow() {
     assert_eq!(status, StatusCode::OK);
     let (status, _, _) = send(&env.app, get_request("/v1/models", &[("authorization", &auth)])).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn daily_catalog_and_price_jobs_update_separately() {
+    let _guard = test_lock().lock().await;
+    let Some(env) = setup_env(false).await else {
+        eprintln!("ignored: TEST_DATABASE_URL/DATABASE_URL não definido");
+        return;
+    };
+
+    // 19:00 job (models): writes upstream_models only, never model_prices.
+    let reports = sync_catalog(&env.pool, &env.state.http, &env.state.config).await;
+    assert_eq!(reports.len(), 1);
+    assert!(reports[0].ok, "catalog failed: {:?}", reports[0].error);
+    // gpt-test, gpt-inline-only and gpt-unpriced (gpt-voice is audio output).
+    assert_eq!(reports[0].models_upserted, 3);
+    assert_eq!(reports[0].prices_seen, 0);
+    let enabled: (i64,) =
+        sqlx::query_as("SELECT COUNT(*)::BIGINT FROM upstream_models WHERE enabled")
+            .fetch_one(&env.pool)
+            .await
+            .unwrap();
+    assert_eq!(enabled.0, 3);
+    let price_rows: (i64,) = sqlx::query_as("SELECT COUNT(*)::BIGINT FROM model_prices")
+        .fetch_one(&env.pool)
+        .await
+        .unwrap();
+    assert_eq!(price_rows.0, 0, "o job de catálogo não grava preços");
+
+    // 20:00 job (prices): models.dev for gpt-test, inline raw fallback for
+    // gpt-inline-only; gpt-unpriced stays without a price.
+    let reports = sync_prices(&env.pool, &env.state.http, &env.state.config).await;
+    assert_eq!(reports.len(), 1);
+    assert!(reports[0].ok, "prices failed: {:?}", reports[0].error);
+    assert_eq!(reports[0].models_seen, 3);
+    assert_eq!(reports[0].prices_seen, 2);
+    let models_dev_url = format!("{}/models.dev.json", env.mock_base);
+    let models_url = format!("{}/v1/models", env.mock_base);
+    let rows: Vec<(String, Value, Option<String>)> =
+        sqlx::query_as("SELECT public_id, cost, source_url FROM model_prices ORDER BY public_id")
+            .fetch_all(&env.pool)
+            .await
+            .unwrap();
+    let ids: Vec<&str> = rows.iter().map(|row| row.0.as_str()).collect();
+    assert_eq!(ids, vec!["gpt-inline-only", "gpt-test"]);
+    assert_eq!(rows[1].1["input"], 1.0);
+    assert_eq!(rows[1].1["output"], 10.0);
+    assert_eq!(rows[1].1["tiers"][0]["tier"]["size"], 128_000);
+    assert_eq!(rows[1].2.as_deref(), Some(models_dev_url.as_str()));
+    assert_eq!(rows[0].1["input"], 2.0);
+    assert_eq!(rows[0].1["output"], 20.0);
+    assert_eq!(rows[0].2.as_deref(), Some(models_url.as_str()));
+
+    // Next daily price job picks up the new models.dev prices.
+    *env.mock.models_dev_price.lock().unwrap() = (2.5, 25.0);
+    let reports = sync_prices(&env.pool, &env.state.http, &env.state.config).await;
+    assert_eq!(reports.len(), 1);
+    assert!(reports[0].ok, "prices failed: {:?}", reports[0].error);
+    let (cost, source): (Value, Option<String>) =
+        sqlx::query_as("SELECT cost, source_url FROM model_prices WHERE public_id = 'gpt-test'")
+            .fetch_one(&env.pool)
+            .await
+            .unwrap();
+    assert_eq!(cost["input"], 2.5);
+    assert_eq!(cost["output"], 25.0);
+    assert_eq!(cost["tiers"][0]["input"], 5.0);
+    assert_eq!(source.as_deref(), Some(models_dev_url.as_str()));
+
+    // models.dev down: price job records an error and preserves the prices.
+    let mut broken = (*env.state.config).clone();
+    broken.models_dev_url = format!("{}/missing-models-dev.json", env.mock_base);
+    let reports = sync_prices(&env.pool, &env.state.http, &broken).await;
+    assert_eq!(reports.len(), 1);
+    assert!(!reports[0].ok);
+    let (cost,): (Value,) =
+        sqlx::query_as("SELECT cost FROM model_prices WHERE public_id = 'gpt-test'")
+            .fetch_one(&env.pool)
+            .await
+            .unwrap();
+    assert_eq!(cost["input"], 2.5);
+    let (failed_prices,): (i64,) = sqlx::query_as(
+        "SELECT COUNT(*)::BIGINT FROM model_sync_runs WHERE kind = 'prices' AND status = 'error'",
+    )
+    .fetch_one(&env.pool)
+    .await
+    .unwrap();
+    assert_eq!(failed_prices, 1);
+
+    // Models API down: catalog job records an error and keeps the snapshot.
+    let mut broken = (*env.state.config).clone();
+    broken.upstreams[0].models_url = format!("{}/missing-models.json", env.mock_base);
+    let reports = sync_catalog(&env.pool, &env.state.http, &broken).await;
+    assert_eq!(reports.len(), 1);
+    assert!(!reports[0].ok);
+    let (enabled,): (i64,) =
+        sqlx::query_as("SELECT COUNT(*)::BIGINT FROM upstream_models WHERE enabled")
+            .fetch_one(&env.pool)
+            .await
+            .unwrap();
+    assert_eq!(enabled, 3, "catalog falho deve manter o snapshot anterior");
 }
 
 #[tokio::test]
