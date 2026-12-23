@@ -142,6 +142,7 @@ export function GoalControls({
         planMode: effectivePlanMode(session),
         approvalCount: session?.approvals.length ?? 0,
         questionCount: session?.questions.length ?? 0,
+        mcpSetupCount: session?.mcpSetups?.length ?? 0,
         streaming: streaming !== null,
         activeId,
         conversationId,

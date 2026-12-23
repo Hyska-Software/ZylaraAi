@@ -38,6 +38,9 @@ export type {
   AskUserQuestion,
 } from './AskUserCard';
 
+export { McpSetupCard } from './McpSetupCard';
+export type { McpSetupCardProps, McpSetupSubmitResult } from './McpSetupCard';
+
 export { ContextMeter } from './ContextMeter';
 export type { ContextMeterProps } from './ContextMeter';
 

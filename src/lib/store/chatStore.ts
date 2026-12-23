@@ -3471,6 +3471,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           planMode: effectivePlanMode(session),
           approvalCount: session.approvals.length,
           questionCount: session.questions.length,
+          mcpSetupCount: session.mcpSetups?.length ?? 0,
           streaming: false,
           activeId: get().activeId,
           conversationId,

@@ -35,6 +35,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
 pub mod exec;
+pub mod setup;
 
 /// Versão do protocolo que o cliente fala (MCP 2024-11-05).
 pub const MCP_PROTOCOL_VERSION: &str = "2024-11-05";
@@ -759,6 +760,7 @@ pub struct McpManager {
     tools: RwLock<CachedTools>,
     refresh_lock: tokio::sync::Mutex<()>,
     last_refresh: RwLock<Option<Instant>>,
+    setup: setup::McpSetupRegistry,
 }
 
 impl McpManager {
@@ -773,6 +775,7 @@ impl McpManager {
             tools: RwLock::new(CachedTools::default()),
             refresh_lock: tokio::sync::Mutex::new(()),
             last_refresh: RwLock::new(None),
+            setup: setup::McpSetupRegistry::new(),
         }
     }
 
@@ -786,6 +789,7 @@ impl McpManager {
             tools: RwLock::new(CachedTools::default()),
             refresh_lock: tokio::sync::Mutex::new(()),
             last_refresh: RwLock::new(None),
+            setup: setup::McpSetupRegistry::new(),
         }
     }
 
@@ -1271,6 +1275,27 @@ impl McpManager {
         client.call_tool(&tool.name, arguments).await
     }
 
+    /// Shared registry for pending MCP configuration cards (`mcp_manage`).
+    pub fn setup_registry(&self) -> &setup::McpSetupRegistry {
+        &self.setup
+    }
+
+    pub fn pending_setups_for(&self, conversation_id: &str) -> Vec<crate::domain::McpSetupRequest> {
+        self.setup.pending_for(conversation_id)
+    }
+
+    pub fn get_setup(&self, request_id: &str) -> Option<crate::domain::McpSetupRequest> {
+        self.setup.get(request_id)
+    }
+
+    pub fn resolve_setup(&self, response: setup::McpSetupResponse) -> bool {
+        self.setup.resolve(response)
+    }
+
+    pub fn cancel_setups_for_conversation(&self, conversation_id: &str) -> usize {
+        self.setup.cancel_for_conversation(conversation_id)
+    }
+
     /// Seeds cached tools/config without spawning processes (unit tests only).
     #[cfg(test)]
     pub(crate) fn seed_for_test(
@@ -1292,6 +1317,7 @@ impl McpManager {
 
     /// Kills every child process and clears runtime caches (app shutdown).
     pub fn shutdown(&self) {
+        self.setup.cancel_all();
         let clients: Vec<Arc<McpClient>> = self
             .clients
             .lock()

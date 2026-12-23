@@ -63,6 +63,7 @@ describe('goalRunner — decisão de autocontinuação', () => {
     ['modo Plano', { planMode: true }],
     ['aprovação pendente', { approvalCount: 1 }],
     ['pergunta pendente', { questionCount: 1 }],
+    ['configuração MCP pendente', { mcpSetupCount: 1 }],
     ['objetivo pausado', { goal: goal({ status: 'paused' }) }],
     ['continuidade manual', { goal: goal({ autoContinue: false }) }],
     ['orçamento esgotado', { goal: goal({ rounds: 25 }) }],

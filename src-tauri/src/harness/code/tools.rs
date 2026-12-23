@@ -142,6 +142,9 @@ pub async fn execute(ctx: &ToolCtx, call: &ToolCallRecord) -> ToolOutcome {
                 .await;
         }
     }
+    if call.name == "mcp_manage" {
+        return crate::tools::mcp_admin::run_code(&call_ctx, &args).await;
+    }
     if call.name.starts_with("mcp__") {
         return crate::tools::code::exec::run_mcp(&call_ctx, &call.name, args).await;
     }

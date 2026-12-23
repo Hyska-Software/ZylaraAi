@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { sessionPendingCount } from '@/lib/store/codeStore';
 import {
   Bot,
   CircleDot,
@@ -516,12 +517,9 @@ export function CodeSessionHeader() {
   const title = activeConversation?.title ?? t('code:header.newSession');
   // Aprovação/pergunta pendente precisa ser descobrível mesmo com o card fora
   // da viewport (WORKBENCH §9: badge âmbar na aba/header).
-  const pendingApprovals = useCodeStore((state) => {
-    if (!activeId) return 0;
-    const session = state.byConversation[activeId];
-    if (!session) return 0;
-    return session.approvals.length + session.questions.length;
-  });
+  const pendingApprovals = useCodeStore((state) =>
+    activeId ? sessionPendingCount(state.byConversation[activeId]) : 0,
+  );
   // Objetivo persistento da sessão ativa (docs/goals/code-goals): o badge só
   // aparece quando há objetivo e ele não está concluído (PLAN §10.6).
   const activeGoal = useCodeStore((state) =>

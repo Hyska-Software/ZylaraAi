@@ -200,6 +200,24 @@ pub enum TurnEvent {
         answers: Vec<crate::domain::AskUserAnswer>,
         skipped: bool,
     },
+    /// O agente pediu ao usuário para revisar/preencher a configuração de um
+    /// servidor MCP (`mcp_manage` action `configure`).
+    McpSetupRequested {
+        request: crate::domain::McpSetupRequest,
+    },
+    /// O card de configuração MCP foi salvo/testado, cancelado ou expirou.
+    McpSetupResolved {
+        request_id: String,
+        action: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        server_name: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        status: Option<String>,
+        #[serde(default)]
+        tools_count: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+    },
 
     /* ------------------------------------------------------------------ */
     /* Subagent live transcript (retained child conversation)              */

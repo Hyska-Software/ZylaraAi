@@ -6,6 +6,7 @@ import type { ApprovalRequest, CodeSessionState, GoalView } from '@/lib/types';
 const mocks = vi.hoisted(() => ({
   respondApproval: vi.fn(),
   respondQuestion: vi.fn(),
+  respondMcpSetup: vi.fn(),
   getCodeSessionState: vi.fn(),
   updateGoal: vi.fn(),
 }));
@@ -87,6 +88,7 @@ beforeEach(() => {
   mocks.respondApproval.mockResolvedValue(true);
   mocks.getCodeSessionState.mockResolvedValue(snapshot());
   mocks.respondQuestion.mockResolvedValue(true);
+  mocks.respondMcpSetup.mockResolvedValue({ action: 'cancelled', tools: [] });
   mocks.updateGoal.mockResolvedValue(snapshot());
   useUiStore.setState({ codeGoalOpen: false, codeView: 'session', goalDialog: null, layoutMode: 'chat' });
 });
@@ -119,6 +121,49 @@ describe('CodeSessionCards — computer assistance', () => {
     } } });
     render(<CodeSessionCards conversationId="c-1" />);
     expect(screen.queryByRole('button', { name: 'Abrir ambiente para ajudar' })).toBeNull();
+  });
+});
+
+describe('CodeSessionCards — MCP setup', () => {
+  it('renderiza o card de configuração MCP pendente e cancela pelo store', async () => {
+    useCodeStore.setState({
+      byConversation: {
+        'c-1': {
+          ...emptyCodeSession('c-1'),
+          mcpSetups: [
+            {
+              id: 'setup-1',
+              conversationId: 'c-1',
+              toolCallId: 'call-1',
+              createdAt: 1,
+              server: {
+                name: 'github',
+                existing: false,
+                command: 'npx',
+                args: ['-y', '@modelcontextprotocol/server-github'],
+                cwd: null,
+                enabled: true,
+                envKeys: [],
+                envRequirements: [{ key: 'GITHUB_TOKEN', required: true, secret: true }],
+                notes: null,
+                sourceUrl: null,
+              },
+            },
+          ],
+        },
+      },
+    });
+    render(<CodeSessionCards conversationId="c-1" />);
+    expect(
+      screen.getByRole('region', { name: 'Configurar servidor MCP github' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() =>
+      expect(mocks.respondMcpSetup).toHaveBeenCalledWith('setup-1', 'cancel', undefined),
+    );
+    await waitFor(() =>
+      expect(useCodeStore.getState().byConversation['c-1'].mcpSetups).toHaveLength(0),
+    );
   });
 });
 

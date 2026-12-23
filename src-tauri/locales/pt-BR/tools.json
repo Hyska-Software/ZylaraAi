@@ -233,6 +233,8 @@
   "tools.exec.approvals.killJob": "Encerrar job em background?",
   "tools.exec.approvals.killJobDetail": "encerrar {job_id}: {reason}",
   "tools.exec.approvals.mcpDetail": "Servidor MCP: {server}\nFerramenta: {tool}\nArgumentos:\n{args}",
+  "tools.mcpAdmin.removeTitle": "Remover servidor MCP {name}?",
+  "tools.mcpAdmin.removeDetail": "Isso encerra o processo do servidor e remove a configuração dele do mcp.json, incluindo as variáveis de ambiente salvas.",
   "tools.exec.approvals.planApproveGoal": "Executar como Objetivo",
   "tools.exec.approvals.planApproveReview": "Aprovar e revisar cada edição",
   "tools.exec.approvals.planApproveRun": "Aprovar e executar",

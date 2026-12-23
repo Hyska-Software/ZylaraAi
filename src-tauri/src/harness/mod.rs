@@ -6388,7 +6388,10 @@ fn merge_cancelled_attempt(
 async fn execute_tools(runtime: &ToolRuntime, calls: &[ToolCallRecord]) -> Vec<ToolOutcome> {
     // MCP calls may pause for interactive approval and can race each other;
     // keep the Code contract and run a batch containing MCP sequentially.
-    if calls.iter().any(|call| call.name.starts_with("mcp__")) {
+    if calls
+        .iter()
+        .any(|call| call.name.starts_with("mcp__") || call.name == "mcp_manage")
+    {
         let mut outcomes = Vec::with_capacity(calls.len());
         for call in calls {
             outcomes.push(tools::execute(runtime, call).await);
@@ -16666,7 +16669,7 @@ mod agent_loop_tests {
     }
 
     /// Subagente (somente leitura) não recebe a tool `goal`; o turno de topo
-    /// recebe (26 tools no catálogo Code, incluindo `validate_ui`).
+    /// recebe (27 tools no catálogo Code, incluindo `validate_ui` e `mcp_manage`).
     #[test]
     fn subagent_catalog_excludes_the_goal_tool() {
         let mut context = code::context::CodeTurnContext::default();
@@ -16678,10 +16681,11 @@ mod agent_loop_tests {
             .collect();
         assert!(top_level.contains(&"goal"));
         assert!(top_level.contains(&"validate_ui"));
+        assert!(top_level.contains(&"mcp_manage"));
         let expected = if crate::tools::composio::composio_ready() {
-            31
+            32
         } else {
-            26
+            27
         };
         assert_eq!(top_level.len(), expected, "catálogo Code");
         let subagent: Vec<&str> = code_enabled_specs(&context, &settings, 1, false)
@@ -16697,6 +16701,10 @@ mod agent_loop_tests {
         assert!(
             !subagent.contains(&"install_plugin"),
             "subagente não instala plugins no host"
+        );
+        assert!(
+            !subagent.contains(&"mcp_manage"),
+            "subagente não configura servidores MCP"
         );
         assert!(
             !subagent.contains(&"composio__multi_execute"),
@@ -16721,6 +16729,10 @@ mod agent_loop_tests {
 
         let shell_tools = crate::tools::registry::SHELL_TOOL_NAMES;
         let default_allowed = code_agent_allowed_tools(&agent, &[]);
+        assert!(
+            default_allowed.iter().any(|item| item == "mcp_manage"),
+            "default tool catalog should include mcp_manage"
+        );
         for name in shell_tools {
             assert!(!default_allowed.iter().any(|item| item == name), "default exposed {name}");
         }
@@ -16733,7 +16745,7 @@ mod agent_loop_tests {
         agent.capabilities.tools = Some(vec!["run_checks".into()]);
         let allowlisted = code_agent_allowed_tools(&agent, &[]);
         assert!(allowlisted.iter().any(|item| item == "run_checks"));
-        for name in ["run_command", "job_list", "job_output", "job_kill"] {
+        for name in ["run_command", "job_list", "job_output", "job_kill", "mcp_manage"] {
             assert!(!allowlisted.iter().any(|item| item == name), "tool allowlist leaked {name}");
         }
         agent.capabilities.tools = None;

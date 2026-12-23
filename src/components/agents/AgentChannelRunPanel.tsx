@@ -14,6 +14,7 @@ import { AgentTaskResponseForm } from './AgentTaskResponseForm';
 import { AgentSubagentsDialog } from './AgentSubagentsDialog';
 import { CodeSessionCards } from '@/components/code/CodeAgentWidgets';
 import { useCodeStore } from '@/lib/store';
+import { sessionPendingCount } from '@/lib/store/codeStore';
 
 const terminal = new Set(['completed', 'failed', 'cancelled']);
 const leaderWorking = new Set<AgentChannelRun['status']>(['leader_turn', 'synthesizing']);
@@ -26,10 +27,9 @@ function mergeRun(runs: AgentChannelRun[], incoming: AgentChannelRun): AgentChan
 }
 
 function RunPendingActions({ conversationId }: { conversationId: string }) {
-  const pending = useCodeStore((state) => {
-    const session = state.byConversation[conversationId];
-    return Boolean(session && (session.approvals.length || session.questions.length));
-  });
+  const pending = useCodeStore((state) =>
+    Boolean(sessionPendingCount(state.byConversation[conversationId]) > 0),
+  );
   return pending ? <CodeSessionCards conversationId={conversationId} /> : null;
 }
 

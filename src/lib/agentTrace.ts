@@ -346,6 +346,7 @@ const TOOL_FAMILY_KEYS: Record<string, string> = {
   composio__multi_execute: 'chat:trace.families.composio',
   composio__connections: 'chat:trace.families.composio',
   composio__wait: 'chat:trace.families.composio',
+  mcp_manage: 'chat:trace.families.mcp',
 };
 
 /** Human family of a tool (e.g. `run_command` → "Shell"). */
@@ -391,6 +392,7 @@ const TOOL_ACTIVITY_KEYS: Record<string, string> = {
   composio__multi_execute: 'chat:trace.activity.composio__multi_execute',
   composio__connections: 'chat:trace.activity.composio__connections',
   composio__wait: 'chat:trace.activity.composio__wait',
+  mcp_manage: 'chat:trace.activity.mcp_manage',
 };
 
 /** Present-tense status phrase of a tool (fallback to its family). */
@@ -1492,6 +1494,35 @@ export function describeCodeTool(tool: ToolCallRecord): CodeToolLabel {
           : t('chat:trace.verb.agentUpdated'),
         codeArg(tool, 'agentId'),
       );
+    case 'mcp_manage': {
+      const action = codeArg(tool, 'action');
+      const name = codeArg(tool, 'name');
+      if (tool.status === 'running') {
+        return make(t('chat:trace.activity.mcp_manage'), name);
+      }
+      if (failed) {
+        switch (action) {
+          case 'configure':
+            return make(t('chat:trace.verb.mcpConfigureFailed'), name);
+          case 'test':
+            return make(t('chat:trace.verb.mcpTestFailed'), name);
+          case 'remove':
+            return make(t('chat:trace.verb.mcpRemoveFailed'), name);
+          default:
+            return make(t('chat:trace.verb.mcpManageFailed'), name);
+        }
+      }
+      switch (action) {
+        case 'configure':
+          return make(t('chat:trace.verb.mcpConfigured'), name);
+        case 'test':
+          return make(t('chat:trace.verb.mcpTested'), name);
+        case 'remove':
+          return make(t('chat:trace.verb.mcpRemoved'), name);
+        default:
+          return make(t('chat:trace.verb.mcpListed'));
+      }
+    }
     default: {
       const mcp = parseMcpWireName(tool.name);
       if (mcp) {

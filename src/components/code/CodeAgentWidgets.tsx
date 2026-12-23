@@ -15,6 +15,7 @@ import {
   CacheHitChip,
   ContextMeter,
   GoalAttentionCard,
+  McpSetupCard,
   PlanCard,
   type ApprovalDecisionOptions,
   type PlanAction,
@@ -57,6 +58,7 @@ export function CodeSessionCards({ conversationId }: { conversationId: string })
   const session = useCodeStore((state) => state.byConversation[conversationId]);
   const respondApproval = useCodeStore((state) => state.respondApproval);
   const respondQuestion = useCodeStore((state) => state.respondQuestion);
+  const respondMcpSetup = useCodeStore((state) => state.respondMcpSetup);
   const layoutMode = useUiStore((state) => state.layoutMode);
   const [responding, setResponding] = useState<string | null>(null);
   /** Ação do objetivo aplicando (dispensa duplo clique nas ações do card). */
@@ -67,6 +69,7 @@ export function CodeSessionCards({ conversationId }: { conversationId: string })
   if (!session) return null;
   const planApprovals = session.approvals.filter((approval) => approval.tool === 'submit_plan');
   const otherApprovals = session.approvals.filter((approval) => approval.tool !== 'submit_plan');
+  const mcpSetups = session.mcpSetups ?? [];
   const goal = session.goal;
   const goalBlocker = goalExecutionBlocker(goal);
   /* Card de atenção do objetivo (PLAN §10.5): só para estados que exigem decisão
@@ -78,6 +81,7 @@ export function CodeSessionCards({ conversationId }: { conversationId: string })
     planApprovals.length === 0 &&
     otherApprovals.length === 0 &&
     session.questions.length === 0 &&
+    mcpSetups.length === 0 &&
     !showGoalAttention
   ) {
     return null;
@@ -145,7 +149,9 @@ export function CodeSessionCards({ conversationId }: { conversationId: string })
         ? t('code:cards.announcement.approval')
         : session.questions.length > 0
           ? t('code:cards.announcement.question')
-          : '';
+          : mcpSetups.length > 0
+            ? t('code:cards.announcement.mcpSetup')
+            : '';
 
   return (
     <div className="mt-3 flex flex-col gap-3">
@@ -228,6 +234,14 @@ export function CodeSessionCards({ conversationId }: { conversationId: string })
           </div>
         );
       })}
+      {mcpSetups.map((request) => (
+        <McpSetupCard
+          key={request.id}
+          request={request}
+          onSubmit={(input) => respondMcpSetup(conversationId, request.id, 'save', input)}
+          onCancel={() => respondMcpSetup(conversationId, request.id, 'cancel')}
+        />
+      ))}
       {showGoalAttention && goal ? (
         <GoalAttentionCard
           goal={goal}

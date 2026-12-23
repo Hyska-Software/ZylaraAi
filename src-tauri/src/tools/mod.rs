@@ -20,6 +20,7 @@ pub mod composio;
 pub mod create_file;
 pub mod fetch_url;
 pub mod genui;
+pub mod mcp_admin;
 pub mod memory;
 pub mod pipeline;
 pub mod plugins;
@@ -258,6 +259,11 @@ pub fn definitions(options: &TurnOptions) -> Vec<ToolDefinition> {
         if options.plugin_creator {
             tools.push(plugins_studio::definition());
         }
+    }
+    // MCP server administration is top-level only: subagents never configure
+    // host servers or ask the user for secrets.
+    if options.delegation_depth == 0 {
+        tools.push(mcp_admin::definition());
     }
     if options.agent_memory {
         tools.push(memory::definition());
@@ -593,6 +599,7 @@ pub async fn execute(rt: &ToolRuntime, call: &ToolCallRecord) -> ToolOutcome {
         ),
         // Preparar um plugin (desativado) para o usuário ativar depois.
         "install_plugin" => plugins::run_chat(rt, &arguments).await,
+        "mcp_manage" => mcp_admin::run_chat(rt, &call.id, &arguments).await,
         // Plugin Studio is only callable in Plugin Creator mode.
         "plugin_studio" if !rt.options.plugin_creator => ToolOutcome::error(
             "TOOL_UNAVAILABLE: plugin_studio requires Plugin Creator mode",
@@ -809,6 +816,7 @@ mod tests {
             "read_artifact",
             "validate_ui",
             "install_plugin",
+            "mcp_manage",
         ]
         .iter()
         .map(|name| (*name).to_string())
@@ -832,6 +840,7 @@ mod tests {
             "read_artifact",
             "validate_ui",
             "install_plugin",
+            "mcp_manage",
         ]
         .iter()
         .map(|name| (*name).to_string())

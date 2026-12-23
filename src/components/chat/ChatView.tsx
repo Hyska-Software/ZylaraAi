@@ -8,6 +8,7 @@ import { useReduceMotion } from '@/components/layout/hooks';
 import { providerSupportsPlan } from '@/lib/catalog';
 import { isConversationVisibleIn } from '@/lib/conversations';
 import { selectActiveMessages, useAppStore, useChatStore, useCodeStore, useUiStore } from '@/lib/store';
+import { sessionPendingCount } from '@/lib/store/codeStore';
 import type { ChatMessage, CompactionMark } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { LoadingSkeleton } from './LoadingSkeleton';
@@ -159,12 +160,9 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
   // (WORKBENCH §9 — antes o card ficava fora da viewport e a revisão expirava).
   // O gate não depende do layout: um pedido pendente precisa continuar
   // operável mesmo se a UI trocar de layout no meio do turno.
-  const pendingGateCount = useCodeStore((state) => {
-    if (!activeId) return 0;
-    const session = state.byConversation[activeId];
-    if (!session) return 0;
-    return session.approvals.length + session.questions.length;
-  });
+  const pendingGateCount = useCodeStore((state) =>
+    activeId ? sessionPendingCount(state.byConversation[activeId]) : 0,
+  );
   const planUpdatedAt = useCodeStore((state) =>
     activeId ? (state.byConversation[activeId]?.plan?.updatedAt ?? 0) : 0,
   );

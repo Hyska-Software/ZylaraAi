@@ -233,6 +233,8 @@
   "tools.exec.approvals.killJob": "¿Detener el trabajo en segundo plano?",
   "tools.exec.approvals.killJobDetail": "detener {job_id}: {reason}",
   "tools.exec.approvals.mcpDetail": "Servidor MCP: {server}\nHerramienta: {tool}\nArgumentos:\n{args}",
+  "tools.mcpAdmin.removeTitle": "¿Eliminar el servidor MCP {name}?",
+  "tools.mcpAdmin.removeDetail": "Esto detiene el proceso del servidor y elimina su configuración de mcp.json, incluidas sus variables de entorno guardadas.",
   "tools.exec.approvals.planApproveGoal": "Ejecutar como objetivo",
   "tools.exec.approvals.planApproveReview": "Aprobar y revisar cada edición",
   "tools.exec.approvals.planApproveRun": "Aprobar y ejecutar",

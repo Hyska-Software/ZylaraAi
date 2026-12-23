@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   setCreatorMode: vi.fn(),
   setPermissionMode: vi.fn(),
   respondApproval: vi.fn(),
+  respondMcpSetup: vi.fn(),
   createGoal: vi.fn(),
   updateGoal: vi.fn(),
   listGoalRounds: vi.fn(),
@@ -57,6 +58,74 @@ describe('codeStore — eventos de sessão', () => {
       assistantMessageId: 'assistant-1',
     });
     expect(useCodeStore.getState().byConversation['chat-1']).toBeUndefined();
+  });
+});
+
+describe('codeStore — ações de configuração MCP', () => {
+  const setup = {
+    id: 'setup-1',
+    conversationId: 'c-1',
+    toolCallId: 'call-1',
+    createdAt: 1,
+    server: {
+      name: 'github',
+      existing: false,
+      command: 'npx',
+      args: ['-y', '@modelcontextprotocol/server-github'],
+      cwd: null,
+      enabled: true,
+      envKeys: [],
+      envRequirements: [{ key: 'GITHUB_TOKEN', required: true, secret: true }],
+      notes: null,
+      sourceUrl: null,
+    },
+  };
+
+  it('remove o card quando o backend salva e envia o input mascarado', async () => {
+    useCodeStore.setState({
+      byConversation: {
+        'c-1': { ...emptyCodeSession('c-1'), mcpSetups: [setup] },
+      },
+    });
+    mocks.respondMcpSetup.mockResolvedValue({ action: 'saved', server: null, tools: [] });
+    const input = {
+      name: 'github',
+      command: 'npx',
+      args: ['-y', '@modelcontextprotocol/server-github'],
+      cwd: null,
+      enabled: true,
+      env: { GITHUB_TOKEN: 'secret-value' },
+      keepEnv: [],
+    };
+    const result = await useCodeStore
+      .getState()
+      .respondMcpSetup('c-1', 'setup-1', 'save', input);
+    expect(result).toEqual({ ok: true });
+    expect(mocks.respondMcpSetup).toHaveBeenCalledWith('setup-1', 'save', input);
+    expect(useCodeStore.getState().byConversation['c-1'].mcpSetups).toHaveLength(0);
+  });
+
+  it('mantém o card quando o salvamento falha', async () => {
+    useCodeStore.setState({
+      byConversation: {
+        'c-1': { ...emptyCodeSession('c-1'), mcpSetups: [setup] },
+      },
+    });
+    mocks.respondMcpSetup.mockRejectedValue(new Error('MCP_SAVE_FAILED'));
+    const result = await useCodeStore
+      .getState()
+      .respondMcpSetup('c-1', 'setup-1', 'save', {
+        name: 'github',
+        command: 'npx',
+        args: [],
+        cwd: null,
+        enabled: true,
+        env: {},
+        keepEnv: [],
+      });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('MCP_SAVE_FAILED');
+    expect(useCodeStore.getState().byConversation['c-1'].mcpSetups).toHaveLength(1);
   });
 });
 

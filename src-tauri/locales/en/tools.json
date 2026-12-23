@@ -233,6 +233,8 @@
   "tools.exec.approvals.killJob": "Stop background job?",
   "tools.exec.approvals.killJobDetail": "stop {job_id}: {reason}",
   "tools.exec.approvals.mcpDetail": "MCP server: {server}\nTool: {tool}\nArguments:\n{args}",
+  "tools.mcpAdmin.removeTitle": "Remove MCP server {name}?",
+  "tools.mcpAdmin.removeDetail": "This stops the server process and removes its configuration from mcp.json, including its stored environment variables.",
   "tools.exec.approvals.planApproveGoal": "Run as goal",
   "tools.exec.approvals.planApproveReview": "Approve and review each edit",
   "tools.exec.approvals.planApproveRun": "Approve and run",

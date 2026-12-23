@@ -76,6 +76,7 @@ pub async fn run(ctx: &ToolCtx, exec: ToolExec, args: Value) -> ToolOutcome {
         ToolExec::InstallPlugin => crate::tools::plugins::run_code(ctx, &args).await,
         ToolExec::ValidatePlugin => crate::tools::plugins::run_validate(ctx, &args),
         ToolExec::PluginStudio => crate::tools::plugins_studio::run_code(ctx, &args).await,
+        ToolExec::McpManage => crate::tools::mcp_admin::run_code(ctx, &args).await,
         ToolExec::ComposioSearch => {
             crate::tools::composio::run_code(ctx, "composio__search", &args).await
         }

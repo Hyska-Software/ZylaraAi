@@ -63,6 +63,7 @@ import type {
   ArtifactThumbnail,
   AskUserAnswer,
   McpServerInput,
+  McpSetupOutcome,
   McpStatus,
   ComposioConnectionList,
   ComposioStatus,
@@ -474,6 +475,12 @@ export const api = {
   mcpSetServerEnabled: (name: string, enabled: boolean) =>
     invoke<McpStatus>('mcp_set_server_enabled', { name, enabled }),
   mcpRemoveServer: (name: string) => invoke<McpStatus>('mcp_remove_server', { name }),
+  respondMcpSetup: (requestId: string, action: 'save' | 'cancel', input?: McpServerInput) =>
+    invoke<McpSetupOutcome>('respond_mcp_setup', {
+      requestId,
+      action,
+      input: input ?? null,
+    }),
   /* -------- Composio apps (F1) -------- */
   composioStatus: () => invoke<ComposioStatus>('composio_status'),
   composioSetKey: (key: string | null) =>

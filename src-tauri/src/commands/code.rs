@@ -140,6 +140,7 @@ async fn session_state(state: &AppState, conversation_id: &str) -> Result<CodeSe
 
     let approvals = pending_approvals_for(state, conversation_id);
     let questions = pending_questions_for(state, conversation_id);
+    let mcp_setups = state.mcp.pending_setups_for(conversation_id);
 
     // Objetivo da sessão: fold de `goal/state` **já degradado** quando a última
     // rodada morreu sem `goal/round` (leitura, nunca grava — PLAN §6.3).
@@ -189,6 +190,7 @@ async fn session_state(state: &AppState, conversation_id: &str) -> Result<CodeSe
         jobs: state.jobs.list(conversation_id),
         approvals,
         questions,
+        mcp_setups,
     })
 }
 
@@ -1748,7 +1750,8 @@ pub async fn goal_can_continue(
     let plan_mode = crate::harness::code::session::plan_mode_active(&state.db, &conversation_id)
         .map_err(map_err)?;
     let pending_approval = !pending_approvals_for(&state, &conversation_id).is_empty()
-        || !pending_questions_for(&state, &conversation_id).is_empty();
+        || !pending_questions_for(&state, &conversation_id).is_empty()
+        || !state.mcp.pending_setups_for(&conversation_id).is_empty();
     let facts = ContinuationFacts {
         is_code: is_code_session(&conversation),
         goal: goal.as_ref(),

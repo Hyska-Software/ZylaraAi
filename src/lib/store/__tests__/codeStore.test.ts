@@ -16,6 +16,7 @@ import type {
   FileChange,
   GoalView,
   JobView,
+  McpSetupRequest,
   TurnEvent,
 } from '../../types';
 
@@ -394,6 +395,57 @@ describe('codeStore reducer', () => {
     expect(state.questionAnswers['ask-1'].skipped).toBe(false);
     expect(isCodeEvent({ type: 'question_requested', request })).toBe(true);
   });
+
+  it('tracks pending MCP setup cards and restores them from the snapshot', () => {
+    const request: McpSetupRequest = {
+      id: 'setup-1',
+      conversationId: 'conv-1',
+      toolCallId: 'call-1',
+      createdAt: 1,
+      server: {
+        name: 'github',
+        existing: false,
+        command: 'npx',
+        args: ['-y', '@modelcontextprotocol/server-github'],
+        cwd: null,
+        enabled: true,
+        envKeys: [],
+        envRequirements: [{ key: 'GITHUB_TOKEN', required: true, secret: true }],
+        notes: null,
+        sourceUrl: null,
+      },
+    };
+    let state = emptyCodeSession('conv-1');
+    expect(state.mcpSetups).toEqual([]);
+    state = applyCodeEvent(state, { type: 'mcp_setup_requested', request });
+    expect(state.mcpSetups).toHaveLength(1);
+    expect(state.mcpSetups[0].server.name).toBe('github');
+    expect(isCodeEvent({ type: 'mcp_setup_requested', request })).toBe(true);
+    state = applyCodeEvent(state, {
+      type: 'mcp_setup_resolved',
+      requestId: 'setup-1',
+      action: 'saved',
+      serverName: 'github',
+      status: 'connected',
+      toolsCount: 2,
+    });
+    expect(state.mcpSetups).toHaveLength(0);
+    expect(isCodeEvent({ type: 'mcp_setup_resolved', requestId: 'setup-1', action: 'saved' })).toBe(
+      true,
+    );
+
+    const snapshot: CodeSessionState = {
+      conversationId: 'conv-1',
+      permissionMode: 'edit',
+      planMode: false,
+      todos: [],
+      jobs: [],
+      approvals: [],
+      mcpSetups: [request],
+    };
+    expect(fromSnapshot(snapshot, undefined).mcpSetups).toEqual([request]);
+  });
+
   it('restores the authoritative snapshot from the backend', () => {
     const snapshot: CodeSessionState = {
       conversationId: 'conv-1',

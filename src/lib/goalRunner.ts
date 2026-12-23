@@ -16,6 +16,8 @@ export interface GoalContinuationInput {
   planMode: boolean;
   approvalCount: number;
   questionCount: number;
+  /** Pending `mcp_manage` setup cards block automatic continuation too. */
+  mcpSetupCount?: number;
   streaming: boolean;
   activeId: string | null;
   conversationId: string;
@@ -42,7 +44,9 @@ export function shouldContinueGoal(input: GoalContinuationInput): boolean {
   if (input.activeId !== input.conversationId) return false;
   if (input.streaming) return false;
   if (input.planMode) return false;
-  if (input.approvalCount > 0 || input.questionCount > 0) return false;
+  if (input.approvalCount > 0 || input.questionCount > 0 || (input.mcpSetupCount ?? 0) > 0) {
+    return false;
+  }
   if (goal.status !== 'active' || !goal.autoContinue) return false;
   return goal.rounds < goal.maxRounds;
 }
@@ -54,7 +58,9 @@ export function canStartGoalRound(input: Omit<GoalContinuationInput, 'layoutMode
   if (input.activeId !== input.conversationId) return false;
   if (input.streaming) return false;
   if (input.planMode) return false;
-  if (input.approvalCount > 0 || input.questionCount > 0) return false;
+  if (input.approvalCount > 0 || input.questionCount > 0 || (input.mcpSetupCount ?? 0) > 0) {
+    return false;
+  }
   return goal.status === 'active' && goal.rounds < goal.maxRounds;
 }
 

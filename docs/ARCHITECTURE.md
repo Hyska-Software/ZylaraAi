@@ -505,11 +505,21 @@ Same loop as Chat, with `TurnPayload.profile = "code"` (only in a Code session).
    Autonomous with the standard persisted scopes, and Chat always asks unless a persisted
    rule allows it; unavailable in subagents). The runtime status never returns `env`
    values to the renderer, and `tools/call` only accepts discovered tools of enabled servers.
+   `mcp_manage` (`list`/`configure`/`test`/`remove`) lets the agent manage those servers in
+   Chat, Code and Agents: it can research the official command/args/env keys with
+   `web_search`/`fetch_url` and propose a configuration, but `configure` never accepts secret
+   values and only opens a pending `McpSetupCard` (`mcp_setup_requested`, answered by
+   `respond_mcp_setup`). The user types env values in masked fields; the backend saves and tests
+   with `McpManager::save_server` and returns a redacted status/tools/error result. Pending
+   requests live in `McpManager`, appear in `CodeSessionState.mcpSetups`, and block goal
+   continuation. `remove` always requires an explicit confirmation card. `mcp_manage` is
+   excluded from subagents and can be restricted by the agent's `tools` allowlist.
    The model does **not** receive commit/push.
 4. **Policy and approval** (`policy/`): `read_only`/`review`/`edit`/`autonomous` modes + Plan overlay
    + persisted rules. New sessions start in the configured default mode (Autonomous from the factory).
    In Autonomous no command/edit/secret/computer/MCP confirmation is requested (explicit
-   denial rules and Plan mode still apply); in the other modes every mutation goes
+   denial rules and Plan mode still apply; `mcp_manage` configure still needs the user setup
+   card and remove still needs an explicit confirmation card); in the other modes every mutation goes
    through `policy::decide` → `ApprovalRegistry` (`approval_requested` event, timeline card,
    `respond_approval`) or denial with a stable code. Timeout/cancellation resolve as fail-closed;
    plan review is the exception and waits for the decision without a deadline.

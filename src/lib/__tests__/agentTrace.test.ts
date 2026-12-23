@@ -1322,6 +1322,35 @@ describe('MCP tool labels', () => {
     );
   });
 
+  it('maps mcp_manage actions to friendly labels', () => {
+    expect(toolFamilyLabel('mcp_manage')).toBe('MCP');
+    expect(toolActivityLabel('mcp_manage')).toBe('Configurando servidores MCP');
+    expect(
+      describeCodeTool(tool({ name: 'mcp_manage', arguments: '{"action":"configure","name":"github"}' })),
+    ).toMatchObject({ verb: 'Configurou servidor MCP', detail: 'github' });
+    expect(
+      describeCodeTool(
+        tool({
+          name: 'mcp_manage',
+          status: 'running',
+          arguments: '{"action":"configure","name":"github"}',
+        }),
+      ),
+    ).toMatchObject({ verb: 'Configurando servidores MCP', detail: 'github' });
+    expect(
+      describeCodeTool(
+        tool({
+          name: 'mcp_manage',
+          status: 'error',
+          arguments: '{"action":"test","name":"github"}',
+        }),
+      ).verb,
+    ).toBe('O teste do servidor MCP falhou');
+    expect(
+      describeCodeTool(tool({ name: 'mcp_manage', arguments: '{"action":"list"}' })).verb,
+    ).toBe('Listou servidores MCP');
+  });
+
   it('renders compact rows with the friendly MCP label', () => {
     const entries = buildAgentTrace({
       reasoning: '',

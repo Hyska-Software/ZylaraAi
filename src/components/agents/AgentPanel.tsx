@@ -37,6 +37,7 @@ import {
   type SortableListApi,
 } from '@/components/ui';
 import { api } from '@/lib/api';
+import { sessionPendingCount } from '@/lib/store/codeStore';
 import {
   SIDE_PANEL_WIDTH_DEFAULT,
   SIDE_PANEL_WIDTH_MIN,
@@ -165,7 +166,7 @@ export function AgentPanel() {
       useCodeStore.getState().byConversation,
     )) {
       if (!agentConversationIds.has(conversationId)) continue;
-      pending += session.approvals.length + session.questions.length;
+      pending += sessionPendingCount(session);
     }
     let tasks = 0;
     try {

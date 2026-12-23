@@ -38,6 +38,7 @@ export const AGENT_TOOL_OPTIONS: Array<{
   { name: 'list_artifacts', labelKey: 'editor.tools.list_artifacts', groupKey: 'editor.toolGroups.biblioteca' },
   { name: 'read_artifact', labelKey: 'editor.tools.read_artifact', groupKey: 'editor.toolGroups.biblioteca' },
   { name: 'validate_ui', labelKey: 'editor.tools.validate_ui', groupKey: 'editor.toolGroups.interface' },
+  { name: 'mcp_manage', labelKey: 'editor.tools.mcp_manage', groupKey: 'editor.toolGroups.mcp' },
   { name: 'memory', labelKey: 'editor.tools.memory', groupKey: 'editor.toolGroups.memoria' },
   { name: 'delegate_task', labelKey: 'editor.tools.delegate_task', groupKey: 'editor.toolGroups.delegacao' },
   { name: 'task_list', labelKey: 'editor.tools.task_list', groupKey: 'editor.toolGroups.delegacao' },

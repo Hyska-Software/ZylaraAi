@@ -6,6 +6,7 @@ import {
   ListChecks,
   MessageSquare,
   RefreshCw,
+  Server,
   Sparkles,
   Square,
   Timer,
@@ -143,6 +144,16 @@ export function AgentWorkView() {
     () =>
       Object.values(codeSessions).flatMap((session) =>
         session.questions.map((question) => ({ conversationId: session.conversationId, question })),
+      ),
+    [codeSessions],
+  );
+  const mcpSetups = useMemo(
+    () =>
+      Object.values(codeSessions).flatMap((session) =>
+        (session.mcpSetups ?? []).map((setup) => ({
+          conversationId: session.conversationId,
+          setup,
+        })),
       ),
     [codeSessions],
   );
@@ -312,12 +323,28 @@ export function AgentWorkView() {
                 }
               />
             ))}
+            {mcpSetups.map(({ conversationId, setup }, index) => (
+              <Row
+                key={setup.id}
+                icon={<Server className="size-4" />}
+                title={t('workView.mcpSetup', { name: setup.server.name })}
+                meta={activityConversationLabel(conversations, agents, conversationId)}
+                delay={(approvals.length + questions.length + index) * 30}
+                badge={{ label: t('workView.configure'), tone: 'accent' }}
+                action={
+                  <Button size="sm" onClick={() => focus(conversationId)}>
+                    {t('workView.open')}
+                  </Button>
+                }
+              />
+            ))}
             {attentionTasks.map(taskRow)}
             {suggestions.map((suggestion) => (
               <AgentSuggestionCard key={suggestion.id} suggestion={suggestion} />
             ))}
             {approvals.length +
               questions.length +
+              mcpSetups.length +
               attentionTasks.length +
               suggestions.length ===
             0 ? (

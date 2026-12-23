@@ -8,6 +8,7 @@ import {
   Pencil,
   Pin,
   PinOff,
+  Server,
   ShieldAlert,
   Square,
   Trash2,
@@ -76,6 +77,7 @@ export function AgentSidebarThreadRow({
   const session = useCodeStore((state) => state.byConversation[conversation.id]);
   const awaitingApproval = (session?.approvals.length ?? 0) > 0;
   const awaitingAnswer = (session?.questions.length ?? 0) > 0;
+  const awaitingMcpSetup = (session?.mcpSetups?.length ?? 0) > 0;
   const failed = Boolean(session?.error);
   const { t } = useTranslation('agents');
   const mainTitle = t('threads.main');
@@ -140,6 +142,12 @@ export function AgentSidebarThreadRow({
           ) : awaitingAnswer ? (
             <MessageCircleQuestion
               aria-label={t('sidebar.awaitingAnswer')}
+              className="size-3.5 shrink-0 text-accent"
+              strokeWidth={1.75}
+            />
+          ) : awaitingMcpSetup ? (
+            <Server
+              aria-label={t('sidebar.awaitingMcpSetup')}
               className="size-3.5 shrink-0 text-accent"
               strokeWidth={1.75}
             />

@@ -33,6 +33,7 @@ import {
   PlugZap,
   Search,
   Send,
+  Server,
   ShieldCheck,
   SquareTerminal,
   Target,
@@ -120,6 +121,8 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
   composio__multi_execute: Send,
   composio__connections: PlugZap,
   composio__wait: Clock,
+  /* MCP server management */
+  mcp_manage: Server,
 };
 
 /** MCP tools share the generic Plug glyph; static tools keep their map icon. */
@@ -134,6 +137,7 @@ const MAX_FILE_CHIPS = 4;
 
 /** Tools do harness de código: uma linha por chamada (ver `ToolCallRow`). */
 const CODE_TOOL_NAMES = new Set([
+  'mcp_manage',
   'read_file',
   'read_tool_output',
   'list_dir',

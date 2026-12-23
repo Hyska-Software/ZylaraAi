@@ -2378,6 +2378,56 @@ pub struct AskUserResponse {
     pub skipped: bool,
 }
 
+/// Requisito de variável de ambiente pedido pelo agente para um servidor MCP.
+/// Carrega apenas o nome e a orientação; o valor é digitado pelo usuário no card.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpEnvRequirement {
+    pub key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default = "default_true")]
+    pub required: bool,
+    #[serde(default = "default_true")]
+    pub secret: bool,
+}
+
+/// Rascunho seguro de servidor MCP exibido no card de configuração.
+/// Nunca contém valores de `env`; `env_keys` são apenas nomes de chaves salvas.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpSetupDraft {
+    pub name: String,
+    pub existing: bool,
+    #[serde(default)]
+    pub command: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+    #[serde(default)]
+    pub cwd: Option<String>,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default)]
+    pub env_keys: Vec<String>,
+    #[serde(default)]
+    pub env_requirements: Vec<McpEnvRequirement>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_url: Option<String>,
+}
+
+/// Pedido pendente de configuração de servidor MCP (`mcp_manage`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpSetupRequest {
+    pub id: String,
+    pub conversation_id: String,
+    pub tool_call_id: String,
+    pub server: McpSetupDraft,
+    pub created_at: i64,
+}
+
 /// Workspace = pasta do usuário (git opcional) que agrupa sessões de código.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -2796,6 +2846,8 @@ pub struct CodeSessionState {
     pub approvals: Vec<ApprovalRequest>,
     #[serde(default)]
     pub questions: Vec<AskUserRequest>,
+    #[serde(default)]
+    pub mcp_setups: Vec<McpSetupRequest>,
 }
 
 /// Entrada da árvore de arquivos do workspace (`list_workspace_files`).

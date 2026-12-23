@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Activity, AlertTriangle, ListChecks, MessageSquare, Square, Timer } from 'lucide-react';
+import { Activity, AlertTriangle, ListChecks, MessageSquare, Server, Square, Timer } from 'lucide-react';
 
 import { AgentAvatar } from './AgentAvatar';
 import { AgentDialogBody } from './AgentDialogBody';
@@ -93,6 +93,12 @@ export function AgentActivityDialog({
   const questions = Object.values(codeSessions).flatMap((session) =>
     session.questions.map((question) => ({ conversationId: session.conversationId, question })),
   );
+  const mcpSetups = Object.values(codeSessions).flatMap((session) =>
+    (session.mcpSetups ?? []).map((setup) => ({
+      conversationId: session.conversationId,
+      setup,
+    })),
+  );
 
   const focusConversation = async (conversationId: string) => {
     const conversation = conversations.find((entry) => entry.id === conversationId)
@@ -113,7 +119,7 @@ export function AgentActivityDialog({
   };
 
   const hasRunning = entries.length + backgroundTurns.length > 0;
-  const attentionCount = approvals.length + questions.length;
+  const attentionCount = approvals.length + questions.length + mcpSetups.length;
   const isEmpty =
     entries.length + backgroundTurns.length + attentionCount + tasks.length === 0;
 
@@ -287,7 +293,30 @@ export function AgentActivityDialog({
                   <Badge tone="accent">{t('activityDialog.answer')}</Badge>
                 </button>
               ))}
-              {[...new Set([...approvals, ...questions].map((entry) => entry.conversationId))].map((id) => (
+              {mcpSetups.map(({ conversationId, setup }) => (
+                <button
+                  key={setup.id}
+                  type="button"
+                  onClick={() => void focusConversation(conversationId)}
+                  className="flex w-full items-center gap-3 rounded-xl bg-surface/60 px-3 py-2.5 text-left ring-1 ring-inset ring-border/50 transition-colors hover:bg-surface-hover/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                >
+                  <Server
+                    aria-hidden="true"
+                    strokeWidth={1.75}
+                    className="size-4 shrink-0 text-accent"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium text-foreground">
+                      {t('activityDialog.mcpSetupTitle', { name: setup.server.name })}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[11px] text-foreground-muted">
+                      {conversationLabel(conversations, conversationId)}
+                    </span>
+                  </span>
+                  <Badge tone="accent">{t('activityDialog.configure')}</Badge>
+                </button>
+              ))}
+              {[...new Set([...approvals, ...questions, ...mcpSetups].map((entry) => entry.conversationId))].map((id) => (
                 <CodeSessionCards key={id} conversationId={id} />
               ))}
             </ActivitySection>

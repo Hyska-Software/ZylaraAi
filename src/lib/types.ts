@@ -425,6 +425,41 @@ export interface AskUserRequest {
   createdAt: number;
 }
 
+export interface McpEnvRequirement {
+  key: string;
+  description?: string | null;
+  required?: boolean;
+  secret?: boolean;
+}
+
+export interface McpSetupDraft {
+  name: string;
+  existing: boolean;
+  command: string;
+  args: string[];
+  cwd: string | null;
+  enabled: boolean;
+  envKeys: string[];
+  envRequirements: McpEnvRequirement[];
+  notes?: string | null;
+  sourceUrl?: string | null;
+}
+
+export interface McpSetupRequest {
+  id: string;
+  conversationId: string;
+  toolCallId: string;
+  server: McpSetupDraft;
+  createdAt: number;
+}
+
+export interface McpSetupOutcome {
+  action: string;
+  server?: McpServerSummary | null;
+  tools: McpToolSummary[];
+  error?: string | null;
+}
+
 export interface AskUserAnswer {
   questionId: string;
   selected: string[];
@@ -758,6 +793,8 @@ export interface CodeSessionState {
   jobs: JobView[];
   approvals: ApprovalRequest[];
   questions?: AskUserRequest[];
+  /** Pending `mcp_manage` configuration cards for this conversation. */
+  mcpSetups?: McpSetupRequest[];
 }
 
 /** Entrada da árvore de arquivos do workspace (`list_workspace_files`). */
@@ -2500,6 +2537,16 @@ export type TurnEvent =
   | { type: 'profile_changed'; profile: TurnProfile; permissionMode: PermissionMode; planMode: boolean }
   | { type: 'question_requested'; request: AskUserRequest }
   | { type: 'question_resolved'; requestId: string; answers: AskUserAnswer[]; skipped: boolean }
+  | { type: 'mcp_setup_requested'; request: McpSetupRequest }
+  | {
+      type: 'mcp_setup_resolved';
+      requestId: string;
+      action: string;
+      serverName?: string;
+      status?: string;
+      toolsCount?: number;
+      error?: string;
+    }
   | {
       type: 'subagent_started';
       taskCallId: string;

@@ -1226,11 +1226,13 @@ manage the artifacts in the library interface”. Plan and evidence:
 | `task` | subagent (explore/review/general read-only, autonomous worker; depth 1; child transcript retained/hidden with cascade; one read-only chat tab per subagent, with deduplication; live events; optional model/effort; up to 32 simultaneous delegations and 128 per turn; children without a step or time cap; no MCP/shell for readers; single prompt and parent session id) | Read |
 | `web_search` / `fetch_url` | reused from Chat (documentation/errors) | Network (free) |
 | `list_skills` / `read_skill` | reused from Chat (installed skills) | Read (free) |
+| `mcp_manage` | agent MCP server management: `list`/`test` return redacted status/tools; `configure` opens the user `McpSetupCard` (`mcp_setup_requested` → `respond_mcp_setup`; env values are typed only in masked fields and never reach the model/history/events) and saves/tests via `McpManager::save_server`; `remove` always requires explicit approval. Available in Chat, Code and Agents (subject to the agent `tools` allowlist), excluded from subagents | Write; configure requires card submission even in Autonomous |
 | `mcp__servidor__tool` | dynamic tools from MCP servers configured in Settings → MCP (`<app-data>/mcp.json`, stdio JSON-RPC), discovered by `tools/list` with pagination; available in Chat, Code and Agents, unavailable in subagents; execution only accepts discovered tools of enabled servers and standard approval scopes | Ask outside Autonomous (Chat always asks unless a persisted rule allows) |
 
 Approval: `policy::decide` → `ApprovalRegistry` (`approval_requested` event,
 `respond_approval` command, 10 min timeout, fail closed). In Autonomous mode there is no
-approval card; plan review does not expire. "Always allow" creates `approval_rules` with
+approval card (except `mcp_manage` configure, which always requires the user setup card, and
+`mcp_manage` remove, which always requires explicit confirmation); plan review does not expire. "Always allow" creates `approval_rules` with
 session/workspace/global scope and exact/prefix/glob matcher (denial wins). Every decision is audited
 in `code_events`.
 

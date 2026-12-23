@@ -20,6 +20,8 @@ import type {
   GoalRound,
   GoalView,
   JobView,
+  McpServerInput,
+  McpSetupRequest,
   PermissionMode,
   PlanApprovalChoice,
   PlanView,
@@ -85,12 +87,20 @@ export interface CodeSessionUi {
   approvals: ApprovalRequest[];
   /** Perguntas estruturadas pendentes do agente (`ask_user`). */
   questions: AskUserRequest[];
+  /** Cards de configuração MCP pendentes (`mcp_manage`). */
+  mcpSetups: McpSetupRequest[];
   /** Respostas já dadas (para o card mostrar o estado resolvido). */
   questionAnswers: Record<string, { answers: AskUserAnswer[]; skipped: boolean }>;
   /** Decisões já tomadas nesta sessão (para o card mostrar o estado resolvido). */
   resolutions: Record<string, { decision: ApprovalDecision; scope?: ApprovalScope | null }>;
   loading: boolean;
   error: string | null;
+}
+
+/** Approvals, questions and MCP setup cards all block the conversation gate. */
+export function sessionPendingCount(session: CodeSessionUi | null | undefined): number {
+  if (!session) return 0;
+  return session.approvals.length + session.questions.length + (session.mcpSetups?.length ?? 0);
 }
 
 export function emptyCodeSession(conversationId: string): CodeSessionUi {
@@ -119,6 +129,7 @@ export function emptyCodeSession(conversationId: string): CodeSessionUi {
     jobs: [],
     approvals: [],
     questions: [],
+    mcpSetups: [],
     questionAnswers: {},
     resolutions: {},
     loading: false,
@@ -314,6 +325,16 @@ export function applyCodeEvent(state: CodeSessionUi, event: TurnEvent): CodeSess
         },
       };
     }
+    case 'mcp_setup_requested': {
+      const others = state.mcpSetups.filter((entry) => entry.id !== event.request.id);
+      return { ...state, mcpSetups: [...others, event.request] };
+    }
+    case 'mcp_setup_resolved': {
+      return {
+        ...state,
+        mcpSetups: state.mcpSetups.filter((entry) => entry.id !== event.requestId),
+      };
+    }
     case 'plan_updated': {
       const planMode = event.plan.state === 'planning' || event.plan.state === 'reviewing';
       return {
@@ -414,6 +435,8 @@ export function isCodeEvent(event: TurnEvent): boolean {
     case 'approval_resolved':
     case 'question_requested':
     case 'question_resolved':
+    case 'mcp_setup_requested':
+    case 'mcp_setup_resolved':
     case 'plan_updated':
     case 'goal_updated':
     case 'todos_updated':
@@ -463,6 +486,7 @@ export function fromSnapshot(
     jobs: snapshot.jobs ?? [],
     approvals: snapshot.approvals ?? [],
     questions: snapshot.questions ?? [],
+    mcpSetups: snapshot.mcpSetups ?? [],
     questionAnswers: previous?.questionAnswers ?? {},
     resolutions: previous?.resolutions ?? {},
     loading: false,
@@ -499,6 +523,12 @@ interface CodeStoreState {
     answers: AskUserAnswer[],
     skipped?: boolean,
   ) => Promise<boolean>;
+  respondMcpSetup: (
+    conversationId: string,
+    requestId: string,
+    action: 'save' | 'cancel',
+    input?: McpServerInput,
+  ) => Promise<{ ok: boolean; error?: string }>;
   setPermissionMode: (conversationId: string, mode: PermissionMode) => Promise<boolean>;
   /** Authoritative write, used only to release a committed Plan mode immediately. */
   setPlanMode: (conversationId: string, enabled: boolean) => Promise<boolean>;
@@ -750,6 +780,25 @@ export const useCodeStore = create<CodeStoreState>()((set, get) => ({
     } catch (error) {
       toast.error(t('code:store.answerError'), { description: String(error) });
       return false;
+    }
+  },
+
+  respondMcpSetup: async (conversationId, requestId, action, input) => {
+    try {
+      const outcome = await api.respondMcpSetup(requestId, action, input);
+      if (outcome.action === 'saved' || outcome.action === 'cancelled') {
+        set((state) => ({
+          byConversation: patch(state.byConversation, conversationId, (current) => ({
+            ...current,
+            mcpSetups: current.mcpSetups.filter((entry) => entry.id !== requestId),
+          })),
+        }));
+        return { ok: true };
+      }
+      return { ok: false };
+    } catch (error) {
+      // Keep the card open so the user can fix the form and retry.
+      return { ok: false, error: String(error) };
     }
   },
 

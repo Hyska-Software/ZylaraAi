@@ -543,6 +543,7 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::mcp::mcp_save_server,
             commands::mcp::mcp_set_server_enabled,
             commands::mcp::mcp_remove_server,
+            commands::mcp::respond_mcp_setup,
             /* -------- Composio apps (F1) -------- */
             commands::composio::composio_status,
             commands::composio::composio_set_key,

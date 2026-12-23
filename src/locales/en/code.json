@@ -435,7 +435,8 @@
     "announcement": {
       "plan": "Plan awaiting approval.",
       "approval": "Approval needed.",
-      "question": "The agent asked a question."
+      "question": "The agent asked a question.",
+      "mcpSetup": "MCP server setup needs review."
     },
     "openEnvironment": "Open environment to help",
     "assistHint": "Take over and hand back control in the panel before answering."

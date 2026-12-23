@@ -257,6 +257,7 @@
       "composio__connections": "Consultando las conexiones de Composio",
       "composio__wait": "Esperando una conexión de Composio",
       "mcp": "Llamando a la herramienta MCP {{tool}} en {{server}}",
+      "mcp_manage": "Configurando servidores MCP",
       "fallback": "Usando {{family}}"
     },
     "analyzing": "Analizando la solicitud",
@@ -496,6 +497,14 @@
       "agentUpdateFailed": "No pudo editar el agente",
       "mcpDone": "MCP",
       "mcpFailed": "MCP falló",
+      "mcpConfigured": "Configuró servidor MCP",
+      "mcpConfigureFailed": "No pudo configurar el servidor MCP",
+      "mcpTested": "Probó servidor MCP",
+      "mcpTestFailed": "La prueba del servidor MCP falló",
+      "mcpRemoved": "Eliminó servidor MCP",
+      "mcpRemoveFailed": "No pudo eliminar el servidor MCP",
+      "mcpListed": "Listó servidores MCP",
+      "mcpManageFailed": "La gestión de MCP falló",
       "defaultFailed": "Falló {{name}}",
       "defaultDone": "Ejecutó {{name}}"
     }

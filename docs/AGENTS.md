@@ -187,10 +187,14 @@ the transcript.
 - `computerUse`/`screenCapture` → gate for the computer use tools;
 - `dockerExecution` → allows `agents.docker_image` as an image override;
 - `skills: null` inherits all; `Some([...])` is an allowlist (`Some([])` denies all);
-- `tools: null` inherits all; `Some([...])` is an allowlist;
+- `tools: null` inherits all; `Some([...])` is an allowlist. `mcp_manage` (agent management
+  of MCP servers) is a regular tool governed by this list, not by `mcpServers`;
 - `mcpServers: null` inherits all MCP servers; `Some([...])` is an allowlist. MCP is
   available in Chat, Code and Agents (including threads with the app-owned workspace) and
-  is configured in Settings → MCP.
+  is configured in Settings → MCP. `mcp_manage` never receives stored env values: `configure`
+  opens the user setup card, the user types secrets in masked fields, and the model only
+  sees the redacted status/tools/error result. `remove` always needs explicit confirmation;
+  subagents never receive `mcp_manage`.
 
 ### Per-agent boundaries
 
@@ -325,6 +329,8 @@ the renderer sends the Chat profile and the conversation has no folder selected:
 - The internal folder does not grant `run_command`, `run_checks`, `job_list`,
   `job_output`, `job_kill` or `task`. MCP remains available when the agent's
   `mcpServers` allowlist permits it, under the same approval rules as the other profiles.
+  `mcp_manage` remains available when the `tools` allowlist permits it (setup card always
+  required for configure; remove requires confirmation) and is never exposed to subagents.
   Chat artifacts and `run_code` remain available according to their options and
   capabilities; `run_code` remains subject to the global opt-in and is not a sandbox.
   Browser and desktop depend on their own capabilities and approvals.
