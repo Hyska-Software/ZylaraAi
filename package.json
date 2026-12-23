@@ -32,7 +32,7 @@
     "catalog:sync": "node scripts/sync-catalog.mjs",
     "brand": "node scripts/build-brand.mjs",
     "test": "vitest run",
-    "test:scripts": "node --test scripts/__tests__/catalog-sources.test.mjs scripts/__tests__/plugin-surfaces.test.mjs scripts/__tests__/provider-seeds.test.mjs scripts/__tests__/acp-registry.test.mjs scripts/__tests__/extract-release-notes.test.mjs scripts/__tests__/native-build-env.test.mjs scripts/__tests__/plugin-package-format.test.mjs scripts/__tests__/plugin-cli.test.mjs scripts/__tests__/plugin-review.test.mjs scripts/__tests__/plugin-create.test.mjs scripts/__tests__/plugin-fixtures.test.mjs",
+    "test:scripts": "node --test scripts/__tests__/catalog-sources.test.mjs scripts/__tests__/plugin-surfaces.test.mjs scripts/__tests__/provider-seeds.test.mjs scripts/__tests__/zylara-provider.test.mjs scripts/__tests__/acp-registry.test.mjs scripts/__tests__/extract-release-notes.test.mjs scripts/__tests__/native-build-env.test.mjs scripts/__tests__/plugin-package-format.test.mjs scripts/__tests__/plugin-cli.test.mjs scripts/__tests__/plugin-review.test.mjs scripts/__tests__/plugin-create.test.mjs scripts/__tests__/plugin-fixtures.test.mjs",
     "test:installer": "node --test scripts/installer/__tests__/shared.test.mjs scripts/installer/__tests__/config.test.mjs scripts/installer/__tests__/release.test.mjs scripts/installer/__tests__/version.test.mjs scripts/installer/__tests__/unix.test.mjs",
     "test:watch": "vitest",
     "i18n:check": "node scripts/check-i18n.mjs && node scripts/check-ui-copy.mjs && node scripts/check-rust-copy.mjs"

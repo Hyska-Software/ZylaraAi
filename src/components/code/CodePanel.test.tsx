@@ -491,6 +491,116 @@ describe('CodePanel — abas Arquivos / Alterações', () => {
     expect(requiredPanel().style.width).toBe('368px');
   });
 
+  it('troca para ícone quando o strip real não comporta os rótulos e volta ao alargar', () => {
+    let trackWidth = 290;
+    const callbacks: ResizeObserverCallback[] = [];
+    const previousResizeObserver = globalThis.ResizeObserver;
+    const originalClientWidth = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'clientWidth',
+    );
+    const wideWidths: Record<string, number> = {
+      'code-panel-tab-files': 90,
+      'code-panel-tab-changes': 137,
+      'code-panel-tab-terminal': 88,
+    };
+    const compactWidths: Record<string, number> = {
+      'code-panel-tab-files': 32,
+      'code-panel-tab-changes': 56,
+      'code-panel-tab-terminal': 32,
+    };
+    const toRect = (left: number, right: number, top = 0, height = 32): DOMRect =>
+      ({
+        x: left,
+        y: top,
+        left,
+        top,
+        right,
+        bottom: top + height,
+        width: right - left,
+        height,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const slotWidth = (slot: HTMLElement): number => {
+      const button = slot.querySelector<HTMLElement>('[role="tab"]');
+      if (!button) return 0;
+      const compact = button.classList.contains('px-2');
+      return (compact ? compactWidths : wideWidths)[button.id] ?? 0;
+    };
+    const slotRect = (slot: HTMLElement): DOMRect => {
+      const slots = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-panel-tab-slot]'),
+      );
+      let left = 0;
+      for (const candidate of slots) {
+        const width = slotWidth(candidate);
+        if (candidate === slot) return toRect(left, left + width);
+        left += width + 2;
+      }
+      return toRect(0, 0);
+    };
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.classList.contains('ui-panel-tabs') ? trackWidth : 0;
+      },
+    });
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: HTMLElement) {
+        if (this.classList.contains('ui-panel-tabs')) return toRect(0, trackWidth, 0, 40);
+        if (this.hasAttribute('data-panel-tab-slot')) return slotRect(this);
+        if (this.getAttribute('role') === 'tab') {
+          const slot = this.closest<HTMLElement>('[data-panel-tab-slot]');
+          return slot ? slotRect(slot) : toRect(0, 0);
+        }
+        return toRect(0, 0);
+      },
+    );
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    const fireResize = () => {
+      act(() => {
+        for (const callback of callbacks) callback([], {} as ResizeObserver);
+      });
+    };
+    try {
+      render(<CodePanel />);
+      const tab = (name: string) => screen.getByRole('tab', { name });
+      // 319px of labelled tabs do not fit in the 290px track left at 480px panel width.
+      expect(tab('Arquivos').textContent).toBe('');
+      expect(tab('Alterações').textContent).toBe('');
+
+      // Enough for the old content but not for the 8px hysteresis yet.
+      trackWidth = 320;
+      fireResize();
+      expect(tab('Arquivos').textContent).toBe('');
+
+      trackWidth = 319 + 8;
+      fireResize();
+      expect(tab('Arquivos').textContent).toContain('Arquivos');
+      expect(tab('Alterações').textContent).toContain('Alterações');
+      expect(tab('Terminal').textContent).toContain('Terminal');
+
+      trackWidth = 300;
+      fireResize();
+      expect(tab('Arquivos').textContent).toBe('');
+    } finally {
+      rectSpy.mockRestore();
+      globalThis.ResizeObserver = previousResizeObserver;
+      if (originalClientWidth) {
+        Object.defineProperty(HTMLElement.prototype, 'clientWidth', originalClientWidth);
+      } else {
+        delete (HTMLElement.prototype as { clientWidth?: unknown }).clientWidth;
+      }
+    }
+  });
+
   it('respeita o estado persistido e navega com as setas do teclado', () => {
     useUiStore.setState({ codePanelTab: 'files' });
     render(<CodePanel />);

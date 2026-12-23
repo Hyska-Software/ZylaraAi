@@ -1,0 +1,6 @@
+{% extends "web/templates/base.html" %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p>{{ message }}</p>
+{% if has_link %}<a class="button secondary" href="{{ link_href }}">{{ link_label }}</a>{% endif %}
+{% endblock %}

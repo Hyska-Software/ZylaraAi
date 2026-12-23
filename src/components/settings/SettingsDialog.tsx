@@ -43,6 +43,7 @@ import { TerminalTab } from './TerminalTab';
 import { ThemesTab } from './ThemesTab';
 import { DesignTab } from './DesignTab';
 import { ToolsTab } from './ToolsTab';
+import { ZylaraAiTab } from '@/components/zylara/ZylaraAiTab';
 import { UpdatesTab } from './UpdatesTab';
 import { VoiceTab } from './VoiceTab';
 
@@ -203,6 +204,9 @@ export function SettingsDialog() {
                   </TabsContent>
                   <TabsContent value="providers">
                     <ProvidersTab />
+                  </TabsContent>
+                  <TabsContent value="zylara-ai">
+                    <ZylaraAiTab />
                   </TabsContent>
                   <TabsContent value="apps">
                     <AppsTab />

@@ -1,0 +1,56 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: zylara
+      POSTGRES_PASSWORD: zylara_dev
+      POSTGRES_DB: zylara
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zylara -d zylara"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  api:
+    build:
+      context: .
+      target: dev
+    working_dir: /app
+    command: ["cargo", "run", "--bin", "zylara-api"]
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://zylara:zylara_dev@db:5432/zylara
+      API_BIND_ADDR: 0.0.0.0:8080
+      PUBLIC_API_URL: http://localhost:8080
+      PUBLIC_WEB_URL: http://localhost:8080
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_SECURITY: none
+      EMAIL_FROM: "ZylaraAI <no-reply@zylara.dev>"
+      RUST_LOG: info,zylara_api=debug
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/app
+      - cargo-target:/app/target
+      - cargo-registry:/usr/local/cargo/registry
+
+volumes:
+  pgdata:
+  cargo-target:
+  cargo-registry:

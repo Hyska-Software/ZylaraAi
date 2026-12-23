@@ -329,7 +329,9 @@ describe('ModelPill (edge) — busca hostil', () => {
     const options = within(dialog).getAllByRole('option');
     expect(options).toHaveLength(OPENCODE_SEARCH_COUNT);
     expect(new Set(options.map((option) => option.id)).size).toBe(OPENCODE_SEARCH_COUNT);
-    expect(within(dialog).getByText('Go + Zen + ChatGPT + Anthropic + Gemini')).toBeTruthy();
+    expect(
+      within(dialog).getByText('Go + Zen + ZylaraAI + ChatGPT + Anthropic + Gemini'),
+    ).toBeTruthy();
 
     const activeId = search.getAttribute('aria-activedescendant');
     expect(activeId).toBeTruthy();

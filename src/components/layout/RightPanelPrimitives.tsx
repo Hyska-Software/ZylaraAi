@@ -230,6 +230,8 @@ export interface RightPanelTabStripProps extends HTMLAttributes<HTMLDivElement> 
   recipeComponent?: string;
   /** SortableList container ref; receives the track element. */
   containerRef?: Ref<HTMLDivElement>;
+  /** Optional external ref to the track element (e.g. responsive measurement). */
+  trackRef?: Ref<HTMLDivElement>;
   children: ReactNode;
 }
 
@@ -243,6 +245,7 @@ export function RightPanelTabStrip({
   layoutKey,
   recipeComponent,
   containerRef,
+  trackRef: externalTrackRef,
   className,
   children,
   ...props
@@ -255,8 +258,12 @@ export function RightPanelTabStrip({
       else if (containerRef) {
         (containerRef as MutableRefObject<HTMLDivElement | null>).current = node;
       }
+      if (typeof externalTrackRef === 'function') externalTrackRef(node);
+      else if (externalTrackRef) {
+        (externalTrackRef as MutableRefObject<HTMLDivElement | null>).current = node;
+      }
     },
-    [containerRef],
+    [containerRef, externalTrackRef],
   );
   const indicatorKey =
     layoutKey === undefined ? activeKey : `${activeKey ?? ''}\u0000${layoutKey}`;

@@ -128,3 +128,5 @@ export type {
   RailLayout,
   SidePanelMode,
 } from './uiStore';
+export { useZylaraAiStore } from './zylaraAiStore';
+export type { ZylaraAiState } from './zylaraAiStore';

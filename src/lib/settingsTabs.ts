@@ -13,6 +13,7 @@ export type BuiltinSettingsTabId =
   | 'terminal'
   | 'editor'
   | 'providers'
+  | 'zylara-ai'
   | 'apps'
   | 'model'
   | 'voice'
@@ -60,6 +61,7 @@ export const SETTINGS_TAB_GROUPS = [
     labelKey: 'groups.assistant',
     tabs: [
       { id: 'providers', labelKey: 'tabs.providers' },
+      { id: 'zylara-ai', labelKey: 'tabs.zylaraAi' },
       { id: 'apps', labelKey: 'tabs.apps' },
       { id: 'model', labelKey: 'tabs.model' },
       { id: 'voice', labelKey: 'tabs.voice' },

@@ -7,7 +7,7 @@ import { Composer } from '@/components/composer/Composer';
 import { useReduceMotion } from '@/components/layout/hooks';
 import { providerSupportsPlan } from '@/lib/catalog';
 import { isConversationVisibleIn } from '@/lib/conversations';
-import { selectActiveMessages, useAppStore, useChatStore, useCodeStore, useUiStore } from '@/lib/store';
+import { selectActiveMessages, useAppStore, useChatStore, useCodeStore, useUiStore, useZylaraAiStore } from '@/lib/store';
 import { sessionPendingCount } from '@/lib/store/codeStore';
 import type { ChatMessage, CompactionMark } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -143,6 +143,7 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
   );
   const selectedAuth = useAppStore((state) => state.authStatus(state.selection.providerId));
   const openSettings = useUiStore((state) => state.openSettings);
+  const zylaraBillingUrl = useZylaraAiStore((state) => state.status?.billingUrl ?? null);
   const reduceMotion = useReduceMotion();
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -290,7 +291,9 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
                   hint: errorHint,
                   planProvider,
                   usageUrl: planUsageUrl(selectedProvider),
+                  billingUrl: zylaraBillingUrl,
                   onOpenProviders: () => openSettings('providers'),
+                  onOpenZylara: () => openSettings('zylara-ai'),
                 }}
               />
             </Slot>

@@ -35,7 +35,8 @@ export type ProviderIconKey =
   | 'venice'
   | 'vercel'
   | 'xai'
-  | 'zhipu';
+  | 'zhipu'
+  | 'zylara';
 
 /** Human label of each bundled mark (tooltips, tests). */
 export const PROVIDER_ICON_LABELS: Readonly<Record<ProviderIconKey, string>> = {
@@ -61,6 +62,7 @@ export const PROVIDER_ICON_LABELS: Readonly<Record<ProviderIconKey, string>> = {
   vercel: 'Vercel',
   xai: 'xAI',
   zhipu: 'Z.AI',
+  zylara: 'Zylara',
 };
 
 /** All bundled mark keys, in stable (declaration) order. */
@@ -113,6 +115,8 @@ const PROVIDER_TO_ICON: Readonly<Record<string, ProviderIconKey>> = {
   zhipu: 'zhipu',
   zhipuai: 'zhipu',
   glm: 'zhipu',
+  'zylara-ai': 'zylara',
+  zylara: 'zylara',
 };
 
 /** Normalizes a provider id for lookup: trim, lowercase, `_`/spaces → `-`. */

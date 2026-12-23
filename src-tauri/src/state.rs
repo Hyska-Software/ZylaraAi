@@ -242,6 +242,8 @@ pub struct AppState {
     /// Ditado por voz local: captura, transcrição em tempo real e modelos.
     pub audio: Arc<crate::audio::AudioRuntime>,
     pub oauth: Arc<OAuthState>,
+    /// Conta ZylaraAI: login loopback, refresh single-flight e cliente da API.
+    pub zylara: Arc<crate::zylara::ZylaraState>,
     /// Aprovações interativas pendentes do harness de código (por turno).
     pub approvals: Arc<ApprovalRegistry>,
     /// Arquivos observados nesta execução (read-before-write/CAS do harness).
@@ -303,6 +305,7 @@ impl AppState {
             data_dir: data_dir.clone(),
             audio: Arc::new(crate::audio::AudioRuntime::new(data_dir.clone())),
             oauth: Arc::new(OAuthState::new()),
+            zylara: Arc::new(crate::zylara::ZylaraState::new()),
             approvals: Arc::new(ApprovalRegistry::new()),
             observed: Arc::new(crate::harness::code::observed::ObservedFiles::new()),
             mcp: Arc::new(crate::mcp::McpManager::load(data_dir.as_path())),

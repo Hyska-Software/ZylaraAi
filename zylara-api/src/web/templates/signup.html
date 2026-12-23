@@ -1,0 +1,23 @@
+{% extends "web/templates/base.html" %}
+{% block content %}
+<h1>Criar conta no ZylaraAI</h1>
+<p>Cadastre-se para comprar créditos e usar os modelos pelo app Zylara.</p>
+{% if error != "" %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+{% if google_enabled %}
+<a class="button" href="{{ google_start_url }}">Continuar com Google</a>
+<p class="muted" style="text-align:center;margin-top:14px">ou cadastre-se com e-mail</p>
+{% endif %}
+<form method="post" action="/signup">
+  <input type="hidden" name="return_to" value="{{ return_to }}">
+  <label for="name">Nome (opcional)</label>
+  <input id="name" name="name" type="text" autocomplete="name" value="{{ name }}">
+  <label for="email">E-mail</label>
+  <input id="email" name="email" type="email" autocomplete="email" required value="{{ email }}">
+  <label for="password">Senha (mínimo 8 caracteres)</label>
+  <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+  <button type="submit" {% if google_enabled %}class="secondary"{% endif %}>Criar conta com e-mail</button>
+</form>
+<div class="links">
+  <a href="{{ login_url }}">Já tenho conta — entrar</a>
+</div>
+{% endblock %}

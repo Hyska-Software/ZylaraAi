@@ -268,7 +268,8 @@ pub fn reset_app_data(app: AppHandle, state: State<'_, AppState>) -> Result<(), 
 /// `/v1`, so the old `{base}/v1/models` hardcode would build `/v1/v1/models`.
 /// Legacy gateways (Go/Zen) do not declare the endpoint and keep the old path.
 fn models_endpoint(provider: &ProviderInfo) -> String {
-    let base = provider.base_url.trim_end_matches('/');
+    let resolved = crate::zylara::provider_base_url(provider);
+    let base = resolved.trim_end_matches('/');
     match provider
         .endpoints
         .get("models")

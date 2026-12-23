@@ -14,9 +14,12 @@ import { TurnErrorBanner } from './TurnErrorBanner';
 import {
   AUTH_REQUIRED_TITLE,
   CHATGPT_USAGE_URL,
+  CREDITS_TITLE,
   PLAN_LIMIT_TITLE,
   PLAN_NOT_ELIGIBLE_BODY,
   PLAN_NOT_ELIGIBLE_TITLE,
+  QUOTA_TITLE,
+  creditsBillingUrl,
 } from './turnError';
 
 afterEach(() => {
@@ -144,5 +147,73 @@ describe('TurnErrorBanner', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Gerenciar uso' }));
     expect(mocks.openExternalUrl).toHaveBeenCalledWith('https://example.com/usage');
+  });
+
+  it('mostra créditos insuficientes com "Comprar créditos" abrindo o billing do ZylaraAI', () => {
+    const onOpenProviders = vi.fn();
+    render(
+      <TurnErrorBanner
+        code="insufficient_credit"
+        hint="Seu saldo não cobre esta requisição."
+        usageUrl="https://zylara.dev"
+        onOpenProviders={onOpenProviders}
+      />,
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(within(alert).getByText(i18n.t(CREDITS_TITLE))).toBeTruthy();
+    expect(within(alert).getByText('Seu saldo não cobre esta requisição.')).toBeTruthy();
+    expect(within(alert).queryByRole('button', { name: /tentar novamente/i })).toBeNull();
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Comprar créditos' }));
+    expect(mocks.openExternalUrl).toHaveBeenCalledWith('https://zylara.dev/billing');
+    expect(onOpenProviders).not.toHaveBeenCalled();
+  });
+
+  it('prefere o billingUrl explícito e aceita o código plural insufficient_credits', () => {
+    render(
+      <TurnErrorBanner
+        code="insufficient_credits"
+        billingUrl="http://localhost:8080/billing"
+        usageUrl="https://zylara.dev"
+        onOpenProviders={vi.fn()}
+      />,
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(within(alert).getByText(i18n.t(CREDITS_TITLE))).toBeTruthy();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Comprar créditos' }));
+    expect(mocks.openExternalUrl).toHaveBeenCalledWith('http://localhost:8080/billing');
+    expect(creditsBillingUrl('https://zylara.dev/billing', null)).toBe('https://zylara.dev/billing');
+    expect(creditsBillingUrl(null, null)).toBeNull();
+  });
+
+  it('mostra cota mensal com "Ajustar cota" abrindo a aba ZylaraAI', () => {
+    const onOpenProviders = vi.fn();
+    const onOpenZylara = vi.fn();
+    render(
+      <TurnErrorBanner
+        code="quota_exceeded"
+        hint="A cota mensal foi atingida."
+        onOpenProviders={onOpenProviders}
+        onOpenZylara={onOpenZylara}
+      />,
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(within(alert).getByText(i18n.t(QUOTA_TITLE))).toBeTruthy();
+    expect(within(alert).getByText('A cota mensal foi atingida.')).toBeTruthy();
+    expect(within(alert).queryByRole('button', { name: /comprar créditos/i })).toBeNull();
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Ajustar cota' }));
+    expect(onOpenZylara).toHaveBeenCalledTimes(1);
+    expect(onOpenProviders).not.toHaveBeenCalled();
+  });
+
+  it('cai no callback de Provedores quando onOpenZylara não é fornecido', () => {
+    const onOpenProviders = vi.fn();
+    render(<TurnErrorBanner code="quota_exceeded" onOpenProviders={onOpenProviders} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ajustar cota' }));
+    expect(onOpenProviders).toHaveBeenCalledTimes(1);
   });
 });

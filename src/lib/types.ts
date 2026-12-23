@@ -3059,6 +3059,11 @@ export interface Settings {
   catalogAutoRefresh?: boolean;
   /** Effective local context window for ChatGPT plan requests; null keeps model metadata. */
   openaiPlanContextWindow?: 248_000 | 512_000 | null;
+  /**
+   * ZylaraAI model ids hidden from the model picker. The available list comes
+   * from GET /v1/models; this only filters the selector locally.
+   */
+  zylaraAiDisabledModels?: string[];
   /** Deadline entre conexão e headers da resposta, em segundos. */
   providerHeadersTimeoutSecs?: number;
   /** Deadline do primeiro evento SSE com dados, em segundos. */
@@ -3130,6 +3135,182 @@ export interface ProviderAuthStatus {
   clientIdMasked?: string | null;
   hostIdMasked?: string | null;
   hint?: string | null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Native ZylaraAI provider                                            */
+/* ------------------------------------------------------------------ */
+
+/** Two-phase ZylaraAI account login attempt (opened in the system browser). */
+export interface ZylaraLoginChallenge {
+  attemptId: string;
+  authUrl: string;
+  expiresAt: number;
+  browserOpened: boolean;
+  browserError?: string | null;
+}
+
+export interface ZylaraAccountSummary {
+  email: string;
+  name: string;
+}
+
+export interface ZylaraAuthStatus {
+  state: 'signed-in' | 'signed-out';
+  account?: ZylaraAccountSummary | null;
+  accessExpiresAt?: number | null;
+  hasRefreshToken: boolean;
+  /** True when a `zylara-ai` inference API key is saved locally (or in env). */
+  apiKeyConfigured: boolean;
+  webBaseUrl: string;
+  billingUrl: string;
+  apiKeysUrl: string;
+}
+
+export interface ZylaraAccountProfile {
+  id: string;
+  email: string;
+  name: string;
+  emailVerified: boolean;
+  createdAt: string;
+}
+
+export interface ZylaraCredits {
+  balanceMicros: number;
+  heldMicros: number;
+  availableMicros: number;
+  currency: string;
+  lowBalance: boolean;
+  lowBalanceThresholdMicros: number;
+}
+
+export interface ZylaraQuota {
+  monthlyLimitMicros: number | null;
+  monthlySpentMicros: number;
+  monthlyHeldMicros: number;
+  monthlyRemainingMicros: number | null;
+  periodStart: string;
+  periodEnd: string;
+}
+
+export interface ZylaraOverview {
+  account: ZylaraAccountProfile;
+  credits: ZylaraCredits;
+  quota: ZylaraQuota;
+  apiKeyConfigured: boolean;
+  billingConfigured: boolean;
+}
+
+export interface ZylaraQuotaInput {
+  monthlyLimitMicros: number | null;
+  lowBalanceThresholdMicros: number | null;
+}
+
+export interface ZylaraApiKey {
+  id: string;
+  name: string;
+  keyPrefix: string;
+  lastFour: string;
+  scopes: string[];
+  createdAt: string;
+  lastUsedAt?: string | null;
+  revokedAt?: string | null;
+}
+
+export interface ZylaraLedgerItem {
+  id: number;
+  kind: string;
+  amountMicros: number;
+  balanceAfterMicros: number;
+  referenceType?: string | null;
+  referenceId?: string | null;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface ZylaraLedgerPage {
+  items: ZylaraLedgerItem[];
+  nextCursor?: string | null;
+}
+
+export interface ZylaraUsageParams {
+  from?: string;
+  to?: string;
+  model?: string;
+  provider?: string;
+  status?: string;
+  limit?: number;
+  cursor?: string;
+  groupBy?: 'day' | 'model' | 'provider';
+}
+
+export interface ZylaraUsageItem {
+  id: string;
+  requestId: string;
+  modelId: string;
+  upstreamProvider: string;
+  protocol: string;
+  status: string;
+  inputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  outputTokens: number;
+  costMicros: number;
+  usageEstimated: boolean;
+  latencyMs?: number | null;
+  ttftMs?: number | null;
+  errorCode?: string | null;
+  createdAt: string;
+}
+
+export interface ZylaraUsagePage {
+  items: ZylaraUsageItem[];
+  nextCursor?: string | null;
+}
+
+export interface ZylaraUsageTotals {
+  requests: number;
+  failedRequests: number;
+  inputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  outputTokens: number;
+  costMicros: number;
+}
+
+export interface ZylaraUsageGroup extends ZylaraUsageTotals {
+  key: string;
+}
+
+export interface ZylaraUsageSummary {
+  totals: ZylaraUsageTotals;
+  groups: ZylaraUsageGroup[];
+  groupBy?: string | null;
+  from?: string | null;
+  to?: string | null;
+}
+
+export interface ZylaraCreditPack {
+  id: string;
+  name: string;
+  description?: string;
+  amountCents: number;
+  creditsMicroUsd: number;
+}
+
+export interface ZylaraPacksResponse {
+  currency: string;
+  packs: ZylaraCreditPack[];
+}
+
+export interface ZylaraCheckoutResponse {
+  purchaseId: string;
+  sessionId: string;
+  url: string;
+  packId: string;
+  amountCents: number;
+  creditsMicroUsd: number;
+  currency: string;
 }
 
 export interface SettingsView {

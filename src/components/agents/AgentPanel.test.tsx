@@ -739,6 +739,113 @@ describe('AgentPanel — ordem das abas', () => {
     ]);
   });
 
+  it('troca para ícone quando o track não comporta as abas rotuladas e volta ao alargar', () => {
+    let trackWidth = 280;
+    const callbacks: ResizeObserverCallback[] = [];
+    const previousResizeObserver = globalThis.ResizeObserver;
+    const originalClientWidth = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'clientWidth',
+    );
+    const wideWidths: Record<string, number> = {
+      'agent-panel-tab-screen': 70,
+      'agent-panel-tab-routines': 85,
+      'agent-panel-tab-browser': 110,
+      'agent-panel-tab-data': 78,
+    };
+    const toRect = (left: number, right: number, top = 0, height = 32): DOMRect =>
+      ({
+        x: left,
+        y: top,
+        left,
+        top,
+        right,
+        bottom: top + height,
+        width: right - left,
+        height,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const slotWidth = (slot: HTMLElement): number => {
+      const button = slot.querySelector<HTMLElement>('[role="tab"]');
+      if (!button) return 0;
+      return button.classList.contains('px-2') ? 32 : (wideWidths[button.id] ?? 0);
+    };
+    const slotRect = (slot: HTMLElement): DOMRect => {
+      const slots = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-panel-tab-slot]'),
+      );
+      let left = 0;
+      for (const candidate of slots) {
+        const width = slotWidth(candidate);
+        if (candidate === slot) return toRect(left, left + width);
+        left += width + 2;
+      }
+      return toRect(0, 0);
+    };
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.classList.contains('ui-panel-tabs') ? trackWidth : 0;
+      },
+    });
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: HTMLElement) {
+        if (this.classList.contains('ui-panel-tabs')) return toRect(0, trackWidth, 0, 40);
+        if (this.hasAttribute('data-panel-tab-slot')) return slotRect(this);
+        if (this.getAttribute('role') === 'tab') {
+          const slot = this.closest<HTMLElement>('[data-panel-tab-slot]');
+          return slot ? slotRect(slot) : toRect(0, 0);
+        }
+        return toRect(0, 0);
+      },
+    );
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    const fireResize = () => {
+      act(() => {
+        for (const callback of callbacks) callback([], {} as ResizeObserver);
+      });
+    };
+    try {
+      render(<AgentPanel />);
+      const tab = (name: string) => screen.getByRole('tab', { name });
+      // 4 labelled tabs need 70 + 85 + 110 + 78 + 3*2 = 349px.
+      expect(tab('Tela').textContent).toBe('');
+      expect(tab('Rotinas').textContent).toBe('');
+      expect(tab('Navegador').textContent).toBe('');
+      expect(tab('Dados').textContent).toBe('');
+
+      trackWidth = 350;
+      fireResize();
+      expect(tab('Tela').textContent).toBe('');
+
+      trackWidth = 349 + 8;
+      fireResize();
+      expect(tab('Tela').textContent).toContain('Tela');
+      expect(tab('Rotinas').textContent).toContain('Rotinas');
+      expect(tab('Navegador').textContent).toContain('Navegador');
+      expect(tab('Dados').textContent).toContain('Dados');
+
+      trackWidth = 300;
+      fireResize();
+      expect(tab('Tela').textContent).toBe('');
+    } finally {
+      rectSpy.mockRestore();
+      globalThis.ResizeObserver = previousResizeObserver;
+      if (originalClientWidth) {
+        Object.defineProperty(HTMLElement.prototype, 'clientWidth', originalClientWidth);
+      } else {
+        delete (HTMLElement.prototype as { clientWidth?: unknown }).clientWidth;
+      }
+    }
+  });
+
   it('keeps labels visible when the rendered overlay is wider than the compact breakpoint', () => {
     const previousWidth = window.innerWidth;
     Object.defineProperty(window, 'innerWidth', {

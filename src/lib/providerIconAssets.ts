@@ -33,6 +33,7 @@ import veniceSvg from '@lobehub/icons-static-svg/icons/venice.svg?raw';
 import vercelSvg from '@lobehub/icons-static-svg/icons/vercel.svg?raw';
 import xaiSvg from '@lobehub/icons-static-svg/icons/xai.svg?raw';
 import zhipuSvg from '@lobehub/icons-static-svg/icons/zhipu.svg?raw';
+import zylaraSvg from './zylaraMark.svg?raw';
 
 /** SVG source per bundled provider mark. */
 export const PROVIDER_ICON_SVG: Readonly<Record<ProviderIconKey, string>> = {
@@ -58,4 +59,5 @@ export const PROVIDER_ICON_SVG: Readonly<Record<ProviderIconKey, string>> = {
   vercel: vercelSvg,
   xai: xaiSvg,
   zhipu: zhipuSvg,
+  zylara: zylaraSvg,
 };

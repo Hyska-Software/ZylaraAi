@@ -36,3 +36,5 @@ release/
 ci-artifacts/
 dist-test/
 release-download/
+
+zylara-api/target

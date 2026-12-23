@@ -28,6 +28,16 @@
       "title": "Credencial necesaria",
       "body": "Vuelve a conectar el proveedor para seguir enviando mensajes."
     },
+    "credits": {
+      "title": "Créditos insuficientes",
+      "body": "Tu saldo de créditos ZylaraAI no cubre esta solicitud. Añade créditos para continuar.",
+      "buy": "Comprar créditos"
+    },
+    "quota": {
+      "title": "Cuota mensual alcanzada",
+      "body": "Se alcanzó tu cuota mensual de gasto de ZylaraAI. Ajusta la cuota en Configuración → ZylaraAI o espera al próximo período.",
+      "adjust": "Ajustar cuota"
+    },
     "openProviders": "Abrir Proveedores",
     "dismiss": "Descartar aviso"
   },

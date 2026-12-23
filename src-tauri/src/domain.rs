@@ -1755,6 +1755,11 @@ pub struct Settings {
     /// Local context window override for ChatGPT plan requests; `None` uses model metadata.
     #[serde(default)]
     pub openai_plan_context_window: Option<u32>,
+    /// ZylaraAI models the user disabled in the picker. The provider list itself
+    /// comes from `GET /v1/models` and the local models cache; this only filters
+    /// the selector (the current selection stays usable).
+    #[serde(default)]
+    pub zylara_ai_disabled_models: Vec<String>,
     /* ---- resiliência de requests aos provedores ---- */
     /// Deadline between connection open and response headers, in seconds.
     pub provider_headers_timeout_secs: u32,
@@ -1888,6 +1893,7 @@ impl Default for Settings {
             cache: CacheSettings::default(),
             catalog_auto_refresh: true,
             openai_plan_context_window: None,
+            zylara_ai_disabled_models: Vec::new(),
             provider_headers_timeout_secs: 120,
             provider_first_event_timeout_secs: 180,
             provider_idle_timeout_secs: 120,

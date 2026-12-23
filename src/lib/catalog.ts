@@ -32,6 +32,7 @@ export function providers(): ProviderInfo[] {
 export const CURATED_PROVIDER_IDS: readonly string[] = [
   'opencode-go',
   'opencode-zen',
+  'zylara-ai',
   'openai',
   'anthropic',
   'gemini',

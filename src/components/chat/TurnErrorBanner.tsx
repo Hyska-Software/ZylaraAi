@@ -4,15 +4,16 @@
  *
  * - plan limit hit → "Limite de uso atingido" + **Gerenciar uso** (external);
  * - plan not eligible → explanation, no retry;
- * - missing/expired credential → **Abrir Provedores** (same CTA as D9).
+ * - missing/expired credential → **Abrir Provedores** (same CTA as D9);
+ * - ZylaraAI insufficient credits → **Comprar créditos** (site billing);
+ * - ZylaraAI monthly quota → **Ajustar cota** (Settings → ZylaraAI).
  *
  * Unrelated turn errors are not rendered here (they stay on the message error
- * card/toast). The banner never invents quota numbers: the ChatGPT API does not
- * expose remaining usage.
+ * card/toast). The banner never invents quota numbers.
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ExternalLink, KeyRound, ShieldAlert, TriangleAlert, X } from 'lucide-react';
+import { CreditCard, ExternalLink, Gauge, KeyRound, ShieldAlert, TriangleAlert, X } from 'lucide-react';
 import { Button, IconButton } from '@/components/ui';
 import { ChatIconTile } from './ChatPrimitives';
 import { openExternalUrl } from './external';
@@ -20,9 +21,14 @@ import {
   AUTH_REQUIRED_BODY,
   AUTH_REQUIRED_TITLE,
   CHATGPT_USAGE_URL,
+  CREDITS_BODY,
+  CREDITS_TITLE,
   PLAN_LIMIT_TITLE,
   PLAN_NOT_ELIGIBLE_BODY,
   PLAN_NOT_ELIGIBLE_TITLE,
+  QUOTA_BODY,
+  QUOTA_TITLE,
+  creditsBillingUrl,
   planLimitDescription,
   turnErrorKind,
 } from './turnError';
@@ -34,10 +40,14 @@ export interface TurnErrorBannerProps {
   hint?: string | null;
   /** Whether the active provider is signed in with ChatGPT plan usage. */
   planProvider?: boolean;
-  /** Usage dashboard URL; falls back to the ChatGPT dashboard. */
+  /** Usage/billing dashboard URL; falls back to the ChatGPT dashboard. */
   usageUrl?: string | null;
+  /** Exact ZylaraAI billing URL (`/billing`), when known. */
+  billingUrl?: string | null;
   /** Opens Settings → Provedores. */
   onOpenProviders: () => void;
+  /** Opens Settings → ZylaraAI (quota editor). */
+  onOpenZylara?: () => void;
 }
 
 export function TurnErrorBanner({
@@ -45,7 +55,9 @@ export function TurnErrorBanner({
   hint,
   planProvider = false,
   usageUrl,
+  billingUrl,
   onOpenProviders,
+  onOpenZylara,
 }: TurnErrorBannerProps) {
   const { t } = useTranslation('chat');
   const kind = turnErrorKind(code, { planProvider });
@@ -56,15 +68,42 @@ export function TurnErrorBanner({
 
   const isPlanLimit = kind === 'plan-limit';
   const isPlanNotEligible = kind === 'plan-not-eligible';
-  const Icon = isPlanLimit ? TriangleAlert : isPlanNotEligible ? ShieldAlert : KeyRound;
+  const isCredits = kind === 'credits';
+  const isQuota = kind === 'quota';
+  const Icon = isPlanLimit
+    ? TriangleAlert
+    : isPlanNotEligible
+      ? ShieldAlert
+      : isCredits
+        ? CreditCard
+        : isQuota
+          ? Gauge
+          : KeyRound;
   const title = t(
-    isPlanLimit ? PLAN_LIMIT_TITLE : isPlanNotEligible ? PLAN_NOT_ELIGIBLE_TITLE : AUTH_REQUIRED_TITLE,
+    isPlanLimit
+      ? PLAN_LIMIT_TITLE
+      : isPlanNotEligible
+        ? PLAN_NOT_ELIGIBLE_TITLE
+        : isCredits
+          ? CREDITS_TITLE
+          : isQuota
+            ? QUOTA_TITLE
+            : AUTH_REQUIRED_TITLE,
   );
   const body = isPlanLimit
     ? planLimitDescription(hint)
     : hint?.trim() ||
-      t(isPlanNotEligible ? PLAN_NOT_ELIGIBLE_BODY : AUTH_REQUIRED_BODY);
+      t(
+        isPlanNotEligible
+          ? PLAN_NOT_ELIGIBLE_BODY
+          : isCredits
+            ? CREDITS_BODY
+            : isQuota
+              ? QUOTA_BODY
+              : AUTH_REQUIRED_BODY,
+      );
   const target = usageUrl?.trim() || CHATGPT_USAGE_URL;
+  const creditsTarget = creditsBillingUrl(usageUrl, billingUrl) || CHATGPT_USAGE_URL;
   const tone = kind === 'auth-required' ? 'danger' : 'warning';
 
   return (
@@ -89,6 +128,24 @@ export function TurnErrorBanner({
             onClick={() => void openExternalUrl(target)}
           >
             {t('turnError.planLimit.manageUsage')}
+          </Button>
+        ) : isCredits ? (
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<CreditCard className="size-4" strokeWidth={1.75} />}
+            onClick={() => void openExternalUrl(creditsTarget)}
+          >
+            {t('turnError.credits.buy')}
+          </Button>
+        ) : isQuota ? (
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<Gauge className="size-4" strokeWidth={1.75} />}
+            onClick={() => (onOpenZylara ? onOpenZylara() : onOpenProviders())}
+          >
+            {t('turnError.quota.adjust')}
           </Button>
         ) : (
           <Button variant="secondary" size="sm" onClick={onOpenProviders}>

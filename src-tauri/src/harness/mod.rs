@@ -281,7 +281,7 @@ fn provider_config(
     ProviderConfig {
         provider_id: provider.id.clone(),
         provider_name: provider.name.clone(),
-        base_url: provider.base_url.clone(),
+        base_url: crate::zylara::provider_base_url(provider),
         api_key: credential.token().to_string(),
         auth_header: provider.auth_header.clone(),
         auth_prefix: provider.auth_prefix.clone(),
@@ -560,6 +560,9 @@ impl TurnFailure {
                 )),
                 Some("insufficient_credit") => {
                     Some(crate::i18n::t("harness.hints.insufficientCredit"))
+                }
+                Some("quota_exceeded") => {
+                    Some(crate::i18n::t("harness.hints.quotaExceeded"))
                 }
                 Some("context_overflow") => {
                     Some(crate::i18n::t("harness.hints.contextOverflow"))

@@ -40,11 +40,13 @@ import {
   RightPanelTab,
   RightPanelTabStrip,
 } from '@/components/layout/RightPanelPrimitives';
+import { useResponsiveTabStripCompact } from '@/components/layout/useResponsiveTabStripCompact';
 import { PluginSlot } from '@/components/plugins/PluginHosts';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { PluginDockTabHost } from '@/components/plugins/ui/PluginDockTabHost';
 import { PluginDockTabStrip } from '@/components/plugins/ui/PluginDockTabStrip';
 import { dockTabsForLayout, isRedundantDockTabAction } from '@/lib/plugins/ui/dock';
+import { pluginLabel } from '@/lib/plugins/registry';
 import { usePluginUi } from '@/lib/plugins/ui/registry';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import { api } from '@/lib/api';
@@ -733,9 +735,18 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
   const branch = panel.gitStatus?.branch ?? workspace?.git?.branch ?? null;
   if (panel.gitStatus) repoKnownRef.current = panel.gitStatus.isRepo;
   const repoKnown = panel.gitStatus?.isRepo ?? repoKnownRef.current;
-  // Icon-only tabs below this width keep the three labels + actions from
-  // colliding at the minimum docked panel width (360–430px).
-  const compactTabs = layout.width < 430;
+  // Body controls keep the legacy width threshold; tab density follows the
+  // real available space in the header (window controls, actions, plugins).
+  const compactControls = layout.width < 430;
+  const tabContentKey = `${visibleTabIds
+    .map((id) => `${id}:${t(PANEL_TAB_KEYS[id])}`)
+    .join('|')}|${pluginTabs
+    .map((entry) => `${entry.key}:${pluginLabel(entry.plugin, entry.titleKey, entry.title)}`)
+    .join('|')}|${pendingChanges}`;
+  const { compact: compactTabs, trackRef: tabStripRef } = useResponsiveTabStripCompact({
+    contentKey: tabContentKey,
+    fallbackCompact: compactControls,
+  });
   // Order/set/compact signature: any change re-measures the sliding indicator.
   const tabStripLayoutKey = `${compactTabs ? 'compact' : 'wide'}:${visibleTabIds.join('|')}:${pluginTabs.map((entry) => entry.key).join('|')}:${pluginDockTabOrder.join('|')}:${pendingChanges}`;
 
@@ -775,7 +786,7 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
             currentBranch={branch}
             ahead={panel.gitStatus?.ahead ?? 0}
             behind={panel.gitStatus?.behind ?? 0}
-            compact={compactTabs}
+            compact={compactControls}
             onChanged={handleBranchChanged}
             onRefresh={refreshAll}
           />
@@ -824,6 +835,7 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
               layoutKey={tabStripLayoutKey}
               recipeComponent="code.tab.strip"
               containerRef={sortable.containerRef}
+              trackRef={tabStripRef}
               role="tablist"
               aria-label={t('code:panel.tablist')}
               onMouseDown={(event) => {
@@ -995,7 +1007,7 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
                         });
                       }
                 }
-                compact={compactTabs}
+                compact={compactControls}
                 className="min-h-0 flex-1"
               />
             ) : (

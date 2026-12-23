@@ -814,6 +814,38 @@ function buildGeminiProvider() {
   };
 }
 
+/**
+ * Native ZylaraAI provider. The bundled seed intentionally carries NO models or
+ * prices: the live list comes from `GET /v1/models` on the ZylaraAI API, which
+ * syncs models and prices from the official upstream provider APIs. The app
+ * caches the fetched list locally after an API key is configured.
+ */
+function buildZylaraAiProvider() {
+  return {
+    id: 'zylara-ai',
+    name: 'ZylaraAI',
+    shortName: 'ZylaraAI',
+    description:
+      'Provedor nativo do Zylara — modelos de fronteira com créditos em USD, comprados via Stripe.',
+    baseUrl: 'https://api.zylara.dev',
+    consoleUrl: 'https://zylara.dev',
+    endpoints: {
+      'openai-chat': '/v1/chat/completions',
+      'openai-responses': '/v1/responses',
+      anthropic: '/v1/messages',
+      google: '/v1beta/models/{model}',
+      models: '/v1/models',
+    },
+    authEnv: 'ZYLARA_API_KEY',
+    defaultModelId: '',
+    models: [],
+    notes: [
+      'Modelos, capacidades e preços são carregados de GET /v1/models (sincronizados pelo servidor a partir das APIs oficiais dos provedores).',
+      'A conta, as API keys, os créditos e o uso ficam em Configurações → ZylaraAI.',
+    ],
+  };
+}
+
 const catalog = {
   version: 1,
   generatedAt: new Date().toISOString(),
@@ -863,6 +895,7 @@ const catalog = {
       keepModels: previousZenModels,
       notes: ['Funciona com créditos do OpenCode Console.', 'Modelos gratuitos exigem o cliente OpenCode.'],
     }),
+    buildZylaraAiProvider(),
     buildOpenAiProvider(),
     buildAnthropicProvider(),
     buildGeminiProvider(),
@@ -885,6 +918,7 @@ const SURGICAL_PROVIDERS = {
   openai: { build: buildOpenAiProvider, docs: OPENAI_DOCS },
   anthropic: { build: buildAnthropicProvider, docs: ANTHROPIC_DOCS },
   gemini: { build: buildGeminiProvider, docs: GEMINI_DOCS },
+  'zylara-ai': { build: buildZylaraAiProvider, docs: ['https://zylara.dev'] },
   ...Object.fromEntries(
     EXTRA_PROVIDERS.map((spec) => [
       spec.id,

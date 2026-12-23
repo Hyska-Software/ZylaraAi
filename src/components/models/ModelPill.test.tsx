@@ -388,7 +388,9 @@ describe('ModelPill (model step)', () => {
     await user.type(search, 'opus');
 
     expect(await within(dialog).findByText('Zen · Claude')).toBeTruthy();
-    expect(within(dialog).getByText('Go + Zen + ChatGPT + Anthropic + Gemini')).toBeTruthy();
+    expect(
+      within(dialog).getByText('Go + Zen + ZylaraAI + ChatGPT + Anthropic + Gemini'),
+    ).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: 'Provedor' })).toBeNull();
     expect(
       within(dialog)

@@ -1,0 +1,33 @@
+{
+  "currency": "usd",
+  "packs": [
+    {
+      "id": "credits-10",
+      "name": "US$ 10 em créditos",
+      "description": "Créditos para usar os modelos do ZylaraAI.",
+      "amountCents": 1000,
+      "creditsMicroUsd": 10000000
+    },
+    {
+      "id": "credits-25",
+      "name": "US$ 25 em créditos",
+      "description": "Créditos para usar os modelos do ZylaraAI.",
+      "amountCents": 2500,
+      "creditsMicroUsd": 25000000
+    },
+    {
+      "id": "credits-50",
+      "name": "US$ 50 em créditos",
+      "description": "Créditos para usar os modelos do ZylaraAI.",
+      "amountCents": 5000,
+      "creditsMicroUsd": 50000000
+    },
+    {
+      "id": "credits-100",
+      "name": "US$ 100 em créditos",
+      "description": "Créditos para usar os modelos do ZylaraAI.",
+      "amountCents": 10000,
+      "creditsMicroUsd": 100000000
+    }
+  ]
+}

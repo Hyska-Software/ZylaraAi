@@ -1,0 +1,60 @@
+//! ZylaraAI API server entrypoint.
+
+use std::sync::Arc;
+
+use anyhow::Context;
+use tracing_subscriber::EnvFilter;
+use zylara_api::config::Config;
+use zylara_api::mailer::SmtpMailer;
+use zylara_api::models::sync::spawn_sync_loop;
+use zylara_api::state::{connect_db, run_migrations, AppState};
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    tracing_subscriber::fmt().with_env_filter(filter).init();
+
+    let config = Config::from_env().context("carregando configuração")?;
+    let pool = connect_db(&config.database_url)
+        .await
+        .context("conectando ao PostgreSQL")?;
+    run_migrations(&pool)
+        .await
+        .context("aplicando migrations")?;
+    let mailer = Arc::new(SmtpMailer::from_config(&config).context("configurando SMTP")?);
+    let bind_addr = config.bind_addr.clone();
+
+    // One-shot CLI mode: `zylara-api --sync-models-only` exits after syncing.
+    if std::env::args().any(|arg| arg == "--sync-models-only") {
+        let reports =
+            zylara_api::models::sync::sync_all(&pool, &zylara_api::state::default_http_client(), &config)
+                .await;
+        for report in &reports {
+            println!(
+                "{}: ok={} models_seen={} priced={} upserted={} error={:?}",
+                report.upstream,
+                report.ok,
+                report.models_seen,
+                report.prices_seen,
+                report.models_upserted,
+                report.error
+            );
+        }
+        let failed = reports.iter().any(|report| !report.ok);
+        if failed {
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
+
+    let state = AppState::new(pool, config, mailer);
+    spawn_sync_loop(state.clone());
+
+    let listener = tokio::net::TcpListener::bind(&bind_addr)
+        .await
+        .with_context(|| format!("binding {bind_addr}"))?;
+    tracing::info!(addr = %bind_addr, "ZylaraAI API ouvindo");
+    let app = zylara_api::build_router(state);
+    axum::serve(listener, app).await?;
+    Ok(())
+}
