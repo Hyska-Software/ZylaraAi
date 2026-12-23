@@ -16,11 +16,21 @@ type HmacSha256 = Hmac<Sha256>;
 
 pub const WEBHOOK_TOLERANCE_SECS: i64 = 300;
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct StripeClient {
     http: reqwest::Client,
     api_base: String,
     secret_key: String,
+}
+
+impl std::fmt::Debug for StripeClient {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("StripeClient")
+            .field("api_base", &self.api_base)
+            .field("secret_key", &"<redacted>")
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -75,8 +85,14 @@ impl StripeClient {
             http: reqwest::Client::builder()
                 .connect_timeout(std::time::Duration::from_secs(10))
                 .timeout(std::time::Duration::from_secs(30))
+                .redirect(reqwest::redirect::Policy::none())
                 .build()
-                .unwrap_or_else(|_| reqwest::Client::new()),
+                .unwrap_or_else(|_| {
+                    reqwest::Client::builder()
+                        .redirect(reqwest::redirect::Policy::none())
+                        .build()
+                        .unwrap_or_else(|_| reqwest::Client::new())
+                }),
             api_base: config.stripe_api_url.trim_end_matches('/').to_string(),
             secret_key,
         })
@@ -262,7 +278,7 @@ pub fn verify_webhook_signature(
     let Some(timestamp) = timestamp else {
         return Err("assinatura sem timestamp".into());
     };
-    if (now - timestamp).abs() > WEBHOOK_TOLERANCE_SECS {
+    if now.abs_diff(timestamp) > WEBHOOK_TOLERANCE_SECS as u64 {
         return Err("timestamp da assinatura fora da tolerância".into());
     }
     if signatures.is_empty() {

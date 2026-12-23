@@ -1,5 +1,7 @@
 //! Argon2id password hashing and password policy.
 
+use std::sync::OnceLock;
+
 use anyhow::{anyhow, Result};
 use argon2::password_hash::rand_core::OsRng;
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
@@ -7,6 +9,16 @@ use argon2::Argon2;
 
 pub const MIN_PASSWORD_LEN: usize = 8;
 pub const MAX_PASSWORD_LEN: usize = 256;
+
+/// A valid Argon2id hash used to equalize the cost of failed logins for
+/// unknown accounts (prevents timing-based account enumeration).
+pub fn dummy_hash() -> &'static str {
+    static DUMMY: OnceLock<String> = OnceLock::new();
+    DUMMY.get_or_init(|| {
+        hash_password("zylara-api-dummy-password-not-a-real-credential")
+            .unwrap_or_else(|_| "$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHR2YWx1ZQ$ZmFrZWhhc2hmb3J0ZXN0aW5n".to_string())
+    })
+}
 
 pub fn hash_password(password: &str) -> Result<String> {
     let salt = SaltString::generate(&mut OsRng);

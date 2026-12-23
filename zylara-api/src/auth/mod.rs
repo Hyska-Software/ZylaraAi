@@ -80,9 +80,12 @@ pub fn scopes_string(scopes: &[String]) -> String {
 }
 
 pub fn validate_desktop_scopes(requested: &[String]) -> ApiResult<Vec<String>> {
-    let mut scopes = normalize_scopes(&requested.join(" "));
+    let scopes = normalize_scopes(&requested.join(" "));
     if scopes.is_empty() {
-        scopes = DESKTOP_SCOPES.iter().map(|s| s.to_string()).collect();
+        return Err(ApiError::bad_request(
+            "invalid_scope",
+            "Informe ao menos um escopo. O escopo vazio não concede acesso implícito.",
+        ));
     }
     for scope in &scopes {
         if !DESKTOP_SCOPES.contains(&scope.as_str()) {
@@ -178,13 +181,8 @@ pub fn parse_api_key(raw: &str) -> Option<(String, String)> {
 }
 
 /// Resolves an inference API key and updates `last_used_at`.
-pub async fn require_api_key(
-    state: &AppState,
-    headers: &HeaderMap,
-    query_key: Option<&str>,
-) -> ApiResult<ApiKeyAuth> {
+pub async fn require_api_key(state: &AppState, headers: &HeaderMap) -> ApiResult<ApiKeyAuth> {
     let raw = credential_from_headers(headers)
-        .or_else(|| query_key.map(str::to_string))
         .ok_or_else(|| ApiError::unauthorized("invalid_api_key", "API key ausente."))?;
     let (prefix, full) = parse_api_key(&raw).ok_or_else(|| {
         ApiError::unauthorized("invalid_api_key", "API key inválida.")
@@ -194,7 +192,8 @@ pub async fn require_api_key(
            FROM api_keys k
            JOIN users u ON u.id = k.user_id
           WHERE k.key_prefix = $1
-            AND k.revoked_at IS NULL",
+            AND k.revoked_at IS NULL
+            AND (k.expires_at IS NULL OR k.expires_at > now())",
     )
     .bind(&prefix)
     .fetch_optional(&state.pool)
@@ -213,6 +212,12 @@ pub async fn require_api_key(
         .bind(api_key_id)
         .execute(&state.pool)
         .await;
+    if !has_scope(&scopes, "inference") {
+        return Err(ApiError::forbidden(
+            "insufficient_scope",
+            "Escopo necessário: inference",
+        ));
+    }
     Ok(ApiKeyAuth {
         user_id,
         api_key_id,
@@ -239,5 +244,9 @@ mod tests {
         let scopes = validate_desktop_scopes(&["usage:read".into(), "account:read".into()]).unwrap();
         assert_eq!(scopes, vec!["account:read", "usage:read"]);
         assert!(validate_desktop_scopes(&["admin".into()]).is_err());
+        assert!(
+            validate_desktop_scopes(&[]).is_err(),
+            "empty scope must not grant all permissions"
+        );
     }
 }

@@ -5,10 +5,11 @@
 //! stream, Stripe REST and Google OIDC token/JWKS endpoints.
 
 use std::collections::HashMap;
+use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use axum::body::Body;
-use axum::extract::{Form, State as AxumState};
+use axum::extract::{ConnectInfo, Form, State as AxumState};
 use axum::http::{header, HeaderMap, Method, Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -49,7 +50,8 @@ async fn reset_database(pool: &PgPool) {
         "TRUNCATE users, user_identities, email_tokens, browser_sessions, oauth_codes,
                   oauth_access_tokens, oauth_refresh_tokens, api_keys, wallets, credit_holds,
                   credit_ledger, purchases, stripe_events, account_limits, usage_records,
-                  upstream_models, model_prices, model_sync_runs RESTART IDENTITY CASCADE",
+                  upstream_models, model_prices, model_sync_runs, oauth_login_states,
+                  rate_limit_buckets, security_audit_log RESTART IDENTITY CASCADE",
     )
     .execute(pool)
     .await
@@ -328,7 +330,16 @@ async fn setup_env(google: bool) -> Option<TestEnv> {
     })
 }
 
-async fn send(app: &Router, request: Request<Body>) -> (StatusCode, HeaderMap, Bytes) {
+async fn send(app: &Router, mut request: Request<Body>) -> (StatusCode, HeaderMap, Bytes) {
+    if request
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .is_none()
+    {
+        request
+            .extensions_mut()
+            .insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 40000))));
+    }
     let response = app
         .clone()
         .oneshot(request)
@@ -445,8 +456,34 @@ struct UserSession {
 
 const SCOPES: &str = "account:read account:write usage:read billing:read keys:read keys:write offline_access";
 
+async fn fetch_csrf(env: &TestEnv, path: &str) -> (String, String) {
+    let (status, headers, body) = send(&env.app, get_request(path, &[])).await;
+    assert_eq!(status, StatusCode::OK, "GET {path}");
+    let cookie = cookie_pair(&headers, "zyl_csrf");
+    let html = String::from_utf8_lossy(&body);
+    let csrf = between(&html, "name=\"csrf\" value=\"", "\"")
+        .expect("csrf hidden field")
+        .to_string();
+    (cookie, csrf)
+}
+
+fn token_from_mail(body: &str) -> String {
+    let raw = body
+        .split("token=")
+        .nth(1)
+        .expect("token in email")
+        .split_whitespace()
+        .next()
+        .expect("token value");
+    percent_encoding::percent_decode_str(raw)
+        .decode_utf8()
+        .expect("token utf8")
+        .to_string()
+}
+
 async fn bootstrap_user(env: &TestEnv, email: &str) -> UserSession {
-    // 1. Signup + verify + login (browser session).
+    // 1. Signup + verify + login (browser session), with CSRF double-submit.
+    let (signup_cookie, signup_csrf) = fetch_csrf(env, "/signup").await;
     let (status, _, _) = send(
         &env.app,
         post_form_request(
@@ -456,31 +493,67 @@ async fn bootstrap_user(env: &TestEnv, email: &str) -> UserSession {
                 ("email", email),
                 ("password", "password123"),
                 ("return_to", ""),
+                ("csrf", &signup_csrf),
             ],
-            &[],
+            &[("cookie", &signup_cookie)],
         ),
     )
     .await;
     assert_eq!(status, StatusCode::SEE_OTHER, "signup redirects");
     let mail = env.mailer.last_to(email).expect("verification email");
-    let token = mail
+    let raw_token = mail
         .body
         .split("token=")
         .nth(1)
         .expect("token in email")
         .split_whitespace()
         .next()
-        .unwrap()
+        .unwrap();
+    let token = percent_encoding::percent_decode_str(raw_token)
+        .decode_utf8()
+        .expect("token utf8")
         .to_string();
-    let (status, _, _) = send(&env.app, get_request(&format!("/verify-email?token={token}"), &[])).await;
-    assert_eq!(status, StatusCode::SEE_OTHER, "verify redirects");
 
+    // GET renders a confirmation form and does not consume the token.
+    let (status, headers, body) = send(
+        &env.app,
+        get_request(&format!("/verify-email?token={token}"), &[]),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "verify confirmation page");
+    let verify_cookie = cookie_pair(&headers, "zyl_csrf");
+    let verify_html = String::from_utf8_lossy(&body);
+    let verify_csrf = between(&verify_html, "name=\"csrf\" value=\"", "\"")
+        .expect("verify csrf")
+        .to_string();
+    let (status, _, body) = send(
+        &env.app,
+        post_form_request(
+            "/verify-email",
+            &[("token", &token), ("csrf", &verify_csrf)],
+            &[("cookie", &verify_cookie)],
+        ),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::SEE_OTHER,
+        "verify POST redirects: {}",
+        String::from_utf8_lossy(&body)
+    );
+
+    let (login_cookie, login_csrf) = fetch_csrf(env, "/login").await;
     let (status, headers, _) = send(
         &env.app,
         post_form_request(
             "/login",
-            &[("email", email), ("password", "password123"), ("return_to", "")],
-            &[],
+            &[
+                ("email", email),
+                ("password", "password123"),
+                ("return_to", ""),
+                ("csrf", &login_csrf),
+            ],
+            &[("cookie", &login_cookie)],
         ),
     )
     .await;
@@ -696,7 +769,7 @@ async fn oauth_desktop_refresh_revocation_and_api_keys_flow() {
     assert_eq!(status, StatusCode::UNAUTHORIZED, "family revoked after reuse");
 
     // API keys remain usable even after the desktop session is revoked.
-    let (status, _, body) = send(
+    let (status, _, _body) = send(
         &env.app,
         delete_request(
             &format!("/v1/account/api-keys/{key_id}"),
@@ -766,7 +839,7 @@ async fn stripe_checkout_webhook_idempotency_and_refund_flow() {
             "metadata": { "purchase_id": purchase_id }
         }}
     });
-    let send_webhook = |event: &Value, event_id: &str| {
+    let send_webhook = |event: &Value, _event_id: &str| {
         let payload = serde_json::to_vec(event).unwrap();
         let signature = zylara_api::billing::stripe::sign_webhook_payload(
             "whsec_test_secret",
@@ -1298,12 +1371,16 @@ async fn google_oidc_login_and_unverified_account_collision() {
     assert!(location.starts_with("https://accounts.google.com/o/oauth2/v2/auth"));
     let state = query_param(location, "state").expect("state");
     let nonce = query_param(location, "nonce").expect("nonce");
+    let oidc_cookie = cookie_pair(&headers, "zyl_oidc");
     assert_eq!(query_param(location, "code_challenge_method").as_deref(), Some("S256"));
     *env.mock.google_nonce.lock().unwrap() = Some(nonce);
 
     let (status, headers, body) = send(
         &env.app,
-        get_request(&format!("/auth/google/callback?code=google-code&state={state}"), &[]),
+        get_request(
+            &format!("/auth/google/callback?code=google-code&state={state}"),
+            &[("cookie", &oidc_cookie)],
+        ),
     )
     .await;
     assert_eq!(status, StatusCode::SEE_OTHER, "{}", String::from_utf8_lossy(&body));
@@ -1316,13 +1393,18 @@ async fn google_oidc_login_and_unverified_account_collision() {
     assert_eq!(status, StatusCode::OK);
     let html = String::from_utf8_lossy(&html);
     assert!(html.contains("guser@example.com"));
-    let user: (String, Option<chrono::DateTime<Utc>>) =
-        sqlx::query_as("SELECT email, email_verified_at FROM users WHERE email = 'guser@example.com'")
+    let user: (Option<String>, Option<String>, Option<chrono::DateTime<Utc>>) =
+        sqlx::query_as("SELECT email_enc, email_hash, email_verified_at FROM users LIMIT 1")
             .fetch_one(&env.pool)
             .await
             .unwrap();
-    assert_eq!(user.0, "guser@example.com");
-    assert!(user.1.is_some(), "Google-verified e-mail is marked verified");
+    let email_enc = user.0.expect("encrypted email");
+    assert!(!email_enc.contains("guser@example.com"), "email must not be plaintext");
+    assert_eq!(
+        user.1.as_deref(),
+        Some(env.state.config.crypto.email_hash("guser@example.com").as_str())
+    );
+    assert!(user.2.is_some(), "Google-verified e-mail is marked verified");
     let identity_count: (i64,) = sqlx::query_as("SELECT COUNT(*)::BIGINT FROM user_identities WHERE provider = 'google'")
         .fetch_one(&env.pool)
         .await
@@ -1332,12 +1414,16 @@ async fn google_oidc_login_and_unverified_account_collision() {
     // A second Google login reuses the same user instead of duplicating it.
     let (status, headers, _) = send(&env.app, get_request(&start_uri, &[])).await;
     assert_eq!(status, StatusCode::SEE_OTHER);
+    let oidc_cookie = cookie_pair(&headers, "zyl_oidc");
     let location = headers.get(header::LOCATION).and_then(|v| v.to_str().ok()).unwrap();
     let state = query_param(location, "state").unwrap();
     *env.mock.google_nonce.lock().unwrap() = query_param(location, "nonce");
     let (status, _, _) = send(
         &env.app,
-        get_request(&format!("/auth/google/callback?code=google-code-2&state={state}"), &[]),
+        get_request(
+            &format!("/auth/google/callback?code=google-code-2&state={state}"),
+            &[("cookie", &oidc_cookie)],
+        ),
     )
     .await;
     assert_eq!(status, StatusCode::SEE_OTHER);
@@ -1350,21 +1436,44 @@ async fn google_oidc_login_and_unverified_account_collision() {
     // Collision with an existing local unverified account is blocked.
     reset_database(&env.pool).await;
     let local_id = Uuid::new_v4();
-    sqlx::query("INSERT INTO users (id, email, name, password_hash) VALUES ($1, $2, 'Local', 'x')")
-        .bind(local_id)
-        .bind("guser2@example.com")
-        .execute(&env.pool)
-        .await
+    let local_email = "guser2@example.com";
+    let local_email_hash = env.state.config.crypto.email_hash(local_email);
+    let local_email_enc = env
+        .state
+        .config
+        .crypto
+        .encrypt_user_email(local_id, local_email)
         .unwrap();
-    *env.mock.google_email.lock().unwrap() = "guser2@example.com".into();
+    let local_name_enc = env
+        .state
+        .config
+        .crypto
+        .encrypt_user_name(local_id, "Local")
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO users (id, email_enc, email_hash, name_enc, password_hash)
+         VALUES ($1, $2, $3, $4, 'x')",
+    )
+    .bind(local_id)
+    .bind(&local_email_enc)
+    .bind(&local_email_hash)
+    .bind(&local_name_enc)
+    .execute(&env.pool)
+    .await
+    .unwrap();
+    *env.mock.google_email.lock().unwrap() = local_email.into();
     let (status, headers, _) = send(&env.app, get_request(&start_uri, &[])).await;
     assert_eq!(status, StatusCode::SEE_OTHER);
+    let oidc_cookie = cookie_pair(&headers, "zyl_oidc");
     let location = headers.get(header::LOCATION).and_then(|v| v.to_str().ok()).unwrap();
     let state = query_param(location, "state").unwrap();
     *env.mock.google_nonce.lock().unwrap() = query_param(location, "nonce");
     let (status, _, body) = send(
         &env.app,
-        get_request(&format!("/auth/google/callback?code=google-code-3&state={state}"), &[]),
+        get_request(
+            &format!("/auth/google/callback?code=google-code-3&state={state}"),
+            &[("cookie", &oidc_cookie)],
+        ),
     )
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
@@ -1375,6 +1484,525 @@ async fn google_oidc_login_and_unverified_account_collision() {
         .await
         .unwrap();
     assert_eq!(identities.0, 0, "unverified local account must not be linked");
+}
+
+#[tokio::test]
+async fn oauth_revoke_accepts_standard_token_parameter() {
+    let _guard = test_lock().lock().await;
+    let Some(env) = setup_env(false).await else {
+        eprintln!("ignored: TEST_DATABASE_URL/DATABASE_URL não definido");
+        return;
+    };
+    let session = bootstrap_user(&env, "revoke@example.com").await;
+
+    let (status, _, body) = send(
+        &env.app,
+        post_form_request(
+            "/oauth/revoke",
+            &[("token", &session.refresh_token)],
+            &[],
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    assert_eq!(serde_json::from_slice::<Value>(&body).unwrap()["revoked"], true);
+
+    let (status, _, _) = send(
+        &env.app,
+        get_request(
+            "/v1/account/me",
+            &[("authorization", &bearer(&session.access_token))],
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "access token family revoked");
+
+    let (status, _, body) = send(
+        &env.app,
+        post_form_request(
+            "/oauth/token",
+            &[
+                ("grant_type", "refresh_token"),
+                ("refresh_token", &session.refresh_token),
+                ("client_id", "zylara-desktop"),
+            ],
+            &[],
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(serde_json::from_slice::<Value>(&body).unwrap()["error"], "invalid_grant");
+}
+
+#[tokio::test]
+async fn login_and_signup_reject_missing_csrf_and_cross_site_origin() {
+    let _guard = test_lock().lock().await;
+    let Some(env) = setup_env(false).await else {
+        eprintln!("ignored: TEST_DATABASE_URL/DATABASE_URL não definido");
+        return;
+    };
+    let (cookie, csrf) = fetch_csrf(&env, "/login").await;
+
+    // Missing CSRF token.
+    let (status, _, _) = send(
+        &env.app,
+        post_form_request(
+            "/login",
+            &[("email", "a@example.com"), ("password", "password123")],
+            &[("cookie", &cookie)],
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Valid token from a cross-site origin.
+    let (status, _, _) = send(
+        &env.app,
+        post_form_request(
+            "/login",
+            &[
+                ("email", "a@example.com"),
+                ("password", "password123"),
+                ("csrf", &csrf),
+            ],
+            &[("cookie", &cookie), ("origin", "https://evil.example")],
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let (status, _, _) = send(
+        &env.app,
+        post_form_request(
+            "/signup",
+            &[
+                ("name", "Attacker"),
+                ("email", "victim@example.com"),
+                ("password", "password123"),
+            ],
+            &[],
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn google_callback_requires_the_browser_binding_cookie() {
+    let _guard = test_lock().lock().await;
+    let Some(env) = setup_env(true).await else {
+        eprintln!("ignored: TEST_DATABASE_URL/DATABASE_URL não definido");
+        return;
+    };
+    let (status, headers, _) = send(
+        &env.app,
+        get_request("/auth/google/start", &[]),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    let location = headers.get(header::LOCATION).and_then(|v| v.to_str().ok()).unwrap();
+    let state = query_param(location, "state").unwrap();
+    *env.mock.google_nonce.lock().unwrap() = query_param(location, "nonce");
+    let oidc_cookie = cookie_pair(&headers, "zyl_oidc");
+
+    // Without the binding cookie the callback must not create a session.
+    let (status, _, body) = send(
+        &env.app,
+        get_request(
+            &format!("/auth/google/callback?code=google-code&state={state}"),
+            &[],
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{}", String::from_utf8_lossy(&body));
+    let sessions: (i64,) = sqlx::query_as("SELECT COUNT(*)::BIGINT FROM browser_sessions")
+        .fetch_one(&env.pool)
+        .await
+        .unwrap();
+    assert_eq!(sessions.0, 0);
+
+    // The failed attempt did not consume the state; the binding cookie succeeds.
+    let (status, headers, body) = send(
+        &env.app,
+        get_request(
+            &format!("/auth/google/callback?code=google-code&state={state}"),
+            &[("cookie", &oidc_cookie)],
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "{}", String::from_utf8_lossy(&body));
+    cookie_pair(&headers, "zyl_session");
+}
+
+#[tokio::test]
+async fn password_reset_revokes_api_keys_oauth_tokens_and_old_reset_links() {
+    let _guard = test_lock().lock().await;
+    let Some(env) = setup_env(false).await else {
+        eprintln!("ignored: TEST_DATABASE_URL/DATABASE_URL não definido");
+        return;
+    };
+    let email = "reset@example.com";
+    let session = bootstrap_user(&env, email).await;
+    let api_key = create_api_key(&env, &session.access_token).await;
+
+    let (forgot_cookie, forgot_csrf) = fetch_csrf(&env, "/forgot-password").await;
+    let request_forgot = |csrf: String, cookie: String| {
+        post_form_request(
+            "/forgot-password",
+            &[("email", email), ("csrf", &csrf)],
+            &[("cookie", &cookie)],
+        )
+    };
+    let (status, _, _) = send(
+        &env.app,
+        request_forgot(forgot_csrf.clone(), forgot_cookie.clone()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let old_token = token_from_mail(&env.mailer.last_to(email).expect("reset mail 1").body);
+
+    // Second request invalidates the first link and issues a new one.
+    let (status, _, _) = send(
+        &env.app,
+        request_forgot(forgot_csrf.clone(), forgot_cookie.clone()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let token = token_from_mail(&env.mailer.last_to(email).expect("reset mail 2").body);
+    assert_ne!(old_token, token);
+
+    let (status, headers, body) = send(
+        &env.app,
+        get_request(&format!("/reset-password?token={token}"), &[]),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let reset_cookie = cookie_pair(&headers, "zyl_csrf");
+    let html = String::from_utf8_lossy(&body);
+    let reset_csrf = between(&html, "name=\"csrf\" value=\"", "\"")
+        .expect("reset csrf")
+        .to_string();
+    let (status, _, body) = send(
+        &env.app,
+        post_form_request(
+            "/reset-password",
+            &[
+                ("token", &token),
+                ("password", "new-password-123"),
+                ("confirm", "new-password-123"),
+                ("csrf", &reset_csrf),
+            ],
+            &[("cookie", &reset_cookie)],
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "{}", String::from_utf8_lossy(&body));
+
+    // Old browser/OAuth credentials are dead.
+    let (status, _, _) = send(
+        &env.app,
+        get_request(
+            "/v1/account/me",
+            &[("authorization", &bearer(&session.access_token))],
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _, _) = send(
+        &env.app,
+        post_form_request(
+            "/oauth/token",
+            &[
+                ("grant_type", "refresh_token"),
+                ("refresh_token", &session.refresh_token),
+                ("client_id", "zylara-desktop"),
+            ],
+            &[],
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Inference API keys are revoked by the password reset.
+    let (status, _, _) = send(
+        &env.app,
+        get_request(
+            "/v1/models",
+            &[("authorization", &bearer(&api_key))],
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    // The older reset link was invalidated by the newer request.
+    let (status, headers, body) = send(
+        &env.app,
+        get_request(&format!("/reset-password?token={old_token}"), &[]),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let old_cookie = cookie_pair(&headers, "zyl_csrf");
+    let old_html = String::from_utf8_lossy(&body);
+    let old_csrf = between(&old_html, "name=\"csrf\" value=\"", "\"")
+        .expect("old reset csrf")
+        .to_string();
+    let (status, _, _) = send(
+        &env.app,
+        post_form_request(
+            "/reset-password",
+            &[
+                ("token", &old_token),
+                ("password", "another-password-123"),
+                ("confirm", "another-password-123"),
+                ("csrf", &old_csrf),
+            ],
+            &[("cookie", &old_cookie)],
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // The new password works.
+    let (login_cookie, login_csrf) = fetch_csrf(&env, "/login").await;
+    let (status, _, _) = send(
+        &env.app,
+        post_form_request(
+            "/login",
+            &[
+                ("email", email),
+                ("password", "new-password-123"),
+                ("csrf", &login_csrf),
+            ],
+            &[("cookie", &login_cookie)],
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+}
+
+#[tokio::test]
+async fn webhook_reprocesses_an_event_left_unprocessed_after_a_crash() {
+    let _guard = test_lock().lock().await;
+    let Some(env) = setup_env(false).await else {
+        eprintln!("ignored: TEST_DATABASE_URL/DATABASE_URL não definido");
+        return;
+    };
+    let session = bootstrap_user(&env, "recovery@example.com").await;
+    let (status, _, body) = send(
+        &env.app,
+        post_json_request(
+            "/v1/billing/checkout-sessions",
+            &json!({ "packId": "credits-10" }),
+            &[("authorization", &bearer(&session.access_token))],
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    let checkout: Value = serde_json::from_slice(&body).unwrap();
+    let purchase_id = checkout["purchaseId"].as_str().unwrap().to_string();
+
+    // Simulate a process crash after claiming the event but before processing.
+    sqlx::query(
+        "INSERT INTO stripe_events (event_id, event_type, status, attempts)
+         VALUES ('evt_recovered_1', 'checkout.session.completed', 'received', 0)",
+    )
+    .execute(&env.pool)
+    .await
+    .unwrap();
+
+    let event = json!({
+        "id": "evt_recovered_1",
+        "type": "checkout.session.completed",
+        "data": { "object": {
+            "id": "cs_test_1",
+            "payment_status": "paid",
+            "payment_intent": "pi_recovered_1",
+            "metadata": { "purchase_id": purchase_id }
+        }}
+    });
+    let payload = serde_json::to_vec(&event).unwrap();
+    let signature = zylara_api::billing::stripe::sign_webhook_payload(
+        "whsec_test_secret",
+        zylara_api::billing::stripe::now_unix(),
+        &payload,
+    );
+    let request = Request::builder()
+        .method(Method::POST)
+        .uri("/webhooks/stripe")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header("stripe-signature", signature)
+        .body(Body::from(payload))
+        .unwrap();
+    let (status, _, body) = send(&env.app, request).await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    assert_eq!(serde_json::from_slice::<Value>(&body).unwrap()["outcome"], "credited");
+
+    let (_, overview) = path_parameter_get(
+        &env.app,
+        "/v1/account/overview",
+        &session.access_token,
+    )
+    .await;
+    assert_eq!(overview["credits"]["balanceMicros"], 10_000_000);
+    let (status_value,): (String,) =
+        sqlx::query_as("SELECT status FROM stripe_events WHERE event_id = 'evt_recovered_1'")
+            .fetch_one(&env.pool)
+            .await
+            .unwrap();
+    assert_eq!(status_value, "processed");
+}
+
+#[tokio::test]
+async fn security_headers_and_static_stylesheet_are_present() {
+    let _guard = test_lock().lock().await;
+    let Some(env) = setup_env(false).await else {
+        eprintln!("ignored: TEST_DATABASE_URL/DATABASE_URL não definido");
+        return;
+    };
+    let (status, headers, body) = send(&env.app, get_request("/login", &[])).await;
+    assert_eq!(status, StatusCode::OK);
+    let csp = headers
+        .get("content-security-policy")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    assert!(csp.contains("default-src 'none'"), "{csp}");
+    assert_eq!(
+        headers.get("x-content-type-options").and_then(|v| v.to_str().ok()),
+        Some("nosniff")
+    );
+    assert_eq!(
+        headers.get("x-frame-options").and_then(|v| v.to_str().ok()),
+        Some("DENY")
+    );
+    assert_eq!(
+        headers.get("referrer-policy").and_then(|v| v.to_str().ok()),
+        Some("no-referrer")
+    );
+    assert!(headers
+        .get("cache-control")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .contains("no-store"));
+    let html = String::from_utf8_lossy(&body);
+    assert!(html.contains("/assets/web.css"));
+    assert!(!html.contains("<style"));
+
+    let (status, headers, body) =
+        send(&env.app, get_request("/assets/web.css", &[])).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(headers
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .starts_with("text/css"));
+    assert!(!body.is_empty());
+}
+
+#[tokio::test]
+async fn query_string_api_key_is_not_accepted_for_google_routes() {
+    let _guard = test_lock().lock().await;
+    let Some(env) = setup_env(false).await else {
+        eprintln!("ignored: TEST_DATABASE_URL/DATABASE_URL não definido");
+        return;
+    };
+    let session = bootstrap_user(&env, "querykey@example.com").await;
+    let api_key = create_api_key(&env, &session.access_token).await;
+    let request = Request::builder()
+        .method(Method::POST)
+        .uri(format!("/v1beta/models/gemini-x:generateContent?key={api_key}"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from("{}"))
+        .unwrap();
+    let (status, _, body) = send(&env.app, request).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let value: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(value["error"]["status"], "invalid_api_key");
+}
+
+fn signed_webhook_request(event: &Value) -> Request<Body> {
+    let payload = serde_json::to_vec(event).unwrap();
+    let signature = zylara_api::billing::stripe::sign_webhook_payload(
+        "whsec_test_secret",
+        zylara_api::billing::stripe::now_unix(),
+        &payload,
+    );
+    Request::builder()
+        .method(Method::POST)
+        .uri("/webhooks/stripe")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header("stripe-signature", signature)
+        .body(Body::from(payload))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn concurrent_refund_events_do_not_over_reverse_credits() {
+    let _guard = test_lock().lock().await;
+    let Some(env) = setup_env(false).await else {
+        eprintln!("ignored: TEST_DATABASE_URL/DATABASE_URL não definido");
+        return;
+    };
+    let session = bootstrap_user(&env, "refund-race@example.com").await;
+    let (status, _, body) = send(
+        &env.app,
+        post_json_request(
+            "/v1/billing/checkout-sessions",
+            &json!({ "packId": "credits-10" }),
+            &[("authorization", &bearer(&session.access_token))],
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    let checkout: Value = serde_json::from_slice(&body).unwrap();
+    let purchase_id = checkout["purchaseId"].as_str().unwrap().to_string();
+    let paid = json!({
+        "id": "evt_paid_race",
+        "type": "checkout.session.completed",
+        "data": { "object": {
+            "id": "cs_test_1",
+            "payment_status": "paid",
+            "payment_intent": "pi_race_1",
+            "metadata": { "purchase_id": purchase_id }
+        }}
+    });
+    let (status, _, body) = send(&env.app, signed_webhook_request(&paid)).await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+
+    let refund_a = json!({
+        "id": "evt_refund_race_a",
+        "type": "charge.refunded",
+        "data": { "object": {
+            "id": "ch_race_1",
+            "payment_intent": "pi_race_1",
+            "amount_refunded": 400
+        }}
+    });
+    let refund_b = json!({
+        "id": "evt_refund_race_b",
+        "type": "charge.refunded",
+        "data": { "object": {
+            "id": "ch_race_1",
+            "payment_intent": "pi_race_1",
+            "amount_refunded": 500
+        }}
+    });
+    let (a, b) = tokio::join!(
+        send(&env.app, signed_webhook_request(&refund_a)),
+        send(&env.app, signed_webhook_request(&refund_b))
+    );
+    assert_eq!(a.0, StatusCode::OK, "{}", String::from_utf8_lossy(&a.2));
+    assert_eq!(b.0, StatusCode::OK, "{}", String::from_utf8_lossy(&b.2));
+
+    let (_, overview) = path_parameter_get(
+        &env.app,
+        "/v1/account/overview",
+        &session.access_token,
+    )
+    .await;
+    assert_eq!(
+        overview["credits"]["balanceMicros"], 5_000_000,
+        "total reversal must equal the 50% cumulative refund, not double-count"
+    );
 }
 
 #[allow(dead_code)]

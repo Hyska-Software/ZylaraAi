@@ -42,10 +42,12 @@ async fn lock_or_create_wallet(
     Ok(row.try_get("balance_micro_usd")?)
 }
 
-/// Applies a signed ledger movement exactly once per `idempotency_key`.
+/// Applies a signed ledger movement exactly once per `idempotency_key` inside
+/// an existing transaction. Callers can therefore update purchase/webhook state
+/// and the wallet atomically while keeping the wallet row lock ordering.
 #[allow(clippy::too_many_arguments)]
-pub async fn apply_ledger_movement(
-    pool: &PgPool,
+pub async fn apply_ledger_movement_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     user_id: Uuid,
     kind: &str,
     amount_micro_usd: i64,
@@ -54,15 +56,13 @@ pub async fn apply_ledger_movement(
     idempotency_key: &str,
     metadata: Value,
 ) -> anyhow::Result<AdjustmentResult> {
-    let mut tx = pool.begin().await?;
-    let balance = lock_or_create_wallet(&mut tx, user_id).await?;
+    let balance = lock_or_create_wallet(tx, user_id).await?;
     let existing: Option<(i64,)> =
         sqlx::query_as("SELECT id FROM credit_ledger WHERE idempotency_key = $1")
             .bind(idempotency_key)
-            .fetch_optional(&mut *tx)
+            .fetch_optional(&mut **tx)
             .await?;
     if existing.is_some() {
-        tx.commit().await?;
         return Ok(AdjustmentResult {
             applied: false,
             balance_after_micro_usd: balance,
@@ -72,7 +72,7 @@ pub async fn apply_ledger_movement(
     sqlx::query("UPDATE wallets SET balance_micro_usd = $1, updated_at = now() WHERE user_id = $2")
         .bind(balance_after)
         .bind(user_id)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?;
     sqlx::query(
         "INSERT INTO credit_ledger
@@ -88,13 +88,40 @@ pub async fn apply_ledger_movement(
     .bind(reference_id)
     .bind(idempotency_key)
     .bind(metadata)
-    .execute(&mut *tx)
+    .execute(&mut **tx)
     .await?;
-    tx.commit().await?;
     Ok(AdjustmentResult {
         applied: true,
         balance_after_micro_usd: balance_after,
     })
+}
+
+/// Applies a signed ledger movement exactly once per `idempotency_key`.
+#[allow(clippy::too_many_arguments)]
+pub async fn apply_ledger_movement(
+    pool: &PgPool,
+    user_id: Uuid,
+    kind: &str,
+    amount_micro_usd: i64,
+    reference_type: &str,
+    reference_id: &str,
+    idempotency_key: &str,
+    metadata: Value,
+) -> anyhow::Result<AdjustmentResult> {
+    let mut tx = pool.begin().await?;
+    let result = apply_ledger_movement_tx(
+        &mut tx,
+        user_id,
+        kind,
+        amount_micro_usd,
+        reference_type,
+        reference_id,
+        idempotency_key,
+        metadata,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(result)
 }
 
 pub async fn list_ledger(

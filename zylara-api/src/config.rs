@@ -5,14 +5,41 @@
 //! sync and live in Postgres.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
 use chrono_tz::Tz;
+use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
+
+use crate::crypto::Crypto;
 
 pub const DEFAULT_UPSTREAMS_TOML: &str = include_str!("../config/upstreams.toml");
 pub const DEFAULT_CREDIT_PACKS_JSON: &str = include_str!("../config/credit_packs.json");
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Environment {
+    Development,
+    Production,
+}
+
+impl Environment {
+    pub fn from_env() -> Self {
+        match std::env::var("APP_ENV")
+            .ok()
+            .map(|value| value.trim().to_ascii_lowercase())
+            .as_deref()
+        {
+            Some("production" | "prod") => Self::Production,
+            _ => Self::Development,
+        }
+    }
+
+    pub fn is_production(self) -> bool {
+        matches!(self, Self::Production)
+    }
+}
 
 /// Daily model-catalog sync: 19:00 (7 PM) in `America/Sao_Paulo` by default.
 /// Override with `CATALOG_SYNC_HOUR` (0-23) and `SYNC_TIMEZONE` (IANA).
@@ -87,8 +114,9 @@ pub struct UpstreamsFile {
 }
 
 /// Fully resolved runtime configuration.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Config {
+    pub environment: Environment,
     pub bind_addr: String,
     pub database_url: String,
     pub public_api_url: String,
@@ -128,6 +156,30 @@ pub struct Config {
     pub login_rpm: u32,
     pub streaming_idle_timeout_secs: u64,
     pub streaming_total_timeout_secs: u64,
+    pub non_streaming_timeout_secs: u64,
+    pub inference_concurrency: usize,
+    pub price_max_change_factor: f64,
+    pub trusted_proxy_cidrs: Vec<IpNet>,
+    pub crypto: Crypto,
+}
+
+impl fmt::Debug for Config {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Config")
+            .field("environment", &self.environment)
+            .field("bind_addr", &self.bind_addr)
+            .field("public_api_url", &self.public_api_url)
+            .field("public_web_url", &self.public_web_url)
+            .field("smtp_host", &self.smtp_host)
+            .field("smtp_security", &self.smtp_security)
+            .field("google_configured", &self.google_configured())
+            .field("stripe_configured", &self.stripe_configured())
+            .field("upstreams", &self.upstreams.len())
+            .field("trusted_proxy_cidrs", &self.trusted_proxy_cidrs.len())
+            .field("secrets", &"<redacted>")
+            .finish()
+    }
 }
 
 fn env_non_empty(key: &str) -> Option<String> {
@@ -186,12 +238,42 @@ fn env_hour(key: &str, default: u32) -> Result<u32> {
     Ok(raw as u32)
 }
 
-fn parse_smtp_security(raw: &str) -> SmtpSecurity {
+fn parse_smtp_security(raw: &str) -> Result<SmtpSecurity> {
     match raw.trim().to_ascii_lowercase().as_str() {
-        "starttls" => SmtpSecurity::StartTls,
-        "tls" | "ssl" => SmtpSecurity::Tls,
-        _ => SmtpSecurity::None,
+        "none" => Ok(SmtpSecurity::None),
+        "starttls" => Ok(SmtpSecurity::StartTls),
+        "tls" | "ssl" => Ok(SmtpSecurity::Tls),
+        other => bail!("SMTP_SECURITY inválido: `{other}` (use none, starttls ou tls)"),
     }
+}
+
+fn require_https(label: &str, raw: &str) -> Result<()> {
+    let url = url::Url::parse(raw).with_context(|| format!("{label} não é uma URL válida"))?;
+    if url.scheme() != "https" {
+        bail!("{label} precisa usar https em produção: {raw}");
+    }
+    Ok(())
+}
+
+fn parse_cidrs(raw: Option<String>) -> Result<Vec<IpNet>> {
+    let mut cidrs = Vec::new();
+    let Some(raw) = raw else {
+        return Ok(cidrs);
+    };
+    for part in raw.split(',').map(str::trim).filter(|part| !part.is_empty()) {
+        let net: IpNet = part
+            .parse()
+            .with_context(|| format!("TRUSTED_PROXY_CIDRS inválido: `{part}`"))?;
+        cidrs.push(net);
+    }
+    Ok(cidrs)
+}
+
+fn database_tls_mode(database_url: &str) -> Option<String> {
+    let url = url::Url::parse(database_url).ok()?;
+    url.query_pairs()
+        .find(|(key, _)| key == "sslmode")
+        .map(|(_, value)| value.to_string())
 }
 
 impl Config {
@@ -236,8 +318,42 @@ impl Config {
         let catalog_sync_hour = env_hour("CATALOG_SYNC_HOUR", DEFAULT_CATALOG_SYNC_HOUR)?;
         let price_sync_hour = env_hour("PRICE_SYNC_HOUR", DEFAULT_PRICE_SYNC_HOUR)?;
         let sync_tz = parse_sync_timezone(&env_or("SYNC_TIMEZONE", DEFAULT_SYNC_TIMEZONE))?;
+        let environment = Environment::from_env();
+        let smtp_security = parse_smtp_security(&env_or("SMTP_SECURITY", "none"))?;
+        let trusted_proxy_cidrs = parse_cidrs(env_non_empty("TRUSTED_PROXY_CIDRS"))?;
+        let price_max_change_factor = env_non_empty("PRICE_MAX_CHANGE_FACTOR")
+            .map(|raw| raw.parse::<f64>())
+            .transpose()
+            .context("PRICE_MAX_CHANGE_FACTOR inválido")?
+            .unwrap_or(5.0);
+        anyhow::ensure!(
+            price_max_change_factor.is_finite() && price_max_change_factor > 1.0,
+            "PRICE_MAX_CHANGE_FACTOR precisa ser um número finito maior que 1"
+        );
 
-        Ok(Self {
+        let crypto = match (
+            env_non_empty("DATA_ENCRYPTION_KEYS"),
+            env_non_empty("BLIND_INDEX_KEY"),
+        ) {
+            (Some(keys_raw), Some(blind_raw)) => Crypto::from_env_strings(
+                &keys_raw,
+                env_non_empty("DATA_ENCRYPTION_ACTIVE_KEY_ID").as_deref(),
+                &blind_raw,
+            )
+            .context("configurando criptografia de campos")?,
+            _ if environment.is_production() => {
+                bail!("DATA_ENCRYPTION_KEYS e BLIND_INDEX_KEY são obrigatórios em produção")
+            }
+            _ => {
+                tracing::warn!(
+                    "DATA_ENCRYPTION_KEYS/BLIND_INDEX_KEY ausentes; usando chaves de desenvolvimento"
+                );
+                Crypto::development()
+            }
+        };
+
+        let config = Self {
+            environment,
             bind_addr: env_or("API_BIND_ADDR", "0.0.0.0:8080"),
             database_url: env_or(
                 "DATABASE_URL",
@@ -247,7 +363,7 @@ impl Config {
             public_web_url,
             smtp_host: env_or("SMTP_HOST", "localhost"),
             smtp_port: env_u64("SMTP_PORT", 1025) as u16,
-            smtp_security: parse_smtp_security(&env_or("SMTP_SECURITY", "none")),
+            smtp_security,
             email_from: env_or("EMAIL_FROM", "ZylaraAI <no-reply@zylara.dev>"),
             google_client_id: env_non_empty("GOOGLE_CLIENT_ID"),
             google_client_secret: env_non_empty("GOOGLE_CLIENT_SECRET"),
@@ -284,7 +400,59 @@ impl Config {
             login_rpm: env_u32("LOGIN_RPM", 30),
             streaming_idle_timeout_secs: env_u64("STREAMING_IDLE_TIMEOUT_SECS", 120),
             streaming_total_timeout_secs: env_u64("STREAMING_TOTAL_TIMEOUT_SECS", 1800),
-        })
+            non_streaming_timeout_secs: env_u64("NON_STREAMING_TIMEOUT_SECS", 120),
+            inference_concurrency: env_u64("INFERENCE_CONCURRENCY", 64).max(1) as usize,
+            price_max_change_factor,
+            trusted_proxy_cidrs,
+            crypto,
+        };
+        config.validate()?;
+        Ok(config)
+    }
+
+    pub fn is_production(&self) -> bool {
+        self.environment.is_production()
+    }
+
+    fn validate(&self) -> Result<()> {
+        if !self.is_production() {
+            return Ok(());
+        }
+        require_https("PUBLIC_API_URL", &self.public_api_url)?;
+        require_https("PUBLIC_WEB_URL", &self.public_web_url)?;
+        require_https("GOOGLE_AUTH_URL", &self.google_auth_url)?;
+        require_https("GOOGLE_TOKEN_URL", &self.google_token_url)?;
+        require_https("GOOGLE_JWKS_URL", &self.google_jwks_url)?;
+        require_https("GOOGLE_REDIRECT_URL", &self.google_redirect_url)?;
+        require_https("STRIPE_API_URL", &self.stripe_api_url)?;
+        require_https("MODELS_DEV_URL", &self.models_dev_url)?;
+        for upstream in &self.upstreams {
+            require_https(
+                &format!("upstream {}.base_url", upstream.id),
+                &upstream.base_url,
+            )?;
+            require_https(
+                &format!("upstream {}.models_url", upstream.id),
+                &upstream.models_url,
+            )?;
+        }
+        if self.smtp_security == SmtpSecurity::None {
+            bail!("SMTP_SECURITY precisa usar starttls ou tls em produção");
+        }
+        match database_tls_mode(&self.database_url).as_deref() {
+            Some("verify-full") => {}
+            _ => bail!("DATABASE_URL precisa usar sslmode=verify-full em produção"),
+        }
+        if self.database_url.contains("zylara_dev") {
+            bail!("DATABASE_URL não pode usar as credenciais de desenvolvimento em produção");
+        }
+        if self.stripe_secret_key.is_some() && self.stripe_webhook_secret.is_none() {
+            bail!("STRIPE_WEBHOOK_SECRET é obrigatório quando o Stripe está configurado");
+        }
+        if self.google_client_id.is_some() != self.google_client_secret.is_some() {
+            bail!("GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET devem ser configurados juntos");
+        }
+        Ok(())
     }
 
     pub fn google_configured(&self) -> bool {
@@ -323,6 +491,7 @@ impl Config {
         let packs: CreditPacksFile =
             serde_json::from_str(DEFAULT_CREDIT_PACKS_JSON).expect("embedded packs");
         Self {
+            environment: Environment::Development,
             bind_addr: "127.0.0.1:0".into(),
             database_url: database_url.to_string(),
             public_api_url: public_api_url.clone(),
@@ -359,6 +528,11 @@ impl Config {
             login_rpm: 300,
             streaming_idle_timeout_secs: 120,
             streaming_total_timeout_secs: 1800,
+            non_streaming_timeout_secs: 120,
+            inference_concurrency: 64,
+            price_max_change_factor: 5.0,
+            trusted_proxy_cidrs: Vec::new(),
+            crypto: Crypto::for_tests(),
         }
     }
 }
@@ -387,16 +561,18 @@ pub fn load_upstreams(path: Option<&Path>) -> Result<Vec<UpstreamConfig>> {
             upstream.id,
             upstream.protocol
         );
-        anyhow::ensure!(
-            upstream.base_url.starts_with("http"),
-            "base_url inválida para {}",
-            upstream.id
-        );
-        anyhow::ensure!(
-            upstream.models_url.starts_with("http"),
-            "models_url inválida para {}",
-            upstream.id
-        );
+        for (label, raw) in [
+            ("base_url", upstream.base_url.as_str()),
+            ("models_url", upstream.models_url.as_str()),
+        ] {
+            let url = url::Url::parse(raw)
+                .with_context(|| format!("{label} inválida para {}", upstream.id))?;
+            anyhow::ensure!(
+                matches!(url.scheme(), "http" | "https") && url.host_str().is_some(),
+                "{label} inválida para {}: use http(s) com host",
+                upstream.id
+            );
+        }
     }
     Ok(parsed.upstreams)
 }
@@ -480,6 +656,50 @@ mod tests {
         assert_eq!(upstream.models_dev_provider(), "moonshotai");
         upstream.models_dev_provider = "custom-bucket".into();
         assert_eq!(upstream.models_dev_provider(), "custom-bucket");
+    }
+
+    #[test]
+    fn smtp_security_rejects_unknown_values_instead_of_disabling_tls() {
+        assert_eq!(parse_smtp_security("starttls").unwrap(), SmtpSecurity::StartTls);
+        assert_eq!(parse_smtp_security("TLS").unwrap(), SmtpSecurity::Tls);
+        assert_eq!(parse_smtp_security("none").unwrap(), SmtpSecurity::None);
+        assert!(parse_smtp_security("startls").is_err());
+    }
+
+    #[test]
+    fn production_validation_rejects_http_smtp_none_and_missing_tls() {
+        let mut config = Config::for_tests(
+            "http://localhost:8080",
+            "postgres://user:pass@localhost:5432/db",
+            Vec::new(),
+            HashMap::new(),
+        );
+        config.environment = Environment::Production;
+        assert!(config.validate().is_err());
+        config.public_api_url = "https://api.zylara.dev".into();
+        config.public_web_url = "https://zylara.dev".into();
+        config.google_redirect_url = "https://api.zylara.dev/auth/google/callback".into();
+        config.smtp_security = SmtpSecurity::StartTls;
+        config.database_url = "postgres://app:secret@db:5432/zylara?sslmode=verify-full".into();
+        assert!(config.validate().is_ok());
+        config.stripe_secret_key = Some("sk_live_x".into());
+        assert!(config.validate().is_err(), "stripe sem webhook secret deve falhar");
+    }
+
+    #[test]
+    fn debug_output_redacts_secrets() {
+        let mut config = Config::for_tests(
+            "http://localhost:8080",
+            "postgres://user:supersecret@localhost:5432/db",
+            Vec::new(),
+            HashMap::new(),
+        );
+        config.stripe_secret_key = Some("sk_test_topsecret".into());
+        config.stripe_webhook_secret = Some("whsec_topsecret".into());
+        let rendered = format!("{config:?}");
+        assert!(!rendered.contains("supersecret"));
+        assert!(!rendered.contains("sk_test_topsecret"));
+        assert!(!rendered.contains("whsec_topsecret"));
     }
 
     #[test]

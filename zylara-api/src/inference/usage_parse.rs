@@ -252,7 +252,26 @@ pub fn estimate_input_tokens(body: &Value) -> u64 {
                 if text.starts_with("data:image/") || text.starts_with("data:application/pdf") {
                     *total = total.saturating_add(1_600);
                 } else {
-                    *total = total.saturating_add((text.chars().count() as u64).div_ceil(3));
+                    // Conservative preflight estimate: ASCII is ~3 chars/token;
+                    // CJK and other non-ASCII text can approach 1 token/char, and
+                    // 4-byte code points (emoji) can split into 2+ tokens.
+                    let mut ascii = 0u64;
+                    let mut non_ascii = 0u64;
+                    let mut wide = 0u64;
+                    for ch in text.chars() {
+                        if ch.is_ascii() {
+                            ascii += 1;
+                        } else {
+                            non_ascii += 1;
+                            if ch.len_utf8() >= 4 {
+                                wide += 1;
+                            }
+                        }
+                    }
+                    *total = total
+                        .saturating_add(ascii.div_ceil(3))
+                        .saturating_add(non_ascii)
+                        .saturating_add(wide);
                 }
             }
             Value::Array(items) => {
@@ -451,6 +470,20 @@ mod tests {
         assert_eq!(requested_max_output(Protocol::OpenAiChat, &chat), Some(300));
         assert_eq!(requested_max_output(Protocol::OpenAiChat, &json!({ "max_tokens": 100 })), Some(100));
         assert_eq!(requested_max_output(Protocol::OpenAiChat, &json!({})), None);
+    }
+
+    #[test]
+    fn non_ascii_text_uses_conservative_token_allowance() {
+        let body = json!({
+            "messages": [{ "role": "user", "content": "汉".repeat(1000) }]
+        });
+        let estimate = estimate_input_tokens(&body);
+        assert!(estimate >= 1000, "{estimate}");
+        let emoji = json!({
+            "messages": [{ "role": "user", "content": "😀".repeat(1000) }]
+        });
+        let estimate = estimate_input_tokens(&emoji);
+        assert!(estimate >= 2000, "{estimate}");
     }
 
     #[test]

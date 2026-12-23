@@ -1,6 +1,10 @@
 target
 .env
+.env.*
+!.env.example
 .git
 .gitignore
+**/*.pem
+**/*.key
 *.log
 .DS_Store

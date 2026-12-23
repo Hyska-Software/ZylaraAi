@@ -16,7 +16,33 @@ use crate::error::{ApiError, ApiResult};
 use crate::state::AppState;
 
 pub const SESSION_COOKIE: &str = "zyl_session";
+pub const HOST_SESSION_COOKIE: &str = "__Host-zyl_session";
+pub const CSRF_COOKIE: &str = "zyl_csrf";
+pub const HOST_CSRF_COOKIE: &str = "__Host-zyl_csrf";
+pub const BROWSER_SESSION_IDLE_SECS: i64 = 7 * 24 * 60 * 60;
 const CSRF_CONTEXT: &str = "zylara-csrf-v1";
+
+fn is_https_public_url(config_public_url: &str) -> bool {
+    url::Url::parse(config_public_url)
+        .map(|url| url.scheme() == "https")
+        .unwrap_or(false)
+}
+
+pub fn session_cookie_name(config_public_url: &str) -> &'static str {
+    if is_https_public_url(config_public_url) {
+        HOST_SESSION_COOKIE
+    } else {
+        SESSION_COOKIE
+    }
+}
+
+pub fn csrf_cookie_name(config_public_url: &str) -> &'static str {
+    if is_https_public_url(config_public_url) {
+        HOST_CSRF_COOKIE
+    } else {
+        CSRF_COOKIE
+    }
+}
 
 pub fn cookie_from_headers(headers: &HeaderMap, name: &str) -> Option<String> {
     for value in headers.get_all(COOKIE) {
@@ -34,23 +60,71 @@ pub fn cookie_from_headers(headers: &HeaderMap, name: &str) -> Option<String> {
 }
 
 pub fn session_cookie(config_public_url: &str, token: &str) -> String {
-    let secure = if config_public_url.starts_with("https://") {
+    let secure = if is_https_public_url(config_public_url) {
         "; Secure"
     } else {
         ""
     };
     format!(
-        "{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={BROWSER_SESSION_TTL_SECS}{secure}"
+        "{}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={BROWSER_SESSION_TTL_SECS}{secure}",
+        session_cookie_name(config_public_url)
     )
 }
 
 pub fn clear_session_cookie(config_public_url: &str) -> String {
-    let secure = if config_public_url.starts_with("https://") {
+    let secure = if is_https_public_url(config_public_url) {
         "; Secure"
     } else {
         ""
     };
-    format!("{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0{secure}")
+    format!(
+        "{}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0{secure}",
+        session_cookie_name(config_public_url)
+    )
+}
+
+pub fn csrf_cookie(config_public_url: &str, token: &str) -> String {
+    let secure = if is_https_public_url(config_public_url) {
+        "; Secure"
+    } else {
+        ""
+    };
+    format!(
+        "{}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={BROWSER_SESSION_TTL_SECS}{secure}",
+        csrf_cookie_name(config_public_url)
+    )
+}
+
+pub fn clear_csrf_cookie(config_public_url: &str) -> String {
+    let secure = if is_https_public_url(config_public_url) {
+        "; Secure"
+    } else {
+        ""
+    };
+    format!(
+        "{}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0{secure}",
+        csrf_cookie_name(config_public_url)
+    )
+}
+
+/// Reads the CSRF double-submit cookie. Accepts the legacy name while cookies
+/// are rolling over from previous deployments.
+pub fn csrf_cookie_from_headers(config_public_url: &str, headers: &HeaderMap) -> Option<String> {
+    cookie_from_headers(headers, csrf_cookie_name(config_public_url))
+        .or_else(|| cookie_from_headers(headers, CSRF_COOKIE))
+}
+
+/// Constant-time double-submit validation: hidden form field must equal the
+/// HttpOnly CSRF cookie.
+pub fn verify_csrf_double_submit(
+    config_public_url: &str,
+    headers: &HeaderMap,
+    provided: &str,
+) -> bool {
+    let Some(cookie) = csrf_cookie_from_headers(config_public_url, headers) else {
+        return false;
+    };
+    !cookie.is_empty() && crate::auth::constant_time_eq(&cookie, provided.trim())
 }
 
 fn csrf_for(session_token: &str) -> String {
@@ -105,7 +179,12 @@ pub async fn resolve_browser_session(
     state: &AppState,
     headers: &HeaderMap,
 ) -> ApiResult<Option<(Uuid, String)>> {
-    let Some(token) = cookie_from_headers(headers, SESSION_COOKIE) else {
+    let Some(token) = cookie_from_headers(
+        headers,
+        session_cookie_name(&state.config.public_api_url),
+    )
+    .or_else(|| cookie_from_headers(headers, SESSION_COOKIE))
+    else {
         return Ok(None);
     };
     if !token.starts_with("zyl_bs_") {
@@ -119,13 +198,23 @@ pub async fn resolve_browser_session(
           WHERE s.token_hash = $1
             AND s.revoked_at IS NULL
             AND s.expires_at > now()
+            AND s.last_seen_at > now() - ($2::bigint * interval '1 second')
             AND u.status = 'active'",
     )
     .bind(&hash)
+    .bind(BROWSER_SESSION_IDLE_SECS)
     .fetch_optional(&state.pool)
     .await
     .map_err(|error| ApiError::internal(format!("db: {error}")))?;
-    Ok(row.map(|(user_id,)| (user_id, token)))
+    if let Some((user_id,)) = row {
+        let _ = sqlx::query("UPDATE browser_sessions SET last_seen_at = now() WHERE token_hash = $1")
+            .bind(&hash)
+            .execute(&state.pool)
+            .await;
+        Ok(Some((user_id, token)))
+    } else {
+        Ok(None)
+    }
 }
 
 pub async fn revoke_browser_session(state: &AppState, cookie_token: &str) -> Result<()> {

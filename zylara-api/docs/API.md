@@ -8,9 +8,11 @@ Boas práticas: envie `X-Request-Id` ou use o `x-request-id` devolvido em toda r
 
 ### 1.1 Conta web (browser)
 
-- `GET /login`, `POST /login`, `GET/POST /signup`, `POST /logout`, `GET /verify-email?token=…`, `GET/POST /forgot-password`, `GET/POST /reset-password`.
-- Cookie de sessão: `zyl_session` (`HttpOnly`, `SameSite=Lax`, `Secure` sob HTTPS), hash SHA-256 no banco, 30 dias.
-- **Google OIDC**: `GET /auth/google/start?return_to=/caminho` → `303` para o Google; `GET /auth/google/callback` troca o code, valida o ID token via JWKS (`iss`, `aud`, `exp`, `nonce`, `email_verified`) e cria/vincula a conta por e-mail verificado. `return_to` só aceita caminho relativo same-origin. Conta local não verificada com o mesmo e-mail não é vinculada.
+- `GET /login`, `POST /login`, `GET/POST /signup`, `POST /logout`, `GET /verify-email?token=…` (renderiza confirmação), `POST /verify-email` (consome o token), `GET/POST /forgot-password`, `GET/POST /reset-password`.
+- Formulários de login/cadastro/recuperação/reset usam CSRF double-submit (`zyl_csrf`; `__Host-zyl_csrf` sob HTTPS) + validação de `Origin`/`Sec-Fetch-Site`.
+- Cookie de sessão: `zyl_session` em dev e `__Host-zyl_session` sob HTTPS (`HttpOnly`, `SameSite=Lax`, `Secure`), hash SHA-256 no banco, 30 dias absolutos e 7 dias de inatividade. Em produção `__Host-` exige HTTPS, `Path=/` e sem `Domain`.
+- **Google OIDC**: `GET /auth/google/start?return_to=/caminho` → `303` para o Google e grava cookie `HttpOnly` de binding + transação em `oauth_login_states`; `GET /auth/google/callback` exige o cookie de binding, consome o estado atomicamente, troca o code, valida o ID token via JWKS (`iss`, `aud`, `exp`, `nonce`, `email_verified`, `kid` exato) e cria/vincula a conta por e-mail verificado. `return_to` só aceita caminho relativo same-origin. Conta local não verificada com o mesmo e-mail não é vinculada.
+- **Dados em repouso:** e-mail, nome, `stripe_customer_id`, subject OAuth e e-mails de identidade são cifrados com AES-256-GCM (AAD por campo/linha, keyring versionado). Buscas usam blind index HMAC-SHA-256; senhas usam Argon2id e tokens são armazenados apenas como hash. O backfill é feito por `backfill-encryption` antes de `migrations-manual/0006_drop_plaintext.sql`.
 
 ### 1.2 OAuth 2.0 do desktop (Authorization Code + PKCE S256)
 
@@ -22,15 +24,16 @@ Cliente público `zylara-desktop`. Redirect permitido: `http://127.0.0.1:<qualqu
 2. `POST /oauth/token` (`application/x-www-form-urlencoded` ou JSON):
    - `grant_type=authorization_code` + `code`, `redirect_uri`, `client_id`, `code_verifier` → `{access_token, token_type:"Bearer", expires_in:900, refresh_token, scope}`.
    - `grant_type=refresh_token` + `refresh_token`, `client_id` → novo par; o refresh antigo é revogado e marcado com `replaced_by`.
-   - Reutilizar um refresh já rotacionado/revogado revoga a família inteira e todos os access tokens do usuário → `400 {"error":"invalid_grant"}`.
-3. `POST /oauth/revoke` com `token=…` revoga access/refresh token.
+   - Reutilizar um refresh já rotacionado/revogado revoga a família inteira e os access tokens emitidos nela → `400 {"error":"invalid_grant"}`.
+3. `POST /oauth/revoke` (RFC 7009, form ou JSON) com `token=…` (aliases legados: `refresh_token`, `access_token`, `code`) revoga o token e, quando é um refresh token, toda a família de refresh e os access tokens emitidos nela. Resposta idempotente `200 {"revoked":true}`.
+4. Tokens são bearer; recomendável usar DPoP/device binding em versões futuras do cliente desktop.
 
-Escopos: `account:read account:write usage:read billing:read keys:read keys:write offline_access`.
+Escopos: `account:read account:write usage:read billing:read keys:read keys:write offline_access`. `scope` vazio é rejeitado com `invalid_scope` (não há concessão implícita de todos os escopos).
 Access tokens são opacos (`zyl_at_…`), armazenados só como hash, com 15 min de validade.
 
 ### 1.3 API keys de inferência
 
-Formato `zyl_sk_<prefixo_hex>_<segredo_base64url>`. O banco guarda prefixo, hash SHA-256, últimos 4 caracteres e escopos (`["inference"]`). A chave completa só é exibida na criação. Envie em `Authorization: Bearer zyl_sk_…` (ou `x-api-key`; a rota Google também aceita `?key=`).
+Formato `zyl_sk_<prefixo_hex>_<segredo_base64url>`. O banco guarda prefixo, hash SHA-256, últimos 4 caracteres e escopos (`["inference"]`). A chave completa só é exibida na criação e expira em 365 dias (`expiresAt` na listagem; keys expiradas deixam de autenticar). Envie em `Authorization: Bearer zyl_sk_…` ou `x-api-key`; **não** é aceita API key em query string (`?key=`/`?api_key=` são ignorados).
 
 ## 2. Conta e uso (Bearer OAuth)
 
@@ -42,8 +45,8 @@ Formato `zyl_sk_<prefixo_hex>_<segredo_base64url>`. O banco guarda prefixo, hash
 | GET | `/v1/account/credits/ledger?beforeId=&limit=` | account:read | Movimentos: `{items:[{id,kind,amountMicros,balanceAfterMicros,referenceType,referenceId,metadata,createdAt}], nextCursor}` |
 | GET | `/v1/account/usage?from=&to=&model=&provider=&status=&cursor=&limit=` | usage:read | Histórico paginado (somente metadados/tokens/custo) |
 | GET | `/v1/account/usage/summary?from=&to=&model=&provider=&status=&groupBy=day\|model\|provider` | usage:read | `{totals:{requests,failedRequests,inputTokens,cacheReadTokens,cacheWriteTokens,outputTokens,costMicros}, groups:[{key,…}], groupBy, from, to}` |
-| GET | `/v1/account/api-keys` | keys:read | Lista chaves ativas mascaradas |
-| POST | `/v1/account/api-keys` | keys:write | `{name}` → `201 {key:{…}, secret:"zyl_sk_…"}` (segredo uma única vez) |
+| GET | `/v1/account/api-keys` | keys:read | Lista chaves ativas mascaradas (inclui `expiresAt`) |
+| POST | `/v1/account/api-keys` | keys:write | `{name}` → `201 {key:{…}, secret:"zyl_sk_…"}` (segredo uma única vez; validade 365 dias) |
 | DELETE | `/v1/account/api-keys/{id}` | keys:write | Revoga a chave |
 
 `overview`:
@@ -67,7 +70,7 @@ Dinheiro é sempre inteiro em `micro-USD` (1 USD = 1.000.000). Datas de filtro a
 
 ### Webhook Stripe
 
-`POST /webhooks/stripe` — corpo bruto + header `Stripe-Signature: t=…,v1=…`; HMAC-SHA256 sobre `"{t}.{payload}"`, tolerância de 300 s, comparação em tempo constante. Sem segredo configurado → `503`; assinatura inválida → `400`.
+`POST /webhooks/stripe` — corpo bruto + header `Stripe-Signature: t=…,v1=…`; HMAC-SHA256 sobre `"{t}.{payload}"`, tolerância de 300 s, comparação em tempo constante. Sem segredo configurado → `503`; assinatura inválida → `400`. O evento é reivindicado com lease em `stripe_events` (`received`/`processing`/`processed`/`failed`): duplicatas processadas retornam 200, enquanto eventos não processados ou com lease expirado são reprocessados (crash-safe). Compra, saldo, ledger e status são atualizados na mesma transação com `SELECT … FOR UPDATE`; reembolsos/disputas concorrentes são serializados e limitados ao valor original.
 
 - `checkout.session.completed`: se `payment_status == "paid"`, credita `credits_micro_usd` no ledger (`idempotency_key = purchase:<purchaseId>`) e marca a compra como paga; caso contrário guarda o `payment_intent` e aguarda.
 - `checkout.session.async_payment_succeeded`: credita; `checkout.session.async_payment_failed`: marca `failed`.
@@ -134,7 +137,7 @@ Cada rota usa o envelope do seu protocolo, sempre com um código estável:
 
 Códigos: `invalid_api_key` (401), `insufficient_credits` (402, `details.requiredMicros/availableMicros`), `quota_exceeded` (402, `details.resetAt`), `invalid_request`/`bad_request` (400), `protocol_not_supported` (400), `model_not_found` (404), `model_unavailable` (404/503), `catalog_not_ready` (503), `rate_limited` (429), `request_too_large` (413), `upstream_unavailable` (502/504). Erros 4xx/5xx do upstream antes do stream liberam o hold e não custam créditos.
 
-Limites: corpo de inferência até 25 MB; rate limit em memória por API key (`INFERENCE_RPM`, padrão 120/min; `/v1/models` tem limite mais folgado). Logs não registram prompts, respostas, headers de autorização nem chaves.
+Limites: corpo de inferência até 25 MB; rate limit compartilhado em Postgres por API key (`INFERENCE_RPM`, padrão 120/min; `/v1/models` tem limite mais folgado), limite de concorrência (`INFERENCE_CONCURRENCY`, padrão 64), timeout total de resposta não-stream (`NON_STREAMING_TIMEOUT_SECS`, padrão 120 s) e limite de 32 MB para respostas não-stream. Logs não registram prompts, respostas, headers de autorização, query strings sensíveis nem chaves. Respostas sensíveis usam `Cache-Control: no-store`; páginas HTML enviam CSP, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy: no-referrer` e HSTS sob HTTPS.
 
 ## 5. Health
 

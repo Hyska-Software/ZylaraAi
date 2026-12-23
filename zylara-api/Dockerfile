@@ -18,8 +18,11 @@ COPY --from=builder /app/target/release/zylara-api /usr/local/bin/zylara-api
 COPY --from=builder /app/target/release/sync-models /usr/local/bin/sync-models
 COPY config ./config
 COPY migrations ./migrations
+RUN useradd --system --create-home --uid 10001 zylara \
+    && chown -R zylara:zylara /app
 ENV API_BIND_ADDR=0.0.0.0:8080
 EXPOSE 8080
+USER zylara
 ENTRYPOINT ["zylara-api"]
 
 FROM rust:1.89-bookworm AS dev

@@ -90,6 +90,18 @@ Os testes de integração usam um servidor mock local para as APIs oficiais de m
 
 Ver `.env.example`. Segredos nunca devem ser commitados. Em produção, sirva o binário `zylara-api` atrás de um proxy com TLS (Caddy/Traefik/Nginx), use um Postgres gerenciado ou com backup e injete `STRIPE_*`, chaves dos upstreams e credenciais SMTP pelo gerenciador de segredos do host.
 
+### Segurança e criptografia em produção
+
+- `APP_ENV=production` ativa validação fail-closed: `PUBLIC_*`, upstreams, Google, Stripe, models.dev e redirect URLs precisam ser `https`; SMTP precisa ser `starttls`/`tls`; `DATABASE_URL` precisa de `sslmode=verify-full` e não pode usar credenciais de desenvolvimento.
+- `DATA_ENCRYPTION_KEYS`: keyring `key_id:base64url(32 bytes)` separado por vírgula (ex.: `v1:...`); `DATA_ENCRYPTION_ACTIVE_KEY_ID` escolhe a chave ativa; `BLIND_INDEX_KEY`: 32 bytes em base64url para os índices cegos HMAC. Sem essas variáveis o boot em produção falha. Use um gerenciador de segredos/KMS; nunca as coloque no banco.
+- `TRUSTED_PROXY_CIDRS`: CIDRs dos proxies reversos confiáveis (ex.: `10.0.0.0/8`). `X-Forwarded-For`/`X-Real-IP` só são aceitos quando o peer TCP está nessas redes; caso contrário o IP do socket é usado.
+- `PRICE_MAX_CHANGE_FACTOR` (padrão `5.0`): variação máxima aceita no job de preços antes de preservar o último preço e registrar erro; útil contra um feed comprometido.
+- `NON_STREAMING_TIMEOUT_SECS` (padrão `120`) e `INFERENCE_CONCURRENCY` (padrão `64`) limitam respostas não-stream e concorrência de inferência.
+- **Migração de dados legados:** após aplicar a migration `0004_security.sql`, rode `cargo run --bin backfill-encryption`, confirme `--verify` com zero pendências e só então aplique manualmente `migrations-manual/0006_drop_plaintext.sql` (backup verificado antes). O código não lê mais colunas em texto plano.
+- O compose de desenvolvimento publica Postgres/Mailpit/API apenas em `127.0.0.1`; não use `APP_ENV=production` dentro dele. O container de runtime roda como usuário não-root.
+- Tokens sensíveis não devem aparecer em logs: o `TraceLayer` registra apenas método e path (sem query string). Proxy reverso deve redigir `token`, `code`, `key` e `api_key`.
+- Retenção, rotação de chaves, resposta a incidentes e checklist de cutover: ver [`docs/SECURITY.md`](docs/SECURITY.md).
+
 ## Estrutura
 
 ```

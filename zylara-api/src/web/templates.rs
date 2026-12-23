@@ -10,6 +10,7 @@ pub struct LoginTemplate {
     pub notice: String,
     pub error: String,
     pub return_to: String,
+    pub csrf: String,
     pub google_enabled: bool,
     pub google_start_url: String,
     pub signup_url: String,
@@ -23,6 +24,7 @@ pub struct SignupTemplate {
     pub email: String,
     pub error: String,
     pub return_to: String,
+    pub csrf: String,
     pub google_enabled: bool,
     pub google_start_url: String,
     pub login_url: String,
@@ -80,6 +82,7 @@ impl MessageTemplate {
 #[template(path = "web/templates/forgot.html")]
 pub struct ForgotTemplate {
     pub error: String,
+    pub csrf: String,
 }
 
 #[derive(Template)]
@@ -87,6 +90,15 @@ pub struct ForgotTemplate {
 pub struct ResetTemplate {
     pub token: String,
     pub error: String,
+    pub csrf: String,
+}
+
+#[derive(Template)]
+#[template(path = "web/templates/confirm_email.html")]
+pub struct ConfirmEmailTemplate {
+    pub token: String,
+    pub error: String,
+    pub csrf: String,
 }
 
 #[derive(Template)]

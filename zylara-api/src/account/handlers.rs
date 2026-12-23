@@ -7,7 +7,7 @@ use axum::Json;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use sqlx::{PgPool, Row};
+use sqlx::Row;
 use uuid::Uuid;
 
 use crate::auth::tokens::generate_api_key;
@@ -28,19 +28,43 @@ pub struct AccountProfile {
     pub created_at: DateTime<Utc>,
 }
 
-pub async fn load_profile(pool: &PgPool, user_id: Uuid) -> ApiResult<AccountProfile> {
+pub async fn load_profile(state: &AppState, user_id: Uuid) -> ApiResult<AccountProfile> {
     let row = sqlx::query(
-        "SELECT id, email, name, email_verified_at, created_at FROM users WHERE id = $1",
+        "SELECT id, email_enc, name_enc, email_verified_at, created_at
+           FROM users WHERE id = $1",
     )
     .bind(user_id)
-    .fetch_optional(pool)
+    .fetch_optional(&state.pool)
     .await
     .map_err(|error| ApiError::internal(format!("db: {error}")))?
     .ok_or_else(|| ApiError::not_found("account_not_found", "Conta não encontrada."))?;
+    let id: Uuid = row.get("id");
+    let email_enc: Option<String> = row.get("email_enc");
+    let name_enc: Option<String> = row.get("name_enc");
+    let email = match email_enc {
+        Some(value) => state
+            .config
+            .crypto
+            .decrypt_user_email(id, &value)
+            .map_err(|error| ApiError::internal(format!("decrypt email: {error}")))?,
+        None => {
+            return Err(ApiError::internal(format!(
+                "usuário {id} sem e-mail cifrado; execute backfill-encryption"
+            )));
+        }
+    };
+    let name = match name_enc {
+        Some(value) => state
+            .config
+            .crypto
+            .decrypt_user_name(id, &value)
+            .map_err(|error| ApiError::internal(format!("decrypt name: {error}")))?,
+        None => String::new(),
+    };
     Ok(AccountProfile {
-        id: row.get("id"),
-        email: row.get("email"),
-        name: row.get("name"),
+        id,
+        email,
+        name,
         email_verified: row
             .get::<Option<DateTime<Utc>>, _>("email_verified_at")
             .is_some(),
@@ -50,12 +74,14 @@ pub async fn load_profile(pool: &PgPool, user_id: Uuid) -> ApiResult<AccountProf
 
 /// Builds the aggregate `overview` payload from the wallet snapshot.
 pub async fn build_overview(state: &AppState, user_id: Uuid) -> ApiResult<Value> {
-    let profile = load_profile(&state.pool, user_id).await?;
+    let profile = load_profile(state, user_id).await?;
     let snapshot = load_wallet_snapshot(&state.pool, user_id)
         .await
         .map_err(|error| ApiError::internal(format!("db: {error}")))?;
     let active_keys: (i64,) = sqlx::query_as(
-        "SELECT COUNT(*)::BIGINT FROM api_keys WHERE user_id = $1 AND revoked_at IS NULL",
+        "SELECT COUNT(*)::BIGINT FROM api_keys
+          WHERE user_id = $1 AND revoked_at IS NULL
+            AND (expires_at IS NULL OR expires_at > now())",
     )
     .bind(user_id)
     .fetch_one(&state.pool)
@@ -87,7 +113,7 @@ pub async fn build_overview(state: &AppState, user_id: Uuid) -> ApiResult<Value>
 /// `GET /v1/account/me`.
 pub async fn me(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<AccountProfile>> {
     let auth = require_account(&state, &headers, "account:read").await?;
-    Ok(Json(load_profile(&state.pool, auth.user_id).await?))
+    Ok(Json(load_profile(&state, auth.user_id).await?))
 }
 
 /// `GET /v1/account/overview`.
@@ -169,6 +195,7 @@ pub struct ApiKeyView {
     pub scopes: Vec<String>,
     pub created_at: DateTime<Utc>,
     pub last_used_at: Option<DateTime<Utc>>,
+    pub expires_at: Option<DateTime<Utc>>,
     pub revoked_at: Option<DateTime<Utc>>,
 }
 
@@ -181,6 +208,7 @@ fn key_view(row: &sqlx::postgres::PgRow) -> ApiKeyView {
         scopes: row.get("scopes"),
         created_at: row.get("created_at"),
         last_used_at: row.get("last_used_at"),
+        expires_at: row.get("expires_at"),
         revoked_at: row.get("revoked_at"),
     }
 }
@@ -189,9 +217,10 @@ fn key_view(row: &sqlx::postgres::PgRow) -> ApiKeyView {
 pub async fn list_api_keys(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
     let auth = require_account(&state, &headers, "keys:read").await?;
     let rows = sqlx::query(
-        "SELECT id, name, key_prefix, last_four, scopes, created_at, last_used_at, revoked_at
+        "SELECT id, name, key_prefix, last_four, scopes, created_at, last_used_at, expires_at, revoked_at
            FROM api_keys
           WHERE user_id = $1 AND revoked_at IS NULL
+            AND (expires_at IS NULL OR expires_at > now())
           ORDER BY created_at DESC",
     )
     .bind(auth.user_id)
@@ -215,7 +244,7 @@ pub async fn create_api_key(
     Json(request): Json<CreateApiKeyRequest>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     let auth = require_account(&state, &headers, "keys:write").await?;
-    let profile = load_profile(&state.pool, auth.user_id).await?;
+    let profile = load_profile(&state, auth.user_id).await?;
     if !profile.email_verified {
         return Err(ApiError::forbidden(
             "email_unverified",
@@ -230,7 +259,9 @@ pub async fn create_api_key(
         ));
     }
     let count: (i64,) = sqlx::query_as(
-        "SELECT COUNT(*)::BIGINT FROM api_keys WHERE user_id = $1 AND revoked_at IS NULL",
+        "SELECT COUNT(*)::BIGINT FROM api_keys
+          WHERE user_id = $1 AND revoked_at IS NULL
+            AND (expires_at IS NULL OR expires_at > now())",
     )
     .bind(auth.user_id)
     .fetch_one(&state.pool)
@@ -245,9 +276,9 @@ pub async fn create_api_key(
     let generated = generate_api_key().map_err(|error| ApiError::internal(format!("key: {error}")))?;
     let id = Uuid::new_v4();
     let inserted = sqlx::query(
-        "INSERT INTO api_keys (id, user_id, name, key_prefix, key_hash, last_four, scopes)
-         VALUES ($1, $2, $3, $4, $5, $6, ARRAY['inference']::TEXT[])
-         RETURNING id, name, key_prefix, last_four, scopes, created_at, last_used_at, revoked_at",
+        "INSERT INTO api_keys (id, user_id, name, key_prefix, key_hash, last_four, scopes, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6, ARRAY['inference']::TEXT[], now() + interval '365 days')
+         RETURNING id, name, key_prefix, last_four, scopes, created_at, last_used_at, expires_at, revoked_at",
     )
     .bind(id)
     .bind(auth.user_id)
@@ -259,6 +290,15 @@ pub async fn create_api_key(
     .await
     .map_err(|error| ApiError::internal(format!("db: {error}")))?;
     let view = key_view(&inserted);
+    crate::audit::record(
+        &state,
+        Some(auth.user_id),
+        "api_key.created",
+        None,
+        None,
+        json!({ "apiKeyId": id }),
+    )
+    .await;
     Ok((
         StatusCode::CREATED,
         Json(json!({ "key": view, "secret": generated.plain })),
@@ -287,6 +327,15 @@ pub async fn revoke_api_key(
             "API key não encontrada ou já revogada.",
         ));
     }
+    crate::audit::record(
+        &state,
+        Some(auth.user_id),
+        "api_key.revoked",
+        None,
+        None,
+        json!({ "apiKeyId": key_id }),
+    )
+    .await;
     Ok(Json(json!({ "revoked": true })))
 }
 

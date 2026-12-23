@@ -6,7 +6,7 @@ use axum::Json;
 use chrono::Utc;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use sqlx::{PgPool, Row};
+use sqlx::Row;
 use uuid::Uuid;
 
 use crate::auth::{require_account, AccountAuth};
@@ -20,26 +20,51 @@ struct BillingAccount {
     stripe_customer_id: Option<String>,
 }
 
-async fn load_billing_account(pool: &PgPool, user_id: Uuid) -> ApiResult<BillingAccount> {
+async fn load_billing_account(state: &AppState, user_id: Uuid) -> ApiResult<BillingAccount> {
     let row = sqlx::query(
-        "SELECT email, email_verified_at, stripe_customer_id FROM users WHERE id = $1",
+        "SELECT email_enc, email_verified_at, stripe_customer_id_enc
+           FROM users WHERE id = $1",
     )
     .bind(user_id)
-    .fetch_optional(pool)
+    .fetch_optional(&state.pool)
     .await
     .map_err(|error| ApiError::internal(format!("db: {error}")))?
     .ok_or_else(|| ApiError::not_found("account_not_found", "Conta não encontrada."))?;
+    let email_enc: Option<String> = row
+        .try_get("email_enc")
+        .map_err(|error| ApiError::internal(format!("db: {error}")))?;
+    let customer_enc: Option<String> = row
+        .try_get("stripe_customer_id_enc")
+        .map_err(|error| ApiError::internal(format!("db: {error}")))?;
+    let email = match email_enc {
+        Some(value) => state
+            .config
+            .crypto
+            .decrypt_user_email(user_id, &value)
+            .map_err(|error| ApiError::internal(format!("decrypt email: {error}")))?,
+        None => {
+            return Err(ApiError::internal(format!(
+                "usuário {user_id} sem e-mail cifrado; execute backfill-encryption"
+            )));
+        }
+    };
+    let stripe_customer_id = match customer_enc {
+        Some(value) => Some(
+            state
+                .config
+                .crypto
+                .decrypt_stripe_customer(user_id, &value)
+                .map_err(|error| ApiError::internal(format!("decrypt stripe customer: {error}")))?,
+        ),
+        None => None,
+    };
     Ok(BillingAccount {
-        email: row
-            .try_get("email")
-            .map_err(|error| ApiError::internal(format!("db: {error}")))?,
+        email,
         email_verified: row
             .try_get::<Option<chrono::DateTime<Utc>>, _>("email_verified_at")
             .map_err(|error| ApiError::internal(format!("db: {error}")))?
             .is_some(),
-        stripe_customer_id: row
-            .try_get("stripe_customer_id")
-            .map_err(|error| ApiError::internal(format!("db: {error}")))?,
+        stripe_customer_id,
     })
 }
 
@@ -61,7 +86,7 @@ pub async fn create_checkout_session(
     let pack = state.config.pack(pack_id).ok_or_else(|| {
         ApiError::not_found("pack_not_found", "Pack de créditos não encontrado.")
     })?;
-    let account = load_billing_account(&state.pool, auth.user_id).await?;
+    let account = load_billing_account(state, auth.user_id).await?;
     if !account.email_verified {
         return Err(ApiError::forbidden(
             "email_unverified",
@@ -90,12 +115,25 @@ pub async fn create_checkout_session(
                         "Não foi possível iniciar o pagamento agora.",
                     )
                 })?;
-            sqlx::query("UPDATE users SET stripe_customer_id = $1, updated_at = now() WHERE id = $2")
-                .bind(&created)
-                .bind(auth.user_id)
-                .execute(&state.pool)
-                .await
-                .map_err(|error| ApiError::internal(format!("db: {error}")))?;
+            let customer_enc = state
+                .config
+                .crypto
+                .encrypt_stripe_customer(auth.user_id, &created)
+                .map_err(|error| ApiError::internal(format!("crypto: {error}")))?;
+            let customer_hash = state.config.crypto.stripe_customer_hash(&created);
+            sqlx::query(
+                "UPDATE users
+                    SET stripe_customer_id_enc = $1,
+                        stripe_customer_hash = $2,
+                        updated_at = now()
+                  WHERE id = $3",
+            )
+            .bind(&customer_enc)
+            .bind(&customer_hash)
+            .bind(auth.user_id)
+            .execute(&state.pool)
+            .await
+            .map_err(|error| ApiError::internal(format!("db: {error}")))?;
             created
         }
     };
@@ -148,14 +186,24 @@ pub async fn create_checkout_session(
             ));
         }
     };
+    let session_hash = state.config.crypto.stripe_session_hash(&session.id);
     sqlx::query(
-        "UPDATE purchases SET stripe_checkout_session_id = $1, updated_at = now() WHERE id = $2",
+        "UPDATE purchases SET stripe_checkout_session_hash = $1, updated_at = now() WHERE id = $2",
     )
-    .bind(&session.id)
+    .bind(&session_hash)
     .bind(purchase_id)
     .execute(&state.pool)
     .await
     .map_err(|error| ApiError::internal(format!("db: {error}")))?;
+    crate::audit::record(
+        state,
+        Some(auth.user_id),
+        "billing.checkout_created",
+        None,
+        None,
+        json!({ "packId": pack.id, "purchaseId": purchase_id }),
+    )
+    .await;
 
     Ok(json!({
         "purchaseId": purchase_id,
@@ -170,7 +218,7 @@ pub async fn create_checkout_session(
 
 pub async fn create_portal_session(state: &AppState, auth: &AccountAuth) -> ApiResult<Value> {
     auth.require("account:write")?;
-    let account = load_billing_account(&state.pool, auth.user_id).await?;
+    let account = load_billing_account(state, auth.user_id).await?;
     let stripe = StripeClient::new(&state.config).ok_or_else(|| {
         ApiError::new(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -195,6 +243,15 @@ pub async fn create_portal_session(state: &AppState, auth: &AccountAuth) -> ApiR
                 "Não foi possível abrir o portal de cobrança agora.",
             )
         })?;
+    crate::audit::record(
+        state,
+        Some(auth.user_id),
+        "billing.portal_created",
+        None,
+        None,
+        json!({}),
+    )
+    .await;
     Ok(json!({ "url": url }))
 }
 

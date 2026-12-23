@@ -9,6 +9,7 @@
 //! `anthropic`, `google`, `deepseek`, `moonshotai`).
 
 use std::collections::HashMap;
+use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
@@ -89,12 +90,15 @@ pub async fn fetch_models_dev(http: &reqwest::Client, url: &str) -> Result<Model
     let url = url.trim();
     let response = http
         .get(url)
+        .timeout(Duration::from_secs(60))
         .header("accept", "application/json")
         .send()
         .await
         .with_context(|| format!("falha ao buscar {url}"))?;
     let status = response.status();
-    let text = response.text().await.unwrap_or_default();
+    let text = crate::models::read_limited_text(response, crate::models::MAX_FEED_BYTES)
+        .await
+        .unwrap_or_default();
     if !status.is_success() {
         bail!(
             "models.dev retornou HTTP {} para {url}: {}",

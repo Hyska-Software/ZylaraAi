@@ -5,6 +5,8 @@
 //! by a models API is kept in `raw` only as a fallback). No price is ever
 //! hardcoded in this crate.
 
+use std::time::Duration;
+
 use anyhow::{bail, Context, Result};
 use serde_json::{json, Map, Value};
 
@@ -89,7 +91,10 @@ async fn fetch_json(
     api_key: &str,
 ) -> Result<Value> {
     let same_origin = origin_of(url).is_some() && origin_of(url) == origin_of(&upstream.models_url);
-    let mut request = http.get(url).header("accept", "application/json");
+    let mut request = http
+        .get(url)
+        .timeout(Duration::from_secs(60))
+        .header("accept", "application/json");
     if same_origin {
         request = apply_auth(request, upstream, api_key);
     }
@@ -98,7 +103,9 @@ async fn fetch_json(
         .await
         .with_context(|| format!("falha ao buscar {url}"))?;
     let status = response.status();
-    let text = response.text().await.unwrap_or_default();
+    let text = crate::models::read_limited_text(response, crate::models::MAX_FEED_BYTES)
+        .await
+        .unwrap_or_default();
     if !status.is_success() {
         bail!(
             "fonte oficial retornou HTTP {} para {}: {}",

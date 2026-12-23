@@ -48,6 +48,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let state = AppState::new(pool, config, mailer);
+    zylara_api::state::spawn_cleanup_loop(state.pool.clone());
     spawn_sync_loop(state.clone());
 
     let listener = tokio::net::TcpListener::bind(&bind_addr)
@@ -55,6 +56,10 @@ async fn main() -> anyhow::Result<()> {
         .with_context(|| format!("binding {bind_addr}"))?;
     tracing::info!(addr = %bind_addr, "ZylaraAI API ouvindo");
     let app = zylara_api::build_router(state);
-    axum::serve(listener, app).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .await?;
     Ok(())
 }

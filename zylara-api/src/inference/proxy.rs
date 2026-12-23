@@ -6,12 +6,12 @@ use std::time::{Duration, Instant};
 use axum::body::Body;
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
-use bytes::Bytes;
+use bytes::{Bytes, BytesMut};
 use chrono::{DateTime, Utc};
 use futures_util::StreamExt;
 use serde_json::Value;
 use sqlx::PgPool;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, OwnedSemaphorePermit};
 use tokio_stream::wrappers::ReceiverStream;
 use uuid::Uuid;
 
@@ -35,14 +35,29 @@ use crate::models::{
 use crate::state::AppState;
 
 const UPSTREAM_HEADERS_TIMEOUT_SECS: u64 = 120;
-const MAX_UPSTREAM_ERROR_EXCERPT: usize = 500;
+const MAX_UPSTREAM_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
 
 pub struct ProxyRequest {
     pub protocol: Protocol,
     pub path_model: Option<String>,
     pub google_action: Option<String>,
-    pub query_key: Option<String>,
     pub body: Bytes,
+}
+
+async fn collect_limited_body(
+    response: reqwest::Response,
+    max_bytes: usize,
+) -> Result<Bytes, &'static str> {
+    let mut stream = response.bytes_stream();
+    let mut buffer = BytesMut::new();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|_| "upstream_read_failed")?;
+        if buffer.len().saturating_add(chunk.len()) > max_bytes {
+            return Err("upstream_response_too_large");
+        }
+        buffer.extend_from_slice(&chunk);
+    }
+    Ok(buffer.freeze())
 }
 
 pub async fn handle_proxy(state: AppState, headers: HeaderMap, request: ProxyRequest) -> Response {
@@ -57,15 +72,6 @@ pub async fn handle_proxy(state: AppState, headers: HeaderMap, request: ProxyReq
         response.headers_mut().insert("x-request-id", value);
     }
     response
-}
-
-fn truncate(text: &str, max: usize) -> String {
-    let trimmed = text.trim();
-    if trimmed.chars().count() <= max {
-        trimmed.to_string()
-    } else {
-        format!("{}…", trimmed.chars().take(max).collect::<String>())
-    }
 }
 
 fn map_plan_error(
@@ -111,17 +117,12 @@ fn map_hold_error(error: HoldError, required: i64) -> ApiError {
     }
 }
 
-fn map_upstream_error(status: reqwest::StatusCode, body: &str) -> ApiError {
-    let excerpt = truncate(body, MAX_UPSTREAM_ERROR_EXCERPT);
+fn map_upstream_error(status: reqwest::StatusCode, _body: &str) -> ApiError {
     match status.as_u16() {
         400 | 422 => ApiError::new(
             StatusCode::BAD_REQUEST,
             "bad_request",
-            if excerpt.is_empty() {
-                "O provedor upstream rejeitou a requisição.".to_string()
-            } else {
-                excerpt
-            },
+            "O provedor upstream rejeitou a requisição.",
         ),
         413 => ApiError::new(
             StatusCode::PAYLOAD_TOO_LARGE,
@@ -169,7 +170,6 @@ fn auth_request(
     }
 }
 
-#[derive(Clone)]
 struct SettlementContext {
     pool: PgPool,
     hold_id: Uuid,
@@ -183,6 +183,7 @@ struct SettlementContext {
     input_estimate: u64,
     started_at: DateTime<Utc>,
     started_instant: Instant,
+    _permit: OwnedSemaphorePermit,
 }
 
 fn build_usage_record(
@@ -282,18 +283,33 @@ async fn proxy_inner(
     let started_instant = Instant::now();
     let protocol = request.protocol;
 
-    let api_auth = require_api_key(state, headers, request.query_key.as_deref()).await?;
-    if !state.rate_limiter.check(
+    let api_auth = require_api_key(state, headers).await?;
+    let allowed = crate::rate_limit::check_shared(
+        &state.pool,
         &format!("infer:{}", api_auth.api_key_id),
         state.config.inference_rpm,
         Duration::from_secs(60),
-    ) {
+    )
+    .await
+    .map_err(|error| ApiError::internal(format!("rate limit: {error}")))?;
+    if !allowed {
         return Err(ApiError::new(
             StatusCode::TOO_MANY_REQUESTS,
             "rate_limited",
             "Muitas requisições por minuto. Aguarde e tente novamente.",
         ));
     }
+    let permit = state
+        .inference_semaphore
+        .clone()
+        .try_acquire_owned()
+        .map_err(|_| {
+            ApiError::new(
+                StatusCode::TOO_MANY_REQUESTS,
+                "rate_limited",
+                "Muitas requisições simultâneas. Aguarde e tente novamente.",
+            )
+        })?;
 
     let mut body: Value = serde_json::from_slice(&request.body).map_err(|error| {
         ApiError::bad_request("invalid_json", format!("JSON inválido: {error}"))
@@ -397,6 +413,7 @@ async fn proxy_inner(
         input_estimate,
         started_at,
         started_instant,
+        _permit: permit,
     };
 
     let stream = is_stream(protocol, &body, request.google_action.as_deref());
@@ -486,18 +503,59 @@ async fn proxy_inner(
             "application/json"
         })
         .to_string();
+    let mime = upstream_content_type
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    let allowed_mime = if stream {
+        mime == "text/event-stream"
+    } else {
+        mime == "application/json"
+    };
+    if !allowed_mime {
+        let _ = release_hold(&state.pool, hold.id).await;
+        record_failure(&ctx, Some(200), "upstream_unavailable").await;
+        tracing::warn!(
+            request_id,
+            content_type = %upstream_content_type,
+            "upstream retornou content-type inesperado"
+        );
+        return Err(ApiError::new(
+            StatusCode::BAD_GATEWAY,
+            "upstream_unavailable",
+            "O provedor upstream retornou uma resposta inválida.",
+        ));
+    }
 
     if !stream {
-        let bytes = match upstream_response.bytes().await {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                tracing::warn!(error = %error, request_id, "falha ao ler resposta do upstream");
+        let timeout_secs = state.config.non_streaming_timeout_secs.max(1);
+        let bytes = match tokio::time::timeout(
+            Duration::from_secs(timeout_secs),
+            collect_limited_body(upstream_response, MAX_UPSTREAM_RESPONSE_BYTES),
+        )
+        .await
+        {
+            Ok(Ok(bytes)) => bytes,
+            Ok(Err(reason)) => {
+                tracing::warn!(request_id, reason, "resposta do upstream excedeu/demorou");
                 let _ = release_hold(&state.pool, hold.id).await;
                 record_failure(&ctx, Some(200), "upstream_unavailable").await;
                 return Err(ApiError::new(
                     StatusCode::BAD_GATEWAY,
                     "upstream_unavailable",
                     "Falha ao ler a resposta do provedor upstream.",
+                ));
+            }
+            Err(_) => {
+                tracing::warn!(request_id, "timeout ao ler resposta do upstream");
+                let _ = release_hold(&state.pool, hold.id).await;
+                record_failure(&ctx, Some(200), "upstream_unavailable").await;
+                return Err(ApiError::new(
+                    StatusCode::GATEWAY_TIMEOUT,
+                    "upstream_unavailable",
+                    "O provedor upstream demorou demais para responder.",
                 ));
             }
         };

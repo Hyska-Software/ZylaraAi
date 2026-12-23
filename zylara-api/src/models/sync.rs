@@ -377,8 +377,14 @@ pub async fn sync_prices(pool: &PgPool, http: &reqwest::Client, config: &Config)
     let models_dev = load_models_dev(http, config).await;
     let mut reports = Vec::new();
     for upstream in &config.upstreams {
-        let report =
-            sync_prices_one(pool, upstream, models_dev.as_ref(), &config.models_dev_url).await;
+        let report = sync_prices_one(
+            pool,
+            upstream,
+            models_dev.as_ref(),
+            &config.models_dev_url,
+            config.price_max_change_factor,
+        )
+        .await;
         if report.ok && report.models_seen == 0 {
             continue; // no enabled catalog models for this upstream yet
         }
@@ -388,11 +394,36 @@ pub async fn sync_prices(pool: &PgPool, http: &reqwest::Client, config: &Config)
     reports
 }
 
+/// Rejects abrupt price swings (including a positive price turning free) so a
+/// compromised public feed cannot silently zero out or inflate billing.
+fn price_anomaly(old: &CostInfo, new: &CostInfo, max_factor: f64) -> bool {
+    let pairs = [
+        (old.input, new.input),
+        (old.output, new.output),
+        (old.cache_read.unwrap_or(old.input), new.cache_read.unwrap_or(new.input)),
+        (
+            old.cache_write.unwrap_or(old.input),
+            new.cache_write.unwrap_or(new.input),
+        ),
+    ];
+    for (previous, next) in pairs {
+        if previous > 0.0 {
+            if next <= 0.0 || next / previous > max_factor || previous / next > max_factor {
+                return true;
+            }
+        } else if next > 0.0 {
+            return true;
+        }
+    }
+    false
+}
+
 async fn sync_prices_one(
     pool: &PgPool,
     upstream: &UpstreamConfig,
     models_dev: Option<&ModelsDevCatalog>,
     models_dev_url: &str,
+    max_change_factor: f64,
 ) -> SyncReport {
     let started_at = Utc::now();
     let rows: Vec<(String, String, Value)> = match sqlx::query_as(
@@ -466,6 +497,7 @@ async fn sync_prices_one(
 
     let source_url = catalog.source_url().to_string();
     let mut updated = 0usize;
+    let mut anomalies = 0usize;
     let outcome: anyhow::Result<()> = async {
         let mut tx = pool.begin().await?;
         for (public_id, upstream_model, raw) in &rows {
@@ -483,6 +515,26 @@ async fn sync_prices_one(
                     "preço inválido ignorado: {error}"
                 );
                 continue;
+            }
+            let previous: Option<(Value,)> = sqlx::query_as(
+                "SELECT cost FROM model_prices WHERE public_id = $1",
+            )
+            .bind(public_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+            if let Some((old_value,)) = previous {
+                if let Ok(old_cost) = serde_json::from_value::<CostInfo>(old_value) {
+                    if price_anomaly(&old_cost, &cost, max_change_factor) {
+                        anomalies += 1;
+                        tracing::warn!(
+                            upstream = %upstream.id,
+                            model = %upstream_model,
+                            factor = max_change_factor,
+                            "preço anômalo ignorado; último preço preservado"
+                        );
+                        continue;
+                    }
+                }
             }
             let cost_value = serde_json::to_value(&cost)?;
             sqlx::query(
@@ -508,13 +560,18 @@ async fn sync_prices_one(
 
     match outcome {
         Ok(()) => {
+            let anomaly_message = (anomalies > 0).then(|| {
+                format!(
+                    "{anomalies} preço(s) anômalo(s) ignorado(s) (fator máximo {max_change_factor}x); último preço preservado"
+                )
+            });
             record_run(
                 pool,
                 &upstream.id,
                 SYNC_KIND_PRICES,
                 started_at,
-                "ok",
-                None,
+                if anomalies > 0 { "error" } else { "ok" },
+                anomaly_message.as_deref(),
                 checked,
                 updated,
                 &[source_url],
@@ -522,11 +579,11 @@ async fn sync_prices_one(
             .await;
             SyncReport {
                 upstream: upstream.id.clone(),
-                ok: true,
+                ok: anomalies == 0,
                 models_seen: checked,
                 prices_seen: updated,
                 models_upserted: 0,
-                error: None,
+                error: anomaly_message,
             }
         }
         Err(error) => {
@@ -778,6 +835,28 @@ mod tests {
         Utc.with_ymd_and_hms(year, month, day, hour, minute, 0)
             .single()
             .expect("data válida")
+    }
+
+    #[test]
+    fn price_anomaly_rejects_free_or_abrupt_changes() {
+        let old = CostInfo {
+            input: 3.0,
+            output: 15.0,
+            cache_read: None,
+            cache_write: None,
+            tiers: vec![],
+        };
+        let same = old.clone();
+        assert!(!price_anomaly(&old, &same, 5.0));
+        let mut zeroed = old.clone();
+        zeroed.input = 0.0;
+        assert!(price_anomaly(&old, &zeroed, 5.0));
+        let mut inflated = old.clone();
+        inflated.output = 100.0;
+        assert!(price_anomaly(&old, &inflated, 5.0));
+        let mut cheaper = old.clone();
+        cheaper.input = 2.5;
+        assert!(!price_anomaly(&old, &cheaper, 5.0));
     }
 
     #[test]

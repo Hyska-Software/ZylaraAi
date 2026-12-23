@@ -56,11 +56,16 @@ impl ApiError {
         Self::new(StatusCode::CONFLICT, code, message)
     }
 
+    /// Logs the internal detail and returns a generic client-facing error.
+    /// Database errors, SQL fragments and template internals must never be
+    /// echoed to API/HTML clients.
     pub fn internal(message: impl Into<String>) -> Self {
+        let detail = message.into();
+        tracing::error!(error = %detail, "erro interno");
         Self::new(
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal_error",
-            message,
+            "Erro interno. Tente novamente.",
         )
     }
 

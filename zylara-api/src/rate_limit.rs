@@ -1,9 +1,50 @@
-//! Small fixed-window in-memory rate limiter. Adequate for a single VPS
-//! process; swap for a shared store if the API is ever scaled horizontally.
+//! Rate limiting. The HTTP handlers use the Postgres-backed fixed-window
+//! limiter so limits survive restarts and are shared across instances. The
+//! in-memory limiter is kept for unit tests and local fallbacks.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
+
+use sqlx::PgPool;
+
+/// Shared fixed-window limiter. The key is hashed before storage so raw IPs and
+/// e-mail addresses are never persisted in `rate_limit_buckets`.
+pub async fn check_shared(
+    pool: &PgPool,
+    key: &str,
+    limit: u32,
+    window: Duration,
+) -> anyhow::Result<bool> {
+    if limit == 0 {
+        return Ok(true);
+    }
+    let bucket = crate::auth::sha256_hex(key);
+    let window_secs = i64::try_from(window.as_secs()).unwrap_or(60).max(1);
+    let count: i32 = sqlx::query_scalar(
+        "INSERT INTO rate_limit_buckets (bucket_key, window_started, count, expires_at)
+         VALUES ($1, now(), 1, now() + ($2::bigint * interval '1 second'))
+         ON CONFLICT (bucket_key) DO UPDATE SET
+             count = CASE
+                 WHEN rate_limit_buckets.expires_at <= now() THEN 1
+                 ELSE rate_limit_buckets.count + 1
+             END,
+             window_started = CASE
+                 WHEN rate_limit_buckets.expires_at <= now() THEN now()
+                 ELSE rate_limit_buckets.window_started
+             END,
+             expires_at = CASE
+                 WHEN rate_limit_buckets.expires_at <= now() THEN now() + ($2::bigint * interval '1 second')
+                 ELSE rate_limit_buckets.expires_at
+             END
+         RETURNING count",
+    )
+    .bind(&bucket)
+    .bind(window_secs)
+    .fetch_one(pool)
+    .await?;
+    Ok(count.max(0) as u32 <= limit)
+}
 
 #[derive(Default)]
 pub struct RateLimiter {
