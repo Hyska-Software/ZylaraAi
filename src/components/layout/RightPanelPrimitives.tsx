@@ -329,10 +329,12 @@ export interface RightPanelEmptyStateProps {
   role?: 'status' | 'alert';
   ariaLabel?: string;
   action?: ReactNode;
+  /** Apply the framed `.ui-info-card` + `bg-surface/80` surface (default true). */
+  framed?: boolean;
   className?: string;
 }
 
-/** Framed empty/error/loading state built on `.ui-info-card`. */
+/** Empty/error/loading state; framed by default on `.ui-info-card`. */
 export function RightPanelEmptyState({
   icon,
   title,
@@ -341,6 +343,7 @@ export function RightPanelEmptyState({
   role,
   ariaLabel,
   action,
+  framed = true,
   className,
 }: RightPanelEmptyStateProps) {
   const tileTone: RightPanelTone =
@@ -350,7 +353,8 @@ export function RightPanelEmptyState({
       role={role}
       aria-label={ariaLabel}
       className={cn(
-        'ui-info-card flex flex-col items-center justify-center gap-2 rounded-2xl bg-surface/80 px-6 py-8 text-center',
+        'flex flex-col items-center justify-center gap-2 px-6 py-8 text-center',
+        framed && 'ui-info-card rounded-2xl bg-surface/80',
         className,
       )}
     >

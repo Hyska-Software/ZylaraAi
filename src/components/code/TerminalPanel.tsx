@@ -432,6 +432,7 @@ export function TerminalPanel({
               tone="neutral"
               title={t('code:terminal.empty.title')}
               description={t('code:terminal.empty.description')}
+              framed={false}
               className="w-full max-w-80"
               action={
                 <Button

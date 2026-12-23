@@ -181,8 +181,10 @@ describe('TerminalPanel', () => {
     expect(viewport?.className).toContain('mt-2');
     expect(viewport?.className).not.toContain('bg-background');
 
-    const empty = screen.getByText('Nenhum terminal aberto').closest('.ui-info-card');
-    expect(empty).not.toBeNull();
+    const empty = screen.getByText('Nenhum terminal aberto');
+    expect(empty.closest('.ui-info-card')).toBeNull();
+    expect(empty.parentElement?.className).not.toContain('bg-surface/80');
+    expect(screen.getByRole('button', { name: 'Abrir terminal' })).toBeTruthy();
     const strip = container.querySelector('[role="tablist"]')?.parentElement;
     expect(strip?.className).not.toContain('border-b');
     expect(strip?.className).not.toContain('bg-surface/60');

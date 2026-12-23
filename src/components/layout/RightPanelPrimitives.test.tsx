@@ -325,6 +325,24 @@ describe('RightPanelEmptyState / RightPanelSection', () => {
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
   });
 
+  it('drops the framed surface when framed is false', () => {
+    render(
+      <RightPanelEmptyState
+        icon={FileDiff}
+        title="Sem terminais"
+        description="Abra um terminal para começar"
+        framed={false}
+        action={<button type="button">Abrir</button>}
+      />,
+    );
+
+    const title = screen.getByText('Sem terminais');
+    expect(title.parentElement?.className).not.toContain('ui-info-card');
+    expect(title.parentElement?.className).not.toContain('bg-surface/80');
+    expect(title.parentElement?.className).not.toContain('rounded-2xl');
+    expect(screen.getByRole('button', { name: 'Abrir' })).toBeTruthy();
+  });
+
   it('renders a tokenized content well for the upcoming tab migrations', () => {
     render(<RightPanelSection aria-label="Resumo">Conteúdo</RightPanelSection>);
 
