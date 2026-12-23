@@ -284,10 +284,10 @@ Without certificates, the build is **unsigned** and the manifest records
 - `src-tauri/tauri.macos.conf.json` defines `app` + `dmg`, dark background
   (`installer/macos/dmg-background.png`), 660×400, app at (180,190) and
   Applications at (480,190).
-- Minimum version: macOS 11. The official build is **arm64 (Apple Silicon)**, generated
-  on the `macos-26` image; there is no more Intel or universal DMG. `--universal`
-  remains available for on-demand local builds (requires the Rust targets
-  `x86_64-apple-darwin` and `aarch64-apple-darwin`).
+- Minimum version: macOS 11. The release build (temporarily disabled in CI; see §7) is
+  **arm64 (Apple Silicon)**, generated on the `macos-26` image; there is no more Intel or
+  universal DMG. `--universal` remains available for on-demand local builds (requires the
+  Rust targets `x86_64-apple-darwin` and `aarch64-apple-darwin`).
 - The user drags Zylara to Applications. There is no wizard; removal is dragging to the Trash.
 - Data: `~/Library/Application Support/app.zylara.chat`,
   `~/Library/Caches/app.zylara.chat` and WebKit data. The app has "clear data"
@@ -357,9 +357,10 @@ run the smoke test on a machine with a real installation: it rewrites the
 The production workflow is `.github/workflows/installer.yml` (`Release`) and runs:
 
 - **push to `main`** — if the `package.json` version is greater than the last
-  published release, it compiles the three platforms and creates the `v<version>` tag and
-  the release automatically. If the version is the same, the workflow ends without
-  compiling anything (docs/code push without a bump); if it is lower, it fails.
+  published release, it compiles the enabled platforms (currently Windows and Linux;
+  the macOS release is temporarily disabled, see below) and creates the `v<version>`
+  tag and the release automatically. If the version is the same, the workflow ends
+  without compiling anything (docs/code push without a bump); if it is lower, it fails.
 - **workflow_dispatch** — creates/updates the release for the current version; the
   `draft` input allows generating a draft. This is the path to republish the same version
   (update assets with `--clobber`).
@@ -382,25 +383,33 @@ strategy:
     include:
       - os: windows-latest
         platform: windows
-      - os: macos-26
-        platform: macos
-        args: --arch arm64
+      # macOS release is temporarily disabled.
+      # - os: macos-26
+      #   platform: macos
+      #   args: --arch arm64
       - os: ubuntu-22.04
         platform: linux
 ```
 
-Use image labels **supported** by GitHub: `macos-14` was retired on 02/11/2026 and,
-during deprecation *brownouts*, the job is terminated with
-"This job was cancelled" without running any step. The release publishes only **Apple
-Silicon** (`macos-26`, arm64): the artifact is `Zylara-<v>-macos-arm64.dmg`, with no
-Intel DMG and no `--universal` (no cross-compile in CI).
+> **macOS release temporarily disabled.** The workflow does not build or publish
+> macOS artifacts for now; the Apple signing secrets are commented out with the
+> matrix entry. Local macOS builds still work with `pnpm installer --platform macos`
+> on a Mac. To publish the DMG again, uncomment the matrix entry and those secrets
+> in the `Build release` step.
+
+When re-enabling macOS, use image labels **supported** by GitHub: `macos-14` was
+retired on 02/11/2026 and, during deprecation *brownouts*, the job is terminated with
+"This job was cancelled" without running any step. The macOS release publishes only
+**Apple Silicon** (`macos-26`, arm64): the artifact is
+`Zylara-<v>-macos-arm64.dmg`, with no Intel DMG and no `--universal` (no cross-compile
+in CI).
 
 The workflow **does not run tests** by release decision: it installs dependencies,
-runs `pnpm installer --platform <...> --skip-tests --ci --require-clean`,
-downloads the three artifacts and combines everything with `scripts/combine-release.mjs`
-(necessary because `release.json`/`SHA256SUMS.txt` would have the same name on the three
-platforms). The release receives the five installers + aggregated `release.json` +
-`SHA256SUMS.txt`.
+runs `pnpm installer --platform <...> --skip-tests --ci --require-clean`, downloads
+the platform artifacts and combines everything with `scripts/combine-release.mjs`
+(necessary because `release.json`/`SHA256SUMS.txt` would have the same name per
+platform). While macOS is disabled, the release receives the Windows and Linux
+installers plus the aggregated `release.json` and `SHA256SUMS.txt`.
 
 ### Version rule
 

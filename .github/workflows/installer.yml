@@ -111,11 +111,12 @@ jobs:
           - os: windows-latest
             platform: windows
             args: ""
-          # Apple Silicon only, on the newest arm64 image. The Intel slice is no
-          # longer built, so there is no --universal and no cross-compile step.
-          - os: macos-26
-            platform: macos
-            args: "--arch arm64"
+          # macOS release is temporarily disabled. To re-enable it, restore this
+          # entry (Apple Silicon only, on the newest arm64 image; no --universal
+          # and no cross-compile step) and the Apple signing secrets below.
+          # - os: macos-26
+          #   platform: macos
+          #   args: "--arch arm64"
           - os: ubuntu-22.04
             platform: linux
             args: ""
@@ -164,12 +165,13 @@ jobs:
         env:
           ZYLARA_WINDOWS_CERT_THUMBPRINT: ${{ secrets.ZYLARA_WINDOWS_CERT_THUMBPRINT }}
           ZYLARA_TIMESTAMP_URL: ${{ secrets.ZYLARA_TIMESTAMP_URL }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-          APPLE_API_KEY_PATH: ${{ secrets.APPLE_API_KEY_PATH }}
+          # Temporarily disabled with the macOS release job.
+          # APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          # APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          # APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          # APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          # APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          # APPLE_API_KEY_PATH: ${{ secrets.APPLE_API_KEY_PATH }}
 
       - uses: actions/upload-artifact@v4
         with:
