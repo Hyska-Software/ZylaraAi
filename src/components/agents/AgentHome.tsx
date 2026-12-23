@@ -1,16 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import {
-  ArrowUpRight,
-  Cpu,
-  Gauge,
-  MessageSquare,
-  MessageSquarePlus,
-  Pencil,
-  Pin,
-  Sparkles,
-} from 'lucide-react';
+import { ArrowUpRight, Cpu, Gauge, MessageSquare, Pencil, Pin } from 'lucide-react';
 
 import { AgentAvatar } from './AgentAvatar';
 import { AgentIconTile, AgentSurface } from './AgentSurfaces';
@@ -26,11 +17,10 @@ import {
   relativeTime,
 } from './agentUtils';
 import { ChatView } from '@/components/chat/ChatView';
-import { Button } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAppStore, useChatStore, useUiStore } from '@/lib/store';
 import type { Agent, AgentUsage, Conversation } from '@/lib/types';
-import { compareConversationOrder, cn } from '@/lib/utils';
+import { compareConversationOrder } from '@/lib/utils';
 
 type Translate = TFunction<'agents'>;
 
@@ -47,10 +37,6 @@ function permissionLabel(mode: string, t: Translate): string {
     default:
       return mode;
   }
-}
-
-function fillComposer(text: string) {
-  window.dispatchEvent(new CustomEvent<string>('zylara:suggest', { detail: text }));
 }
 
 /** Billing snapshot of the persona; refreshed after edits and agent switches. */
@@ -76,24 +62,17 @@ function useAgentUsage(agentId: string, updatedAt: number): AgentUsage | null {
 export function AgentWelcome({
   agent,
   threads,
-  onNewConversation,
-  onEdit,
   onOpenThread,
-  onOpenMain,
 }: {
   agent: Agent;
   threads: Conversation[];
-  onNewConversation: () => void;
-  onEdit: () => void;
   onOpenThread: (id: string) => void;
-  onOpenMain?: () => void;
 }) {
   const { t } = useTranslation('agents');
   const reduceMotion = useReduceMotion();
   const providers = useAppStore((state) => state.providers);
   const usage = useAgentUsage(agent.id, agent.updatedAt);
   const openAvatarEditor = useUiStore((state) => state.openAgentAvatarEditor);
-  const startersId = useId();
   const recentId = useId();
   const department = agent.department ? localizedDepartment(agent.department) : '';
   const roleLine = [agent.role.trim(), department].filter(Boolean).join(' · ');
@@ -170,88 +149,7 @@ export function AgentWelcome({
             ) : null}
           </div>
 
-          <div className="mt-6 flex w-full flex-wrap items-center justify-center gap-2">
-            <Button
-              variant="primary"
-              size="md"
-              leftIcon={<MessageSquarePlus aria-hidden="true" className="size-4" strokeWidth={1.75} />}
-              onClick={onNewConversation}
-            >
-              {t('home.newConversation')}
-            </Button>
-            {onOpenMain ? (
-              <Button
-                size="md"
-                variant="secondary"
-                aria-label={t('home.openMainAria')}
-                leftIcon={<Pin aria-hidden="true" className="size-3.5" strokeWidth={1.75} />}
-                onClick={onOpenMain}
-              >
-                {t('threads.main')}
-              </Button>
-            ) : null}
-            <Button
-              size="md"
-              variant="ghost"
-              leftIcon={<Pencil aria-hidden="true" className="size-3.5" strokeWidth={1.75} />}
-              onClick={onEdit}
-            >
-              {t('home.editAgent')}
-            </Button>
-          </div>
         </div>
-
-        {agent.starters.length > 0 ? (
-          <section aria-labelledby={startersId} className="mt-8 w-full">
-            <div
-              className="agent-reveal mb-3 flex items-center justify-center gap-2"
-              style={reduceMotion ? undefined : { animationDelay: '70ms' }}
-            >
-              <AgentIconTile icon={Sparkles} size="sm" />
-              <h2
-                id={startersId}
-                className="text-[11px] font-semibold uppercase tracking-wider text-foreground-subtle"
-              >
-                {t('home.starters')}
-              </h2>
-            </div>
-            <div className="grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-2">
-              {agent.starters.map((starter, index) => (
-                <button
-                  key={starter}
-                  type="button"
-                  onClick={() => fillComposer(starter)}
-                  style={
-                    reduceMotion ? undefined : { animationDelay: `${110 + index * 45}ms` }
-                  }
-                  className={cn(
-                    'ui-card agent-reveal group flex items-start gap-3 overflow-hidden rounded-2xl bg-surface px-4 py-3.5 text-left',
-                    'transition-colors duration-150 hover:bg-surface-hover',
-                    !reduceMotion && 'agent-lift',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                  )}
-                >
-                  <AgentIconTile icon={Sparkles} tone="accent" />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-start justify-between gap-2">
-                      <span className="line-clamp-2 text-[13.5px] font-medium leading-relaxed text-foreground">
-                        {starter}
-                      </span>
-                      <ArrowUpRight
-                        aria-hidden="true"
-                        className={cn(
-                          'mt-0.5 size-3.5 shrink-0 text-foreground-subtle transition-colors duration-150 group-hover:text-accent',
-                          !reduceMotion &&
-                            'transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5',
-                        )}
-                      />
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-        ) : null}
 
         {threads.length > 0 ? (
           <section aria-labelledby={recentId} className="relative mt-8 w-full text-left">
@@ -311,9 +209,7 @@ export function AgentWelcome({
 /** Home surface: the same ChatView/composer, with the agent hero as welcome. */
 export function AgentHome({ agent }: { agent: Agent }) {
   const conversations = useChatStore((state) => state.conversations);
-  const startNewConversation = useChatStore((state) => state.startNewConversation);
   const openConversation = useChatStore((state) => state.openConversation);
-  const openEditor = useUiStore((state) => state.openAgentEditor);
   const threads = conversations
     .filter(
       (conversation) =>
@@ -340,10 +236,7 @@ export function AgentHome({ agent }: { agent: Agent }) {
             <AgentWelcome
               agent={agent}
               threads={recentThreads}
-              onNewConversation={() => void startNewConversation('agent', { agentId: agent.id })}
-              onEdit={() => openEditor({ mode: 'edit', agentId: agent.id })}
               onOpenThread={(id) => void openConversation(id)}
-              onOpenMain={main ? () => void openConversation(main.id) : undefined}
             />
           ),
           key: `agent-home-${agent.id}`,

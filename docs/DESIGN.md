@@ -510,9 +510,12 @@ section documents the surfaces that still use `AgentSurfaces`.
   slow `.agent-blob` glows, all `aria-hidden` and non-interactive.
 - **Agent welcome empty state**: `AgentWelcome` intentionally does **not** use the
   ambient backdrop; it follows the flat Clesson empty-state recipe above — only
-  `.agent-grid`, an unframed 64px transparent avatar (no halo), 32px name,
-  neutral status pills, a primary gradient **New conversation** CTA and starters
-  as 2-up `.ui-card` cards, with recent threads in an `AgentSurface`.
+  `.agent-grid`, an unframed 64px transparent avatar (no halo), 32px name and
+  neutral status pills, with recent threads in an `AgentSurface`. The
+  New conversation / Main conversation / Edit agent shortcut row and the
+  starters section were removed from this surface: creating and switching
+  conversations live in the agent tab header and sidebar, and editing lives in
+  the header/sidebar actions.
 - **Framed surfaces**: `AgentSurface` / `AgentSection` / `AgentStatTile` use
   `.agent-frame` (and `.agent-frame-strong` for selected or accent states). The
   frame is an inset `box-shadow` built from `--border`/`--accent`, not a closed

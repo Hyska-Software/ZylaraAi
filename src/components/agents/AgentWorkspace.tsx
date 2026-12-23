@@ -201,10 +201,8 @@ export function AgentWorkspace() {
   const activeId = useChatStore((state) => state.activeId);
   const clearActiveConversation = useChatStore((state) => state.clearActiveConversation);
   const openConversation = useChatStore((state) => state.openConversation);
-  const startNewConversation = useChatStore((state) => state.startNewConversation);
   const streaming = useChatStore((state) => state.streaming);
   const processQueue = useChatStore((state) => state.processQueue);
-  const openEditor = useUiStore((state) => state.openAgentEditor);
   const codeView = useUiStore((state) => state.codeView);
   const codeDiffTab = useUiStore((state) => state.codeDiffTab);
   const codeFileTab = useUiStore((state) => state.codeFileTab);
@@ -387,10 +385,6 @@ export function AgentWorkspace() {
                 <AgentWelcome
                   agent={agent}
                   threads={[]}
-                  onNewConversation={() =>
-                    void startNewConversation('agent', { agentId: agent.id })
-                  }
-                  onEdit={() => openEditor({ mode: 'edit', agentId: agent.id })}
                   onOpenThread={(id) => void openConversation(id)}
                 />
               }
