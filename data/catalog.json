@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-23T14:56:23.616Z",
+ "generatedAt": "2026-12-23T19:04:45.794Z",
  "sources": {
   "docs": [
    "https://opencode.ai/v2/docs/console/go/",
@@ -917,7 +917,7 @@
      },
      "releaseDate": "2026-12-03",
      "knowledge": null,
-     "openWeights": false,
+     "openWeights": true,
      "description": "Multimodal GLM flagship model for coding, agents, and complex project delivery",
      "tags": [
       "open-weights",
@@ -4858,7 +4858,7 @@
       "input_audio": 0.75
      },
      "releaseDate": "2026-09-02",
-     "knowledge": null,
+     "knowledge": "2026-03",
      "openWeights": false,
      "description": "Google's most intelligent Flash model, engineered for long-horizon software engineering, autonomous agents, and complex enterprise workflows",
      "tags": [
@@ -5112,7 +5112,7 @@
       "input_audio": 1.5
      },
      "releaseDate": "2026-12-18",
-     "knowledge": null,
+     "knowledge": "2026-03",
      "openWeights": false,
      "description": "Google's fast, efficient Gemini model for high-volume workloads, parallel subagents and everyday coding, with five thinking levels and a 1M-token context window",
      "tags": [
@@ -8734,6 +8734,28 @@
    }
   },
   {
+   "id": "zylara-ai",
+   "name": "ZylaraAI",
+   "shortName": "ZylaraAI",
+   "description": "Provedor nativo do Zylara — modelos de fronteira com créditos em USD, comprados via Stripe.",
+   "baseUrl": "https://api.zylara.dev",
+   "consoleUrl": "https://zylara.dev",
+   "endpoints": {
+    "openai-chat": "/v1/chat/completions",
+    "openai-responses": "/v1/responses",
+    "anthropic": "/v1/messages",
+    "google": "/v1beta/models/{model}",
+    "models": "/v1/models"
+   },
+   "authEnv": "ZYLARA_API_KEY",
+   "defaultModelId": "",
+   "models": [],
+   "notes": [
+    "Modelos, capacidades e preços são carregados de GET /v1/models (sincronizados pelo servidor a partir das APIs oficiais dos provedores).",
+    "A conta, as API keys, os créditos e o uso ficam em Configurações → ZylaraAI."
+   ]
+  },
+  {
    "id": "openai",
    "name": "OpenAI (ChatGPT)",
    "shortName": "ChatGPT",
@@ -11621,7 +11643,7 @@
       "input_audio": 1.5
      },
      "releaseDate": "2026-09-02",
-     "knowledge": null,
+     "knowledge": "2026-03",
      "openWeights": false,
      "description": "Google's most intelligent Flash model, engineered for long-horizon software engineering, autonomous agents, and complex enterprise workflows",
      "tags": [
@@ -12810,7 +12832,7 @@
      },
      "releaseDate": "2026-11-23",
      "knowledge": null,
-     "openWeights": false,
+     "openWeights": true,
      "description": "Multimodal GLM flagship model for coding, agents, and complex project delivery",
      "tags": [
       "open-weights",
@@ -14298,7 +14320,7 @@
      },
      "releaseDate": "2026-11-23",
      "knowledge": null,
-     "openWeights": false,
+     "openWeights": true,
      "description": "Multimodal GLM flagship model for coding, agents, and complex project delivery",
      "tags": [
       "open-weights",
@@ -15033,6 +15055,55 @@
    "defaultModelId": "step-5",
    "models": [
     {
+     "id": "deepseek-v4.1-flash",
+     "name": "DeepSeek V4.1 Flash",
+     "family": "deepseek",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 384000,
+     "cost": {
+      "input": 0.14898,
+      "output": 0.59591,
+      "cache_read": 0.0029796
+     },
+     "releaseDate": "2026-09-10",
+     "knowledge": "2025-05",
+     "openWeights": true,
+     "description": "DeepSeek V4.1 Flash model for reasoning and agentic coding",
+     "tags": [
+      "open-weights",
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "step-3.5-flash",
      "name": "Step 3.5 Flash",
      "family": "step",
@@ -15452,11 +15523,11 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 4096,
+     "maxOutput": 384000,
      "cost": {
-      "input": 0.019,
-      "output": 0.13,
-      "cache_read": 0.0006
+      "input": 0.02,
+      "output": 0.1,
+      "cache_read": 0.018
      },
      "releaseDate": "2026-12-14",
      "knowledge": "2025-05",
@@ -15626,8 +15697,8 @@
      "contextWindow": 32000,
      "maxOutput": 32000,
      "cost": {
-      "input": 3.2,
-      "output": 17.6
+      "input": 4,
+      "output": 22
      },
      "releaseDate": "2026-12-04",
      "knowledge": null,
@@ -15709,7 +15780,7 @@
       "output": 7.5
      },
      "releaseDate": "2026-12-08",
-     "knowledge": null,
+     "knowledge": "2026-03",
      "openWeights": false,
      "description": "Image model for prompt-driven generation, editing, and visual design workflows",
      "tags": [
@@ -15809,6 +15880,37 @@
      "status": "stable"
     },
     {
+     "id": "scaledown/toolcall-fast",
+     "name": "Toolcall Fast",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": false,
+     "reasoningOptions": [],
+     "attachment": false,
+     "modalities": {
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 100000,
+     "maxOutput": 90000,
+     "cost": {
+      "input": 0.04,
+      "output": 0
+     },
+     "releaseDate": "2026-12-15",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Efficient model for low-latency assistance, extraction, and routine automation",
+     "tags": [],
+     "status": "stable"
+    },
+    {
      "id": "google/gemini-helium",
      "name": "Gemini Helium",
      "family": "gemini",
@@ -15851,7 +15953,7 @@
       "input_audio": 1.5
      },
      "releaseDate": "2026-12-18",
-     "knowledge": null,
+     "knowledge": "2026-03",
      "openWeights": false,
      "description": "Gemini multimodal model for text, image, audio, video, and document tasks",
      "tags": [
@@ -16173,54 +16275,6 @@
      "status": "stable"
     },
     {
-     "id": "qwen/qwen4-35b-a3b:tee",
-     "name": "Qwen4 35B A3B (TEE)",
-     "family": "qwen",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "low",
-        "high",
-        "xhigh"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "video"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 262144,
-     "cost": {
-      "input": 0.029,
-      "output": 0.175,
-      "cache_read": 0.00145
-     },
-     "releaseDate": "2026-12-04",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
-     "tags": [
-      "open-weights",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "qwen/qwen4-35b-a3b",
      "name": "Qwen4 35B-A3B",
      "family": "qwen",
@@ -16516,16 +16570,16 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 1048576,
+     "maxOutput": 384000,
      "cost": {
       "input": 0.375,
       "output": 1.5,
       "cache_read": 0.0075
      },
-     "releaseDate": "2026-12-21",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Fast DeepSeek model for efficient chat, coding help, and agent loops",
+     "releaseDate": "2026-12-14",
+     "knowledge": "2025-05",
+     "openWeights": true,
+     "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
      "tags": [
       "open-weights",
       "fast",
@@ -16665,7 +16719,7 @@
       "cache_read": 0.15
      },
      "releaseDate": "2026-12-08",
-     "knowledge": null,
+     "knowledge": "2026-03",
      "openWeights": false,
      "description": "Image model for generation and editing with native transparency, layer decomposition, object segmentation, and up to 8K output",
      "tags": [
@@ -16748,9 +16802,9 @@
       "cache_read": 0.003
      },
      "releaseDate": "2026-12-03",
-     "knowledge": null,
+     "knowledge": "2026-08",
      "openWeights": false,
-     "description": "Efficient model for low-latency assistance, extraction, and routine automation",
+     "description": "Upstage's cost-efficient compact model for agentic use",
      "tags": [
       "fast",
       "reasoning"
@@ -16841,7 +16895,7 @@
       "cache_read": 0.075
      },
      "releaseDate": "2026-12-18",
-     "knowledge": null,
+     "knowledge": "2026-03",
      "openWeights": false,
      "description": "Google's fast, efficient Gemini model for high-volume workloads, parallel subagents and everyday coding, with five thinking levels and a 1M-token context window",
      "tags": [
@@ -23218,7 +23272,7 @@
      },
      "releaseDate": "2026-11-23",
      "knowledge": null,
-     "openWeights": false,
+     "openWeights": true,
      "description": "Multimodal GLM flagship model for coding, agents, and complex project delivery",
      "tags": [
       "open-weights",
@@ -23957,7 +24011,7 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "VENICE_API_KEY",
-   "defaultModelId": "claude-opus-5-6",
+   "defaultModelId": "arlen-1",
    "models": [
     {
      "id": "claude-opus-5-6",
@@ -24220,6 +24274,41 @@
      "status": "stable"
     },
     {
+     "id": "arlen-1",
+     "name": "Arlen",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 131072,
+     "cost": {
+      "input": 3.75,
+      "output": 12.5,
+      "cache_read": 0.375
+     },
+     "releaseDate": "2026-12-23",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
+     "tags": [
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "inkling-2-mini",
      "name": "Inkling 2 Mini",
      "family": "default",
@@ -24357,7 +24446,7 @@
       "cache_read": 0.09375
      },
      "releaseDate": "2026-12-18",
-     "knowledge": null,
+     "knowledge": "2026-03",
      "openWeights": false,
      "description": "Google's fast, efficient Gemini model for high-volume workloads, parallel subagents and everyday coding, with five thinking levels and a 1M-token context window",
      "tags": [
@@ -24493,72 +24582,6 @@
      "knowledge": null,
      "openWeights": false,
      "description": "Frontier GPT model for professional reasoning, coding, and multimodal work",
-     "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "openai-gpt-62-sol",
-     "name": "GPT-6.2 Sol",
-     "family": "gpt",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1050000,
-     "maxOutput": 128000,
-     "cost": {
-      "input": 2,
-      "output": 10,
-      "cache_read": 0.1,
-      "cache_write": 2.5,
-      "tiers": [
-       {
-        "input": 4,
-        "output": 15,
-        "cache_read": 0.2,
-        "cache_write": 5,
-        "tier": {
-         "type": "context",
-         "size": 272000
-        }
-       }
-      ],
-      "context_over_200k": {
-       "input": 4,
-       "output": 15,
-       "cache_read": 0.2,
-       "cache_write": 5
-      }
-     },
-     "releaseDate": "2026-11-17",
-     "knowledge": "2026-06-01",
-     "openWeights": false,
-     "description": "An efficient reasoning model for everyday work, multistep agentic workflows, and coding.",
      "tags": [
       "reasoning",
       "vision"
