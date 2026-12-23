@@ -378,7 +378,7 @@
   "tools.exec.plan.saveDraftFailed": "no se pudo guardar el plan para revisión: {error}",
   "tools.exec.plan.saveFeedbackFailed": "no se pudo guardar los comentarios del plan: {error}",
   "tools.exec.plan.tooBrief": "el plan tiene {count} caracteres; detalla el contexto actual (archivos/símbolos exactos), el alcance, los cambios por archivo, los pasos con criterio de finalización, las pruebas/comandos, los riesgos y los criterios de aceptación (mínimo {min})",
-  "tools.exec.plan.tooLong": "el plan supera los 20 000 caracteres; resúmelo",
+  "tools.exec.plan.tooLong": "el plan supera los 30 000 caracteres; resúmelo",
   "tools.exec.policy.approvalUnavailable": "{reason} — pero no hay canal de aprobación disponible; fallando cerrado",
   "tools.exec.policy.cancelled": "la aprobación se canceló (turno interrumpido)",
   "tools.exec.policy.denied": "el usuario denegó la acción{feedback}; ajusta el enfoque",

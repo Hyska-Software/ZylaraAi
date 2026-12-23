@@ -222,7 +222,7 @@
   "code.errors.planOnlyFields": "APPROVAL_INVALID: `choice`/`planMarkdown` só se aplicam à aprovação de plano",
   "code.errors.questionResolved": "QUESTION_NOT_FOUND: esta pergunta já foi resolvida",
   "code.errors.revisedPlanEmpty": "APPROVAL_INVALID: o plano revisado não pode ficar vazio",
-  "code.errors.revisedPlanTooLong": "APPROVAL_INVALID: o plano revisado excede 20 000 caracteres",
+  "code.errors.revisedPlanTooLong": "APPROVAL_INVALID: o plano revisado excede 30 000 caracteres",
   "code.errors.revertForeignEdits": "`{path}` recebeu alterações de outra sessão entre as edições; revise o diff antes de reverter",
   "code.errors.revertMissingCheckpoint": "checkpoint ausente para `{path}`: {error}",
   "code.errors.revertStale": "`{path}` mudou desde o turno; revise o diff antes de reverter",

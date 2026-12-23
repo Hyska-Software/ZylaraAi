@@ -728,7 +728,7 @@ fn validate_plan_choice(choice: Option<&str>, plan_markdown: Option<&str>) -> Re
         if trimmed.is_empty() {
             return Err(crate::i18n::t("code.errors.revisedPlanEmpty"));
         }
-        if trimmed.chars().count() > 20_000 {
+        if trimmed.chars().count() > crate::tools::code::exec::MAX_PLAN_CHARS {
             return Err(
                 crate::i18n::t("code.errors.revisedPlanTooLong"),
             );
@@ -1951,7 +1951,8 @@ mod tests {
         assert!(validate_plan_choice(Some("keep_planning"), None).is_err());
         assert!(validate_plan_choice(Some("qualquer"), None).is_err());
         assert!(validate_plan_choice(None, Some("   ")).is_err());
-        assert!(validate_plan_choice(None, Some(&"x".repeat(20_001))).is_err());
+        assert!(validate_plan_choice(None, Some(&"x".repeat(30_000))).is_ok());
+        assert!(validate_plan_choice(None, Some(&"x".repeat(30_001))).is_err());
     }
 
     #[test]

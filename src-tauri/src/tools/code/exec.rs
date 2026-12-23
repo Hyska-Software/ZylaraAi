@@ -48,6 +48,9 @@ const MAX_LINE_CHARS: usize = 2_000;
 /// implementation. This is not a quality metric, only a guard against
 /// degenerate submissions; the prompt contract carries the real quality bar.
 const MIN_PLAN_CHARS: usize = 300;
+/// Maximum plan length accepted by `submit_plan` (and the revised-plan gate
+/// and approved-plan prompt cap).
+pub const MAX_PLAN_CHARS: usize = 30_000;
 
 /// Ponto de entrada único das tools de código.
 pub async fn run(ctx: &ToolCtx, exec: ToolExec, args: Value) -> ToolOutcome {
@@ -2963,7 +2966,7 @@ fn plan_approval_options() -> Vec<ApprovalOption> {
 /// Título e objetivo do Goal criado pelo gate "Executar como Objetivo".
 ///
 /// O plano completo já vive na sessão e entra no contexto volátil da rodada;
-/// repetir seus 20k no objetivo só gastaria contexto. O objetivo referencia o
+/// repetir seus 30k no objetivo só gastaria contexto. O objetivo referencia o
 /// plano aprovado e a rodada o carrega integralmente.
 fn goal_input_for_approved_plan() -> CreateGoalInput {
     CreateGoalInput {
@@ -3349,7 +3352,7 @@ async fn submit_plan(ctx: &ToolCtx, args: &Value) -> ToolOutcome {
         Ok(value) => value,
         Err(outcome) => return outcome,
     };
-    if markdown.chars().count() > 20_000 {
+    if markdown.chars().count() > MAX_PLAN_CHARS {
         return err(
             "TOOL_INVALID_ARGS",
             crate::i18n::t("tools.exec.plan.tooLong"),
@@ -5180,6 +5183,50 @@ mod tests {
         assert!(view.markdown.is_none(), "plano curto não pode ser persistido");
         assert!(!event_types(&fixture.recorder).contains(&"plan_updated".to_string()));
         assert!(fixture.approvals.pending_requests().is_empty());
+    }
+
+    #[tokio::test]
+    async fn plan_over_the_30k_cap_is_rejected_before_persisting_or_asking() {
+        let fixture = Fixture::new();
+        fixture.set_plan_mode(true);
+        let ctx = fixture.ctx();
+        let mut plan = implementation_plan();
+        plan.push_str(&"x".repeat(MAX_PLAN_CHARS));
+        assert!(plan.chars().count() > MAX_PLAN_CHARS);
+        let outcome = call(&ctx, "submit_plan", json!({ "plan": plan })).await;
+
+        assert_eq!(error_code(&outcome), "TOOL_INVALID_ARGS");
+        assert!(outcome.content.contains("30 000"), "{}", outcome.content);
+        let view = plan_state(&fixture);
+        assert_eq!(view.state, crate::domain::PlanState::Planning);
+        assert!(view.markdown.is_none(), "plano longo não pode ser persistido");
+        assert!(!event_types(&fixture.recorder).contains(&"plan_updated".to_string()));
+        assert!(fixture.approvals.pending_requests().is_empty());
+    }
+
+    #[tokio::test]
+    async fn plan_at_the_30k_cap_is_accepted() {
+        let fixture = Fixture::new();
+        fixture.set_plan_mode(true);
+        let ctx = fixture.ctx();
+        let mut plan = implementation_plan();
+        let padding = MAX_PLAN_CHARS - plan.chars().count();
+        plan.push_str(&"x".repeat(padding));
+        assert_eq!(plan.chars().count(), MAX_PLAN_CHARS);
+        let responder = tokio::spawn(answer_next_approval(
+            fixture.approvals.clone(),
+            ApprovalOutcome::approved_plan(Some("approve_run".to_string()), None),
+        ));
+        let approved = call(&ctx, "submit_plan", json!({ "plan": &plan })).await;
+        responder.await.expect("responder");
+
+        assert!(!approved.is_error, "{}", approved.content);
+        let view = plan_state(&fixture);
+        assert_eq!(view.markdown.as_deref(), Some(plan.as_str()));
+        assert_eq!(
+            view.markdown.as_deref().map(|markdown| markdown.chars().count()),
+            Some(MAX_PLAN_CHARS)
+        );
     }
 
     #[tokio::test]

@@ -378,7 +378,7 @@
   "tools.exec.plan.saveDraftFailed": "could not save the plan for review: {error}",
   "tools.exec.plan.saveFeedbackFailed": "could not save the plan feedback: {error}",
   "tools.exec.plan.tooBrief": "the plan is {count} characters long; detail the current context (exact files/symbols), scope, per-file changes, steps with completion criteria, tests/commands, risks and acceptance criteria (minimum {min})",
-  "tools.exec.plan.tooLong": "the plan exceeds 20,000 characters; summarize",
+  "tools.exec.plan.tooLong": "the plan exceeds 30,000 characters; summarize",
   "tools.exec.policy.approvalUnavailable": "{reason} — but no approval channel is available; failing closed",
   "tools.exec.policy.cancelled": "the approval was cancelled (turn interrupted)",
   "tools.exec.policy.denied": "the action was denied by the user{feedback}; adjust your approach",

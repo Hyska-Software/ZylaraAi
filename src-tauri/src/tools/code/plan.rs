@@ -34,7 +34,7 @@ pub static SUBMIT_PLAN_SPEC: ToolSpec = ToolSpec {
     mutating: false,
     requires_workspace: false,
     profiles: &[TurnProfile::Code],
-    guidance: "Use `submit_plan` only in Plan mode, once the plan is implementation-ready. Investigate enough to name exact files/symbols (delegate broad mapping to parallel `task` subagents); never invent paths. Required: goal, current context with exact files/symbols, in/out scope, changes per file, ordered steps with observable completion criteria, tests/commands with expected results, risks/rollback and an acceptance checklist. Be concise (2-6k chars typical; 20k max, 300 min): no filler, no restating the request, no full implementation or diff; code only for ambiguous interfaces (max 10 lines). On feedback, address every point and resubmit.",
+    guidance: "Use `submit_plan` only in Plan mode, once the plan is implementation-ready. Investigate enough to name exact files/symbols (delegate broad mapping to parallel `task` subagents); never invent paths. Required: goal, current context with exact files/symbols, in/out scope, changes per file, ordered steps with observable completion criteria, tests/commands with expected results, risks/rollback and an acceptance checklist. Be concise (2-6k chars typical; 30k max, 300 min): no filler, no restating the request, no full implementation or diff; code only for ambiguous interfaces (max 10 lines). On feedback, address every point and resubmit.",
 };
 
 pub static ASK_USER_SPEC: ToolSpec = ToolSpec {
@@ -97,7 +97,7 @@ fn submit_plan_schema() -> Value {
         "properties": {
             "plan": {
                 "type": "string",
-                "description": "Implementation-ready plan in Markdown, in the response language. Required outline (merge sections only for trivial changes): short title and one-sentence goal; current context with exact files/symbols, constraints and assumptions; in/out scope; changes per file (table: file, symbol/area, change, why); ordered steps that each name files/symbols and an observable completion criterion; tests and verification with commands, cases and expected results; risks, edge cases, compatibility/migration and rollback; acceptance checklist. Be concise: 2-6k chars typical (max 20k, min 300), no filler, no restating the request, no full implementation or diff; code only for ambiguous interfaces (max 10 lines)."
+                "description": "Implementation-ready plan in Markdown, in the response language. Required outline (merge sections only for trivial changes): short title and one-sentence goal; current context with exact files/symbols, constraints and assumptions; in/out scope; changes per file (table: file, symbol/area, change, why); ordered steps that each name files/symbols and an observable completion criterion; tests and verification with commands, cases and expected results; risks, edge cases, compatibility/migration and rollback; acceptance checklist. Be concise: 2-6k chars typical (max 30k, min 300), no filler, no restating the request, no full implementation or diff; code only for ambiguous interfaces (max 10 lines)."
             }
         },
         "required": ["plan"],
@@ -180,6 +180,7 @@ mod tests {
             "risks/rollback",
             "acceptance checklist",
             "2-6k",
+            "30k max",
             "300 min",
         ] {
             assert!(guidance.contains(needle), "missing {needle:?}: {guidance}");
@@ -202,6 +203,7 @@ mod tests {
             "risks",
             "acceptance checklist",
             "2-6k",
+            "max 30k",
             "min 300",
         ] {
             assert!(

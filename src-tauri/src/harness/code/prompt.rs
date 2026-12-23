@@ -103,9 +103,8 @@ pub const MAX_TREE_CHARS: usize = 4_000;
 /// Limite de cada descrição de tool no prompt.
 pub const MAX_TOOL_GUIDANCE_CHARS: usize = 900;
 /// Limite do plano aprovado no contexto volátil: o mesmo teto aceito por
-/// `submit_plan`/`PlanCard` (20 000), para não perder fases do plano na rodada
-/// do Goal.
-pub const MAX_PLAN_PROMPT_CHARS: usize = 20_000;
+/// `submit_plan`/`PlanCard`, para não perder fases do plano na rodada do Goal.
+pub const MAX_PLAN_PROMPT_CHARS: usize = crate::tools::code::exec::MAX_PLAN_CHARS;
 
 fn truncate(text: &str, max: usize) -> String {
     if text.chars().count() <= max {
@@ -1472,14 +1471,17 @@ mod tests {
     }
 
     #[test]
-    fn runtime_context_keeps_the_full_approved_plan_up_to_the_20k_cap() {
+    fn runtime_context_keeps_the_full_approved_plan_up_to_the_30k_cap() {
         let mut context = ctx();
         let markdown = format!(
             "# Plano aprovado\n\n{}",
-            "Fase com passos, arquivos e critérios de verificação.\n".repeat(250)
+            "Fase com passos, arquivos e critérios de verificação.\n".repeat(500)
         );
         let size = markdown.chars().count();
-        assert!(size > 8_000 && size < MAX_PLAN_PROMPT_CHARS, "plano de teste: {size}");
+        assert!(
+            size > 20_000 && size < MAX_PLAN_PROMPT_CHARS,
+            "plano de teste: {size}"
+        );
         context.plan = Some(PlanView {
             state: PlanState::Approved,
             markdown: Some(markdown.clone()),
@@ -1491,7 +1493,7 @@ mod tests {
         assert!(runtime.contains("Session plan: approved"), "{runtime}");
         assert!(
             runtime.contains(&markdown),
-            "o plano de {size} caracteres não pode ser truncado antes de 20k"
+            "o plano de {size} caracteres não pode ser truncado antes de 30k"
         );
         assert!(!runtime.contains("…[truncated]"), "{runtime}");
     }
