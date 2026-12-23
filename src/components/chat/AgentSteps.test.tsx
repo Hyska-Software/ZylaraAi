@@ -1923,3 +1923,127 @@ describe('AgentSteps — MCP tool row', () => {
     expect(within(row).getByText('conteudo MCP')).toBeTruthy();
   });
 });
+
+describe('AgentSteps — modo silencioso padrão no layout Agentes', () => {
+  const READ = tool({
+    id: 'quiet-read',
+    name: 'read_file',
+    arguments: '{"path":"src/app.ts"}',
+    result: 'ok',
+  });
+
+  beforeEach(() => {
+    useUiStore.setState({ layoutMode: 'agent' });
+    setDetailedAgentSteps(false);
+  });
+
+  function quietMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
+    return message({
+      content: 'Resposta final.',
+      toolCalls: [READ],
+      trace: [
+        {
+          reasoning: 'Vou ler o arquivo.',
+          text: 'Vou revisar o contexto antes de concluir.',
+          durationMs: 2_000,
+          toolCalls: 1,
+        },
+      ],
+      ...overrides,
+    });
+  }
+
+  it('mostra a narração normalmente e nenhum bloco de trabalho quando concluído', () => {
+    render(<AgentSteps streaming={false} phase={null} message={quietMessage()} />);
+
+    expect(screen.getByText('Vou revisar o contexto antes de concluir.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Trabalhou/ })).toBeNull();
+    expect(screen.queryByRole('button', { expanded: false })).toBeNull();
+    expect(screen.queryByRole('listitem')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('mostra apenas a animação de três pontos enquanto o agente trabalha', () => {
+    const { container } = render(
+      <AgentSteps
+        streaming
+        phase="tool"
+        startedAt={Date.now() - 1_000}
+        message={quietMessage({
+          status: 'streaming',
+          content: '',
+          toolCalls: [{ ...READ, status: 'running', result: null }],
+        })}
+      />,
+    );
+
+    expect(screen.getByText('Vou revisar o contexto antes de concluir.')).toBeTruthy();
+    const status = screen.getByRole('status', { name: 'Trabalhando…' });
+    expect(status.querySelectorAll('.agent-activity-dot')).toHaveLength(3);
+    expect(container.querySelector('.agent-activity-dots[data-size="md"]')).not.toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('listitem')).toBeNull();
+    expect(screen.queryByText(/Trabalhando por/)).toBeNull();
+  });
+
+  it('mostra somente a animação quando ainda não há narração nem conteúdo', () => {
+    render(
+      <AgentSteps
+        streaming
+        phase="reasoning"
+        startedAt={Date.now() - 1_000}
+        message={message({
+          status: 'streaming',
+          content: '',
+          reasoning: 'Analisando o pedido.',
+          toolCalls: [],
+          trace: [{ reasoning: 'Analisando o pedido.', toolCalls: 0 }],
+        })}
+      />,
+    );
+
+    expect(screen.getByRole('status', { name: 'Trabalhando…' })).toBeTruthy();
+    expect(screen.queryByText('Analisando o pedido.')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('remove a animação quando a resposta final começa a chegar', () => {
+    render(
+      <AgentSteps
+        streaming
+        phase="text"
+        startedAt={Date.now() - 1_000}
+        message={quietMessage({ status: 'streaming', content: 'Resposta em andamento.' })}
+      />,
+    );
+
+    expect(screen.getByText('Vou revisar o contexto antes de concluir.')).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText('Resposta em andamento.')).toBeNull();
+  });
+
+  it('restaura o mostrador de passos quando a configuração é ativada', async () => {
+    setDetailedAgentSteps(true);
+    const user = userEvent.setup();
+    render(
+      <AgentSteps
+        streaming={false}
+        phase={null}
+        message={message({
+          content: 'Resposta final.',
+          reasoning: 'Vou ler o arquivo.',
+          toolCalls: [READ],
+          trace: [{ reasoning: 'Vou ler o arquivo.', durationMs: 2_000, toolCalls: 1 }],
+        })}
+      />,
+    );
+
+    const header = screen.getByRole('button', {
+      name: 'Trabalhou por 2s',
+      expanded: false,
+    });
+    await user.click(header);
+    expect(screen.getByRole('listitem', { name: 'Leu src/app.ts' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Raciocínio 2s' })).toBeTruthy();
+  });
+});

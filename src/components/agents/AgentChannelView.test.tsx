@@ -390,6 +390,7 @@ describe('AgentChannelView — avatares de quem está trabalhando', () => {
     await waitFor(() => expect(row.querySelectorAll('[data-activity="running"]')).toHaveLength(1));
     expect(within(row).getByText('👷')).toBeTruthy();
     expect(within(row).queryByText('🤖')).toBeNull();
+    expect(row.querySelectorAll('.agent-activity-dot')).toHaveLength(3);
     expect(within(row).getByText('Ana está digitando…')).toBeTruthy();
     await act(async () => finish());
   });

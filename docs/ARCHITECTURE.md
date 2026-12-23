@@ -704,8 +704,12 @@ The full contract (supported syntax, decisions and test matrix) is in
   per step** (without splitting by blank line or removing list markers) and
   preserves the differences between layouts (Chat: grouped tool summaries and a
   "Thought for Xs" header; Code: one line per harness call and a "Worked for
-  Xs" header). Each reasoning step is a collapsible `Thought` line, closed by
-  default like the tools. Contract in `docs/MARKDOWN.md` §10.
+  Xs" header; Agents: no work block by default — narration stays as normal
+  Markdown and only a three-dot working pill is shown while the agent works,
+  with the detailed "Worked for Xs" timeline restored by
+  `detailedAgentStepsEnabled` in Settings → General). Each reasoning step is a
+  collapsible `Thought` line, closed by default like the tools. Contract in
+  `docs/MARKDOWN.md` §10.
 - **Tests**: `src/components/chat/Markdown.test.tsx` (functional matrix, including
   the `thinking` variant), `Markdown.security.test.tsx` (XSS/attribute/URL vectors
   in both variants), `src/lib/__tests__/agentTrace.test.ts` (raw Markdown per

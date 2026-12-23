@@ -172,7 +172,8 @@ paths; member-specific workspaces are not inherited. The history is chronologica
 `user`/`agent`; each message stores
 `attachments` (JSON `[]` in old ones). Each member has a hidden private thread
 (`conversations.channel_id`) used for the real turn. The renderer shows a transient
-chat-style typing indicator from local reply targets, channel tasks in `running`,
+chat-style typing indicator with the avatar(s) of the active responder(s) beside the
+shared three-dot working pill from local reply targets, channel tasks in `running`,
 and channel runs in `leader_turn`/`synthesizing`; existing task/run events update it
 without polling or persisted presence. The channel header's Tasks button opens the
 channel-filtered task board, while run coordination details stay collapsible below
@@ -321,6 +322,14 @@ the renderer sends the Chat profile and the conversation has no folder selected:
   normal text in the same response, persisted in `TraceStep.text`; simple
   requests can get a direct answer. Channels, internal tasks and subagents
   keep their own flows.
+- In the Agents transcript, the detailed per-response work timeline is opt-in
+  through Settings → General → **Agent step viewer**
+  (`detailedAgentStepsEnabled`, off by default). When off, execution/work blocks
+  and the awaiting/retry capsules are hidden: `TraceStep.text` narration renders
+  as normal Markdown and, while the agent works without answer text streaming,
+  only a three-dot pill is shown. Turning it on restores the
+  “Trabalhou por…” timeline. Channels keep the active responder avatar(s) next
+  to the shared dots.
 - The global Settings instructions and the trusted repository rules
   also reach threads and channels: precedence base → project → persona →
   global instructions. Changing them produces a new snapshot; the persona remains

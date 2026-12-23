@@ -6,10 +6,10 @@
  * vira um divisor "Continuação do objetivo" (separator acessível), sem bolha,
  * sem copiar/editar e sem regenerar. Mensagens normais continuam idênticas.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { Agent, ChatMessage, Conversation } from '@/lib/types';
-import { useAgentStore, useChatStore, useUiStore, type StreamingState } from '@/lib/store';
+import { useAgentStore, useAppStore, useChatStore, useUiStore, type StreamingState } from '@/lib/store';
 import { MessageItem } from './MessageItem';
 
 function message(overrides: Partial<ChatMessage> = {}): ChatMessage {
@@ -289,6 +289,161 @@ describe('MessageItem — execução separada por resposta', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Usou / })).toBeNull();
     expect(screen.queryByRole('button', { name: /Trabalhou por/ })).toBeNull();
+  });
+});
+
+describe('MessageItem — modo silencioso no layout Agentes', () => {
+  function setDetailedAgentSteps(value: boolean): void {
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, detailedAgentStepsEnabled: value },
+    });
+  }
+
+  function quietAssistant(overrides: Partial<ChatMessage> = {}): ChatMessage {
+    return message({
+      id: 'a-quiet',
+      conversationId: 'conv-quiet',
+      role: 'assistant',
+      content: '',
+      status: 'streaming',
+      ...overrides,
+    });
+  }
+
+  beforeEach(() => {
+    useUiStore.setState({ layoutMode: 'agent' });
+    setDetailedAgentSteps(false);
+  });
+
+  afterEach(() => {
+    setDetailedAgentSteps(false);
+    useUiStore.setState({ layoutMode: 'chat' });
+  });
+
+  it('mostra apenas a animação ao aguardar a primeira resposta', () => {
+    render(
+      <MessageItem
+        message={quietAssistant()}
+        isStreaming
+        isGroupStart
+        streamPhase="starting"
+        streamStartedAt={Date.now()}
+      />,
+    );
+
+    const status = screen.getByRole('status', { name: 'Trabalhando…' });
+    expect(status.querySelectorAll('.agent-activity-dot')).toHaveLength(3);
+    expect(screen.queryByText('Gerando resposta…')).toBeNull();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
+  it('mostra apenas a animação durante ferramentas, sem raciocínio nem bloco de trabalho', () => {
+    render(
+      <MessageItem
+        message={quietAssistant({
+          reasoning: 'Analisando o pedido.',
+          toolCalls: [
+            {
+              id: 'read-quiet',
+              name: 'read_file',
+              arguments: '{"path":"src/app.ts"}',
+              status: 'running',
+              result: null,
+            },
+          ],
+          trace: [{ reasoning: 'Analisando o pedido.', toolCalls: 1 }],
+        })}
+        isStreaming
+        isGroupStart
+        streamPhase="tool"
+        streamStartedAt={Date.now()}
+      />,
+    );
+
+    expect(screen.getByRole('status', { name: 'Trabalhando…' })).toBeTruthy();
+    expect(screen.queryByText('Analisando o pedido.')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('listitem')).toBeNull();
+  });
+
+  it('exibe narração e resposta final sem animação quando o texto começa a chegar', () => {
+    render(
+      <MessageItem
+        message={quietAssistant({
+          content: 'Resposta final em andamento.',
+          toolCalls: [
+            {
+              id: 'read-quiet',
+              name: 'read_file',
+              arguments: '{"path":"src/app.ts"}',
+              status: 'done',
+              result: 'ok',
+            },
+          ],
+          trace: [
+            {
+              reasoning: null,
+              text: 'Vou revisar o contexto.',
+              durationMs: 2_000,
+              toolCalls: 1,
+            },
+          ],
+        })}
+        isStreaming
+        isGroupStart
+        streamPhase="text"
+        streamStartedAt={Date.now()}
+      />,
+    );
+
+    expect(screen.getByText('Vou revisar o contexto.')).toBeTruthy();
+    expect(screen.getByText('Resposta final em andamento.')).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('troca a cápsula de retry pela animação no modo silencioso', () => {
+    render(
+      <MessageItem
+        message={quietAssistant()}
+        isStreaming
+        isGroupStart
+        streamPhase="retrying"
+        streamStartedAt={Date.now()}
+      />,
+    );
+
+    expect(screen.getByRole('status', { name: 'Trabalhando…' })).toBeTruthy();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
+  it('restaura o mostrador de passos quando a configuração é ativada', () => {
+    setDetailedAgentSteps(true);
+    render(
+      <MessageItem
+        message={quietAssistant({
+          content: 'Resposta final.',
+          status: 'complete',
+          reasoning: 'Vou ler o arquivo.',
+          toolCalls: [
+            {
+              id: 'read-quiet',
+              name: 'read_file',
+              arguments: '{"path":"src/app.ts"}',
+              status: 'done',
+              result: 'ok',
+            },
+          ],
+          trace: [{ reasoning: 'Vou ler o arquivo.', durationMs: 2_000, toolCalls: 1 }],
+        })}
+        isStreaming={false}
+        isGroupStart
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Trabalhou por 2s', expanded: false }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });
 

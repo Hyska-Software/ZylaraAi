@@ -287,8 +287,22 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
   const assistant = useStyleRecipe('chat.message.assistant', 'min-w-0 flex-1');
   const reasoning = message.reasoning?.trim() ?? '';
   const reasoningActive = isStreaming && phase === 'reasoning';
+  const detailedAgentSteps = useAppStore(
+    (state) => state.settings.detailedAgentStepsEnabled === true,
+  );
+  const quietAgentActivity = layoutMode === 'agent' && !detailedAgentSteps;
+  const contentEmpty = (message.content ?? '').trim().length === 0;
+  const showQuietWorking =
+    quietAgentActivity &&
+    isStreaming &&
+    (contentEmpty || (phase !== null && phase !== 'text'));
   const awaitingText =
-    isStreaming && phase !== 'retrying' && !message.content && !reasoning && toolCalls.length === 0;
+    !quietAgentActivity &&
+    isStreaming &&
+    phase !== 'retrying' &&
+    !message.content &&
+    !reasoning &&
+    toolCalls.length === 0;
   const showCaret = isStreaming && phase === 'text' && message.content.length > 0;
   const messageArtifacts = useMemo(
     () => artifacts.filter((artifact) => artifact.messageId === message.id),
@@ -347,7 +361,11 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
 
       <div className={assistant.className} data-variant={assistant.variantId ?? undefined}>
         <Slot name="chat.message.body.frame" owner={owner}>
-        {reasoning || reasoningActive || toolCalls.length > 0 || hasTraceText(message.trace) ? (
+        {reasoning ||
+        reasoningActive ||
+        toolCalls.length > 0 ||
+        hasTraceText(message.trace) ||
+        showQuietWorking ? (
           <AgentSteps
             message={message}
             streaming={isStreaming}
@@ -375,7 +393,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
           </div>
         ) : null}
 
-        {isStreaming && phase === 'retrying' ? (
+        {isStreaming && phase === 'retrying' && !quietAgentActivity ? (
           <div
             role="status"
             data-live="true"

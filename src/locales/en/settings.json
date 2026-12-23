@@ -57,9 +57,9 @@
       "aria": "Reasoning collapsed by default"
     },
     "detailedAgentSteps": {
-      "label": "Detailed agent steps",
-      "description": "Shows the expanded step timeline with per-call details instead of the compact scrollable action list in chat.",
-      "aria": "Detailed agent steps"
+      "label": "Agent step viewer",
+      "description": "Shows the detailed reasoning and tool timeline in the Agents layout and the per-call timeline in Chat. When off, the Agents layout shows only a working animation while the agent sends short progress updates.",
+      "aria": "Agent step viewer"
     },
     "compactContextManager": {
       "label": "Compact context manager",

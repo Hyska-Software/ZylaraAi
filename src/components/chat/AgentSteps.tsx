@@ -59,6 +59,7 @@ import {
   type PageLink,
   type ToolGroup,
 } from '@/lib/agentTrace';
+import { AgentActivityDots } from '@/components/agents/AgentActivityDots';
 import { isMcpToolName } from '@/lib/mcp';
 import { useAppStore, useUiStore } from '@/lib/store';
 import type { ChatMessage } from '@/lib/types';
@@ -523,6 +524,37 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
   // single thinking block.
   const segmented = layoutMode !== 'chat';
   if (segmented) {
+    // Agentes default: no work block. Narration stays as normal Markdown and
+    // the live silence is represented only by the working dots. The detailed
+    // step viewer is opt-in through Settings → General.
+    if (layoutMode === 'agent' && !detailedSteps) {
+      const narration = blocks.filter(
+        (block): block is Extract<AgentResponseBlock, { kind: 'text' }> =>
+          block.kind === 'text',
+      );
+      const contentEmpty = (message.content ?? '').trim().length === 0;
+      const quietWorking =
+        streaming && (contentEmpty || (phase !== null && phase !== 'text'));
+      if (narration.length === 0 && !quietWorking) return null;
+      return (
+        <div className={className}>
+          {narration.map((block, index) => (
+            <div key={`text-${index}`} className="mb-3">
+              <Markdown content={block.text} />
+            </div>
+          ))}
+          {quietWorking ? (
+            <div className="mb-3">
+              <AgentActivityDots
+                size="md"
+                label={t('trace.working')}
+                className="rounded-full bg-surface-hover px-3 py-2"
+              />
+            </div>
+          ) : null}
+        </div>
+      );
+    }
     const timelineBlocks: AgentResponseBlock[] =
       blocks.length > 0
         ? blocks

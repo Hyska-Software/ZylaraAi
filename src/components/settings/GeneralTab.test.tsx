@@ -121,19 +121,19 @@ describe('GeneralTab — raciocínio recolhido por padrão', () => {
   });
 });
 
-describe('GeneralTab — passos detalhados do agente', () => {
+describe('GeneralTab — mostrador de passos do agente', () => {
   function detailedStepsSwitch(): HTMLButtonElement {
     return screen.getByRole('switch', {
-      name: 'Passos detalhados do agente',
+      name: 'Mostrador de passos do agente',
     }) as HTMLButtonElement;
   }
 
-  it('is off by default and describes the compact chat view', () => {
+  it('is off by default and explains the Agents working animation', () => {
     render(<GeneralTab />);
 
-    expect(screen.getByText('Passos detalhados do agente')).toBeTruthy();
+    expect(screen.getByText('Mostrador de passos do agente')).toBeTruthy();
     expect(
-      screen.getByText(/linha do tempo expandida com detalhes por chamada/),
+      screen.getByText(/mostra apenas uma animação enquanto o agente trabalha/),
     ).toBeTruthy();
     expect(detailedStepsSwitch().getAttribute('aria-checked')).toBe('false');
   });

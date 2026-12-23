@@ -602,6 +602,21 @@
   animation-delay: 240ms;
 }
 
+.agent-activity-dots[data-size='md'] {
+  gap: 6px;
+}
+
+.agent-activity-dots[data-size='md'] .agent-activity-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--foreground-muted);
+}
+
+[data-motion='reduced'] .agent-activity-dot {
+  animation: none;
+  opacity: 0.65;
+}
+
 @keyframes agent-activity-dot {
   0%,
   80%,

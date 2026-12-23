@@ -27,6 +27,19 @@ describe('AgentActivityDots', () => {
     expect(screen.getByRole('status', { name: 'Executando' })).toBeTruthy();
   });
 
+  it('expõe a variante md com os três pontos no mesmo elemento', () => {
+    const { container } = render(<AgentActivityDots size="md" label="Trabalhando" />);
+    expect(container.querySelector('.agent-activity-dots')?.getAttribute('data-size')).toBe('md');
+    expect(container.querySelectorAll('.agent-activity-dot')).toHaveLength(3);
+  });
+
+  it('fica puramente visual quando decorativo', () => {
+    const { container } = render(<AgentActivityDots decorative label="Ignorado" />);
+    const root = container.firstElementChild as HTMLElement;
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(root.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('fica estático com reduceMotion', () => {
     motion.reduced = true;
     const { container } = render(<AgentActivityDots />);

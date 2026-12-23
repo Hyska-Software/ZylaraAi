@@ -104,6 +104,7 @@ describe('channel activity', () => {
 
     const indicator = await screen.findByTestId('channel-typing-indicator');
     expect(indicator.querySelectorAll('[data-avatar-kind][data-activity="running"]')).toHaveLength(2);
+    expect(indicator.querySelectorAll('.agent-activity-dot')).toHaveLength(3);
     expect(within(indicator).getByText('channel.typingMany')).toBeTruthy();
   });
 
