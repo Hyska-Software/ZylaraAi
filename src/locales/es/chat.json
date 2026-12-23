@@ -218,7 +218,8 @@
       "code": "Código",
       "skills": "Skills",
       "artifacts": "Artefactos",
-      "composio": "Composio"
+      "composio": "Composio",
+      "mcp": "MCP"
     },
     "activity": {
       "run_command": "Ejecutando comandos",
@@ -255,6 +256,7 @@
       "composio__multi_execute": "Ejecutando acciones de Composio",
       "composio__connections": "Consultando las conexiones de Composio",
       "composio__wait": "Esperando una conexión de Composio",
+      "mcp": "Llamando a la herramienta MCP {{tool}} en {{server}}",
       "fallback": "Usando {{family}}"
     },
     "analyzing": "Analizando la solicitud",
@@ -492,6 +494,8 @@
       "composioWaitFailed": "Se agotó el tiempo esperando una conexión",
       "agentUpdated": "Editó un agente",
       "agentUpdateFailed": "No pudo editar el agente",
+      "mcpDone": "MCP",
+      "mcpFailed": "MCP falló",
       "defaultFailed": "Falló {{name}}",
       "defaultDone": "Ejecutó {{name}}"
     }

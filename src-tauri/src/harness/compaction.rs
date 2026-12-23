@@ -27,8 +27,9 @@ use crate::events::TurnEvent;
 use crate::harness::cache::snapshot::{stable_hash, stable_hash_iter};
 use crate::harness::{
     batch, build_history, cache_plan_for, code_prompt_snapshot, code_tool_definitions_with_mcp,
-    load_surface_items, mcp_tools_prompt_section, provider_config, resolve_credential,
-    resolve_model, resolve_protocols, supports_images, EventEmitter, HarnessDeps,
+    effective_mcp_tools, load_surface_items, mcp_tools_prompt_section, provider_config,
+    resolve_credential, resolve_model, resolve_protocols, supports_images, EventEmitter,
+    HarnessDeps,
 };
 use crate::providers::{
     CompletionRequest, HistoryMessage, HistoryRole, ProviderError, StreamTimeouts,
@@ -1257,18 +1258,7 @@ pub async fn summarize_manual_for_conversation(
         options.agent_id = Some(agent.id.clone());
     }
     let ctx = crate::harness::code::context::build(&deps.db, conversation).await;
-    let mcp_tools: Vec<_> = deps
-        .mcp
-        .as_ref()
-        .map(|mcp| mcp.cached_tools())
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|tool| {
-            agent
-                .as_ref()
-                .map_or(true, |agent| agent.capabilities.allows_mcp_server(&tool.server))
-        })
-        .collect();
+    let mcp_tools = effective_mcp_tools(deps.mcp.as_ref(), &options, options.delegation_depth);
     if let Some(agent) = agent.as_ref() {
         options.allowed_tools = Some(crate::harness::code_agent_allowed_tools(agent, &mcp_tools));
     }

@@ -218,7 +218,8 @@
       "code": "Code",
       "skills": "Skills",
       "artifacts": "Artifacts",
-      "composio": "Composio"
+      "composio": "Composio",
+      "mcp": "MCP"
     },
     "activity": {
       "run_command": "Running commands",
@@ -255,6 +256,7 @@
       "composio__multi_execute": "Running Composio actions",
       "composio__connections": "Checking Composio connections",
       "composio__wait": "Waiting for a Composio connection",
+      "mcp": "Calling MCP tool {{tool}} on {{server}}",
       "fallback": "Using {{family}}"
     },
     "analyzing": "Analyzing the request",
@@ -492,6 +494,8 @@
       "composioWaitFailed": "Timed out waiting for a connection",
       "agentUpdated": "Edited an agent",
       "agentUpdateFailed": "Could not edit the agent",
+      "mcpDone": "MCP",
+      "mcpFailed": "MCP failed",
       "defaultFailed": "Failed at {{name}}",
       "defaultDone": "Ran {{name}}"
     }

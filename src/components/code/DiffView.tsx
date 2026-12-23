@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from '
 import { useTranslation } from 'react-i18next';
 import { CircleAlert, Copy, FileExclamationPoint } from 'lucide-react';
 import { Highlight } from 'prism-react-renderer';
-import { Spinner } from '@/components/ui';
+import { DiffStat, Spinner } from '@/components/ui';
 import { RightPanelIconTile } from '@/components/layout/RightPanelPrimitives';
 import { parseUnifiedDiff, type DiffLine, type DiffLineKind } from '@/lib/diff';
 import {
@@ -160,10 +160,7 @@ export function DiffView({
         {loading ? <Spinner size="xs" label={t('code:diff.loading')} /> : null}
         {hasChanges ? (
           <>
-            <span className="shrink-0 text-[11.5px] tabular-nums">
-              <span className="text-success">+{parsed.added}</span>{' '}
-              <span className="text-danger">−{parsed.removed}</span>
-            </span>
+            <DiffStat added={parsed.added} removed={parsed.removed} />
             <button
               type="button"
               onClick={() => void handleCopyPatch()}

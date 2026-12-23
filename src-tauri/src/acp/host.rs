@@ -195,7 +195,8 @@ pub(crate) fn mcp_servers(app: &AppHandle, trusted: bool, http: bool) -> Vec<Val
     }
     let state = app.state::<crate::state::AppState>();
     let mut servers = Vec::new();
-    for server in state.mcp.config().enabled_servers() {
+    let config = state.mcp.config();
+    for server in config.enabled_servers() {
         if let Some(entry) = mcp_server_value(server, http) {
             servers.push(entry);
         }

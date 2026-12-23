@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { parseMcpWireName } from '@/lib/mcp';
 import {
   Badge,
   Button,
@@ -211,6 +212,10 @@ export function ApprovalCard({
   const riskLabel = t(risk.labelKey as never);
   const riskAsk = t(risk.askKey as never);
   const RiskIcon = risk.Icon;
+  const parsedMcpTool = parseMcpWireName(approval.tool);
+  const toolLabel = parsedMcpTool
+    ? `${parsedMcpTool.server} · ${parsedMcpTool.tool}`
+    : approval.tool;
 
   const allowOption: ApprovalOption | null =
     approval.options.find((option) => !option.scope) ?? approval.options[0] ?? null;
@@ -289,7 +294,12 @@ export function ApprovalCard({
                   {approval.title || riskAsk}
                 </h3>
                 <Badge variant={risk.tone}>{riskLabel}</Badge>
-                <span className="font-mono text-[11px] text-foreground-muted">{approval.tool}</span>
+                <span
+                  title={approval.tool}
+                  className="font-mono text-[11px] text-foreground-muted"
+                >
+                  {toolLabel}
+                </span>
               </div>
               <div id={descriptionId} className="mt-2 flex flex-col gap-2">
                 <ApprovalDetailView
@@ -374,7 +384,7 @@ export function ApprovalCard({
                   ))}
                   <DropdownMenuSeparator />
                   <p className="px-2 py-1 text-[11px] leading-snug text-foreground-muted">
-                    {t('approval.ruleOnlyFor', { tool: approval.tool })}
+                    {t('approval.ruleOnlyFor', { tool: toolLabel })}
                   </p>
                 </DropdownMenuContent>
               </DropdownMenu>

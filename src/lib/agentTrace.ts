@@ -16,6 +16,7 @@
  * stripping list markers here would corrupt lists, fences, tables and math.
  */
 import { t } from './i18n';
+import { parseMcpWireName } from './mcp';
 import type { ChatMessage, ComposioToolkitSummary, ToolCallRecord, TraceStep } from './types';
 import { hostnameOf, safeJsonParse, truncate } from './utils';
 
@@ -349,6 +350,7 @@ const TOOL_FAMILY_KEYS: Record<string, string> = {
 
 /** Human family of a tool (e.g. `run_command` → "Shell"). */
 export function toolFamilyLabel(name: string): string {
+  if (parseMcpWireName(name)) return t('chat:trace.families.mcp');
   const key = TOOL_FAMILY_KEYS[name];
   return key ? t(key) : name.replace(/_/g, ' ');
 }
@@ -393,6 +395,10 @@ const TOOL_ACTIVITY_KEYS: Record<string, string> = {
 
 /** Present-tense status phrase of a tool (fallback to its family). */
 export function toolActivityLabel(name: string): string {
+  const mcp = parseMcpWireName(name);
+  if (mcp) {
+    return t('chat:trace.activity.mcp', { server: mcp.server, tool: mcp.tool });
+  }
   const key = TOOL_ACTIVITY_KEYS[name];
   return key
     ? t(key)
@@ -1487,6 +1493,16 @@ export function describeCodeTool(tool: ToolCallRecord): CodeToolLabel {
         codeArg(tool, 'agentId'),
       );
     default: {
+      const mcp = parseMcpWireName(tool.name);
+      if (mcp) {
+        const presentation = tool.presentation?.kind === 'mcp' ? tool.presentation : null;
+        const server = presentation?.server ?? mcp.server;
+        const mcpTool = presentation?.tool ?? mcp.tool;
+        return make(
+          failed ? t('chat:trace.verb.mcpFailed') : t('chat:trace.verb.mcpDone'),
+          `${server} · ${mcpTool}`,
+        );
+      }
       const name = tool.name.replace(/_/g, ' ');
       return make(
         failed

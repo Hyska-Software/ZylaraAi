@@ -1891,3 +1891,35 @@ describe('AgentSteps — spinner circular no Reasoning ativo', () => {
     expect(reasoning.getAttribute('data-live')).toBe('true');
   });
 });
+
+describe('AgentSteps — MCP tool row', () => {
+  it('renderiza a chamada MCP como linha detalhada com saída expansível', async () => {
+    const user = userEvent.setup();
+    render(
+      <AgentSteps
+        streaming={false}
+        phase={null}
+        message={message({
+          toolCalls: [
+            tool({
+              id: 'mcp-1',
+              name: 'mcp__fs__read_file',
+              arguments: '{"path":"README.md"}',
+              result: 'conteudo MCP',
+              presentation: { kind: 'mcp', server: 'fs', tool: 'read_file' },
+            }),
+          ],
+        })}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /1 passo/ }));
+
+    const row = screen.getByRole('listitem', { name: 'MCP fs · read_file' });
+    expect(within(row).getByText('MCP')).toBeTruthy();
+    expect(within(row).getByText('fs · read_file')).toBeTruthy();
+
+    await user.click(within(row).getByRole('button'));
+    expect(within(row).getByText('conteudo MCP')).toBeTruthy();
+  });
+});

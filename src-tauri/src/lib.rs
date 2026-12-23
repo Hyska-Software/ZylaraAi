@@ -85,6 +85,7 @@ pub(crate) fn begin_graceful_exit(app_handle: &tauri::AppHandle) {
         )
         .await;
         crate::acp::client::close_all().await;
+        app_handle.state::<state::AppState>().mcp.shutdown();
         app_handle.exit(0);
     });
 }
@@ -536,7 +537,12 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::code::set_plugin_mode,
             commands::code::respond_approval,
             commands::code::respond_question,
-            commands::code::mcp_status,
+            /* -------- MCP servers -------- */
+            commands::mcp::mcp_status,
+            commands::mcp::mcp_refresh,
+            commands::mcp::mcp_save_server,
+            commands::mcp::mcp_set_server_enabled,
+            commands::mcp::mcp_remove_server,
             /* -------- Composio apps (F1) -------- */
             commands::composio::composio_status,
             commands::composio::composio_set_key,
@@ -682,6 +688,7 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             if let Some(state) = app_handle.try_state::<state::AppState>() {
                 state.terminals.close_all();
                 state.audio.shutdown();
+                state.mcp.shutdown();
             }
             tauri::async_runtime::spawn(async {
                 crate::acp::client::close_all().await;

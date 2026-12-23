@@ -188,7 +188,9 @@ the transcript.
 - `dockerExecution` → allows `agents.docker_image` as an image override;
 - `skills: null` inherits all; `Some([...])` is an allowlist (`Some([])` denies all);
 - `tools: null` inherits all; `Some([...])` is an allowlist;
-- `mcpServers: null` inherits all MCP servers; `Some([...])` is an allowlist.
+- `mcpServers: null` inherits all MCP servers; `Some([...])` is an allowlist. MCP is
+  available in Chat, Code and Agents (including threads with the app-owned workspace) and
+  is configured in Settings → MCP.
 
 ### Per-agent boundaries
 
@@ -204,9 +206,11 @@ applies to another persona.
 
 Enforcement happens in three layers:
 
-1. **Catalog**: `tools::definitions` (Chat) and `code_tool_definitions_with_mcp`
-   (Code) are filtered before the wire and the prompt.
-2. **Execution**: `tools::execute` refuses tools outside the allowlist; Code uses
+1. **Catalog**: `tools::definitions` / `chat_tool_definitions` (Chat) and
+   `code_tool_definitions_with_mcp` (Code) are filtered before the wire and the prompt;
+   `effective_mcp_tools` applies the server allowlist and plugin-mode filters for both.
+2. **Execution**: `tools::execute` refuses tools outside the allowlist and dispatches
+   `mcp__*` through the shared `mcp::exec` runner; Code also uses
    `ToolCtx::is_tool_enabled` as the execution boundary.
 3. **Content**: `list_skills`/`read_skill` hide unauthorized skills;
    the prompt's skill catalog is filtered; MCP tools from unauthorized
@@ -319,7 +323,8 @@ the renderer sends the Chat profile and the conversation has no folder selected:
 - The Agents layout shows the Files/Changes panel and the central
   diff/file/plan/commits/goal tabs; approvals remain inline.
 - The internal folder does not grant `run_command`, `run_checks`, `job_list`,
-  `job_output`, `job_kill`, `task` or MCP.
+  `job_output`, `job_kill` or `task`. MCP remains available when the agent's
+  `mcpServers` allowlist permits it, under the same approval rules as the other profiles.
   Chat artifacts and `run_code` remain available according to their options and
   capabilities; `run_code` remains subject to the global opt-in and is not a sandbox.
   Browser and desktop depend on their own capabilities and approvals.

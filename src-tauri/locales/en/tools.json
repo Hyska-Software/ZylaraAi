@@ -227,6 +227,7 @@
   "tools.exec.approval.expired": "the approval expired; ask again",
   "tools.exec.approvals.approvePlan": "Approve plan?",
   "tools.exec.approvals.callMcp": "Call MCP tool",
+  "tools.exec.approvals.callMcpNamed": "Call MCP tool {server} · {tool}",
   "tools.exec.approvals.editFile": "Edit file?",
   "tools.exec.approvals.endedByAgent": "stopped by the agent",
   "tools.exec.approvals.killJob": "Stop background job?",

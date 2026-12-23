@@ -453,138 +453,21 @@ fn audit_append(ctx: &ToolCtx, kind: &str, payload: &Value) {
     let _ = session::append(&ctx.db, &ctx.conversation_id, Some(&ctx.turn_id), kind, payload);
 }
 
-/// Runs a dynamic MCP server tool (`mcp__server__tool`).
-///
-/// User "always allow/deny" rules win. In interactive modes, without a rule,
-/// every call asks for approval; in Autonomous mode it runs directly (explicit
-/// deny rules still apply). Turn cancellation aborts; the call times out at 120 s.
+/// Runs a dynamic MCP server tool (`mcp__server__tool`) in the Code/Agents
+/// profile. The shared runner in `mcp::exec` owns approval, rules, timeout and
+/// result formatting; this wrapper only applies the Code spill budget and keeps
+/// MCP cards identifiable in the timeline.
 pub async fn run_mcp(ctx: &ToolCtx, wire: &str, args: Value) -> ToolOutcome {
-    let Some(manager) = ctx.mcp.clone() else {
-        return err(
-            "MCP_UNAVAILABLE",
-            crate::i18n::t("tools.exec.mcp.unavailable"),
-        );
-    };
-    let Some((server, tool)) = crate::mcp::parse_wire_name(wire) else {
-        return err(
-            "MCP_INVALID",
-            crate::i18n::t_args("tools.exec.mcp.invalidName", &[("wire", wire)]),
-        );
-    };
-    let display = format!("{server} · {tool}");
-
-    match mcp_rule_decision(ctx, wire) {
-        Some(crate::domain::ApprovalDecision::Denied) => {
-            return err(
-                "APPROVAL_DENIED",
-                crate::i18n::t_args("tools.exec.mcp.ruleDenied", &[("wire", wire)]),
-            )
-        }
-        Some(crate::domain::ApprovalDecision::Approved) => {}
-        _ if conversation_permission_mode(ctx) == PermissionMode::Autonomous => {}
-        _ => {
-            if ctx.approval.is_none() {
-                return err(
-                    "APPROVAL_UNAVAILABLE",
-                    crate::i18n::t("tools.exec.mcp.approvalRequired"),
-                );
-            }
-            let detail = ApprovalDetail::Other {
-                text: crate::i18n::t_args(
-                    "tools.exec.approvals.mcpDetail",
-                    &[
-                        ("server", server),
-                        ("tool", tool),
-                        ("args", &truncate_json(&args, 1_200)),
-                    ],
-                ),
-            };
-            let request = ApprovalRequest {
-                id: format!("apr-{}", uuid::Uuid::new_v4().simple()),
-                conversation_id: ctx.conversation_id.clone(),
-                tool_call_id: ctx.tool_call_id.clone(),
-                tool: wire.to_string(),
-                title: crate::i18n::t("tools.exec.approvals.callMcp"),
-                detail,
-                risk: RiskClass::Network,
-                preview: None,
-                options: vec![
-                    crate::domain::ApprovalOption {
-                        id: "allow".into(),
-                        label: crate::i18n::t("approvals.allowOnce"),
-                        scope: None,
-                    },
-                    crate::domain::ApprovalOption {
-                        id: "deny".into(),
-                        label: crate::i18n::t("approvals.deny"),
-                        scope: None,
-                    },
-                ],
-                created_at: now_ms(),
-            };
-            let approval_id = request.id.clone();
-            audit_append(
-                ctx,
-                EV_APPROVAL_ASKED,
-                &json!({ "approvalId": approval_id, "tool": wire, "risk": "network" }),
-            );
-            let outcome = ctx.request_approval(request).await;
-            audit_append(
-                ctx,
-                EV_APPROVAL_DECIDED,
-                &json!({
-                    "approvalId": approval_id,
-                    "decision": outcome.decision.as_str(),
-                    "scope": outcome.scope.map(|scope| scope.as_str()),
-                }),
-            );
-            if !outcome.is_approved() {
-                let feedback = outcome
-                    .feedback
-                    .filter(|value| !value.trim().is_empty())
-                    .map(|value| format!(": {value}"))
-                    .unwrap_or_default();
-                return match outcome.decision {
-                    crate::domain::ApprovalDecision::Denied => err(
-                        "APPROVAL_DENIED",
-                        crate::i18n::t_args(
-                            "tools.exec.mcp.denied",
-                            &[("feedback", &feedback)],
-                        ),
-                    ),
-                    crate::domain::ApprovalDecision::Cancelled => {
-                        err("APPROVAL_CANCELLED", crate::i18n::t("tools.exec.approval.cancelled"))
-                    }
-                    _ => err(
-                        "APPROVAL_EXPIRED",
-                        crate::i18n::t("tools.exec.approval.expired"),
-                    ),
-                };
-            }
+    let call_ctx = crate::mcp::exec::McpCallContext::from_tool_ctx(ctx);
+    let mut outcome = crate::mcp::exec::run_mcp(&call_ctx, wire, args).await;
+    let (inline, spill) = spill_text(ctx, &outcome.content);
+    outcome.content = inline;
+    if let Some((id, _)) = spill {
+        if let Some(Value::Object(map)) = outcome.presentation.as_mut() {
+            map.insert("spill".into(), Value::String(id));
         }
     }
-
-    let result = tokio::select! {
-        _ = ctx.cancel.cancelled() => {
-            return err("MCP_CANCELLED", crate::i18n::t("tools.exec.turn.cancelled"))
-        }
-        result = tokio::time::timeout(
-            std::time::Duration::from_secs(120),
-            manager.call(wire, args),
-        ) => match result {
-            Ok(Ok(value)) => value,
-            Ok(Err(error)) => return err("MCP_FAILED", error),
-            Err(_) => return err("MCP_TIMEOUT", crate::i18n::t("tools.exec.mcp.timeout")),
-        },
-    };
-    let content = mcp_result_text(&result);
-    let (inline, _) = spill_text(ctx, &content);
-    ToolOutcome {
-        content: inline,
-        summary: Some(format!("MCP {display}")),
-        presentation: Some(json!({ "kind": "output" })),
-        ..Default::default()
-    }
+    outcome
 }
 
 /// Regra "sempre permitir/negar" que casa com a tool MCP (exact/prefix/glob).
@@ -610,41 +493,6 @@ pub(crate) fn mcp_rule_decision(
         agent_id,
         wire,
     )
-}
-
-fn truncate_json(value: &Value, max: usize) -> String {
-    let text = serde_json::to_string_pretty(value).unwrap_or_else(|_| value.to_string());
-    if text.chars().count() <= max {
-        return text;
-    }
-    text.chars().take(max).collect::<String>() + "…"
-}
-
-/// Extrai texto de um resultado MCP (`content: [{type:"text",text}]`).
-fn mcp_result_text(result: &Value) -> String {
-    let is_error = result
-        .get("isError")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
-    let mut parts = Vec::new();
-    if let Some(items) = result.get("content").and_then(Value::as_array) {
-        for item in items {
-            if let Some(text) = item.get("text").and_then(Value::as_str) {
-                parts.push(text.to_string());
-            } else {
-                parts.push(item.to_string());
-            }
-        }
-    }
-    if parts.is_empty() {
-        parts.push(serde_json::to_string_pretty(result).unwrap_or_else(|_| result.to_string()));
-    }
-    let body = parts.join("\n");
-    if is_error {
-        format!("MCP_ERROR: {body}")
-    } else {
-        body
-    }
 }
 
 /// Aplica a matriz de permissões e, se necessário, pausa o turno pedindo
@@ -2095,6 +1943,7 @@ async fn bridge_chat_tool(ctx: &ToolCtx, name: &str, args: &Value) -> ToolOutcom
         skills_roots: ctx.skills_roots.clone(),
         approval: ctx.approval.clone(),
         emit: ctx.emit.clone(),
+        mcp: None,
     };
     let call = crate::domain::ToolCallRecord {
         id: ctx.tool_call_id.clone(),
@@ -5534,8 +5383,7 @@ mod tests {
 
         fixture.set_permission_mode(PermissionMode::Autonomous);
         let auto = call(&ctx, "mcp__fs__read", json!({ "path": "x" })).await;
-        assert_eq!(error_code(&auto), "MCP_FAILED");
-        assert!(auto.content.contains("MCP_UNKNOWN_SERVER"), "{}", auto.content);
+        assert_eq!(error_code(&auto), "MCP_UNKNOWN_SERVER");
     }
 
     #[tokio::test]
@@ -5552,16 +5400,14 @@ mod tests {
         let ok = serde_json::json!({
             "content": [{ "type": "text", "text": "linha 1" }, { "type": "text", "text": "linha 2" }]
         });
-        assert_eq!(super::mcp_result_text(&ok), "linha 1\nlinha 2");
+        assert_eq!(crate::mcp::exec::mcp_result_text(&ok), "linha 1\nlinha 2");
         let err = serde_json::json!({
             "isError": true,
             "content": [{ "type": "text", "text": "falhou" }]
         });
-        assert!(super::mcp_result_text(&err).starts_with("MCP_ERROR"));
+        assert!(crate::mcp::exec::mcp_result_text(&err).starts_with("MCP_ERROR"));
         let raw = serde_json::json!({ "foo": "bar" });
-        assert!(super::mcp_result_text(&raw).contains("foo"));
-        assert!(super::truncate_json(&raw, 100).contains("foo"));
-        assert!(super::truncate_json(&raw, 3).ends_with('…'));
+        assert!(crate::mcp::exec::mcp_result_text(&raw).contains("foo"));
     }
 
     #[test]
@@ -5627,9 +5473,11 @@ mod tests {
         let fixture = Fixture::new();
         fixture.set_permission_mode(PermissionMode::Autonomous);
         let ctx = fixture.ctx();
+        // Use a shell builtin so the fixture does not depend on `node` being
+        // reachable inside the long PATH that Cargo injects into test runs.
         fixture.write(
             "package.json",
-            r#"{"name":"demo","scripts":{"test":"node -e \"console.log('checks-ok')\""}}"#,
+            r#"{"name":"demo","scripts":{"test":"echo checks-ok"}}"#,
         );
         let outcome = call(&ctx, "run_checks", json!({})).await;
         if error_code(&outcome) == "EXEC_SPAWN" || error_code(&outcome) == "EXEC_FAILED" {

@@ -11,7 +11,7 @@ import {
   type GenUIValue,
 } from '@/lib/genui';
 import { cn } from '@/lib/utils';
-import { Badge, ProgressBar } from '@/components/ui';
+import { Badge, DiffStat, ProgressBar } from '@/components/ui';
 import { TONE_TEXT, badgeTone, isLiveStatus, testRunTone } from '../genuiTone';
 import type { GenUINodeProps } from './GenUILayout';
 import { ExternalButton, SafeMediaImage, uiText } from './GenUIMedia';
@@ -117,8 +117,9 @@ export function GenUICodeDiff({ props }: GenUINodeProps) {
     <div className="genui-card genui-reveal flex min-w-0 flex-col">
       <div className="genui-card-header flex min-w-0 flex-wrap items-center gap-2 border-b border-border/70">
         <span className="min-w-0 truncate font-mono text-[11.5px] font-medium text-foreground">{file}</span>
-        {additions !== undefined ? <span className="text-[11px] tabular-nums text-success">+{additions}</span> : null}
-        {deletions !== undefined ? <span className="text-[11px] tabular-nums text-danger">-{deletions}</span> : null}
+        {additions !== undefined || deletions !== undefined ? (
+          <DiffStat added={additions ?? 0} removed={deletions ?? 0} />
+        ) : null}
         <DetailLink item={props} label={t('codeDiff.open')} />
       </div>
       <div className="genui-card-body">
@@ -241,8 +242,9 @@ export function GenUIFileChanges({ props }: GenUINodeProps) {
             >
               <StatusBadge status={propString(file, 'status', 'modified')} />
               <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-foreground" title={path}>{path}</span>
-              {additions !== undefined ? <span className="text-[10.5px] tabular-nums text-success">+{additions}</span> : null}
-              {deletions !== undefined ? <span className="text-[10.5px] tabular-nums text-danger">-{deletions}</span> : null}
+              {additions !== undefined || deletions !== undefined ? (
+                <DiffStat added={additions ?? 0} removed={deletions ?? 0} />
+              ) : null}
             </li>
           );
         })}

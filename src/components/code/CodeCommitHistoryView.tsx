@@ -37,6 +37,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DiffStat,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
@@ -412,10 +413,7 @@ function CommitFileSection({
             {translate('code:commits.binaryBadge')}
           </Badge>
         ) : (
-          <span className="shrink-0 text-[11px] tabular-nums">
-            <span className="text-success">+{file.added}</span>{' '}
-            <span className="text-danger">−{file.removed}</span>
-          </span>
+          <DiffStat added={file.added} removed={file.removed} />
         )}
       </button>
       {expanded ? (

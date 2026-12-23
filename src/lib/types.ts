@@ -733,6 +733,7 @@ export type ToolPresentation =
       usage?: UsageInfo;
     }
   | { kind: 'output'; lines?: number | null; spillId?: string | null }
+  | { kind: 'mcp'; server: string; tool: string; isError?: boolean }
   | { kind: 'genui'; source: string }
   | { kind: 'connect_link'; toolkit: string; url: string; status: string }
   | { kind: 'terminal'; sessionId: string; title: string };
@@ -2104,15 +2105,44 @@ export interface AgentRoutineRun {
   scheduledFor?: number | null;
 }
 
+export type McpServerStatus = 'idle' | 'connected' | 'error' | 'disabled';
+
+/** Redacted MCP server summary: env values never reach the renderer. */
 export interface McpServerSummary {
   name: string;
-  enabled?: boolean;
-  [key: string]: unknown;
+  enabled: boolean;
+  command: string;
+  args: string[];
+  cwd: string | null;
+  envKeys: string[];
+  status: McpServerStatus;
+  toolsCount: number;
+  error: string | null;
+}
+
+export interface McpToolSummary {
+  server: string;
+  name: string;
+  wireName: string;
+  description: string;
 }
 
 export interface McpStatus {
   servers: McpServerSummary[];
-  tools: Array<{ server: string; name: string; wireName: string }>;
+  tools: McpToolSummary[];
+  configPath: string;
+  configError: string | null;
+}
+
+export interface McpServerInput {
+  name: string;
+  command: string;
+  args: string[];
+  cwd: string | null;
+  enabled: boolean;
+  /** New or changed values only; existing values are kept via `keepEnv`. */
+  env: Record<string, string>;
+  keepEnv: string[];
 }
 
 export interface ComposioStatus {

@@ -192,6 +192,23 @@ describe('ApprovalCard', () => {
     ).toBe(true);
   });
 
+  it('exibe o nome amigável server · tool para chamadas MCP', () => {
+    render(
+      <ApprovalCard
+        approval={makeApproval({
+          tool: 'mcp__file_system__read_file',
+          title: 'Chamar ferramenta MCP file_system · read_file',
+          risk: 'network',
+          detail: { kind: 'other', text: 'Servidor MCP: file_system' },
+        })}
+        onDecide={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('file_system · read_file')).toBeTruthy();
+    expect(screen.queryByText('mcp__file_system__read_file')).toBeNull();
+  });
+
   it('renderiza a linha compacta quando o host já resolveu o pedido', () => {
     const { rerender } = render(
       <ApprovalCard

@@ -1226,7 +1226,7 @@ manage the artifacts in the library interface”. Plan and evidence:
 | `task` | subagent (explore/review/general read-only, autonomous worker; depth 1; child transcript retained/hidden with cascade; one read-only chat tab per subagent, with deduplication; live events; optional model/effort; up to 32 simultaneous delegations and 128 per turn; children without a step or time cap; no MCP/shell for readers; single prompt and parent session id) | Read |
 | `web_search` / `fetch_url` | reused from Chat (documentation/errors) | Network (free) |
 | `list_skills` / `read_skill` | reused from Chat (installed skills) | Read (free) |
-| `mcp__servidor__tool` | dynamic tools from MCP servers (`<app-data>/mcp.json`, stdio JSON-RPC), discovered by `tools/list` (unavailable in subagents) | Ask outside Autonomous |
+| `mcp__servidor__tool` | dynamic tools from MCP servers configured in Settings → MCP (`<app-data>/mcp.json`, stdio JSON-RPC), discovered by `tools/list` with pagination; available in Chat, Code and Agents, unavailable in subagents; execution only accepts discovered tools of enabled servers and standard approval scopes | Ask outside Autonomous (Chat always asks unless a persisted rule allows) |
 
 Approval: `policy::decide` → `ApprovalRegistry` (`approval_requested` event,
 `respond_approval` command, 10 min timeout, fail closed). In Autonomous mode there is no

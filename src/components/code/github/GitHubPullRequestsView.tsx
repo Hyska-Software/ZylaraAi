@@ -28,6 +28,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DiffStat,
   IconButton,
   Input,
   Label,
@@ -336,10 +337,7 @@ export function GitHubPullRequestsView({ tab, className }: GitHubPullRequestsVie
                           </span>
                         ) : null}
                         {pr.changedFiles > 0 ? (
-                          <span className="shrink-0 tabular-nums">
-                            <span className="text-success">+{pr.additions}</span>{' '}
-                            <span className="text-danger">−{pr.deletions}</span>
-                          </span>
+                          <DiffStat added={pr.additions} removed={pr.deletions} />
                         ) : null}
                         {pr.comments > 0 ? (
                           <span className="inline-flex shrink-0 items-center gap-1">

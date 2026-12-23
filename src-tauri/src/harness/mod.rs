@@ -1336,11 +1336,13 @@ fn chat_prompt_snapshot(
     options: &TurnOptions,
     settings: &Settings,
     skills: &[crate::tools::skills::Skill],
+    mcp_tools: &[crate::mcp::McpToolInfo],
+    mcp_prompt_section: &str,
     agent: Option<&crate::agents::Agent>,
     project_instructions: Option<&str>,
 ) -> FrozenPromptSnapshot {
     // 1) Catálogo canônico (ordem fixa) antes da identidade/hashes.
-    let tool_definitions = cache::snapshot::canonical_tools(&tools::definitions(options));
+    let tool_definitions = chat_tool_definitions(options, mcp_tools);
     let config_hash = cache::snapshot::config_hash(
         model,
         options,
@@ -1402,6 +1404,10 @@ fn chat_prompt_snapshot(
         agent_section.as_deref(),
     );
     let mut system_prompt = system_prompt;
+    // MCP tools enter both the wire catalog (hash) and the frozen prompt.
+    if !mcp_prompt_section.is_empty() {
+        system_prompt.push_str(mcp_prompt_section);
+    }
     if !options.plugin_prompt.trim().is_empty() {
         system_prompt.push_str(&options.plugin_prompt);
         system_prompt.push('\n');
@@ -1665,6 +1671,55 @@ fn code_tool_definitions_with_mcp(
                 }
             }
         }
+    }
+    cache::snapshot::canonical_tools(&definitions)
+}
+
+/// Effective MCP tools for one turn: enabled server allowlist (agent
+/// `mcpServers`), plugin-mode removals/writes-blocked and the subagent
+/// read-only boundary. Shared by Chat, Code/Agents and manual compaction so
+/// the wire catalog, prompt and execution boundary never diverge.
+fn effective_mcp_tools(
+    mcp: Option<&Arc<crate::mcp::McpManager>>,
+    options: &TurnOptions,
+    delegation_depth: u32,
+) -> Vec<crate::mcp::McpToolInfo> {
+    if delegation_depth > 0 {
+        return Vec::new();
+    }
+    let Some(mcp) = mcp else {
+        return Vec::new();
+    };
+    mcp.cached_tools()
+        .into_iter()
+        .filter(|tool| match options.allowed_mcp_servers.as_deref() {
+            Some(allowed) => allowed.iter().any(|name| name == &tool.server),
+            None => true,
+        })
+        .filter(|tool| {
+            !options
+                .plugin_mode_tools_remove
+                .iter()
+                .any(|name| name == &tool.wire_name || name == &tool.name)
+        })
+        // MCP tools carry no mutability annotation; `writes: blocked` fails
+        // closed so a mutating server tool cannot bypass the mode.
+        .filter(|_| !options.plugin_mode_writes_blocked)
+        .collect()
+}
+
+/// Chat tool catalog: static tools + MCP wire definitions (canonical order).
+fn chat_tool_definitions(
+    options: &TurnOptions,
+    mcp_tools: &[crate::mcp::McpToolInfo],
+) -> Vec<crate::providers::ToolDefinition> {
+    let mut definitions = tools::definitions(options);
+    for tool in mcp_tools {
+        definitions.push(crate::providers::ToolDefinition {
+            name: tool.wire_name.clone(),
+            description: format!("[{}] {}", tool.server, tool.description),
+            parameters: tool.input_schema.clone(),
+        });
     }
     cache::snapshot::canonical_tools(&definitions)
 }
@@ -2789,46 +2844,24 @@ pub async fn run_turn(
     if options.delegation_depth > 0 {
         code_rules.extend(options.inherited_subagent_denials.iter().cloned());
     }
-    // MCP servers: the first time a Code session runs with configured servers,
-    // connect and discover tools (later turns use the cache). Subagents are
-    // read-only: they neither connect MCP nor receive its tools.
+    // MCP servers: the first turn with configured servers connects once (later
+    // turns use the cache; CRUD/explicit refresh update it). Subagents stay
+    // read-only and never receive MCP. Chat, Code and Agents (including an
+    // agent thread with an app-owned workspace) all share the same selector.
     let subagent_turn = options.delegation_depth > 0;
     let implicit_agent_workspace = agent.is_some() && conversation.workspace_id.is_none();
-    if profile == TurnProfile::Code && !subagent_turn && !implicit_agent_workspace {
+    if !subagent_turn && matches!(profile, TurnProfile::Code | TurnProfile::Chat) {
         if let Some(mcp) = deps.mcp.as_ref() {
-            if mcp.has_servers() && mcp.cached_tools().is_empty() {
-                mcp.refresh_tools().await;
-            }
+            mcp.ensure_ready().await;
         }
     }
-    let mcp_tools = if profile == TurnProfile::Code && !subagent_turn && !implicit_agent_workspace {
-        deps.mcp
-            .as_ref()
-            .map(|mcp| mcp.cached_tools())
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|tool| {
-                agent
-                    .as_ref()
-                    .map_or(true, |agent| agent.capabilities.allows_mcp_server(&tool.server))
-            })
-            .filter(|tool| {
-                if options
-                    .plugin_mode_tools_remove
-                    .iter()
-                    .any(|name| name == &tool.wire_name || name == &tool.name)
-                {
-                    return false;
-                }
-                // MCP tools do not carry a mutability annotation; `writes:
-                // blocked` must fail closed so a mutating server tool cannot
-                // bypass the mode.
-                !options.plugin_mode_writes_blocked
-            })
-            .collect()
+    let mcp_tools = if matches!(profile, TurnProfile::Code | TurnProfile::Chat) {
+        effective_mcp_tools(deps.mcp.as_ref(), &options, options.delegation_depth)
     } else {
         Vec::new()
     };
+    let mcp_prompt_section =
+        mcp_tools_prompt_section(&mcp_tools, options.delegation_depth);
     // Code-profile agents: the simple capability switches are deny filters on
     // top of the tool registry. Build the effective allowlist once; it drives
     // wire definitions, prompt guidance and the execution boundary.
@@ -2899,6 +2932,8 @@ pub async fn run_turn(
             &options,
             &settings,
             &skills,
+            &mcp_tools,
+            &mcp_prompt_section,
             agent.as_ref(),
             chat_project_instructions.as_deref(),
         ))
@@ -3075,9 +3110,6 @@ pub async fn run_turn(
                        mode does not grant.",
         });
     }
-    // Seção MCP do system prompt (faz parte do snapshot congelado).
-    let mcp_prompt_section =
-        mcp_tools_prompt_section(&mcp_tools, options.delegation_depth);
     let code_snapshot = match (profile, code_context.as_ref()) {
         (TurnProfile::Code, Some(code_ctx)) => Some(code_prompt_snapshot(
             &deps.db,
@@ -3116,15 +3148,21 @@ pub async fn run_turn(
         },
         _ => match chat_snapshot.as_ref() {
             Some(snapshot) => snapshot.system_prompt.clone(),
-            None => prompt::build_system_prompt_with_sections(
-                &model,
-                &options,
-                &settings,
-                &skills,
-                &session_date,
-                chat_project_instructions.as_deref(),
-                None,
-            ),
+            None => {
+                let mut text = prompt::build_system_prompt_with_sections(
+                    &model,
+                    &options,
+                    &settings,
+                    &skills,
+                    &session_date,
+                    chat_project_instructions.as_deref(),
+                    None,
+                );
+                if !mcp_prompt_section.is_empty() {
+                    text.push_str(&mcp_prompt_section);
+                }
+                text
+            }
         },
     };
     let tool_definitions = match (profile, code_context.as_ref()) {
@@ -3134,7 +3172,7 @@ pub async fn run_turn(
         },
         _ => match chat_snapshot.as_ref() {
             Some(snapshot) => snapshot.tool_definitions.clone(),
-            None => cache::snapshot::canonical_tools(&tools::definitions(&options)),
+            None => chat_tool_definitions(&options, &mcp_tools),
         },
     };
     let prompt_snapshot_hash = code_snapshot
@@ -3258,6 +3296,11 @@ pub async fn run_turn(
         skills_roots: skills_roots.clone(),
         approval: deps.approvals.clone(),
         emit: Some(on_event.clone()),
+        mcp: if options.delegation_depth > 0 {
+            None
+        } else {
+            deps.mcp.clone()
+        },
     };
     // Usage accumulated by subagents in this turn: child cost/tokens are added
     // to the parent `TurnResult.usage` (the child has its own conversation and
@@ -6343,6 +6386,15 @@ fn merge_cancelled_attempt(
 }
 
 async fn execute_tools(runtime: &ToolRuntime, calls: &[ToolCallRecord]) -> Vec<ToolOutcome> {
+    // MCP calls may pause for interactive approval and can race each other;
+    // keep the Code contract and run a batch containing MCP sequentially.
+    if calls.iter().any(|call| call.name.starts_with("mcp__")) {
+        let mut outcomes = Vec::with_capacity(calls.len());
+        for call in calls {
+            outcomes.push(tools::execute(runtime, call).await);
+        }
+        return outcomes;
+    }
     let permits = Arc::new(tokio::sync::Semaphore::new(MAX_PARALLEL_TOOLS));
     let futures = calls.iter().map(|call| {
         let runtime = runtime.clone();
@@ -16921,6 +16973,126 @@ mod agent_loop_tests {
             .contains("mcp__fake__echo"));
     }
 
+    #[test]
+    fn effective_mcp_tools_respects_allowlist_modes_and_subagents() {
+        let manager = Arc::new(crate::mcp::McpManager::empty());
+        let server = |name: &str| crate::mcp::McpServerConfig {
+            name: name.to_string(),
+            command: "node".to_string(),
+            args: Vec::new(),
+            env: std::collections::HashMap::new(),
+            enabled: true,
+            cwd: None,
+        };
+        let tool = |server: &str, name: &str| crate::mcp::McpToolInfo {
+            server: server.to_string(),
+            name: name.to_string(),
+            wire_name: crate::mcp::wire_name(server, name),
+            description: format!("{server} {name}"),
+            input_schema: serde_json::json!({ "type": "object" }),
+        };
+        manager.seed_for_test(
+            vec![server("fs"), server("web")],
+            vec![tool("fs", "read"), tool("web", "search")],
+        );
+
+        let mut options = TurnOptions::default();
+        assert_eq!(effective_mcp_tools(Some(&manager), &options, 0).len(), 2);
+
+        options.allowed_mcp_servers = Some(vec!["fs".to_string()]);
+        let allowed = effective_mcp_tools(Some(&manager), &options, 0);
+        assert_eq!(allowed.len(), 1);
+        assert_eq!(allowed[0].wire_name, "mcp__fs__read");
+
+        options.allowed_mcp_servers = None;
+        options.plugin_mode_writes_blocked = true;
+        assert!(effective_mcp_tools(Some(&manager), &options, 0).is_empty());
+        options.plugin_mode_writes_blocked = false;
+        options.plugin_mode_tools_remove = vec!["mcp__fs__read".to_string()];
+        let remaining = effective_mcp_tools(Some(&manager), &options, 0);
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].wire_name, "mcp__web__search");
+
+        assert!(effective_mcp_tools(Some(&manager), &options, 1).is_empty());
+    }
+
+    #[tokio::test]
+    async fn chat_turn_request_includes_mcp_tools_and_prompt_section() {
+        let temp = TempDb::new();
+        let conversation = temp
+            .db
+            .create_conversation("Nova conversa", "opencode-go", "deepseek-v4.1-flash")
+            .expect("conversation");
+        let manager = Arc::new(crate::mcp::McpManager::empty());
+        manager.seed_for_test(
+            vec![crate::mcp::McpServerConfig {
+                name: "fs".to_string(),
+                command: "node".to_string(),
+                args: Vec::new(),
+                env: std::collections::HashMap::new(),
+                enabled: true,
+                cwd: None,
+            }],
+            vec![crate::mcp::McpToolInfo {
+                server: "fs".to_string(),
+                name: "read_file".to_string(),
+                wire_name: "mcp__fs__read_file".to_string(),
+                description: "Read a file".to_string(),
+                input_schema: serde_json::json!({ "type": "object" }),
+            }],
+        );
+        let requests: Arc<Mutex<Vec<CompletionRequest>>> = Arc::new(Mutex::new(Vec::new()));
+        let mut test_deps = deps(
+            temp.db.clone(),
+            capturing_streamer(requests.clone(), "Resposta com MCP."),
+        );
+        test_deps.mcp = Some(manager);
+        let (emitter, _events) = channel();
+        run_turn(
+            test_deps,
+            payload(&conversation, 2),
+            Settings::default(),
+            emitter,
+            CancellationToken::new(),
+        )
+        .await
+        .expect("turno Chat completo");
+        let request = requests
+            .lock()
+            .expect("requests lock")
+            .first()
+            .cloned()
+            .expect("request do turno");
+        assert!(
+            request.tools.iter().any(|tool| tool.name == "mcp__fs__read_file"),
+            "MCP tool should be in the Chat wire catalog"
+        );
+        assert!(
+            request.system_prompt.contains("mcp__fs__read_file"),
+            "MCP prompt section should be in the Chat system prompt"
+        );
+    }
+
+    #[test]
+    fn chat_catalog_and_prompt_include_mcp_tools() {
+        let mcp_tool = crate::mcp::McpToolInfo {
+            server: "fake".to_string(),
+            name: "echo".to_string(),
+            wire_name: "mcp__fake__echo".to_string(),
+            description: "Echo".to_string(),
+            input_schema: serde_json::json!({ "type": "object" }),
+        };
+        let definitions = chat_tool_definitions(&TurnOptions::default(), std::slice::from_ref(&mcp_tool));
+        let definition = definitions
+            .iter()
+            .find(|tool| tool.name == "mcp__fake__echo")
+            .expect("MCP tool in Chat catalog");
+        assert!(definition.description.contains("[fake] Echo"));
+        let prompt = mcp_tools_prompt_section(std::slice::from_ref(&mcp_tool), 0);
+        assert!(prompt.contains("mcp__fake__echo"));
+        assert!(chat_tool_definitions(&TurnOptions::default(), &[]).iter().all(|tool| !tool.name.starts_with("mcp__")));
+    }
+
     fn agent_test_runtime() -> ToolRuntime {
         ToolRuntime {
             db: Arc::new(crate::db::Db::open_in_memory().expect("db")),
@@ -16935,6 +17107,7 @@ mod agent_loop_tests {
             skills_roots: Vec::new(),
             approval: None,
             emit: None,
+            mcp: None,
         }
     }
 

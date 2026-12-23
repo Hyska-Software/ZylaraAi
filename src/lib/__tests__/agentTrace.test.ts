@@ -1291,3 +1291,55 @@ describe('Composio app hints in the agent timeline', () => {
     expect(resolveComposioToolkit(undefined, catalog)).toBeNull();
   });
 });
+
+describe('MCP tool labels', () => {
+  it('uses the structured presentation when present and the wire name otherwise', () => {
+    const withPresentation = tool({
+      name: 'mcp__file_system__read_file',
+      presentation: { kind: 'mcp', server: 'File System', tool: 'read_file' },
+    });
+    expect(describeCodeTool(withPresentation)).toMatchObject({
+      verb: 'MCP',
+      detail: 'File System · read_file',
+      label: 'MCP File System · read_file',
+    });
+
+    const failed = tool({
+      name: 'mcp__fs__read_file',
+      status: 'error',
+      result: 'MCP_ERROR: denied',
+    });
+    expect(describeCodeTool(failed)).toMatchObject({
+      verb: 'MCP falhou',
+      detail: 'fs · read_file',
+    });
+  });
+
+  it('maps MCP family and activity labels without showing raw snake_case', () => {
+    expect(toolFamilyLabel('mcp__fs__read_file')).toBe('MCP');
+    expect(toolActivityLabel('mcp__fs__read_file')).toBe(
+      'Chamando a tool MCP read_file em fs',
+    );
+  });
+
+  it('renders compact rows with the friendly MCP label', () => {
+    const entries = buildAgentTrace({
+      reasoning: '',
+      toolCalls: [
+        tool({
+          id: 'mcp-1',
+          name: 'mcp__fs__read_file',
+          arguments: '{"path":"README.md"}',
+          presentation: { kind: 'mcp', server: 'fs', tool: 'read_file' },
+        }),
+      ],
+    });
+    const rows = buildCompactTurnRows(entries);
+    expect(rows[0]).toMatchObject({
+      kind: 'tool',
+      verb: 'MCP',
+      detail: 'fs · read_file',
+      label: 'MCP fs · read_file',
+    });
+  });
+});

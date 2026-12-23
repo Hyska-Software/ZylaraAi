@@ -1710,9 +1710,14 @@
       },
       "mcp": {
         "title": "Servidores MCP",
-        "description": "Cuando está desactivado, el agente hereda todos los servidores MCP habilitados. Al limitar, solo los marcados están disponibles (en el perfil de código).",
-        "empty": "Ningún servidor MCP configurado.",
-        "disabled": "desactivado"
+        "description": "Cuando está desactivado, el agente hereda todos los servidores MCP habilitados. Al limitar, solo los marcados están disponibles en Chat, Code y Agentes (incluidos hilos sin workspace).",
+        "empty": "Ningún servidor MCP configurado. Añade servidores en Configuración > MCP.",
+        "disabled": "desactivado",
+        "connected": "conectado",
+        "error": "error",
+        "idle": "sin probar",
+        "tools_one": "{{count}} herramienta",
+        "tools_other": "{{count}} herramientas"
       },
       "composio": {
         "label": "Apps conectadas",

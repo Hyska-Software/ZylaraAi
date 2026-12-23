@@ -18,6 +18,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DiffStat,
   IconButton,
   Spinner,
   Tooltip,
@@ -1175,10 +1176,7 @@ export function ChangesPanel({
                               </Badge>
                             ) : null}
                             {row.added !== undefined || row.removed !== undefined ? (
-                              <span className="shrink-0 text-[11px] tabular-nums">
-                                <span className="text-success">+{row.added ?? 0}</span>{' '}
-                                <span className="text-danger">−{row.removed ?? 0}</span>
-                              </span>
+                              <DiffStat added={row.added ?? 0} removed={row.removed ?? 0} />
                             ) : null}
                           </button>
 

@@ -34,6 +34,7 @@ import { EditorTab } from './EditorTab';
 import { ExperimentalTab } from './ExperimentalTab';
 import { GeneralTab } from './GeneralTab';
 import { InstructionsTab } from './InstructionsTab';
+import { McpTab } from './McpTab';
 import { ModelTab } from './ModelTab';
 import { PluginsTab } from './PluginsTab';
 import { ProvidersTab } from './ProvidersTab';
@@ -217,6 +218,9 @@ export function SettingsDialog() {
                   </TabsContent>
                   <TabsContent value="tools">
                     <ToolsTab />
+                  </TabsContent>
+                  <TabsContent value="mcp">
+                    <McpTab />
                   </TabsContent>
                   <TabsContent value="agents">
                     <AgentsTab />

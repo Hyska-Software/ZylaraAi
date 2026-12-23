@@ -289,6 +289,34 @@ describe('AgentEditorPage — templates', () => {
     expect(newDepartment.value).toBe('Pesquisa Operacional');
   });
 
+  it('mostra status e contagem de tools dos servidores MCP no modo limitado', async () => {
+    mocks.mcpStatus.mockResolvedValue({
+      servers: [
+        {
+          name: 'fs',
+          enabled: true,
+          command: 'npx',
+          args: ['-y', '@modelcontextprotocol/server-filesystem'],
+          cwd: null,
+          envKeys: [],
+          status: 'connected',
+          toolsCount: 2,
+          error: null,
+        },
+      ],
+      tools: [],
+      configPath: 'C:\\data\\mcp.json',
+      configError: null,
+    });
+    render(<AgentEditorPage />);
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Avançado' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Servidores MCP' }));
+
+    expect(await screen.findByText('fs')).toBeTruthy();
+    expect(screen.getByText('conectado · 2 tools')).toBeTruthy();
+  });
+
   it('oferece os templates dentro do editor e preenche o formulário', () => {
     render(<AgentEditorPage />);
 

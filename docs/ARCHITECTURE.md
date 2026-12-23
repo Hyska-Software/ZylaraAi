@@ -499,9 +499,12 @@ Same loop as Chat, with `TurnPayload.profile = "code"` (only in a Code session).
    model/effort per delegation, up to 32 simultaneous delegations/128 per turn, children with no step or
    time ceiling, RAII cleanup and parent session id for cache),
    `validate_ui` (local validation of `ui` blocks; always available, except in the subagent)
-   and dynamic tools from **MCP** servers (mcp__server__tool, stdio JSON-RPC, explicit
-   approval in interactive modes; Autonomous runs them directly; config <app-data>/mcp.json;
-   unavailable in subagents).
+   and dynamic tools from **MCP** servers (mcp__server__tool, stdio JSON-RPC, available in
+   Chat, Code and Agents — including agent threads without a workspace — configured in
+   Settings → MCP and persisted in `<app-data>/mcp.json`; explicit approval outside
+   Autonomous with the standard persisted scopes, and Chat always asks unless a persisted
+   rule allows it; unavailable in subagents). The runtime status never returns `env`
+   values to the renderer, and `tools/call` only accepts discovered tools of enabled servers.
    The model does **not** receive commit/push.
 4. **Policy and approval** (`policy/`): `read_only`/`review`/`edit`/`autonomous` modes + Plan overlay
    + persisted rules. New sessions start in the configured default mode (Autonomous from the factory).
@@ -574,7 +577,8 @@ Full contract: **`docs/AGENTS.md`**. Summary:
   execution and content; `Some([])` denies everything.
 - **Workspace**: agent threads use the Code runtime with an explicit trusted folder
   or an isolated internal folder per conversation. Without an explicit folder,
-  `run_command`, `run_checks`, `task` and MCP are not released; artifact tools and
+  `run_command`, `run_checks` and `task` are not released; MCP follows the agent's
+  `mcpServers` allowlist and stays subject to the normal approval policy; artifact tools and
   `run_code` follow the Chat gates. The choice can be changed
   in Agents between turns. `executionEnvironment` switches `run_command`/jobs
   between the local machine and Docker (workspace at `/workspace`, network off by default).

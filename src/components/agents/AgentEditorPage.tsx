@@ -353,10 +353,10 @@ export function AgentEditorPage() {
     };
   }, [editor !== null]);
 
-  // MCP discovery starts servers; only do it when the advanced tab is
-  // actually opened.
+  // MCP status is cached (no process spawn): reload it every time the advanced
+  // tab opens so servers added/edited in Settings appear immediately.
   useEffect(() => {
-    if (!editor || tab !== 'advanced' || mcpServers.length > 0) return;
+    if (!editor || tab !== 'advanced') return;
     let disposed = false;
     setMcpLoading(true);
     void api
@@ -373,7 +373,7 @@ export function AgentEditorPage() {
     return () => {
       disposed = true;
     };
-  }, [editor, tab, mcpServers.length]);
+  }, [editor, tab]);
 
   // Refresh connected-app state only when the access tab needs it.
   useEffect(() => {
@@ -1219,7 +1219,16 @@ export function AgentEditorPage() {
                 items={mcpServers.map((server) => ({
                   value: server.name,
                   label: server.name,
-                  hint: server.enabled === false ? t('editor.capabilities.mcp.disabled') : 'MCP',
+                  hint: !server.enabled
+                    ? t('editor.capabilities.mcp.disabled')
+                    : [
+                        t(`editor.capabilities.mcp.${server.status}`),
+                        server.toolsCount > 0
+                          ? t('editor.capabilities.mcp.tools', { count: server.toolsCount })
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · '),
                 }))}
                 selected={form.capabilities.mcpServers ?? []}
                 onToggle={(name) =>

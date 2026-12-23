@@ -374,6 +374,7 @@ mod tests {
             skills_roots: Vec::<ExternalSkillRoot>::new(),
             approval: None,
             emit: None,
+            mcp: None,
         }
     }
 

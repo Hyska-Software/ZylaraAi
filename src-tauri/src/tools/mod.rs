@@ -89,10 +89,13 @@ pub struct ToolRuntime {
     /// by the `list_skills`/`read_skill` tools; empty in most unit tests.
     pub skills_roots: Vec<skills::ExternalSkillRoot>,
     /// Interactive approvals available to the turn. Chat also uses this for
-    /// plugin tools (the Code profile has its own policy gate).
+    /// plugin and MCP tools (the Code profile has its own policy gate).
     pub approval: Option<std::sync::Arc<crate::policy::approval::ApprovalRegistry>>,
     /// Turn event sink used by approval cards.
     pub emit: Option<std::sync::Arc<dyn crate::harness::EventEmitter>>,
+    /// MCP servers for dynamic `mcp__server__tool` tools in the Chat profile.
+    /// `None` in subagents and tests that do not exercise MCP.
+    pub mcp: Option<std::sync::Arc<crate::mcp::McpManager>>,
 }
 
 impl ToolRuntime {
@@ -434,8 +437,63 @@ pub fn plugin_tool_allowed_in_chat(tool: &crate::plugins::ToolContribution) -> b
     tool.profiles.iter().any(|profile| profile == "chat")
 }
 
+/// Chat-profile MCP execution: validates the server allowlist and active plugin
+/// modes, parsing arguments exactly like the static tools. Approval is owned by
+/// the shared runner in `mcp::exec` (Chat always requires it unless a persisted
+/// rule allows the call).
+async fn execute_mcp_tool(rt: &ToolRuntime, call: &ToolCallRecord) -> ToolOutcome {
+    if rt.mcp.is_none() {
+        return ToolOutcome::error(i18n::t("tools.exec.mcp.unavailable"));
+    }
+    let Some((server_wire, _)) = crate::mcp::parse_wire_name(&call.name) else {
+        return ToolOutcome::error(i18n::t_args(
+            "tools.exec.mcp.invalidName",
+            &[("wire", &call.name)],
+        ));
+    };
+    if let Some(allowed) = rt.options.allowed_mcp_servers.as_deref() {
+        let permitted = allowed
+            .iter()
+            .any(|name| crate::mcp::sanitize_name(name) == server_wire);
+        if !permitted {
+            return ToolOutcome::error(i18n::t_args(
+                "tools.mod.notAuthorized",
+                &[("tool", &call.name)],
+            ));
+        }
+    }
+    if rt.options.plugin_mode_writes_blocked {
+        return ToolOutcome::error(format!(
+            "PLUGIN_MODE_WRITES_BLOCKED: tool `{}` is blocked by active plugin modes",
+            call.name
+        ));
+    }
+    if rt
+        .options
+        .plugin_mode_tools_remove
+        .iter()
+        .any(|name| name == &call.name)
+    {
+        return ToolOutcome::error(format!(
+            "PLUGIN_MODE_TOOL_REMOVED: tool `{}` is blocked by active plugin modes",
+            call.name
+        ));
+    }
+    let arguments = match parse_arguments(&call.arguments) {
+        Ok(arguments) => arguments,
+        Err(error) => return ToolOutcome::error(error),
+    };
+    let mut call_ctx = crate::mcp::exec::McpCallContext::from_runtime(rt, true);
+    call_ctx.tool_call_id = call.id.clone();
+    let outcome = crate::mcp::exec::run_mcp(&call_ctx, &call.name, arguments).await;
+    truncate_outcome(outcome)
+}
+
 /// Execute a tool call. Must never panic: failures are returned as `ToolOutcome::error`.
 pub async fn execute(rt: &ToolRuntime, call: &ToolCallRecord) -> ToolOutcome {
+    if call.name.starts_with("mcp__") {
+        return execute_mcp_tool(rt, call).await;
+    }
     if !app_tool_or_allowed(&rt.options, &call.name) {
         return ToolOutcome::error(i18n::t_args(
             "tools.mod.notAuthorized",
@@ -878,6 +936,7 @@ mod tests {
             skills_roots: Vec::new(),
             approval: None,
             emit: None,
+            mcp: None,
         };
         let mut list_call = ToolCallRecord::running("call-1", "list_artifacts");
         list_call.arguments = "{}".to_string();
@@ -916,6 +975,7 @@ mod tests {
             skills_roots: Vec::new(),
             approval: None,
             emit: None,
+            mcp: None,
         };
         let mut call = ToolCallRecord::running("call-1", "update_agent");
         call.arguments = serde_json::json!({
@@ -985,6 +1045,7 @@ mod tests {
                 registry: registry.clone(),
                 approve,
             })),
+            mcp: None,
         };
         (runtime, registry)
     }
@@ -1039,6 +1100,7 @@ mod tests {
             skills_roots: Vec::new(),
             approval: None,
             emit: None,
+            mcp: None,
         }
     }
 
@@ -1165,6 +1227,47 @@ mod tests {
         assert!(!definitions(&options)
             .iter()
             .any(|tool| tool.name == "composio__search"));
+    }
+
+    #[tokio::test]
+    async fn chat_mcp_respects_allowlist_modes_and_requires_approval() {
+        let mut call = ToolCallRecord::running("call-mcp", "mcp__fs__read");
+        call.arguments = "{}".to_string();
+
+        let mut allowed = mode_test_runtime(TurnOptions {
+            allowed_mcp_servers: Some(vec!["fs".to_string()]),
+            ..TurnOptions::default()
+        });
+        allowed.mcp = Some(std::sync::Arc::new(crate::mcp::McpManager::empty()));
+        let outcome = execute(&allowed, &call).await;
+        assert!(outcome.is_error);
+        assert!(
+            outcome.content.contains("APPROVAL_UNAVAILABLE"),
+            "{}",
+            outcome.content
+        );
+
+        let mut denied = mode_test_runtime(TurnOptions {
+            allowed_mcp_servers: Some(vec!["other".to_string()]),
+            ..TurnOptions::default()
+        });
+        denied.mcp = Some(std::sync::Arc::new(crate::mcp::McpManager::empty()));
+        let outcome = execute(&denied, &call).await;
+        assert!(outcome.is_error);
+        assert!(outcome.content.contains("mcp__fs__read"), "{}", outcome.content);
+
+        let mut blocked = mode_test_runtime(TurnOptions {
+            plugin_mode_writes_blocked: true,
+            ..TurnOptions::default()
+        });
+        blocked.mcp = Some(std::sync::Arc::new(crate::mcp::McpManager::empty()));
+        let outcome = execute(&blocked, &call).await;
+        assert!(outcome.is_error);
+        assert!(
+            outcome.content.contains("PLUGIN_MODE_WRITES_BLOCKED"),
+            "{}",
+            outcome.content
+        );
     }
 
     #[test]

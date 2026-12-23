@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, FileDiff } from 'lucide-react';
 import { ChatIconTile } from '@/components/chat/ChatPrimitives';
+import { DiffStat } from '@/components/ui';
 import { buildCodeTurnSummary } from '@/lib/codeTurnSummary';
 import { formatNumber } from '@/lib/i18n/format';
 import { useUiStore } from '@/lib/store';
@@ -75,9 +76,12 @@ export function CodeTurnSummary({ message, workspaceId, className }: CodeTurnSum
           <p className="truncate text-[13px] font-semibold leading-snug tracking-tight text-foreground">
             {t('code:turnSummary.files', { count: total })}
           </p>
-          <p className="mt-0.5 text-[11.5px] leading-snug tabular-nums text-foreground-muted">
-            <span className="text-success">+{formatNumber(summary.added)}</span>{' '}
-            <span className="text-danger">−{formatNumber(summary.removed)}</span>
+          <p className="mt-0.5 leading-snug">
+            <DiffStat
+              added={summary.added}
+              removed={summary.removed}
+              format={formatNumber}
+            />
           </p>
         </div>
       </div>
@@ -100,10 +104,11 @@ export function CodeTurnSummary({ message, workspaceId, className }: CodeTurnSum
               >
                 {file.path}
               </span>
-              <span className="shrink-0 text-[11px] tabular-nums">
-                <span className="text-success">+{formatNumber(file.added)}</span>{' '}
-                <span className="text-danger">−{formatNumber(file.removed)}</span>
-              </span>
+              <DiffStat
+                added={file.added}
+                removed={file.removed}
+                format={formatNumber}
+              />
             </>
           );
 

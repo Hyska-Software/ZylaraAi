@@ -18,6 +18,9 @@ export type { SpinnerProps, SpinnerSize } from './spinner';
 export { Badge } from './badge';
 export type { BadgeProps, BadgeSize, BadgeTone, BadgeVariant } from './badge';
 
+export { DiffStat } from './diff-stat';
+export type { DiffStatProps } from './diff-stat';
+
 export { Kbd } from './kbd';
 export type { KbdProps } from './kbd';
 

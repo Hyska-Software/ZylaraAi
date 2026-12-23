@@ -1332,6 +1332,7 @@ mod tests {
             skills_roots: Vec::new(),
             approval: None,
             emit: None,
+            mcp: None,
         }
     }
 

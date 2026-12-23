@@ -19,6 +19,7 @@ import { PlanCard } from './PlanCard';
 import { TodoCard } from './TodoCard';
 import { subagentTypeLabel } from '@/components/agents/agentUtils';
 import { DiffView } from '@/components/code/DiffView';
+import { DiffStat } from '@/components/ui';
 import { t as globalT } from '@/lib/i18n';
 import { useUiStore } from '@/lib/store';
 import type {
@@ -354,9 +355,11 @@ function PresentationContent({ presentation, className }: ToolPresentationCardPr
           <p className="font-medium text-foreground">
             {t('presentation.changes.count', { count })}
           </p>
-          <p className="mt-0.5 tabular-nums text-foreground-muted">
-            <span className="text-success">+{finiteNumber(value.added)}</span>{' '}
-            <span className="text-danger">−{finiteNumber(value.removed)}</span>
+          <p className="mt-0.5">
+            <DiffStat
+              added={finiteNumber(value.added)}
+              removed={finiteNumber(value.removed)}
+            />
           </p>
         </div>
       );
@@ -470,10 +473,10 @@ function FileChangeCard({
         <span className="min-w-0 flex-1 truncate font-medium text-foreground">
           {verb} {path}
         </span>
-        <span className="shrink-0 tabular-nums">
-          <span className="text-success">+{finiteNumber(value.added)}</span>{' '}
-          <span className="text-danger">−{finiteNumber(value.removed)}</span>
-        </span>
+        <DiffStat
+          added={finiteNumber(value.added)}
+          removed={finiteNumber(value.removed)}
+        />
         {hasDiff ? (
           <ChevronDown
             aria-hidden

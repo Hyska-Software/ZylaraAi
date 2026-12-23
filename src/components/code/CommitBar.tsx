@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight, CircleAlert, GitCommitHorizontal, Sparkles } from 'lucide-react';
 import {
+  DiffStat,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -264,9 +265,12 @@ export function CommitBar({
         <span className="text-[11px] font-medium uppercase tracking-wider text-foreground-subtle">
           {t('code:commit.section')}
         </span>
-        <span className="ml-auto text-[11.5px] tabular-nums" title={t('code:commit.linesTitle')}>
-          <span className="text-success">+{added}</span> <span className="text-danger">−{removed}</span>
-        </span>
+        <DiffStat
+          added={added}
+          removed={removed}
+          title={t('code:commit.linesTitle')}
+          className="ml-auto"
+        />
         <span
           className="text-[11.5px] text-foreground-muted"
           title={t('code:commit.targetAria')}

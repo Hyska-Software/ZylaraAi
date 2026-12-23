@@ -54,7 +54,8 @@ fn default_timeout_ms(name: &str) -> Option<u64> {
 ///
 /// Tools dinâmicas de servidores MCP (`mcp__servidor__tool`) não estão no
 /// registry estático; elas são executadas pelo mesmo caminho (aprovação,
-/// timeout) através de [`crate::tools::code::exec::run_mcp`].
+/// timeout) através de [`crate::tools::code::exec::run_mcp`] (que delega ao
+/// runner compartilhado em `mcp::exec`).
 pub async fn execute(ctx: &ToolCtx, call: &ToolCallRecord) -> ToolOutcome {
     // The turn catalog is the execution boundary. Without this check, a
     // hallucinated tool (or one filtered out by workspace/shell/depth) would be

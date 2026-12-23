@@ -273,6 +273,18 @@ describe('ChangesPanel', () => {
     expect(rowButton('src/a.ts').textContent).not.toContain('agente');
   });
 
+  it('shows per-file counters in the shared diff pill', () => {
+    render(<ChangesPanel workspaceId="ws-1" gitStatus={status()} sessionChanges={sessionChanges} />);
+
+    const counter = rowButton('src/b.ts').querySelector('.text-success')?.parentElement;
+    expect(counter).toBeTruthy();
+    expect(counter?.textContent).toBe('+4 −1');
+    expect(counter?.className).toContain('rounded-full');
+    expect(counter?.className).toContain('bg-surface-hover/60');
+    expect(counter?.className).toContain('font-mono');
+    expect(counter?.className).toContain('text-[10px]');
+  });
+
   it('keeps group separators but removes the border below the last group', () => {
     render(
       <ChangesPanel

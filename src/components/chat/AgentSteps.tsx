@@ -29,6 +29,7 @@ import {
   ListChecks,
   ListTodo,
   Play,
+  Plug,
   PlugZap,
   Search,
   Send,
@@ -57,6 +58,7 @@ import {
   type PageLink,
   type ToolGroup,
 } from '@/lib/agentTrace';
+import { isMcpToolName } from '@/lib/mcp';
 import { useAppStore, useUiStore } from '@/lib/store';
 import type { ChatMessage } from '@/lib/types';
 import { cn, formatDuration, formatThinkingDuration, truncate } from '@/lib/utils';
@@ -119,6 +121,12 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
   composio__connections: PlugZap,
   composio__wait: Clock,
 };
+
+/** MCP tools share the generic Plug glyph; static tools keep their map icon. */
+function toolIcon(name: string): LucideIcon {
+  if (isMcpToolName(name)) return Plug;
+  return TOOL_ICONS[name] ?? Wrench;
+}
 
 const MAX_DOMAINS = 5;
 const MAX_PAGE_CHIPS = 6;
@@ -300,7 +308,7 @@ function TraceEntryRows({
 
         // Tools do harness: detalhe por chamada (verbo + alvo + status +
         // diff/saída sob demanda), como o "Think/Edit/Pwsh" do DSH.
-        if (CODE_TOOL_NAMES.has(entry.group.name)) {
+        if (CODE_TOOL_NAMES.has(entry.group.name) || isMcpToolName(entry.group.name)) {
           return (
             <Fragment key={`tools-${index}`}>
               {entry.group.tools.map((tool) => (
@@ -312,7 +320,7 @@ function TraceEntryRows({
                   fallback={
                     <ToolCallRow
                       tool={tool}
-                      icon={TOOL_ICONS[tool.name] ?? Wrench}
+                      icon={toolIcon(tool.name)}
                       parentConversationId={parentConversationId}
                     />
                   }
@@ -350,7 +358,7 @@ function TraceEntryRows({
 
 /** Compact one-line action row. Full output/diff stays in the detailed view. */
 function CompactToolRow({ row }: { row: Extract<CompactTurnRow, { kind: 'tool' }> }) {
-  const Icon = TOOL_ICONS[row.toolName] ?? Wrench;
+  const Icon = toolIcon(row.toolName);
   const running = row.status === 'running';
   const failed = row.status === 'error';
   return (
@@ -875,7 +883,7 @@ function ToolMarker({ group }: { group: ToolGroup }): ReactNode {
   if (group.status === 'running') {
     return <Spinner size="xs" className="text-foreground-subtle" />;
   }
-  const Icon = TOOL_ICONS[group.name] ?? Wrench;
+  const Icon = toolIcon(group.name);
   if (group.toolkitHints?.length) {
     return <AppStepGlyph group={group} Fallback={Icon} />;
   }

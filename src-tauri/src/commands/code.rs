@@ -521,18 +521,6 @@ fn ensure_conversation(
         ))
 }
 
-/// Status dos servidores MCP configurados (`mcp.json`) e tools descobertas.
-#[tauri::command]
-pub async fn mcp_status(
-    state: State<'_, AppState>,
-) -> Result<serde_json::Value, String> {
-    let tools = state.mcp.refresh_tools().await;
-    Ok(serde_json::json!({
-        "servers": state.mcp.config().servers,
-        "tools": tools,
-    }))
-}
-
 /// Responde a uma pergunta pendente do agente (`ask_user`).
 #[tauri::command]
 pub async fn respond_question(

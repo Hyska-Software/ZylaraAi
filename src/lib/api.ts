@@ -62,6 +62,7 @@ import type {
   ArtifactPreview,
   ArtifactThumbnail,
   AskUserAnswer,
+  McpServerInput,
   McpStatus,
   ComposioConnectionList,
   ComposioStatus,
@@ -467,6 +468,12 @@ export const api = {
       attachmentIds,
     }),
   mcpStatus: () => invoke<McpStatus>('mcp_status'),
+  mcpRefresh: () => invoke<McpStatus>('mcp_refresh'),
+  mcpSaveServer: (input: McpServerInput) =>
+    invoke<McpStatus>('mcp_save_server', { input }),
+  mcpSetServerEnabled: (name: string, enabled: boolean) =>
+    invoke<McpStatus>('mcp_set_server_enabled', { name, enabled }),
+  mcpRemoveServer: (name: string) => invoke<McpStatus>('mcp_remove_server', { name }),
   /* -------- Composio apps (F1) -------- */
   composioStatus: () => invoke<ComposioStatus>('composio_status'),
   composioSetKey: (key: string | null) =>

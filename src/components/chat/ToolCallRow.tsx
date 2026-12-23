@@ -15,7 +15,7 @@ import { ToolPresentationCard } from '@/components/agent/ToolPresentationCard';
 import { requestOpenAgentSubagent } from '@/components/agents/agentSubagentOpenRequest';
 import { DiffView } from '@/components/code/DiffView';
 import { GenUIBlock } from '@/components/genui';
-import { Spinner } from '@/components/ui';
+import { DiffStat, Spinner } from '@/components/ui';
 import { useReduceMotion } from '@/components/layout/hooks';
 import { describeCodeTool, type CodeToolLabel } from '@/lib/agentTrace';
 import { effortLabel, modelDisplayName } from '@/lib/catalog';
@@ -455,10 +455,7 @@ export function ToolCallRow({
         </code>
       ) : null}
       {change ? (
-        <span className="shrink-0 rounded-full bg-surface-hover/60 px-1.5 py-0.5 font-mono text-[10px] tabular-nums">
-          <span className="text-success">+{change.added}</span>{' '}
-          <span className="text-danger">−{change.removed}</span>
-        </span>
+        <DiffStat added={change.added} removed={change.removed} />
       ) : null}
       {exitCode != null ? (
         <span

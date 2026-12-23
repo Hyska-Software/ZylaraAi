@@ -43,6 +43,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DiffStat,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -312,10 +313,11 @@ export function GitHubPullRequestView({ tab, className }: GitHubPullRequestViewP
                   changesRequested={detail.changesRequestedCount}
                 />
                 {pr.changedFiles > 0 ? (
-                  <span className="shrink-0 tabular-nums">
-                    <span className="text-success">+{pr.additions}</span>{' '}
-                    <span className="text-danger">−{pr.deletions}</span> ·{' '}
-                    {t('code:github.pr.fileCount', { count: pr.changedFiles })}
+                  <span className="inline-flex shrink-0 items-center gap-1.5">
+                    <DiffStat added={pr.additions} removed={pr.deletions} />
+                    <span className="tabular-nums">
+                      · {t('code:github.pr.fileCount', { count: pr.changedFiles })}
+                    </span>
                   </span>
                 ) : null}
                 <span className="ml-auto shrink-0 text-foreground-subtle">
@@ -803,8 +805,7 @@ function FilesSection({
               <div className="flex min-w-0 items-center gap-2 border-b border-border/60 bg-surface/80 px-3.5 py-2 text-[11px]">
                 <AgentIconTile icon={FileText} tone="neutral" size="sm" />
                 <span className="min-w-0 flex-1 truncate font-mono text-foreground">{file.path}</span>
-                <span className="shrink-0 tabular-nums text-success">+{file.additions}</span>
-                <span className="shrink-0 tabular-nums text-danger">−{file.deletions}</span>
+                <DiffStat added={file.additions} removed={file.deletions} />
               </div>
               <p className="px-3.5 py-3 text-[12px] text-foreground-subtle">
                 {t('code:github.pr.files.binary')}

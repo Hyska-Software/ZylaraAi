@@ -19,7 +19,7 @@ import {
   RefreshCw,
   WrapText,
 } from 'lucide-react';
-import { Badge, Button, IconButton, SegmentedControl, Spinner, Tooltip } from '@/components/ui';
+import { Badge, Button, DiffStat, IconButton, SegmentedControl, Spinner, Tooltip } from '@/components/ui';
 import { Markdown } from '@/components/chat/Markdown';
 import { buildInlineDiff, type InlineDiff } from '@/lib/diff';
 import {
@@ -572,16 +572,14 @@ function DiffSummary({
   }
   if (!inline || inline.added + inline.removed === 0) return null;
   return (
-    <span
-      aria-label={t('code:preview.diff.summaryAria', {
+    <DiffStat
+      added={inline.added}
+      removed={inline.removed}
+      ariaLabel={t('code:preview.diff.summaryAria', {
         added: inline.added,
         removed: inline.removed,
       })}
-      className="shrink-0 text-[11.5px] tabular-nums"
-    >
-      <span aria-hidden className="text-success">+{inline.added}</span>{' '}
-      <span aria-hidden className="text-danger">−{inline.removed}</span>
-    </span>
+    />
   );
 }
 
