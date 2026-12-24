@@ -203,7 +203,8 @@ describe('AgentSidebar — gutter e rail do design system', () => {
     const threadRow = label.closest('button');
     expect(threadRow?.className).not.toContain('ui-sidebar-row');
     expect(threadRow?.className).toContain('rounded-2xl');
-    expect(threadRow?.className).toContain('pr-9');
+    expect(threadRow?.className).toContain('px-2.5');
+    expect(threadRow?.className).not.toContain('pr-9');
     const threadShell = threadRow?.parentElement as HTMLElement;
     expect(threadShell.className).toContain('ui-menu-item');
     expect(threadShell.className).toContain('ui-agent-row-card');
@@ -471,7 +472,7 @@ describe('AgentSidebar — thread lifecycle', () => {
   it('renames an agent thread from its menu', async () => {
     render(<AgentSidebar />);
     await expandAgentThreads();
-    openMenu(await screen.findByRole('button', { name: 'Opções de Planejamento' }));
+    fireEvent.contextMenu(await screen.findByTitle('Planejamento'));
     fireEvent.click(await screen.findByText('Renomear'));
     const input = await screen.findByLabelText('Título da conversa');
     fireEvent.change(input, { target: { value: 'Planejamento Q4' } });
@@ -479,6 +480,22 @@ describe('AgentSidebar — thread lifecycle', () => {
     await waitFor(() =>
       expect(mocks.renameConversation).toHaveBeenCalledWith('thread-1', 'Planejamento Q4'),
     );
+  });
+
+  it('abre o menu da conversa por clique direito ou teclado, sem botão de opções', async () => {
+    render(<AgentSidebar />);
+    await expandAgentThreads();
+    expect(screen.queryByRole('button', { name: 'Opções de Planejamento' })).toBeNull();
+    const row = await screen.findByTitle('Planejamento');
+    fireEvent.contextMenu(row, { clientX: 20, clientY: 12 });
+    expect(await screen.findByRole('menuitem', { name: 'Renomear' })).toBeTruthy();
+    cleanup();
+
+    render(<AgentSidebar />);
+    await expandAgentThreads();
+    const secondRow = await screen.findByTitle('Planejamento');
+    fireEvent.keyDown(secondRow, { key: 'ContextMenu' });
+    expect(await screen.findByRole('menuitem', { name: 'Renomear' })).toBeTruthy();
   });
 
   it('clears the main conversation only after explicit confirmation', async () => {
@@ -492,16 +509,16 @@ describe('AgentSidebar — thread lifecycle', () => {
     render(<AgentSidebar />);
 
     await expandAgentThreads();
-    const options = await screen.findByRole('button', {
-      name: 'Opções de Conversa principal',
-    });
-    openMenu(options);
+    const mainButton = (await screen.findByText('Conversa principal')).closest(
+      'button',
+    ) as HTMLElement;
+    fireEvent.contextMenu(mainButton);
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Limpar' }));
     expect(await screen.findByText('Limpar conversa principal?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(mocks.clearMainConversation).not.toHaveBeenCalled();
 
-    openMenu(options);
+    fireEvent.contextMenu(mainButton);
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Limpar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Limpar' }));
     await waitFor(() => expect(mocks.clearMainConversation).toHaveBeenCalledWith('main-1'));
@@ -521,9 +538,10 @@ describe('AgentSidebar — thread lifecycle', () => {
     render(<AgentSidebar />);
 
     await expandAgentThreads();
-    openMenu(
-      await screen.findByRole('button', { name: 'Opções de Conversa principal' }),
-    );
+    const mainButton = (await screen.findByText('Conversa principal')).closest(
+      'button',
+    ) as HTMLElement;
+    fireEvent.contextMenu(mainButton);
     const clearItem = await screen.findByRole('menuitem', { name: 'Limpar' });
     expect(clearItem.getAttribute('aria-disabled')).toBe('true');
   });
@@ -531,12 +549,12 @@ describe('AgentSidebar — thread lifecycle', () => {
   it('pins and exports a thread from the same menu', async () => {
     render(<AgentSidebar />);
     await expandAgentThreads();
-    openMenu(await screen.findByRole('button', { name: 'Opções de Planejamento' }));
+    fireEvent.contextMenu(await screen.findByTitle('Planejamento'));
     expect(screen.queryByRole('menuitem', { name: 'Limpar' })).toBeNull();
     fireEvent.click(await screen.findByText('Fixar'));
     await waitFor(() => expect(mocks.setConversationPinned).toHaveBeenCalledWith('thread-1', true));
 
-    openMenu(await screen.findByRole('button', { name: 'Opções de Planejamento' }));
+    fireEvent.contextMenu(await screen.findByTitle('Planejamento'));
     fireEvent.click(await screen.findByText('Exportar'));
     await waitFor(() => expect(mocks.exportConversation).toHaveBeenCalledWith('thread-1', 'markdown'));
   });
@@ -730,7 +748,8 @@ describe('AgentSidebar — primary conversation', () => {
       mainRow.compareDocumentPosition(pinnedRow) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
-    openMenu(screen.getByRole('button', { name: 'Opções de Diário' }));
+    expect(screen.queryByRole('button', { name: 'Opções de Diário' })).toBeNull();
+    fireEvent.contextMenu(screen.getByTitle('Diário · Conversa principal'));
     expect(await screen.findByRole('menuitem', { name: 'Renomear' })).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: 'Exportar' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Desafixar' })).toBeNull();
@@ -753,7 +772,7 @@ describe('AgentSidebar — routines entry', () => {
   it('opens the routines page filtered by the agent menu', async () => {
     render(<AgentSidebar />);
 
-    openMenu(await screen.findByRole('button', { name: 'Opções de Irineu' }));
+    fireEvent.contextMenu(await screen.findByRole('button', { name: /^Irineu/ }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Rotinas' }));
 
     const state = useUiStore.getState();
@@ -988,14 +1007,31 @@ describe('AgentSidebar — novo desenho', () => {
     expect(await screen.findByRole('button', { name: /^Irineu/ })).toBeTruthy();
   });
 
-  it('expõe o botão de lista de conversas ao lado do menu de ações na linha do agente', async () => {
+  it('expõe só o botão de lista e abre o menu do agente com clique direito no card', async () => {
     render(<AgentSidebar />);
     const listButton = await screen.findByRole('button', {
       name: 'Expandir conversas de Irineu',
     });
-    const optionsButton = screen.getByRole('button', { name: 'Opções de Irineu' });
-    expect(listButton.nextElementSibling).toBe(optionsButton);
+    expect(screen.queryByRole('button', { name: 'Opções de Irineu' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Nova conversa com Irineu' })).toBeNull();
+    const card = listButton.closest('.ui-agent-row-card') as HTMLElement;
+    expect(card).not.toBeNull();
+    fireEvent.contextMenu(card, { clientX: 24, clientY: 18 });
+    expect(await screen.findByRole('menuitem', { name: 'Nova conversa' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Opções de Irineu' })).toBeNull();
+  });
+
+  it('abre o menu de contexto do agente pelas teclas ContextMenu e Shift+F10', async () => {
+    render(<AgentSidebar />);
+    const agentButton = await screen.findByRole('button', { name: /^Irineu/ });
+    fireEvent.keyDown(agentButton, { key: 'ContextMenu' });
+    expect(await screen.findByRole('menuitem', { name: 'Nova conversa' })).toBeTruthy();
+    cleanup();
+
+    render(<AgentSidebar />);
+    const secondAgent = await screen.findByRole('button', { name: /^Irineu/ });
+    fireEvent.keyDown(secondAgent, { key: 'F10', shiftKey: true });
+    expect(await screen.findByRole('menuitem', { name: 'Nova conversa' })).toBeTruthy();
   });
 
   it('mantém a criação de canal no cabeçalho da seção Canais', async () => {
@@ -1189,7 +1225,8 @@ describe('AgentSidebar — fixados em grade responsiva', () => {
     expect(normalRow.closest('[data-pinned-grid]')).toBeNull();
     expect(screen.getByText('Analista')).toBeTruthy();
 
-    openMenu(screen.getByRole('button', { name: 'Opções de Ana' }));
+    expect(screen.queryByRole('button', { name: 'Opções de Ana' })).toBeNull();
+    fireEvent.contextMenu(pinnedTile);
     expect(await screen.findByRole('menuitem', { name: 'Desafixar' })).toBeTruthy();
   });
 

@@ -7,6 +7,7 @@ import type { Agent, Conversation } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { AgentAvatar } from '../AgentAvatar';
 import { AgentSidebarAgentMenu, type AgentSidebarAgentActions } from './AgentSidebarAgentMenu';
+import { useSidebarContextMenu } from './useSidebarContextMenu';
 import { AGENT_SIDEBAR_ITEM_CLASS, agentSidebarRowStyle } from './agentSidebarStyles';
 
 export interface AgentSidebarPinnedTileProps extends AgentSidebarAgentActions {
@@ -19,9 +20,9 @@ export interface AgentSidebarPinnedTileProps extends AgentSidebarAgentActions {
 
 /**
  * Compact pinned agent tile: larger avatar (48px) and name only, selected with
- * the Context-view agent-tinted capsule and white name. The full agent menu is
- * revealed on hover/focus so unpin, "all conversations" and the remaining
- * actions stay reachable.
+ * the Context-view agent-tinted capsule and white name. Right-clicking the tile
+ * (or the ContextMenu/Shift+F10 keys) opens the full agent menu so unpin, "all
+ * conversations" and the remaining actions stay reachable.
  */
 export function AgentSidebarPinnedTile({
   agent,
@@ -43,6 +44,7 @@ export function AgentSidebarPinnedTile({
   onDelete,
 }: AgentSidebarPinnedTileProps) {
   const { t } = useTranslation('agents');
+  const contextMenu = useSidebarContextMenu();
   const streamsByConversation = useChatStore((state) => state.streamsByConversation);
   const visibleStream = useChatStore((state) => state.streaming);
   const busy = threads.some((thread) =>
@@ -58,6 +60,8 @@ export function AgentSidebarPinnedTile({
       data-selected={active ? 'true' : undefined}
       data-no-scale="true"
       style={agentSidebarRowStyle(tint)}
+      onContextMenu={contextMenu.onContextMenu}
+      onKeyDown={contextMenu.onKeyDown}
       className={cn('group', AGENT_SIDEBAR_ITEM_CLASS, 'w-full')}
     >
       <button
@@ -87,7 +91,9 @@ export function AgentSidebarPinnedTile({
 
       <AgentSidebarAgentMenu
         agent={agent}
-        triggerClassName="absolute right-0.5 top-0.5 z-10 size-6 rounded-lg"
+        open={contextMenu.open}
+        onOpenChange={contextMenu.setOpen}
+        anchor={contextMenu.anchor}
         onNewThread={onNewThread}
         onShowAllThreads={onShowAllThreads}
         onRoutines={onRoutines}

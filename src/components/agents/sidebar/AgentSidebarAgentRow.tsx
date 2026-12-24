@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils';
 import { AgentActivityDots } from '../AgentActivityDots';
 import { AgentAvatar } from '../AgentAvatar';
 import { AgentSidebarAgentMenu, type AgentSidebarAgentActions } from './AgentSidebarAgentMenu';
+import { useSidebarContextMenu } from './useSidebarContextMenu';
 import { AgentSidebarThreadRow } from './AgentSidebarThreadRow';
 import {
   AGENT_SIDEBAR_COUNTER_CLASS,
@@ -103,6 +104,7 @@ export function AgentSidebarAgentRow({
     ),
   );
   const { t } = useTranslation('agents');
+  const contextMenu = useSidebarContextMenu();
   const threadsId = `agent-sidebar-threads-${agent.id}`;
   const hasThreads = threads.length > 0;
   const rowTint = agentBubbleTint(agent.avatar)?.background ?? null;
@@ -124,6 +126,8 @@ export function AgentSidebarAgentRow({
         data-selected={active ? 'true' : undefined}
         data-no-scale="true"
         style={agentSidebarRowStyle(rowTint)}
+        onContextMenu={contextMenu.onContextMenu}
+        onKeyDown={contextMenu.onKeyDown}
         className={cn('group', AGENT_SIDEBAR_ITEM_CLASS, 'gap-0.5 px-1 py-0.5')}
       >
         <button
@@ -231,22 +235,26 @@ export function AgentSidebarAgentRow({
           >
             <ListTree aria-hidden className="size-3.5" strokeWidth={1.75} />
           </IconButton>
-          <AgentSidebarAgentMenu
-            agent={agent}
-            onNewThread={onNewThread}
-            onShowAllThreads={onShowAllThreads}
-            onRoutines={onRoutines}
-            onTasks={onTasks}
-            onEdit={onEdit}
-            onAvatar={onAvatar}
-            onRevise={onRevise}
-            onDuplicate={onDuplicate}
-            onExport={onExport}
-            onPin={onPin}
-            onArchive={onArchive}
-            onDelete={onDelete}
-          />
         </div>
+
+        <AgentSidebarAgentMenu
+          agent={agent}
+          open={contextMenu.open}
+          onOpenChange={contextMenu.setOpen}
+          anchor={contextMenu.anchor}
+          onNewThread={onNewThread}
+          onShowAllThreads={onShowAllThreads}
+          onRoutines={onRoutines}
+          onTasks={onTasks}
+          onEdit={onEdit}
+          onAvatar={onAvatar}
+          onRevise={onRevise}
+          onDuplicate={onDuplicate}
+          onExport={onExport}
+          onPin={onPin}
+          onArchive={onArchive}
+          onDelete={onDelete}
+        />
       </div>
 
       <div id={threadsId} className="mb-0.5 mt-0.5" hidden={!expanded}>

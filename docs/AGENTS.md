@@ -826,8 +826,9 @@ Full contract: `docs/DOCKER.md`.
   (mascot tint darkened into `surface`, sheen/hairline, white name); inactive tiles
   stay transparent with muted names that brighten on hover/focus. Pinned agents are
   excluded from department groups, so they never appear twice; their full agent
-  menu (`AgentSidebarAgentMenu`, shared with the normal row) is revealed as an
-  ellipsis on hover/focus and retains **Unpin**, **View all conversations**,
+  context menu (`AgentSidebarAgentMenu`, shared with the normal row) opens on
+  right-click anywhere on the tile (or via the ContextMenu key / Shift+F10) with
+  no visible ellipsis button and retains **Unpin**, **View all conversations**,
   routines, edit, avatar, duplicate, export, archive and delete. Pinned tiles
   reorder by dragging across the grid or Alt+←/→/↑/↓ through
   `SortableList orientation="grid"` (`sortableDropClassGrid` insertion bar), and
@@ -839,17 +840,21 @@ Full contract: `docs/DOCKER.md`.
   darkened into `surface` via `--agent-row-tint` plus capsule sheen/hairline and a
   slightly stronger tint on hover/focus/open menu — never a flat `accent-soft`
   fill, 3px `.ui-sidebar-row` rail or glow — an inset conversation count pill and
-  the selected agent name in white (avatar, name, role, capabilities), with
-  hover-only 28px `IconButton` actions (**conversation list** toggle and **…**
-  menu, adjacent) over a `w-16` tokenized scrim. Clicking the row opens the main
-  conversation; it never expands the list automatically. The list toggle carries
+  the selected agent name in white (avatar, name, role, capabilities), with a
+  hover-only 28px `IconButton` **conversation list** toggle over a `w-16`
+  tokenized scrim; the agent context menu opens on right-click on the row/card
+  (or via the ContextMenu key / Shift+F10) instead of an ellipsis button.
+  Clicking the row opens the main conversation; it never expands the list
+  automatically. The list toggle carries
   `aria-expanded`/`aria-controls` and its panel stays collapsed by default. Nested
   threads reuse the same 32px `rounded-2xl` `.ui-menu-item.ui-agent-row-card`
   capsule with `data-selected="true"` and the same `--agent-row-tint` (darkened
   mascot color, capsule sheen/hairline, stronger tint on hover/focus/open menu,
   white selected title, no rail or glow; shells stay separate from the
-  SortableList drop container), keeping time/status, queue badge, options menu
-  with Stop and a `w-11` scrim. Channels remain 36px single-line `rounded-2xl`
+  SortableList drop container), keeping time/status and queue badge; their
+  context menu (Stop, Pin/Unpin, Rename, Export, Clear/Delete) opens on
+  right-click on the row (or via ContextMenu / Shift+F10) with no ellipsis
+  button and no right-edge scrim. Channels remain 36px single-line `rounded-2xl`
   `.ui-sidebar-row` rows with the member avatar stack, pin, unread accent badge,
   `w-11` scrim and hover menu.
 - Reordering by drag and Alt+↑/↓ continues in pinned tiles, agents, threads and

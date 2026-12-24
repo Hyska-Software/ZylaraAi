@@ -4,7 +4,6 @@ import {
   CalendarClock,
   Copy,
   Download,
-  Ellipsis,
   ListChecks,
   ListTree,
   MessageSquarePlus,
@@ -22,11 +21,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  IconButton,
 } from '@/components/ui';
-import { SIDEBAR_MENU_TRIGGER_CLASS } from '@/components/layout/sidebarStyles';
 import type { Agent } from '@/lib/types';
-import { cn } from '@/lib/utils';
+import type { SidebarContextMenuAnchor } from './useSidebarContextMenu';
 
 export interface AgentSidebarAgentActions {
   onNewThread: () => void;
@@ -45,14 +42,17 @@ export interface AgentSidebarAgentActions {
 
 export interface AgentSidebarAgentMenuProps extends AgentSidebarAgentActions {
   agent: Agent;
-  /** Extra positioning/visibility classes for the ellipsis trigger. */
-  triggerClassName?: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  anchor: SidebarContextMenuAnchor;
 }
 
-/** Shared agent actions menu for the normal agent row and the pinned tile. */
+/** Shared agent context menu for the normal agent row and the pinned tile. */
 export function AgentSidebarAgentMenu({
   agent,
-  triggerClassName,
+  open,
+  onOpenChange,
+  anchor,
   onNewThread,
   onShowAllThreads,
   onRoutines,
@@ -68,20 +68,16 @@ export function AgentSidebarAgentMenu({
 }: AgentSidebarAgentMenuProps) {
   const { t } = useTranslation('agents');
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
-        <IconButton
-          label={t('sidebar.agentOptions', { name: agent.name })}
-          title={t('sidebar.agentOptions', { name: agent.name })}
-          size="sm"
-          variant="ghost"
-          onClick={(event) => event.stopPropagation()}
-          className={cn(SIDEBAR_MENU_TRIGGER_CLASS, triggerClassName)}
-        >
-          <Ellipsis aria-hidden className="size-4" strokeWidth={1.75} />
-        </IconButton>
+        <span
+          aria-hidden
+          tabIndex={-1}
+          className="pointer-events-none absolute size-0"
+          style={{ left: anchor.x, top: anchor.y }}
+        />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-48">
+      <DropdownMenuContent align="start" sideOffset={2} className="min-w-48">
         <DropdownMenuItem
           icon={<MessageSquarePlus className="size-3.5" />}
           onSelect={onNewThread}
