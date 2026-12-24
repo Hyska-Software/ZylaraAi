@@ -90,7 +90,7 @@ starters, `capabilities_json`, `memory_enabled`, `workspace_id`,
 
 - `avatar_json` stores the persona avatar from three sources: `mascot` (12×12
   pixel-art sprite without a frame, with body, expression and color defined in
-  `src/lib/agentAvatar.ts`; the color can be one of the 12 presets or a custom
+  `src/lib/agentAvatar.ts`; the color can be one of the 24 presets or a custom
   hex in `colorCustom`, and eyes/mouth automatically use the highest-contrast
   color against the body, with no pupil), `image` (normalized data URL) and
   `emoji` (legacy avatars). The shape is

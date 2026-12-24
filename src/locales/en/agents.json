@@ -2092,7 +2092,17 @@
       "bolt": "Bolt",
       "capsule": "Capsule",
       "sun": "Sun",
-      "comet": "Comet"
+      "comet": "Comet",
+      "crown": "Crown",
+      "ghost": "Ghost",
+      "rocket": "Rocket",
+      "planet": "Planet",
+      "flower": "Flower",
+      "cat": "Cat",
+      "robot": "Robot",
+      "mushroom": "Mushroom",
+      "fish": "Fish",
+      "cactus": "Cactus"
     },
     "color": {
       "green": "Green",
@@ -2106,7 +2116,19 @@
       "emerald": "Emerald",
       "coral": "Coral",
       "gray": "Gray",
-      "silver": "Silver"
+      "silver": "Silver",
+      "indigo": "Indigo",
+      "lavender": "Lavender",
+      "magenta": "Magenta",
+      "crimson": "Crimson",
+      "rose": "Rose",
+      "amber": "Amber",
+      "lime": "Lime",
+      "mint": "Mint",
+      "sky": "Sky",
+      "navy": "Navy",
+      "brown": "Brown",
+      "slate": "Slate"
     },
     "expression": {
       "neutral": "Neutral",
@@ -2128,7 +2150,17 @@
       "skeptical": "Skeptical",
       "determined": "Determined",
       "love": "In love",
-      "tongue": "Tongue out"
+      "tongue": "Tongue out",
+      "cool": "Cool",
+      "starstruck": "Starstruck",
+      "shy": "Shy",
+      "kiss": "Kiss",
+      "angel": "Angel",
+      "imp": "Imp",
+      "pirate": "Pirate",
+      "queasy": "Queasy",
+      "goofy": "Goofy",
+      "cyclops": "Cyclops"
     },
     "shape": {
       "mascot": "Mascot",

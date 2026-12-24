@@ -1686,7 +1686,17 @@ export type AgentAvatarBody =
   | 'bolt'
   | 'capsule'
   | 'sun'
-  | 'comet';
+  | 'comet'
+  | 'crown'
+  | 'ghost'
+  | 'rocket'
+  | 'planet'
+  | 'flower'
+  | 'cat'
+  | 'robot'
+  | 'mushroom'
+  | 'fish'
+  | 'cactus';
 export type AgentAvatarExpression =
   | 'neutral'
   | 'happy'
@@ -1707,7 +1717,17 @@ export type AgentAvatarExpression =
   | 'skeptical'
   | 'determined'
   | 'love'
-  | 'tongue';
+  | 'tongue'
+  | 'cool'
+  | 'starstruck'
+  | 'shy'
+  | 'kiss'
+  | 'angel'
+  | 'imp'
+  | 'pirate'
+  | 'queasy'
+  | 'goofy'
+  | 'cyclops';
 export type AgentAvatarColor =
   | 'green'
   | 'blue'
@@ -1720,7 +1740,19 @@ export type AgentAvatarColor =
   | 'emerald'
   | 'coral'
   | 'gray'
-  | 'silver';
+  | 'silver'
+  | 'indigo'
+  | 'lavender'
+  | 'magenta'
+  | 'crimson'
+  | 'rose'
+  | 'amber'
+  | 'lime'
+  | 'mint'
+  | 'sky'
+  | 'navy'
+  | 'brown'
+  | 'slate';
 
 /** Visual identity of an agent: built-in mascot, uploaded image or legacy emoji. */
 export type AgentAvatar = (

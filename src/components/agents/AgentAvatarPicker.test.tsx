@@ -120,6 +120,30 @@ describe('AgentAvatarPicker', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ expression: 'happy' }));
   });
 
+  it('troca o corpo para coroa e foguete', () => {
+    const onChange = renderPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'Corpo Coroa' }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ body: 'crown' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Corpo Foguete' }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ body: 'rocket' }));
+  });
+
+  it('seleciona uma nova cor predefinida índigo', () => {
+    const onChange = renderPicker();
+    openTab('Cor');
+    fireEvent.click(screen.getByRole('button', { name: 'Cor Índigo' }));
+    const next = onChange.mock.calls[0][0] as AgentAvatar;
+    expect(next).toMatchObject({ color: 'indigo' });
+    expect(next).not.toHaveProperty('colorCustom');
+  });
+
+  it('troca a expressão para ciclope na aba Rosto', () => {
+    const onChange = renderPicker();
+    openTab('Rosto');
+    fireEvent.click(screen.getByRole('button', { name: 'Expressão Ciclope' }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ expression: 'cyclops' }));
+  });
+
   it('seleciona uma nova expressão empolgada', () => {
     const onChange = renderPicker();
     openTab('Rosto');

@@ -2092,7 +2092,17 @@
       "bolt": "Rayo",
       "capsule": "Cápsula",
       "sun": "Sol",
-      "comet": "Cometa"
+      "comet": "Cometa",
+      "crown": "Corona",
+      "ghost": "Fantasma",
+      "rocket": "Cohete",
+      "planet": "Planeta",
+      "flower": "Flor",
+      "cat": "Gato",
+      "robot": "Robot",
+      "mushroom": "Hongo",
+      "fish": "Pez",
+      "cactus": "Cactus"
     },
     "color": {
       "green": "Verde",
@@ -2106,7 +2116,19 @@
       "emerald": "Esmeralda",
       "coral": "Coral",
       "gray": "Gris",
-      "silver": "Plata"
+      "silver": "Plata",
+      "indigo": "Índigo",
+      "lavender": "Lavanda",
+      "magenta": "Magenta",
+      "crimson": "Carmesí",
+      "rose": "Rosado",
+      "amber": "Ámbar",
+      "lime": "Lima",
+      "mint": "Menta",
+      "sky": "Cielo",
+      "navy": "Azul marino",
+      "brown": "Marrón",
+      "slate": "Pizarra"
     },
     "expression": {
       "neutral": "Neutro",
@@ -2128,7 +2150,17 @@
       "skeptical": "Escéptico",
       "determined": "Decidido",
       "love": "Enamorado",
-      "tongue": "Con la lengua fuera"
+      "tongue": "Con la lengua fuera",
+      "cool": "Genial",
+      "starstruck": "Deslumbrado",
+      "shy": "Tímido",
+      "kiss": "Beso",
+      "angel": "Ángel",
+      "imp": "Travieso",
+      "pirate": "Pirata",
+      "queasy": "Asqueado",
+      "goofy": "Bromista",
+      "cyclops": "Cíclope"
     },
     "shape": {
       "mascot": "Mascota",

@@ -28,8 +28,18 @@ describe('agentAvatar pixel grids', () => {
     expect(new Set(AGENT_AVATAR_COLORS.map((c) => c.value)).size).toBe(
       AGENT_AVATAR_COLORS.length,
     );
-    expect(AGENT_AVATAR_BODIES.length).toBe(20);
-    expect(AGENT_AVATAR_EXPRESSIONS.length).toBe(20);
+    expect(AGENT_AVATAR_BODIES.length).toBe(30);
+    expect(AGENT_AVATAR_EXPRESSIONS.length).toBe(30);
+    expect(AGENT_AVATAR_COLORS.length).toBe(24);
+  });
+
+  it('keeps every color preset as a unique 6-digit hex', () => {
+    for (const color of AGENT_AVATAR_COLORS) {
+      expect(color.hex, color.value).toMatch(/^#[0-9A-F]{6}$/i);
+      expect(color.labelKey).toBe(`avatarLabels.color.${color.value}`);
+    }
+    const hexes = AGENT_AVATAR_COLORS.map((color) => color.hex.toLowerCase());
+    expect(new Set(hexes).size).toBe(hexes.length);
   });
 
   it('keeps every body mask on the 12×12 grid with valid cells', () => {
@@ -48,6 +58,18 @@ describe('agentAvatar pixel grids', () => {
       for (const row of expression.face) {
         expect(row).toHaveLength(AGENT_AVATAR_FACE_WIDTH);
         expect(row).toMatch(/^[.o]+$/);
+      }
+    }
+  });
+
+  it('keeps the whole 8×5 face window opaque on every body', () => {
+    for (const body of AGENT_AVATAR_BODIES) {
+      for (let y = 0; y < AGENT_AVATAR_FACE_HEIGHT; y += 1) {
+        for (let x = 0; x < AGENT_AVATAR_FACE_WIDTH; x += 1) {
+          const cell =
+            body.rows[y + AGENT_AVATAR_FACE_ANCHOR.y][x + AGENT_AVATAR_FACE_ANCHOR.x];
+          expect(cell, `${body.value} at ${x},${y}`).not.toBe('.');
+        }
       }
     }
   });
