@@ -115,8 +115,12 @@ whisper-rs = "0.16"
 
 [profile.dev]
 incremental = true
+# Debug info enxuto: sem isso cada build gera .pdb de ~500 MB e o target
+# incha centenas de GB. line-tables-only mantém arquivo:linha no backtrace.
+debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 2
+debug = false
 
 [profile.release]
 codegen-units = 1
