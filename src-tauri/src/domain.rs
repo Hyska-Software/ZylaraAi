@@ -678,6 +678,17 @@ impl ResumeState {
     }
 }
 
+/// One emoji reaction attached to a message (WhatsApp-style). `agent_id` is
+/// `Some` when an agent reacted; the renderer shows the pill under the bubble.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MessageReaction {
+    pub emoji: String,
+    #[serde(default)]
+    pub agent_id: Option<String>,
+    pub created_at: i64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatMessage {
@@ -695,6 +706,9 @@ pub struct ChatMessage {
     pub citations: Vec<Citation>,
     #[serde(default)]
     pub attachments: Vec<AttachmentInfo>,
+    /// Emoji reactions attached to this message (JSON column, default `[]`).
+    #[serde(default)]
+    pub reactions: Vec<MessageReaction>,
     #[serde(default)]
     pub model_id: Option<String>,
     #[serde(default)]
@@ -739,6 +753,7 @@ impl ChatMessage {
             tool_calls: Vec::new(),
             citations: Vec::new(),
             attachments: Vec::new(),
+            reactions: Vec::new(),
             model_id: None,
             provider_id: None,
             usage: None,
@@ -762,6 +777,7 @@ impl ChatMessage {
             tool_calls: Vec::new(),
             citations: Vec::new(),
             attachments: Vec::new(),
+            reactions: Vec::new(),
             model_id: None,
             provider_id: None,
             usage: None,
@@ -785,6 +801,7 @@ impl ChatMessage {
             tool_calls: Vec::new(),
             citations: Vec::new(),
             attachments: Vec::new(),
+            reactions: Vec::new(),
             model_id: None,
             provider_id: None,
             usage: None,

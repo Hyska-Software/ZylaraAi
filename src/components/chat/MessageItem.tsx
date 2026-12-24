@@ -18,6 +18,7 @@ import type { ChatMessage } from '@/lib/types';
 import { cn, copyText, formatDuration, formatTokens } from '@/lib/utils';
 import { AgentAvatar } from '@/components/agents/AgentAvatar';
 import { AgentBubbleContent } from '@/components/agents/AgentBubbleContent';
+import { AgentMessageReactions } from '@/components/agents/AgentMessageReactions';
 import { buildAgentProgressUpdates, buildAgentResponseBlocks, hasTraceText } from '@/lib/agentTrace';
 import { isAgentBubbleFormatEnabled, isAgentStepViewerEnabled } from '@/lib/agentConversation';
 import { chatInteraction } from './interactionMotion';
@@ -202,6 +203,13 @@ const UserMessageItem = memo(function UserMessageItem({
           ) : null}
         </Slot>
       </div>
+
+      {!editing && message.reactions?.length ? (
+        <AgentMessageReactions
+          reactions={message.reactions}
+          className="-mt-3 mr-2 self-end"
+        />
+      ) : null}
 
       {!editing ? (
         <ChatActionDock align="end">

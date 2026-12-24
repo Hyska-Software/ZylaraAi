@@ -197,6 +197,28 @@ describe('AgentChannelView — formato em bolhas', () => {
   });
 });
 
+describe('AgentChannelView — reações', () => {
+  it('mostra o selo de reação na bolha do usuário', async () => {
+    mocks.listAgentChannelMessages.mockResolvedValue([
+      {
+        id: 'm-user',
+        channelId: 'channel-1',
+        role: 'user',
+        agentId: null,
+        content: 'Olha o meu gato dormindo',
+        attachments: [],
+        reactions: [{ emoji: '😻', agentId: 'agent-1', createdAt: 5 }],
+        createdAt: 1,
+      },
+    ]);
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+
+    expect(await screen.findByText('Olha o meu gato dormindo')).toBeTruthy();
+    const pill = await screen.findByRole('img', { name: 'Ana reagiu com 😻' });
+    expect(pill.getAttribute('data-agent-reaction')).toBe('😻');
+  });
+});
+
 describe('AgentChannelView — chat parity', () => {
   it('mostra os agentes do grupo no topo do canal', async () => {
     const { container } = render(

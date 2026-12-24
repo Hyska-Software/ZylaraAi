@@ -1547,6 +1547,14 @@ export interface MessageError {
   attempts: number;
 }
 
+/** One emoji reaction attached to a message (WhatsApp-style). */
+export interface MessageReaction {
+  emoji: string;
+  /** Agent that reacted; absent/`null` for legacy rows. */
+  agentId?: string | null;
+  createdAt: number;
+}
+
 export interface ChatMessage {
   id: string;
   conversationId: string;
@@ -1557,6 +1565,8 @@ export interface ChatMessage {
   toolCalls: ToolCallRecord[];
   citations: Citation[];
   attachments: AttachmentInfo[];
+  /** Emoji reactions attached to this message (Agents layout). */
+  reactions?: MessageReaction[];
   /** Agent loop trace (thinking timeline). Absent on legacy/non-agent turns. */
   trace?: TraceStep[];
   modelId?: string | null;
@@ -1906,6 +1916,8 @@ export interface AgentChannelMessage {
   agentId: string | null;
   content: string;
   attachments: AttachmentInfo[];
+  /** Emoji reactions attached to this message (WhatsApp-style). */
+  reactions?: MessageReaction[];
   createdAt: number;
 }
 

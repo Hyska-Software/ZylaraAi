@@ -27,6 +27,7 @@ pub mod pipeline;
 pub mod plugins;
 pub mod plugins_studio;
 pub mod progress;
+pub mod reactions;
 pub mod registry;
 pub mod skills;
 pub mod tasks;

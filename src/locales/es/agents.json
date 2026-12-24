@@ -1,5 +1,9 @@
 {
   "agentFallback": "Agente",
+  "reactions": {
+    "agentReacted": "{{name}} reaccionó con {{emoji}}",
+    "unknownAgent": "Agente desconocido"
+  },
   "departments": {
     "general": "General",
     "research": "Investigación",

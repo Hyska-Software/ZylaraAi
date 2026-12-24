@@ -28,6 +28,7 @@ import { toast } from 'sonner';
 import { AgentAvatar } from './AgentAvatar';
 import { AgentAvatarStack } from './AgentAvatarStack';
 import { AgentBubbleContent } from './AgentBubbleContent';
+import { AgentMessageReactions } from './AgentMessageReactions';
 import { channelReplyTargets } from './agentUtils';
 import { AgentTaskBoardDialog } from './AgentTaskBoardDialog';
 import { AgentChannelRunPanel } from './AgentChannelRunPanel';
@@ -444,6 +445,7 @@ export function AgentChannelView({
       agentId: null,
       content,
       attachments: pendingAttachments,
+      reactions: [],
       createdAt: Date.now(),
     };
     setMessages((current) => [...current, optimistic]);
@@ -676,6 +678,12 @@ export function AgentChannelView({
                             {message.content}
                           </div>
                         </Slot>
+                      ) : null}
+                      {message.reactions && message.reactions.length > 0 ? (
+                        <AgentMessageReactions
+                          reactions={message.reactions}
+                          className="-mt-3 mr-2 self-end"
+                        />
                       ) : null}
                       {message.content ? (
                         <div className="mt-1 flex items-center gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/message:opacity-100">

@@ -1177,6 +1177,7 @@ mod tests {
                 kind: "pdf".to_string(),
                 ..Default::default()
             }],
+            reactions: Vec::new(),
             created_at: 1,
         }];
         let names = std::collections::HashMap::from([("a".to_string(), "Ana".to_string())]);

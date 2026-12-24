@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::domain::{AttachmentInfo, PermissionMode, ReasoningSelection};
+use crate::domain::{AttachmentInfo, MessageReaction, PermissionMode, ReasoningSelection};
 
 pub mod avatar;
 pub use avatar::{
@@ -1006,6 +1006,9 @@ pub struct AgentChannelMessage {
     /// Files attached by the author (JSON column, default `[]`).
     #[serde(default)]
     pub attachments: Vec<AttachmentInfo>,
+    /// Emoji reactions attached to the message (JSON column, default `[]`).
+    #[serde(default)]
+    pub reactions: Vec<MessageReaction>,
     pub created_at: i64,
 }
 

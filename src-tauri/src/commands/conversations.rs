@@ -530,7 +530,10 @@ fn export_markdown(detail: &ConversationDetail) -> String {
         let visible_tool_calls: Vec<_> = message
             .tool_calls
             .iter()
-            .filter(|call| call.name != crate::tools::progress::NAME)
+            .filter(|call| {
+                call.name != crate::tools::progress::NAME
+                    && call.name != crate::tools::reactions::NAME
+            })
             .collect();
         if !visible_tool_calls.is_empty() {
             out.push_str(&crate::i18n::t("conversations.export.toolsHeader"));
@@ -851,6 +854,28 @@ mod tests {
         detail.messages[1].tool_calls = vec![progress];
         let markdown = export_markdown(&detail);
         assert!(!markdown.contains(crate::tools::progress::NAME));
+        assert!(!markdown.contains("**Ferramentas:**"));
+        assert!(!markdown.contains("**Tools:**"));
+    }
+
+    #[test]
+    fn markdown_export_hides_internal_reaction_calls() {
+        let reaction = crate::domain::ToolCallRecord {
+            id: "react-1".to_string(),
+            name: crate::tools::reactions::NAME.to_string(),
+            arguments: r#"{"emoji":"😻"}"#.to_string(),
+            result: Some("ok".to_string()),
+            status: ToolCallStatus::Done,
+            summary: None,
+            started_at: None,
+            finished_at: None,
+            presentation: None,
+            images: Vec::new(),
+        };
+        let mut detail = sample_detail();
+        detail.messages[1].tool_calls = vec![reaction];
+        let markdown = export_markdown(&detail);
+        assert!(!markdown.contains(crate::tools::reactions::NAME));
         assert!(!markdown.contains("**Ferramentas:**"));
         assert!(!markdown.contains("**Tools:**"));
     }

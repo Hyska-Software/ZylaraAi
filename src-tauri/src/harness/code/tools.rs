@@ -63,6 +63,7 @@ pub async fn execute(ctx: &ToolCtx, call: &ToolCallRecord) -> ToolOutcome {
     // `ask_user`, plan, `goal` and MCP in a turn whose events are discarded.
     if !ctx.is_tool_enabled(&call.name) {
         let known = call.name == crate::tools::progress::NAME
+            || call.name == crate::tools::reactions::NAME
             || call.name.starts_with("mcp__")
             || ToolExec::for_tool(&call.name).is_some();
         return if known {
@@ -91,6 +92,9 @@ pub async fn execute(ctx: &ToolCtx, call: &ToolCallRecord) -> ToolOutcome {
     // apresentação (`presentation`) do card correto.
     let mut call_ctx = ctx.clone();
     call_ctx.tool_call_id = call.id.clone();
+    if call.name == crate::tools::reactions::NAME {
+        return crate::tools::reactions::run(&call_ctx, &args);
+    }
     if let Some(manager) = crate::plugins::global_manager() {
         if let Some((plugin_id, tool)) = manager.tool_owner(&call.name) {
             use crate::domain::RiskClass;

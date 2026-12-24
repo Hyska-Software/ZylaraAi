@@ -180,6 +180,14 @@ without polling or persisted presence. The channel header's Tasks button opens t
 channel-filtered task board, while run coordination details stay collapsible below
 the transcript.
 
+`messages.reactions` and `agent_channel_messages.reactions` store emoji reactions as a JSON
+list (`[{ emoji, agentId, createdAt }]`, default `[]`; additive migration). The optional
+`react_message` meta-tool attaches one emoji to the most recent user message (threads also
+require `origin = user`) or to an explicit `messageId` in the same channel, replacing the
+same agent's previous reaction. In threads it emits `TurnEvent::MessageUpdated`; in channels
+it calls `channel_updated` so the view reloads. The renderer draws a WhatsApp-style pill
+overlapping the bottom edge of the user bubble (`AgentMessageReactions`).
+
 ## 3. Capabilities — enforced in the backend
 
 `AgentCapabilities` only **removes** access:
@@ -327,6 +335,14 @@ the renderer sends the Chat profile and the conversation has no folder selected:
   block; legacy format: plain-text feed). Simple requests can get a direct answer.
   Channels, internal tasks and subagents do not receive `progress_update`; the
   model loop continues after a progress call even if the model sends it alone.
+- `react_message` — optional (never required) WhatsApp-style emoji reaction on a
+  user-authored message of the current agent thread or channel. Args: `emoji` (a
+  single emoji or emoji sequence, validated in the backend) and optional
+  `messageId` (a user message of the same channel); omitting it targets the most
+  recent user message. Calling it again replaces the same agent's previous
+  reaction; it never asks for approval (explicit `deny` rules still apply), is
+  offered only in agent threads and channel threads (not Chat/Code, task-owned
+  threads or subagents) and is hidden from the work timeline and Markdown export.
 - The global Settings instructions and the trusted repository rules also reach
   threads and channels: precedence base → project → persona → global
   instructions. Changing them produces a new snapshot; the persona remains
@@ -341,7 +357,10 @@ the renderer sends the Chat profile and the conversation has no folder selected:
   artifacts render as standalone cards in the same left column, never inside a
   text bubble. `progress_update` feedback and trace narration render as separate
   bubbles before the answer; the three-dot working pill sits below them while
-  the agent works. In both formats, the detailed per-response work timeline is
+  the agent works. When the agent reacts with `react_message`, the emoji pill
+  (`AgentMessageReactions`) overlaps the bottom edge of the user bubble in
+  threads and channels, persists across reloads, and stays out of the step
+  viewer and Markdown export. In both formats, the detailed per-response work timeline is
   opt-in through Settings → General → **Agent step viewer**
   (`agentStepViewerEnabled`, off by default and independent from the Chat-only
   `detailedAgentStepsEnabled`); when off, execution/work blocks and

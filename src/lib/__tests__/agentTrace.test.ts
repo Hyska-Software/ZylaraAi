@@ -11,6 +11,7 @@ import {
   hasTraceReasoning,
   hasTraceText,
   isProgressUpdateTool,
+  isReactionTool,
   progressUpdateText,
   resolveComposioToolkit,
   summarizeCompactTurn,
@@ -1152,6 +1153,43 @@ describe('progress_update meta-tool', () => {
     expect(blockKinds(blocks)).toEqual(['execution']);
     expect(toolGroups(executionBlocks(blocks)[0].entries)).toHaveLength(1);
     expect(toolGroups(executionBlocks(blocks)[0].entries)[0].tools[0].id).toBe('work-2');
+  });
+});
+
+describe('react_message meta-tool', () => {
+  const reaction = (): ToolCallRecord =>
+    tool({
+      id: 'react-1',
+      name: 'react_message',
+      arguments: JSON.stringify({ emoji: '😻' }),
+    });
+
+  it('is recognized as a hidden meta-tool', () => {
+    expect(isReactionTool('react_message')).toBe(true);
+    expect(isReactionTool('progress_update')).toBe(false);
+    expect(isReactionTool('read_file')).toBe(false);
+  });
+
+  it('is excluded from trace groups, counters, compact rows and response blocks', () => {
+    const work = tool({ id: 'work-1', name: 'read_file', arguments: '{"path":"a.ts"}' });
+    const trace: TraceStep[] = [{ durationMs: 1_000, toolCalls: 2 }];
+    const entries = buildAgentTrace({
+      reasoning: null,
+      toolCalls: [reaction(), work],
+      trace,
+    });
+    const groups = toolGroups(entries);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].tools.map((call) => call.id)).toEqual(['work-1']);
+    expect(countTraceTools(entries)).toBe(1);
+    expect(buildCompactTurnRows(entries).map((row) => row.kind)).toEqual(['tool']);
+
+    const blocks = buildAgentResponseBlocks({
+      reasoning: null,
+      toolCalls: [reaction()],
+      trace: [{ durationMs: 500, toolCalls: 1 }],
+    });
+    expect(blocks).toEqual([]);
   });
 });
 

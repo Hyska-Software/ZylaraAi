@@ -69,6 +69,13 @@ export function isProgressUpdateTool(name: string): boolean {
   return name === PROGRESS_UPDATE_TOOL;
 }
 
+/** Optional WhatsApp-style reaction meta-tool: never rendered as a tool row. */
+export const REACT_MESSAGE_TOOL = 'react_message';
+
+export function isReactionTool(name: string): boolean {
+  return name === REACT_MESSAGE_TOOL;
+}
+
 /** Plain-text feedback of one `progress_update` call, or null when not usable. */
 export function progressUpdateText(tool: ToolCallRecord): string | null {
   if (!isProgressUpdateTool(tool.name) || tool.status === 'error') return null;
@@ -325,7 +332,9 @@ export function buildAgentResponseBlocks(
     const count = Math.max(0, Math.floor(step.toolCalls ?? 0));
     const stepTools = tools.slice(cursor, cursor + count);
     cursor += count;
-    const visibleTools = stepTools.filter((tool) => !isProgressUpdateTool(tool.name));
+    const visibleTools = stepTools.filter(
+      (tool) => !isProgressUpdateTool(tool.name) && !isReactionTool(tool.name),
+    );
     if (visibleTools.length > 0) {
       if (!credited) pendingDuration += stepDuration;
       for (const group of groupTools(visibleTools)) {
@@ -516,7 +525,7 @@ function pushToolGroups(entries: AgentTraceEntry[], tools: ToolCallRecord[]): vo
 function groupTools(tools: ToolCallRecord[]): ToolGroup[] {
   const groups: ToolCallRecord[][] = [];
   for (const tool of tools) {
-    if (isProgressUpdateTool(tool.name)) continue;
+    if (isProgressUpdateTool(tool.name) || isReactionTool(tool.name)) continue;
     const current = groups[groups.length - 1];
     if (current && current[0].name === tool.name) current.push(tool);
     else groups.push([tool]);

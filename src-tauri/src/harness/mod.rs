@@ -1468,6 +1468,13 @@ fn agent_progress_prompt_applies(
     has_agent && channel_id.is_none() && task_id.is_none() && !subagent
 }
 
+/// `react_message` is an optional, user-facing meta-tool for agent surfaces:
+/// direct agent threads and channel threads (member, leader and DM). Task-owned
+/// threads and subagents never receive it.
+fn agent_reaction_tool_applies(has_agent: bool, task_id: Option<&str>, subagent: bool) -> bool {
+    has_agent && task_id.is_none() && !subagent
+}
+
 fn code_prompt_snapshot_key(
     base_key: &str,
     agent: Option<(&str, i64)>,
@@ -3142,6 +3149,27 @@ pub async fn run_turn(
                 guidance: crate::tools::progress::GUIDANCE,
             });
         }
+        if agent_reaction_tool_applies(
+            agent.is_some(),
+            conversation.task_id.as_deref(),
+            code_ctx.subagent,
+        ) {
+            if !code_tool_definitions_canonical
+                .iter()
+                .any(|tool| tool.name == crate::tools::reactions::NAME)
+            {
+                code_tool_definitions_canonical.push(crate::tools::reactions::definition());
+            }
+            if !code_tool_prompts_list
+                .iter()
+                .any(|prompt| prompt.name == crate::tools::reactions::NAME)
+            {
+                code_tool_prompts_list.push(code::prompt::ToolPrompt {
+                    name: crate::tools::reactions::NAME,
+                    guidance: crate::tools::reactions::GUIDANCE,
+                });
+            }
+        }
     }
     let code_snapshot = match (profile, code_context.as_ref()) {
         (TurnProfile::Code, Some(code_ctx)) => Some(code_prompt_snapshot(
@@ -4793,6 +4821,14 @@ pub async fn run_turn(
         .db
         .get_conversation(&conversation.id)?
         .or(Some(conversation.clone()));
+
+    // `react_message` updates the persisted user message (reactions) without
+    // touching this turn's in-memory snapshot. Reload it so the final `done`
+    // result does not overwrite the live reaction in the renderer.
+    let user_message = deps
+        .db
+        .get_message(&user_message.id)?
+        .unwrap_or(user_message);
 
     let result = TurnResult {
         user_message: user_message.clone(),
@@ -14235,6 +14271,231 @@ mod agent_loop_tests {
                 .iter()
                 .any(|name| name == crate::tools::progress::NAME),
             "Code layout should not receive progress_update: {code_tools:?}"
+        );
+    }
+
+    #[test]
+    fn agent_reaction_tool_scope_is_limited_to_user_facing_agent_turns() {
+        assert!(agent_reaction_tool_applies(true, None, false));
+        assert!(!agent_reaction_tool_applies(false, None, false));
+        assert!(!agent_reaction_tool_applies(true, Some("task"), false));
+        assert!(!agent_reaction_tool_applies(true, None, true));
+    }
+
+    fn reaction_streamer(emoji: &'static str, final_text: &'static str) -> ProviderStreamer {
+        let step = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        Arc::new(move |_request, sink| {
+            let step = step.clone();
+            Box::pin(async move {
+                if step.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                    emit(
+                        &sink,
+                        ProviderEvent::ToolCallStart {
+                            index: 0,
+                            id: "react-1".to_string(),
+                            name: crate::tools::reactions::NAME.to_string(),
+                        },
+                    );
+                    emit(
+                        &sink,
+                        ProviderEvent::ToolCallDone {
+                            index: 0,
+                            arguments: serde_json::json!({ "emoji": emoji }).to_string(),
+                        },
+                    );
+                    emit(&sink, ProviderEvent::Done);
+                } else {
+                    text_stream(&sink, final_text);
+                }
+                Ok(())
+            })
+        })
+    }
+
+    #[tokio::test]
+    async fn react_message_tool_is_scoped_to_agent_threads_and_channels() {
+        let temp = TempDb::new();
+        let (agent, direct) = progress_test_agent(&temp);
+        let reaction_channel = temp
+            .db
+            .create_agent_channel(
+                &crate::agents::AgentChannelInput {
+                    name: "Reaction channel".to_string(),
+                    member_ids: vec![agent.id.clone()],
+                    leader_agent_id: None,
+                    workspace_id: None,
+                },
+                crate::domain::now_ms(),
+            )
+            .expect("channel");
+        let channel_thread = temp
+            .db
+            .create_agent_conversation_in_channel(
+                &agent.id,
+                "Private channel thread",
+                Some(&reaction_channel.id),
+            )
+            .expect("channel thread");
+        let chat = temp
+            .db
+            .create_conversation("Chat", "opencode-go", "deepseek-v4.1-flash")
+            .expect("chat");
+        let (_workspace_dir, code_transcript) = code_workspace(&temp);
+
+        async fn offered_tools(temp: &TempDb, turn: TurnPayload) -> Vec<String> {
+            let requests: Arc<Mutex<Vec<CompletionRequest>>> = Arc::new(Mutex::new(Vec::new()));
+            let (emitter, _events) = channel();
+            run_turn(
+                deps(
+                    temp.db.clone(),
+                    capturing_streamer(requests.clone(), "Ok."),
+                ),
+                turn,
+                Settings::default(),
+                emitter,
+                CancellationToken::new(),
+            )
+            .await
+            .expect("turn");
+            let captured = requests.lock().expect("requests");
+            captured[0]
+                .tools
+                .iter()
+                .map(|tool| tool.name.clone())
+                .collect()
+        }
+
+        let direct_tools = offered_tools(&temp, payload(&direct, 1)).await;
+        assert!(
+            direct_tools
+                .iter()
+                .any(|name| name == crate::tools::reactions::NAME),
+            "direct agent missing react_message: {direct_tools:?}"
+        );
+        let channel_tools = offered_tools(&temp, payload(&channel_thread, 1)).await;
+        assert!(
+            channel_tools
+                .iter()
+                .any(|name| name == crate::tools::reactions::NAME),
+            "channel missing react_message: {channel_tools:?}"
+        );
+        let chat_tools = offered_tools(&temp, payload(&chat, 1)).await;
+        assert!(
+            !chat_tools
+                .iter()
+                .any(|name| name == crate::tools::reactions::NAME),
+            "Chat layout should not receive react_message: {chat_tools:?}"
+        );
+        let code_tools = offered_tools(&temp, code_payload(&code_transcript)).await;
+        assert!(
+            !code_tools
+                .iter()
+                .any(|name| name == crate::tools::reactions::NAME),
+            "Code layout should not receive react_message: {code_tools:?}"
+        );
+        // A normal turn without a reaction call stays untouched.
+        let stored = temp.db.list_messages(&direct.id).expect("messages");
+        assert!(
+            stored.iter().all(|message| message.reactions.is_empty()),
+            "ordinary turns must not add reactions"
+        );
+    }
+
+    #[tokio::test]
+    async fn react_message_saves_thread_reaction_and_emits_updated_user_message() {
+        let temp = TempDb::new();
+        let (agent, conversation) = progress_test_agent(&temp);
+        let (emitter, events) = channel();
+        let result = run_turn(
+            deps(
+                temp.db.clone(),
+                reaction_streamer("😻", "Que gato fofo!"),
+            ),
+            payload(&conversation, 5),
+            Settings::default(),
+            emitter,
+            CancellationToken::new(),
+        )
+        .await
+        .expect("turn");
+
+        assert_eq!(result.assistant_message.content.trim(), "Que gato fofo!");
+        assert_eq!(result.user_message.reactions.len(), 1);
+        assert_eq!(result.user_message.reactions[0].emoji, "😻");
+        assert_eq!(
+            result.user_message.reactions[0].agent_id.as_deref(),
+            Some(agent.id.as_str())
+        );
+        let stored = temp
+            .db
+            .get_message(&result.user_message.id)
+            .expect("read")
+            .expect("user message");
+        assert_eq!(stored.reactions, result.user_message.reactions);
+        let emitted = events.lock().expect("events");
+        assert!(
+            emitted.iter().any(|event| {
+                event.contains("\"type\":\"message_updated\"")
+                    && event.contains(&result.user_message.id)
+                    && event.contains("😻")
+            }),
+            "expected a live message_updated event for the user message: {emitted:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn react_message_persists_channel_reaction() {
+        let temp = TempDb::new();
+        let (agent, _direct) = progress_test_agent(&temp);
+        let reaction_channel = temp
+            .db
+            .create_agent_channel(
+                &crate::agents::AgentChannelInput {
+                    name: "Geral".to_string(),
+                    member_ids: vec![agent.id.clone()],
+                    leader_agent_id: None,
+                    workspace_id: None,
+                },
+                crate::domain::now_ms(),
+            )
+            .expect("channel");
+        let post = temp
+            .db
+            .append_agent_channel_message(&reaction_channel.id, "user", None, "Boa notícia!", &[], 10)
+            .expect("post");
+        let thread = temp
+            .db
+            .create_agent_conversation_in_channel(
+                &agent.id,
+                "#Geral · Progress",
+                Some(&reaction_channel.id),
+            )
+            .expect("channel thread");
+        let (emitter, _events) = channel();
+        let result = run_turn(
+            deps(
+                temp.db.clone(),
+                reaction_streamer("🎉", "Que ótimo!"),
+            ),
+            payload(&thread, 5),
+            Settings::default(),
+            emitter,
+            CancellationToken::new(),
+        )
+        .await
+        .expect("turn");
+
+        assert_eq!(result.assistant_message.content.trim(), "Que ótimo!");
+        let messages = temp
+            .db
+            .list_agent_channel_messages(&reaction_channel.id, Some(10))
+            .expect("messages");
+        let stored = messages.iter().find(|message| message.id == post.id).expect("post");
+        assert_eq!(stored.reactions.len(), 1);
+        assert_eq!(stored.reactions[0].emoji, "🎉");
+        assert_eq!(
+            stored.reactions[0].agent_id.as_deref(),
+            Some(agent.id.as_str())
         );
     }
 

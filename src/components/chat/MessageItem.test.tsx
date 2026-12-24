@@ -365,6 +365,38 @@ describe('MessageItem — mensagem normal do usuário (regressão)', () => {
   });
 });
 
+describe('MessageItem — reações do agente', () => {
+  it('mostra o selo de reação na bolha do usuário com o nome do agente', () => {
+    useAgentStore.setState({
+      agentsById: { 'agent-1': { id: 'agent-1', name: 'Ana' } as Agent },
+    });
+    useChatStore.setState({
+      conversations: [{ id: 'conv-agent', mode: 'agent', agentId: 'agent-1' } as Conversation],
+    });
+
+    const { container } = render(
+      <MessageItem
+        message={message({
+          id: 'm-reaction',
+          conversationId: 'conv-agent',
+          reactions: [{ emoji: '😻', agentId: 'agent-1', createdAt: 100 }],
+        })}
+        isStreaming={false}
+        isGroupStart
+      />,
+    );
+
+    expect(screen.getByText('Ajuste os arquivos.')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Ana reagiu com 😻' })).toBeTruthy();
+    expect(container.querySelector('[data-agent-reactions]')).not.toBeNull();
+  });
+
+  it('não mostra selo quando a mensagem não tem reações', () => {
+    const { container } = renderMessage(message());
+    expect(container.querySelector('[data-agent-reactions]')).toBeNull();
+  });
+});
+
 describe('MessageItem — diferenças do layout Code', () => {
   const cited = message({
     id: 'a-cited',
