@@ -551,6 +551,18 @@ describe('Clesson-derived design-system tokens', () => {
     expect(css).toMatch(
       /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ui-menu-item\[data-highlighted\]/,
     );
+    const agentCard =
+      css.match(/\.ui-menu-item\.ui-agent-row-card\[data-selected='true'\]\s*\{[^}]*\}/)?.[0] ??
+      '';
+    expect(agentCard).toContain('var(--agent-row-tint, var(--accent))');
+    expect(agentCard).toContain('color-mix(');
+    expect(agentCard).toContain('linear-gradient(');
+    expect(agentCard).toContain('var(--surface)');
+    expect(agentCard).toContain('var(--border)');
+    expect(agentCard).not.toContain('--accent-soft');
+    expect(css).toMatch(
+      /\.ui-menu-item\.ui-agent-row-card\[data-selected='true'\]:hover[^{]*\{[^}]*var\(--agent-row-tint, var\(--accent\)\)/,
+    );
     expect(css).toMatch(/\.ui-context-trigger\[data-tier='critical'\]\s*\{[^}]*var\(--danger-soft\)/);
     expect(css).toMatch(/\.ui-context-section\s*\{[^}]*color-mix\(/);
     expect(css).toMatch(/\.ui-context-bar\s*\{[^}]*var\(--surface-active\)/);

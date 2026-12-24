@@ -16,6 +16,7 @@ import {
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
+import { agentBubbleTint } from '@/lib/agentBubble';
 import { AgentActivityDialog } from './AgentActivityDialog';
 import { AgentConfirmDialog } from './AgentConfirmDialog';
 import { AgentChannelDialog } from './AgentChannelDialog';
@@ -895,6 +896,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
                         key={thread.id}
                         conversation={thread}
                         active={activeId === thread.id}
+                        tint={agentBubbleTint(allThreadsAgent.avatar)?.background ?? null}
                         sortable={sortable}
                         onSelect={() => {
                           openThread(allThreadsAgent, thread.id);

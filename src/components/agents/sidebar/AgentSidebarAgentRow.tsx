@@ -35,6 +35,7 @@ import {
   SIDEBAR_MORE_CLASS,
 } from '@/components/layout/sidebarStyles';
 import { Slot } from '@/components/plugins/ui/Slot';
+import { agentBubbleTint } from '@/lib/agentBubble';
 import { useChatStore } from '@/lib/store';
 import type { Agent, Conversation } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -44,7 +45,8 @@ import { AgentSidebarThreadRow } from './AgentSidebarThreadRow';
 import {
   AGENT_SIDEBAR_COUNTER_CLASS,
   AGENT_SIDEBAR_ITEM_CLASS,
-  agentSidebarScrimClass,
+  agentSidebarRowStyle,
+  agentSidebarScrimStyle,
 } from './agentSidebarStyles';
 
 const SHOWN_THREADS = 5;
@@ -131,6 +133,7 @@ export function AgentSidebarAgentRow({
   const { t } = useTranslation('agents');
   const threadsId = `agent-sidebar-threads-${agent.id}`;
   const hasThreads = threads.length > 0;
+  const rowTint = agentBubbleTint(agent.avatar)?.background ?? null;
   const computerLabel =
     agent.computerEnvironment === 'off'
       ? t('sidebar.computerOff')
@@ -148,6 +151,7 @@ export function AgentSidebarAgentRow({
       <div
         data-selected={active ? 'true' : undefined}
         data-no-scale="true"
+        style={agentSidebarRowStyle(rowTint)}
         className={cn('group', AGENT_SIDEBAR_ITEM_CLASS, 'gap-0.5 px-1 py-0.5')}
       >
         <button
@@ -167,7 +171,7 @@ export function AgentSidebarAgentRow({
               <span
                 className={cn(
                   'min-w-0 truncate text-[12.5px] font-medium leading-4',
-                  active ? 'text-accent' : 'text-foreground',
+                  active ? 'text-white' : 'text-foreground',
                 )}
               >
                 {agent.name}
@@ -223,11 +227,13 @@ export function AgentSidebarAgentRow({
 
         <span
           aria-hidden
+          style={agentSidebarScrimStyle(active)}
           className={cn(
             'pointer-events-none absolute inset-y-1 right-0 z-0 w-16 rounded-xl bg-linear-to-l to-transparent',
             'transition-opacity duration-150 motion-reduce:transition-none',
             'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:group-has-[[data-state=open]]:opacity-100',
-            agentSidebarScrimClass(active),
+            !active &&
+              'from-surface group-hover:from-surface-hover group-focus-within:from-surface-hover group-has-[[data-state=open]]:from-surface-hover',
           )}
         />
 
@@ -342,6 +348,7 @@ export function AgentSidebarAgentRow({
                         <AgentSidebarThreadRow
                           conversation={thread}
                           active={activeThreadId === thread.id}
+                          tint={rowTint}
                           sortable={threadSortable}
                           onSelect={() => onOpenThread(thread.id)}
                           onTogglePin={() => onToggleThreadPin(thread)}

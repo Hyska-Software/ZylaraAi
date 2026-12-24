@@ -42,6 +42,7 @@ import {
   useUiStore,
 } from '@/lib/store';
 import type { StreamingState } from '@/lib/store';
+import { DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
 import type { Agent, AgentChannel, Conversation } from '@/lib/types';
 import { AgentSidebar } from './AgentSidebar';
 
@@ -200,9 +201,12 @@ describe('AgentSidebar — gutter e rail do design system', () => {
     await expandAgentThreads();
     const label = await screen.findByText('Planejamento');
     const threadRow = label.closest('button');
-    expect(threadRow?.className).toContain('ui-sidebar-row');
+    expect(threadRow?.className).not.toContain('ui-sidebar-row');
     expect(threadRow?.className).toContain('rounded-2xl');
     expect(threadRow?.className).toContain('pr-9');
+    const threadShell = threadRow?.parentElement as HTMLElement;
+    expect(threadShell.className).toContain('ui-menu-item');
+    expect(threadShell.className).toContain('ui-agent-row-card');
 
     const channelRow = await screen.findByRole('button', { name: 'Lançamento' });
     expect(channelRow.className).toContain('ui-sidebar-row');
@@ -210,7 +214,7 @@ describe('AgentSidebar — gutter e rail do design system', () => {
     expect(channelRow.className).toContain('pr-9');
 
     // The gutter belongs to SidebarBody (px-3), so the scroller has no lateral
-    // padding and the active rail lands flush on the sidebar edge.
+    // padding and the thread cards keep the shared sidebar gutter.
     const scroller = threadRow?.closest('.overflow-y-auto');
     expect(scroller).not.toBeNull();
     expect(scroller?.className).not.toContain('px-3');
@@ -1039,13 +1043,37 @@ describe('AgentSidebar — Clesson rail design system', () => {
     const agentButton = screen.getByRole('button', { name: /^Irineu/ });
     const shell = agentButton.parentElement as HTMLElement;
     expect(shell.className).toContain('ui-menu-item');
+    expect(shell.className).toContain('ui-agent-row-card');
     expect(shell.className).not.toContain('ui-sidebar-row');
     expect(shell.className).toContain('rounded-2xl');
     expect(shell.getAttribute('data-selected')).toBe('true');
     expect(shell.getAttribute('data-active')).toBeNull();
+    const agentName = screen.getByText('Irineu');
+    expect(agentName.className).toContain('text-white');
   });
 
-  it('keeps the active rail on the thread and channel shells, separate from the drop container', async () => {
+  it('tints the selected agent card and thread list with the mascot color instead of a flat accent fill', async () => {
+    const colored = agent({ avatar: { ...DEFAULT_AGENT_AVATAR, color: 'blue' } });
+    useAgentStore.setState({ agentsById: { 'agent-1': colored } });
+    useChatStore.setState({ activeId: 'thread-1' });
+    render(<AgentSidebar />);
+
+    const agentButton = await screen.findByRole('button', { name: /^Irineu/ });
+    const shell = agentButton.parentElement as HTMLElement;
+    expect(shell.style.getPropertyValue('--agent-row-tint')).toBe('#5865F2');
+    const scrim = shell.querySelector('span.bg-linear-to-l') as HTMLElement | null;
+    expect(scrim?.style.backgroundImage).toContain('var(--agent-row-tint');
+
+    await expandAgentThreads();
+    const threadButton = (await screen.findByText('Planejamento')).closest('button') as HTMLElement;
+    const threadShell = threadButton.parentElement as HTMLElement;
+    expect(threadShell.className).toContain('ui-agent-row-card');
+    expect(threadShell.style.getPropertyValue('--agent-row-tint')).toBe('#5865F2');
+    expect(threadShell.getAttribute('data-selected')).toBe('true');
+    expect(threadButton.className).toContain('text-white');
+  });
+
+  it('uses the selected agent capsule on thread shells and keeps the channel rail, separate from the drop container', async () => {
     mocks.listAgentChannels.mockResolvedValue([channel()]);
     useChatStore.setState({ conversations: [thread()], activeId: 'thread-1' });
     useUiStore.setState({ activeChannelId: 'channel-1' });
@@ -1055,12 +1083,15 @@ describe('AgentSidebar — Clesson rail design system', () => {
     const label = await screen.findByText('Planejamento');
     const threadButton = label.closest('button') as HTMLElement;
     const threadShell = threadButton.parentElement as HTMLElement;
-    expect(threadShell.className).toContain('ui-sidebar-row');
-    expect(threadShell.getAttribute('data-active')).toBe('true');
-    expect(threadButton.className).toContain('text-accent');
+    expect(threadShell.className).toContain('ui-menu-item');
+    expect(threadShell.className).toContain('ui-agent-row-card');
+    expect(threadShell.className).not.toContain('ui-sidebar-row');
+    expect(threadShell.getAttribute('data-selected')).toBe('true');
+    expect(threadShell.getAttribute('data-active')).toBeNull();
+    expect(threadButton.className).toContain('text-white');
     const dropContainer = threadShell.parentElement as HTMLElement;
-    expect(dropContainer.className).not.toContain('ui-sidebar-row');
-    expect(dropContainer.getAttribute('data-active')).toBeNull();
+    expect(dropContainer.className).not.toContain('ui-menu-item');
+    expect(dropContainer.getAttribute('data-selected')).toBeNull();
 
     const channelButton = await screen.findByRole('button', { name: 'Lançamento' });
     const channelShell = channelButton.parentElement as HTMLElement;
