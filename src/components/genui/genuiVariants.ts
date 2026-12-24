@@ -2,6 +2,7 @@ import type { GenUIComponent } from '@/lib/genui/types';
 
 /** Tipos exclusivos do layout de Agentes (espelham `surfaces: ["agent"]`). */
 const AGENT_ONLY_TYPES = new Set([
+  'agentActionCard',
   'taskCard',
   'taskBoard',
   'handoffCard',

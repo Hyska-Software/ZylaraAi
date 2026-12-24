@@ -2908,6 +2908,12 @@ export interface Settings {
    */
   detailedAgentStepsEnabled?: boolean;
   /**
+   * New Agents conversation format: left-aligned bounded bubbles with Markdown,
+   * compact GenUI cards and artifact attachments. Absent means true (legacy
+   * settings upgrade to the new format).
+   */
+  agentBubbleMessagesEnabled?: boolean;
+  /**
    * Opt-in: the context manager popover (usage, composition, prompt cache)
    * shows only the essential lines. Session cost is unaffected.
    */

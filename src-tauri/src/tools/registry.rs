@@ -423,7 +423,7 @@ pub static CHAT_SPECS: [ToolSpec; 16] = [
 /* ------------------------------------------------------------------ */
 
 /// Ordem estável do catálogo Code (a ordem entra no prompt: não reordene).
-static CODE_SPECS: [&ToolSpec; 33] = [
+static CODE_SPECS: [&ToolSpec; 34] = [
     &code::fs_read::READ_FILE_SPEC,
     &code::fs_read::LIST_DIR_SPEC,
     &code::fs_read::SEARCH_FILES_SPEC,
@@ -444,6 +444,7 @@ static CODE_SPECS: [&ToolSpec; 33] = [
     &code::plan::ASK_USER_SPEC,
     &code::goal::GOAL_SPEC,
     &code::task::TASK_SPEC,
+    &CODE_ATTACH_FILE_SPEC,
     &CODE_WEB_SEARCH_SPEC,
     &CODE_FETCH_URL_SPEC,
     &CODE_LIST_SKILLS_SPEC,
@@ -461,6 +462,21 @@ static CODE_SPECS: [&ToolSpec; 33] = [
 
 /// Perfil Code reaproveita web/skills do Chat (`TOOLS.md` §2.7).
 static CODE_ADAPTED: &[TurnProfile] = &[TurnProfile::Code];
+
+/// Presents an existing workspace file in the conversation as an artifact.
+/// The tool appears in the Code catalog (Agents threads with a workspace use
+/// the same profile); `code_agent_allowed_tools` gates it by `file_access`.
+pub static CODE_ATTACH_FILE_SPEC: ToolSpec = ToolSpec {
+    name: crate::tools::attach_file::NAME,
+    description: "Attach an existing workspace file to this conversation as a downloadable artifact card.",
+    schema: crate::tools::attach_file::schema,
+    parallel: ParallelClass::PathLocked,
+    risk: RiskClass::Read,
+    mutating: false,
+    requires_workspace: true,
+    profiles: CODE_ADAPTED,
+    guidance: "Use `attach_file(path)` to present an existing file from the workspace in the conversation (e.g. a generated PDF, image or downloadable output). It copies the file into the app's artifacts and does not modify the workspace; prefer it over pasting file paths or binary content.",
+};
 
 pub static CODE_WEB_SEARCH_SPEC: ToolSpec = ToolSpec {
     name: "web_search",
@@ -641,6 +657,7 @@ pub enum ToolExec {
     AskUser,
     Goal,
     Task,
+    AttachFile,
     WebSearch,
     FetchUrl,
     ListSkills,
@@ -681,6 +698,7 @@ impl ToolExec {
             "ask_user" => Self::AskUser,
             "goal" => Self::Goal,
             "task" => Self::Task,
+            "attach_file" => Self::AttachFile,
             "web_search" => Self::WebSearch,
             "fetch_url" => Self::FetchUrl,
             "list_skills" => Self::ListSkills,
@@ -721,6 +739,7 @@ impl ToolExec {
             Self::AskUser => "ask_user",
             Self::Goal => "goal",
             Self::Task => "task",
+            Self::AttachFile => "attach_file",
             Self::WebSearch => "web_search",
             Self::FetchUrl => "fetch_url",
             Self::ListSkills => "list_skills",
@@ -779,7 +798,7 @@ mod tests {
     }
 
     #[test]
-    fn code_catalog_lists_the_thirty_three_tools_in_order() {
+    fn code_catalog_lists_the_thirty_four_tools_in_order() {
         assert_eq!(
             names(&code_spec_refs()),
             vec![
@@ -803,6 +822,7 @@ mod tests {
                 "ask_user",
                 "goal",
                 "task",
+                "attach_file",
                 "web_search",
                 "fetch_url",
                 "list_skills",
@@ -818,7 +838,7 @@ mod tests {
                 "mcp_manage",
             ]
         );
-        assert_eq!(code_specs().len(), 33);
+        assert_eq!(code_specs().len(), 34);
     }
 
     #[test]
@@ -929,7 +949,7 @@ mod tests {
     #[test]
     fn code_definitions_expose_wire_fields_only() {
         let definitions = definitions_for(TurnProfile::Code);
-        assert_eq!(definitions.len(), 33);
+        assert_eq!(definitions.len(), 34);
         for definition in &definitions {
             assert!(!definition.description.is_empty(), "{}", definition.name);
             assert_eq!(definition.parameters["type"], "object", "{}", definition.name);
@@ -948,6 +968,10 @@ mod tests {
         assert_eq!(spec("todo_write").parallel, ParallelClass::Exclusive);
         assert_eq!(spec("goal").parallel, ParallelClass::Exclusive);
         assert_eq!(spec("validate_ui").parallel, ParallelClass::Safe);
+        assert_eq!(spec("attach_file").parallel, ParallelClass::PathLocked);
+        assert!(!spec("attach_file").mutating);
+        assert!(spec("attach_file").requires_workspace);
+        assert_eq!(spec("attach_file").risk, RiskClass::Read);
 
         assert!(spec("write_file").mutating);
         assert!(!spec("read_file").mutating);

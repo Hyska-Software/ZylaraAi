@@ -61,6 +61,11 @@
       "description": "Muestra la línea de tiempo detallada de razonamiento y herramientas en el diseño Agentes y la línea de tiempo por llamada en Chat. Desactivado, el diseño Agentes muestra solo una animación mientras el agente trabaja y envía actualizaciones breves de progreso.",
       "aria": "Visor de pasos del agente"
     },
+    "agentBubbleMessages": {
+      "label": "Mensajes del agente en burbujas",
+      "description": "Muestra las respuestas de los agentes en burbujas compactas, con Markdown, tarjetas y archivos adjuntos. Desactívalo para usar el formato actual, a ancho completo.",
+      "aria": "Mensajes del agente en burbujas"
+    },
     "compactContextManager": {
       "label": "Gestor de contexto compacto",
       "description": "Muestra solo la información esencial en el panel de contexto: uso, composición y acierto de la caché de prompt. El coste de la sesión no cambia.",

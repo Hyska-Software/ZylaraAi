@@ -1638,6 +1638,27 @@ const TYPE_FIXTURES: Record<string, TypeFixture> = {
       expect(screen.getAllByText('Nota da linha').length).toBeGreaterThan(0);
     },
   },
+  agentActionCard: {
+    component: {
+      type: 'agentActionCard',
+      props: {
+        eyebrow: 'Tarefa programada',
+        title: 'Alerta vermelho',
+        description: 'Avisa quando houver alerta.',
+        icon: 'calendar',
+        tone: 'warning',
+      },
+      children: [
+        { type: 'actions', props: { items: [{ label: 'Ver tarefa programada', prompt: 'Mostre a tarefa.' }] } },
+      ],
+    },
+    assert: () => {
+      expect(screen.getByText('Alerta vermelho')).toBeTruthy();
+      expect(screen.getByText('Tarefa programada')).toBeTruthy();
+      expect(screen.getByText('Avisa quando houver alerta.')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Ver tarefa programada' })).toBeTruthy();
+    },
+  },
   taskCard: {
     component: { type: 'taskCard', props: { title: 'Tarefa de teste', status: 'review' } },
     assert: () => expect(screen.getByText('Tarefa de teste')).toBeTruthy(),

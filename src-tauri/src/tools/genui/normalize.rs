@@ -134,11 +134,13 @@ impl Normalizer<'_> {
             }
         };
 
-        if !spec.available_in(self.surface) {
+        if !self.contract.component_available_in(&spec, self.surface) {
             self.error(
                 codes::SURFACE_UNAVAILABLE,
                 format!("{path}.type"),
-                format!("Componente \"{type_value}\" disponível apenas no layout Agentes."),
+                format!(
+                    "Componente \"{type_value}\" não está disponível neste formato de conversa."
+                ),
             );
             return None;
         }

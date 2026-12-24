@@ -8,7 +8,7 @@
  *
  * O linter só roda quando a árvore normalizada não tem erros.
  */
-import { GENUI_CONTRACT, GENUI_RULE_MAP } from './contract';
+import { GENUI_CONTRACT, GENUI_RULE_MAP, ruleAvailableIn, type GenUISurface } from './contract';
 import { capDiagnostics } from './diagnostics';
 import { buildMindmap, readMindmapNodes } from './mindmap';
 import { asStringArray, propArray, propNumber, propObjectArray, propString } from './props';
@@ -133,11 +133,11 @@ function mermaidKind(source: string): string | null {
 }
 
 /** Roda todas as regras de design do contrato sobre uma árvore normalizada. */
-export function lintGenUI(spec: GenUISpec): GenUIDiagnostic[] {
+export function lintGenUI(spec: GenUISpec, surface: GenUISurface = 'chat'): GenUIDiagnostic[] {
   const diagnostics: GenUIDiagnostic[] = [];
   const push = (id: string, path: string): void => {
     const rule = GENUI_RULE_MAP.get(id);
-    if (!rule) return;
+    if (!rule || !ruleAvailableIn(rule, surface)) return;
     diagnostics.push({
       code: rule.id,
       severity: rule.severity,
@@ -298,7 +298,7 @@ export function lintGenUI(spec: GenUISpec): GenUIDiagnostic[] {
         break;
     }
 
-    if (['card', 'stack', 'grid', 'reveal'].includes(node.type) && children.length === 0) {
+    if (['card', 'stack', 'grid', 'reveal', 'agentActionCard'].includes(node.type) && children.length === 0) {
       push('ui.empty-container', path);
     }
 

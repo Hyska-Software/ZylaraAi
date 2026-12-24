@@ -7,7 +7,7 @@
  * sem copiar/editar e sem regenerar. Mensagens normais continuam idênticas.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
 import type { Agent, AgentAvatar, ChatMessage, Conversation } from '@/lib/types';
 import { useAgentStore, useAppStore, useChatStore, useUiStore, type StreamingState } from '@/lib/store';
@@ -50,14 +50,22 @@ function renderMessage(entry: ChatMessage, isStreaming = false) {
   return render(<MessageItem message={entry} isStreaming={isStreaming} isGroupStart />);
 }
 
+function setAgentBubbleFormat(value: boolean): void {
+  useAppStore.setState({
+    settings: { ...useAppStore.getState().settings, agentBubbleMessagesEnabled: value },
+  });
+}
+
 afterEach(() => {
   cleanup();
   useChatStore.setState({ streaming: null });
   useUiStore.setState({ layoutMode: 'chat' });
+  setAgentBubbleFormat(true);
 });
 
 describe('MessageItem — avatar do agente', () => {
-  it('usa o ícone do agente no layout Agentes em vez do logo do app', () => {
+  it('usa o ícone do agente no layout Agentes em vez do logo do app no formato atual', () => {
+    setAgentBubbleFormat(false);
     useUiStore.setState({ layoutMode: 'agent' });
     useChatStore.setState({
       conversations: [
@@ -93,7 +101,44 @@ describe('MessageItem — avatar do agente', () => {
     expect(container.querySelector('img[src*="zylara-mark"]')).toBeNull();
   });
 
-  it('anima o avatar do agente enquanto a mensagem está em streaming', () => {
+  it('oculta o avatar no formato em bolhas e renderiza Markdown na bolha limitada', () => {
+    useUiStore.setState({ layoutMode: 'agent' });
+    useChatStore.setState({
+      conversations: [
+        { id: 'conv-agent', agentId: 'agent-1' } as Conversation,
+      ],
+    });
+    useAgentStore.setState({
+      agentsById: {
+        'agent-1': {
+          id: 'agent-1',
+          avatar: { kind: 'emoji', value: '🔎', shape: 'rounded' },
+        } as Agent,
+      },
+    });
+
+    const { container } = render(
+      <MessageItem
+        message={message({
+          id: 'a-agent-bubble',
+          conversationId: 'conv-agent',
+          role: 'assistant',
+          content: '**Pronto.** Resposta em Markdown.',
+        })}
+        isStreaming={false}
+        isGroupStart
+      />,
+    );
+
+    expect(screen.queryByText('🔎')).toBeNull();
+    const bubble = container.querySelector('[data-agent-bubble-kind="answer"]');
+    expect(bubble?.className).toContain('ui-agent-message-bubble');
+    expect(bubble?.className).toContain('max-w-[80%]');
+    expect(bubble?.querySelector('strong')?.textContent).toBe('Pronto.');
+  });
+
+  it('anima o avatar do agente enquanto a mensagem está em streaming no formato atual', () => {
+    setAgentBubbleFormat(false);
     useUiStore.setState({ layoutMode: 'agent' });
     useChatStore.setState({
       conversations: [{ id: 'conv-agent', agentId: 'agent-1' } as Conversation],
@@ -520,8 +565,8 @@ describe('MessageItem — modo silencioso no layout Agentes', () => {
     expect(screen.getAllByRole('status')).toHaveLength(1);
   });
 
-  it('mantém o feedback do agente junto da resposta final, sem mostrador de trabalho', () => {
-    render(
+  it('mantém o feedback do agente como bolha própria antes da resposta final, sem mostrador de trabalho', () => {
+    const { container } = render(
       <MessageItem
         message={quietAssistant({
           content: 'Resposta final.',
@@ -549,12 +594,11 @@ describe('MessageItem — modo silencioso no layout Agentes', () => {
       />,
     );
 
-    expect(
-      within(
-        screen.getByRole('list', { name: 'Atualizações de progresso do agente' }),
-      ).getByText('Vou revisar os testes antes de concluir.'),
-    ).toBeTruthy();
-    expect(screen.getByText('Resposta final.')).toBeTruthy();
+    const progress = container.querySelector('[data-agent-bubble-kind="progress"]');
+    const answer = container.querySelector('[data-agent-bubble-kind="answer"]');
+    expect(progress?.textContent).toContain('Vou revisar os testes antes de concluir.');
+    expect(answer?.textContent).toContain('Resposta final.');
+    expect(screen.queryByRole('list', { name: 'Atualizações de progresso do agente' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Trabalhou/ })).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
   });

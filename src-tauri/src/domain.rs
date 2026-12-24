@@ -1558,6 +1558,10 @@ pub struct Settings {
     /// When true, chat keeps the expanded agent-step timeline with per-call
     /// details instead of the compact scrollable action list.
     pub detailed_agent_steps_enabled: bool,
+    /// New conversational format of the Agents layout: left-aligned bounded
+    /// bubbles with Markdown, GenUI cards and artifact attachments. False keeps
+    /// the previous full-width transcript. Legacy files default to true.
+    pub agent_bubble_messages_enabled: bool,
     /// Opt-in: the context manager popover (usage, composition, prompt cache)
     /// shows only the essential lines. Session cost is unaffected.
     pub compact_context_manager: bool,
@@ -1817,6 +1821,7 @@ impl Default for Settings {
             reduce_motion: false,
             thinking_collapsed_by_default: false,
             detailed_agent_steps_enabled: false,
+            agent_bubble_messages_enabled: true,
             compact_context_manager: false,
             legacy_layout_enabled: false,
             reasoning_slider_enabled: false,
@@ -3528,6 +3533,24 @@ mod tests {
         let json = serde_json::to_value(&enabled).expect("serialize settings");
         assert_eq!(json["detailedAgentStepsEnabled"], true);
         assert!(json.get("detailed_agent_steps_enabled").is_none());
+    }
+
+    #[test]
+    fn settings_agent_bubble_messages_default_to_true_and_use_camel_case() {
+        // The bubble conversation format is the default; absent fields keep the
+        // new format for existing settings files.
+        let settings: Settings = serde_json::from_str("{}").expect("Settings with defaults");
+        assert!(settings.agent_bubble_messages_enabled);
+        assert!(Settings::default().agent_bubble_messages_enabled);
+
+        let disabled: Settings =
+            serde_json::from_str(r#"{"agentBubbleMessagesEnabled":false}"#)
+                .expect("disable agent bubble messages");
+        assert!(!disabled.agent_bubble_messages_enabled);
+
+        let json = serde_json::to_value(&disabled).expect("serialize settings");
+        assert_eq!(json["agentBubbleMessagesEnabled"], false);
+        assert!(json.get("agent_bubble_messages_enabled").is_none());
     }
 
     #[test]

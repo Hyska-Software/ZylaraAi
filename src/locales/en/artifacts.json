@@ -67,6 +67,8 @@
   },
   "card": {
     "open": "Open",
+    "openNamed": "Open {{name}}",
+    "previewAlt": "Preview of {{name}}",
     "openExternalNamed": "Open {{name}} in the default app",
     "saveAs": "Save as…",
     "saveNamed": "Save {{name}} as…",

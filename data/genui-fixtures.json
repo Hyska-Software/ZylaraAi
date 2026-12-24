@@ -5185,9 +5185,95 @@
       ]
     },
     {
-      "name": "appCall rejeitado no Code",
-      "source": "{\"components\":[{\"type\":\"appCall\",\"props\":{\"app\":\"Gmail\",\"status\":\"done\"}}]}",
-      "surface": "code",
+      "name": "agentActionCard no formato em bolhas do Agente",
+      "source": "{\"components\":[{\"type\":\"agentActionCard\",\"props\":{\"eyebrow\":\"Tarefa programada\",\"title\":\"Alerta vermelho do INMET\",\"description\":\"Avisa somente quando houver alerta vermelho.\",\"icon\":\"calendar\",\"tone\":\"warning\"},\"children\":[{\"type\":\"actions\",\"props\":{\"items\":[{\"label\":\"Ver tarefa programada\",\"prompt\":\"Mostre a tarefa programada.\",\"tone\":\"primary\"}]}}]}]}",
+      "surface": "agent_bubble",
+      "normalized": {
+        "components": [
+          {
+            "type": "agentActionCard",
+            "props": {
+              "eyebrow": "Tarefa programada",
+              "title": "Alerta vermelho do INMET",
+              "description": "Avisa somente quando houver alerta vermelho.",
+              "icon": "calendar",
+              "tone": "warning"
+            },
+            "children": [
+              {
+                "type": "actions",
+                "props": {
+                  "items": [
+                    {
+                      "label": "Ver tarefa programada",
+                      "prompt": "Mostre a tarefa programada.",
+                      "tone": "primary"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "agent_bubble aceita stack, progress e checklist",
+      "source": "{\"components\":[{\"type\":\"stack\",\"children\":[{\"type\":\"progress\",\"props\":{\"value\":40,\"max\":100,\"label\":\"Andamento\"}},{\"type\":\"checklist\",\"props\":{\"items\":[{\"label\":\"Revisar dados\",\"status\":\"done\"},{\"label\":\"Gerar relatório\",\"status\":\"active\"}]}}]}]}",
+      "surface": "agent_bubble",
+      "normalized": {
+        "components": [
+          {
+            "type": "stack",
+            "children": [
+              {
+                "type": "progress",
+                "props": {
+                  "value": 40,
+                  "max": 100,
+                  "label": "Andamento"
+                }
+              },
+              {
+                "type": "checklist",
+                "props": {
+                  "items": [
+                    {
+                      "label": "Revisar dados",
+                      "status": "done"
+                    },
+                    {
+                      "label": "Gerar relatório",
+                      "status": "active"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "card rejeitado no formato em bolhas do Agente",
+      "source": "{\"components\":[{\"type\":\"card\",\"props\":{\"title\":\"Painel\"},\"children\":[{\"type\":\"stat\",\"props\":{\"label\":\"Receita\",\"value\":\"R$ 10 mi\"}}]}]}",
+      "surface": "agent_bubble",
+      "errors": [
+        "ui.surface-unavailable"
+      ]
+    },
+    {
+      "name": "routineCard rejeitado no formato em bolhas do Agente",
+      "source": "{\"components\":[{\"type\":\"routineCard\",\"props\":{\"title\":\"Resumo diário\",\"schedule\":\"daily\"}}]}",
+      "surface": "agent_bubble",
+      "errors": [
+        "ui.surface-unavailable"
+      ]
+    },
+    {
+      "name": "taskBoard rejeitado no formato em bolhas do Agente",
+      "source": "{\"components\":[{\"type\":\"taskBoard\",\"props\":{\"items\":[{\"title\":\"Revisar\",\"status\":\"review\"}]}}]}",
+      "surface": "agent_bubble",
       "errors": [
         "ui.surface-unavailable"
       ]

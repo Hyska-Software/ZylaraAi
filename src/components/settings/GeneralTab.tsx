@@ -159,6 +159,19 @@ export function GeneralTab() {
         </SettingRow>
 
         <SettingRow
+          label={t('general.agentBubbleMessages.label')}
+          description={t('general.agentBubbleMessages.description')}
+        >
+          <Switch
+            checked={settings.agentBubbleMessagesEnabled !== false}
+            onCheckedChange={(checked) =>
+              void saveSettings({ agentBubbleMessagesEnabled: checked })
+            }
+            aria-label={t('general.agentBubbleMessages.aria')}
+          />
+        </SettingRow>
+
+        <SettingRow
           label={t('general.compactContextManager.label')}
           description={t('general.compactContextManager.description')}
         >

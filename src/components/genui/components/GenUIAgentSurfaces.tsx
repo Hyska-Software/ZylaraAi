@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui';
 import { badgeTone, isLiveStatus, type GenUITone } from '../genuiTone';
 import type { GenUINodeProps } from './GenUILayout';
 import { ExternalButton, uiText } from './GenUIMedia';
+import { genUIIcon } from '../icons';
 
 const TASK_ORDER = [
   'running',
@@ -51,6 +52,63 @@ function Meta({ children }: { children: ReactNode }) {
 
 function ToneRail({ tone }: { tone: GenUITone }) {
   return <span aria-hidden data-tone={tone} className="genui-tone-rail" />;
+}
+
+/* ------------------------------ agentActionCard -------------------------- */
+
+export function GenUIAgentActionCard({ props, children }: GenUINodeProps) {
+  const title = propString(props, 'title');
+  if (!title) return null;
+  const eyebrow = propString(props, 'eyebrow');
+  const description = propString(props, 'description');
+  const rawTone = propString(props, 'tone', 'neutral');
+  const tone: Exclude<GenUITone, 'outline'> = [
+    'neutral',
+    'accent',
+    'success',
+    'warning',
+    'danger',
+  ].includes(rawTone)
+    ? (rawTone as Exclude<GenUITone, 'outline'>)
+    : 'neutral';
+  const Icon = genUIIcon(propString(props, 'icon'));
+
+  return (
+    <section
+      data-tone={tone}
+      className="genui-card genui-reveal genui-pad relative flex min-w-0 flex-col gap-2.5"
+      aria-label={title}
+    >
+      <ToneRail tone={tone} />
+      <div className="flex min-w-0 items-start gap-2.5">
+        {Icon ? (
+          <span
+            aria-hidden
+            data-tone={tone}
+            className="genui-marker-tile size-8 shrink-0"
+          >
+            <Icon className="size-4" strokeWidth={1.8} />
+          </span>
+        ) : null}
+        <div className="min-w-0 flex-1">
+          {eyebrow ? (
+            <p className="text-[10.5px] font-medium uppercase tracking-wide text-foreground-subtle">
+              {eyebrow}
+            </p>
+          ) : null}
+          <h4 className="min-w-0 break-words text-[13px] font-semibold leading-snug text-foreground">
+            {title}
+          </h4>
+          {description ? (
+            <p className="mt-0.5 min-w-0 break-words text-[11.5px] leading-relaxed text-foreground-muted">
+              {description}
+            </p>
+          ) : null}
+        </div>
+      </div>
+      {children ? <div className="flex min-w-0 flex-col gap-2">{children}</div> : null}
+    </section>
+  );
 }
 
 /* -------------------------------- taskCard ------------------------------- */

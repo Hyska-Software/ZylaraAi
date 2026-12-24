@@ -217,7 +217,7 @@ function normalizeComponent(
       ctx,
       'ui.surface-unavailable',
       `${path}.type`,
-      `Componente "${type}" disponível apenas no layout Agentes.`,
+      `Componente "${type}" não está disponível neste formato de conversa.`,
     );
     return null;
   }

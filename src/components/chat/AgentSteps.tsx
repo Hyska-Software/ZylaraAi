@@ -83,6 +83,12 @@ export interface AgentStepsProps {
   phase: AgentStepsPhase | null;
   /** Turn start timestamp, used by the live counter. */
   startedAt?: number | null;
+  /**
+   * The caller renders narration and progress updates as agent bubbles, so
+   * this component only keeps the quiet working indicator (or the detailed
+   * timeline when explicitly enabled) and never duplicates the feed.
+   */
+  bubbleFormat?: boolean;
   className?: string;
 }
 
@@ -450,7 +456,14 @@ function CompactTraceRows({
  * it took (web searches, pages read, files created), replacing the old
  * stand-alone reasoning block and tool cards.
  */
-export function AgentSteps({ message, streaming, phase, startedAt, className }: AgentStepsProps) {
+export function AgentSteps({
+  message,
+  streaming,
+  phase,
+  startedAt,
+  bubbleFormat = false,
+  className,
+}: AgentStepsProps) {
   const { t, i18n } = useTranslation('chat');
   const reduceMotion = useReduceMotion();
   // `buildAgentTrace` resolves localized labels, so the language is a dependency.
@@ -535,14 +548,17 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
     // working pill with the current tool activity. The detailed step viewer is
     // opt-in through Settings → General.
     if (layoutMode === 'agent' && !detailedSteps) {
-      const narration = blocks.filter(
-        (block): block is Extract<AgentResponseBlock, { kind: 'text' }> =>
-          block.kind === 'text',
-      );
+      const narration = bubbleFormat
+        ? []
+        : blocks.filter(
+            (block): block is Extract<AgentResponseBlock, { kind: 'text' }> =>
+              block.kind === 'text',
+          );
+      const showProgressFeed = !bubbleFormat && progressUpdates.length > 0;
       const contentEmpty = (message.content ?? '').trim().length === 0;
       const quietWorking =
         streaming && (contentEmpty || (phase !== null && phase !== 'text'));
-      if (narration.length === 0 && progressUpdates.length === 0 && !quietWorking) return null;
+      if (narration.length === 0 && !showProgressFeed && !quietWorking) return null;
       const activity = quietWorking ? describeTraceActivity(entries) : null;
       const liveTool = activity?.kind === 'tool' && activity.running ? activity : null;
       const liveStatus = liveTool
@@ -555,9 +571,7 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
               <Markdown content={block.text} />
             </div>
           ))}
-          {progressUpdates.length > 0 ? (
-            <AgentProgressFeed updates={progressUpdates} />
-          ) : null}
+          {showProgressFeed ? <AgentProgressFeed updates={progressUpdates} /> : null}
           {quietWorking ? (
             <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
               <AgentActivityDots
@@ -581,7 +595,9 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
         : streaming && phase !== 'text'
           ? [{ kind: 'execution', entries: [], durationMs: 0 }]
           : [];
-    if (layoutMode !== 'agent' || progressUpdates.length === 0) {
+    const showProgressFeed =
+      layoutMode === 'agent' && !bubbleFormat && progressUpdates.length > 0;
+    if (!showProgressFeed) {
       if (timelineBlocks.length === 0) return null;
       return (
         <SegmentedTimeline

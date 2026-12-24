@@ -80,14 +80,17 @@ pub enum Severity {
     Warning,
 }
 
-/// Layout where the block is being validated/rendered. Agent-only components
-/// are rejected in Chat and Code by `validate_ui` and by the renderer.
+/// Layout where the block is being validated/rendered. `AgentBubble` is the
+/// compact catalog used to generate/validate Agents-layout messages; the
+/// renderer keeps using `Agent` (permissive) so already-saved blocks keep
+/// rendering when the visual format toggles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum GenUiSurface {
     #[default]
     Chat,
     Code,
     Agent,
+    AgentBubble,
 }
 
 impl GenUiSurface {
@@ -96,12 +99,14 @@ impl GenUiSurface {
             Self::Chat => "chat",
             Self::Code => "code",
             Self::Agent => "agent",
+            Self::AgentBubble => "agent_bubble",
         }
     }
 
     pub fn parse(value: &str) -> Self {
         match value {
             "agent" => Self::Agent,
+            "agent_bubble" => Self::AgentBubble,
             "code" => Self::Code,
             _ => Self::Chat,
         }
@@ -376,7 +381,8 @@ pub fn analyze_with_for(
 
     let spec = json!({ "components": normalized_components });
     // O lint só roda quando não há erros estruturais (igual ao lado TS).
-    sink.diagnostics.extend(lint::lint(contract, &spec));
+    sink.diagnostics
+        .extend(lint::lint(contract, &spec, surface));
 
     Analysis {
         diagnostics: sink.diagnostics,
@@ -871,6 +877,29 @@ mod tests {
         let response: Value = serde_json::from_str(&chat.content).expect("resposta JSON");
         assert_eq!(response["ok"], json!(false));
         assert_eq!(response["errors"][0]["code"], json!(codes::SURFACE_UNAVAILABLE));
+    }
+
+    #[test]
+    fn agent_bubble_surface_accepts_only_the_compact_catalog() {
+        let valid = json!({
+            "block": r#"{"components":[{"type":"agentActionCard","props":{"title":"Tarefa programada"}}]}"#
+        });
+        let outcome = run(&valid, GenUiSurface::AgentBubble);
+        let response: Value = serde_json::from_str(&outcome.content).expect("resposta JSON");
+        assert_eq!(response["ok"], json!(true));
+
+        let excluded = json!({
+            "block": r#"{"components":[{"type":"card","props":{"title":"Painel"}}]}"#
+        });
+        let outcome = run(&excluded, GenUiSurface::AgentBubble);
+        let response: Value = serde_json::from_str(&outcome.content).expect("resposta JSON");
+        assert_eq!(response["ok"], json!(false));
+        assert_eq!(response["errors"][0]["code"], json!(codes::SURFACE_UNAVAILABLE));
+
+        // O parser legado continua permissivo para mensagens já salvas.
+        let legacy = run(&excluded, GenUiSurface::Agent);
+        let response: Value = serde_json::from_str(&legacy.content).expect("resposta JSON");
+        assert_eq!(response["ok"], json!(true));
     }
 
     #[test]

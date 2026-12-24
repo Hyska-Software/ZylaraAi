@@ -184,7 +184,7 @@ the transcript.
 `AgentCapabilities` only **removes** access:
 
 - `webSearch` → gate for `web_search`;
-- `fileAccess` → gate for `create_file`;
+- `fileAccess` → gate for `create_file` and `attach_file`;
 - `codeExecution` → gate for `run_code` (in addition to the global gate);
 - `shellExecution` (default off) → per-agent gate for `run_command`, `run_checks` and job tools; it is separate from `codeExecution` and also requires the global `Settings.shellEnabled` gate plus an explicit trusted workspace;
 - `delegation` → gate for `delegate_task`/`handoff_task`/`send_message`; the owner
@@ -321,27 +321,48 @@ the renderer sends the Chat profile and the conversation has no folder selected:
   asks the agent to keep working. When it deems an update important, it calls
   the `progress_update` meta-tool (1–400 chars) in the same tool batch as its
   next work tool; the call is persisted in `tool_calls` for replay and renders
-  as plain-text feedback, never as a tool row or work block. Simple requests
-  can get a direct answer. Channels, internal tasks and subagents do not
-  receive `progress_update`; the model loop continues after a progress call
-  even if the model sends it alone.
-- In the Agents transcript, the detailed per-response work timeline is opt-in
-  through Settings → General → **Agent step viewer**
-  (`detailedAgentStepsEnabled`, off by default). When off, execution/work blocks
-  and the awaiting/retry capsules are hidden: `progress_update` feedback and
-  legacy `TraceStep.text` narration render as normal text and, while the agent
-  works without answer text streaming, a three-dot pill with the current
-  running tool activity is shown. Turning it on restores the “Trabalhou por…”
-  timeline; `progress_update` stays filtered from technical rows and Markdown
-  export. Channels keep the active responder avatar(s) next to the shared dots.
-- The global Settings instructions and the trusted repository rules
-  also reach threads and channels: precedence base → project → persona →
-  global instructions. Changing them produces a new snapshot; the persona remains
+  as feedback (bubble-format: its own Markdown bubble, never a tool row or work
+  block; legacy format: plain-text feed). Simple requests can get a direct answer.
+  Channels, internal tasks and subagents do not receive `progress_update`; the
+  model loop continues after a progress call even if the model sends it alone.
+- The global Settings instructions and the trusted repository rules also reach
+  threads and channels: precedence base → project → persona → global
+  instructions. Changing them produces a new snapshot; the persona remains
   configuration, not authorization.
-- The Agents layout uses the Code profile; the generative UI section of the Code prompt
-  applies to threads and channels, and `ui` blocks render inline. The agent should
-  prefer a `ui` block whenever it deems it viable and the response has structured
-  data.
+- **Conversation format (Agents layout):** the default bubble format is controlled
+  by Settings → General → **Agent message bubbles**
+  (`agentBubbleMessagesEnabled`, default `true`). Agent replies render in
+  left-aligned bounded bubbles (`w-fit max-w-[80%]`, real Markdown); 1:1 threads
+  hide the agent avatar in this format while channels keep the responding agent's
+  avatar and name. Turning the setting off restores the previous full-width
+  unframed format; Chat and Code are unchanged. Top-level `ui` fences and real
+  artifacts render as standalone cards in the same left column, never inside a
+  text bubble. `progress_update` feedback and trace narration render as separate
+  bubbles before the answer; the three-dot working pill sits below them while
+  the agent works. In both formats, the detailed per-response work timeline is
+  opt-in through Settings → General → **Agent step viewer**
+  (`detailedAgentStepsEnabled`, off by default); when off, execution/work blocks
+  and awaiting/retry capsules are hidden. Turning it on restores the
+  “Trabalhou por…” timeline; `progress_update` stays filtered from technical
+  rows and Markdown export. Channels keep the active responder avatar(s) next
+  to the shared dots.
+- **GenUI in Agents:** all Agents-layout generation (threads, channels and agent
+  runs) validates and prompts against the compact `agent_bubble` surface: only
+  `stack`, `actions`, `choices`, `checklist`, `progress`, `stat` and the new
+  `agentActionCard` are allowed; other components return
+  `ui.surface-unavailable`. Chat, Code and the legacy `agent`/renderer parser
+  keep the full catalog for compatibility and stored history. Files are never
+  GenUI cards.
+- **Agent attachments:** artifacts created by `create_file`/`run_code` stay
+  linked to the assistant message via `message_id`. `attach_file(path)` copies
+  an existing trusted-workspace file into the app-owned artifact store (linked
+  to the current conversation/message, no workspace mutation; relative path,
+  traversal/symlink-safe, 25 MB cap) so it appears as an inline attachment card
+  in 1:1 agent threads with image thumbnail or lazy first-PDF-page preview, kind
+  icon fallback and open/save actions. Channel messages do not carry artifact
+  links yet, so inline agent attachments remain a 1:1-thread feature. The tool
+  is gated by `fileAccess` and appears in the Code catalog (Agents with a
+  workspace share that profile).
 - With an explicit folder, FS/shell/git/jobs/plan/goal/subagent tools,
   approval policy, journal/diff and jobs follow Code, subject to `shellExecution`,
   the global `Settings.shellEnabled` gate and normal permission/approval rules.

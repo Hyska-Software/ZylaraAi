@@ -45,11 +45,13 @@ export type GenUIComponentKind = 'leaf' | 'container';
 export type GenUIComponentCategory = 'layout' | 'data' | 'content' | 'interaction' | 'agent' | 'plugin';
 
 /** Layout where a block is validated/rendered. */
-export type GenUISurface = 'chat' | 'code' | 'agent';
+export type GenUISurface = 'chat' | 'code' | 'agent' | 'agent_bubble';
 
 export interface GenUISurfacesSpec {
   values: GenUISurface[];
   default: GenUISurface[];
+  /** Compact allowlist per surface; absent surfaces accept every component. */
+  catalogs?: Partial<Record<GenUISurface, string[]>>;
 }
 
 export interface GenUIComponentSpec {
@@ -65,9 +67,15 @@ export interface GenUIComponentSpec {
   props: Record<string, GenUIPropSpec>;
 }
 
-/** Universal components have no `surfaces`; agent-only ones declare `['agent']`. */
+/**
+ * Universal components have no `surfaces`; agent-only ones declare `['agent']`.
+ * A surface with a compact `catalog` further restricts the allowlist (the
+ * renderer's legacy surfaces have no catalog and stay permissive).
+ */
 export function componentAvailableIn(spec: GenUIComponentSpec, surface: GenUISurface): boolean {
-  return !spec.surfaces || spec.surfaces.includes(surface);
+  if (spec.surfaces && !spec.surfaces.includes(surface)) return false;
+  const catalog = GENUI_CONTRACT.surfaces.catalogs?.[surface];
+  return !catalog || catalog.includes(spec.type);
 }
 
 export type GenUIDesignRuleCategory = 'structure' | 'data' | 'copy' | 'interaction' | 'a11y';
@@ -83,6 +91,8 @@ export interface GenUIDesignRule {
   hint: string;
   /** Regra curta e imperativa usada no system prompt. */
   prompt: string;
+  /** Optional surface restriction; absent means the rule applies everywhere. */
+  surfaces?: GenUISurface[];
 }
 
 export interface GenUIActionKindSpec {
@@ -157,6 +167,11 @@ export const GENUI_DIAGNOSTICS_PER_CODE = GENUI_CONTRACT.limits.diagnosticsPerCo
 export const GENUI_RULE_MAP: ReadonlyMap<string, GenUIDesignRule> = new Map(
   GENUI_CONTRACT.rules.map((rule) => [rule.id, rule]),
 );
+
+/** Rules restricted to other surfaces do not lint/emit in `surface`. */
+export function ruleAvailableIn(rule: GenUIDesignRule, surface: GenUISurface): boolean {
+  return !rule.surfaces || rule.surfaces.includes(surface);
+}
 
 /**
  * Cap do rótulo de aba (`tabs.props.label` é metadado, declarado no contrato

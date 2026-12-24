@@ -134,6 +134,32 @@ pub fn build_system_prompt_with_sections(
     project_section: Option<&str>,
     agent_section: Option<&str>,
 ) -> String {
+    build_system_prompt_with_sections_and_surface(
+        model,
+        options,
+        settings,
+        skills,
+        session_date,
+        project_section,
+        agent_section,
+        GenUiSurface::Chat,
+    )
+}
+
+/// Chat prompt with an explicit GenUI surface. Agent threads that use the Chat
+/// profile (no workspace) pass `AgentBubble`; normal Chat keeps `Chat`, so the
+/// legacy prompt snapshots stay byte-identical.
+#[allow(clippy::too_many_arguments)]
+pub fn build_system_prompt_with_sections_and_surface(
+    model: &ModelInfo,
+    options: &TurnOptions,
+    settings: &Settings,
+    skills: &[Skill],
+    session_date: &str,
+    project_section: Option<&str>,
+    agent_section: Option<&str>,
+    genui_surface: GenUiSurface,
+) -> String {
     build_system_prompt_inner(
         model,
         options,
@@ -142,6 +168,7 @@ pub fn build_system_prompt_with_sections(
         session_date,
         project_section,
         agent_section,
+        genui_surface,
     )
 }
 
@@ -153,6 +180,7 @@ fn build_system_prompt_inner(
     session_date: &str,
     project_section: Option<&str>,
     agent_section: Option<&str>,
+    genui_surface: GenUiSurface,
 ) -> String {
     let model_name = model.name.as_str();
     let language = crate::i18n::language_meta(&settings.locale).prompt_name;
@@ -199,7 +227,7 @@ fn build_system_prompt_inner(
     );
     prompt.push_str(&markdown_formatting_section(settings.genui_enabled));
     if settings.genui_enabled {
-        prompt.push_str(&generative_ui_section(contract::contract(), GenUiSurface::Chat));
+        prompt.push_str(&generative_ui_section(contract::contract(), genui_surface));
     }
     prompt.push_str(
         "# Files and artifacts\n\
@@ -621,6 +649,9 @@ fn generative_ui_section_with(
     markdown_section: Option<&str>,
     surface: GenUiSurface,
 ) -> String {
+    if surface == GenUiSurface::AgentBubble {
+        return generative_ui_section_agent_bubble(contract, budget);
+    }
     let limits = &contract.limits;
     let categories: Vec<&str> = contract
         .categories()
@@ -833,6 +864,164 @@ fn generative_ui_section_with(
          resolve the design warnings when possible.\n\
          - `validate_ui` does not count toward the {budget}; ideally at most 2 times \
          per response.\n\
+         - Only emit the block after `validate_ui` returns `ok: true` with complete JSON — the block \
+         does not render when there are errors.\n\n",
+    ));
+
+    section
+}
+
+/// Compact prompt for the Agents bubble format. It is intentionally separate
+/// from the legacy section: the model sees only the seven bubble-safe
+/// components, their rules and one canonical example — never names of
+/// dashboards/charts or rich cards that `validate_ui` rejects on this surface.
+fn generative_ui_section_agent_bubble(contract: &Contract, budget: &str) -> String {
+    let surface = GenUiSurface::AgentBubble;
+    let categories: Vec<&str> = contract
+        .categories()
+        .into_iter()
+        .filter(|category| {
+            contract
+                .components_by_category(category)
+                .into_iter()
+                .any(|component| contract.component_available_in(component, surface))
+        })
+        .collect();
+    let component_count = contract
+        .components
+        .iter()
+        .filter(|component| contract.component_available_in(component, surface))
+        .count();
+    let limits = &contract.limits;
+    let mut section = String::with_capacity(5_000);
+    section.push_str("# Generative UI (`ui` blocks)\n");
+    section.push_str(contract.prompt_intro.trim());
+    section.push_str("\n\n");
+
+    section.push_str("## When to use\n");
+    section.push_str(
+        "- This is the compact Agents conversation format: use a `ui` block only when a short \
+         structured card, status, choice or next step is clearer than plain text.\n\
+         - Text, explanations, tables and code stay in Markdown; files are delivered as real \
+         artifacts, not UI blocks.\n\
+         - Prefer at most one `ui` block per response. Use `agentActionCard` for a scheduled task \
+         or notice, and `actions` for 1–4 concrete next steps (they only fill the composer).\n",
+    );
+    section.push_str(&format!(
+        "- Contract catalog: {} components in {} categories — {}.\n",
+        component_count,
+        categories.len(),
+        categories
+            .iter()
+            .map(|category| {
+                let types: Vec<String> = contract
+                    .components_by_category(category)
+                    .into_iter()
+                    .filter(|component| contract.component_available_in(component, surface))
+                    .map(|component| format!("`{}`", component.typ))
+                    .collect();
+                format!("`{category}` ({})", types.join(", "))
+            })
+            .collect::<Vec<_>>()
+            .join("; ")
+    ));
+
+    section.push_str("\n## When not to use\n");
+    section.push_str(
+        "- Running text, long explanations, code, data-heavy reports, dashboards or files: use \
+         Markdown or an artifact instead.\n\
+         - When there is no real data or action: never invent numbers, labels or statuses.\n\
+         - Do not repeat the same information in text and UI, and do not emit `actions` when the \
+         answer already ends with a useful question or has no real next step.\n",
+    );
+    section.push_str(&format!(
+        "- At most {} `ui` block per response (one is the target in this format).\n",
+        contract.blocks.max_per_message
+    ));
+
+    section.push_str("\n## Format\n");
+    section.push_str(&format!("- {}\n", contract.format.root.trim()));
+    section.push_str("- Each component is { \"type\": string, \"props\"?: object, \"children\"?: array }.\n");
+    section.push_str("- `children` is accepted only by `stack` and `agentActionCard` (normally holding `actions`).\n");
+    section.push_str("- Props are plain text: no Markdown, HTML or CSS inside the block; keep the card copy short.\n");
+    section.push_str("- If the JSON becomes invalid, the interface degrades the block to code: call `validate_ui` before emitting.\n\n");
+
+    section.push_str("## Canonical example\n\n");
+    section.push_str("Example — scheduled task card with its next action:\n\n```ui\n");
+    section.push_str(contract::EXAMPLE_AGENT_BUBBLE_JSON.trim());
+    section.push_str("\n```\n\n");
+
+    section.push_str("## Design rules (from the contract)\n");
+    for rule in &contract.rules {
+        if !rule.available_in(surface) {
+            continue;
+        }
+        section.push_str("- ");
+        section.push_str(rule.prompt.trim());
+        section.push('\n');
+    }
+    section.push('\n');
+
+    section.push_str("## Components (contract catalog)\n");
+    for category in &categories {
+        section.push_str(&format!("### {category}\n"));
+        for component in contract.components_by_category(category) {
+            if !contract.component_available_in(component, surface) {
+                continue;
+            }
+            section.push_str(&format!(
+                "- `{}` ({}) — {} {}\n",
+                component.typ,
+                component.kind,
+                component.summary.trim(),
+                component.doc.trim()
+            ));
+        }
+    }
+    section.push('\n');
+
+    section.push_str("## Interactions\n");
+    section.push_str(contract.interactions.description.trim());
+    section.push('\n');
+    for action_kind in &contract.interactions.action_kinds {
+        section.push_str(&format!(
+            "- `{}` ({}): {} Text of up to {} characters.\n",
+            action_kind.kind,
+            action_kind.label,
+            action_kind.description.trim(),
+            action_kind.max_chars
+        ));
+    }
+    for rule in &contract.interactions.rules {
+        section.push_str("- ");
+        section.push_str(rule.trim());
+        section.push('\n');
+    }
+    section.push('\n');
+
+    section.push_str("## Limits\n");
+    section.push_str(&format!(
+        "- Up to {} source characters per block, {} components, depth of {} levels, {} props per \
+         component, arrays of up to {} items, and texts of up to {} characters.\n",
+        format_limit(limits.source_chars),
+        limits.nodes,
+        limits.depth,
+        limits.props,
+        limits.array_items,
+        format_limit(limits.string_chars)
+    ));
+    section.push_str(&format!(
+        "- At most {} `ui` block per response; at most {} diagnostics per code. Fix the root cause \
+         instead of repeating the error.\n\n",
+        contract.blocks.max_per_message,
+        limits.diagnostics_per_code
+    ));
+
+    section.push_str("## Self-check\n");
+    section.push_str(&format!(
+        "- Before answering, call `validate_ui` with the block's complete JSON and fix all errors; \
+         resolve the design warnings when possible.\n\
+         - `validate_ui` does not count toward the {budget}; ideally at most 2 times per response.\n\
          - Only emit the block after `validate_ui` returns `ok: true` with complete JSON — the block \
          does not render when there are errors.\n\n",
     ));
@@ -1323,6 +1512,42 @@ mod tests {
                 component.typ
             );
         }
+    }
+
+    #[test]
+    fn agent_bubble_prompt_lists_only_the_compact_catalog() {
+        let contract = contract::contract();
+        let prompt = generative_ui_section(contract, GenUiSurface::AgentBubble);
+        for typ in contract
+            .surfaces
+            .catalogs
+            .get("agent_bubble")
+            .expect("catálogo agent_bubble")
+        {
+            assert!(prompt.contains(&format!("`{typ}`")), "catálogo compacto sem `{typ}`");
+        }
+        for excluded in [
+            "`card`",
+            "`chart`",
+            "`diagram`",
+            "`taskBoard`",
+            "`routineCard`",
+            "`quote`",
+            "`terminal`",
+            "`testRun`",
+        ] {
+            assert!(
+                !prompt.contains(excluded),
+                "o prompt em bolhas não pode citar o componente excluído {excluded}"
+            );
+        }
+        assert!(prompt.contains("7 components"));
+        assert!(prompt.contains("Example — scheduled task card with its next action"));
+        assert!(prompt.contains(contract::EXAMPLE_AGENT_BUBBLE_JSON.trim()));
+        assert!(!prompt.contains(contract::EXAMPLE_JSON.trim()));
+        assert!(!prompt.contains("Example — interactive lab"));
+        assert!(!prompt.contains("Every `section` needs"));
+        assert!(prompt.contains("At most 2 `ui` block per response (one is the target in this format)."));
     }
 
     #[test]

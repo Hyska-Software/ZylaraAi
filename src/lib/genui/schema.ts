@@ -173,7 +173,7 @@ export function parseGenUI(source: string, options: GenUIParseOptions = {}): Gen
         warnings,
       };
     }
-    const lint = lintGenUI(spec);
+    const lint = lintGenUI(spec, options.surface ?? 'chat');
     return {
       spec,
       diagnostics: [...diagnostics, ...lint],

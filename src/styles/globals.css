@@ -1359,6 +1359,36 @@
       inset 0 1px 0 0 color-mix(in oklab, currentColor 26%, transparent),
       var(--ui-elevation-shadow);
   }
+  /* Agents bubble conversation format: neutral assistant bubble with the same
+     semantic surface/hairline recipe as the user bubble, limited in width by the
+     component. Markdown blocks stay inside the bubble and scroll long content
+     internally instead of widening it. */
+  .ui-agent-message-bubble {
+    background-color: var(--surface-raised);
+    color: var(--foreground);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 86%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
+      var(--ui-elevation-shadow);
+  }
+  .ui-agent-message-bubble .zylara-prose > :first-child {
+    margin-top: 0;
+  }
+  .ui-agent-message-bubble .zylara-prose > :last-child {
+    margin-bottom: 0;
+  }
+  .ui-agent-message-bubble .zylara-prose img,
+  .ui-agent-message-bubble .zylara-prose video {
+    max-width: 100%;
+    height: auto;
+  }
+  .ui-agent-attachment-card {
+    background-color: var(--surface-raised);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 86%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 7%, transparent),
+      var(--ui-elevation-shadow);
+  }
   /* Chat transcript surfaces (Clesson). The reading column stays frameless and
      the transcript surfaces stay transparent and borderless so the chat canvas
      shows through as before; hierarchy comes from tonal icon tiles, spacing,

@@ -75,6 +75,7 @@ pub async fn run(ctx: &ToolCtx, exec: ToolExec, args: Value) -> ToolOutcome {
         ToolExec::AskUser => ask_user(ctx, &args).await,
         ToolExec::Goal => goal_tool(ctx, &args),
         ToolExec::Task => run_task(ctx, &args).await,
+        ToolExec::AttachFile => attach_file(ctx, &args),
         ToolExec::ValidateUi => validate_ui(ctx, &args),
         ToolExec::InstallPlugin => crate::tools::plugins::run_code(ctx, &args).await,
         ToolExec::ValidatePlugin => crate::tools::plugins::run_validate(ctx, &args),
@@ -155,6 +156,92 @@ fn err(code: &str, message: impl Into<String>) -> ToolOutcome {
     ToolOutcome::error(format!("{code}: {}", message.into()))
 }
 
+/// `attach_file`: copies an existing trusted-workspace file into the artifact
+/// store and links the new artifact to the current message so the renderer
+/// shows it as an inline card. The workspace file is never modified.
+fn attach_file(ctx: &ToolCtx, args: &Value) -> ToolOutcome {
+    let requested = match arg_str(args, "path") {
+        Ok(path) => path,
+        Err(outcome) => return outcome,
+    };
+    let workspace = match workspace_handle(ctx) {
+        Ok(workspace) => workspace,
+        Err(outcome) => return outcome,
+    };
+    if !workspace.trusted {
+        return err(
+            "FS_UNTRUSTED_WORKSPACE",
+            crate::i18n::t("tools.exec.workspace.untrusted"),
+        );
+    }
+    let path = match resolve_path(ctx, &requested, safe_path::Access::Read) {
+        Ok(path) => path,
+        Err(outcome) => return outcome,
+    };
+    let relative = relative_path(ctx, &path);
+    if let Some(outcome) = ctx.explicit_denial("attach_file", &relative) {
+        return outcome;
+    }
+    let metadata = match std::fs::metadata(&path) {
+        Ok(metadata) => metadata,
+        Err(error) => {
+            return err(
+                "ATTACH_FILE_UNREADABLE",
+                crate::i18n::t_args(
+                    "tools.attach_file.readFailed",
+                    &[
+                        ("path", &requested),
+                        ("error", &error.to_string()),
+                    ],
+                ),
+            )
+        }
+    };
+    if !metadata.is_file() {
+        return err(
+            "ATTACH_FILE_NOT_REGULAR",
+            crate::i18n::t_args(
+                "tools.attach_file.notRegularFile",
+                &[("path", &requested)],
+            ),
+        );
+    }
+    if metadata.len() > crate::tools::attach_file::MAX_ATTACH_BYTES {
+        return err(
+            "ATTACH_FILE_TOO_LARGE",
+            crate::i18n::t_args(
+                "tools.attach_file.tooLarge",
+                &[("size", &metadata.len().to_string())],
+            ),
+        );
+    }
+    match crate::tools::artifacts::write_artifact_file_for_message(
+        &ctx.db,
+        &ctx.data_dir,
+        Some(&ctx.conversation_id),
+        Some(&ctx.message_id),
+        &path,
+    ) {
+        Ok(artifact) => ToolOutcome {
+            content: crate::i18n::t_args(
+                "tools.attach_file.attached",
+                &[
+                    ("name", &artifact.name),
+                    ("size", &artifact.size.to_string()),
+                    ("id", &artifact.id),
+                ],
+            ),
+            summary: Some(format!("{} · {} bytes", artifact.name, artifact.size)),
+            artifacts: vec![artifact],
+            ..Default::default()
+        },
+        Err(error) => ToolOutcome::error(crate::i18n::t_args(
+            "tools.attach_file.failed",
+            &[("error", &format!("{error:#}"))],
+        )),
+    }
+}
+
 /// `validate_ui`: local validation of a generative UI block. The response is
 /// the same JSON contract used by Chat (`{ ok, summary, errors, warnings,
 /// normalized }`); it never touches the workspace and is not an error when the
@@ -173,7 +260,7 @@ fn validate_ui(ctx: &ToolCtx, args: &Value) -> ToolOutcome {
                 || conversation.channel_id.is_some()
                 || conversation.task_id.is_some()
         })
-        .then_some(crate::tools::genui::GenUiSurface::Agent)
+        .then_some(crate::tools::genui::GenUiSurface::AgentBubble)
         .unwrap_or(crate::tools::genui::GenUiSurface::Code);
     let outcome = crate::tools::genui::run(args, surface);
     if outcome.is_error {
@@ -4058,6 +4145,105 @@ mod tests {
         let missing = call(&ctx, "validate_ui", json!({})).await;
         assert!(missing.is_error);
         assert!(missing.content.contains("`block`"));
+    }
+
+    #[tokio::test]
+    async fn validate_ui_uses_the_agent_bubble_surface_for_agent_conversations() {
+        let fixture = Fixture::new();
+        let conversation = fixture
+            .db
+            .create_conversation_with_mode(
+                "Thread de agente",
+                "opencode-go",
+                "deepseek-v4.1-flash",
+                crate::domain::CONVERSATION_MODE_AGENT,
+            )
+            .expect("conversa de agente");
+        let mut ctx = fixture.ctx();
+        ctx.conversation_id = conversation.id;
+
+        let compact = call(
+            &ctx,
+            "validate_ui",
+            json!({ "block": crate::tools::genui::contract::EXAMPLE_AGENT_BUBBLE_JSON }),
+        )
+        .await;
+        assert!(!compact.is_error, "{}", compact.content);
+        assert!(compact.content.contains("\"ok\":true"), "{}", compact.content);
+
+        let excluded = call(
+            &ctx,
+            "validate_ui",
+            json!({ "block": "{\"components\":[{\"type\":\"card\",\"props\":{\"title\":\"Painel\"}}]}" }),
+        )
+        .await;
+        assert!(!excluded.is_error, "{}", excluded.content);
+        assert!(excluded.content.contains("\"ok\":false"), "{}", excluded.content);
+        assert!(excluded.content.contains("ui.surface-unavailable"), "{}", excluded.content);
+    }
+
+    #[tokio::test]
+    async fn attach_file_copies_workspace_file_and_links_the_current_message() {
+        let fixture = Fixture::new();
+        fixture.write("saida/relatorio.txt", "conteudo do relatorio\n");
+        let ctx = fixture.ctx();
+
+        let outcome = call(&ctx, "attach_file", json!({ "path": "saida/relatorio.txt" })).await;
+        assert!(!outcome.is_error, "{}", outcome.content);
+        assert_eq!(outcome.artifacts.len(), 1);
+        let artifact = &outcome.artifacts[0];
+        assert_eq!(artifact.name, "relatorio.txt");
+        assert_eq!(artifact.conversation_id.as_deref(), Some(fixture.conv()));
+        assert_eq!(artifact.message_id.as_deref(), Some("msg-1"));
+        assert!(
+            fixture
+                .data_dir
+                .join("artifacts")
+                .join(&artifact.id)
+                .join("relatorio.txt")
+                .is_file(),
+            "o artefato precisa estar na cópia do app"
+        );
+        assert!(
+            fixture.root.join("saida/relatorio.txt").is_file(),
+            "o arquivo do workspace não pode ser movido nem removido"
+        );
+        assert!(outcome.content.contains(&artifact.id));
+    }
+
+    #[tokio::test]
+    async fn attach_file_rejects_invalid_paths_and_untrusted_workspaces() {
+        let fixture = Fixture::new();
+        fixture.write("ok.txt", "ok");
+        std::fs::create_dir_all(fixture.root.join("pasta")).expect("pasta");
+        let ctx = fixture.ctx();
+
+        let missing = call(&ctx, "attach_file", json!({})).await;
+        assert!(missing.is_error);
+        assert!(missing.content.contains("`path`"), "{}", missing.content);
+
+        let traversal = call(&ctx, "attach_file", json!({ "path": "../fora.txt" })).await;
+        assert!(traversal.is_error, "{}", traversal.content);
+
+        let directory = call(&ctx, "attach_file", json!({ "path": "pasta" })).await;
+        assert!(directory.is_error, "{}", directory.content);
+
+        let mut untrusted = ctx.clone();
+        untrusted.workspace.as_mut().expect("workspace").trusted = false;
+        let refused = call(&untrusted, "attach_file", json!({ "path": "ok.txt" })).await;
+        assert_eq!(error_code(&refused), "FS_UNTRUSTED_WORKSPACE");
+    }
+
+    #[tokio::test]
+    async fn attach_file_rejects_files_above_the_limit() {
+        let fixture = Fixture::new();
+        let path = fixture.root.join("grande.bin");
+        let file = std::fs::File::create(&path).expect("arquivo esparso");
+        file.set_len(crate::tools::attach_file::MAX_ATTACH_BYTES + 1)
+            .expect("tamanho esparso");
+        let ctx = fixture.ctx();
+        let outcome = call(&ctx, "attach_file", json!({ "path": "grande.bin" })).await;
+        assert_eq!(error_code(&outcome), "ATTACH_FILE_TOO_LARGE");
     }
 
     #[tokio::test]

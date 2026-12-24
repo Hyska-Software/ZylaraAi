@@ -169,6 +169,48 @@ describe('GeneralTab — mostrador de passos do agente', () => {
   });
 });
 
+describe('GeneralTab — formato em bolhas do Agente', () => {
+  function agentBubbleSwitch(): HTMLButtonElement {
+    return screen.getByRole('switch', {
+      name: 'Mensagens do agente em bolhas',
+    }) as HTMLButtonElement;
+  }
+
+  it('is on by default and saves false when turned off', async () => {
+    render(<GeneralTab />);
+
+    expect(screen.getByText('Mensagens do agente em bolhas')).toBeTruthy();
+    expect(screen.getByText(/bolhas compactas, com Markdown, cartões e anexos/)).toBeTruthy();
+    expect(agentBubbleSwitch().getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(agentBubbleSwitch());
+
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ agentBubbleMessagesEnabled: false }),
+      );
+    });
+    expect(useAppStore.getState().settings.agentBubbleMessagesEnabled).toBe(false);
+  });
+
+  it('shows off when disabled and saves true when turned back on', async () => {
+    useAppStore.setState({
+      settings: settings({ agentBubbleMessagesEnabled: false }),
+    });
+
+    render(<GeneralTab />);
+    expect(agentBubbleSwitch().getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(agentBubbleSwitch());
+
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ agentBubbleMessagesEnabled: true }),
+      );
+    });
+  });
+});
+
 describe('GeneralTab — gerenciador de contexto compacto', () => {
   function compactSwitch(): HTMLButtonElement {
     return screen.getByRole('switch', {

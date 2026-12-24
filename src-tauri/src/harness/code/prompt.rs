@@ -34,6 +34,11 @@ use crate::harness::prompt::{
 /// Bump whenever the stable prompt text changes.
 pub const PROMPT_VERSION: u32 = 22;
 
+/// Version of the compact GenUI catalog/guidance used by Agents-layout turns.
+/// Included only in agent prompt snapshot keys so older agent conversations
+/// rebuild their frozen prompt once when the surface changes.
+pub(crate) const AGENT_GENUI_PROMPT_VERSION: u32 = 1;
+
 /// Version of the direct Agent conversation progress policy.
 /// This is included only in direct Agent snapshot keys.
 pub(crate) const AGENT_PROGRESS_PROMPT_VERSION: u32 = 2;
@@ -738,6 +743,26 @@ fn response_section(subagent: bool, locale: &str, genui_enabled: bool) -> String
 /// (the turn summary card, the Changes panel, the plan and blocking decisions).
 fn generative_ui_section(locale: &str, surface: GenUiSurface) -> String {
     let language = crate::i18n::language_meta(locale).prompt_name;
+    if surface == GenUiSurface::AgentBubble {
+        let mut out = format!(
+            "# Generative UI in this session\n\n\
+             In this compact Agents conversation format, use a `ui` block only when a short card, \
+             status, choice or next step is clearly better than plain text. Text, explanations, \
+             tables and code stay in Markdown; files are delivered as real artifacts.\n\
+             - Prefer at most one block per response; never duplicate the same information in text \
+               and UI.\n\
+             - Put all user-facing copy in {language}, with plain text in props (no Markdown, HTML \
+               or CSS inside the block).\n\
+             - Validate the block with `validate_ui` before emitting it and emit only after \
+               `ok: true`; the compact catalog below is the complete allowlist for this format.\n\n",
+        );
+        out.push_str(&crate::harness::prompt::generative_ui_section_with_budget(
+            contract::contract(),
+            "data-tool budget",
+            surface,
+        ));
+        return out;
+    }
     let mut out = format!(
         "# Generative UI in this session\n\n\
          The `ui` block contract below is the same one used by the Chat layout; the Code and Agents \
@@ -1226,8 +1251,12 @@ mod tests {
             !prompt.contains("(see **Markdown formatting**)"),
             "o prompt do Code não tem a seção de Markdown do Chat"
         );
-        // Catálogo e regras vêm exclusivamente do contrato (fonte única).
+        // Catálogo e regras vêm exclusivamente do contrato (fonte única); os
+        // componentes exclusivos do layout Agentes não pertencem ao catálogo Code.
         for component in &contract.components {
+            if !component.available_in(GenUiSurface::Code) {
+                continue;
+            }
             assert!(
                 prompt.contains(&format!("`{}`", component.typ)),
                 "componente `{}` ausente no prompt do Code",
@@ -1269,6 +1298,34 @@ mod tests {
         assert!(!code_prompt.contains("Example 3 — Agents-only surfaces"));
         assert!(!code_prompt.contains("### agent\n"));
         assert!(!code_prompt.contains("- `taskBoard` (leaf)"));
+    }
+
+    #[test]
+    fn agent_bubble_surface_uses_the_compact_guide_and_catalog() {
+        let prompt = build_system_prompt_with_surface(
+            &model(),
+            &ctx(),
+            &[],
+            "Windows",
+            "2026-10-27",
+            "pt-BR",
+            true,
+            GenUiSurface::AgentBubble,
+        );
+        for needle in [
+            "# Generative UI in this session",
+            "In this compact Agents conversation format",
+            "Example — scheduled task card with its next action",
+            "`agentActionCard` (container)",
+            "`stack` (container)",
+        ] {
+            assert!(prompt.contains(needle), "trecho compacto ausente: {needle}");
+        }
+        for excluded in ["`card`", "`taskBoard`", "`routineCard`", "`terminal`", "`testRun`", "Example 3 — Agents-only surfaces"] {
+            assert!(!prompt.contains(excluded), "prompt em bolhas vazou `{excluded}`");
+        }
+        assert!(!prompt.contains(contract::EXAMPLE_AGENTS_JSON.trim()));
+        assert!(prompt.contains(contract::EXAMPLE_AGENT_BUBBLE_JSON.trim()));
     }
 
     #[test]

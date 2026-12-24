@@ -32,8 +32,11 @@
     "diagnosticsPerCode": 3
   },
   "surfaces": {
-    "values": ["chat", "code", "agent"],
-    "default": ["chat", "code", "agent"]
+    "values": ["chat", "code", "agent", "agent_bubble"],
+    "default": ["chat", "code", "agent", "agent_bubble"],
+    "catalogs": {
+      "agent_bubble": ["stack", "actions", "choices", "checklist", "progress", "stat", "agentActionCard"]
+    }
   },
   "plugin": {
     "typePrefix": "plugin:",
@@ -3053,6 +3056,26 @@
       }
     },
     {
+      "type": "agentActionCard",
+      "kind": "container",
+      "category": "agent",
+      "summary": "Compact agent notice or scheduled-task card with an optional icon and child actions.",
+      "doc": "`title` (required, ≤ 80), `eyebrow?` (≤ 40), `description?` (≤ 240), `icon?`, `tone?` (`neutral|accent|success|warning|danger`, default `neutral`); accepts `children` (normally `actions`). Available in Agents and its compact bubble format.",
+      "acceptsChildren": true,
+      "surfaces": ["agent", "agent_bubble"],
+      "props": {
+        "title": { "type": "text", "required": true, "maxChars": 80 },
+        "eyebrow": { "type": "text", "maxChars": 40 },
+        "description": { "type": "text", "maxChars": 240 },
+        "icon": { "type": "icon" },
+        "tone": {
+          "type": "enum",
+          "values": ["neutral", "accent", "success", "warning", "danger"],
+          "default": "neutral"
+        }
+      }
+    },
+    {
       "type": "taskCard",
       "kind": "container",
       "category": "agent",
@@ -3337,14 +3360,15 @@
         "max": 4
       },
       "message": "A raiz tem componentes demais.",
-      "hint": "Com vários componentes, agrupe em um `card`/`stack` raiz; um único componente folha, como `diagram`, pode ficar sozinho.",
-      "prompt": "With several components, group them into 1 root `card`/`stack` (max. 4 root components); a sole leaf such as `diagram` may be the only root."
+      "hint": "Com vários componentes, agrupe em um `stack` raiz (máx. 4); um único componente folha pode ficar sozinho.",
+      "prompt": "With several components, group them into 1 root `stack` (max. 4 root components); a single leaf may be the only root."
     },
     {
       "id": "ui.card-title",
       "severity": "warning",
       "scope": "block",
       "category": "structure",
+      "surfaces": ["chat", "code", "agent"],
       "message": "Card de topo sem `title`: a hierarquia fica ambígua.",
       "hint": "Adicione um `title` curto ou use `stack`/`divider` se não for um cartão.",
       "prompt": "Every top-level `card` needs a `title`."
@@ -3354,6 +3378,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "structure",
+      "surfaces": ["chat", "code", "agent"],
       "message": "Card dentro de card duplica a hierarquia.",
       "hint": "Use `stack`, `divider` ou `callout` para separar seções internas.",
       "prompt": "Never nest `card` inside `card`."
@@ -3363,6 +3388,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "structure",
+      "surfaces": ["chat", "code", "agent"],
       "message": "Caixa de destaque colorida (`callout`) não faz parte do padrão do chat.",
       "hint": "Escreva notas e ressalvas em Markdown normal (texto ou citação); status curtos vão em `badge`. Não emita `callout`.",
       "prompt": "NEVER use `callout` (colored note box): caveats go in Markdown; status in `badge`."
@@ -3372,6 +3398,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "structure",
+      "surfaces": ["chat", "code", "agent"],
       "params": {
         "max": 4
       },
@@ -3384,6 +3411,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "structure",
+      "surfaces": ["chat", "code", "agent"],
       "message": "O número de filhos do `grid` não completa as colunas.",
       "hint": "Ajuste `columns` ou o número de filhos para fechar as linhas.",
       "prompt": "In `grid`, the number of children must fill the columns."
@@ -3393,6 +3421,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "structure",
+      "surfaces": ["chat", "code", "agent"],
       "params": {
         "factor": 3
       },
@@ -3405,6 +3434,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "structure",
+      "surfaces": ["chat", "code", "agent"],
       "params": {
         "max": 2
       },
@@ -3426,6 +3456,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "data",
+      "surfaces": ["chat", "code", "agent"],
       "message": "Visualização sem `title`.",
       "hint": "O título deve dizer a métrica e a unidade.",
       "prompt": "Every chart, gauge, funnel, waterfall, heatmap, scatter, radar and candlestick needs a `title`."
@@ -3435,6 +3466,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "data",
+      "surfaces": ["chat", "code", "agent"],
       "params": {
         "min": 2
       },
@@ -3447,6 +3479,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "data",
+      "surfaces": ["chat", "code", "agent"],
       "params": {
         "max": 7
       },
@@ -3459,6 +3492,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "data",
+      "surfaces": ["chat", "code", "agent"],
       "message": "O `kind` do diagrama não corresponde ao tipo do código Mermaid.",
       "hint": "Declare o `kind` igual ao diagrama do Mermaid (`flowchart`, `sequence`, `class`, `state`, `er`, `gantt`, `mindmap`, `timeline`, `journey`, `quadrant`, `sankey`, `xy`, `block`, `packet`, `architecture`, `git`, `pie`) ou omita o `kind`.",
       "prompt": "`diagram.kind` must match the Mermaid diagram type (or omit `kind`)."
@@ -3468,6 +3502,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "data",
+      "surfaces": ["chat", "code", "agent"],
       "message": "Mapa mental sem uma única raiz.",
       "hint": "Ligue todos os nós a uma única raiz (ou defina `root`) para manter a hierarquia legível.",
       "prompt": "Mind maps need a single root (connect every node with `parent`)."
@@ -3477,6 +3512,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "data",
+      "surfaces": ["chat", "code", "agent"],
       "params": {
         "max": 5
       },
@@ -3489,6 +3525,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "data",
+      "surfaces": ["chat", "code", "agent"],
       "params": {
         "max": 8
       },
@@ -3501,6 +3538,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "data",
+      "surfaces": ["chat", "code", "agent"],
       "message": "Há linha com número de células diferente das colunas.",
       "hint": "Cada linha deve ter exatamente uma célula por coluna.",
       "prompt": "Each table row must have the same number of cells as the columns."
@@ -3524,6 +3562,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "data",
+      "surfaces": ["chat", "code", "agent"],
       "params": {
         "max": 20
       },
@@ -3536,6 +3575,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "data",
+      "surfaces": ["chat", "code", "agent"],
       "params": {
         "max": 12
       },
@@ -3548,6 +3588,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "data",
+      "surfaces": ["chat", "code", "agent"],
       "params": {
         "max": 10
       },
@@ -3560,6 +3601,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "data",
+      "surfaces": ["chat", "code", "agent"],
       "params": {
         "max": 12
       },
@@ -3572,6 +3614,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "data",
+      "surfaces": ["chat", "code", "agent"],
       "params": {
         "max": 6
       },
@@ -3663,6 +3706,7 @@
       "severity": "warning",
       "scope": "block",
       "category": "structure",
+      "surfaces": ["chat", "code", "agent"],
       "message": "Seção sem cabeçalho não agrega hierarquia.",
       "hint": "Informe `title` (ou `eyebrow`) na `section`, ou use um `stack` se não houver título.",
       "prompt": "Every `section` needs a `title` or `eyebrow`."

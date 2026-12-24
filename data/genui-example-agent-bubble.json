@@ -1,0 +1,28 @@
+{
+  "components": [
+    {
+      "type": "agentActionCard",
+      "props": {
+        "eyebrow": "Tarefa programada",
+        "title": "Alerta vermelho do INMET para Erechim",
+        "description": "Avisa o usuário só quando o INMET emitir alerta vermelho para a cidade.",
+        "icon": "calendar",
+        "tone": "warning"
+      },
+      "children": [
+        {
+          "type": "actions",
+          "props": {
+            "items": [
+              {
+                "label": "Ver tarefa programada",
+                "prompt": "Mostre os detalhes da tarefa programada para o alerta vermelho do INMET.",
+                "tone": "primary"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

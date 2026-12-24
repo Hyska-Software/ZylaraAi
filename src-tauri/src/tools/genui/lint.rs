@@ -12,7 +12,7 @@ use regex::Regex;
 use serde_json::{Map, Value};
 
 use super::contract::Contract;
-use super::{Diagnostic, Severity};
+use super::{Diagnostic, GenUiSurface, Severity};
 
 /// Props de texto "de interface" verificadas por regras de copy.
 const TEXT_KEYS: [&str; 8] = [
@@ -38,10 +38,12 @@ static MARKDOWN_PATTERNS: Lazy<Vec<Regex>> = Lazy::new(|| {
 });
 
 /// Roda todas as regras de design do contrato sobre uma árvore normalizada.
-/// Devolve os diagnósticos já capados por código.
-pub(crate) fn lint(contract: &Contract, spec: &Value) -> Vec<Diagnostic> {
+/// Devolve os diagnósticos já capados por código. Regras restritas a outras
+/// superfícies não participam do lint da superfície atual.
+pub(crate) fn lint(contract: &Contract, spec: &Value, surface: GenUiSurface) -> Vec<Diagnostic> {
     let mut state = LintState {
         contract,
+        surface,
         per_code: contract.limits.diagnostics_per_code,
         counts: BTreeMap::new(),
         diagnostics: Vec::new(),
@@ -78,6 +80,7 @@ struct Stats {
 
 struct LintState<'a> {
     contract: &'a Contract,
+    surface: GenUiSurface,
     per_code: usize,
     counts: BTreeMap<String, usize>,
     diagnostics: Vec<Diagnostic>,
@@ -87,6 +90,9 @@ fn push_rule(state: &mut LintState<'_>, id: &str, path: impl Into<String>) {
     let Some(rule) = state.contract.rule(id) else {
         return;
     };
+    if !rule.available_in(state.surface) {
+        return;
+    }
     let count = state.counts.entry(id.to_string()).or_insert(0);
     if *count >= state.per_code {
         return;

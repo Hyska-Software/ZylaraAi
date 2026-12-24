@@ -17,7 +17,9 @@ import { useAppStore, useAgentStore, useChatStore, useUiStore } from '@/lib/stor
 import type { ChatMessage } from '@/lib/types';
 import { cn, copyText, formatDuration, formatTokens } from '@/lib/utils';
 import { AgentAvatar } from '@/components/agents/AgentAvatar';
-import { hasTraceText } from '@/lib/agentTrace';
+import { AgentBubbleContent } from '@/components/agents/AgentBubbleContent';
+import { buildAgentProgressUpdates, buildAgentResponseBlocks, hasTraceText } from '@/lib/agentTrace';
+import { isAgentBubbleFormatEnabled } from '@/lib/agentConversation';
 import { chatInteraction } from './interactionMotion';
 import { ChatActionDock, ChatIconTile } from './ChatPrimitives';
 import { CitationChips } from './CitationChips';
@@ -263,6 +265,10 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
   const showTokenUsage = useAppStore((state) => state.settings.showTokenUsage);
   const artifacts = useUiStore((state) => state.artifacts);
   const layoutMode = useUiStore((state) => state.layoutMode);
+  const agentBubblesEnabled = useAppStore((state) =>
+    isAgentBubbleFormatEnabled(state.settings),
+  );
+  const agentBubbleFormat = layoutMode === 'agent' && agentBubblesEnabled;
   const conversationAgentId = useChatStore(
     (state) =>
       state.conversations.find((entry) => entry.id === message.conversationId)?.agentId ??
@@ -274,7 +280,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
   /* The Code workbench is task-focused: the assistant avatar (brand mark) adds
      chrome without information, so it only belongs to the Chat layout. In the
      Agentes layout the avatar is the persona, not the Zylara brand. */
-  const showAssistantAvatar = layoutMode !== 'code';
+  const showAssistantAvatar = layoutMode !== 'code' && !agentBubbleFormat;
   const assistantAvatar =
     layoutMode === 'agent' && conversationAgent ? (
       <AgentAvatar
@@ -327,6 +333,25 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
     () => artifacts.filter((artifact) => artifact.messageId === message.id),
     [artifacts, message.id],
   );
+  const bubbleNarration = useMemo(
+    () =>
+      agentBubbleFormat && !detailedAgentSteps
+        ? buildAgentResponseBlocks(message)
+            .filter((block): block is Extract<typeof block, { kind: 'text' }> => block.kind === 'text')
+            .map((block) => block.text)
+        : [],
+    [agentBubbleFormat, detailedAgentSteps, message],
+  );
+  const bubbleProgressUpdates = useMemo(
+    () => (agentBubbleFormat ? buildAgentProgressUpdates(message) : []),
+    [agentBubbleFormat, message],
+  );
+  const hasBubblePayload =
+    agentBubbleFormat &&
+    (Boolean(message.content) ||
+      bubbleNarration.length > 0 ||
+      bubbleProgressUpdates.length > 0 ||
+      messageArtifacts.length > 0);
 
   const usage = message.usage;
   const totalTokens =
@@ -380,24 +405,47 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
 
       <div className={assistant.className} data-variant={assistant.variantId ?? undefined}>
         <Slot name="chat.message.body.frame" owner={owner}>
-        {reasoning ||
+        {!(agentBubbleFormat && quietAgentActivity) &&
+        (reasoning ||
         reasoningActive ||
         toolCalls.length > 0 ||
         hasTraceText(message.trace) ||
-        showQuietWorking ? (
+        showQuietWorking) ? (
           <AgentSteps
             message={message}
             streaming={isStreaming}
             phase={phase}
             startedAt={startedAt}
+            bubbleFormat={agentBubbleFormat}
           />
         ) : null}
 
-        {message.status !== 'error' && message.content ? (
+        {message.status !== 'error' && agentBubbleFormat && hasBubblePayload ? (
+          <AgentBubbleContent
+            content={message.content}
+            narration={bubbleNarration}
+            progressUpdates={bubbleProgressUpdates}
+            artifacts={messageArtifacts}
+            streaming={showCaret}
+          />
+        ) : message.status !== 'error' && message.content ? (
           <ComponentSlot
             name="chat.message.markdown"
             fallback={MarkdownHost as unknown as PluginComponent}
             props={{ content: message.content, streaming: showCaret }}
+          />
+        ) : null}
+
+        {/* In the bubble format the quiet working indicator belongs below the
+            progress bubbles, not above them. The detailed viewer still sits
+            above the answer as before. */}
+        {agentBubbleFormat && quietAgentActivity ? (
+          <AgentSteps
+            message={message}
+            streaming={isStreaming}
+            phase={phase}
+            startedAt={startedAt}
+            bubbleFormat
           />
         ) : null}
 
@@ -496,7 +544,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
           </Slot>
         ) : null}
 
-        {messageArtifacts.length > 0 ? (
+        {messageArtifacts.length > 0 && !agentBubbleFormat ? (
           <Slot name="chat.message.artifacts.frame" owner={owner}>
             <MessageArtifacts artifacts={messageArtifacts} />
           </Slot>

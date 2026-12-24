@@ -20,7 +20,7 @@ vi.mock('sonner', () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }),
 }));
 
-import { useAgentStore, useUiStore } from '@/lib/store';
+import { useAgentStore, useAppStore, useUiStore } from '@/lib/store';
 import { DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
 import type { Agent, AgentChannel, AgentTask, AttachmentInfo } from '@/lib/types';
 import { AgentChannelView } from './AgentChannelView';
@@ -105,6 +105,9 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  useAppStore.setState({
+    settings: { ...useAppStore.getState().settings, agentBubbleMessagesEnabled: true },
+  });
   vi.restoreAllMocks();
 });
 
@@ -148,6 +151,49 @@ describe('AgentChannelView mention picker', () => {
     await screen.findByLabelText('Mensagem para o canal Lançamento');
     // The right panel toggle lives in the layout chrome row (AgentTopBar).
     expect(screen.queryByRole('button', { name: /painel do agente/ })).toBeNull();
+  });
+});
+
+describe('AgentChannelView — formato em bolhas', () => {
+  function agentReply(content: string) {
+    return {
+      id: 'm-reply',
+      channelId: 'channel-1',
+      role: 'agent' as const,
+      agentId: 'agent-1',
+      content,
+      attachments: [],
+      createdAt: 2,
+    };
+  }
+
+  it('renderiza a resposta em bolha limitada com Markdown, avatar e nome', async () => {
+    mocks.listAgentChannelMessages.mockResolvedValue([agentReply('**Pronta.** Ajustei o texto.')]);
+    const { container } = render(
+      <AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />,
+    );
+
+    const strong = await screen.findByText('Pronta.');
+    const bubble = strong.closest('[data-agent-bubble-kind="answer"]');
+    expect(bubble).toBeTruthy();
+    expect(bubble?.className).toContain('ui-agent-message-bubble');
+    expect(bubble?.className).toContain('max-w-full');
+    expect(container.querySelector('[data-avatar-kind]')).toBeTruthy();
+    expect(screen.getByText('Ana')).toBeTruthy();
+  });
+
+  it('volta ao transcript sem bolhas quando o formato em bolhas está desligado', async () => {
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, agentBubbleMessagesEnabled: false },
+    });
+    mocks.listAgentChannelMessages.mockResolvedValue([agentReply('Resposta no formato atual.')]);
+    const { container } = render(
+      <AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />,
+    );
+
+    expect(await screen.findByText('Resposta no formato atual.')).toBeTruthy();
+    expect(container.querySelector('[data-agent-bubble-format]')).toBeNull();
+    expect(container.querySelector('.ui-agent-message-bubble')).toBeNull();
   });
 });
 

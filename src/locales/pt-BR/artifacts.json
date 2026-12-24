@@ -67,6 +67,8 @@
   },
   "card": {
     "open": "Abrir",
+    "openNamed": "Abrir {{name}}",
+    "previewAlt": "Prévia de {{name}}",
     "openExternalNamed": "Abrir {{name}} no aplicativo padrão",
     "saveAs": "Salvar como…",
     "saveNamed": "Salvar {{name}} como…",

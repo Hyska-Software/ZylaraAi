@@ -61,6 +61,11 @@
       "description": "Shows the detailed reasoning and tool timeline in the Agents layout and the per-call timeline in Chat. When off, the Agents layout shows only a working animation while the agent sends short progress updates.",
       "aria": "Agent step viewer"
     },
+    "agentBubbleMessages": {
+      "label": "Agent message bubbles",
+      "description": "Shows agent replies in compact bubbles with Markdown, cards and attachments. Turn off to use the current full-width format.",
+      "aria": "Agent message bubbles"
+    },
     "compactContextManager": {
       "label": "Compact context manager",
       "description": "Shows only the essential lines in the context panel: usage, composition and the prompt cache hit. Session cost is unchanged.",

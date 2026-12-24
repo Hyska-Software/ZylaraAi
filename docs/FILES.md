@@ -27,6 +27,25 @@
 5. Everything with automated tests (TDD), documentation and without breaking
    the current behavior (chat, streaming, attachments, textual artifacts).
 
+### 1.1 Agent attachments in the conversation (current addition)
+
+- `create_file` and `run_code` keep producing artifacts linked to the assistant
+  message (`message_id`); the Agents bubble format renders them as inline
+  attachment cards (image thumbnail or lazy first PDF page, kind-icon fallback,
+  open/save actions) instead of only the compact panel cards.
+- `attach_file(path)` presents an **existing** file from a trusted agent
+  workspace: it copies the file into the app-owned artifact store, links
+  `conversation_id` and `message_id`, and
+  returns `ToolOutcome.artifacts` so the live `artifact_created` event renders
+  the card immediately. It accepts relative paths only, rejects traversal,
+  symlinks outside the workspace, directories and files above 25 MB, and never
+  modifies or removes the workspace source. The tool is gated by
+  `AgentCapabilities.fileAccess` and exposed in the Code catalog (Agents with a
+  workspace share that profile).
+- Inline agent artifact cards are a 1:1-thread feature for now: channel messages
+  do not carry an artifact link yet. User attachments keep their existing
+  `AttachmentInfo` flow.
+
 ## 2. Current state (diagnosis)
 
 | Today | Where |

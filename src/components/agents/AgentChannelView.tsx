@@ -27,6 +27,7 @@ import { toast } from 'sonner';
 
 import { AgentAvatar } from './AgentAvatar';
 import { AgentAvatarStack } from './AgentAvatarStack';
+import { AgentBubbleContent } from './AgentBubbleContent';
 import { channelReplyTargets } from './agentUtils';
 import { AgentTaskBoardDialog } from './AgentTaskBoardDialog';
 import { AgentChannelRunPanel } from './AgentChannelRunPanel';
@@ -42,6 +43,7 @@ import { useReduceMotion } from '@/components/layout/hooks';
 import { Badge, Button, IconButton, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { agentBubbleStyle, agentBubbleTint } from '@/lib/agentBubble';
+import { isAgentBubbleFormatEnabled } from '@/lib/agentConversation';
 import { agentAvatarForEmoji, DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { localeLowerCase } from '@/lib/i18n/format';
@@ -139,6 +141,7 @@ export function AgentChannelView({
   const { t } = useTranslation('agents');
   const agents = useAgentStore((state) => state.agentsById);
   const sendKey = useAppStore((state) => state.settings.sendKey);
+  const bubbleFormat = useAppStore((state) => isAgentBubbleFormatEnabled(state.settings));
   const [channel, setChannel] = useState<AgentChannel | null>(null);
   const [messages, setMessages] = useState<AgentChannelMessage[]>([]);
   const [tasks, setTasks] = useState<AgentTask[]>([]);
@@ -696,7 +699,7 @@ export function AgentChannelView({
                       size="sm"
                       className="mt-0.5"
                     />
-                    <div className="min-w-0 flex-1">
+                    <div className={cn('min-w-0', bubbleFormat ? 'max-w-[80%] flex-1' : 'flex-1')}>
                       <p className="mb-0.5 text-[11px] font-medium text-foreground-subtle">
                         {author.name}
                       </p>
@@ -704,7 +707,14 @@ export function AgentChannelView({
                         name="agent.channel.message.body.frame"
                         owner={{ agentId: message.agentId ?? slotAgentId, channelId: channel.id, message }}
                       >
-                        <Markdown content={message.content} />
+                        {bubbleFormat ? (
+                          <AgentBubbleContent
+                            content={message.content}
+                            maxWidthClassName="max-w-full"
+                          />
+                        ) : (
+                          <Markdown content={message.content} />
+                        )}
                       </Slot>
                       <div className="mt-1 flex items-center gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/message:opacity-100">
                         <MessageCopyButton content={message.content} label={t('channel.copyReply')} />

@@ -1365,10 +1365,17 @@ fn chat_prompt_snapshot(
     // Chat/Code keep the old key byte-for-byte. Agent conversations add the
     // persona id + prompt version, so editing instructions causes exactly one
     // cache miss and never reuses another agent's prompt.
+    let agent_genui_surface = if agent.is_some() {
+        tools::genui::GenUiSurface::AgentBubble
+    } else {
+        tools::genui::GenUiSurface::Chat
+    };
     let snapshot_key = match agent {
         Some(agent) => format!(
-            "{base_key}|agent:{}:v{}",
-            agent.id, agent.prompt_version
+            "{base_key}|agent:{}:v{}|agent-genui:v{}",
+            agent.id,
+            agent.prompt_version,
+            crate::harness::code::prompt::AGENT_GENUI_PROMPT_VERSION
         ),
         None => base_key,
     };
@@ -1397,7 +1404,7 @@ fn chat_prompt_snapshot(
     // 3) Constrói uma única vez (data de sessão congelada) e persiste.
     let session_date = prompt::session_date(conversation.created_at);
     let agent_section = agent.map(crate::agents::prompt_section);
-    let system_prompt = prompt::build_system_prompt_with_sections(
+    let system_prompt = prompt::build_system_prompt_with_sections_and_surface(
         model,
         options,
         settings,
@@ -1405,6 +1412,7 @@ fn chat_prompt_snapshot(
         &session_date,
         project_instructions,
         agent_section.as_deref(),
+        agent_genui_surface,
     );
     let mut system_prompt = system_prompt;
     // MCP tools enter both the wire catalog (hash) and the frozen prompt.
@@ -1467,7 +1475,10 @@ fn code_prompt_snapshot_key(
 ) -> String {
     let mut key = match agent {
         Some((agent_id, prompt_version)) => {
-            format!("{base_key}|agent:{agent_id}:v{prompt_version}")
+            format!(
+                "{base_key}|agent:{agent_id}:v{prompt_version}|agent-genui:v{}",
+                crate::harness::code::prompt::AGENT_GENUI_PROMPT_VERSION
+            )
         }
         None => base_key.to_string(),
     };
@@ -1560,7 +1571,7 @@ fn code_prompt_snapshot(
         &settings.locale,
         settings.genui_enabled,
         if agent.is_some() {
-            tools::genui::GenUiSurface::Agent
+            tools::genui::GenUiSurface::AgentBubble
         } else {
             tools::genui::GenUiSurface::Code
         },
@@ -3160,7 +3171,7 @@ pub async fn run_turn(
                 &settings.locale,
                 settings.genui_enabled,
                 if agent.is_some() {
-                    tools::genui::GenUiSurface::Agent
+                    tools::genui::GenUiSurface::AgentBubble
                 } else {
                     tools::genui::GenUiSurface::Code
                 },
@@ -3171,7 +3182,7 @@ pub async fn run_turn(
         _ => match chat_snapshot.as_ref() {
             Some(snapshot) => snapshot.system_prompt.clone(),
             None => {
-                let mut text = prompt::build_system_prompt_with_sections(
+                let mut text = prompt::build_system_prompt_with_sections_and_surface(
                     &model,
                     &options,
                     &settings,
@@ -3179,6 +3190,15 @@ pub async fn run_turn(
                     &session_date,
                     chat_project_instructions.as_deref(),
                     None,
+                    if conversation.mode == crate::domain::CONVERSATION_MODE_AGENT
+                        || conversation.agent_id.is_some()
+                        || conversation.channel_id.is_some()
+                        || conversation.task_id.is_some()
+                    {
+                        tools::genui::GenUiSurface::AgentBubble
+                    } else {
+                        tools::genui::GenUiSurface::Chat
+                    },
                 );
                 if !mcp_prompt_section.is_empty() {
                     text.push_str(&mcp_prompt_section);
@@ -4609,8 +4629,10 @@ pub async fn run_turn(
         let contract = tools::genui::contract();
         let surface = if options.agent_id.is_some()
             || conversation.mode == crate::domain::CONVERSATION_MODE_AGENT
+            || conversation.channel_id.is_some()
+            || conversation.task_id.is_some()
         {
-            tools::genui::GenUiSurface::Agent
+            tools::genui::GenUiSurface::AgentBubble
         } else {
             tools::genui::GenUiSurface::Chat
         };
@@ -6105,6 +6127,7 @@ pub(crate) fn code_agent_allowed_tools(
         "git_status",
         "git_diff",
         "git_log",
+        "attach_file",
         "task",
     ];
     let web_tools = ["web_search", "fetch_url"];
@@ -14097,13 +14120,17 @@ mod agent_loop_tests {
         assert_eq!(
             direct_agent_key,
             format!(
-                "base|agent:agent-1:v7|agent-progress:v{}",
+                "base|agent:agent-1:v7|agent-genui:v{}|agent-progress:v{}",
+                code::prompt::AGENT_GENUI_PROMPT_VERSION,
                 code::prompt::AGENT_PROGRESS_PROMPT_VERSION
             )
         );
         assert_eq!(
             code_prompt_snapshot_key("base", Some(("agent-1", 7)), false),
-            "base|agent:agent-1:v7"
+            format!(
+                "base|agent:agent-1:v7|agent-genui:v{}",
+                code::prompt::AGENT_GENUI_PROMPT_VERSION
+            )
         );
         assert_eq!(code_prompt_snapshot_key("base", None, false), "base");
     }
@@ -16904,7 +16931,7 @@ mod agent_loop_tests {
     }
 
     /// Subagente (somente leitura) não recebe a tool `goal`; o turno de topo
-    /// recebe (27 tools no catálogo Code, incluindo `validate_ui` e `mcp_manage`).
+    /// recebe o catálogo Code incluindo `validate_ui`, `attach_file` e `mcp_manage`.
     #[test]
     fn subagent_catalog_excludes_the_goal_tool() {
         let mut context = code::context::CodeTurnContext::default();
@@ -16918,9 +16945,9 @@ mod agent_loop_tests {
         assert!(top_level.contains(&"validate_ui"));
         assert!(top_level.contains(&"mcp_manage"));
         let expected = if crate::tools::composio::composio_ready() {
-            32
+            33
         } else {
-            27
+            28
         };
         assert_eq!(top_level.len(), expected, "catálogo Code");
         let subagent: Vec<&str> = code_enabled_specs(&context, &settings, 1, false)

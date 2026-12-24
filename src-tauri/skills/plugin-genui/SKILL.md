@@ -77,6 +77,7 @@ GenUI component, or when a plugin renders a `presentation` of kind `genui`.
 | `equation` | leaf | content | KaTeX math expression with an accessible source label. | `latex`: text ≤400; `caption`: text ≤200; `display`: boolean; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
 | `diagram` | leaf | content | Sanitized Mermaid diagram (flowchart, sequence, ER, Gantt, mindmap and other kinds). | `source`: text ≤4000; `kind`: enum (flowchart/sequence/class/state/er/gantt/mindmap/timeline/journey/quadrant/sankey/xy/block/packet/architecture/git/pie); `title`: text ≤80; `caption`: text ≤200; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
 | `annotatedCode` | leaf | data | Code snippet with line annotations and a copy button. | `code`: text ≤4000; `language`: text ≤40; `annotations`: array; `image`: imageSrc; `alt`: text ≤160; `svg`: text ≤4000 |
+| `agentActionCard` | container | agent | Compact agent notice or scheduled-task card with an optional icon and child actions. | `title`: text ≤80; `eyebrow`: text ≤40; `description`: text ≤240; `icon`: icon; `tone`: enum (neutral/accent/success/warning/danger) |
 | `taskCard` | container | agent | Compact status card for one agent task, with an optional action slot. | `title`: text ≤120; `taskId`: text ≤80; `status`: enum (queued/accepted/running/waiting_input/waiting_approval/review/handoff_pending/done/cancelled/failed/declined); `owner`: text ≤80; `priority`: number; `brief`: text ≤240; `acceptance`: text ≤240; `due`: text ≤60 |
 | `taskBoard` | leaf | agent | Board of agent tasks grouped by status. | `title`: text ≤120; `items`: array |
 | `handoffCard` | leaf | agent | Agent-to-agent handoff with the next steps. | `from`: text ≤80; `to`: text ≤80; `task`: text ≤120; `summary`: text ≤240; `nextSteps`: text ≤400; `status`: enum (pending/accepted/done/declined); `at`: text ≤40 |
@@ -90,7 +91,7 @@ GenUI component, or when a plugin renders a `presentation` of kind `genui`.
 
 | Severity | Rule | Prompt guidance |
 | --- | --- | --- |
-| warning | A raiz tem componentes demais. | With several components, group them into 1 root `card`/`stack` (max. 4 root components); a sole leaf such as `diagram` may be the only root. |
+| warning | A raiz tem componentes demais. | With several components, group them into 1 root `stack` (max. 4 root components); a single leaf may be the only root. |
 | warning | Card de topo sem `title`: a hierarquia fica ambígua. | Every top-level `card` needs a `title`. |
 | warning | Card dentro de card duplica a hierarquia. | Never nest `card` inside `card`. |
 | warning | Caixa de destaque colorida (`callout`) não faz parte do padrão do chat. | NEVER use `callout` (colored note box): caveats go in Markdown; status in `badge`. |
