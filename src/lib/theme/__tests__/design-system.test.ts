@@ -143,6 +143,7 @@ describe('Clesson-derived design-system tokens', () => {
       '.ui-context-section',
       '.ui-context-bar',
       '.ui-user-bubble',
+      '.ui-agent-bubble',
       '.ui-chat-capsule',
       '.ui-chat-panel',
       '.ui-chat-subagent-card',
@@ -176,6 +177,15 @@ describe('Clesson-derived design-system tokens', () => {
     expect(block).not.toContain('gradient(');
     expect(block).toContain('var(--border)');
     expect(block).toContain('var(--ui-elevation-shadow)');
+  });
+
+  it('derives the agent-tinted bubble hairline from its contrasting ink', () => {
+    const block = firstBlock(readCss(), '.ui-agent-bubble');
+
+    expect(block).toContain('color-mix(');
+    expect(block).toContain('currentColor');
+    expect(block).toContain('var(--ui-elevation-shadow)');
+    expect(block).not.toMatch(FIXED_COLOR);
   });
 
   it('styles native checkbox and radio controls with themes while sparing Markdown task lists', () => {

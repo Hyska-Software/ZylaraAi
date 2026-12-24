@@ -12,6 +12,7 @@ import type { PluginComponent } from '@/lib/plugins/ui/types';
 import { useReduceMotion } from '@/components/layout/hooks';
 import { Badge, Button, IconButton, Spinner } from '@/components/ui';
 import { findModel, getModel } from '@/lib/catalog';
+import { agentBubbleStyle, agentBubbleTint } from '@/lib/agentBubble';
 import { useAppStore, useAgentStore, useChatStore, useUiStore } from '@/lib/store';
 import type { ChatMessage } from '@/lib/types';
 import { cn, copyText, formatDuration, formatTokens } from '@/lib/utils';
@@ -115,6 +116,22 @@ const UserMessageItem = memo(function UserMessageItem({
     'chat.message.user',
     'ui-user-bubble whitespace-pre-wrap break-words rounded-3xl rounded-tr-lg bg-user-bubble px-4 py-2.5 text-[15px] leading-relaxed text-foreground',
   );
+  /* 1:1 agent conversation: the user bubble follows the agent mascot color.
+     Channel-owned private threads and plugin recipes with their own surface
+     keep the default skin. */
+  const tintAgentId = useChatStore((state) => {
+    const conversation = state.conversations.find((entry) => entry.id === message.conversationId);
+    return conversation?.mode === 'agent' && !conversation.channelId
+      ? (conversation.agentId ?? null)
+      : null;
+  });
+  const tintAvatar = useAgentStore((state) =>
+    tintAgentId ? (state.agentsById[tintAgentId]?.avatar ?? null) : null,
+  );
+  const tint =
+    bubble.recipe?.surface && bubble.recipe.surface !== 'user-bubble'
+      ? null
+      : agentBubbleTint(tintAvatar);
 
   const startEditing = () => {
     setDraft(message.content);
@@ -173,8 +190,10 @@ const UserMessageItem = memo(function UserMessageItem({
             </div>
           ) : message.content ? (
             <div
-              className={cn(bubble.className, chatInteraction(reduceMotion))}
+              className={cn(bubble.className, chatInteraction(reduceMotion), tint && 'ui-agent-bubble')}
               data-variant={bubble.variantId ?? undefined}
+              data-agent-tint={tint ? 'true' : undefined}
+              style={agentBubbleStyle(tint)}
             >
               {message.content}
             </div>

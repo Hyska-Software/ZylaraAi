@@ -7,8 +7,9 @@
  * sem copiar/editar e sem regenerar. Mensagens normais continuam idênticas.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
-import type { Agent, ChatMessage, Conversation } from '@/lib/types';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
+import type { Agent, AgentAvatar, ChatMessage, Conversation } from '@/lib/types';
 import { useAgentStore, useAppStore, useChatStore, useUiStore, type StreamingState } from '@/lib/store';
 import { MessageItem } from './MessageItem';
 
@@ -119,6 +120,109 @@ describe('MessageItem — avatar do agente', () => {
 
     rerender(<MessageItem message={entry} isStreaming={false} isGroupStart />);
     expect(container.querySelector('[data-activity="idle"]')).not.toBeNull();
+  });
+});
+
+describe('MessageItem — bolha com a cor do avatar do agente', () => {
+  function seedAgentBubble(
+    avatar: AgentAvatar,
+    conversation: Partial<Conversation> = {},
+  ): void {
+    useChatStore.setState({
+      conversations: [
+        {
+          id: 'conv-tint',
+          mode: 'agent',
+          agentId: 'agent-tint',
+          channelId: null,
+          ...conversation,
+        } as Conversation,
+      ],
+    });
+    useAgentStore.setState({
+      agentsById: {
+        'agent-tint': { id: 'agent-tint', avatar } as Agent,
+      },
+    });
+  }
+
+  afterEach(() => {
+    useChatStore.setState({ conversations: [] });
+    useAgentStore.setState({ agentsById: {} });
+  });
+
+  it('colore a bolha com a cor do mascote e tinta contrastante', () => {
+    seedAgentBubble({ ...DEFAULT_AGENT_AVATAR, color: 'blue' });
+    renderMessage(message({ conversationId: 'conv-tint' }));
+
+    const bubble = screen.getByText('Ajuste os arquivos.');
+    expect(bubble.getAttribute('data-agent-tint')).toBe('true');
+    expect(bubble.className).toContain('ui-agent-bubble');
+    expect(bubble.style.backgroundColor).toBe('rgb(88, 101, 242)');
+    expect(bubble.style.color).toBe('rgb(255, 255, 255)');
+  });
+
+  it('reflete a cor personalizada e a atualização ao vivo do avatar', () => {
+    seedAgentBubble({
+      ...DEFAULT_AGENT_AVATAR,
+      color: 'pink',
+      colorCustom: '#12ab34',
+    });
+    renderMessage(message({ conversationId: 'conv-tint' }));
+
+    const bubble = screen.getByText('Ajuste os arquivos.');
+    expect(bubble.style.backgroundColor).toBe('rgb(18, 171, 52)');
+
+    act(() => {
+      useAgentStore.setState({
+        agentsById: {
+          'agent-tint': {
+            id: 'agent-tint',
+            avatar: { ...DEFAULT_AGENT_AVATAR, color: 'red' },
+          } as Agent,
+        },
+      });
+    });
+    expect(bubble.style.backgroundColor).toBe('rgb(237, 66, 69)');
+  });
+
+  it('mantém a cor padrão em conversa comum e em thread de canal', () => {
+    seedAgentBubble(
+      { ...DEFAULT_AGENT_AVATAR, color: 'blue' },
+      { mode: 'chat', agentId: null },
+    );
+    renderMessage(message({ conversationId: 'conv-tint' }));
+    let bubble = screen.getByText('Ajuste os arquivos.');
+    expect(bubble.getAttribute('data-agent-tint')).toBeNull();
+    expect(bubble.className).not.toContain('ui-agent-bubble');
+    expect(bubble.style.backgroundColor).toBe('');
+    cleanup();
+
+    seedAgentBubble(
+      { ...DEFAULT_AGENT_AVATAR, color: 'blue' },
+      { channelId: 'channel-1' },
+    );
+    renderMessage(message({ conversationId: 'conv-tint' }));
+    bubble = screen.getByText('Ajuste os arquivos.');
+    expect(bubble.getAttribute('data-agent-tint')).toBeNull();
+    expect(bubble.className).not.toContain('ui-agent-bubble');
+    expect(bubble.style.backgroundColor).toBe('');
+  });
+
+  it('mantém a cor padrão para avatares de imagem ou emoji', () => {
+    const avatars: AgentAvatar[] = [
+      { kind: 'emoji', value: '🤖', shape: 'rounded' },
+      { kind: 'image', dataUrl: 'data:image/png;base64,AAAA', shape: 'circle' },
+    ];
+    for (const avatar of avatars) {
+      seedAgentBubble(avatar);
+      renderMessage(message({ conversationId: 'conv-tint' }));
+      const bubble = screen.getByText('Ajuste os arquivos.');
+      expect(bubble.getAttribute('data-agent-tint')).toBeNull();
+      expect(bubble.className).not.toContain('ui-agent-bubble');
+      expect(bubble.style.backgroundColor).toBe('');
+      cleanup();
+    }
   });
 });
 

@@ -21,6 +21,7 @@ vi.mock('sonner', () => ({
 }));
 
 import { useAgentStore, useUiStore } from '@/lib/store';
+import { DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
 import type { Agent, AgentChannel, AgentTask, AttachmentInfo } from '@/lib/types';
 import { AgentChannelView } from './AgentChannelView';
 
@@ -497,5 +498,67 @@ describe('AgentChannelView channel composer', () => {
     render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
     expect(await screen.findByRole('textbox')).toBeTruthy();
     expect(screen.queryByLabelText('Gerenciar apps conectados')).toBeNull();
+  });
+});
+
+describe('AgentChannelView — cor da bolha do usuário', () => {
+  const userMessage = {
+    id: 'm-user-bubble',
+    channelId: 'channel-1',
+    role: 'user' as const,
+    agentId: null,
+    content: 'mensagem colorida',
+    attachments: [],
+    createdAt: 1,
+  };
+
+  it('usa a cor do mascote quando o canal tem um único agente', async () => {
+    useAgentStore.setState({
+      agentsById: {
+        'agent-1': agent('agent-1', 'Ana', { ...DEFAULT_AGENT_AVATAR, color: 'blue' }),
+      },
+      orderedIds: ['agent-1'],
+    });
+    mocks.listAgentChannels.mockResolvedValue([{ ...channel, memberIds: ['agent-1'] }]);
+    mocks.listAgentChannelMessages.mockResolvedValue([userMessage]);
+
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+    const bubble = await screen.findByText('mensagem colorida');
+    expect(bubble.getAttribute('data-agent-tint')).toBe('true');
+    expect(bubble.className).toContain('ui-agent-bubble');
+    expect(bubble.style.backgroundColor).toBe('rgb(88, 101, 242)');
+    expect(bubble.style.color).toBe('rgb(255, 255, 255)');
+  });
+
+  it('mantém a cor padrão em canais com mais de um agente', async () => {
+    useAgentStore.setState({
+      agentsById: {
+        'agent-1': agent('agent-1', 'Ana', { ...DEFAULT_AGENT_AVATAR, color: 'blue' }),
+        'agent-2': agent('agent-2', 'Bia', { ...DEFAULT_AGENT_AVATAR, color: 'pink' }),
+      },
+      orderedIds: ['agent-1', 'agent-2'],
+    });
+    mocks.listAgentChannelMessages.mockResolvedValue([userMessage]);
+
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+    const bubble = await screen.findByText('mensagem colorida');
+    expect(bubble.getAttribute('data-agent-tint')).toBeNull();
+    expect(bubble.className).not.toContain('ui-agent-bubble');
+    expect(bubble.style.backgroundColor).toBe('');
+  });
+
+  it('mantém a cor padrão quando o único agente não tem avatar com cor', async () => {
+    useAgentStore.setState({
+      agentsById: { 'agent-1': agent('agent-1', 'Ana') },
+      orderedIds: ['agent-1'],
+    });
+    mocks.listAgentChannels.mockResolvedValue([{ ...channel, memberIds: ['agent-1'] }]);
+    mocks.listAgentChannelMessages.mockResolvedValue([userMessage]);
+
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+    const bubble = await screen.findByText('mensagem colorida');
+    expect(bubble.getAttribute('data-agent-tint')).toBeNull();
+    expect(bubble.className).not.toContain('ui-agent-bubble');
+    expect(bubble.style.backgroundColor).toBe('');
   });
 });

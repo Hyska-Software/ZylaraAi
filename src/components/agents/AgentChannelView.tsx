@@ -41,6 +41,7 @@ import { ComposerActivity } from '@/components/composer/ComposerActivity';
 import { useReduceMotion } from '@/components/layout/hooks';
 import { Badge, Button, IconButton, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
+import { agentBubbleStyle, agentBubbleTint } from '@/lib/agentBubble';
 import { agentAvatarForEmoji, DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { localeLowerCase } from '@/lib/i18n/format';
@@ -165,6 +166,12 @@ export function AgentChannelView({
   const activeChannelId = useUiStore((state) => state.activeChannelId);
   const activeAgentId = useUiStore((state) => state.activeAgentId);
   const setActiveChannelId = useUiStore((state) => state.setActiveChannelId);
+  /* Only a single-agent channel is a 1:1 room; multi-agent channels keep the
+     neutral user bubble. */
+  const singleMemberId = channel?.memberIds.length === 1 ? channel.memberIds[0] : null;
+  const singleMemberAvatar = useAgentStore((state) =>
+    singleMemberId ? (state.agentsById[singleMemberId]?.avatar ?? null) : null,
+  );
 
   useEffect(() => {
     attachmentsRef.current = attachments;
@@ -210,6 +217,7 @@ export function AgentChannelView({
   const activeMentionIndex =
     mentionCandidates.length > 0 ? Math.min(mentionIndex, mentionCandidates.length - 1) : 0;
   const isDm = channel?.kind === 'dm';
+  const userBubbleTint = isDm ? null : agentBubbleTint(singleMemberAvatar);
   const memberNames = members.map((member) => member.name).join(', ');
 
   /* A DM channel is an agent-to-agent inbox: the human cannot post in it.
@@ -654,7 +662,14 @@ export function AgentChannelView({
                           name="agent.channel.message.body.frame"
                           owner={{ agentId: message.agentId ?? slotAgentId, channelId: channel.id, message }}
                         >
-                          <div className="max-w-[80%] whitespace-pre-wrap break-words rounded-3xl bg-user-bubble px-4 py-2.5 text-[15px] leading-relaxed text-foreground">
+                          <div
+                            className={cn(
+                              'max-w-[80%] whitespace-pre-wrap break-words rounded-3xl bg-user-bubble px-4 py-2.5 text-[15px] leading-relaxed text-foreground',
+                              userBubbleTint && 'ui-agent-bubble',
+                            )}
+                            data-agent-tint={userBubbleTint ? 'true' : undefined}
+                            style={agentBubbleStyle(userBubbleTint)}
+                          >
                             {message.content}
                           </div>
                         </Slot>
