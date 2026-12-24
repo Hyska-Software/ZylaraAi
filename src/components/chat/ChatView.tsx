@@ -272,22 +272,12 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
         )}
       </div>
 
-      <div
-        className={cn(
-          'relative z-10 shrink-0 pb-3',
-          wideLayout ? 'px-3 sm:px-6' : 'px-4',
-        )}
-      >
+      <div className="relative z-10 shrink-0 px-4 pb-3">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 -top-10 bottom-0 bg-linear-to-t from-background via-background/90 to-transparent"
         />
-        <div
-          className={cn(
-            'relative mx-auto w-full',
-            wideLayout ? 'max-w-7xl' : 'max-w-3xl',
-          )}
-        >
+        <div className="relative mx-auto w-full max-w-3xl">
           {/* Jobs em background vivem no popover do composer (CodeSessionControls),
               junto de plano/tarefas; não há mais faixa acima do composer. */}
           {activeId ? (

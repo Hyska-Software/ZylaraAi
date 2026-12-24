@@ -738,12 +738,12 @@ export function AgentChannelView({
         />
       </div>
 
-      <div className="relative z-10 shrink-0 px-3 pb-3 sm:px-6">
+      <div className="relative z-10 shrink-0 px-4 pb-3">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 -top-10 bottom-0 bg-linear-to-t from-background via-background/90 to-transparent"
         />
-        <div className="relative mx-auto w-full max-w-7xl">
+        <div className="relative mx-auto w-full max-w-3xl">
           {errors.length > 0 ? (
             <div
               role="alert"

@@ -644,7 +644,7 @@ describe('AgentChannelView — cor da bolha do usuário', () => {
 });
 
 describe('AgentChannelView — largura ampla responsiva', () => {
-  it('ocupa a coluna ampla com padding responsivo no transcript, painel de execução e composer', async () => {
+  it('ocupa a coluna ampla no transcript e no painel de execução, mantendo o composer em 3xl', async () => {
     mocks.listAgentChannelMessages.mockResolvedValue([
       {
         id: 'm-user',
@@ -703,10 +703,11 @@ describe('AgentChannelView — largura ampla responsiva', () => {
     expect(runPanel.className).toContain('sm:px-6');
 
     const composer = await screen.findByLabelText('Mensagem para o canal Lançamento');
-    const composerColumn = composer.closest('.max-w-7xl') as HTMLElement;
+    const composerColumn = composer.closest('.max-w-3xl') as HTMLElement;
     expect(composerColumn).not.toBeNull();
     expect(composerColumn.className).toContain('relative');
-    expect(composerColumn.parentElement?.className).toContain('px-3');
-    expect(composerColumn.parentElement?.className).toContain('sm:px-6');
+    expect(composerColumn.className).not.toContain('max-w-7xl');
+    expect(composerColumn.parentElement?.className).toContain('px-4');
+    expect(composerColumn.parentElement?.className).not.toContain('sm:px-6');
   });
 });

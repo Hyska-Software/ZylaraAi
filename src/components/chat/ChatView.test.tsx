@@ -208,7 +208,7 @@ describe('ChatView — largura ampla no layout Agentes', () => {
     useUiStore.setState({ layoutMode: 'agent' });
   }
 
-  it('usa max-w-7xl com padding responsivo no transcript e no composer, mantendo 3xl no Chat', () => {
+  it('usa max-w-7xl no transcript do Agents, mantendo o composer e o Chat em 3xl', () => {
     seedAgentConversation();
     render(<ChatView />);
 
@@ -217,9 +217,10 @@ describe('ChatView — largura ampla no layout Agentes', () => {
     expect(transcript.className).toContain('px-3');
     expect(transcript.className).toContain('sm:px-6');
     const composerColumn = screen.getByTestId('composer').parentElement as HTMLElement;
-    expect(composerColumn.className).toContain('max-w-7xl');
-    expect(composerColumn.parentElement?.className).toContain('px-3');
-    expect(composerColumn.parentElement?.className).toContain('sm:px-6');
+    expect(composerColumn.className).toContain('max-w-3xl');
+    expect(composerColumn.className).not.toContain('max-w-7xl');
+    expect(composerColumn.parentElement?.className).toContain('px-4');
+    expect(composerColumn.parentElement?.className).not.toContain('sm:px-6');
     cleanup();
 
     useUiStore.setState({ layoutMode: 'chat' });
