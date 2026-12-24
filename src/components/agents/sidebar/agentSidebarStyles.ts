@@ -39,6 +39,6 @@ export function agentSidebarScrimStyle(active: boolean): CSSProperties | undefin
   if (!active) return undefined;
   return {
     backgroundImage:
-      'linear-gradient(to left, color-mix(in oklab, var(--agent-row-tint, var(--accent)) 46%, var(--surface)), transparent)',
+      'linear-gradient(to left, color-mix(in oklab, var(--agent-row-tint, var(--accent)) 24%, var(--surface)), transparent)',
   };
 }
