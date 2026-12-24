@@ -11,9 +11,11 @@ import {
   DEFAULT_AGENT_AVATAR,
   type MascotAvatar,
   mascotColorHex,
+  mascotFaceColorHex,
   mascotInkColor,
   mascotPalette,
   mascotSprite,
+  mascotVariant,
   normalizeHexColor,
 } from './agentAvatar';
 
@@ -121,6 +123,21 @@ describe('agentAvatar colors', () => {
     expect(mascotInkColor('#EB459E')).toBe('#111114');
   });
 
+  it('uses faceColor when valid and falls back to contrast ink otherwise', () => {
+    expect(mascotFaceColorHex({ ...DEFAULT_AGENT_AVATAR, faceColor: ' #0F8 ' })).toBe('#00ff88');
+    expect(mascotFaceColorHex(DEFAULT_AGENT_AVATAR)).toBe('#FFFFFF');
+    expect(mascotFaceColorHex({ ...DEFAULT_AGENT_AVATAR, color: 'yellow' })).toBe('#111114');
+    expect(mascotFaceColorHex({ ...DEFAULT_AGENT_AVATAR, faceColor: 'nope' })).toBe('#FFFFFF');
+  });
+
+  it('clears faceColor in mascotVariant when set to undefined', () => {
+    const custom: MascotAvatar = { ...DEFAULT_AGENT_AVATAR, faceColor: '#00c8ff' };
+    expect(mascotVariant(custom, { faceColor: undefined })).not.toHaveProperty('faceColor');
+    expect(mascotVariant(custom, { expression: 'happy' })).toMatchObject({
+      faceColor: '#00c8ff',
+    });
+  });
+
   it('derives highlight and shade from the base color', () => {
     const blue = mascotPalette('#5865F2');
     expect(blue.base).toBe('#5865f2');
@@ -149,5 +166,18 @@ describe('agentAvatar colors', () => {
       expect(run.fill).toBe(sprite.palette.ink);
       expect(sprite.body.every((bodyRun) => bodyRun.fill !== run.fill)).toBe(true);
     }
+  });
+
+  it('uses the chosen faceColor for every face run', () => {
+    const sprite = mascotSprite({
+      ...DEFAULT_AGENT_AVATAR,
+      faceColor: '#00c8ff',
+    });
+    expect(sprite.palette.ink).toBe('#00c8ff');
+    expect(sprite.face.length).toBeGreaterThan(0);
+    for (const run of sprite.face) {
+      expect(run.fill).toBe('#00c8ff');
+    }
+    expect(sprite.body.every((bodyRun) => bodyRun.fill !== '#00c8ff')).toBe(true);
   });
 });

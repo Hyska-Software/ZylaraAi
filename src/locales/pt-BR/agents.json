@@ -599,7 +599,13 @@
     "customColorAria": "Escolher cor personalizada",
     "hexColorAria": "Cor hexadecimal",
     "hexColorPlaceholder": "#RRGGBB",
-    "hexColorInvalid": "Use uma cor hexadecimal como #5865F2"
+    "hexColorInvalid": "Use uma cor hexadecimal como #5865F2",
+    "faceColor": "Cor do rosto",
+    "faceColorAuto": "Automática",
+    "faceColorAutoAria": "Usar cor automática de contraste para o rosto",
+    "faceColorAria": "Cor do rosto {{label}}",
+    "faceCustomColorAria": "Escolher cor personalizada do rosto",
+    "faceHexColorAria": "Cor hexadecimal do rosto"
   },
   "home": {
     "customizeAvatarAria": "Personalizar avatar de {{name}}",

@@ -91,8 +91,9 @@ starters, `capabilities_json`, `memory_enabled`, `workspace_id`,
 - `avatar_json` stores the persona avatar from three sources: `mascot` (12×12
   pixel-art sprite without a frame, with body, expression and color defined in
   `src/lib/agentAvatar.ts`; the color can be one of the 24 presets or a custom
-  hex in `colorCustom`, and eyes/mouth automatically use the highest-contrast
-  color against the body, with no pupil), `image` (normalized data URL) and
+  hex in `colorCustom`, and eyes/mouth/accessories use the highest-contrast
+  color against the body by default, with no pupil; an optional `faceColor` hex
+  overrides that ink for every face feature), `image` (normalized data URL) and
   `emoji` (legacy avatars). The shape is
   `mascot | circle | rounded | square`; it controls clipping for images and
   legacy emoji without adding a surface fill. For the `mascot` avatar, the saved
@@ -248,8 +249,9 @@ the persona from the conversation, never from the model:
   the UI's `update_agent` command. Requires `createAgents` and the tool in the
   `capabilities.tools` allowlist. The `patch` is partial: missing keys are preserved;
   `capabilities` and the mascot avatar traits (`body`, `expression`, `color`,
-  `colorCustom`, `face`) merge with the current state; choosing `color` without
-  `colorCustom` (or `colorCustom: null`) clears the custom color. The target
+  `colorCustom`, `faceColor`, `face`) merge with the current state; choosing
+  `color` without `colorCustom` (or `colorCustom: null`) clears the custom body
+  color, and `faceColor: null` restores automatic face contrast. The target
   is resolved by id via `agent_directory`; archived agents are refused. In
   Plan mode the call is denied; in the Code profile it goes through `policy_check` with
   write risk. A `zylara:agent-updated` event refreshes the UI catalog.

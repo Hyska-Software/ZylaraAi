@@ -1763,6 +1763,8 @@ export type AgentAvatar = (
       color: AgentAvatarColor;
       /** Optional `#rrggbb` custom color overriding the preset `color`. */
       colorCustom?: string;
+      /** Optional `#rrggbb` face ink color; absent uses automatic contrast with the body. */
+      faceColor?: string;
       face: AgentAvatarFace;
     }
   | { kind: 'image'; dataUrl: string }

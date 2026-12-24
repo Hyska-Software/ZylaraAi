@@ -859,6 +859,13 @@ export function mascotInkColor(hex: string): string {
   return lightContrast >= darkContrast ? MASCOT_INK_LIGHT : MASCOT_INK_DARK;
 }
 
+/** Effective face ink color: a valid `faceColor` hex or the automatic contrast against the body. */
+export function mascotFaceColorHex(
+  avatar: Pick<MascotAvatar, 'color' | 'colorCustom' | 'faceColor'>,
+): string {
+  return normalizeHexColor(avatar.faceColor) ?? mascotInkColor(mascotColorHex(avatar));
+}
+
 /** Base, top-left highlight, bottom-right shade and contrast ink for a body color. */
 export function mascotPalette(hex: string): MascotPalette {
   const base = normalizeHexColor(hex) ?? FALLBACK_COLOR.hex;
@@ -895,11 +902,17 @@ function gridRuns(
 
 /** Resolved pixel runs for a mascot: opaque body cells plus face ink cells. */
 export function mascotSprite(
-  avatar: Pick<MascotAvatar, 'body' | 'expression' | 'color'> & { colorCustom?: string },
+  avatar: Pick<MascotAvatar, 'body' | 'expression' | 'color'> & {
+    colorCustom?: string;
+    faceColor?: string;
+  },
 ): MascotSprite {
   const body = AGENT_AVATAR_BODY_BY_ID.get(avatar.body) ?? FALLBACK_BODY;
   const expression = AGENT_AVATAR_EXPRESSION_BY_ID.get(avatar.expression) ?? FALLBACK_EXPRESSION;
-  const palette = mascotPalette(mascotColorHex(avatar));
+  const palette = {
+    ...mascotPalette(mascotColorHex(avatar)),
+    ink: mascotFaceColorHex(avatar),
+  };
   const bodyRuns = gridRuns(body.rows, (cell) => {
     if (cell === '#') return palette.base;
     if (cell === '+') return palette.highlight;
@@ -926,10 +939,16 @@ export function isMascotAvatar(avatar: AgentAvatar): avatar is MascotAvatar {
 
 export function mascotVariant(
   avatar: AgentAvatar,
-  patch: Partial<Pick<MascotAvatar, 'body' | 'expression' | 'color' | 'colorCustom' | 'face'>>,
+  patch: Partial<
+    Pick<
+      MascotAvatar,
+      'body' | 'expression' | 'color' | 'colorCustom' | 'faceColor' | 'face'
+    >
+  >,
 ): AgentAvatar {
   if (!isMascotAvatar(avatar)) return avatar;
   const next: MascotAvatar = { ...avatar, ...patch };
   if ('colorCustom' in patch && !next.colorCustom) delete next.colorCustom;
+  if ('faceColor' in patch && !next.faceColor) delete next.faceColor;
   return next;
 }

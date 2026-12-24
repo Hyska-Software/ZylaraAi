@@ -155,6 +155,12 @@ pub enum AgentAvatarSource {
             skip_serializing_if = "Option::is_none"
         )]
         color_custom: Option<String>,
+        #[serde(
+            rename = "faceColor",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        face_color: Option<String>,
         #[serde(default)]
         face: AgentAvatarFace,
     },
@@ -183,6 +189,7 @@ impl Default for AgentAvatar {
                 expression: AgentAvatarExpression::Neutral,
                 color: AgentAvatarColor::Blue,
                 color_custom: None,
+                face_color: None,
                 face: AgentAvatarFace::White,
             },
             shape: AgentAvatarShape::Mascot,
@@ -336,6 +343,7 @@ fn mascot_from_seed(seed: [u8; 8]) -> AgentAvatar {
             expression: EXPRESSIONS[index(2, EXPRESSIONS.len())],
             color: COLORS[index(4, COLORS.len())],
             color_custom: None,
+            face_color: None,
             face: FACES[index(6, FACES.len())],
         },
         shape: AgentAvatarShape::Mascot,
@@ -353,6 +361,16 @@ fn normalize_hex_color(value: &str) -> Option<String> {
         _ => return None,
     };
     Some(format!("#{}", expanded.to_ascii_lowercase()))
+}
+
+fn normalize_optional_hex(value: Option<&str>) -> Result<Option<String>, String> {
+    match value {
+        None => Ok(None),
+        Some(raw) if raw.trim().is_empty() => Ok(None),
+        Some(raw) => normalize_hex_color(raw)
+            .map(Some)
+            .ok_or_else(|| crate::i18n::t("agents.avatar.invalidColor")),
+    }
 }
 
 /// Validates ids/limits and trims the emoji. Enums already reject unknown
@@ -383,15 +401,13 @@ pub fn normalize_avatar(mut avatar: AgentAvatar) -> Result<AgentAvatar, String> 
                 return Err(crate::i18n::t("agents.avatar.empty"));
             }
         }
-        AgentAvatarSource::Mascot { color_custom, .. } => {
-            let normalized = match color_custom.as_deref() {
-                None => None,
-                Some(raw) if raw.trim().is_empty() => None,
-                Some(raw) => Some(normalize_hex_color(raw).ok_or_else(|| {
-                    crate::i18n::t("agents.avatar.invalidColor")
-                })?),
-            };
-            *color_custom = normalized;
+        AgentAvatarSource::Mascot {
+            color_custom,
+            face_color,
+            ..
+        } => {
+            *color_custom = normalize_optional_hex(color_custom.as_deref())?;
+            *face_color = normalize_optional_hex(face_color.as_deref())?;
         }
     }
     Ok(avatar)
@@ -564,15 +580,23 @@ mod tests {
     }
 
     #[test]
-    fn legacy_mascot_without_custom_color_stays_none_and_is_omitted() {
+    fn legacy_mascot_without_custom_colors_stays_none_and_is_omitted() {
         let json = r#"{"kind":"mascot","body":"mascot","expression":"neutral","color":"blue","shape":"mascot"}"#;
         let avatar: AgentAvatar = serde_json::from_str(json).expect("legacy avatar");
         match &avatar.source {
-            AgentAvatarSource::Mascot { color_custom, .. } => assert_eq!(*color_custom, None),
+            AgentAvatarSource::Mascot {
+                color_custom,
+                face_color,
+                ..
+            } => {
+                assert_eq!(*color_custom, None);
+                assert_eq!(*face_color, None);
+            }
             other => panic!("unexpected source: {other:?}"),
         }
         let serialized = serde_json::to_string(&avatar).expect("json");
         assert!(!serialized.contains("colorCustom"));
+        assert!(!serialized.contains("faceColor"));
     }
 
     #[test]
@@ -614,21 +638,49 @@ mod tests {
     }
 
     #[test]
+    fn face_color_roundtrips_normalizes_and_clears() {
+        let json = r##"{"kind":"mascot","body":"star","expression":"happy","color":"blue","faceColor":" #0F8 ","shape":"mascot"}"##;
+        let avatar: AgentAvatar = serde_json::from_str(json).expect("face color avatar");
+        let normalized = normalize_avatar(avatar).expect("normalize face color");
+        match &normalized.source {
+            AgentAvatarSource::Mascot { face_color, .. } => {
+                assert_eq!(face_color.as_deref(), Some("#00ff88"));
+            }
+            other => panic!("unexpected source: {other:?}"),
+        }
+        let serialized = serde_json::to_string(&normalized).expect("json");
+        assert!(serialized.contains(r##""faceColor":"#00ff88""##));
+
+        let cleared = r##"{"kind":"mascot","body":"mascot","expression":"neutral","color":"blue","faceColor":"   ","shape":"mascot"}"##;
+        let cleared: AgentAvatar = serde_json::from_str(cleared).expect("cleared face color");
+        match normalize_avatar(cleared).expect("normalize cleared face color").source {
+            AgentAvatarSource::Mascot { face_color, .. } => assert_eq!(face_color, None),
+            other => panic!("unexpected source: {other:?}"),
+        }
+    }
+
+    #[test]
     fn normalize_avatar_rejects_invalid_custom_colors() {
+        let build = |color_custom: Option<String>, face_color: Option<String>| AgentAvatar {
+            source: AgentAvatarSource::Mascot {
+                body: AgentAvatarBody::Mascot,
+                expression: AgentAvatarExpression::Neutral,
+                color: AgentAvatarColor::Blue,
+                color_custom,
+                face_color,
+                face: AgentAvatarFace::White,
+            },
+            shape: AgentAvatarShape::Mascot,
+        };
         for bad in ["#12345", "5865F2", "#GGGGGG", "#ff88", "blue"] {
-            let avatar = AgentAvatar {
-                source: AgentAvatarSource::Mascot {
-                    body: AgentAvatarBody::Mascot,
-                    expression: AgentAvatarExpression::Neutral,
-                    color: AgentAvatarColor::Blue,
-                    color_custom: Some(bad.to_string()),
-                    face: AgentAvatarFace::White,
-                },
-                shape: AgentAvatarShape::Mascot,
-            };
-            let error = normalize_avatar(avatar).expect_err(bad);
-            assert!(error.contains("AGENT_AVATAR_INVALID"), "{bad}: {error}");
-            assert!(error.contains("#RRGGBB"), "{bad}: {error}");
+            for avatar in [
+                build(Some(bad.to_string()), None),
+                build(None, Some(bad.to_string())),
+            ] {
+                let error = normalize_avatar(avatar).expect_err(bad);
+                assert!(error.contains("AGENT_AVATAR_INVALID"), "{bad}: {error}");
+                assert!(error.contains("#RRGGBB"), "{bad}: {error}");
+            }
         }
     }
 

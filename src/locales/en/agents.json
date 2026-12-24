@@ -599,7 +599,13 @@
     "customColorAria": "Pick a custom color",
     "hexColorAria": "Hex color",
     "hexColorPlaceholder": "#RRGGBB",
-    "hexColorInvalid": "Use a hex color like #5865F2"
+    "hexColorInvalid": "Use a hex color like #5865F2",
+    "faceColor": "Face color",
+    "faceColorAuto": "Automatic",
+    "faceColorAutoAria": "Use automatic contrast color for the face",
+    "faceColorAria": "Face color {{label}}",
+    "faceCustomColorAria": "Pick a custom face color",
+    "faceHexColorAria": "Face hex color"
   },
   "home": {
     "customizeAvatarAria": "Customize {{name}}’s avatar",
