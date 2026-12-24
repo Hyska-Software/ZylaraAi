@@ -811,17 +811,19 @@ Full contract: `docs/DOCKER.md`.
   Department groups are also reorderable by dragging the header
   (and Alt+↑/↓), with the order persisted in `uiStore.agentDepartmentOrder`; new
   groups enter the natural alphabetical position.
-- The agent row is a 46px two-line `rounded-2xl` shell on the rail (`data-active`
-  drives the rail/accent wash; avatar, name, role, capabilities and neutral
-  conversation count) with hover-only 28px `IconButton` actions (**conversation
-  list** toggle and **…** menu, adjacent) over a `w-16` tokenized scrim. Clicking
-  the row opens the main conversation; it never expands the list automatically.
-  The list toggle carries `aria-expanded`/`aria-controls` and its panel stays
-  collapsed by default. Nested threads are
-  32px `rounded-2xl` rows with their active rail on a shell separate from the
-  SortableList drop container, keeping time/status, queue badge, options menu with
-  Stop and a `w-11` scrim. Channels are 36px single-line `rounded-2xl` rows with
-  the member avatar stack, pin, unread accent badge, `w-11` scrim and hover menu.
+- The agent row is the only piece in the Context-view capsule language: a 46px
+  two-line `.ui-menu-item` shell with `data-selected="true"` for the active
+  persona (`accent-soft` + accent hairline/text, no 3px `.ui-sidebar-row` rail or
+  glow; inset conversation count pill; avatar, name, role and capabilities) and
+  hover-only 28px `IconButton` actions (**conversation list** toggle and **…**
+  menu, adjacent) over a `w-16` tokenized scrim. Clicking the row opens the main
+  conversation; it never expands the list automatically. The list toggle carries
+  `aria-expanded`/`aria-controls` and its panel stays collapsed by default. Nested
+  threads remain 32px `rounded-2xl` `.ui-sidebar-row` rows with their active
+  `data-active` rail on a shell separate from the SortableList drop container,
+  keeping time/status, queue badge, options menu with Stop and a `w-11` scrim.
+  Channels remain 36px single-line `rounded-2xl` `.ui-sidebar-row` rows with the
+  member avatar stack, pin, unread accent badge, `w-11` scrim and hover menu.
 - Reordering by drag and Alt+↑/↓ continues in agents, threads and channels; the
   `agent.sidebar.header`, `agent.thread.row.frame`, `agent.channel.row.frame`,
   `agent.sidebar.footer` and `sidebar.nav.before|after` slots are preserved.

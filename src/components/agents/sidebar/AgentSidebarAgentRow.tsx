@@ -33,7 +33,6 @@ import type { SortableListApi } from '@/components/ui';
 import {
   SIDEBAR_MENU_TRIGGER_CLASS,
   SIDEBAR_MORE_CLASS,
-  SIDEBAR_SESSION_ROW_CLASS,
 } from '@/components/layout/sidebarStyles';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { useChatStore } from '@/lib/store';
@@ -42,6 +41,11 @@ import { cn } from '@/lib/utils';
 import { AgentActivityDots } from '../AgentActivityDots';
 import { AgentAvatar } from '../AgentAvatar';
 import { AgentSidebarThreadRow } from './AgentSidebarThreadRow';
+import {
+  AGENT_SIDEBAR_COUNTER_CLASS,
+  AGENT_SIDEBAR_ITEM_CLASS,
+  agentSidebarScrimClass,
+} from './agentSidebarStyles';
 
 const SHOWN_THREADS = 5;
 
@@ -142,8 +146,9 @@ export function AgentSidebarAgentRow({
   return (
     <div {...sortable.dropProps(agent.id)} className={sortableDropClass}>
       <div
-        data-active={active ? 'true' : undefined}
-        className={cn('group', SIDEBAR_SESSION_ROW_CLASS)}
+        data-selected={active ? 'true' : undefined}
+        data-no-scale="true"
+        className={cn('group', AGENT_SIDEBAR_ITEM_CLASS, 'gap-0.5 px-1 py-0.5')}
       >
         <button
           type="button"
@@ -151,7 +156,7 @@ export function AgentSidebarAgentRow({
           onClick={onSelect}
           aria-current={active ? 'true' : undefined}
           className={cn(
-            'flex min-h-[46px] min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 py-1 text-left',
+            'flex min-h-[46px] min-w-0 flex-1 items-center gap-2 rounded-2xl px-1.5 py-1 text-left',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             !sortable.disabled && 'cursor-grab active:cursor-grabbing',
           )}
@@ -179,7 +184,8 @@ export function AgentSidebarAgentRow({
                 <span
                   title={t('sidebar.threadCount', { count: threads.length })}
                   className={cn(
-                    'ml-auto hidden shrink-0 rounded-full bg-surface-hover/70 px-1.5 text-[10px] font-medium leading-4 tabular-nums text-foreground-subtle lg:inline-flex',
+                    AGENT_SIDEBAR_COUNTER_CLASS,
+                    'ml-auto hidden lg:inline-flex',
                     'transition-opacity duration-150 motion-reduce:transition-none',
                     'lg:group-hover:opacity-0 lg:group-focus-within:opacity-0',
                   )}
@@ -221,9 +227,7 @@ export function AgentSidebarAgentRow({
             'pointer-events-none absolute inset-y-1 right-0 z-0 w-16 rounded-xl bg-linear-to-l to-transparent',
             'transition-opacity duration-150 motion-reduce:transition-none',
             'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:group-has-[[data-state=open]]:opacity-100',
-            active
-              ? 'from-surface'
-              : 'from-surface group-hover:from-surface-hover group-focus-within:from-surface-hover group-has-[[data-state=open]]:from-surface-hover',
+            agentSidebarScrimClass(active),
           )}
         />
 

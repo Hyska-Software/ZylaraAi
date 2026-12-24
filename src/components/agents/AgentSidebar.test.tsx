@@ -1021,7 +1021,7 @@ describe('AgentSidebar — novo desenho', () => {
 });
 
 describe('AgentSidebar — Clesson rail design system', () => {
-  it('adopts ui-sidebar, the raised CTA, the nav search row and the active agent shell', async () => {
+  it('adopts ui-sidebar, raised CTA, nav search row and the Context-style agent card', async () => {
     render(<AgentSidebar />);
     await screen.findByText('Irineu');
 
@@ -1038,9 +1038,11 @@ describe('AgentSidebar — Clesson rail design system', () => {
 
     const agentButton = screen.getByRole('button', { name: /^Irineu/ });
     const shell = agentButton.parentElement as HTMLElement;
-    expect(shell.className).toContain('ui-sidebar-row');
+    expect(shell.className).toContain('ui-menu-item');
+    expect(shell.className).not.toContain('ui-sidebar-row');
     expect(shell.className).toContain('rounded-2xl');
-    expect(shell.getAttribute('data-active')).toBe('true');
+    expect(shell.getAttribute('data-selected')).toBe('true');
+    expect(shell.getAttribute('data-active')).toBeNull();
   });
 
   it('keeps the active rail on the thread and channel shells, separate from the drop container', async () => {
