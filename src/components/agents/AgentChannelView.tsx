@@ -618,7 +618,7 @@ export function AgentChannelView({
             </div>
           </div>
         ) : (
-          <div className="mx-auto w-full max-w-3xl px-6 pb-10 pt-6">
+          <div className="mx-auto w-full max-w-7xl px-3 pb-10 pt-6 sm:px-6">
             <div
               role="log"
               aria-live={sending ? 'polite' : 'off'}
@@ -738,12 +738,12 @@ export function AgentChannelView({
         />
       </div>
 
-      <div className="relative z-10 shrink-0 px-4 pb-3">
+      <div className="relative z-10 shrink-0 px-3 pb-3 sm:px-6">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 -top-10 bottom-0 bg-linear-to-t from-background via-background/90 to-transparent"
         />
-        <div className="relative mx-auto w-full max-w-3xl">
+        <div className="relative mx-auto w-full max-w-7xl">
           {errors.length > 0 ? (
             <div
               role="alert"

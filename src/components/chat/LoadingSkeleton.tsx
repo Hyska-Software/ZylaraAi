@@ -1,13 +1,18 @@
 import { useTranslation } from 'react-i18next';
 
+import { cn } from '@/lib/utils';
+
 /** Placeholder shown while a conversation is being loaded. */
-export function LoadingSkeleton() {
+export function LoadingSkeleton({ wide = false }: { wide?: boolean }) {
   const { t } = useTranslation('chat');
   const delay = (index: number) => ({ animationDelay: `${index * 110}ms` });
 
   return (
     <div
-      className="mx-auto w-full max-w-3xl px-6 py-8"
+      className={cn(
+        'mx-auto w-full py-8',
+        wide ? 'max-w-7xl px-3 sm:px-6' : 'max-w-3xl px-6',
+      )}
       role="status"
       aria-label={t('loading.aria')}
     >

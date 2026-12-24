@@ -137,7 +137,7 @@ export function AgentChannelRunPanel({
   return (
     <section
       aria-label={run ? t('channel.coordination.title') : undefined}
-      className="mx-auto w-full max-w-3xl space-y-2 px-6 pb-6 pt-3"
+      className="mx-auto w-full max-w-7xl space-y-2 px-3 pb-6 pt-3 sm:px-6"
     >
       {activeAgents.length > 0 ? (
         <div

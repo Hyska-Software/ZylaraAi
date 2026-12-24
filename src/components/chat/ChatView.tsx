@@ -145,6 +145,9 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
   const openSettings = useUiStore((state) => state.openSettings);
   const zylaraBillingUrl = useZylaraAiStore((state) => state.status?.billingUrl ?? null);
   const reduceMotion = useReduceMotion();
+  // Agents threads and channels use the available horizontal space with a
+  // responsive wide measure; Chat and Code keep the 768px reading column.
+  const wideLayout = layoutMode === 'agent';
 
   const scrollRef = useRef<HTMLDivElement>(null);
   // Size-driven follow: the transcript keeps growing between message commits
@@ -230,7 +233,7 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
         {loading ? (
-          <LoadingSkeleton />
+          <LoadingSkeleton wide={wideLayout} />
         ) : messages.length === 0 && pendingGateCount === 0 ? (
           <div className="flex min-h-full items-center justify-center">
             {welcome ?? (
@@ -242,7 +245,12 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
             )}
           </div>
         ) : (
-          <div className="mx-auto w-full max-w-3xl px-6 pb-10 pt-6">
+          <div
+            className={cn(
+              'mx-auto w-full pb-10 pt-6',
+              wideLayout ? 'max-w-7xl px-3 sm:px-6' : 'max-w-3xl px-6',
+            )}
+          >
             <Slot name="chat.messages.before" owner={owner} />
             {messages.length > 0 ? (
               <MessageList
@@ -264,12 +272,22 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
         )}
       </div>
 
-      <div className="relative z-10 shrink-0 px-4 pb-3">
+      <div
+        className={cn(
+          'relative z-10 shrink-0 pb-3',
+          wideLayout ? 'px-3 sm:px-6' : 'px-4',
+        )}
+      >
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 -top-10 bottom-0 bg-linear-to-t from-background via-background/90 to-transparent"
         />
-        <div className="relative mx-auto w-full max-w-3xl">
+        <div
+          className={cn(
+            'relative mx-auto w-full',
+            wideLayout ? 'max-w-7xl' : 'max-w-3xl',
+          )}
+        >
           {/* Jobs em background vivem no popover do composer (CodeSessionControls),
               junto de plano/tarefas; não há mais faixa acima do composer. */}
           {activeId ? (

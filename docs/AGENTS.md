@@ -347,6 +347,10 @@ the renderer sends the Chat profile and the conversation has no folder selected:
   “Trabalhou por…” timeline; `progress_update` stays filtered from technical
   rows and Markdown export. Multi-agent channels keep the active responder
   avatar(s) next to the shared dots; one-agent rooms show only the dots.
+  In the Agents layout the transcript, composer and channel run panel use a wider
+  fluid column (`max-w-7xl` with `px-3 sm:px-6` horizontal padding) so bubbles use
+  the available horizontal space and shrink responsively with the center pane;
+  Chat and Code keep the 768px `max-w-3xl` reading column.
 - **GenUI in Agents:** all Agents-layout generation (threads, channels and agent
   runs) validates and prompts against the compact `agent_bubble` surface: only
   `stack`, `actions`, `choices`, `checklist`, `progress`, `stat` and the new

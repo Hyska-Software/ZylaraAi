@@ -642,3 +642,71 @@ describe('AgentChannelView — cor da bolha do usuário', () => {
     expect(bubble.style.backgroundColor).toBe('');
   });
 });
+
+describe('AgentChannelView — largura ampla responsiva', () => {
+  it('ocupa a coluna ampla com padding responsivo no transcript, painel de execução e composer', async () => {
+    mocks.listAgentChannelMessages.mockResolvedValue([
+      {
+        id: 'm-user',
+        channelId: 'channel-1',
+        role: 'user',
+        agentId: 'agent-1',
+        content: 'Mensagem larga',
+        attachments: [],
+        createdAt: 1,
+      },
+    ]);
+    mocks.listAgentTasks.mockResolvedValue([
+      {
+        id: 'task-1',
+        channelId: 'channel-1',
+        parentTaskId: null,
+        ownerAgentId: 'agent-2',
+        createdByAgentId: 'agent-1',
+        createdByUser: false,
+        title: 'Resumir notícias de hoje',
+        brief: 'Pesquise e resuma.',
+        acceptance: '',
+        status: 'running',
+        priority: 0,
+        maxTurns: 5,
+        maxTokens: 5000,
+        maxCost: 1,
+        deadlineAt: null,
+        conversationId: null,
+        originConversationId: null,
+        result: null,
+        resultArtifactIds: [],
+        leaseUntil: null,
+        handoffCount: 0,
+        version: 1,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+    ]);
+    const { container } = render(
+      <AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />,
+    );
+
+    await screen.findByText('Mensagem larga');
+    const log = container.querySelector('[role="log"]') as HTMLElement;
+    expect(log).not.toBeNull();
+    const transcript = log.parentElement as HTMLElement;
+    expect(transcript.className).toContain('max-w-7xl');
+    expect(transcript.className).toContain('px-3');
+    expect(transcript.className).toContain('sm:px-6');
+
+    const typing = await screen.findByTestId('channel-typing-indicator');
+    const runPanel = typing.closest('section') as HTMLElement;
+    expect(runPanel.className).toContain('max-w-7xl');
+    expect(runPanel.className).toContain('px-3');
+    expect(runPanel.className).toContain('sm:px-6');
+
+    const composer = await screen.findByLabelText('Mensagem para o canal Lançamento');
+    const composerColumn = composer.closest('.max-w-7xl') as HTMLElement;
+    expect(composerColumn).not.toBeNull();
+    expect(composerColumn.className).toContain('relative');
+    expect(composerColumn.parentElement?.className).toContain('px-3');
+    expect(composerColumn.parentElement?.className).toContain('sm:px-6');
+  });
+});
