@@ -812,6 +812,12 @@ export interface WorkspaceFileEntry {
   children?: WorkspaceFileEntry[];
 }
 
+/** One entry moved by `move_workspace_entries` (workspace-relative `/` paths). */
+export interface WorkspaceMovedEntry {
+  from: string;
+  to: string;
+}
+
 /** Conteúdo de um arquivo do workspace para prévia read-only (aba central). */
 export interface WorkspaceFileContent {
   path: string;

@@ -541,6 +541,7 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::workspace::create_workspace_file,
             commands::workspace::create_workspace_dir,
             commands::workspace::rename_workspace_entry,
+            commands::workspace::move_workspace_entries,
             commands::workspace::duplicate_workspace_entry,
             commands::workspace::delete_workspace_entry,
             commands::workspace::reveal_workspace_entry,

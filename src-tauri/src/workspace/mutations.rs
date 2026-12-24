@@ -5,6 +5,7 @@
 //! callable by the model: the Tauri commands in `commands/workspace.rs` are the
 //! only entry points, and they are explicit user gestures.
 
+use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -115,6 +116,138 @@ pub fn rename(root: &Path, from: &str, to: &str) -> Result<PathBuf, MutationErro
     }
     fs::rename(&source, &destination)?;
     Ok(destination)
+}
+
+/// One entry moved by [`move_entries`], with workspace-relative `/` paths.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MovedEntry {
+    pub from: String,
+    pub to: String,
+}
+
+struct PlannedMove {
+    from: String,
+    to: String,
+    source: PathBuf,
+    destination: PathBuf,
+}
+
+/// Case-insensitive destination key on the filesystems where that matters.
+#[cfg(any(windows, target_os = "macos"))]
+fn destination_key(path: &str) -> String {
+    path.to_lowercase()
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn destination_key(path: &str) -> String {
+    path.to_string()
+}
+
+fn has_selected_ancestor(path: &str, selected: &HashSet<String>) -> bool {
+    let mut cursor = path;
+    while let Some((parent, _)) = cursor.rsplit_once('/') {
+        if selected.contains(parent) {
+            return true;
+        }
+        cursor = parent;
+    }
+    false
+}
+
+/// Moves a batch of files and directories into `target_dir` (empty or `.` =
+/// workspace root). Nested selections are collapsed into their top-level
+/// ancestor, entries already in the target are skipped, and every destination
+/// is validated before the first rename so name conflicts never overwrite data.
+pub fn move_entries(
+    root: &Path,
+    paths: &[String],
+    target_dir: &str,
+) -> Result<Vec<MovedEntry>, MutationError> {
+    if paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let requested_target = target_dir.trim();
+    let requested_target = if requested_target.is_empty() {
+        "."
+    } else {
+        requested_target
+    };
+    let target_abs = safe_path::resolve(root, requested_target, Access::ReadDir)?;
+    let target_rel = safe_path::to_relative(root, &target_abs);
+
+    let mut selected: HashSet<String> = HashSet::new();
+    let mut sources: Vec<(String, PathBuf)> = Vec::new();
+    for path in paths {
+        let source = safe_path::resolve(root, path, Access::Mutate)?;
+        reject_root(root, &source)?;
+        let relative = safe_path::to_relative(root, &source);
+        if relative.is_empty() {
+            return Err(MutationError::new("ENTRY_ROOT", "the workspace root cannot be changed"));
+        }
+        if selected.insert(relative.clone()) {
+            sources.push((relative, source));
+        }
+    }
+
+    let effective: Vec<&(String, PathBuf)> = sources
+        .iter()
+        .filter(|(relative, _)| !has_selected_ancestor(relative, &selected))
+        .collect();
+
+    let mut destinations: HashSet<String> = HashSet::new();
+    let mut planned: Vec<PlannedMove> = Vec::with_capacity(effective.len());
+    for (from, source) in effective {
+        let name = source
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| MutationError::new("FS_INVALID_PATH", "path has no file name"))?;
+        let parent = from.rsplit_once('/').map(|(parent, _)| parent).unwrap_or("");
+        if parent == target_rel {
+            continue;
+        }
+        if source.is_dir() && safe_path::is_within(source, &target_abs) {
+            return Err(MutationError::new(
+                "FS_INVALID_PATH",
+                "a directory cannot be moved into itself",
+            ));
+        }
+        let to = if target_rel.is_empty() {
+            name.to_string()
+        } else {
+            format!("{target_rel}/{name}")
+        };
+        let destination = resolve_new(root, &to)?;
+        if !destinations.insert(destination_key(&to)) {
+            return Err(MutationError::new(
+                "ENTRY_EXISTS",
+                format!("two entries would be moved to '{to}'"),
+            ));
+        }
+        planned.push(PlannedMove {
+            from: from.clone(),
+            to,
+            source: source.clone(),
+            destination,
+        });
+    }
+
+    let mut moved = Vec::with_capacity(planned.len());
+    let mut completed = 0usize;
+    for item in &planned {
+        if let Err(error) = fs::rename(&item.source, &item.destination) {
+            for previous in planned[..completed].iter().rev() {
+                let _ = fs::rename(&previous.destination, &previous.source);
+            }
+            return Err(MutationError::from(error));
+        }
+        completed += 1;
+        moved.push(MovedEntry {
+            from: item.from.clone(),
+            to: item.to.clone(),
+        });
+    }
+    Ok(moved)
 }
 
 /// Builds `name (copy).ext`, then `name (copy 2).ext`, ... without overwriting.
@@ -323,5 +456,163 @@ mod tests {
             return;
         }
         assert_eq!(duplicate(&root, "src").expect_err("symlink").code, "SYMLINK");
+    }
+
+    #[test]
+    fn move_entries_moves_files_and_directories_to_a_target_and_back_to_root() {
+        let (_temp, root) = workspace();
+        create_dir(&root, "src").expect("src");
+        create_dir(&root, "docs").expect("docs");
+        create_file(&root, "docs/guide.md").expect("guide");
+        create_file(&root, "README.md").expect("readme");
+        fs::write(root.join("docs/guide.md"), "guide").expect("write guide");
+        fs::write(root.join("README.md"), "readme").expect("write readme");
+
+        let moved = move_entries(
+            &root,
+            &["README.md".to_string(), "docs".to_string()],
+            "src",
+        )
+        .expect("move into src");
+        assert_eq!(
+            moved,
+            vec![
+                MovedEntry {
+                    from: "README.md".to_string(),
+                    to: "src/README.md".to_string(),
+                },
+                MovedEntry {
+                    from: "docs".to_string(),
+                    to: "src/docs".to_string(),
+                },
+            ]
+        );
+        assert!(!root.join("README.md").exists());
+        assert!(!root.join("docs").exists());
+        assert_eq!(fs::read_to_string(root.join("src/README.md")).expect("read"), "readme");
+        assert_eq!(
+            fs::read_to_string(root.join("src/docs/guide.md")).expect("read"),
+            "guide"
+        );
+
+        let back = move_entries(&root, &["src/README.md".to_string(), "src/docs".to_string()], "")
+            .expect("move to root");
+        assert_eq!(back.len(), 2);
+        assert!(root.join("README.md").is_file());
+        assert!(root.join("docs/guide.md").is_file());
+        assert!(!root.join("src/README.md").exists());
+        assert!(!root.join("src/docs").exists());
+    }
+
+    #[test]
+    fn move_entries_collapses_nested_selection_and_skips_entries_already_in_target() {
+        let (_temp, root) = workspace();
+        create_dir(&root, "a").expect("a");
+        create_dir(&root, "b").expect("b");
+        create_file(&root, "a/child.txt").expect("child");
+        create_file(&root, "root.txt").expect("root file");
+        fs::write(root.join("a/child.txt"), "child").expect("write child");
+
+        let moved = move_entries(
+            &root,
+            &[
+                "a".to_string(),
+                "a/child.txt".to_string(),
+                "root.txt".to_string(),
+            ],
+            "b",
+        )
+        .expect("move");
+        assert_eq!(
+            moved,
+            vec![
+                MovedEntry {
+                    from: "a".to_string(),
+                    to: "b/a".to_string(),
+                },
+                MovedEntry {
+                    from: "root.txt".to_string(),
+                    to: "b/root.txt".to_string(),
+                },
+            ]
+        );
+        assert_eq!(fs::read_to_string(root.join("b/a/child.txt")).expect("read"), "child");
+        assert!(!root.join("a").exists());
+
+        let skipped = move_entries(&root, &["b/a".to_string()], "b").expect("same parent");
+        assert!(skipped.is_empty());
+        assert!(root.join("b/a/child.txt").is_file());
+    }
+
+    #[test]
+    fn move_entries_rejects_invalid_targets_conflicts_and_collisions_atomically() {
+        let (_temp, root) = workspace();
+        create_dir(&root, "a").expect("a");
+        create_dir(&root, "b").expect("b");
+        create_dir(&root, "dir").expect("dir");
+        create_dir(&root, "dir/sub").expect("sub");
+        create_dir(&root, "z").expect("z");
+        create_dir(&root, "x").expect("x");
+        create_dir(&root, "y").expect("y");
+        create_file(&root, "a/file.txt").expect("a file");
+        create_file(&root, "b/file.txt").expect("b file");
+        create_file(&root, "x/same.txt").expect("x same");
+        create_file(&root, "y/same.txt").expect("y same");
+        fs::write(root.join("a/file.txt"), "from a").expect("write a");
+        fs::write(root.join("b/file.txt"), "from b").expect("write b");
+
+        assert_eq!(
+            move_entries(&root, &["a/file.txt".to_string()], "missing")
+                .expect_err("missing target")
+                .code,
+            "FS_NOT_FOUND"
+        );
+        assert_eq!(
+            move_entries(&root, &["b/file.txt".to_string()], "a/file.txt")
+                .expect_err("file target")
+                .code,
+            "FS_NOT_A_FILE"
+        );
+        assert_eq!(
+            move_entries(&root, &["dir".to_string()], "dir")
+                .expect_err("self")
+                .code,
+            "FS_INVALID_PATH"
+        );
+        assert_eq!(
+            move_entries(&root, &["dir".to_string()], "dir/sub")
+                .expect_err("descendant")
+                .code,
+            "FS_INVALID_PATH"
+        );
+        assert_eq!(
+            move_entries(&root, &[".".to_string()], "z")
+                .expect_err("root")
+                .code,
+            "ENTRY_ROOT"
+        );
+        assert_eq!(
+            move_entries(&root, &["a/file.txt".to_string()], "..")
+                .expect_err("escape")
+                .code,
+            "FS_OUTSIDE_WORKSPACE"
+        );
+
+        let conflict = move_entries(&root, &["a/file.txt".to_string()], "b")
+            .expect_err("name conflict");
+        assert_eq!(conflict.code, "ENTRY_EXISTS");
+        assert_eq!(fs::read_to_string(root.join("a/file.txt")).expect("still a"), "from a");
+        assert_eq!(fs::read_to_string(root.join("b/file.txt")).expect("still b"), "from b");
+
+        let collision = move_entries(
+            &root,
+            &["x/same.txt".to_string(), "y/same.txt".to_string()],
+            "z",
+        )
+        .expect_err("collision");
+        assert_eq!(collision.code, "ENTRY_EXISTS");
+        assert!(root.join("x/same.txt").is_file());
+        assert!(root.join("y/same.txt").is_file());
+        assert!(fs::read_dir(root.join("z")).expect("z").next().is_none());
     }
 }

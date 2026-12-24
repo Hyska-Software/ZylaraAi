@@ -708,6 +708,21 @@ pub async fn rename_workspace_entry(
     .await
 }
 
+/// Moves files and directories into `target_dir` (empty = workspace root).
+/// Returns the moved pairs so the renderer can retarget open tabs and buffers.
+#[tauri::command]
+pub async fn move_workspace_entries(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    paths: Vec<String>,
+    target_dir: String,
+) -> Result<Vec<mutations::MovedEntry>, String> {
+    with_mutation_root(&state, &workspace_id, |root| {
+        mutations::move_entries(root, &paths, &target_dir)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn duplicate_workspace_entry(
     state: State<'_, AppState>,

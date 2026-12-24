@@ -3864,6 +3864,13 @@ body.zylara-sortable-dragging * {
   user-select: none !important;
 }
 
+/* Pointer-based drag inside the Files tree (see useFileTreeDrag.ts). */
+body.zylara-file-tree-dragging,
+body.zylara-file-tree-dragging * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
 /* The app setting toggles `html.reduce-motion` (App.tsx); mirror the OS
    preference for CSS-driven motion. A near-zero duration still fires
    `animationend`, so Radix Presence always unmounts closing overlays. */

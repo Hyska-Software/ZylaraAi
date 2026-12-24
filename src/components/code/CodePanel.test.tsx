@@ -42,6 +42,7 @@ vi.mock('@/lib/api', () => ({
     createWorkspaceFile: vi.fn(),
     createWorkspaceDir: vi.fn(),
     renameWorkspaceEntry: vi.fn(),
+    moveWorkspaceEntries: vi.fn(),
     duplicateWorkspaceEntry: vi.fn(),
     deleteWorkspaceEntry: vi.fn(),
     revealWorkspaceEntry: vi.fn(),
@@ -73,6 +74,8 @@ import {
   SIDE_PANEL_WIDTH_STEP,
   useChatStore,
   useCodeStore,
+  editorBufferKey,
+  useEditorStore,
   useUiStore,
   emptyCodeSession,
 } from '@/lib/store';
@@ -184,6 +187,7 @@ beforeEach(() => {
   apiMock.createWorkspaceFile.mockResolvedValue('note.md');
   apiMock.createWorkspaceDir.mockResolvedValue('pasta');
   apiMock.renameWorkspaceEntry.mockResolvedValue('src/renomeado.ts');
+  apiMock.moveWorkspaceEntries.mockResolvedValue([]);
   apiMock.duplicateWorkspaceEntry.mockResolvedValue('src/app (copy).ts');
   apiMock.deleteWorkspaceEntry.mockResolvedValue(undefined);
   apiMock.revealWorkspaceEntry.mockResolvedValue(undefined);
@@ -349,6 +353,51 @@ describe('CodePanel — abas Arquivos / Alterações', () => {
     expect(screen.getByText('Nenhum terminal aberto').closest('.ui-card')).toBeNull();
   });
 
+  it('seleciona o arquivo na árvore sem abrir a aba central', async () => {
+    useChatStore.setState({
+      conversations: [conversation({ workspaceId: 'ws-1' })],
+      activeId: 'conv-1',
+    });
+    apiMock.listWorkspaces.mockResolvedValue([workspace()]);
+    apiMock.refreshWorkspaceTree.mockResolvedValue({
+      files: [
+        {
+          path: 'src',
+          name: 'src',
+          isDir: true,
+          depth: 0,
+          children: [{ path: 'src/app.ts', name: 'app.ts', isDir: false, depth: 1, size: 20 }],
+        },
+      ],
+      dirs: {},
+      gitStatus: notRepoStatus(),
+    });
+    useUiStore.setState({
+      codePanelTab: 'files',
+      codeFileTabs: [],
+      codeFileTab: null,
+      secondaryCodeFileTab: null,
+    });
+
+    render(<CodePanel />);
+
+    fireEvent.click(await screen.findByRole('treeitem', { name: 'src' }));
+    const file = await screen.findByRole('treeitem', { name: 'app.ts' });
+    fireEvent.click(file);
+
+    expect(file.getAttribute('aria-selected')).toBe('true');
+    expect(useUiStore.getState().codeFileTab).toBeNull();
+    expect(useUiStore.getState().codeFileTabs).toEqual([]);
+
+    fireEvent.doubleClick(file);
+    await waitFor(() => {
+      expect(useUiStore.getState().codeFileTab).toEqual({
+        workspaceId: 'ws-1',
+        path: 'src/app.ts',
+      });
+    });
+  });
+
   it('abre o arquivo em aba central sem carregar prévia inline', async () => {
     useChatStore.setState({
       conversations: [conversation({ workspaceId: 'ws-1' })],
@@ -383,10 +432,10 @@ describe('CodePanel — abas Arquivos / Alterações', () => {
     // Directories start collapsed; open the parent before using the file.
     fireEvent.click(await screen.findByRole('treeitem', { name: 'src' }));
     expect(await screen.findByText('app.ts')).toBeTruthy();
-    fireEvent.click(screen.getByText('app.ts'));
+    fireEvent.doubleClick(screen.getByText('app.ts'));
 
-    // O clique abre a aba central (`openCodeFile`); o painel não lê o arquivo
-    // nem renderiza mais a prévia inline.
+    // O duplo clique abre a aba central (`openCodeFile`); o painel não lê o
+    // arquivo nem renderiza mais a prévia inline.
     await waitFor(() => {
       expect(useUiStore.getState().codeFileTab).toEqual({
         workspaceId: 'ws-1',
@@ -996,7 +1045,7 @@ describe('CodePanel — árvore lazy', () => {
       expect(apiMock.listWorkspaceFiles).toHaveBeenCalledWith('ws-1', 'apps', 2),
     );
     const file = await screen.findByRole('treeitem', { name: 'index.html' });
-    fireEvent.click(file);
+    fireEvent.doubleClick(file);
 
     // Abrir o arquivo é só estado de UI: quem carrega o conteúdo é a CodeFileView.
     await waitFor(() =>
@@ -1855,5 +1904,157 @@ describe('CodePanel — ações do menu Arquivos', () => {
       expect(apiMock.saveWorkspaceFile).toHaveBeenCalledWith('ws-1', 'src/app.ts'),
     );
     expect(toastMocks.success).not.toHaveBeenCalled();
+  });
+});
+
+describe('CodePanel — mover itens da árvore', () => {
+  const initialFiles: WorkspaceFileEntry[] = [
+    {
+      path: 'src',
+      name: 'src',
+      isDir: true,
+      depth: 0,
+      children: [{ path: 'src/app.ts', name: 'app.ts', isDir: false, depth: 1, size: 10 }],
+    },
+    {
+      path: 'docs',
+      name: 'docs',
+      isDir: true,
+      depth: 0,
+      children: [{ path: 'docs/guide.md', name: 'guide.md', isDir: false, depth: 1, size: 10 }],
+    },
+  ];
+
+  beforeEach(() => {
+    useChatStore.setState({
+      conversations: [conversation({ workspaceId: 'ws-1' })],
+      activeId: 'conv-1',
+    });
+    useUiStore.setState({
+      codePanelTab: 'files',
+      codeFileTabs: [],
+      codeFileTab: null,
+      secondaryCodeFileTab: null,
+      codeFileTreeExpandedByWorkspace: {},
+    });
+    useEditorStore.setState({ buffers: {} });
+    apiMock.listWorkspaces.mockResolvedValue([workspace()]);
+    apiMock.listWorkspaceFiles.mockResolvedValue([]);
+  });
+
+  /** Opens `src/app.ts`, makes its buffer dirty, cuts it and pastes with `docs` focused. */
+  const pasteAppIntoCollapsedDocs = async () => {
+    apiMock.refreshWorkspaceTree
+      .mockResolvedValueOnce({ files: initialFiles, dirs: {}, gitStatus: notRepoStatus() })
+      .mockResolvedValueOnce({
+        files: [
+          { path: 'src', name: 'src', isDir: true, depth: 0, children: [] },
+          {
+            path: 'docs',
+            name: 'docs',
+            isDir: true,
+            depth: 0,
+            children: [{ path: 'docs/app.ts', name: 'app.ts', isDir: false, depth: 1, size: 10 }],
+          },
+        ],
+        dirs: {
+          docs: [{ path: 'docs/app.ts', name: 'app.ts', isDir: false, depth: 0, size: 10 }],
+        },
+        gitStatus: notRepoStatus(),
+      });
+    render(<CodePanel />);
+
+    fireEvent.click(await screen.findByRole('treeitem', { name: 'src' }));
+    fireEvent.doubleClick(await screen.findByRole('treeitem', { name: 'app.ts' }));
+    await waitFor(() =>
+      expect(useUiStore.getState().codeFileTab).toEqual({
+        workspaceId: 'ws-1',
+        path: 'src/app.ts',
+      }),
+    );
+
+    useEditorStore.getState().ensureBuffer({
+      workspaceId: 'ws-1',
+      path: 'src/app.ts',
+      text: 'original',
+      eol: 'lf',
+      hash: 'hash-1',
+      indentation: { tabSize: 2, insertSpaces: true },
+    });
+    useEditorStore.getState().setText(editorBufferKey('ws-1', 'src/app.ts'), 'alterado');
+
+    const tree = screen.getByRole('tree', { name: 'Árvore de arquivos do workspace' });
+    fireEvent.keyDown(tree, { key: 'x', ctrlKey: true });
+    // Focus the destination without toggling/expanding it: the move itself must open it.
+    fireEvent.focus(screen.getByRole('treeitem', { name: 'docs' }));
+    expect(useUiStore.getState().codeFileTreeExpandedByWorkspace['ws-1'] ?? []).not.toContain(
+      'docs',
+    );
+    fireEvent.keyDown(tree, { key: 'v', ctrlKey: true });
+  };
+
+  it('move o arquivo, retarga aba/buffer, expande o destino e atualiza a árvore na hora', async () => {
+    apiMock.moveWorkspaceEntries.mockResolvedValueOnce([{ from: 'src/app.ts', to: 'docs/app.ts' }]);
+    await pasteAppIntoCollapsedDocs();
+
+    await waitFor(() =>
+      expect(apiMock.moveWorkspaceEntries).toHaveBeenCalledWith('ws-1', ['src/app.ts'], 'docs'),
+    );
+    expect(useUiStore.getState().codeFileTab).toEqual({
+      workspaceId: 'ws-1',
+      path: 'docs/app.ts',
+    });
+    expect(useUiStore.getState().codeFileTabs).toEqual([
+      { workspaceId: 'ws-1', path: 'docs/app.ts' },
+    ]);
+    const oldKey = editorBufferKey('ws-1', 'src/app.ts');
+    const newKey = editorBufferKey('ws-1', 'docs/app.ts');
+    expect(useEditorStore.getState().buffers[oldKey]).toBeUndefined();
+    expect(useEditorStore.getState().buffers[newKey]).toMatchObject({
+      path: 'docs/app.ts',
+      text: 'alterado',
+      savedText: 'original',
+      savedHash: 'hash-1',
+    });
+    expect(useUiStore.getState().codeFileTreeExpandedByWorkspace['ws-1']).toContain('docs');
+    expect(apiMock.refreshWorkspaceTree).toHaveBeenLastCalledWith('ws-1', ['docs']);
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-tree-path="docs/app.ts"]')).not.toBeNull(),
+    );
+    expect(document.querySelector('[data-tree-path="src/app.ts"]')).toBeNull();
+    expect(screen.getByRole('treeitem', { name: 'docs' }).getAttribute('aria-expanded')).toBe(
+      'true',
+    );
+    expect(toastMocks.success).toHaveBeenCalledWith('1 item movido para docs');
+  });
+
+  it('não retarga aba nem buffer quando o backend recusa o movimento', async () => {
+    apiMock.moveWorkspaceEntries.mockRejectedValueOnce(
+      new Error('já existe um item com esse nome'),
+    );
+    await pasteAppIntoCollapsedDocs();
+
+    await waitFor(() =>
+      expect(apiMock.moveWorkspaceEntries).toHaveBeenCalledWith('ws-1', ['src/app.ts'], 'docs'),
+    );
+    await waitFor(() =>
+      expect(toastMocks.error).toHaveBeenCalledWith('Não foi possível mover os itens', {
+        description: expect.stringContaining('já existe um item com esse nome'),
+      }),
+    );
+    expect(useUiStore.getState().codeFileTab).toEqual({
+      workspaceId: 'ws-1',
+      path: 'src/app.ts',
+    });
+    expect(
+      useEditorStore.getState().buffers[editorBufferKey('ws-1', 'src/app.ts')],
+    ).toBeTruthy();
+    expect(
+      useEditorStore.getState().buffers[editorBufferKey('ws-1', 'docs/app.ts')],
+    ).toBeUndefined();
+    expect(useUiStore.getState().codeFileTreeExpandedByWorkspace['ws-1'] ?? []).not.toContain(
+      'docs',
+    );
   });
 });

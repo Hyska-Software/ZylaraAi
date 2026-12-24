@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { useState, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { WorkspaceFileEntry } from '@/lib/types';
+import type { WorkspaceFileEntry, WorkspaceMovedEntry } from '@/lib/types';
 import { FileTree } from './FileTree';
 
 const entries: WorkspaceFileEntry[] = [
@@ -69,7 +69,16 @@ function renderTree(
 }
 
 const tree = () => screen.getByRole('tree', { name: 'Árvore de arquivos do workspace' });
-const row = (name: string | RegExp) => screen.getByRole('treeitem', { name });
+const row = (name: string | RegExp) => {
+  // Full workspace paths are unambiguous for nested entries (the accessible name
+  // is only the file/folder name); plain names/regexes keep using the a11y query.
+  if (typeof name === 'string' && name.includes('/')) {
+    const element = tree().querySelector<HTMLElement>(`[data-tree-path="${name}"]`);
+    if (!element) throw new Error(`No treeitem for path ${name}`);
+    return element;
+  }
+  return screen.getByRole('treeitem', { name });
+};
 
 afterEach(cleanup);
 
@@ -150,12 +159,16 @@ describe('FileTree', () => {
     expect(screen.getByRole('treeitem', { name: /app\.ts/ })).toBeTruthy();
   });
 
-  it('selects a file on click and marks it with aria-selected', () => {
+  it('selects a file on click without opening it and opens it on double click', () => {
     const props = renderTree();
     fireEvent.click(row(/app\.ts/));
-    expect(props.onSelectFile).toHaveBeenCalledWith('src/app.ts');
+    expect(props.onSelectFile).not.toHaveBeenCalled();
     expect(row(/app\.ts/).getAttribute('aria-selected')).toBe('true');
     expect(row(/README\.md/).getAttribute('aria-selected')).toBe('false');
+
+    fireEvent.doubleClick(row(/app\.ts/));
+    expect(props.onSelectFile).toHaveBeenCalledWith('src/app.ts');
+    expect(row(/app\.ts/).getAttribute('aria-selected')).toBe('true');
   });
 
   it('respects a controlled selectedPath', () => {
@@ -360,5 +373,365 @@ describe('FileTree', () => {
 
     await user.click(within(menu).getByRole('menuitem', { name: 'Novo arquivo' }));
     expect(onAction).toHaveBeenCalledWith('newFile', null);
+  });
+});
+
+const dragEntries: WorkspaceFileEntry[] = [
+  {
+    path: 'src',
+    name: 'src',
+    isDir: true,
+    depth: 0,
+    children: [
+      { path: 'src/app.ts', name: 'app.ts', isDir: false, depth: 1 },
+      { path: 'src/util.ts', name: 'util.ts', isDir: false, depth: 1 },
+      {
+        path: 'src/components',
+        name: 'components',
+        isDir: true,
+        depth: 1,
+        children: [
+          { path: 'src/components/Button.tsx', name: 'Button.tsx', isDir: false, depth: 2 },
+        ],
+      },
+    ],
+  },
+  {
+    path: 'docs',
+    name: 'docs',
+    isDir: true,
+    depth: 0,
+    children: [{ path: 'docs/guide.md', name: 'guide.md', isDir: false, depth: 1 }],
+  },
+  {
+    path: 'archive',
+    name: 'archive',
+    isDir: true,
+    depth: 0,
+    children: [{ path: 'archive/old.txt', name: 'old.txt', isDir: false, depth: 1 }],
+  },
+  { path: 'README.md', name: 'README.md', isDir: false, depth: 0 },
+  { path: 'root.txt', name: 'root.txt', isDir: false, depth: 0 },
+];
+
+const DRAG_EXPANDED = ['src', 'src/components', 'docs'];
+const ROW_TOP = 40;
+const ROW_HEIGHT = 24;
+
+function rect(left: number, top: number, width: number, height: number): DOMRect {
+  return {
+    x: left,
+    y: top,
+    left,
+    top,
+    right: left + width,
+    bottom: top + height,
+    width,
+    height,
+    toJSON: () => ({}),
+  } as DOMRect;
+}
+
+/** Gives the panel, tree and visible rows deterministic vertical geometry in jsdom. */
+function installTreeLayout() {
+  const treeEl = tree();
+  const panel = treeEl.parentElement as HTMLElement;
+  panel.getBoundingClientRect = () => rect(0, 0, 320, 420);
+  treeEl.getBoundingClientRect = () => rect(0, ROW_TOP, 320, 340);
+  const rowElements = within(treeEl).getAllByRole('treeitem');
+  const centers = new Map<string, { x: number; y: number }>();
+  rowElements.forEach((element, index) => {
+    const top = ROW_TOP + index * ROW_HEIGHT;
+    element.getBoundingClientRect = () => rect(0, top, 320, ROW_HEIGHT);
+    centers.set(element.dataset.treePath ?? '', { x: 160, y: top + ROW_HEIGHT / 2 });
+  });
+  const emptyPoint = { x: 160, y: ROW_TOP + rowElements.length * ROW_HEIGHT + 24 };
+  return { panel, treeEl, centers, emptyPoint };
+}
+
+function movedTo(paths: string[], targetDir: string): WorkspaceMovedEntry[] {
+  return paths.map((from) => {
+    const name = from.split('/').pop() ?? from;
+    return { from, to: targetDir ? `${targetDir}/${name}` : name };
+  });
+}
+
+function startDrag(
+  centers: Map<string, { x: number; y: number }>,
+  sourcePath: string,
+  target: { x: number; y: number },
+) {
+  const start = centers.get(sourcePath);
+  if (!start) throw new Error(`missing row center for ${sourcePath}`);
+  const sourceRow = row(sourcePath);
+  fireEvent.pointerDown(sourceRow, {
+    button: 0,
+    pointerId: 1,
+    clientX: start.x,
+    clientY: start.y,
+  });
+  fireEvent.pointerMove(window, {
+    pointerId: 1,
+    clientX: start.x + 8,
+    clientY: start.y + 8,
+  });
+  fireEvent.pointerMove(window, { pointerId: 1, clientX: target.x, clientY: target.y });
+  return {
+    finish: () =>
+      fireEvent.pointerUp(window, { pointerId: 1, clientX: target.x, clientY: target.y }),
+  };
+}
+
+describe('FileTree — multisseleção e recortar/colar', () => {
+  it('seleciona vários itens com Ctrl/Cmd, Shift, Ctrl+A e Shift+setas', () => {
+    const props = renderTree(
+      { entries: dragEntries, onMoveEntries: vi.fn(async () => []) },
+      DRAG_EXPANDED,
+    );
+
+    fireEvent.click(row(/app\.ts/));
+    fireEvent.click(row(/util\.ts/), { metaKey: true });
+    expect(row(/app\.ts/).getAttribute('aria-selected')).toBe('true');
+    expect(row(/util\.ts/).getAttribute('aria-selected')).toBe('true');
+    expect(row(/README\.md/).getAttribute('aria-selected')).toBe('false');
+
+    // The second click moved the anchor to util.ts, so the Shift range starts there.
+    fireEvent.click(row(/Button\.tsx/), { shiftKey: true });
+    expect(row(/util\.ts/).getAttribute('aria-selected')).toBe('true');
+    expect(row('src/components').getAttribute('aria-selected')).toBe('true');
+    expect(row(/Button\.tsx/).getAttribute('aria-selected')).toBe('true');
+    expect(row(/app\.ts/).getAttribute('aria-selected')).toBe('false');
+
+    fireEvent.keyDown(tree(), { key: 'a', ctrlKey: true });
+    for (const element of within(tree()).getAllByRole('treeitem')) {
+      expect(element.getAttribute('aria-selected')).toBe('true');
+    }
+
+    fireEvent.click(row(/app\.ts/));
+    fireEvent.keyDown(tree(), { key: 'ArrowDown', shiftKey: true });
+    fireEvent.keyDown(tree(), { key: 'ArrowDown', shiftKey: true });
+    expect(row(/app\.ts/).getAttribute('aria-selected')).toBe('true');
+    expect(row(/util\.ts/).getAttribute('aria-selected')).toBe('true');
+    expect(row('src/components').getAttribute('aria-selected')).toBe('true');
+    expect(row(/Button\.tsx/).getAttribute('aria-selected')).toBe('false');
+    // Selecting with any modifier is not an open gesture.
+    expect(props.onSelectFile).not.toHaveBeenCalled();
+  });
+
+  it('recorta pelo menu e cola na pasta de destino', async () => {
+    const user = userEvent.setup();
+    const onMoveEntries = vi.fn(async (paths: string[], targetDir: string) =>
+      movedTo(paths, targetDir),
+    );
+    renderTree({ entries: dragEntries, onMoveEntries }, DRAG_EXPANDED);
+
+    fireEvent.contextMenu(row(/app\.ts/));
+    let menu = await screen.findByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Recortar' })).toBeTruthy();
+    await user.click(within(menu).getByRole('menuitem', { name: 'Recortar' }));
+    expect(row(/app\.ts/).getAttribute('data-cut')).toBe('true');
+
+    // The header menu offers pasting into the workspace root while something is cut.
+    await user.click(screen.getByRole('button', { name: 'Ações do arquivo' }));
+    menu = await screen.findByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Colar na raiz' })).toBeTruthy();
+    await user.keyboard('{Escape}');
+
+    fireEvent.contextMenu(row('src/components'));
+    menu = await screen.findByRole('menu');
+    await user.click(within(menu).getByRole('menuitem', { name: 'Colar' }));
+    await waitFor(() =>
+      expect(onMoveEntries).toHaveBeenCalledWith(['src/app.ts'], 'src/components'),
+    );
+    await waitFor(() => expect(row(/app\.ts/).getAttribute('data-cut')).toBeNull());
+  });
+
+  it('recorta vários itens com Ctrl+X e cola na pasta focada com Ctrl+V', async () => {
+    const onMoveEntries = vi.fn(async (paths: string[], targetDir: string) =>
+      movedTo(paths, targetDir),
+    );
+    renderTree({ entries: dragEntries, onMoveEntries }, DRAG_EXPANDED);
+
+    fireEvent.click(row(/app\.ts/));
+    fireEvent.click(row(/README\.md/), { ctrlKey: true });
+    fireEvent.keyDown(tree(), { key: 'x', ctrlKey: true });
+    expect(row(/app\.ts/).getAttribute('data-cut')).toBe('true');
+    expect(row(/README\.md/).getAttribute('data-cut')).toBe('true');
+    expect(screen.getByText(/2 itens recortados/)).toBeTruthy();
+
+    fireEvent.click(row('docs'));
+    fireEvent.keyDown(tree(), { key: 'v', ctrlKey: true });
+    await waitFor(() =>
+      expect(onMoveEntries).toHaveBeenCalledWith(['src/app.ts', 'README.md'], 'docs'),
+    );
+    await waitFor(() => expect(row(/app\.ts/).getAttribute('data-cut')).toBeNull());
+  });
+
+  it('limpa o corte com Escape', () => {
+    renderTree({ entries: dragEntries, onMoveEntries: vi.fn(async () => []) }, DRAG_EXPANDED);
+    fireEvent.click(row(/README\.md/));
+    fireEvent.keyDown(tree(), { key: 'x', ctrlKey: true });
+    expect(row(/README\.md/).getAttribute('data-cut')).toBe('true');
+    fireEvent.keyDown(tree(), { key: 'Escape' });
+    expect(row(/README\.md/).getAttribute('data-cut')).toBeNull();
+  });
+});
+
+describe('FileTree — drag and drop', () => {
+  it('arrasta um arquivo para uma pasta, mostra o preview e suprime o clique final', async () => {
+    const onSelectFile = vi.fn();
+    const onMoveEntries = vi.fn(async (paths: string[], targetDir: string) =>
+      movedTo(paths, targetDir),
+    );
+    renderTree({ entries: dragEntries, onSelectFile, onMoveEntries }, DRAG_EXPANDED);
+    const { centers } = installTreeLayout();
+
+    fireEvent.click(row(/README\.md/));
+    expect(onSelectFile).not.toHaveBeenCalled();
+
+    const session = startDrag(centers, 'README.md', centers.get('docs')!);
+    expect(document.querySelector('[data-file-tree-drag-preview]')?.textContent).toContain(
+      'README.md',
+    );
+    expect(row('docs').getAttribute('data-drop-target')).toBe('true');
+    expect(row(/README\.md/).getAttribute('data-dragging')).toBe('true');
+
+    session.finish();
+    // Browsers synthesize a click after the drag; it must not toggle the row or open it.
+    fireEvent.click(row(/README\.md/));
+    expect(onSelectFile).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(onMoveEntries).toHaveBeenCalledWith(['README.md'], 'docs'));
+    await waitFor(() => expect(document.querySelector('[data-file-tree-drag-preview]')).toBeNull());
+    expect(onSelectFile).not.toHaveBeenCalled();
+  });
+
+  it('arrasta toda a seleção e colapsa filhos de uma pasta selecionada', async () => {
+    const onMoveEntries = vi.fn(async (paths: string[], targetDir: string) =>
+      movedTo(paths, targetDir),
+    );
+    renderTree({ entries: dragEntries, onMoveEntries }, DRAG_EXPANDED);
+    const { centers } = installTreeLayout();
+
+    fireEvent.click(row(/app\.ts/));
+    fireEvent.click(row(/util\.ts/), { ctrlKey: true });
+    let session = startDrag(centers, 'src/app.ts', centers.get('docs')!);
+    expect(document.querySelector('[data-file-tree-drag-preview]')?.textContent).toContain(
+      '2 itens',
+    );
+    session.finish();
+    await waitFor(() =>
+      expect(onMoveEntries).toHaveBeenLastCalledWith(['src/app.ts', 'src/util.ts'], 'docs'),
+    );
+
+    onMoveEntries.mockClear();
+    // Selecting a folder plus one of its children must move only the folder.
+    fireEvent.click(row(/README\.md/));
+    fireEvent.click(row(/app\.ts/));
+    fireEvent.click(row('src'), { ctrlKey: true });
+    session = startDrag(centers, 'src', centers.get('docs')!);
+    session.finish();
+    await waitFor(() => expect(onMoveEntries).toHaveBeenLastCalledWith(['src'], 'docs'));
+  });
+
+  it('soltar em um arquivo usa a pasta pai e soltar na área vazia usa a raiz', async () => {
+    const onMoveEntries = vi.fn(async (paths: string[], targetDir: string) =>
+      movedTo(paths, targetDir),
+    );
+    renderTree({ entries: dragEntries, onMoveEntries }, DRAG_EXPANDED);
+    const { centers, emptyPoint, treeEl } = installTreeLayout();
+
+    fireEvent.click(row(/README\.md/));
+    let session = startDrag(centers, 'README.md', centers.get('src/components/Button.tsx')!);
+    expect(row('src/components').getAttribute('data-drop-target')).toBe('true');
+    session.finish();
+    await waitFor(() =>
+      expect(onMoveEntries).toHaveBeenLastCalledWith(['README.md'], 'src/components'),
+    );
+
+    onMoveEntries.mockClear();
+    fireEvent.click(row(/guide\.md/));
+    session = startDrag(centers, 'docs/guide.md', emptyPoint);
+    expect(treeEl.parentElement?.getAttribute('data-root-drop')).toBe('true');
+    session.finish();
+    await waitFor(() => expect(onMoveEntries).toHaveBeenLastCalledWith(['docs/guide.md'], ''));
+  });
+
+  it('não chama a API ao soltar em si/descendente ou fora da árvore', async () => {
+    const onMoveEntries = vi.fn(async (paths: string[], targetDir: string) =>
+      movedTo(paths, targetDir),
+    );
+    renderTree({ entries: dragEntries, onMoveEntries }, DRAG_EXPANDED);
+    const { centers } = installTreeLayout();
+
+    fireEvent.click(row(/app\.ts/));
+    fireEvent.click(row('src'), { ctrlKey: true });
+    let session = startDrag(centers, 'src', centers.get('src/components')!);
+    expect(row('src/components').getAttribute('data-drop-target')).toBeNull();
+    session.finish();
+
+    fireEvent.click(row(/README\.md/));
+    session = startDrag(centers, 'README.md', { x: 400, y: 120 });
+    expect(document.querySelector('[data-file-tree-drag-preview]')).toBeTruthy();
+    session.finish();
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onMoveEntries).not.toHaveBeenCalled();
+  });
+
+  it('expande uma pasta colapsada ao pairar durante o arraste', () => {
+    vi.useFakeTimers();
+    try {
+      const onMoveEntries = vi.fn(async (paths: string[], targetDir: string) =>
+        movedTo(paths, targetDir),
+      );
+      const props = renderTree({ entries: dragEntries, onMoveEntries }, DRAG_EXPANDED);
+      const { centers } = installTreeLayout();
+
+      fireEvent.click(row(/README\.md/));
+      const session = startDrag(centers, 'README.md', centers.get('archive')!);
+      expect(row('archive').getAttribute('aria-expanded')).toBe('false');
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+      expect(props.onToggleDir).toHaveBeenCalledWith('archive');
+      expect(row('archive').getAttribute('aria-expanded')).toBe('true');
+      session.finish();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancela o arraste com Escape sem mover e remove o preview', async () => {
+    const onMoveEntries = vi.fn(async (paths: string[], targetDir: string) =>
+      movedTo(paths, targetDir),
+    );
+    renderTree({ entries: dragEntries, onMoveEntries }, DRAG_EXPANDED);
+    const { centers } = installTreeLayout();
+
+    fireEvent.click(row(/README\.md/));
+    const session = startDrag(centers, 'README.md', centers.get('docs')!);
+    expect(document.querySelector('[data-file-tree-drag-preview]')).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    session.finish();
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onMoveEntries).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-file-tree-drag-preview]')).toBeNull();
+  });
+
+  it('mantém a seleção quando o backend recusa o movimento', async () => {
+    const onMoveEntries = vi.fn(async () => {
+      throw new Error('já existe');
+    });
+    renderTree({ entries: dragEntries, onMoveEntries }, DRAG_EXPANDED);
+    const { centers } = installTreeLayout();
+
+    fireEvent.click(row(/README\.md/));
+    const session = startDrag(centers, 'README.md', centers.get('docs')!);
+    session.finish();
+
+    await waitFor(() => expect(onMoveEntries).toHaveBeenCalledTimes(1));
+    expect(row(/README\.md/).getAttribute('aria-selected')).toBe('true');
   });
 });

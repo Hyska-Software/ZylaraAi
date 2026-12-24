@@ -148,6 +148,7 @@ import type {
   WorkspaceGitBranches,
   WorkspaceGitStatus,
   GitDiscardScope,
+  WorkspaceMovedEntry,
   WorkspaceTreeSnapshot,
   ZylaraApiKey,
   ZylaraAuthStatus,
@@ -793,6 +794,9 @@ export const api = {
     invoke<string>('create_workspace_dir', { workspaceId, path }),
   renameWorkspaceEntry: (workspaceId: string, from: string, to: string) =>
     invoke<string>('rename_workspace_entry', { workspaceId, from, to }),
+  /** Moves entries into `targetDir` (empty = workspace root); returns the moved pairs. */
+  moveWorkspaceEntries: (workspaceId: string, paths: string[], targetDir: string) =>
+    invoke<WorkspaceMovedEntry[]>('move_workspace_entries', { workspaceId, paths, targetDir }),
   duplicateWorkspaceEntry: (workspaceId: string, path: string) =>
     invoke<string>('duplicate_workspace_entry', { workspaceId, path }),
   deleteWorkspaceEntry: (workspaceId: string, path: string) =>
