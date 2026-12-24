@@ -812,9 +812,11 @@ Full contract: `docs/DOCKER.md`.
   (and Alt+↑/↓), with the order persisted in `uiStore.agentDepartmentOrder`; new
   groups enter the natural alphabetical position.
 - **Pinned agents** (`AgentSidebarPinnedGrid`/`AgentSidebarPinnedTile`) render only
-  in the **Pinned** section, as a responsive auto-fill tile grid
-  (`grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))]`) adapting to the resizable
-  sidebar: a 48px `AgentAvatar size="tile"` plus the truncated name centered below,
+  in the **Pinned** section, as a centered wrapping row (`flex flex-wrap
+  justify-center`) of fixed 4.5rem-wide tile columns: every row stays centered,
+  including a partial last row, and tiles reflow to the middle as more agents are
+  pinned or the sidebar is resized. Each tile shows a 48px
+  `AgentAvatar size="tile"` plus the truncated name centered below,
   with no role, counter, status dots or nested inline conversation list. The active
   tile keeps the same `.ui-menu-item.ui-agent-row-card` selected capsule
   (mascot tint darkened into `surface`, sheen/hairline, white name); inactive tiles

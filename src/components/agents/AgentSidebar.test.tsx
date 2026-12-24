@@ -1177,13 +1177,16 @@ describe('AgentSidebar — fixados em grade responsiva', () => {
     const pinnedTile = pinnedTiles[0];
     expect(pinnedTile.textContent).toBe('Ana');
     expect(pinnedTile.querySelector('[data-avatar-kind]')?.className).toContain('size-12');
-    expect(pinnedTile.closest('.grid')?.className).toContain('auto-fill');
-    expect(pinnedTile.closest('.grid')?.className).toContain('minmax(4.5rem,1fr)');
+    const pinnedGrid = pinnedTile.closest('[data-pinned-grid]') as HTMLElement;
+    expect(pinnedGrid.className).toContain('flex-wrap');
+    expect(pinnedGrid.className).toContain('justify-center');
+    expect(pinnedGrid.className).toContain('gap-x-1.5');
     expect(pinnedTile.parentElement?.className).toContain('ui-agent-row-card');
+    expect(pinnedTile.parentElement?.parentElement?.className).toContain('w-[4.5rem]');
     expect(screen.queryByText('Arquiteta')).toBeNull();
 
     const normalRow = await screen.findByRole('button', { name: /^Bia/ });
-    expect(normalRow.closest('.grid')).toBeNull();
+    expect(normalRow.closest('[data-pinned-grid]')).toBeNull();
     expect(screen.getByText('Analista')).toBeTruthy();
 
     openMenu(screen.getByRole('button', { name: 'Opções de Ana' }));
@@ -1252,7 +1255,7 @@ describe('AgentSidebar — fixados em grade responsiva', () => {
 
     const ana = await screen.findByRole('button', { name: 'Ana' });
     const bia = screen.getByRole('button', { name: 'Bia' });
-    const grid = ana.closest('.grid') as HTMLElement;
+    const grid = ana.closest('[data-pinned-grid]') as HTMLElement;
     expect(grid).not.toBeNull();
     const box = (left: number, right: number): DOMRect =>
       ({

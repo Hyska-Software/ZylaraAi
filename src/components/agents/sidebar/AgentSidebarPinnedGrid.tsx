@@ -16,8 +16,10 @@ export interface AgentSidebarPinnedGridProps {
 }
 
 /**
- * Responsive pinned grid: auto-filling tiles reorder by pointer drag or
- * Alt+arrow keys through the grid-oriented `SortableList`.
+ * Centered wrapping pinned tiles: a fixed 4.5rem column keeps every row
+ * centered (including partial rows) and reflows as more agents are pinned.
+ * Tiles reorder by pointer drag or Alt+arrow keys through the grid-oriented
+ * `SortableList`.
  */
 export function AgentSidebarPinnedGrid({
   agents,
@@ -40,13 +42,14 @@ export function AgentSidebarPinnedGrid({
       {(sortable) => (
         <div
           ref={sortable.containerRef}
-          className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-1.5 px-0.5 py-0.5"
+          data-pinned-grid="true"
+          className="flex flex-wrap items-start justify-center gap-x-1.5 gap-y-2 px-0.5 py-0.5"
         >
           {agents.map((agent) => (
             <div
               key={agent.id}
               {...sortable.dropProps(agent.id)}
-              className={cn('min-w-0', sortableDropClassGrid)}
+              className={cn('w-[4.5rem] shrink-0', sortableDropClassGrid)}
             >
               <AgentSidebarPinnedTile
                 agent={agent}
