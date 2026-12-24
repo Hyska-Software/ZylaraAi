@@ -207,6 +207,17 @@ describe('MessageItem — bolha com a cor do avatar do agente', () => {
     expect(bubble.style.color).toBe('rgb(255, 255, 255)');
   });
 
+  it('usa texto branco na bolha rosa do agente para manter a leitura', () => {
+    seedAgentBubble({ ...DEFAULT_AGENT_AVATAR, color: 'pink' });
+    renderMessage(message({ conversationId: 'conv-tint' }));
+
+    const bubble = screen.getByText('Ajuste os arquivos.');
+    expect(bubble.getAttribute('data-agent-tint')).toBe('true');
+    expect(bubble.className).toContain('ui-agent-bubble');
+    expect(bubble.style.backgroundColor).toBe('rgb(235, 69, 158)');
+    expect(bubble.style.color).toBe('rgb(255, 255, 255)');
+  });
+
   it('reflete a cor personalizada e a atualização ao vivo do avatar', () => {
     seedAgentBubble({
       ...DEFAULT_AGENT_AVATAR,

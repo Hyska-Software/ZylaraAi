@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 
-import { mascotColorHex, mascotInkColor } from './agentAvatar';
+import { mascotColorHex } from './agentAvatar';
+import { contrastTextColor } from './contrast';
 import type { AgentAvatar } from './types';
 
 export interface AgentBubbleTint {
@@ -10,13 +11,15 @@ export interface AgentBubbleTint {
 
 /**
  * Bubble color of an agent conversation: the mascot's base color and a
- * contrasting ink. Image/emoji avatars carry no color and keep the default
- * user bubble; the same applies when the avatar is missing.
+ * readable text ink from the shared contrast rule (`contrastTextColor`: white
+ * unless dark ink reaches the minimum contrast). Image/emoji avatars carry no
+ * color and keep the default user bubble; the same applies when the avatar is
+ * missing.
  */
 export function agentBubbleTint(avatar: AgentAvatar | null | undefined): AgentBubbleTint | null {
   if (!avatar || avatar.kind !== 'mascot') return null;
   const background = mascotColorHex(avatar);
-  return { background, ink: mascotInkColor(background) };
+  return { background, ink: contrastTextColor(background) };
 }
 
 /** Inline content colors for a tinted user bubble (avatar palette exception). */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { agentBubbleStyle, agentBubbleTint } from './agentBubble';
-import { DEFAULT_AGENT_AVATAR, mascotInkColor } from './agentAvatar';
+import { DEFAULT_AGENT_AVATAR } from './agentAvatar';
 import type { AgentAvatar } from './types';
 
 type Mascot = Extract<AgentAvatar, { kind: 'mascot' }>;
@@ -16,6 +16,10 @@ describe('agentBubbleTint', () => {
       background: '#5865F2',
       ink: '#FFFFFF',
     });
+    expect(agentBubbleTint(mascot({ color: 'pink' }))).toEqual({
+      background: '#EB459E',
+      ink: '#FFFFFF',
+    });
     expect(agentBubbleTint(mascot({ color: 'yellow' }))).toEqual({
       background: '#FEE75C',
       ink: '#111114',
@@ -26,14 +30,14 @@ describe('agentBubbleTint', () => {
     const custom = mascot({ color: 'pink', colorCustom: ' #12AB34 ' });
     expect(agentBubbleTint(custom)).toEqual({
       background: '#12ab34',
-      ink: mascotInkColor('#12ab34'),
+      ink: '#111114',
     });
   });
 
   it('falls back to the preset when the custom color is invalid', () => {
     expect(agentBubbleTint(mascot({ color: 'pink', colorCustom: 'nope' }))).toEqual({
       background: '#EB459E',
-      ink: mascotInkColor('#EB459E'),
+      ink: '#FFFFFF',
     });
   });
 
@@ -56,6 +60,10 @@ describe('agentBubbleStyle', () => {
     expect(agentBubbleStyle(null)).toBeUndefined();
     expect(agentBubbleStyle({ background: '#5865F2', ink: '#FFFFFF' })).toEqual({
       backgroundColor: '#5865F2',
+      color: '#FFFFFF',
+    });
+    expect(agentBubbleStyle({ background: '#EB459E', ink: '#FFFFFF' })).toEqual({
+      backgroundColor: '#EB459E',
       color: '#FFFFFF',
     });
   });

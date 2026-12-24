@@ -6,6 +6,16 @@ import type {
   AgentAvatarFace,
   AgentAvatarShape,
 } from './types';
+import {
+  CONTRAST_TEXT_DARK,
+  CONTRAST_TEXT_LIGHT,
+  contrastRatio,
+  hexToRgb,
+  normalizeHexColor,
+  relativeLuminance,
+} from './contrast';
+
+export { HEX_COLOR_PATTERN, normalizeHexColor } from './contrast';
 
 /** Square pixel grid used by every built-in mascot sprite. */
 export const AGENT_AVATAR_GRID_SIZE = 12;
@@ -15,10 +25,8 @@ export const AGENT_AVATAR_FACE_ANCHOR = { x: 2, y: 4 } as const;
 export const AGENT_AVATAR_FACE_WIDTH = 8;
 export const AGENT_AVATAR_FACE_HEIGHT = 5;
 
-export const MASCOT_INK_LIGHT = '#FFFFFF';
-export const MASCOT_INK_DARK = '#111114';
-
-export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+export const MASCOT_INK_LIGHT = CONTRAST_TEXT_LIGHT;
+export const MASCOT_INK_DARK = CONTRAST_TEXT_DARK;
 
 export type MascotAvatar = Extract<AgentAvatar, { kind: 'mascot' }>;
 
@@ -580,18 +588,6 @@ const FALLBACK_BODY = AGENT_AVATAR_BODY_BY_ID.get('mascot')!;
 const FALLBACK_EXPRESSION = AGENT_AVATAR_EXPRESSION_BY_ID.get('neutral')!;
 const FALLBACK_COLOR = AGENT_AVATAR_COLOR_BY_ID.get('blue')!;
 
-/** Accepts `#rgb` or `#rrggbb` (surrounding whitespace allowed); returns lowercase `#rrggbb`. */
-export function normalizeHexColor(value: string | null | undefined): string | null {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  const short = /^#([0-9a-fA-F]{3})$/.exec(trimmed);
-  if (short) {
-    const [r, g, b] = short[1];
-    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
-  }
-  return HEX_COLOR_PATTERN.test(trimmed) ? trimmed.toLowerCase() : null;
-}
-
 /** Base color of a mascot avatar: a valid custom hex overrides the preset `color`. */
 export function mascotColorHex(
   avatar: Pick<MascotAvatar, 'color' | 'colorCustom'>,
@@ -599,15 +595,6 @@ export function mascotColorHex(
   const custom = normalizeHexColor(avatar.colorCustom);
   if (custom) return custom;
   return (AGENT_AVATAR_COLOR_BY_ID.get(avatar.color) ?? FALLBACK_COLOR).hex;
-}
-
-function hexToRgb(hex: string): [number, number, number] {
-  const normalized = normalizeHexColor(hex) ?? '#5865f2';
-  return [
-    parseInt(normalized.slice(1, 3), 16),
-    parseInt(normalized.slice(3, 5), 16),
-    parseInt(normalized.slice(5, 7), 16),
-  ];
 }
 
 function rgbToHex(r: number, g: number, b: number): string {
@@ -620,20 +607,6 @@ function rgbToHex(r: number, g: number, b: number): string {
 
 function mixChannel(from: number, to: number, amount: number): number {
   return from + (to - from) * amount;
-}
-
-function relativeLuminance(hex: string): number {
-  const [r, g, b] = hexToRgb(hex).map((value) => {
-    const channel = value / 255;
-    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function contrastRatio(first: number, second: number): number {
-  const lighter = Math.max(first, second);
-  const darker = Math.min(first, second);
-  return (lighter + 0.05) / (darker + 0.05);
 }
 
 /** Picks white or dark ink, whichever contrasts more with the body color. */

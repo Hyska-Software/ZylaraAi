@@ -95,6 +95,8 @@ describe('agentAvatar colors', () => {
     expect(mascotInkColor('#000000')).toBe('#FFFFFF');
     expect(mascotInkColor('#FEE75C')).toBe('#111114');
     expect(mascotInkColor('#FFFFFF')).toBe('#111114');
+    // Pixel-art face ink keeps the highest numeric contrast; text ink uses contrastTextColor.
+    expect(mascotInkColor('#EB459E')).toBe('#111114');
   });
 
   it('derives highlight and shade from the base color', () => {

@@ -592,6 +592,24 @@ describe('AgentChannelView — cor da bolha do usuário', () => {
     expect(bubble.style.color).toBe('rgb(255, 255, 255)');
   });
 
+  it('usa texto branco na bolha rosa de um canal com um agente', async () => {
+    useAgentStore.setState({
+      agentsById: {
+        'agent-1': agent('agent-1', 'Ana', { ...DEFAULT_AGENT_AVATAR, color: 'pink' }),
+      },
+      orderedIds: ['agent-1'],
+    });
+    mocks.listAgentChannels.mockResolvedValue([{ ...channel, memberIds: ['agent-1'] }]);
+    mocks.listAgentChannelMessages.mockResolvedValue([userMessage]);
+
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+    const bubble = await screen.findByText('mensagem colorida');
+    expect(bubble.getAttribute('data-agent-tint')).toBe('true');
+    expect(bubble.className).toContain('ui-agent-bubble');
+    expect(bubble.style.backgroundColor).toBe('rgb(235, 69, 158)');
+    expect(bubble.style.color).toBe('rgb(255, 255, 255)');
+  });
+
   it('mantém a cor padrão em canais com mais de um agente', async () => {
     useAgentStore.setState({
       agentsById: {
