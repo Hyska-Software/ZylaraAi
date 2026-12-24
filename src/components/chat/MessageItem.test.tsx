@@ -442,7 +442,13 @@ describe('MessageItem — execução separada por resposta', () => {
 });
 
 describe('MessageItem — modo silencioso no layout Agentes', () => {
-  function setDetailedAgentSteps(value: boolean): void {
+  function setAgentStepViewer(value: boolean): void {
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, agentStepViewerEnabled: value },
+    });
+  }
+
+  function setChatDetailedSteps(value: boolean): void {
     useAppStore.setState({
       settings: { ...useAppStore.getState().settings, detailedAgentStepsEnabled: value },
     });
@@ -461,11 +467,13 @@ describe('MessageItem — modo silencioso no layout Agentes', () => {
 
   beforeEach(() => {
     useUiStore.setState({ layoutMode: 'agent' });
-    setDetailedAgentSteps(false);
+    setAgentStepViewer(false);
+    setChatDetailedSteps(false);
   });
 
   afterEach(() => {
-    setDetailedAgentSteps(false);
+    setAgentStepViewer(false);
+    setChatDetailedSteps(false);
     useUiStore.setState({ layoutMode: 'chat' });
   });
 
@@ -603,8 +611,40 @@ describe('MessageItem — modo silencioso no layout Agentes', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('não mostra o bloco de trabalho quando só os passos detalhados do Chat estão ligados', () => {
+    setChatDetailedSteps(true);
+    const { container } = render(
+      <MessageItem
+        message={quietAssistant({
+          content: 'Resposta final.',
+          status: 'complete',
+          reasoning: 'Vou ler o arquivo.',
+          toolCalls: [
+            {
+              id: 'read-quiet',
+              name: 'read_file',
+              arguments: '{"path":"src/app.ts"}',
+              status: 'done',
+              result: 'ok',
+            },
+          ],
+          trace: [{ reasoning: 'Vou ler o arquivo.', durationMs: 2_000, toolCalls: 1 }],
+        })}
+        isStreaming={false}
+        isGroupStart
+      />,
+    );
+
+    expect(container.querySelector('[data-agent-bubble-kind="answer"]')?.textContent).toContain(
+      'Resposta final.',
+    );
+    expect(screen.queryByRole('button', { name: /Trabalhou/ })).toBeNull();
+    expect(screen.queryByText(/Trabalhou por/)).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('restaura o mostrador de passos quando a configuração é ativada', () => {
-    setDetailedAgentSteps(true);
+    setAgentStepViewer(true);
     render(
       <MessageItem
         message={quietAssistant({

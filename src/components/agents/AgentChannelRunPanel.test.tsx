@@ -108,6 +108,24 @@ describe('channel activity', () => {
     expect(within(indicator).getByText('channel.typingMany')).toBeTruthy();
   });
 
+  it('shows only the working dots when responder avatars are hidden for a one-agent room', async () => {
+    api.listAgentChannelRuns.mockResolvedValue([{ ...run, status: 'leader_turn' }]);
+    const names = new Map([['agent-1', { name: 'Ana', avatar }]]);
+    render(
+      <AgentChannelRunPanel
+        channelId="channel-1"
+        tasks={[]}
+        names={names}
+        showResponderAvatars={false}
+      />,
+    );
+
+    const indicator = await screen.findByTestId('channel-typing-indicator');
+    expect(indicator.querySelectorAll('[data-avatar-kind]')).toHaveLength(0);
+    expect(indicator.querySelectorAll('.agent-activity-dot')).toHaveLength(3);
+    expect(within(indicator).getByText('channel.typingOne')).toBeTruthy();
+  });
+
   it('does not show typing for queued tasks or a run waiting on tasks', async () => {
     render(
       <AgentChannelRunPanel

@@ -57,8 +57,13 @@
       "aria": "Razonamiento contraído por defecto"
     },
     "detailedAgentSteps": {
+      "label": "Pasos detallados en el Chat",
+      "description": "Muestra la línea de tiempo expandida con detalles por llamada en el Chat en lugar de la lista compacta desplazable.",
+      "aria": "Pasos detallados en el Chat"
+    },
+    "agentStepViewer": {
       "label": "Visor de pasos del agente",
-      "description": "Muestra la línea de tiempo detallada de razonamiento y herramientas en el diseño Agentes y la línea de tiempo por llamada en Chat. Desactivado, el diseño Agentes muestra solo una animación mientras el agente trabaja y envía actualizaciones breves de progreso.",
+      "description": "Muestra la línea de tiempo detallada de razonamiento y herramientas en el diseño Agentes. Desactivado, el diseño Agentes muestra solo la animación de trabajo y actualizaciones breves de progreso.",
       "aria": "Visor de pasos del agente"
     },
     "agentBubbleMessages": {

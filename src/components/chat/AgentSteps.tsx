@@ -61,6 +61,7 @@ import {
   type ToolGroup,
 } from '@/lib/agentTrace';
 import { AgentActivityDots } from '@/components/agents/AgentActivityDots';
+import { isAgentStepViewerEnabled } from '@/lib/agentConversation';
 import { isMcpToolName } from '@/lib/mcp';
 import { useAppStore, useUiStore } from '@/lib/store';
 import type { ChatMessage } from '@/lib/types';
@@ -492,12 +493,13 @@ export function AgentSteps({
   // título agregado fala em "Trabalhou por …". No Chat o bloco resume apenas o
   // raciocínio do modelo → "Pensou por …" (DESIGN §6.3).
   const layoutMode = useUiStore((state) => state.layoutMode);
-  const detailedSteps = useAppStore(
+  const chatDetailedSteps = useAppStore(
     (state) => state.settings.detailedAgentStepsEnabled === true,
   );
+  const agentStepViewer = useAppStore((state) => isAgentStepViewerEnabled(state.settings));
   // Only chat switches to the compact, height-capped action list by default;
-  // Code and Agentes keep their detailed transcript.
-  const compact = layoutMode === 'chat' && !detailedSteps;
+  // Code keeps its detailed transcript and Agents has its own opt-in viewer.
+  const compact = layoutMode === 'chat' && !chatDetailedSteps;
   const compactRows = useMemo(
     () => (compact ? buildCompactTurnRows(entries) : []),
     [compact, entries],
@@ -546,8 +548,8 @@ export function AgentSteps({
     // Agentes default: no work block. Narration stays as normal Markdown,
     // progress updates stay as short plain lines and the live state is the
     // working pill with the current tool activity. The detailed step viewer is
-    // opt-in through Settings → General.
-    if (layoutMode === 'agent' && !detailedSteps) {
+    // opt-in through Settings → General → Agent step viewer.
+    if (layoutMode === 'agent' && !agentStepViewer) {
       const narration = bubbleFormat
         ? []
         : blocks.filter(

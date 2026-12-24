@@ -341,11 +341,12 @@ the renderer sends the Chat profile and the conversation has no folder selected:
   bubbles before the answer; the three-dot working pill sits below them while
   the agent works. In both formats, the detailed per-response work timeline is
   opt-in through Settings → General → **Agent step viewer**
-  (`detailedAgentStepsEnabled`, off by default); when off, execution/work blocks
-  and awaiting/retry capsules are hidden. Turning it on restores the
+  (`agentStepViewerEnabled`, off by default and independent from the Chat-only
+  `detailedAgentStepsEnabled`); when off, execution/work blocks and
+  awaiting/retry capsules are hidden. Turning it on restores the
   “Trabalhou por…” timeline; `progress_update` stays filtered from technical
-  rows and Markdown export. Channels keep the active responder avatar(s) next
-  to the shared dots.
+  rows and Markdown export. Multi-agent channels keep the active responder
+  avatar(s) next to the shared dots; one-agent rooms show only the dots.
 - **GenUI in Agents:** all Agents-layout generation (threads, channels and agent
   runs) validates and prompts against the compact `agent_bubble` surface: only
   `stack`, `actions`, `choices`, `checklist`, `progress`, `stat` and the new

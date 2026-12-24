@@ -159,6 +159,19 @@ export function GeneralTab() {
         </SettingRow>
 
         <SettingRow
+          label={t('general.agentStepViewer.label')}
+          description={t('general.agentStepViewer.description')}
+        >
+          <Switch
+            checked={settings.agentStepViewerEnabled === true}
+            onCheckedChange={(checked) =>
+              void saveSettings({ agentStepViewerEnabled: checked })
+            }
+            aria-label={t('general.agentStepViewer.aria')}
+          />
+        </SettingRow>
+
+        <SettingRow
           label={t('general.agentBubbleMessages.label')}
           description={t('general.agentBubbleMessages.description')}
         >

@@ -38,12 +38,15 @@ export function AgentChannelRunPanel({
   tasks,
   names,
   respondingIds = [],
+  showResponderAvatars = true,
   onPresenceChange,
 }: {
   channelId: string;
   tasks: AgentTask[];
   names?: ReadonlyMap<string, { name: string; avatar: AgentAvatarSpec }>;
   respondingIds?: string[];
+  /** One-agent rooms show only the dots; multi-agent channels keep the active responders. */
+  showResponderAvatars?: boolean;
   onPresenceChange?: (agentIds: string[]) => void;
 }) {
   const { t, i18n } = useTranslation('agents');
@@ -144,13 +147,15 @@ export function AgentChannelRunPanel({
           data-testid="channel-typing-indicator"
           className="flex items-end gap-2.5"
         >
-          <AgentAvatarStack
-            members={activeAgents}
-            size="sm"
-            max={3}
-            activity="running"
-            ringClassName="ring-background"
-          />
+          {showResponderAvatars ? (
+            <AgentAvatarStack
+              members={activeAgents}
+              size="sm"
+              max={3}
+              activity="running"
+              ringClassName="ring-background"
+            />
+          ) : null}
           <div className="flex min-w-0 flex-col items-start gap-1">
             <AgentActivityDots
               size="md"

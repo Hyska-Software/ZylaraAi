@@ -57,8 +57,13 @@
       "aria": "Raciocínio recolhido por padrão"
     },
     "detailedAgentSteps": {
+      "label": "Passos detalhados no Chat",
+      "description": "Exibe a linha do tempo expandida com detalhes por chamada no Chat em vez da lista compacta rolável.",
+      "aria": "Passos detalhados no Chat"
+    },
+    "agentStepViewer": {
       "label": "Mostrador de passos do agente",
-      "description": "Exibe a linha do tempo detalhada de raciocínio e ferramentas no layout Agentes e a linha do tempo por chamada no Chat. Desligado, o layout Agentes mostra apenas uma animação enquanto o agente trabalha e envia atualizações curtas de progresso.",
+      "description": "Exibe a linha do tempo detalhada de raciocínio e ferramentas no layout Agentes. Desligado, o layout Agentes mostra apenas a animação de trabalho e atualizações curtas de progresso.",
       "aria": "Mostrador de passos do agente"
     },
     "agentBubbleMessages": {

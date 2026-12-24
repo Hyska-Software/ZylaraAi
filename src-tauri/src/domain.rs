@@ -1555,9 +1555,14 @@ pub struct Settings {
     /// Mantém o bloco de raciocínio/passos do assistente recolhido por padrão
     /// (não abre sozinho durante o streaming; o usuário pode expandir).
     pub thinking_collapsed_by_default: bool,
-    /// When true, chat keeps the expanded agent-step timeline with per-call
-    /// details instead of the compact scrollable action list.
+    /// When true, Chat keeps the expanded agent-step timeline with per-call
+    /// details instead of the compact scrollable action list. The Agents layout
+    /// has its own opt-in (`agent_step_viewer_enabled`).
     pub detailed_agent_steps_enabled: bool,
+    /// Opt-in: shows the detailed reasoning/tool timeline ("Worked for …") in
+    /// the Agents layout. False (default) keeps the quiet working animation and
+    /// the short progress updates only.
+    pub agent_step_viewer_enabled: bool,
     /// New conversational format of the Agents layout: left-aligned bounded
     /// bubbles with Markdown, GenUI cards and artifact attachments. False keeps
     /// the previous full-width transcript. Legacy files default to true.
@@ -1821,6 +1826,7 @@ impl Default for Settings {
             reduce_motion: false,
             thinking_collapsed_by_default: false,
             detailed_agent_steps_enabled: false,
+            agent_step_viewer_enabled: false,
             agent_bubble_messages_enabled: true,
             compact_context_manager: false,
             legacy_layout_enabled: false,
@@ -3533,6 +3539,29 @@ mod tests {
         let json = serde_json::to_value(&enabled).expect("serialize settings");
         assert_eq!(json["detailedAgentStepsEnabled"], true);
         assert!(json.get("detailed_agent_steps_enabled").is_none());
+    }
+
+    #[test]
+    fn settings_agent_step_viewer_defaults_to_false_and_uses_camel_case() {
+        // The Agents work strip is opt-in and independent from the legacy Chat
+        // detailed-steps preference.
+        let settings: Settings = serde_json::from_str("{}").expect("Settings with defaults");
+        assert!(!settings.agent_step_viewer_enabled);
+
+        let legacy: Settings =
+            serde_json::from_str(r#"{"detailedAgentStepsEnabled":true}"#)
+                .expect("legacy detailed chat steps");
+        assert!(legacy.detailed_agent_steps_enabled);
+        assert!(!legacy.agent_step_viewer_enabled);
+
+        let enabled: Settings = serde_json::from_str(r#"{"agentStepViewerEnabled":true}"#)
+            .expect("enable agent step viewer");
+        assert!(enabled.agent_step_viewer_enabled);
+        assert!(!enabled.detailed_agent_steps_enabled);
+
+        let json = serde_json::to_value(&enabled).expect("serialize settings");
+        assert_eq!(json["agentStepViewerEnabled"], true);
+        assert!(json.get("agent_step_viewer_enabled").is_none());
     }
 
     #[test]

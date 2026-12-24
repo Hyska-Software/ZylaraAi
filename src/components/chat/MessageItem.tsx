@@ -19,7 +19,7 @@ import { cn, copyText, formatDuration, formatTokens } from '@/lib/utils';
 import { AgentAvatar } from '@/components/agents/AgentAvatar';
 import { AgentBubbleContent } from '@/components/agents/AgentBubbleContent';
 import { buildAgentProgressUpdates, buildAgentResponseBlocks, hasTraceText } from '@/lib/agentTrace';
-import { isAgentBubbleFormatEnabled } from '@/lib/agentConversation';
+import { isAgentBubbleFormatEnabled, isAgentStepViewerEnabled } from '@/lib/agentConversation';
 import { chatInteraction } from './interactionMotion';
 import { ChatActionDock, ChatIconTile } from './ChatPrimitives';
 import { CitationChips } from './CitationChips';
@@ -312,10 +312,8 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
   const assistant = useStyleRecipe('chat.message.assistant', 'min-w-0 flex-1');
   const reasoning = message.reasoning?.trim() ?? '';
   const reasoningActive = isStreaming && phase === 'reasoning';
-  const detailedAgentSteps = useAppStore(
-    (state) => state.settings.detailedAgentStepsEnabled === true,
-  );
-  const quietAgentActivity = layoutMode === 'agent' && !detailedAgentSteps;
+  const agentStepViewer = useAppStore((state) => isAgentStepViewerEnabled(state.settings));
+  const quietAgentActivity = layoutMode === 'agent' && !agentStepViewer;
   const contentEmpty = (message.content ?? '').trim().length === 0;
   const showQuietWorking =
     quietAgentActivity &&
@@ -335,12 +333,12 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
   );
   const bubbleNarration = useMemo(
     () =>
-      agentBubbleFormat && !detailedAgentSteps
+      agentBubbleFormat && !agentStepViewer
         ? buildAgentResponseBlocks(message)
             .filter((block): block is Extract<typeof block, { kind: 'text' }> => block.kind === 'text')
             .map((block) => block.text)
         : [],
-    [agentBubbleFormat, detailedAgentSteps, message],
+    [agentBubbleFormat, agentStepViewer, message],
   );
   const bubbleProgressUpdates = useMemo(
     () => (agentBubbleFormat ? buildAgentProgressUpdates(message) : []),

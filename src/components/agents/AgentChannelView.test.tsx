@@ -442,6 +442,22 @@ describe('AgentChannelView — avatares de quem está trabalhando', () => {
     await act(async () => finish());
   });
 
+  it('mostra apenas a animação de trabalho em um canal com um único agente', async () => {
+    distinctAvatars();
+    mocks.listAgentChannels.mockResolvedValue([{ ...channel, memberIds: ['agent-1'] }]);
+    const finish = holdPost();
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+    const composer = await screen.findByLabelText('Mensagem para o canal Lançamento');
+    fireEvent.change(composer, { target: { value: 'oi' } });
+    fireEvent.keyDown(composer, { key: 'Enter' });
+
+    const row = await screen.findByTestId('channel-typing-indicator');
+    expect(row.querySelectorAll('[data-avatar-kind]')).toHaveLength(0);
+    expect(row.querySelectorAll('.agent-activity-dot')).toHaveLength(3);
+    expect(within(row).getByText('Ana está digitando…')).toBeTruthy();
+    await act(async () => finish());
+  });
+
   it('mostra apenas o avatar do agente mencionado quando não há líder', async () => {
     distinctAvatars();
     const finish = holdPost();

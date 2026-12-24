@@ -707,7 +707,8 @@ The full contract (supported syntax, decisions and test matrix) is in
   Xs" header; Agents: no work block by default — progress_update calls render as plain-text feedback;
   only a three-dot working pill with the current tool activity is shown while the agent works,
   with the detailed "Worked for Xs" timeline restored by
-  `detailedAgentStepsEnabled` in Settings → General). Each reasoning step is a
+  `agentStepViewerEnabled` in Settings → General, independent from the
+  Chat-only `detailedAgentStepsEnabled`). Each reasoning step is a
   collapsible `Thought` line, closed by default like the tools. Contract in
   `docs/MARKDOWN.md` §10.
 - **Tests**: `src/components/chat/Markdown.test.tsx` (functional matrix, including

@@ -11,6 +11,17 @@ export function isAgentBubbleFormatEnabled(
   return settings?.agentBubbleMessagesEnabled !== false;
 }
 
+/**
+ * The Agents work timeline ("Worked for …") is an explicit opt-in, independent
+ * from the Chat detailed-steps preference. Legacy settings without the field
+ * stay quiet: only the working animation and progress updates are shown.
+ */
+export function isAgentStepViewerEnabled(
+  settings: Pick<Settings, 'agentStepViewerEnabled'> | null | undefined,
+): boolean {
+  return settings?.agentStepViewerEnabled === true;
+}
+
 export interface AgentContentSegment {
   kind: 'markdown' | 'ui';
   content: string;

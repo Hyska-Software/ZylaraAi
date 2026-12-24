@@ -2903,10 +2903,17 @@ export interface Settings {
    */
   thinkingCollapsedByDefault: boolean;
   /**
-   * Opt-in: keeps the expanded agent-step timeline in chat instead of the
+   * Opt-in: keeps the expanded agent-step timeline in Chat instead of the
    * compact scrollable action list. Absent means false (compact is the default).
+   * The Agents layout has its own switch (`agentStepViewerEnabled`).
    */
   detailedAgentStepsEnabled?: boolean;
+  /**
+   * Opt-in: shows the detailed reasoning/tool timeline in the Agents layout.
+   * Absent means false: the Agents layout keeps only the working animation and
+   * short progress updates.
+   */
+  agentStepViewerEnabled?: boolean;
   /**
    * New Agents conversation format: left-aligned bounded bubbles with Markdown,
    * compact GenUI cards and artifact attachments. Absent means true (legacy

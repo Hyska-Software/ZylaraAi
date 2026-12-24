@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   isAgentBubbleFormatEnabled,
+  isAgentStepViewerEnabled,
   splitAgentContentSegments,
 } from './agentConversation';
 
@@ -14,6 +15,26 @@ describe('isAgentBubbleFormatEnabled', () => {
   it('only disables the format when explicitly turned off', () => {
     expect(isAgentBubbleFormatEnabled({ agentBubbleMessagesEnabled: false })).toBe(false);
     expect(isAgentBubbleFormatEnabled({ agentBubbleMessagesEnabled: true })).toBe(true);
+  });
+});
+
+describe('isAgentStepViewerEnabled', () => {
+  it('defaults to off when the setting is absent', () => {
+    expect(isAgentStepViewerEnabled(undefined)).toBe(false);
+    expect(isAgentStepViewerEnabled({})).toBe(false);
+  });
+
+  it('only enables the detailed Agents timeline on an explicit true', () => {
+    expect(isAgentStepViewerEnabled({ agentStepViewerEnabled: false })).toBe(false);
+    expect(isAgentStepViewerEnabled({ agentStepViewerEnabled: true })).toBe(true);
+  });
+
+  it('does not reuse the Chat detailed-steps preference', () => {
+    const chatDetailed = {
+      detailedAgentStepsEnabled: true,
+      agentStepViewerEnabled: undefined,
+    };
+    expect(isAgentStepViewerEnabled(chatDetailed)).toBe(false);
   });
 });
 

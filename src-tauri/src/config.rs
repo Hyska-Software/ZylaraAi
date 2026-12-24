@@ -2913,6 +2913,28 @@ mod tests {
     }
 
     #[test]
+    fn agent_step_viewer_defaults_to_off_and_round_trips_with_camel_case() {
+        let defaults: Settings = serde_json::from_str("{}").expect("Settings with defaults");
+        assert!(!defaults.agent_step_viewer_enabled);
+
+        // Existing settings.json files without the new key stay quiet in Agents,
+        // even when the legacy Chat detailed-steps flag is on.
+        let legacy: Settings = serde_json::from_str(r#"{"detailedAgentStepsEnabled":true}"#)
+            .expect("legacy settings without the agent step viewer");
+        assert!(legacy.detailed_agent_steps_enabled);
+        assert!(!legacy.agent_step_viewer_enabled);
+
+        let enabled: Settings = serde_json::from_str(r#"{"agentStepViewerEnabled":true}"#)
+            .expect("deserialize agent step viewer");
+        let normalized = normalize_settings(enabled);
+        assert!(normalized.agent_step_viewer_enabled);
+
+        let value = serde_json::to_value(&normalized).expect("serialize settings");
+        assert_eq!(value["agentStepViewerEnabled"], true);
+        assert!(value.get("agent_step_viewer_enabled").is_none());
+    }
+
+    #[test]
     fn reasoning_slider_setting_round_trips_and_defaults_to_off() {
         let parsed: Settings = serde_json::from_str(r#"{"reasoningSliderEnabled":true}"#)
             .expect("deserialize settings from renderer");

@@ -26,6 +26,13 @@ function setDetailedAgentSteps(value: boolean): void {
   });
 }
 
+/** The Agents work timeline is its own opt-in, independent from Chat. */
+function setAgentStepViewer(value: boolean): void {
+  useAppStore.setState({
+    settings: { ...useAppStore.getState().settings, agentStepViewerEnabled: value },
+  });
+}
+
 beforeEach(() => {
   setThinkingCollapsedByDefault(false);
   // Existing detailed-view assertions run with the opt-in switch enabled.
@@ -38,6 +45,7 @@ afterEach(() => {
   useAppStore.setState({ composioToolkits: [] });
   setThinkingCollapsedByDefault(false);
   setDetailedAgentSteps(false);
+  setAgentStepViewer(false);
   useUiStore.setState({ layoutMode: 'chat' });
 });
 
@@ -292,6 +300,7 @@ describe('AgentSteps — raciocínio recolhido por padrão', () => {
 
   it('starts collapsed in the Agentes layout even when the global setting is off', () => {
     setThinkingCollapsedByDefault(false);
+    setAgentStepViewer(true);
     useUiStore.setState({ layoutMode: 'agent' });
     render(
       <AgentSteps
@@ -1218,6 +1227,7 @@ describe('AgentSteps — execução separada por resposta (Code e Agentes)', () 
   });
 
   it('mostra a linha compacta com duração ao vivo no layout Agentes', () => {
+    setAgentStepViewer(true);
     useUiStore.setState({ layoutMode: 'agent' });
 
     render(
@@ -1542,6 +1552,7 @@ describe('AgentSteps — primeira ação compacta no Code e Agentes', () => {
   });
 
   it('aplica a mesma linha compacta no primeiro turno do layout Agentes', () => {
+    setAgentStepViewer(true);
     useUiStore.setState({ layoutMode: 'agent' });
 
     render(
@@ -1559,6 +1570,7 @@ describe('AgentSteps — primeira ação compacta no Code e Agentes', () => {
   });
 
   it('mostra a atualização de progresso do Agente como texto normal', () => {
+    setAgentStepViewer(true);
     useUiStore.setState({ layoutMode: 'agent' });
 
     render(
@@ -1674,6 +1686,7 @@ describe('AgentSteps — primeira ação compacta no Code e Agentes', () => {
 
 describe('AgentSteps — subagent no layout Agents', () => {
   it('passa a conversa pai do passo para o pedido de abertura do modal', () => {
+    setAgentStepViewer(true);
     useUiStore.setState({ layoutMode: 'agent' });
     const onRequest = vi.fn();
     const stopListening = listenForAgentSubagentOpenRequest(onRequest);
@@ -1934,7 +1947,9 @@ describe('AgentSteps — modo silencioso padrão no layout Agentes', () => {
 
   beforeEach(() => {
     useUiStore.setState({ layoutMode: 'agent' });
-    setDetailedAgentSteps(false);
+    setAgentStepViewer(false);
+    // The legacy Chat detailed-steps preference must not leak into Agents.
+    setDetailedAgentSteps(true);
   });
 
   function quietMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
@@ -2022,8 +2037,8 @@ describe('AgentSteps — modo silencioso padrão no layout Agentes', () => {
     expect(screen.queryByText('Resposta em andamento.')).toBeNull();
   });
 
-  it('restaura o mostrador de passos quando a configuração é ativada', async () => {
-    setDetailedAgentSteps(true);
+  it('restaura o mostrador de passos quando a configuração do Agents é ativada', async () => {
+    setAgentStepViewer(true);
     const user = userEvent.setup();
     render(
       <AgentSteps
@@ -2108,7 +2123,7 @@ describe('AgentSteps — modo silencioso padrão no layout Agentes', () => {
   });
 
   it('mantém o feed e oculta o progress_update na timeline quando o mostrador está ativado', async () => {
-    setDetailedAgentSteps(true);
+    setAgentStepViewer(true);
     const user = userEvent.setup();
     const progress = tool({
       id: 'progress-detailed',

@@ -733,6 +733,7 @@ export function AgentChannelView({
           tasks={tasks}
           names={names}
           respondingIds={sending ? respondingIds : []}
+          showResponderAvatars={members.length > 1}
           onPresenceChange={reportPresence}
         />
       </div>
