@@ -193,6 +193,7 @@
     "worked": "Worked",
     "reasoned": "Reasoned",
     "working": "Working…",
+    "progressUpdates": "Agent progress updates",
     "sourcesAria": "Sources: {{domains}}",
     "openPageAria": "Open {{title}} in the browser",
     "toolLabel": "{{verb}} {{detail}}",

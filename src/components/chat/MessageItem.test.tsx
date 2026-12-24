@@ -7,7 +7,7 @@
  * sem copiar/editar e sem regenerar. Mensagens normais continuam idênticas.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import type { Agent, ChatMessage, Conversation } from '@/lib/types';
 import { useAgentStore, useAppStore, useChatStore, useUiStore, type StreamingState } from '@/lib/store';
 import { MessageItem } from './MessageItem';
@@ -414,6 +414,45 @@ describe('MessageItem — modo silencioso no layout Agentes', () => {
 
     expect(screen.getByRole('status', { name: 'Trabalhando…' })).toBeTruthy();
     expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
+  it('mantém o feedback do agente junto da resposta final, sem mostrador de trabalho', () => {
+    render(
+      <MessageItem
+        message={quietAssistant({
+          content: 'Resposta final.',
+          status: 'complete',
+          toolCalls: [
+            {
+              id: 'progress-quiet',
+              name: 'progress_update',
+              arguments: JSON.stringify({ message: 'Vou revisar os testes antes de concluir.' }),
+              status: 'done',
+              result: 'ok',
+            },
+            {
+              id: 'read-quiet',
+              name: 'read_file',
+              arguments: '{"path":"src/app.ts"}',
+              status: 'done',
+              result: 'ok',
+            },
+          ],
+          trace: [{ durationMs: 2_000, toolCalls: 2 }],
+        })}
+        isStreaming={false}
+        isGroupStart
+      />,
+    );
+
+    expect(
+      within(
+        screen.getByRole('list', { name: 'Atualizações de progresso do agente' }),
+      ).getByText('Vou revisar os testes antes de concluir.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Resposta final.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Trabalhou/ })).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('restaura o mostrador de passos quando a configuração é ativada', () => {

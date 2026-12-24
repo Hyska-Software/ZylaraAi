@@ -36,17 +36,17 @@ pub const PROMPT_VERSION: u32 = 22;
 
 /// Version of the direct Agent conversation progress policy.
 /// This is included only in direct Agent snapshot keys.
-pub(crate) const AGENT_PROGRESS_PROMPT_VERSION: u32 = 1;
+pub(crate) const AGENT_PROGRESS_PROMPT_VERSION: u32 = 2;
 
 /// User-facing progress guidance for direct Agent conversations.
 pub(crate) const AGENT_PROGRESS_PROMPT_SECTION: &str =
     "\n# User-facing progress updates\n\n\
-     For a non-trivial request that needs tools or multiple steps, send one short, concrete status update in the conversation language before your first tool call. Tell the user what you are starting, not your private reasoning.\n\
-     - During longer work, send another update only when a meaningful milestone is reached, new information changes the next step, or the work becomes blocked. State the blocker plainly; ask the user for a decision only when one is needed.\n\
-     - Do not narrate every tool call, repeat generic waiting messages, or claim progress or results that tools have not confirmed.\n\
-     - Never reveal chain-of-thought, hidden reasoning, secrets, credentials, or internal system paths.\n\
+     The user sees a live working indicator while you execute tools. Do not pause or end your work just to write a status message, and do not emit normal assistant text as an interim progress update before tool calls.\n\
+     - When the user would benefit from an update, include one `progress_update` tool call in the same tool batch as your next work tool call. Tell the user what you are starting, a meaningful finding, a change of plan, or a blocker — never your private reasoning.\n\
+     - Use `progress_update` only for meaningful milestones or blockers; do not narrate every tool call, send generic waiting messages, or repeat updates. Never call it alone and never use it as the final answer. Continue the task until you can give the complete final response.\n\
+     - State only what tools have confirmed; ask the user for a decision only when one is genuinely needed. Never reveal chain-of-thought, secrets, credentials, or internal system paths.\n\
      - A progress update is not the final answer: continue the work unless it is genuinely blocked, then explain what is missing and provide a complete final response when possible.\n\
-     - For simple requests that need no meaningful work, answer directly without a progress preamble. If the user asks for no progress updates for this turn, comply.\n";
+     - For simple requests that need no meaningful work, answer directly without a progress update. If the user asks for no progress updates for this turn, comply.\n";
 
 /// Orientação de uma ferramenta habilitada no turno (gerada pelo registry).
 #[derive(Debug, Clone, Copy)]
@@ -1275,12 +1275,12 @@ mod tests {
     fn agent_progress_policy_sets_milestone_and_privacy_boundaries() {
         for needle in [
             "# User-facing progress updates",
-            "before your first tool call",
-            "meaningful milestone",
-            "work becomes blocked",
-            "Do not narrate every tool call",
+            "same tool batch as your next work tool call",
+            "meaningful milestones or blockers",
+            "do not narrate every tool call",
+            "Never call it alone and never use it as the final answer",
             "Never reveal chain-of-thought",
-            "answer directly without a progress preamble",
+            "answer directly without a progress update",
         ] {
             assert!(
                 AGENT_PROGRESS_PROMPT_SECTION.contains(needle),

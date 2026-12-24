@@ -2046,4 +2046,91 @@ describe('AgentSteps — modo silencioso padrão no layout Agentes', () => {
     expect(screen.getByRole('listitem', { name: 'Leu src/app.ts' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Raciocínio 2s' })).toBeTruthy();
   });
+
+  it('mostra a atualização de progresso persistida sem transformar em tool ou trabalho', () => {
+    const progress = tool({
+      id: 'progress-quiet',
+      name: 'progress_update',
+      arguments: JSON.stringify({ message: 'Vou revisar os testes antes de concluir.' }),
+    });
+    render(
+      <AgentSteps
+        streaming={false}
+        phase={null}
+        message={message({
+          content: 'Resposta final.',
+          toolCalls: [progress, READ],
+          trace: [{ durationMs: 2_000, toolCalls: 2 }],
+        })}
+      />,
+    );
+
+    const feed = screen.getByRole('list', { name: 'Atualizações de progresso do agente' });
+    expect(within(feed).getByText('Vou revisar os testes antes de concluir.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Trabalhou/ })).toBeNull();
+    expect(screen.getAllByRole('listitem').filter((item) => !feed.contains(item))).toHaveLength(0);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('exibe atualização, dots e a atividade da tool em execução ao lado', () => {
+    const progress = tool({
+      id: 'progress-live',
+      name: 'progress_update',
+      arguments: JSON.stringify({ message: 'Vou ler o componente principal.' }),
+    });
+    const runningRead = tool({
+      id: 'read-running',
+      name: 'read_file',
+      arguments: '{"path":"src/app.ts"}',
+      status: 'running',
+      result: null,
+    });
+    render(
+      <AgentSteps
+        streaming
+        phase="tool"
+        startedAt={Date.now() - 1_000}
+        message={message({
+          status: 'streaming',
+          content: '',
+          toolCalls: [progress, runningRead],
+          trace: [{ durationMs: 2_000, toolCalls: 2 }],
+        })}
+      />,
+    );
+
+    const feed = screen.getByRole('list', { name: 'Atualizações de progresso do agente' });
+    expect(within(feed).getByText('Vou ler o componente principal.')).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Trabalhando…' })).toBeTruthy();
+    expect(screen.getByText('Lendo arquivos · src/app.ts')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getAllByRole('listitem').filter((item) => !feed.contains(item))).toHaveLength(0);
+  });
+
+  it('mantém o feed e oculta o progress_update na timeline quando o mostrador está ativado', async () => {
+    setDetailedAgentSteps(true);
+    const user = userEvent.setup();
+    const progress = tool({
+      id: 'progress-detailed',
+      name: 'progress_update',
+      arguments: JSON.stringify({ message: 'Vou ler o arquivo.' }),
+    });
+    render(
+      <AgentSteps
+        streaming={false}
+        phase={null}
+        message={message({
+          content: 'Resposta final.',
+          toolCalls: [progress, READ],
+          trace: [{ durationMs: 2_000, toolCalls: 2 }],
+        })}
+      />,
+    );
+
+    const feed = screen.getByRole('list', { name: 'Atualizações de progresso do agente' });
+    expect(within(feed).getByText('Vou ler o arquivo.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Trabalhou por 2s', expanded: false }));
+    expect(screen.getByRole('listitem', { name: 'Leu src/app.ts' })).toBeTruthy();
+    expect(screen.getAllByRole('listitem').filter((item) => !feed.contains(item))).toHaveLength(1);
+  });
 });

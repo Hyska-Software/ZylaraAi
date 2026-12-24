@@ -317,19 +317,23 @@ the renderer sends the Chat profile and the conversation has no folder selected:
 - The Code prompt receives the `# Agent profile` block (identity/instructions/
   memory) and the snapshot key includes `agent.id` + `prompt_version`.
 - In direct Agents conversations — including the main conversation used by
-  routines — the prompt asks for a short update before the first use of
-  tools in relevant work and at milestones or blockers. The update is
-  normal text in the same response, persisted in `TraceStep.text`; simple
-  requests can get a direct answer. Channels, internal tasks and subagents
-  keep their own flows.
+  routines — the prompt forbids interim updates as normal assistant text and
+  asks the agent to keep working. When it deems an update important, it calls
+  the `progress_update` meta-tool (1–400 chars) in the same tool batch as its
+  next work tool; the call is persisted in `tool_calls` for replay and renders
+  as plain-text feedback, never as a tool row or work block. Simple requests
+  can get a direct answer. Channels, internal tasks and subagents do not
+  receive `progress_update`; the model loop continues after a progress call
+  even if the model sends it alone.
 - In the Agents transcript, the detailed per-response work timeline is opt-in
   through Settings → General → **Agent step viewer**
   (`detailedAgentStepsEnabled`, off by default). When off, execution/work blocks
-  and the awaiting/retry capsules are hidden: `TraceStep.text` narration renders
-  as normal Markdown and, while the agent works without answer text streaming,
-  only a three-dot pill is shown. Turning it on restores the
-  “Trabalhou por…” timeline. Channels keep the active responder avatar(s) next
-  to the shared dots.
+  and the awaiting/retry capsules are hidden: `progress_update` feedback and
+  legacy `TraceStep.text` narration render as normal text and, while the agent
+  works without answer text streaming, a three-dot pill with the current
+  running tool activity is shown. Turning it on restores the “Trabalhou por…”
+  timeline; `progress_update` stays filtered from technical rows and Markdown
+  export. Channels keep the active responder avatar(s) next to the shared dots.
 - The global Settings instructions and the trusted repository rules
   also reach threads and channels: precedence base → project → persona →
   global instructions. Changing them produces a new snapshot; the persona remains

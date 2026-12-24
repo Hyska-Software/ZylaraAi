@@ -193,6 +193,7 @@
     "worked": "Trabajó",
     "reasoned": "Razonó",
     "working": "Trabajando…",
+    "progressUpdates": "Actualizaciones de progreso del agente",
     "sourcesAria": "Fuentes: {{domains}}",
     "openPageAria": "Abrir {{title}} en el navegador",
     "toolLabel": "{{verb}} {{detail}}",

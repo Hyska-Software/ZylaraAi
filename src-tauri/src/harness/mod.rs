@@ -3113,6 +3113,25 @@ pub async fn run_turn(
                        mode does not grant.",
         });
     }
+    if let (TurnProfile::Code, Some(code_ctx)) = (profile, code_context.as_ref()) {
+        if agent_progress_prompt_applies(
+            agent.is_some(),
+            conversation.channel_id.as_deref(),
+            conversation.task_id.as_deref(),
+            code_ctx.subagent,
+        ) {
+            if !code_tool_definitions_canonical
+                .iter()
+                .any(|tool| tool.name == crate::tools::progress::NAME)
+            {
+                code_tool_definitions_canonical.push(crate::tools::progress::definition());
+            }
+            code_tool_prompts_list.push(code::prompt::ToolPrompt {
+                name: crate::tools::progress::NAME,
+                guidance: crate::tools::progress::GUIDANCE,
+            });
+        }
+    }
     let code_snapshot = match (profile, code_context.as_ref()) {
         (TurnProfile::Code, Some(code_ctx)) => Some(code_prompt_snapshot(
             &deps.db,
@@ -6480,24 +6499,49 @@ fn agent_call_is_parallel_read(call: &ToolCallRecord) -> bool {
 }
 
 async fn execute_agent_tools(ctx: &crate::tools::registry::ToolCtx, runtime: &ToolRuntime, calls: &[ToolCallRecord]) -> Vec<ToolOutcome> {
+    // Progress updates are user-facing side notes: acknowledge them before any
+    // long-running work call so they never wait behind a tool. Preserve the
+    // original outcome order for the step loop.
+    let mut slots: Vec<Option<ToolOutcome>> = vec![None; calls.len()];
+    let mut work: Vec<usize> = Vec::new();
+    for (index, call) in calls.iter().enumerate() {
+        if call.name == crate::tools::progress::NAME {
+            slots[index] = Some(dispatch_agent_tool(ctx, runtime, call).await);
+        } else {
+            work.push(index);
+        }
+    }
+    let work_calls: Vec<ToolCallRecord> = work.iter().map(|&index| calls[index].clone()).collect();
     // Mutating, shell, MCP, agent-only and unknown tools stay ordered: running
     // them concurrently can race approvals and make the observed state differ
     // from the state an action operates on. An all-read batch has no such
     // hazard, so it runs together (the same contract the Code profile already
     // applies in `code::tools::execute_batch`).
-    if calls.len() > 1 && calls.iter().all(agent_call_is_parallel_read) {
-        return join_all(
-            calls
+    let work_outcomes = if work_calls.len() > 1 && work_calls.iter().all(agent_call_is_parallel_read) {
+        join_all(
+            work_calls
                 .iter()
                 .map(|call| dispatch_agent_tool(ctx, runtime, call)),
         )
-        .await;
+        .await
+    } else {
+        let mut outcomes = Vec::with_capacity(work_calls.len());
+        for call in &work_calls {
+            outcomes.push(dispatch_agent_tool(ctx, runtime, call).await);
+        }
+        outcomes
+    };
+    for (index, outcome) in work.into_iter().zip(work_outcomes.into_iter()) {
+        slots[index] = Some(outcome);
     }
-    let mut outcomes = Vec::with_capacity(calls.len());
-    for call in calls {
-        outcomes.push(dispatch_agent_tool(ctx, runtime, call).await);
-    }
-    outcomes
+    slots
+        .into_iter()
+        .map(|outcome| {
+            outcome.unwrap_or_else(|| {
+                ToolOutcome::error("TOOL_UNKNOWN: missing tool outcome in agent batch")
+            })
+        })
+        .collect()
 }
 
 /* ------------------------------------------------------------------ */
@@ -14062,6 +14106,194 @@ mod agent_loop_tests {
             "base|agent:agent-1:v7"
         );
         assert_eq!(code_prompt_snapshot_key("base", None, false), "base");
+    }
+
+    fn progress_test_agent(temp: &TempDb) -> (crate::agents::Agent, Conversation) {
+        let input = crate::agents::normalize_input(crate::agents::AgentInput {
+            name: "Progress".to_string(),
+            role: "Engineer".to_string(),
+            description: String::new(),
+            avatar: crate::agents::AgentAvatar::emoji("🧭"),
+            department: "Geral".to_string(),
+            provider_id: "opencode-go".to_string(),
+            model_id: "deepseek-v4.1-flash".to_string(),
+            fallback_provider_id: None,
+            fallback_model_id: None,
+            reasoning: None,
+            instructions: String::new(),
+            starters: Vec::new(),
+            capabilities: crate::agents::AgentCapabilities::default(),
+            memory_enabled: false,
+            workspace_id: None,
+            permission_mode: crate::domain::PermissionMode::Edit,
+            docker_image: None,
+            computer_environment: "auto".to_string(),
+            template: None,
+        })
+        .expect("agent input");
+        let agent = temp.db.create_agent(&input).expect("agent");
+        let conversation = temp
+            .db
+            .create_agent_conversation(&agent.id, "Thread")
+            .expect("conversation");
+        (agent, conversation)
+    }
+
+    #[tokio::test]
+    async fn progress_update_tool_is_scoped_to_direct_agent_turns() {
+        let temp = TempDb::new();
+        let (agent, direct) = progress_test_agent(&temp);
+        let progress_channel = temp
+            .db
+            .create_agent_channel(
+                &crate::agents::AgentChannelInput {
+                    name: "Progress channel".to_string(),
+                    member_ids: vec![agent.id.clone()],
+                    leader_agent_id: None,
+                    workspace_id: None,
+                },
+                crate::domain::now_ms(),
+            )
+            .expect("channel");
+        let channel_thread = temp
+            .db
+            .create_agent_conversation_in_channel(
+                &agent.id,
+                "Private channel thread",
+                Some(&progress_channel.id),
+            )
+            .expect("channel thread");
+        let (_workspace_dir, code_transcript) = code_workspace(&temp);
+
+        async fn offered_tools(temp: &TempDb, turn: TurnPayload) -> Vec<String> {
+            let requests: Arc<Mutex<Vec<CompletionRequest>>> = Arc::new(Mutex::new(Vec::new()));
+            let (emitter, _events) = channel();
+            run_turn(
+                deps(
+                    temp.db.clone(),
+                    capturing_streamer(requests.clone(), "Ok."),
+                ),
+                turn,
+                Settings::default(),
+                emitter,
+                CancellationToken::new(),
+            )
+            .await
+            .expect("turn");
+            let captured = requests.lock().expect("requests");
+            captured[0]
+                .tools
+                .iter()
+                .map(|tool| tool.name.clone())
+                .collect()
+        }
+
+        let direct_tools = offered_tools(&temp, payload(&direct, 1)).await;
+        assert!(
+            direct_tools
+                .iter()
+                .any(|name| name == crate::tools::progress::NAME),
+            "direct agent missing progress_update: {direct_tools:?}"
+        );
+        let channel_tools = offered_tools(&temp, payload(&channel_thread, 1)).await;
+        assert!(
+            !channel_tools
+                .iter()
+                .any(|name| name == crate::tools::progress::NAME),
+            "channel should not receive progress_update: {channel_tools:?}"
+        );
+        let code_tools = offered_tools(&temp, code_payload(&code_transcript)).await;
+        assert!(
+            !code_tools
+                .iter()
+                .any(|name| name == crate::tools::progress::NAME),
+            "Code layout should not receive progress_update: {code_tools:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn progress_update_batches_with_work_and_keeps_the_loop_running() {
+        let temp = TempDb::new();
+        let (_agent, conversation) = progress_test_agent(&temp);
+        let step = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let streamer: ProviderStreamer = {
+            let step = step.clone();
+            Arc::new(move |_request, sink| {
+                let current = step.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Box::pin(async move {
+                    if current == 0 {
+                        emit(
+                            &sink,
+                            ProviderEvent::ToolCallStart {
+                                index: 0,
+                                id: "progress-1".to_string(),
+                                name: crate::tools::progress::NAME.to_string(),
+                            },
+                        );
+                        emit(
+                            &sink,
+                            ProviderEvent::ToolCallDone {
+                                index: 0,
+                                arguments: serde_json::json!({
+                                    "message": "Vou organizar a verificação."
+                                })
+                                .to_string(),
+                            },
+                        );
+                        emit(
+                            &sink,
+                            ProviderEvent::ToolCallStart {
+                                index: 1,
+                                id: "skills-1".to_string(),
+                                name: "list_skills".to_string(),
+                            },
+                        );
+                        emit(
+                            &sink,
+                            ProviderEvent::ToolCallDone {
+                                index: 1,
+                                arguments: "{}".to_string(),
+                            },
+                        );
+                        emit(&sink, ProviderEvent::Done);
+                    } else {
+                        text_stream(&sink, "Pronto.");
+                    }
+                    Ok(())
+                })
+            })
+        };
+        let (emitter, _events) = channel();
+        let result = run_turn(
+            deps(temp.db.clone(), streamer),
+            payload(&conversation, 5),
+            Settings::default(),
+            emitter,
+            CancellationToken::new(),
+        )
+        .await
+        .expect("turn");
+        assert_eq!(result.assistant_message.content.trim(), "Pronto.");
+        let names: Vec<&str> = result
+            .assistant_message
+            .tool_calls
+            .iter()
+            .map(|call| call.name.as_str())
+            .collect();
+        assert_eq!(names, vec![crate::tools::progress::NAME, "list_skills"]);
+        assert!(result
+            .assistant_message
+            .tool_calls
+            .iter()
+            .all(|call| call.status == crate::domain::ToolCallStatus::Done));
+        let trace_calls: u32 = result
+            .assistant_message
+            .trace
+            .iter()
+            .map(|entry| entry.tool_calls)
+            .sum();
+        assert_eq!(trace_calls, 2);
+        assert_eq!(step.load(std::sync::atomic::Ordering::SeqCst), 2);
     }
 
     /// The Settings rules must reach the wire system prompt in all three

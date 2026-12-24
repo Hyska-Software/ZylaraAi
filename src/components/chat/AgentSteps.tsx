@@ -45,6 +45,7 @@ import { useReduceMotion } from '@/components/layout/hooks';
 import { ComponentSlot, Slot } from '@/components/plugins/ui/Slot';
 import { Spinner } from '@/components/ui';
 import {
+  buildAgentProgressUpdates,
   buildAgentResponseBlocks,
   buildAgentTrace,
   buildCompactTurnRows,
@@ -65,6 +66,7 @@ import { useAppStore, useUiStore } from '@/lib/store';
 import type { ChatMessage } from '@/lib/types';
 import { cn, formatDuration, formatThinkingDuration, truncate } from '@/lib/utils';
 import { AutoFollowScrollArea } from './AutoFollowScrollArea';
+import { AgentProgressFeed } from './AgentProgressFeed';
 import { ChatIconTile } from './ChatPrimitives';
 import { CHAT_CAPSULE_CLASS, CHAT_PANEL_CLASS } from './chatStyles';
 import { openExternalUrl } from './external';
@@ -519,14 +521,19 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
     () => buildAgentResponseBlocks(message),
     [message.reasoning, message.toolCalls, message.trace, i18n.language],
   );
+  const progressUpdates = useMemo(
+    () => (layoutMode === 'agent' ? buildAgentProgressUpdates(message) : []),
+    [layoutMode, message.toolCalls],
+  );
   // Code and Agentes always use the compact per-stretch line, including the
   // first action before the model produced any narration. Chat keeps its
   // single thinking block.
   const segmented = layoutMode !== 'chat';
   if (segmented) {
-    // Agentes default: no work block. Narration stays as normal Markdown and
-    // the live silence is represented only by the working dots. The detailed
-    // step viewer is opt-in through Settings → General.
+    // Agentes default: no work block. Narration stays as normal Markdown,
+    // progress updates stay as short plain lines and the live state is the
+    // working pill with the current tool activity. The detailed step viewer is
+    // opt-in through Settings → General.
     if (layoutMode === 'agent' && !detailedSteps) {
       const narration = blocks.filter(
         (block): block is Extract<AgentResponseBlock, { kind: 'text' }> =>
@@ -535,7 +542,12 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
       const contentEmpty = (message.content ?? '').trim().length === 0;
       const quietWorking =
         streaming && (contentEmpty || (phase !== null && phase !== 'text'));
-      if (narration.length === 0 && !quietWorking) return null;
+      if (narration.length === 0 && progressUpdates.length === 0 && !quietWorking) return null;
+      const activity = quietWorking ? describeTraceActivity(entries) : null;
+      const liveTool = activity?.kind === 'tool' && activity.running ? activity : null;
+      const liveStatus = liveTool
+        ? [liveTool.label, liveTool.preview].filter(Boolean).join(' · ')
+        : null;
       return (
         <div className={className}>
           {narration.map((block, index) => (
@@ -543,13 +555,21 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
               <Markdown content={block.text} />
             </div>
           ))}
+          {progressUpdates.length > 0 ? (
+            <AgentProgressFeed updates={progressUpdates} />
+          ) : null}
           {quietWorking ? (
-            <div className="mb-3">
+            <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
               <AgentActivityDots
                 size="md"
                 label={t('trace.working')}
                 className="rounded-full bg-surface-hover px-3 py-2"
               />
+              {liveStatus ? (
+                <span className="min-w-0 truncate text-[12px] text-foreground-muted">
+                  {liveStatus}
+                </span>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -561,17 +581,34 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
         : streaming && phase !== 'text'
           ? [{ kind: 'execution', entries: [], durationMs: 0 }]
           : [];
-    if (timelineBlocks.length === 0) return null;
+    if (layoutMode !== 'agent' || progressUpdates.length === 0) {
+      if (timelineBlocks.length === 0) return null;
+      return (
+        <SegmentedTimeline
+          blocks={timelineBlocks}
+          parentConversationId={message.conversationId}
+          streaming={streaming}
+          phase={phase}
+          turnDurationMs={message.usage?.durationMs ?? null}
+          liveElapsed={liveElapsed}
+          className={className}
+        />
+      );
+    }
     return (
-      <SegmentedTimeline
-        blocks={timelineBlocks}
-        parentConversationId={message.conversationId}
-        streaming={streaming}
-        phase={phase}
-        turnDurationMs={message.usage?.durationMs ?? null}
-        liveElapsed={liveElapsed}
-        className={className}
-      />
+      <div className={className}>
+        <AgentProgressFeed updates={progressUpdates} />
+        {timelineBlocks.length > 0 ? (
+          <SegmentedTimeline
+            blocks={timelineBlocks}
+            parentConversationId={message.conversationId}
+            streaming={streaming}
+            phase={phase}
+            turnDurationMs={message.usage?.durationMs ?? null}
+            liveElapsed={liveElapsed}
+          />
+        ) : null}
+      </div>
     );
   }
 

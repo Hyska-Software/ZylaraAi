@@ -186,7 +186,7 @@ send).
 
 `provider_state` stores the agent turn replay in **v2** format (opaque JSON, backend only — it does not travel over IPC): `{"version":2,"steps":[{"state":<raw step payload or null>,"text":"<step text>","toolCallIds":["id1", …]}]}`. There is one step per provider response — one per step with tools and one for the final response (the forced final response is the last) — and `toolCallIds` references `tool_calls` in chronological order. On the next turn the harness rebuilds the multi-step turn in history (one assistant per step + the tool results of that step), exactly as the in-memory loop does, so the provider accepts the tool outputs. Old databases (raw single-step payload) keep working: the state is only replayed when the message has no tool calls and the model/provider match; otherwise it is discarded and the history falls back to the neutral fallback (text + tool calls + tool results).
 
-`trace` stores the agent loop trace used by the chat's thinking space: one entry per step with that step's visible `reasoning`, the intermediate narration (`text` — only in steps that requested tools; the final response remains only in `content`), the step request duration (`durationMs`) and the number of tool calls it requested (the calls themselves remain in `tool_calls`, in chronological order). In the Code and Agents layouts, `text` separates the transcript per response into compact execution lines — including when there is no `text`, as in the first turn; in Chat it is ignored and the thinking block remains single. Old databases receive the column automatically on open (additive migration) and old traces decode with the new fields empty.
+`trace` stores the agent loop trace used by the chat's thinking space: one entry per step with that step's visible `reasoning`, the intermediate narration (`text` — only in steps that requested tools; the final response remains only in `content`), the step request duration (`durationMs`) and the number of tool calls it requested (the calls themselves remain in `tool_calls`, in chronological order). In the Code and Agents layouts, `text` separates the transcript per response into compact execution lines — including when there is no `text`, as in the first turn; in Chat it is ignored and the thinking block remains single. Direct Agent turns also receive the internal `progress_update` meta-tool: its calls are persisted in `tool_calls` and counted in `trace[].toolCalls` so slicing stays aligned, but the renderer filters them from tool groups/counters and shows their messages as plain-text feedback. Old databases receive the column automatically on open (additive migration) and old traces decode with the new fields empty.
 
 ### Files
 
@@ -704,8 +704,8 @@ The full contract (supported syntax, decisions and test matrix) is in
   per step** (without splitting by blank line or removing list markers) and
   preserves the differences between layouts (Chat: grouped tool summaries and a
   "Thought for Xs" header; Code: one line per harness call and a "Worked for
-  Xs" header; Agents: no work block by default — narration stays as normal
-  Markdown and only a three-dot working pill is shown while the agent works,
+  Xs" header; Agents: no work block by default — progress_update calls render as plain-text feedback;
+  only a three-dot working pill with the current tool activity is shown while the agent works,
   with the detailed "Worked for Xs" timeline restored by
   `detailedAgentStepsEnabled` in Settings → General). Each reasoning step is a
   collapsible `Thought` line, closed by default like the tools. Contract in
