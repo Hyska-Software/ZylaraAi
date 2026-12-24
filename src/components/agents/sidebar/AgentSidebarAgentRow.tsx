@@ -1,30 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import {
-  Archive,
-  CalendarClock,
-  Copy,
-  Download,
-  Ellipsis,
   Globe2,
-  ListChecks,
   ListTree,
-  MessageSquarePlus,
   Monitor,
-  Palette,
-  Pencil,
   Pin,
-  PinOff,
   Power,
-  Trash2,
-  WandSparkles,
 } from 'lucide-react';
 
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
   IconButton,
   SortableList,
   sortableDropClass,
@@ -41,6 +24,7 @@ import type { Agent, Conversation } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { AgentActivityDots } from '../AgentActivityDots';
 import { AgentAvatar } from '../AgentAvatar';
+import { AgentSidebarAgentMenu, type AgentSidebarAgentActions } from './AgentSidebarAgentMenu';
 import { AgentSidebarThreadRow } from './AgentSidebarThreadRow';
 import {
   AGENT_SIDEBAR_COUNTER_CLASS,
@@ -51,7 +35,7 @@ import {
 
 const SHOWN_THREADS = 5;
 
-export interface AgentSidebarAgentRowProps {
+export interface AgentSidebarAgentRowProps extends AgentSidebarAgentActions {
   agent: Agent;
   active: boolean;
   expanded: boolean;
@@ -62,15 +46,6 @@ export interface AgentSidebarAgentRowProps {
   onReorderThreads: (ids: string[]) => void;
   onSelect: () => void;
   onToggleThreads: () => void;
-  onNewThread: () => void;
-  onEdit: () => void;
-  onAvatar: () => void;
-  onRevise: () => void;
-  onDuplicate: () => void;
-  onExport: () => void;
-  onPin: () => void;
-  onArchive: () => void;
-  onDelete: () => void;
   onOpenThread: (id: string) => void;
   onToggleThreadPin: (thread: Conversation) => void;
   onStartThreadRename: (thread: Conversation) => void;
@@ -78,9 +53,6 @@ export interface AgentSidebarAgentRowProps {
   onClearThread: (thread: Conversation) => void;
   onDeleteThread: (thread: Conversation) => void;
   onStopThread: (thread: Conversation) => void;
-  onShowAllThreads: () => void;
-  onRoutines: () => void;
-  onTasks: () => void;
 }
 
 /**
@@ -259,69 +231,21 @@ export function AgentSidebarAgentRow({
           >
             <ListTree aria-hidden className="size-3.5" strokeWidth={1.75} />
           </IconButton>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton
-                label={t('sidebar.agentOptions', { name: agent.name })}
-                title={t('sidebar.agentOptions', { name: agent.name })}
-                size="sm"
-                variant="ghost"
-                onClick={(event) => event.stopPropagation()}
-                className={SIDEBAR_MENU_TRIGGER_CLASS}
-              >
-                <Ellipsis aria-hidden className="size-4" strokeWidth={1.75} />
-              </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-48">
-              <DropdownMenuItem
-                icon={<MessageSquarePlus className="size-3.5" />}
-                onSelect={onNewThread}
-              >
-                {t('sidebar.newConversation')}
-              </DropdownMenuItem>
-              <DropdownMenuItem icon={<ListTree className="size-3.5" />} onSelect={onShowAllThreads}>
-                {t('sidebar.allThreads')}
-              </DropdownMenuItem>
-              <DropdownMenuItem icon={<CalendarClock className="size-3.5" />} onSelect={onRoutines}>
-                {t('panel.tabs.routines')}
-              </DropdownMenuItem>
-              <DropdownMenuItem icon={<ListChecks className="size-3.5" />} onSelect={onTasks}>
-                {t('tasks.heading')}
-              </DropdownMenuItem>
-              <DropdownMenuItem icon={<Pencil className="size-3.5" />} onSelect={onEdit}>
-                {t('panel.editAgent')}
-              </DropdownMenuItem>
-              <DropdownMenuItem icon={<Palette className="size-3.5" />} onSelect={onAvatar}>
-                {t('sidebar.agentAvatar')}
-              </DropdownMenuItem>
-              <DropdownMenuItem icon={<WandSparkles className="size-3.5" />} onSelect={onRevise}>
-                {t('sidebar.editWithAi')}
-              </DropdownMenuItem>
-              <DropdownMenuItem icon={<Copy className="size-3.5" />} onSelect={onDuplicate}>
-                {t('sidebar.duplicate')}
-              </DropdownMenuItem>
-              <DropdownMenuItem icon={<Download className="size-3.5" />} onSelect={onExport}>
-                {t('sidebar.export')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                icon={agent.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
-                onSelect={onPin}
-              >
-                {agent.pinned ? t('sidebar.unpin') : t('sidebar.pin')}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem icon={<Archive className="size-3.5" />} onSelect={onArchive}>
-                {t('sidebar.archive')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                variant="danger"
-                icon={<Trash2 className="size-3.5" />}
-                onSelect={onDelete}
-              >
-                {t('common:actions.delete')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <AgentSidebarAgentMenu
+            agent={agent}
+            onNewThread={onNewThread}
+            onShowAllThreads={onShowAllThreads}
+            onRoutines={onRoutines}
+            onTasks={onTasks}
+            onEdit={onEdit}
+            onAvatar={onAvatar}
+            onRevise={onRevise}
+            onDuplicate={onDuplicate}
+            onExport={onExport}
+            onPin={onPin}
+            onArchive={onArchive}
+            onDelete={onDelete}
+          />
         </div>
       </div>
 

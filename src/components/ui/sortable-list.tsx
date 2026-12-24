@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 
 type DropPosition = 'before' | 'after';
 
-export type SortableOrientation = 'vertical' | 'horizontal';
+export type SortableOrientation = 'vertical' | 'horizontal' | 'grid';
 
 interface DropTarget {
   id: string;
@@ -109,6 +109,17 @@ export const sortableDropClass = cn(
 
 /** Horizontal variant for tab strips: the drop line is a vertical bar. */
 export const sortableDropClassHorizontal = cn(
+  'relative',
+  'data-[dragging=true]:opacity-40',
+  'transition-opacity duration-150 motion-reduce:transition-none',
+  'before:opacity-0 after:opacity-0 before:transition-opacity after:transition-opacity before:duration-150 after:duration-150',
+  'data-[drop=before]:before:opacity-100 data-[drop=after]:after:opacity-100',
+  'data-[drop=before]:before:pointer-events-none data-[drop=before]:before:absolute data-[drop=before]:before:inset-y-1 data-[drop=before]:before:-left-0.5 data-[drop=before]:before:w-0.5 data-[drop=before]:before:rounded-full data-[drop=before]:before:bg-accent',
+  'data-[drop=after]:after:pointer-events-none data-[drop=after]:after:absolute data-[drop=after]:after:inset-y-1 data-[drop=after]:after:-right-0.5 data-[drop=after]:after:w-0.5 data-[drop=after]:after:rounded-full data-[drop=after]:after:bg-accent',
+);
+
+/** Wrapped tile grid variant: the insertion marker is a vertical accent bar beside the tile. */
+export const sortableDropClassGrid = cn(
   'relative',
   'data-[dragging=true]:opacity-40',
   'transition-opacity duration-150 motion-reduce:transition-none',
@@ -269,16 +280,16 @@ export function SortableList({
   }, []);
 
   const measure = useCallback((): ItemRect[] => {
-    const horizontal = orientationRef.current === 'horizontal';
+    const vertical = orientationRef.current === 'vertical';
     const rects: ItemRect[] = [];
     for (const id of idsRef.current) {
       const element = elementsRef.current.get(id);
       if (!element) continue;
       const rect = element.getBoundingClientRect();
       rects.push(
-        horizontal
-          ? { id, start: rect.left, end: rect.right, crossStart: rect.top, crossEnd: rect.bottom }
-          : { id, start: rect.top, end: rect.bottom, crossStart: rect.left, crossEnd: rect.right },
+        vertical
+          ? { id, start: rect.top, end: rect.bottom, crossStart: rect.left, crossEnd: rect.right }
+          : { id, start: rect.left, end: rect.right, crossStart: rect.top, crossEnd: rect.bottom },
       );
     }
     return rects;
@@ -370,8 +381,51 @@ export function SortableList({
         setDropState(null);
         return;
       }
-      const horizontal = orientationRef.current === 'horizontal';
+      const orientation = orientationRef.current;
       const bounds = container.getBoundingClientRect();
+      if (orientation === 'grid') {
+        if (
+          pointerX < bounds.left - EDGE ||
+          pointerX > bounds.right + EDGE ||
+          pointerY < bounds.top - EDGE ||
+          pointerY > bounds.bottom + EDGE
+        ) {
+          setDropState(null);
+          return;
+        }
+        const candidates = rects.filter((rect) => {
+          const idIndex = idsRef.current.indexOf(rect.id);
+          return rect.id !== id && idIndex >= lockedRef.current;
+        });
+        if (candidates.length === 0) {
+          setDropState(null);
+          return;
+        }
+        const rowOrder = [...candidates].sort(
+          (left, right) =>
+            left.crossStart - right.crossStart || left.start - right.start,
+        );
+        const rows: Array<{ top: number; bottom: number; items: ItemRect[] }> = [];
+        for (const rect of rowOrder) {
+          const height = Math.max(1, rect.crossEnd - rect.crossStart);
+          const row = rows.find((entry) => Math.abs(rect.crossStart - entry.top) <= height / 2);
+          if (row) {
+            row.items.push(rect);
+            row.bottom = Math.max(row.bottom, rect.crossEnd);
+          } else {
+            rows.push({ top: rect.crossStart, bottom: rect.crossEnd, items: [rect] });
+          }
+        }
+        rows.forEach((row) => row.items.sort((left, right) => left.start - right.start));
+        const targetRow = rows.find((row) => pointerY <= row.bottom) ?? rows[rows.length - 1];
+        const beforeTarget = targetRow.items.find(
+          (rect) => pointerX < rect.start + (rect.end - rect.start) / 2,
+        );
+        const target = beforeTarget ?? targetRow.items[targetRow.items.length - 1];
+        setDropState({ id: target.id, position: beforeTarget ? 'before' : 'after' });
+        return;
+      }
+      const horizontal = orientation === 'horizontal';
       const viewport = scroller?.getBoundingClientRect() ?? bounds;
       // Along the list axis the viewport clips the drop area (scrolled list);
       // across the axis the container bounds decide.
@@ -543,14 +597,22 @@ export function SortableList({
 
   const handleItemKeyDown = (event: KeyboardEvent<HTMLElement>, id: string) => {
     if (disabledRef.current) return;
-    const horizontal = orientationRef.current === 'horizontal';
-    const previousKey = horizontal ? 'ArrowLeft' : 'ArrowUp';
-    const nextKey = horizontal ? 'ArrowRight' : 'ArrowDown';
-    if (!event.altKey || (event.key !== previousKey && event.key !== nextKey)) return;
+    const orientation = orientationRef.current;
+    const horizontal = orientation === 'horizontal';
+    const grid = orientation === 'grid';
+    const previousKeys = grid
+      ? ['ArrowLeft', 'ArrowUp']
+      : [horizontal ? 'ArrowLeft' : 'ArrowUp'];
+    const nextKeys = grid
+      ? ['ArrowRight', 'ArrowDown']
+      : [horizontal ? 'ArrowRight' : 'ArrowDown'];
+    const previous = previousKeys.includes(event.key);
+    const nextKey = nextKeys.includes(event.key);
+    if (!event.altKey || (!previous && !nextKey)) return;
     const current = idsRef.current;
     const index = current.indexOf(id);
     if (index < 0 || index < lockedRef.current) return;
-    const target = event.key === previousKey ? index - 1 : index + 1;
+    const target = previous ? index - 1 : index + 1;
     if (target < lockedRef.current || target >= current.length) return;
     event.preventDefault();
     event.stopPropagation();
@@ -579,7 +641,11 @@ export function SortableList({
       event.stopPropagation();
     },
     'aria-keyshortcuts':
-      orientation === 'horizontal' ? 'Alt+ArrowLeft Alt+ArrowRight' : 'Alt+ArrowUp Alt+ArrowDown',
+      orientation === 'grid'
+        ? 'Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown'
+        : orientation === 'horizontal'
+          ? 'Alt+ArrowLeft Alt+ArrowRight'
+          : 'Alt+ArrowUp Alt+ArrowDown',
     'aria-describedby': instructionsId,
   });
 
@@ -593,9 +659,9 @@ export function SortableList({
       {children({ disabled, orientation, containerRef, itemProps, dropProps })}
       <span id={instructionsId} className="sr-only">
         {t(
-          orientation === 'horizontal'
-            ? 'common:sortable.instructionsHorizontal'
-            : 'common:sortable.instructions',
+          orientation === 'vertical'
+            ? 'common:sortable.instructions'
+            : 'common:sortable.instructionsHorizontal',
         )}
       </span>
       <span role="status" aria-live="polite" className="sr-only">

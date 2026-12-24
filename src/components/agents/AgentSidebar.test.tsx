@@ -1140,3 +1140,149 @@ describe('AgentSidebar — Clesson rail design system', () => {
     expect(title.closest('.ui-info-card')).not.toBeNull();
   });
 });
+
+describe('AgentSidebar — fixados em grade responsiva', () => {
+  it('mostra fixados só na grade de tiles, com avatar maior e sem metadados', async () => {
+    const pinnedAgent = agent({
+      id: 'agent-pinned',
+      name: 'Ana',
+      role: 'Arquiteta',
+      department: 'Engenharia',
+      pinned: true,
+      avatar: { ...DEFAULT_AGENT_AVATAR, color: 'blue' },
+      sortOrder: 1,
+    });
+    const normalAgent = agent({
+      id: 'agent-normal',
+      name: 'Bia',
+      role: 'Analista',
+      department: 'Engenharia',
+      pinned: false,
+      avatar: { ...DEFAULT_AGENT_AVATAR, color: 'red' },
+      sortOrder: 2,
+    });
+    useAgentStore.setState({
+      agentsById: { [pinnedAgent.id]: pinnedAgent, [normalAgent.id]: normalAgent },
+      orderedIds: [pinnedAgent.id, normalAgent.id],
+      status: 'ready',
+      error: null,
+      mutationById: {},
+      initialized: true,
+    });
+    useChatStore.setState({ conversations: [], activeId: null });
+    render(<AgentSidebar />);
+
+    const pinnedTiles = await screen.findAllByRole('button', { name: /^Ana/ });
+    expect(pinnedTiles).toHaveLength(1);
+    const pinnedTile = pinnedTiles[0];
+    expect(pinnedTile.textContent).toBe('Ana');
+    expect(pinnedTile.querySelector('[data-avatar-kind]')?.className).toContain('size-12');
+    expect(pinnedTile.closest('.grid')?.className).toContain('auto-fill');
+    expect(pinnedTile.closest('.grid')?.className).toContain('minmax(4.5rem,1fr)');
+    expect(pinnedTile.parentElement?.className).toContain('ui-agent-row-card');
+    expect(screen.queryByText('Arquiteta')).toBeNull();
+
+    const normalRow = await screen.findByRole('button', { name: /^Bia/ });
+    expect(normalRow.closest('.grid')).toBeNull();
+    expect(screen.getByText('Analista')).toBeTruthy();
+
+    openMenu(screen.getByRole('button', { name: 'Opções de Ana' }));
+    expect(await screen.findByRole('menuitem', { name: 'Desafixar' })).toBeTruthy();
+  });
+
+  it('abre a conversa principal ao clicar no tile fixado', async () => {
+    const pinnedAgent = agent({
+      id: 'agent-pin',
+      name: 'Ana',
+      pinned: true,
+      avatar: { ...DEFAULT_AGENT_AVATAR, color: 'blue' },
+      sortOrder: 1,
+    });
+    const main = thread({
+      id: 'main-pin',
+      title: 'Conversa principal',
+      isMain: true,
+      agentId: 'agent-pin',
+    });
+    const openConversation = vi.fn().mockResolvedValue(undefined);
+    useAgentStore.setState({
+      agentsById: { [pinnedAgent.id]: pinnedAgent },
+      orderedIds: [pinnedAgent.id],
+      status: 'ready',
+      error: null,
+      mutationById: {},
+      initialized: true,
+    });
+    useChatStore.setState({ conversations: [main], activeId: null, openConversation });
+    useUiStore.setState({ layoutMode: 'agent', activeAgentId: null, activeChannelId: null });
+    render(<AgentSidebar />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Ana' }));
+
+    expect(openConversation).toHaveBeenCalledWith(main.id);
+    expect(useUiStore.getState().activeAgentId).toBe('agent-pin');
+  });
+
+  it('reordena os fixados arrastando um tile após o outro e persiste a ordem', async () => {
+    const first = agent({
+      id: 'pin-1',
+      name: 'Ana',
+      pinned: true,
+      avatar: { ...DEFAULT_AGENT_AVATAR, color: 'blue' },
+      sortOrder: 1,
+    });
+    const second = agent({
+      id: 'pin-2',
+      name: 'Bia',
+      pinned: true,
+      avatar: { ...DEFAULT_AGENT_AVATAR, color: 'red' },
+      sortOrder: 2,
+    });
+    useAgentStore.setState({
+      agentsById: { [first.id]: first, [second.id]: second },
+      orderedIds: [first.id, second.id],
+      status: 'ready',
+      error: null,
+      mutationById: {},
+      initialized: true,
+    });
+    useChatStore.setState({ conversations: [], activeId: null });
+    mocks.reorderAgents.mockResolvedValue(undefined);
+    render(<AgentSidebar />);
+
+    const ana = await screen.findByRole('button', { name: 'Ana' });
+    const bia = screen.getByRole('button', { name: 'Bia' });
+    const grid = ana.closest('.grid') as HTMLElement;
+    expect(grid).not.toBeNull();
+    const box = (left: number, right: number): DOMRect =>
+      ({
+        top: 0,
+        bottom: 78,
+        left,
+        right,
+        width: right - left,
+        height: 78,
+        x: left,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    grid.getBoundingClientRect = () => ({
+      ...box(0, 240),
+      bottom: 80,
+      height: 80,
+    });
+    ana.getBoundingClientRect = () => box(0, 112);
+    bia.getBoundingClientRect = () => box(128, 240);
+    const biaDropWrapper = bia.parentElement?.parentElement as HTMLElement;
+
+    fireEvent.pointerDown(ana, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(window, { clientX: 210, clientY: 40 });
+    expect(biaDropWrapper.getAttribute('data-drop')).toBe('after');
+    fireEvent.pointerUp(window, { clientX: 210, clientY: 40 });
+
+    await waitFor(() =>
+      expect(mocks.reorderAgents).toHaveBeenCalledWith(['pin-2', 'pin-1']),
+    );
+    expect(useAgentStore.getState().orderedIds).toEqual(['pin-2', 'pin-1']);
+  });
+});

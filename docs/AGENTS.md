@@ -811,6 +811,22 @@ Full contract: `docs/DOCKER.md`.
   Department groups are also reorderable by dragging the header
   (and Alt+↑/↓), with the order persisted in `uiStore.agentDepartmentOrder`; new
   groups enter the natural alphabetical position.
+- **Pinned agents** (`AgentSidebarPinnedGrid`/`AgentSidebarPinnedTile`) render only
+  in the **Pinned** section, as a responsive auto-fill tile grid
+  (`grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))]`) adapting to the resizable
+  sidebar: a 48px `AgentAvatar size="tile"` plus the truncated name centered below,
+  with no role, counter, status dots or nested inline conversation list. The active
+  tile keeps the same `.ui-menu-item.ui-agent-row-card` selected capsule
+  (mascot tint darkened into `surface`, sheen/hairline, white name); inactive tiles
+  stay transparent with muted names that brighten on hover/focus. Pinned agents are
+  excluded from department groups, so they never appear twice; their full agent
+  menu (`AgentSidebarAgentMenu`, shared with the normal row) is revealed as an
+  ellipsis on hover/focus and retains **Unpin**, **View all conversations**,
+  routines, edit, avatar, duplicate, export, archive and delete. Pinned tiles
+  reorder by dragging across the grid or Alt+←/→/↑/↓ through
+  `SortableList orientation="grid"` (`sortableDropClassGrid` insertion bar), and
+  persist their order with `reorderAgents`/`sortOrder`; a single pinned agent
+  disables dragging.
 - The agent row and its nested conversation list are the only pieces in the
   Context-view capsule language: the 46px two-line `.ui-menu-item.ui-agent-row-card`
   shell with `data-selected="true"` for the active persona uses the mascot color
@@ -830,9 +846,10 @@ Full contract: `docs/DOCKER.md`.
   with Stop and a `w-11` scrim. Channels remain 36px single-line `rounded-2xl`
   `.ui-sidebar-row` rows with the member avatar stack, pin, unread accent badge,
   `w-11` scrim and hover menu.
-- Reordering by drag and Alt+↑/↓ continues in agents, threads and channels; the
-  `agent.sidebar.header`, `agent.thread.row.frame`, `agent.channel.row.frame`,
-  `agent.sidebar.footer` and `sidebar.nav.before|after` slots are preserved.
+- Reordering by drag and Alt+↑/↓ continues in pinned tiles, agents, threads and
+  channels; the `agent.sidebar.header`, `agent.thread.row.frame`,
+  `agent.channel.row.frame`, `agent.sidebar.footer` and
+  `sidebar.nav.before|after` slots are preserved.
 - With `CompactRail` active (`legacyLayoutEnabled: false`) the chrome, masthead
   actions, search and footer controls leave the sidebar: the rail takes over the
   host pages, the layout switcher and Settings, and the footer keeps only the
