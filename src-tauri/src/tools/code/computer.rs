@@ -4,6 +4,9 @@
 //! input action goes through `policy_check` with `RiskClass::Computer`: modes
 //! other than Autonomous require explicit approval; Autonomous runs it directly.
 
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
 use base64::Engine;
 use serde_json::{json, Value};
 
@@ -13,6 +16,8 @@ use crate::tools::registry::ToolCtx;
 use crate::tools::{ToolImage, ToolOutcome};
 
 const TOOL_NAMES: &[&str] = &[
+    "computer_observe",
+    "computer_act",
     "computer_screenshot",
     "computer_windows",
     "computer_ui_tree",
@@ -53,7 +58,83 @@ pub fn is_browser_tool(name: &str) -> bool {
     name.starts_with("browser_")
 }
 
+/// Model-facing catalog: two tools keep the observation/action contract small
+/// and force grounding through a generation token. Legacy names remain
+/// executable through `run` for one compatibility release but are no longer
+/// advertised in the prompt, saving schema tokens and tool-choice noise.
 pub fn definitions() -> Vec<ToolDefinition> {
+    vec![
+        ToolDefinition {
+            name: "computer_observe".to_string(),
+            description: "Capture the current desktop or controlled browser and return an annotated \
+                          screenshot plus a generation token and groundable elements. Desktop returns \
+                          accessibility refs (button/edit/...) and window info; browser returns page \
+                          refs (e1, e2...), URL/title and viewport. Call this before any grounded \
+                          action and again after navigation, dialogs, errors or takeover. \
+                          For login/CAPTCHA/payment handoff use `ask_user` with header \
+                          `computer_desktop` or `computer_browser`; never ask for passwords or codes \
+                          in chat."
+                .to_string(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "target": { "type": "string", "enum": ["desktop", "browser"], "description": "Defaults to desktop." },
+                    "tabId": { "type": "string", "description": "Browser tab; defaults to the active one." }
+                },
+                "additionalProperties": false
+            }),
+        },
+        ToolDefinition {
+            name: "computer_act".to_string(),
+            description: "Perform one action on the desktop or controlled browser using a fresh \
+                          observation generation. Prefer `ref` over raw coordinates; a ref belongs \
+                          to the latest `computer_observe` of the same target. Re-observe after \
+                          every action that changes the UI. Input actions require approval outside \
+                          Autonomous mode (standing grants can allow an app or host for the session \
+                          or persona)."
+                .to_string(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "target": { "type": "string", "enum": ["desktop", "browser"], "description": "Defaults to desktop." },
+                    "generation": { "type": "string", "description": "Generation from the latest computer_observe of this target." },
+                    "op": {
+                        "type": "string",
+                        "enum": [
+                            "click", "double_click", "right_click", "drag", "scroll", "move",
+                            "type", "key", "wait", "focus", "clipboard",
+                            "open", "navigate", "tabs", "extract", "hover", "select", "upload", "download"
+                        ]
+                    },
+                    "ref": { "type": "string", "description": "Element ref (e1, e2...) from the latest observation." },
+                    "x": { "type": "integer" },
+                    "y": { "type": "integer" },
+                    "button": { "type": "string", "enum": ["left", "right", "middle"] },
+                    "clicks": { "type": "integer", "minimum": 1, "maximum": 3 },
+                    "fromX": { "type": "integer" },
+                    "fromY": { "type": "integer" },
+                    "toX": { "type": "integer" },
+                    "toY": { "type": "integer" },
+                    "delta": { "type": "integer", "minimum": -5000, "maximum": 5000 },
+                    "text": { "type": "string" },
+                    "key": { "type": "string" },
+                    "ms": { "type": "integer", "minimum": 50, "maximum": 5000 },
+                    "windowId": { "type": "string" },
+                    "action": { "type": "string", "enum": ["read", "write"] },
+                    "value": { "type": "string" },
+                    "url": { "type": "string" },
+                    "path": { "type": "string" },
+                    "tabId": { "type": "string" }
+                },
+                "required": ["op"],
+                "additionalProperties": false
+            }),
+        },
+    ]
+}
+
+#[allow(dead_code)]
+fn legacy_definitions() -> Vec<ToolDefinition> {
     vec![
         ToolDefinition {
             name: "computer_screenshot".to_string(),
@@ -469,10 +550,76 @@ fn can_skip_browser_approval(has_approval: bool, allow_unattended: bool, tool: &
     !has_approval && allow_unattended && is_browser_tool(tool)
 }
 
+fn host_from_url(raw: &str) -> Option<String> {
+    url::Url::parse(raw)
+        .ok()
+        .and_then(|parsed| parsed.host_str().map(str::to_string))
+        .map(|host| host.trim_end_matches('.').to_ascii_lowercase())
+        .filter(|host| !host.is_empty())
+}
+
+/// Canonical, low-cardinality target used by standing computer/browser grants.
+/// Desktop actions are scoped to the active application; browser actions to the
+/// active host (or session when the page cannot be resolved).
+async fn computer_grant_target(ctx: &ToolCtx, tool: &str, detail: &ApprovalDetail) -> String {
+    if is_browser_tool(tool) {
+        if let ApprovalDetail::ComputerAction { target, .. } = detail {
+            if let Some(host) = host_from_url(target) {
+                return format!("host:{host}");
+            }
+        }
+        if let Some(host) = host_from_url(detail_target(detail)) {
+            return format!("host:{host}");
+        }
+        if let Some(manager) = crate::computer::browser::global() {
+            if let Some(url) = manager.active_url(&ctx.conversation_id, None).await {
+                if let Some(host) = host_from_url(&url) {
+                    return format!("host:{host}");
+                }
+            }
+        }
+        return format!("browser:{}", tool.trim_start_matches("browser_"));
+    }
+    let app = crate::computer::active_window_app(&ctx.settings, &ctx.data_dir, &ctx.conversation_id)
+        .await
+        .unwrap_or_default();
+    let app = app.trim().trim_end_matches(".exe").to_ascii_lowercase();
+    if app.is_empty() {
+        format!("desktop:{}", tool.trim_start_matches("computer_"))
+    } else {
+        format!("app:{app}")
+    }
+}
+
+fn detail_target(detail: &ApprovalDetail) -> &str {
+    match detail {
+        ApprovalDetail::ComputerAction { target, .. } => target.as_str(),
+        _ => "",
+    }
+}
+
+fn needs_window_guard(tool: &str) -> bool {
+    !is_browser_tool(tool)
+        && !matches!(
+            tool,
+            "computer_screenshot" | "computer_windows" | "computer_ui_tree" | "computer_wait"
+        )
+}
+
+/// Populate the canonical grant prefix shown in the approval card so
+/// `commands::code::rule_from_request` persists the same key the policy checks.
+fn annotate_grant_target(detail: &mut ApprovalDetail, grant_target: &str) {
+    if let ApprovalDetail::ComputerAction { target, .. } = detail {
+        if !target.starts_with("host:") && !target.starts_with("app:") {
+            *target = format!("{grant_target} · {target}");
+        }
+    }
+}
+
 async fn approve(
     ctx: &ToolCtx,
     tool: &str,
-    detail: ApprovalDetail,
+    mut detail: ApprovalDetail,
 ) -> Result<(), ToolOutcome> {
     let gate = crate::computer::control::gate(&ctx.conversation_id);
     let mut takeover = gate.subscribe();
@@ -491,6 +638,8 @@ async fn approve(
         ensure_agent_control(ctx)?;
         return if uses_host_desktop(ctx, tool) { ensure_host_control(ctx) } else { Ok(()) };
     }
+    let grant_target = computer_grant_target(ctx, tool, &detail).await;
+    annotate_grant_target(&mut detail, &grant_target);
     let mut approval_ctx = ctx.clone();
     approval_ctx.cancel = ctx.cancel.child_token();
     let approval_title = crate::i18n::t("tools.computer.approveTitle");
@@ -499,41 +648,49 @@ async fn approve(
         tool,
         RiskClass::Computer,
         true,
-        None,
+        Some(&grant_target),
         false,
         None,
         detail,
         &approval_title,
-    )
-    ;
+    );
     tokio::pin!(approval);
-    tokio::select! {
-        result = &mut approval => {
-            result?;
-            ensure_agent_control(ctx)?;
-            if uses_host_desktop(ctx, tool) { ensure_host_control(ctx) } else { Ok(()) }
-        }
+    let result = tokio::select! {
+        result = &mut approval => result,
         _ = takeover.changed() => {
             approval_ctx.cancel.cancel();
             let _ = approval.await;
-            Err(ToolOutcome::error(format!(
+            return Err(ToolOutcome::error(format!(
                 "COMPUTER_PAUSED: {}",
                 crate::i18n::t("tools.computer.pausedUserRequested")
-            )))
+            )));
         },
         _ = host_takeover.changed(), if uses_host_desktop(ctx, tool) => {
             approval_ctx.cancel.cancel();
             let _ = approval.await;
-            Err(ToolOutcome::error(format!(
+            return Err(ToolOutcome::error(format!(
                 "COMPUTER_PAUSED: {}",
                 crate::i18n::t("tools.computer.pausedLocalRequested")
-            )))
+            )));
         },
+    };
+    result?;
+    ensure_agent_control(ctx)?;
+    if uses_host_desktop(ctx, tool) { ensure_host_control(ctx)?; }
+    // Re-check the foreground window after the user had time to decide: the
+    // approval covers the action, not a window that changed during the wait.
+    if needs_window_guard(tool) {
+        if let Err(outcome) = guard_sensitive(ctx).await {
+            return Err(outcome);
+        }
     }
+    Ok(())
 }
 
 fn uses_host_desktop(ctx: &ToolCtx, tool: &str) -> bool {
-    is_browser_tool(tool) || crate::computer::backend(&ctx.settings) == crate::computer::ComputerBackend::Local
+    // The controlled browser is a separate headless process with its own
+    // profile, so it never shares the physical desktop's exclusive control.
+    !is_browser_tool(tool) && crate::computer::backend(&ctx.settings) == crate::computer::ComputerBackend::Local
 }
 
 fn ensure_host_control(ctx: &ToolCtx) -> Result<(), ToolOutcome> {
@@ -562,6 +719,708 @@ fn ensure_agent_control(ctx: &ToolCtx) -> Result<(), ToolOutcome> {
             )
         ))),
     }
+}
+
+#[derive(Clone)]
+struct DesktopObservationElement {
+    reference: String,
+    role: String,
+    name: String,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    password: bool,
+    enabled: bool,
+}
+
+#[derive(Clone)]
+struct DesktopObservation {
+    generation: String,
+    elements: Vec<DesktopObservationElement>,
+}
+
+const MAX_OBSERVED_DESKTOP_ELEMENTS: usize = 60;
+const MAX_ANNOTATED_DESKTOP_ELEMENTS: usize = 40;
+
+fn desktop_observations() -> &'static parking_lot::Mutex<HashMap<String, DesktopObservation>> {
+    static OBSERVATIONS: OnceLock<parking_lot::Mutex<HashMap<String, DesktopObservation>>> =
+        OnceLock::new();
+    OBSERVATIONS.get_or_init(Default::default)
+}
+
+fn parse_desktop_elements(tree: &Value) -> Vec<DesktopObservationElement> {
+    let items = tree.as_array().cloned().unwrap_or_default();
+    let mut elements = Vec::new();
+    for item in items {
+        if elements.len() >= MAX_OBSERVED_DESKTOP_ELEMENTS {
+            break;
+        }
+        let (Some(x), Some(y), Some(width), Some(height)) = (
+            item.get("x").and_then(Value::as_i64),
+            item.get("y").and_then(Value::as_i64),
+            item.get("width").and_then(Value::as_i64),
+            item.get("height").and_then(Value::as_i64),
+        ) else {
+            // Docker's window list has no element bounds; only screenshot
+            // coordinates are available there.
+            continue;
+        };
+        if width <= 0 || height <= 0 {
+            continue;
+        }
+        let name = item
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .chars()
+            .take(160)
+            .collect::<String>();
+        let role = item
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or("element")
+            .to_string();
+        elements.push(DesktopObservationElement {
+            reference: format!("e{}", elements.len() + 1),
+            role,
+            name,
+            x: x as i32,
+            y: y as i32,
+            width: width as i32,
+            height: height as i32,
+            password: item.get("password").and_then(Value::as_bool).unwrap_or(false),
+            enabled: item.get("enabled").and_then(Value::as_bool).unwrap_or(true),
+        });
+    }
+    elements
+}
+
+const DIGIT_GLYPHS: [[&str; 7]; 10] = [
+    ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
+    ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+    ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
+    ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
+    ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
+    ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+    ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
+    ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+    ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
+    ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
+];
+
+fn draw_pixel(img: &mut image::RgbImage, x: i32, y: i32, color: [u8; 3]) {
+    if x >= 0 && y >= 0 && (x as u32) < img.width() && (y as u32) < img.height() {
+        img.put_pixel(x as u32, y as u32, image::Rgb(color));
+    }
+}
+
+fn fill_rect(img: &mut image::RgbImage, x: i32, y: i32, width: i32, height: i32, color: [u8; 3]) {
+    for py in y..y + height {
+        for px in x..x + width {
+            draw_pixel(img, px, py, color);
+        }
+    }
+}
+
+fn stroke_rect(img: &mut image::RgbImage, x: i32, y: i32, width: i32, height: i32, color: [u8; 3]) {
+    for px in x..x + width {
+        draw_pixel(img, px, y, color);
+        draw_pixel(img, px, y + height - 1, color);
+    }
+    for py in y..y + height {
+        draw_pixel(img, x, py, color);
+        draw_pixel(img, x + width - 1, py, color);
+    }
+}
+
+/// Tiny bitmap label so the vision model can associate each box with its ref
+/// without relying on a font rasterizer or external crates.
+fn draw_ref_label(img: &mut image::RgbImage, x: i32, y: i32, index: usize) {
+    let digits = (index + 1).to_string();
+    let scale = 2i32;
+    let glyph_w = 5 * scale;
+    let glyph_h = 7 * scale;
+    let pad = 3i32;
+    let gap = 2i32;
+    let width = pad * 2 + digits.len() as i32 * glyph_w + (digits.len() as i32 - 1) * gap;
+    let height = pad * 2 + glyph_h;
+    fill_rect(img, x, y, width, height, [190, 24, 60]);
+    let mut cursor = x + pad;
+    for ch in digits.chars() {
+        if let Some(digit) = ch.to_digit(10) {
+            for (row, line) in DIGIT_GLYPHS[digit as usize].iter().enumerate() {
+                for (col, cell) in line.chars().enumerate() {
+                    if cell == '1' {
+                        fill_rect(
+                            img,
+                            cursor + col as i32 * scale,
+                            y + pad + row as i32 * scale,
+                            scale,
+                            scale,
+                            [255, 255, 255],
+                        );
+                    }
+                }
+            }
+        }
+        cursor += glyph_w + gap;
+    }
+}
+
+fn annotate_desktop_png(
+    png: &[u8],
+    elements: &[DesktopObservationElement],
+    origin: (i32, i32),
+) -> Vec<u8> {
+    let Ok(mut img) = image::load_from_memory(png).map(|image| image.to_rgb8()) else {
+        return png.to_vec();
+    };
+    let img_width = img.width() as i32;
+    let img_height = img.height() as i32;
+    for (index, element) in elements
+        .iter()
+        .take(MAX_ANNOTATED_DESKTOP_ELEMENTS)
+        .enumerate()
+    {
+        let x = element.x - origin.0;
+        let y = element.y - origin.1;
+        let right = (x + element.width).min(img_width);
+        let bottom = (y + element.height).min(img_height);
+        let x = x.max(0);
+        let y = y.max(0);
+        let width = right - x;
+        let height = bottom - y;
+        if width < 2 || height < 2 {
+            continue;
+        }
+        let color = if element.password {
+            [255, 70, 70]
+        } else {
+            [56, 189, 248]
+        };
+        stroke_rect(&mut img, x, y, width, height, color);
+        let label_y = if y >= 18 { y - 18 } else { y + 1 };
+        draw_ref_label(&mut img, x, label_y, index);
+    }
+    let mut out = Vec::new();
+    let mut cursor = std::io::Cursor::new(&mut out);
+    if img.write_to(&mut cursor, image::ImageFormat::Png).is_ok() {
+        out
+    } else {
+        png.to_vec()
+    }
+}
+
+fn clean_browser_arg(args: &Value, extra: Value) -> Value {
+    let mut object = match extra {
+        Value::Object(map) => map,
+        _ => serde_json::Map::new(),
+    };
+    if let Some(tab) = args.get("tabId").and_then(Value::as_str).map(str::trim).filter(|value| !value.is_empty()) {
+        object.insert("tabId".to_string(), json!(tab));
+    }
+    Value::Object(object)
+}
+
+fn stale_observation() -> ToolOutcome {
+    ToolOutcome::error(
+        "COMPUTER_STALE_OBSERVATION: call computer_observe first and pass its generation; \
+         the UI or page may have changed since the last observation"
+            .to_string(),
+    )
+}
+
+fn observe_target(args: &Value) -> String {
+    str_arg(args, "target").unwrap_or_else(|| "desktop".to_string())
+}
+
+fn single_str_arg(args: &Value, name: &str) -> Result<String, ToolOutcome> {
+    str_arg(args, name).ok_or_else(|| {
+        ToolOutcome::error(crate::i18n::t_args(
+            "tools.computer.args.required",
+            &[("name", name)],
+        ))
+    })
+}
+
+fn desktop_ref_center(
+    observation: &DesktopObservation,
+    reference: &str,
+) -> Result<(i32, i32), ToolOutcome> {
+    let element = observation
+        .elements
+        .iter()
+        .find(|element| element.reference == reference)
+        .ok_or_else(|| {
+            ToolOutcome::error(format!(
+                "COMPUTER_REF_NOT_FOUND: `{reference}` is not in the latest desktop observation; call computer_observe again"
+            ))
+        })?;
+    Ok((
+        element.x + element.width / 2,
+        element.y + element.height / 2,
+    ))
+}
+
+fn browser_manager<'a>(
+    browser: Option<&'a crate::computer::browser::BrowserManager>,
+) -> Option<&'a crate::computer::browser::BrowserManager> {
+    match browser {
+        Some(manager) => Some(manager),
+        None => crate::computer::browser::global(),
+    }
+}
+
+async fn run_observe(
+    ctx: &ToolCtx,
+    args: &Value,
+    browser: Option<&crate::computer::browser::BrowserManager>,
+) -> ToolOutcome {
+    let target = observe_target(args);
+    match target.as_str() {
+        "desktop" => {
+            if !crate::computer::desktop_enabled(&ctx.settings) {
+                return ToolOutcome::error(
+                    "COMPUTER_DISABLED: o ambiente de computador está desligado ou em modo navegador",
+                );
+            }
+            let shot = match crate::computer::screenshot(
+                &ctx.settings,
+                &ctx.data_dir,
+                &ctx.conversation_id,
+            )
+            .await
+            {
+                Ok(shot) => shot,
+                Err(error) => return ToolOutcome::error(format!("{error:#}")),
+            };
+            let tree = crate::computer::ui_tree(&ctx.settings, &ctx.data_dir, &ctx.conversation_id)
+                .await
+                .unwrap_or_else(|_| Value::Array(Vec::new()));
+            let elements = parse_desktop_elements(&tree);
+            let generation = uuid::Uuid::new_v4().to_string();
+            desktop_observations().lock().insert(
+                ctx.conversation_id.clone(),
+                DesktopObservation {
+                    generation: generation.clone(),
+                    elements: elements.clone(),
+                },
+            );
+            let raw = match std::fs::read(&shot.path) {
+                Ok(bytes) => bytes,
+                Err(error) => {
+                    return ToolOutcome::error(format!("COMPUTER_SCREENSHOT_FAILED: {error}"))
+                }
+            };
+            #[cfg(windows)]
+            let origin = crate::computer::win::virtual_screen_origin();
+            #[cfg(not(windows))]
+            let origin = (0, 0);
+            let annotated = annotate_desktop_png(&raw, &elements, origin);
+            let active = crate::computer::active_window_title(
+                &ctx.settings,
+                &ctx.data_dir,
+                &ctx.conversation_id,
+            )
+            .await
+            .unwrap_or_default();
+            let app = crate::computer::active_window_app(
+                &ctx.settings,
+                &ctx.data_dir,
+                &ctx.conversation_id,
+            )
+            .await
+            .unwrap_or_default();
+            let mut content = format!(
+                "Target: desktop\nGeneration: {generation}\nWindow: \"{active}\" ({app})\nElements: {}\n",
+                elements.len()
+            );
+            for element in &elements {
+                content.push_str(&format!(
+                    "[{}] {} \"{}\" x={} y={} w={} h={}{}{}\n",
+                    element.reference,
+                    element.role,
+                    element.name,
+                    element.x,
+                    element.y,
+                    element.width,
+                    element.height,
+                    if element.password { " password" } else { "" },
+                    if element.enabled { "" } else { " disabled" }
+                ));
+            }
+            if elements.is_empty() {
+                content.push_str(
+                    "No accessibility elements with bounds in this environment; use x/y from the screenshot with this generation.\n",
+                );
+            }
+            content.push_str(
+                "Call computer_act with this generation; re-observe after any UI change.",
+            );
+            ToolOutcome {
+                content,
+                summary: Some(crate::i18n::t_args(
+                    "tools.computer.summary.screenshot",
+                    &[
+                        ("width", &shot.width.to_string()),
+                        ("height", &shot.height.to_string()),
+                    ],
+                )),
+                images: vec![ToolImage {
+                    mime_type: "image/png".to_string(),
+                    data_base64: base64::engine::general_purpose::STANDARD.encode(&annotated),
+                    width: shot.width,
+                    height: shot.height,
+                }],
+                ..Default::default()
+            }
+        }
+        "browser" => {
+            let Some(manager) = browser_manager(browser) else {
+                return ToolOutcome::error(
+                    "BROWSER_NOT_INITIALIZED: controlled browser unavailable",
+                );
+            };
+            if ctx.settings.computer_environment.trim() == "off" {
+                return ToolOutcome::error(
+                    "COMPUTER_DISABLED: o ambiente de computador está desligado",
+                );
+            }
+            let tab = str_arg(args, "tabId");
+            let snapshot = match manager
+                .snapshot(&ctx.conversation_id, tab.as_deref())
+                .await
+            {
+                Ok(snapshot) => snapshot,
+                Err(error) => return ToolOutcome::error(error),
+            };
+            if !snapshot.url.is_empty() && snapshot.url != "about:blank" {
+                if let Err(error) =
+                    crate::computer::browser::validate_with_policy(&ctx.settings, &snapshot.url)
+                {
+                    let _ = manager
+                        .navigate(&ctx.conversation_id, tab.as_deref(), "about:blank")
+                        .await;
+                    return ToolOutcome::error(format!("BROWSER_URL_FORBIDDEN: {error}"));
+                }
+            }
+            let mut content = format!(
+                "Target: browser\nGeneration: {}\nURL: {}\nTitle: {}\nViewport: {}×{}\nElements: {}\n",
+                snapshot.generation,
+                snapshot.url,
+                snapshot.title,
+                snapshot.width,
+                snapshot.height,
+                snapshot.elements.len()
+            );
+            for element in &snapshot.elements {
+                content.push_str(&format!(
+                    "[{}] {} \"{}\"{}{}\n",
+                    element.reference,
+                    element.role,
+                    element.name,
+                    if element.value.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" value=\"{}\"", element.value)
+                    },
+                    if element.disabled { " (disabled)" } else { "" }
+                ));
+            }
+            content.push_str(
+                "Call computer_act with target browser and this generation; re-observe after navigation or UI changes.",
+            );
+            let images = snapshot
+                .screenshot
+                .map(|data| ToolImage {
+                    mime_type: "image/jpeg".to_string(),
+                    data_base64: data,
+                    width: snapshot.width,
+                    height: snapshot.height,
+                })
+                .into_iter()
+                .collect();
+            ToolOutcome {
+                content,
+                summary: Some(format!(
+                    "{} · {} elemento(s)",
+                    snapshot.title,
+                    snapshot.elements.len()
+                )),
+                images,
+                ..Default::default()
+            }
+        }
+        other => ToolOutcome::error(format!(
+            "COMPUTER_TARGET_INVALID: `{other}` (use desktop or browser)"
+        )),
+    }
+}
+
+/// Checks the unified target against the conversation's persona capability and
+/// environment so a browser-only agent cannot use the same tool on the desktop
+/// and a read-only `screenCapture` agent cannot mutate the desktop.
+fn check_unified_capability(
+    ctx: &ToolCtx,
+    target: &str,
+    op: Option<&str>,
+) -> Result<(), ToolOutcome> {
+    let Ok(Some(conversation)) = ctx.db.get_conversation(&ctx.conversation_id) else {
+        return Ok(());
+    };
+    let Some(agent_id) = conversation.agent_id.as_deref() else {
+        return Ok(());
+    };
+    let Ok(Some(agent)) = ctx.db.get_agent(agent_id) else {
+        return Ok(());
+    };
+    if agent.computer_environment.trim() == "off" {
+        return Err(ToolOutcome::error(
+            "COMPUTER_DISABLED: o ambiente de computador está desligado",
+        ));
+    }
+    if target == "browser" {
+        if !agent.capabilities.browser_use {
+            return Err(ToolOutcome::error(
+                "COMPUTER_CAPABILITY_DENIED: browser use is disabled for this agent",
+            ));
+        }
+        if ctx.settings.computer_environment.trim() == "off" {
+            return Err(ToolOutcome::error("COMPUTER_DISABLED"));
+        }
+        return Ok(());
+    }
+    if !agent.capabilities.computer_use && !agent.capabilities.screen_capture {
+        return Err(ToolOutcome::error(
+            "COMPUTER_CAPABILITY_DENIED: enable computer use for this agent",
+        ));
+    }
+    let mutating = op.is_some_and(|op| op != "wait");
+    if mutating && !agent.capabilities.computer_use {
+        return Err(ToolOutcome::error(
+            "COMPUTER_CAPABILITY_DENIED: this agent only has read-only screen capture",
+        ));
+    }
+    Ok(())
+}
+
+async fn prepare_unified_act(
+    ctx: &ToolCtx,
+    args: &Value,
+    browser: Option<&crate::computer::browser::BrowserManager>,
+) -> Result<(String, Value), ToolOutcome> {
+    let target = observe_target(args);
+    let op = single_str_arg(args, "op")?;
+    check_unified_capability(ctx, &target, Some(&op))?;
+    let generation = str_arg(args, "generation");
+    if target == "browser" {
+        let manager = browser_manager(browser)
+            .ok_or_else(|| ToolOutcome::error("BROWSER_NOT_INITIALIZED: controlled browser unavailable"))?;
+        let tab = str_arg(args, "tabId");
+        let needs_generation = matches!(
+            op.as_str(),
+            "click" | "double_click" | "right_click" | "type" | "press" | "key" | "hover"
+                | "select" | "upload" | "download" | "scroll" | "extract"
+        );
+        if needs_generation {
+            let Some(current) = manager.generation(&ctx.conversation_id, tab.as_deref()) else {
+                return Err(stale_observation());
+            };
+            if generation.as_deref() != Some(current.as_str()) {
+                return Err(stale_observation());
+            }
+        }
+        let mapped = match op.as_str() {
+            "open" => {
+                let url = single_str_arg(args, "url")?;
+                ("browser_open".to_string(), clean_browser_arg(args, json!({ "url": url })))
+            }
+            "navigate" => {
+                let url = single_str_arg(args, "url")?;
+                ("browser_navigate".to_string(), clean_browser_arg(args, json!({ "url": url })))
+            }
+            "click" | "double_click" | "right_click" => {
+                let reference = single_str_arg(args, "ref")?;
+                ("browser_click".to_string(), clean_browser_arg(args, json!({ "ref": reference })))
+            }
+            "type" => {
+                let reference = single_str_arg(args, "ref")?;
+                let text = args
+                    .get("text")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| ToolOutcome::error(crate::i18n::t_args(
+                        "tools.computer.args.required",
+                        &[("name", "text")],
+                    )))?;
+                ("browser_type".to_string(), clean_browser_arg(args, json!({ "ref": reference, "text": text })))
+            }
+            "press" | "key" => {
+                let key = single_str_arg(args, "key")?;
+                ("browser_press".to_string(), clean_browser_arg(args, json!({ "key": key })))
+            }
+            "scroll" => {
+                let delta = int_arg(args, "delta").unwrap_or(0);
+                ("browser_scroll".to_string(), clean_browser_arg(args, json!({ "delta": delta })))
+            }
+            "hover" => {
+                let reference = single_str_arg(args, "ref")?;
+                ("browser_hover".to_string(), clean_browser_arg(args, json!({ "ref": reference })))
+            }
+            "select" => {
+                let reference = single_str_arg(args, "ref")?;
+                let value = single_str_arg(args, "value")?;
+                ("browser_select".to_string(), clean_browser_arg(args, json!({ "ref": reference, "value": value })))
+            }
+            "upload" => {
+                let reference = single_str_arg(args, "ref")?;
+                let path = single_str_arg(args, "path")?;
+                ("browser_upload".to_string(), clean_browser_arg(args, json!({ "ref": reference, "path": path })))
+            }
+            "download" => {
+                let reference = single_str_arg(args, "ref")?;
+                ("browser_download".to_string(), clean_browser_arg(args, json!({ "ref": reference })))
+            }
+            "wait" => {
+                let ms = int_arg(args, "ms").unwrap_or(500);
+                ("browser_wait".to_string(), json!({ "ms": ms }))
+            }
+            "tabs" => ("browser_tabs".to_string(), json!({})),
+            "extract" => ("browser_extract".to_string(), clean_browser_arg(args, json!({}))),
+            other => {
+                return Err(ToolOutcome::error(format!(
+                    "BROWSER_OP_UNSUPPORTED: `{other}` for target browser"
+                )))
+            }
+        };
+        return Ok(mapped);
+    }
+    if target != "desktop" {
+        return Err(ToolOutcome::error(format!(
+            "COMPUTER_TARGET_INVALID: `{target}` (use desktop or browser)"
+        )));
+    }
+    if !crate::computer::desktop_enabled(&ctx.settings) {
+        return Err(ToolOutcome::error(
+            "COMPUTER_DISABLED: o ambiente de computador está desligado ou em modo navegador",
+        ));
+    }
+    let observation = if op == "wait" {
+        None
+    } else {
+        let Some(generation) = generation else {
+            return Err(stale_observation());
+        };
+        let Some(observation) = desktop_observations().lock().get(&ctx.conversation_id).cloned() else {
+            return Err(stale_observation());
+        };
+        if observation.generation != generation {
+            return Err(stale_observation());
+        }
+        Some(observation)
+    };
+    let coordinate = |args: &Value| -> Result<(i64, i64), ToolOutcome> {
+        if let Some(reference) = str_arg(args, "ref") {
+            let observation = observation.as_ref().ok_or_else(stale_observation)?;
+            let (x, y) = desktop_ref_center(observation, &reference)?;
+            return Ok((i64::from(x), i64::from(y)));
+        }
+        let Some(x) = int_arg(args, "x") else {
+            return Err(ToolOutcome::error(crate::i18n::t_args(
+                "tools.computer.args.required",
+                &[("name", "x")],
+            )));
+        };
+        let Some(y) = int_arg(args, "y") else {
+            return Err(ToolOutcome::error(crate::i18n::t_args(
+                "tools.computer.args.required",
+                &[("name", "y")],
+            )));
+        };
+        Ok((x, y))
+    };
+    let mapped = match op.as_str() {
+        "click" | "double_click" | "right_click" => {
+            let (x, y) = coordinate(args)?;
+            let button = if op == "right_click" {
+                "right".to_string()
+            } else {
+                str_arg(args, "button").unwrap_or_else(|| "left".to_string())
+            };
+            let clicks = if op == "double_click" {
+                2
+            } else {
+                int_arg(args, "clicks").unwrap_or(1).clamp(1, 3)
+            };
+            (
+                "computer_click".to_string(),
+                json!({ "x": x, "y": y, "button": button, "clicks": clicks }),
+            )
+        }
+        "drag" => {
+            let Some(from_x) = int_arg(args, "fromX") else {
+                return Err(ToolOutcome::error(crate::i18n::t("tools.computer.args.requiredDrag")));
+            };
+            let Some(from_y) = int_arg(args, "fromY") else {
+                return Err(ToolOutcome::error(crate::i18n::t("tools.computer.args.requiredDrag")));
+            };
+            let Some(to_x) = int_arg(args, "toX") else {
+                return Err(ToolOutcome::error(crate::i18n::t("tools.computer.args.requiredDrag")));
+            };
+            let Some(to_y) = int_arg(args, "toY") else {
+                return Err(ToolOutcome::error(crate::i18n::t("tools.computer.args.requiredDrag")));
+            };
+            let button = str_arg(args, "button").unwrap_or_else(|| "left".to_string());
+            (
+                "computer_drag".to_string(),
+                json!({ "fromX": from_x, "fromY": from_y, "toX": to_x, "toY": to_y, "button": button }),
+            )
+        }
+        "scroll" => {
+            let (x, y) = coordinate(args)?;
+            let Some(delta) = int_arg(args, "delta") else {
+                return Err(ToolOutcome::error(crate::i18n::t("tools.computer.args.requiredScroll")));
+            };
+            ("computer_scroll".to_string(), json!({ "x": x, "y": y, "delta": delta }))
+        }
+        "move" => {
+            let (x, y) = coordinate(args)?;
+            ("computer_move".to_string(), json!({ "x": x, "y": y }))
+        }
+        "type" => {
+            let text = args
+                .get("text")
+                .and_then(Value::as_str)
+                .ok_or_else(|| ToolOutcome::error(crate::i18n::t_args(
+                    "tools.computer.args.required",
+                    &[("name", "text")],
+                )))?;
+            ("computer_type".to_string(), json!({ "text": text }))
+        }
+        "key" => {
+            let key = single_str_arg(args, "key")?;
+            ("computer_key".to_string(), json!({ "key": key }))
+        }
+        "wait" => {
+            let ms = int_arg(args, "ms").unwrap_or(500);
+            ("computer_wait".to_string(), json!({ "ms": ms }))
+        }
+        "focus" => {
+            let window_id = single_str_arg(args, "windowId")?;
+            ("computer_focus".to_string(), json!({ "windowId": window_id }))
+        }
+        "clipboard" => {
+            let action = single_str_arg(args, "action")?;
+            let text = args.get("text").and_then(Value::as_str).unwrap_or("");
+            ("computer_clipboard".to_string(), json!({ "action": action, "text": text }))
+        }
+        other => {
+            return Err(ToolOutcome::error(format!(
+                "COMPUTER_OP_UNSUPPORTED: `{other}` for target desktop"
+            )))
+        }
+    };
+    Ok(mapped)
 }
 
 async fn run_inner(ctx: &ToolCtx, tool: &str, args: &Value, browser: Option<&crate::computer::browser::BrowserManager>) -> ToolOutcome {
@@ -1052,8 +1911,34 @@ async fn run_browser(ctx: &ToolCtx, tool: &str, args: &Value) -> ToolOutcome {
     run_browser_with_manager(ctx, tool, args, manager).await
 }
 
+/// Redirects, popups and JavaScript navigation can land on a host that the
+/// top-level validation never saw. Every browser action re-checks the active
+/// URL and parks the tab on `about:blank` when the policy forbids it.
+async fn enforce_browser_url_policy(
+    ctx: &ToolCtx,
+    manager: &crate::computer::browser::BrowserManager,
+    tab: Option<&str>,
+) -> Result<(), ToolOutcome> {
+    let Some(url) = manager.active_url(&ctx.conversation_id, tab).await else {
+        return Ok(());
+    };
+    if url == "about:blank" || url.is_empty() {
+        return Ok(());
+    }
+    if let Err(error) = crate::computer::browser::validate_with_policy(&ctx.settings, &url) {
+        let _ = manager.navigate(&ctx.conversation_id, tab, "about:blank").await;
+        return Err(ToolOutcome::error(format!("BROWSER_URL_FORBIDDEN: {error}")));
+    }
+    Ok(())
+}
+
 pub(crate) async fn run_browser_with_manager(ctx: &ToolCtx, tool: &str, args: &Value, manager: &crate::computer::browser::BrowserManager) -> ToolOutcome {
     let tab = str_arg(args, "tabId");
+    if !matches!(tool, "browser_open" | "browser_navigate") && manager.is_active(&ctx.conversation_id) {
+        if let Err(outcome) = enforce_browser_url_policy(ctx, manager, tab.as_deref()).await {
+            return outcome;
+        }
+    }
     if tool == "browser_download" && manager.is_active(&ctx.conversation_id) {
         if let Err(error) = crate::computer::browser::ensure_for_conversation(
             manager, &ctx.db, &ctx.data_dir, &ctx.conversation_id,
@@ -1094,14 +1979,19 @@ pub(crate) async fn run_browser_with_manager(ctx: &ToolCtx, tool: &str, args: &V
                     .navigate(&ctx.conversation_id, status.active_tab.as_deref(), &url)
                     .await
                 {
-                    Ok(target) => ToolOutcome {
-                        content: crate::i18n::t_args(
-                            "tools.computer.content.opened",
-                            &[("target", &target)],
-                        ),
-                        summary: Some(crate::i18n::t("tools.computer.summary.browserControlled")),
-                        ..Default::default()
-                    },
+                    Ok(target) => {
+                        if let Err(outcome) = enforce_browser_url_policy(ctx, manager, None).await {
+                            return outcome;
+                        }
+                        ToolOutcome {
+                            content: crate::i18n::t_args(
+                                "tools.computer.content.opened",
+                                &[("target", &target)],
+                            ),
+                            summary: Some(crate::i18n::t("tools.computer.summary.browserControlled")),
+                            ..Default::default()
+                        }
+                    }
                     Err(error) => ToolOutcome::error(error),
                 },
                 Err(error) => ToolOutcome::error(error.to_string()),
@@ -1134,14 +2024,19 @@ pub(crate) async fn run_browser_with_manager(ctx: &ToolCtx, tool: &str, args: &V
                 .navigate(&ctx.conversation_id, tab.as_deref(), &url)
                 .await
             {
-                Ok(target) => ToolOutcome {
-                    content: crate::i18n::t_args(
-                        "tools.computer.content.navigated",
-                        &[("target", &target)],
-                    ),
-                    summary: Some(crate::i18n::t("tools.computer.summary.navigated")),
-                    ..Default::default()
-                },
+                Ok(target) => {
+                    if let Err(outcome) = enforce_browser_url_policy(ctx, manager, tab.as_deref()).await {
+                        return outcome;
+                    }
+                    ToolOutcome {
+                        content: crate::i18n::t_args(
+                            "tools.computer.content.navigated",
+                            &[("target", &target)],
+                        ),
+                        summary: Some(crate::i18n::t("tools.computer.summary.navigated")),
+                        ..Default::default()
+                    }
+                }
                 Err(error) => ToolOutcome::error(error),
             }
         }
@@ -1169,6 +2064,8 @@ pub(crate) async fn run_browser_with_manager(ctx: &ToolCtx, tool: &str, args: &V
                     width: snapshot.width,
                     height: snapshot.height,
                 });
+                let mut content = format!("Generation: {}\n{content}", snapshot.generation);
+                content.push_str(&format!("\nViewport: {}×{}\n", snapshot.width, snapshot.height));
                 ToolOutcome {
                     content,
                     summary: Some(format!(
@@ -1203,17 +2100,22 @@ pub(crate) async fn run_browser_with_manager(ctx: &ToolCtx, tool: &str, args: &V
                 .click(&ctx.conversation_id, tab.as_deref(), &reference)
                 .await
             {
-                Ok(element) => ToolOutcome {
-                    content: crate::i18n::t_args(
-                        "tools.computer.web.clicked",
-                        &[("role", &element.role), ("name", &element.name)],
-                    ),
-                    summary: Some(crate::i18n::t_args(
-                        "tools.computer.web.clickSummary",
-                        &[("name", &element.name)],
-                    )),
-                    ..Default::default()
-                },
+                Ok(element) => {
+                    if let Err(outcome) = enforce_browser_url_policy(ctx, manager, tab.as_deref()).await {
+                        return outcome;
+                    }
+                    ToolOutcome {
+                        content: crate::i18n::t_args(
+                            "tools.computer.web.clicked",
+                            &[("role", &element.role), ("name", &element.name)],
+                        ),
+                        summary: Some(crate::i18n::t_args(
+                            "tools.computer.web.clickSummary",
+                            &[("name", &element.name)],
+                        )),
+                        ..Default::default()
+                    }
+                }
                 Err(error) => ToolOutcome::error(error),
             }
         }
@@ -1283,17 +2185,22 @@ pub(crate) async fn run_browser_with_manager(ctx: &ToolCtx, tool: &str, args: &V
                 .press(&ctx.conversation_id, tab.as_deref(), &key)
                 .await
             {
-                Ok(()) => ToolOutcome {
-                    content: crate::i18n::t_args(
-                        "tools.computer.web.pressed",
-                        &[("key", &key)],
-                    ),
-                    summary: Some(crate::i18n::t_args(
-                        "tools.computer.web.keySummary",
-                        &[("key", &key)],
-                    )),
-                    ..Default::default()
-                },
+                Ok(()) => {
+                    if let Err(outcome) = enforce_browser_url_policy(ctx, manager, tab.as_deref()).await {
+                        return outcome;
+                    }
+                    ToolOutcome {
+                        content: crate::i18n::t_args(
+                            "tools.computer.web.pressed",
+                            &[("key", &key)],
+                        ),
+                        summary: Some(crate::i18n::t_args(
+                            "tools.computer.web.keySummary",
+                            &[("key", &key)],
+                        )),
+                        ..Default::default()
+                    }
+                }
                 Err(error) => ToolOutcome::error(error),
             }
         }
@@ -1530,6 +2437,32 @@ pub(crate) async fn run_browser_with_manager(ctx: &ToolCtx, tool: &str, args: &V
 
 fn audit_target(tool: &str, args: &Value) -> Value {
     match tool {
+        "computer_observe" => json!({
+            "target": args.get("target"),
+            "tabId": args.get("tabId"),
+        }),
+        "computer_act" => {
+            // Never persist typed text, pasted values or select payloads.
+            let mut sanitized = args.clone();
+            if let Some(object) = sanitized.as_object_mut() {
+                if let Some(text) = object.remove("text") {
+                    object.insert(
+                        "textLength".to_string(),
+                        json!(text.as_str().map(|value| value.chars().count()).unwrap_or(0)),
+                    );
+                }
+                if let Some(value) = object.remove("value") {
+                    object.insert(
+                        "valueLength".to_string(),
+                        json!(value.as_str().map(|value| value.chars().count()).unwrap_or(0)),
+                    );
+                }
+                if object.get("op").and_then(Value::as_str) == Some("clipboard") {
+                    object.remove("text");
+                }
+            }
+            sanitized
+        }
         "computer_type" => json!({
             "textLength": args
                 .get("text")
@@ -1634,14 +2567,30 @@ pub async fn run(ctx: &ToolCtx, tool: &str, args: &Value) -> ToolOutcome {
 }
 
 pub(crate) async fn run_with_browser_manager(ctx: &ToolCtx, tool: &str, args: &Value, browser: Option<&crate::computer::browser::BrowserManager>) -> ToolOutcome {
-    if !is_browser_tool(tool) && !crate::computer::desktop_enabled(&ctx.settings) {
+    let unified = matches!(tool, "computer_observe" | "computer_act");
+    let target_browser = unified && observe_target(args) == "browser";
+    if unified {
+        let op = if tool == "computer_act" {
+            args.get("op").and_then(Value::as_str)
+        } else {
+            None
+        };
+        if let Err(outcome) = check_unified_capability(ctx, &observe_target(args), op) {
+            return outcome;
+        }
+    }
+    if !is_browser_tool(tool) && !target_browser && !crate::computer::desktop_enabled(&ctx.settings) {
         return ToolOutcome::error(
             "COMPUTER_DISABLED: o ambiente de computador está desligado ou em modo navegador",
         );
     }
+    if target_browser && ctx.settings.computer_environment.trim() == "off" {
+        return ToolOutcome::error("COMPUTER_DISABLED: o ambiente de computador está desligado");
+    }
+    let host_tool = uses_host_desktop(ctx, tool) && !target_browser;
     let host_gate = crate::computer::control::gate(crate::computer::control::HOST_CONTROL);
-    let _host_action = if uses_host_desktop(ctx, tool) { Some(host_gate.action.lock().await) } else { None };
-    if uses_host_desktop(ctx, tool) {
+    let _host_action = if host_tool { Some(host_gate.action.lock().await) } else { None };
+    if host_tool {
         if let Err(outcome) = ensure_host_control(ctx) { return outcome; }
     }
     let gate = crate::computer::control::gate(&ctx.conversation_id);
@@ -1650,7 +2599,7 @@ pub(crate) async fn run_with_browser_manager(ctx: &ToolCtx, tool: &str, args: &V
         return outcome;
     }
     match ctx.db.computer_needs_observation(&ctx.conversation_id) {
-        Ok(true) if !matches!(tool, "computer_screenshot" | "browser_snapshot") => {
+        Ok(true) if !matches!(tool, "computer_screenshot" | "browser_snapshot" | "computer_observe") => {
             return ToolOutcome::error(format!(
                 "COMPUTER_OBSERVATION_REQUIRED: {}",
                 crate::i18n::t("tools.computer.guard.observationRequired")
@@ -1664,7 +2613,7 @@ pub(crate) async fn run_with_browser_manager(ctx: &ToolCtx, tool: &str, args: &V
     let now = crate::domain::now_ms();
     if let Ok(count) = ctx
         .db
-        .count_computer_actions_for_turn(&ctx.turn_id)
+        .count_computer_mutations_for_turn(&ctx.turn_id)
     {
         if count >= i64::from(ctx.settings.computer_max_actions_per_turn.max(1)) {
             return ToolOutcome::error(format!(
@@ -1682,7 +2631,7 @@ pub(crate) async fn run_with_browser_manager(ctx: &ToolCtx, tool: &str, args: &V
     if let Some(agent_id) = agent_id.as_deref() {
         if let Ok(count) = ctx
             .db
-            .count_computer_actions_for_agent_since(agent_id, now - 60 * 60 * 1000)
+            .count_computer_mutations_for_agent_since(agent_id, now - 60 * 60 * 1000)
         {
             if count >= i64::from(ctx.settings.computer_max_actions_per_hour.max(1)) {
                 return ToolOutcome::error(format!(
@@ -1744,8 +2693,33 @@ pub(crate) async fn run_with_browser_manager(ctx: &ToolCtx, tool: &str, args: &V
             ));
         }
     };
-    let outcome = run_inner(ctx, tool, args, browser).await;
-    if !outcome.is_error && matches!(tool, "computer_screenshot" | "browser_snapshot") {
+    let outcome = if tool == "computer_observe" {
+        run_observe(ctx, args, browser).await
+    } else if tool == "computer_act" {
+        match prepare_unified_act(ctx, args, browser).await {
+            Ok((mapped_tool, mapped_args)) => {
+                run_inner(ctx, &mapped_tool, &mapped_args, browser).await
+            }
+            Err(outcome) => outcome,
+        }
+    } else {
+        run_inner(ctx, tool, args, browser).await
+    };
+    if tool == "computer_act"
+        && !outcome.is_error
+        && observe_target(args) == "desktop"
+        && str_arg(args, "op").as_deref() != Some("wait")
+    {
+        // A mutating desktop action invalidates the refs/bounds of the last
+        // observation; the next action must observe again.
+        desktop_observations().lock().remove(&ctx.conversation_id);
+    }
+    if !outcome.is_error
+        && matches!(
+            tool,
+            "computer_screenshot" | "browser_snapshot" | "computer_observe"
+        )
+    {
         if let Err(error) = ctx.db.set_computer_needs_observation(&ctx.conversation_id, false) {
             return ToolOutcome::error(format!("COMPUTER_CONTROL_UNAVAILABLE: {error:#}"));
         }
@@ -1824,6 +2798,52 @@ mod tests {
         );
         assert_eq!(clipboard["textLength"], json!(11));
         assert!(!clipboard.to_string().contains("segredo"));
+
+        let unified = audit_target(
+            "computer_act",
+            &json!({ "target": "desktop", "op": "type", "text": "senha-super-secreta", "ref": "e1" }),
+        );
+        assert_eq!(unified["textLength"], json!(19));
+        assert_eq!(unified["target"], json!("desktop"));
+        assert_eq!(unified["op"], json!("type"));
+        assert!(!unified.to_string().contains("senha"));
+
+        let select = audit_target(
+            "computer_act",
+            &json!({ "target": "browser", "op": "select", "ref": "e2", "value": "cartao-1234" }),
+        );
+        assert_eq!(select["valueLength"], json!(11));
+        assert!(!select.to_string().contains("cartao"));
+    }
+
+    #[test]
+    fn desktop_observation_elements_drop_unbounded_items_and_annotate_png() {
+        let tree = json!([
+            { "name": "Salvar", "type": "button", "x": 10, "y": 20, "width": 80, "height": 30, "id": "save", "password": false, "enabled": true },
+            { "name": "Sem caixa", "type": "button" },
+            { "name": "Senha", "type": "edit", "x": 120, "y": 20, "width": 160, "height": 28, "id": "pw", "password": true, "enabled": true }
+        ]);
+        let elements = parse_desktop_elements(&tree);
+        assert_eq!(elements.len(), 2);
+        assert_eq!(elements[0].reference, "e1");
+        assert_eq!(elements[1].reference, "e2");
+        assert!(elements[1].password);
+        let observation = DesktopObservation {
+            generation: "g".into(),
+            elements: elements.clone(),
+        };
+        let (x, y) = desktop_ref_center(&observation, "e1").ok().expect("center");
+        assert_eq!((x, y), (50, 35));
+        assert!(desktop_ref_center(&observation, "e9").is_err());
+
+        let source = image::RgbaImage::from_pixel(64, 64, image::Rgba([0, 0, 0, 255]));
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgba8(source)
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .expect("png");
+        let annotated = annotate_desktop_png(&png, &elements, (0, 0));
+        assert_ne!(annotated, png, "boxes/labels must be drawn");
+        assert!(image::load_from_memory(&annotated).is_ok());
     }
 
     #[test]

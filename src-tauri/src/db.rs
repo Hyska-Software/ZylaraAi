@@ -5059,6 +5059,39 @@ impl Db {
         Ok(count)
     }
 
+    /// Rate-limit counters exclude read-only observations: watching the screen
+    /// or reading the page must not consume the action budget for real input.
+    pub fn count_computer_mutations_for_turn(&self, turn_id: &str) -> Result<i64> {
+        let conn = self.conn.lock();
+        let count = conn.query_row(
+            "SELECT COUNT(*) FROM computer_actions WHERE turn_id = ?1 AND tool NOT IN \
+             ('computer_screenshot','computer_windows','computer_ui_tree','computer_wait', \
+              'computer_observe','browser_snapshot','browser_tabs','browser_wait', \
+              'browser_extract','browser_hover')",
+            [turn_id],
+            |row| row.get(0),
+        )?;
+        Ok(count)
+    }
+
+    pub fn count_computer_mutations_for_agent_since(
+        &self,
+        agent_id: &str,
+        since: i64,
+    ) -> Result<i64> {
+        let conn = self.conn.lock();
+        let count = conn.query_row(
+            "SELECT COUNT(*) FROM computer_actions WHERE agent_id = ?1 AND created_at >= ?2 \
+             AND tool NOT IN \
+             ('computer_screenshot','computer_windows','computer_ui_tree','computer_wait', \
+              'computer_observe','browser_snapshot','browser_tabs','browser_wait', \
+              'browser_extract','browser_hover')",
+            params![agent_id, since],
+            |row| row.get(0),
+        )?;
+        Ok(count)
+    }
+
     pub fn list_computer_actions(
         &self,
         conversation_id: Option<&str>,
@@ -12538,6 +12571,53 @@ mod tests {
         assert_eq!(
             db.list_computer_sessions("conv-1").expect("sessions")[0].status,
             "completed"
+        );
+    }
+
+    #[test]
+    fn computer_mutation_counters_ignore_read_only_observations() {
+        let db = test_db();
+        let now = now_ms();
+        let session = db
+            .get_or_create_computer_session(Some("agent-1"), "conv-1", "local", now)
+            .expect("session");
+        for (tool, result) in [
+            ("computer_screenshot", "read"),
+            ("computer_ui_tree", "read"),
+            ("computer_wait", "read"),
+            ("browser_snapshot", "read"),
+            ("browser_extract", "read"),
+            ("computer_click", "once"),
+            ("browser_click", "once"),
+        ] {
+            db.insert_computer_action(
+                &session.id,
+                Some("agent-1"),
+                "conv-1",
+                "turn-1",
+                tool,
+                tool,
+                &serde_json::json!({}),
+                Some(result),
+                Some("allowed"),
+                "ok",
+                None,
+                None,
+                None,
+                now,
+            )
+            .expect("action");
+        }
+        assert_eq!(db.count_computer_actions_for_turn("turn-1").expect("all"), 7);
+        assert_eq!(
+            db.count_computer_mutations_for_turn("turn-1")
+                .expect("mutations"),
+            2
+        );
+        assert_eq!(
+            db.count_computer_mutations_for_agent_since("agent-1", now - 1000)
+                .expect("agent mutations"),
+            2
         );
     }
 

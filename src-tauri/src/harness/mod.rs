@@ -54,7 +54,11 @@ const MAX_HISTORY_IMAGE_BASE64_CHARS: usize = 16_000_000;
 /// Single image payload limit (providers reject very large inline images).
 const MAX_INLINE_IMAGE_BYTES: usize = 10 * 1024 * 1024;
 /// Screenshots fed back to vision models are capped per turn and resized.
-const MAX_TOOL_IMAGES_PER_TURN: usize = 8;
+const MAX_TOOL_IMAGES_PER_TURN: usize = 64;
+/// Only the latest observations are replayed as pixels; older screenshots stay
+/// in the history as text/paths so a long computer-use turn does not grow the
+/// context quadratically.
+const MAX_REPLAYED_TOOL_IMAGE_MESSAGES: usize = 2;
 const MAX_TOOL_IMAGE_WIDTH: u32 = 1280;
 /// Tool result text sent to the renderer (the model gets a larger budget).
 const MAX_EVENT_TOOL_RESULT_CHARS: usize = 8_000;
@@ -3125,10 +3129,15 @@ pub async fn run_turn(
         }
         code_tool_prompts_list.push(code::prompt::ToolPrompt {
             name: "computer_screenshot",
-            guidance: "Observe before acting: take a screenshot and list windows, then request \
-                       one input action at a time. Approval prompts depend on the permission \
-                       mode (Autonomous runs without them); never assume consent the active \
-                       mode does not grant.",
+            guidance: "Computer use loop: observe (screenshot/refs/windows or browser_snapshot), \
+                       act on one grounded target, then verify the result with a fresh \
+                       observation before the next step. Prefer element refs over blind \
+                       coordinates; re-observe after navigation, dialogs or a failed action. \
+                       When a login, CAPTCHA, 2FA or payment blocks progress, stop and ask the \
+                       user to take control with `ask_user` (header computer_desktop or \
+                       computer_browser); never request passwords or codes in chat. Approval \
+                       prompts depend on the permission mode; autonomy does not remove the \
+                       app/domain policy or the sensitive-window guard.",
         });
     }
     if let (TurnProfile::Code, Some(code_ctx)) = (profile, code_context.as_ref()) {
@@ -3857,10 +3866,12 @@ pub async fn run_turn(
                 if let Some((name, value)) = compaction::anthropic_beta_header(&history) {
                     crate::providers::add_header(&mut config, name, value);
                 }
+                let mut replay_history = history.clone();
+                prune_replayed_tool_images(&mut replay_history);
                 let mut request = CompletionRequest {
                     config,
                     protocols: protocols.clone(),
-                    history: history.clone(),
+                    history: replay_history,
                     system_prompt: step_system_prompt.clone(),
                     tools: tool_definitions.clone(),
                     reasoning: reasoning.clone(),
@@ -4483,10 +4494,12 @@ pub async fn run_turn(
                 if let Some((name, value)) = compaction::anthropic_beta_header(&forced_history) {
                     crate::providers::add_header(&mut config, name, value);
                 }
+                let mut replay_history = forced_history.clone();
+                prune_replayed_tool_images(&mut replay_history);
                 let mut forced_request = CompletionRequest {
                     config,
                     protocols: protocols.clone(),
-                    history: forced_history.clone(),
+                    history: replay_history,
                     system_prompt: forced_system_prompt.clone(),
                     tools: tool_definitions.clone(),
                     reasoning: reasoning.clone(),
@@ -5598,6 +5611,22 @@ fn persist_tool_images(
         .collect()
 }
 
+/// Keeps pixels only for the latest tool-result observations. Attachments on
+/// user messages are never touched; older tool images remain as text/path refs.
+fn prune_replayed_tool_images(history: &mut [HistoryMessage]) {
+    let mut kept = 0usize;
+    for message in history.iter_mut().rev() {
+        if message.role != HistoryRole::Tool || message.images.is_empty() {
+            continue;
+        }
+        if kept < MAX_REPLAYED_TOOL_IMAGE_MESSAGES {
+            kept += 1;
+            continue;
+        }
+        message.images.clear();
+    }
+}
+
 /// Reads persisted tool images back for replay. Missing/deleted files simply
 /// drop the image; the textual tool result remains.
 fn history_tool_images(images: &[ToolImageRef]) -> Vec<ImagePart> {
@@ -6126,6 +6155,11 @@ fn attachment_image_mime(attachment: &StoredAttachment, bytes: &[u8]) -> String 
 fn agent_computer_tool_allowed(name: &str, computer_use: bool, screen_capture: bool, browser_use: bool, environment: &str) -> bool {
     if crate::tools::code::computer::is_browser_tool(name) {
         return environment != "off" && browser_use;
+    }
+    if matches!(name, "computer_observe" | "computer_act") {
+        // Target (desktop or browser) is selected per call; the tool checks
+        // the runtime capability and environment before executing.
+        return environment != "off" && (computer_use || screen_capture || browser_use);
     }
     if matches!(environment, "off" | "browser") {
         return false;
@@ -7077,14 +7111,16 @@ mod tests {
         assert!(std::path::Path::new(&refs[0].path).exists());
         assert!(!serde_json::to_string(&refs).expect("json").contains("data_base64"));
 
-        let many: Vec<_> = std::iter::repeat_with(|| image.clone()).take(9).collect();
+        let many: Vec<_> = std::iter::repeat_with(|| image.clone())
+            .take(MAX_TOOL_IMAGES_PER_TURN + 1)
+            .collect();
         let capped = persist_tool_images(
             &directory,
             "call-cap",
             &many,
             MAX_TOOL_IMAGES_PER_TURN,
         );
-        assert_eq!(capped.len(), 8);
+        assert_eq!(capped.len(), MAX_TOOL_IMAGES_PER_TURN);
 
         let call = ToolCallRecord {
             id: "call-1".to_string(),
@@ -7104,9 +7140,35 @@ mod tests {
         assert!(with_vision.text.contains("shot.png"));
         let without_vision = tool_result_message(&call, None, false);
         assert!(without_vision.images.is_empty());
-        // The 8-image per-turn cap is enforced before anything is written.
+        // The per-turn cap is enforced before anything is written.
         assert!(persist_tool_images(&directory, "call-2", &[image.clone()], 0).is_empty());
         let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn replay_keeps_only_the_latest_tool_observations_as_pixels() {
+        let image = crate::providers::ImagePart {
+            mime_type: "image/jpeg".to_string(),
+            data_base64: "AA==".to_string(),
+        };
+        let tool_message = |id: &str| {
+            let mut message = HistoryMessage::tool_result(id, "computer_observe", "{}");
+            message.images.push(image.clone());
+            message
+        };
+        let mut user_with_image = HistoryMessage::user("veja isto");
+        user_with_image.images.push(image.clone());
+        let mut history = vec![
+            user_with_image,
+            tool_message("call-1"),
+            tool_message("call-2"),
+            tool_message("call-3"),
+        ];
+        prune_replayed_tool_images(&mut history);
+        assert_eq!(history[0].images.len(), 1, "user attachments stay untouched");
+        assert!(history[1].images.is_empty(), "old observation loses pixels");
+        assert_eq!(history[2].images.len(), 1);
+        assert_eq!(history[3].images.len(), 1);
     }
 
     #[test]
@@ -8216,7 +8278,7 @@ mod agent_loop_tests {
                 *definitions.lock().expect("lock") = request.tools.iter().map(|tool| tool.name.clone()).collect();
                 let current = step.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                 Box::pin(async move {
-                    if current == 0 { tool_call_stream(&sink, "browser-call", "browser_open"); }
+                    if current == 0 { tool_call_stream(&sink, "browser-call", "computer_observe"); }
                     else { text_stream(&sink, "Ready"); }
                     Ok(())
                 })
@@ -8233,11 +8295,11 @@ mod agent_loop_tests {
             goal_request: false, turn_id: None, resume_assistant_message_id: None,
         }, Settings::default(), channel, CancellationToken::new()).await.expect("agent turn");
         let definitions = definitions.lock().expect("lock");
-        assert!(definitions.iter().any(|name| name == "computer_screenshot"));
-        assert!(definitions.iter().any(|name| name == "browser_snapshot"));
+        assert!(definitions.iter().any(|name| name == "computer_observe"));
+        assert!(definitions.iter().any(|name| name == "computer_act"));
         assert!(!definitions.iter().any(|name| name == "run_command"));
-        let browser_call = result.assistant_message.tool_calls.iter().find(|call| call.name == "browser_open").expect("browser call");
-        let response = browser_call.result.as_deref().expect("browser result");
+        let browser_call = result.assistant_message.tool_calls.iter().find(|call| call.name == "computer_observe").expect("computer call");
+        let response = browser_call.result.as_deref().expect("computer result");
         assert!(!response.contains("TOOL_UNKNOWN"), "{response}");
         assert!(!response.contains("TOOL_NOT_ENABLED"), "{response}");
         assert!(data.path().join("agent-workspaces").is_dir());

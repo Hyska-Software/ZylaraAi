@@ -730,7 +730,15 @@
     "actions": {
       "controlTaken": "You took control",
       "controlReleased": "Control returned to the agent",
+      "observe": "Observed the screen or page",
+      "act": "Action",
+      "actUnknown": "Performed a computer action",
       "screenshot": "Observed the screen",
+      "windows": "Listed windows",
+      "uiTree": "Read the interface elements",
+      "wait": "Waited for the interface",
+      "clipboard": "Used the clipboard",
+      "focus": "Focused a window",
       "click": "Clicked the desktop",
       "type": "Typed on the desktop",
       "key": "Pressed a key",
@@ -742,6 +750,12 @@
       "browserSnapshot": "Observed the page",
       "browserClick": "Clicked the page",
       "browserType": "Typed on the page",
+      "press": "Pressed a key on the page",
+      "hover": "Hovered an element",
+      "select": "Selected an option",
+      "upload": "Uploaded a file",
+      "extract": "Read the page",
+      "tabs": "Listed browser tabs",
       "browserDownload": "Downloaded a file"
     }
   },

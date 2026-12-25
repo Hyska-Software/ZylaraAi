@@ -99,43 +99,24 @@ pub async fn computer_start_local_stream(
         let cancel = tokio_util::sync::CancellationToken::new();
         if let Some(previous) = local_streams().lock().insert(stream_id.clone(), cancel.clone()) { previous.cancel(); }
         tauri::async_runtime::spawn(async move {
-            use tokio::io::{AsyncBufReadExt, BufReader};
-            let script = r#"
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -AssemblyName System.Drawing
-while ($true) {
-  $b=[System.Windows.Forms.SystemInformation]::VirtualScreen
-  $bmp=New-Object System.Drawing.Bitmap($b.Width,$b.Height)
-  $g=[System.Drawing.Graphics]::FromImage($bmp)
-  $stream=New-Object System.IO.MemoryStream
-  try {
-    $g.CopyFromScreen($b.Left,$b.Top,0,0,$bmp.Size)
-    $bmp.Save($stream,[System.Drawing.Imaging.ImageFormat]::Jpeg)
-    [Console]::Out.WriteLine("$($b.Width),$($b.Height),$([Convert]::ToBase64String($stream.ToArray()))")
-    [Console]::Out.Flush()
-  } finally { $stream.Dispose(); $g.Dispose(); $bmp.Dispose() }
-  Start-Sleep -Milliseconds 250
-}
-"#;
-            let encoded = base64::engine::general_purpose::STANDARD.encode(script.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>());
-            let mut command = tokio::process::Command::new("powershell");
-            command.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", &encoded])
-                .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped())
-                .stderr(std::process::Stdio::null()).kill_on_drop(true).creation_flags(0x08000000);
-            if let Ok(mut child) = command.spawn() {
-                if let Some(stdout) = child.stdout.take() {
-                    let mut lines = BufReader::new(stdout).lines();
-                    loop {
-                        let next = tokio::select! { _ = cancel.cancelled() => break, next = lines.next_line() => next };
-                        let Ok(Some(line)) = next else { break };
-                        let mut fields = line.splitn(3, ',');
-                        let (Some(width), Some(height), Some(data)) = (fields.next(), fields.next(), fields.next()) else { continue };
-                        let (Ok(width), Ok(height)) = (width.parse::<u32>(), height.parse::<u32>()) else { continue };
-                        if data.len() > 16 * 1024 * 1024 { continue; }
-                        if on_frame.send(LocalScreenFrame { data_url: format!("data:image/jpeg;base64,{data}"), width, height, captured_at: crate::domain::now_ms() }).is_err() { break; }
+            let mut interval = tokio::time::interval(std::time::Duration::from_millis(120));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                tokio::select! {
+                    _ = cancel.cancelled() => break,
+                    _ = interval.tick() => {
+                        let frame = tokio::task::spawn_blocking(|| crate::computer::win::capture_jpeg(72)).await;
+                        let Ok(Ok((width, height, bytes))) = frame else { continue };
+                        if bytes.is_empty() || bytes.len() > 16 * 1024 * 1024 { continue; }
+                        let data = base64::engine::general_purpose::STANDARD.encode(bytes);
+                        if on_frame.send(LocalScreenFrame {
+                            data_url: format!("data:image/jpeg;base64,{data}"),
+                            width,
+                            height,
+                            captured_at: crate::domain::now_ms(),
+                        }).is_err() { break; }
                     }
                 }
-                let _ = child.kill().await;
             }
             let mut streams = local_streams().lock();
             if streams.get(&stream_id).is_some_and(|current| current == &cancel) { streams.remove(&stream_id); }

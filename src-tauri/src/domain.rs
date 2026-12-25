@@ -1491,11 +1491,11 @@ fn default_computer_docker_container() -> String {
 }
 
 fn default_computer_max_actions_per_turn() -> u32 {
-    20
+    120
 }
 
 fn default_computer_max_actions_per_hour() -> u32 {
-    120
+    600
 }
 
 /* ------------------------------------------------------------------ */

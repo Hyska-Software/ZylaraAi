@@ -20,7 +20,12 @@ RUN apt-get update \
 
 COPY entrypoint.sh /usr/local/bin/zylara-computer-entrypoint
 COPY clear-input.py /usr/local/bin/zylara-clear-input
-RUN chmod 0755 /usr/local/bin/zylara-computer-entrypoint /usr/local/bin/zylara-clear-input
+COPY agent.py /usr/local/bin/zylara-agent
+# Windows checkouts may keep CRLF; shebangs inside the Linux image must stay LF.
+RUN sed -i 's/\r$//' /usr/local/bin/zylara-computer-entrypoint \
+        /usr/local/bin/zylara-clear-input /usr/local/bin/zylara-agent \
+    && chmod 0755 /usr/local/bin/zylara-computer-entrypoint \
+        /usr/local/bin/zylara-clear-input /usr/local/bin/zylara-agent
 
 USER zylara
 WORKDIR /home/zylara

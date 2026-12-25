@@ -16,7 +16,10 @@ use crate::workspace::exec::{self, ExecRequest};
 
 pub mod browser;
 pub mod control;
+pub mod docker;
 pub mod stream;
+#[cfg(windows)]
+pub mod win;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -63,7 +66,7 @@ pub struct ComputerScreenshot {
     pub captured_at: i64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ComputerWindow {
     pub id: String,
@@ -148,15 +151,6 @@ pub fn prune_old_screenshots(root: &Path, cutoff_ms: i64) -> u64 {
     removed
 }
 
-fn free_host_port() -> anyhow::Result<u16> {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0")
-        .map_err(|error| anyhow::anyhow!("COMPUTER_PORT: {error}"))?;
-    listener
-        .local_addr()
-        .map(|address| address.port())
-        .map_err(|error| anyhow::anyhow!("COMPUTER_PORT: {error}"))
-}
-
 fn screenshot_dir(data_dir: &Path, conversation_id: &str) -> PathBuf {
     let safe: String = conversation_id
         .chars()
@@ -188,21 +182,6 @@ async fn sh(
     .map_err(|error| anyhow::anyhow!("{error}"))
 }
 
-fn powershell(script: &str) -> Vec<String> {
-    vec![
-        "-NoProfile".to_string(),
-        "-NonInteractive".to_string(),
-        "-ExecutionPolicy".to_string(),
-        "Bypass".to_string(),
-        "-Command".to_string(),
-        script.to_string(),
-    ]
-}
-
-fn ps_quote(value: &str) -> String {
-    value.replace('\'', "''")
-}
-
 fn sh_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\\''"))
 }
@@ -220,79 +199,34 @@ pub async fn screenshot(
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
-                let script = format!(
-                    "Add-Type -AssemblyName System.Windows.Forms; \
-                     Add-Type -AssemblyName System.Drawing; \
-                     $b=[System.Windows.Forms.SystemInformation]::VirtualScreen; \
-                     $bmp=New-Object System.Drawing.Bitmap($b.Width,$b.Height); \
-                     $g=[System.Drawing.Graphics]::FromImage($bmp); \
-                     $g.CopyFromScreen($b.Left,$b.Top,0,0,$bmp.Size); \
-                     $bmp.Save('{}',[System.Drawing.Imaging.ImageFormat]::Png); \
-                     $g.Dispose(); $bmp.Dispose();",
-                    ps_quote(&path.to_string_lossy())
-                );
-                let output = sh(
-                    data_dir,
-                    "powershell",
-                    powershell(&script),
-                    Duration::from_secs(20),
-                )
-                .await?;
-                if output.exit_code != Some(0) {
-                    anyhow::bail!(
-                        "COMPUTER_SCREENSHOT_FAILED: {}",
-                        output.stderr.trim()
-                    );
-                }
+                return win::screenshot_async(settings, data_dir, conversation_id).await;
             }
             #[cfg(not(windows))]
             {
+                let _ = (&dir, &path);
                 anyhow::bail!(
                     "COMPUTER_UNSUPPORTED: captura local implementada no Windows; use Docker"
                 );
             }
         }
         ComputerBackend::Docker => {
-            ensure_container(settings, data_dir, conversation_id).await?;
-            let docker_path = format!("/tmp/zylara-shot-{}.png", uuid::Uuid::new_v4());
-            let shot = sh(
+            use base64::Engine as _;
+            let result = docker::request(
+                settings,
                 data_dir,
-                "docker",
-                vec![
-                    "exec".into(),
-                    container_for(settings, conversation_id),
-                    "sh".into(),
-                    "-lc".into(),
-                    format!("DISPLAY=:99 scrot -o {}", sh_quote(&docker_path)),
-                ],
-                Duration::from_secs(20),
+                conversation_id,
+                "screenshot",
+                serde_json::json!({}),
             )
             .await?;
-            if shot.exit_code != Some(0) {
-                anyhow::bail!(
-                    "COMPUTER_SCREENSHOT_FAILED: {}",
-                    shot.stderr.trim()
-                );
-            }
-            let copy = sh(
-                data_dir,
-                "docker",
-                vec![
-                    "cp".into(),
-                    format!(
-                        "{}:{}",
-                        container_for(settings, conversation_id),
-                        docker_path
-                    ),
-                    path.to_string_lossy().to_string(),
-                ],
-                Duration::from_secs(20),
-            )
-            .await?;
-            let _ = docker_exec(settings, data_dir, conversation_id, &format!("rm -f {}", sh_quote(&docker_path))).await;
-            if copy.exit_code != Some(0) {
-                anyhow::bail!("COMPUTER_SCREENSHOT_FAILED: {}", copy.stderr.trim());
-            }
+            let encoded = result
+                .get("data_base64")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| anyhow::anyhow!("COMPUTER_SCREENSHOT_FAILED: agente sem imagem"))?;
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(encoded)
+                .map_err(|error| anyhow::anyhow!("COMPUTER_SCREENSHOT_INVALID: {error}"))?;
+            std::fs::write(&path, bytes)?;
         }
     }
     let (width, height) = image::image_dimensions(&path)
@@ -346,19 +280,12 @@ pub async fn active_window_title(
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
-                let script = "Add-Type @'\nusing System; using System.Runtime.InteropServices; using System.Text;\npublic class ZylaraFg { [DllImport(\"user32.dll\")] public static extern IntPtr GetForegroundWindow(); [DllImport(\"user32.dll\")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n); }\n'@; \
-                              $s=New-Object System.Text.StringBuilder 512; [void][ZylaraFg]::GetWindowText([ZylaraFg]::GetForegroundWindow(),$s,512); $s.ToString()";
-                let output = sh(
-                    data_dir,
-                    "powershell",
-                    powershell(script),
-                    Duration::from_secs(10),
-                )
-                .await?;
-                Ok(output.stdout.trim().to_string())
+                let _ = (data_dir, conversation_id);
+                Ok(win::active_window_title())
             }
             #[cfg(not(windows))]
             {
+                let _ = (data_dir, conversation_id);
                 Ok(String::new())
             }
         }
@@ -387,16 +314,8 @@ pub async fn active_window_app(
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
-                let script = "Add-Type @'\nusing System; using System.Runtime.InteropServices;\npublic class ZylaraApp { [DllImport(\"user32.dll\")] public static extern IntPtr GetForegroundWindow(); [DllImport(\"user32.dll\")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid); }\n'@; \
-                              $h=[ZylaraApp]::GetForegroundWindow(); $pid=0; [void][ZylaraApp]::GetWindowThreadProcessId($h,[ref]$pid); (Get-Process -Id $pid -ErrorAction SilentlyContinue).ProcessName";
-                let output = sh(
-                    data_dir,
-                    "powershell",
-                    powershell(script),
-                    Duration::from_secs(10),
-                )
-                .await?;
-                Ok(output.stdout.trim().to_string())
+                let _ = (data_dir, conversation_id);
+                Ok(win::active_window_app())
             }
             #[cfg(not(windows))]
             {
@@ -469,20 +388,14 @@ pub async fn open_url(
             }
         }
         ComputerBackend::Docker => {
-            ensure_container(settings, data_dir, conversation_id).await?;
-            let output = docker_exec(
+            docker::request(
                 settings,
                 data_dir,
                 conversation_id,
-                &format!(
-                    "DISPLAY=:99 chromium --no-sandbox --no-first-run --user-data-dir=/tmp/chrome {} >/tmp/chrome.log 2>&1 &",
-                    sh_quote(parsed.as_str())
-                ),
+                "open_url",
+                serde_json::json!({ "url": parsed.as_str() }),
             )
             .await?;
-            if output.exit_code != Some(0) {
-                anyhow::bail!("COMPUTER_BROWSER_FAILED: {}", output.stderr.trim());
-            }
         }
     }
     Ok(())
@@ -501,24 +414,11 @@ pub async fn click(
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
-                let down = if button == "right" { 0x0008 } else { 0x0002 };
-                let up = if button == "right" { 0x0010 } else { 0x0004 };
-                let repeat = clicks.clamp(1, 3);
-                let script = format!(
-                    "Add-Type @'\nusing System; using System.Runtime.InteropServices;\npublic class ZylaraMouse {{ [DllImport(\"user32.dll\")] public static extern bool SetCursorPos(int X,int Y); [DllImport(\"user32.dll\")] public static extern void mouse_event(uint f,uint dx,uint dy,uint d,IntPtr e); }}\n'@; \
-                     [ZylaraMouse]::SetCursorPos({x},{y}); \
-                     1..{repeat} | ForEach-Object {{ [ZylaraMouse]::mouse_event({down},0,0,0,[IntPtr]::Zero); [ZylaraMouse]::mouse_event({up},0,0,0,[IntPtr]::Zero) }}"
-                );
-                let output = sh(
-                    data_dir,
-                    "powershell",
-                    powershell(&script),
-                    Duration::from_secs(10),
-                )
-                .await?;
-                if output.exit_code != Some(0) {
-                    anyhow::bail!("COMPUTER_CLICK_FAILED: {}", output.stderr.trim());
-                }
+                let _ = (data_dir, conversation_id);
+                let button = button.to_string();
+                return tokio::task::spawn_blocking(move || win::click(x, y, &button, clicks))
+                    .await
+                    .map_err(|error| anyhow::anyhow!("COMPUTER_CLICK_FAILED: {error}"))?;
             }
             #[cfg(not(windows))]
             {
@@ -526,22 +426,19 @@ pub async fn click(
             }
         }
         ComputerBackend::Docker => {
-            ensure_container(settings, data_dir, conversation_id).await?;
-            let button = match button {
-                "right" => "3",
-                "middle" => "2",
-                _ => "1",
-            };
-            let output = docker_exec(                settings,                data_dir,                conversation_id,
-                &format!(
-                    "DISPLAY=:99 xdotool mousemove {x} {y} click --repeat {} {button}",
-                    clicks.clamp(1, 3)
-                ),
+            docker::request(
+                settings,
+                data_dir,
+                conversation_id,
+                "click",
+                serde_json::json!({
+                    "x": x,
+                    "y": y,
+                    "button": button,
+                    "clicks": clicks.clamp(1, 3),
+                }),
             )
             .await?;
-            if output.exit_code != Some(0) {
-                anyhow::bail!("COMPUTER_CLICK_FAILED: {}", output.stderr.trim());
-            }
         }
     }
     Ok(())
@@ -560,21 +457,11 @@ pub async fn type_text(
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
-                let escaped = sendkeys_escape(text);
-                let script = format!(
-                    "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{}')",
-                    ps_quote(&escaped)
-                );
-                let output = sh(
-                    data_dir,
-                    "powershell",
-                    powershell(&script),
-                    Duration::from_secs(30),
-                )
-                .await?;
-                if output.exit_code != Some(0) {
-                    anyhow::bail!("COMPUTER_TYPE_FAILED: {}", output.stderr.trim());
-                }
+                let _ = (data_dir, conversation_id);
+                let text = text.to_string();
+                return tokio::task::spawn_blocking(move || win::type_text(&text))
+                    .await
+                    .map_err(|error| anyhow::anyhow!("COMPUTER_TYPE_FAILED: {error}"))?;
             }
             #[cfg(not(windows))]
             {
@@ -582,17 +469,14 @@ pub async fn type_text(
             }
         }
         ComputerBackend::Docker => {
-            ensure_container(settings, data_dir, conversation_id).await?;
-            let output = docker_exec(                settings,                data_dir,                conversation_id,
-                &format!(
-                    "DISPLAY=:99 xdotool type --clearmodifiers --delay 20 -- {}",
-                    sh_quote(text)
-                ),
+            docker::request(
+                settings,
+                data_dir,
+                conversation_id,
+                "type",
+                serde_json::json!({ "text": text }),
             )
             .await?;
-            if output.exit_code != Some(0) {
-                anyhow::bail!("COMPUTER_TYPE_FAILED: {}", output.stderr.trim());
-            }
         }
     }
     Ok(())
@@ -612,21 +496,11 @@ pub async fn key(
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
-                let keys = sendkeys_combo(combo);
-                let script = format!(
-                    "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{}')",
-                    ps_quote(&keys)
-                );
-                let output = sh(
-                    data_dir,
-                    "powershell",
-                    powershell(&script),
-                    Duration::from_secs(10),
-                )
-                .await?;
-                if output.exit_code != Some(0) {
-                    anyhow::bail!("COMPUTER_KEY_FAILED: {}", output.stderr.trim());
-                }
+                let _ = (data_dir, conversation_id);
+                let combo = combo.to_string();
+                return tokio::task::spawn_blocking(move || win::key(&combo))
+                    .await
+                    .map_err(|error| anyhow::anyhow!("COMPUTER_KEY_FAILED: {error}"))?;
             }
             #[cfg(not(windows))]
             {
@@ -634,14 +508,14 @@ pub async fn key(
             }
         }
         ComputerBackend::Docker => {
-            ensure_container(settings, data_dir, conversation_id).await?;
-            let output = docker_exec(                settings,                data_dir,                conversation_id,
-                &format!("DISPLAY=:99 xdotool key --clearmodifiers {}", sh_quote(combo)),
+            docker::request(
+                settings,
+                data_dir,
+                conversation_id,
+                "key",
+                serde_json::json!({ "key": combo }),
             )
             .await?;
-            if output.exit_code != Some(0) {
-                anyhow::bail!("COMPUTER_KEY_FAILED: {}", output.stderr.trim());
-            }
         }
     }
     Ok(())
@@ -656,35 +530,10 @@ pub async fn windows(
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
-                let script = "Get-Process | Where-Object { $_.MainWindowTitle } | \
-                              Select-Object Id,ProcessName,MainWindowTitle | ConvertTo-Json -Compress";
-                let output = sh(
-                    data_dir,
-                    "powershell",
-                    powershell(script),
-                    Duration::from_secs(15),
-                )
-                .await?;
-                if output.exit_code != Some(0) {
-                    anyhow::bail!("COMPUTER_WINDOWS_FAILED: {}", output.stderr.trim());
-                }
-                let value: serde_json::Value =
-                    serde_json::from_str(output.stdout.trim()).unwrap_or(serde_json::Value::Null);
-                let items = value
-                    .as_array()
-                    .cloned()
-                    .or_else(|| value.is_object().then(|| vec![value]))
-                    .unwrap_or_default();
-                Ok(items
-                    .into_iter()
-                    .filter_map(|item| {
-                        Some(ComputerWindow {
-                            id: item.get("Id")?.to_string(),
-                            title: item.get("MainWindowTitle")?.as_str()?.to_string(),
-                            app: item.get("ProcessName")?.as_str()?.to_string(),
-                        })
-                    })
-                    .collect())
+                let _ = (data_dir, conversation_id);
+                tokio::task::spawn_blocking(win::windows)
+                    .await
+                    .map_err(|error| anyhow::anyhow!("COMPUTER_WINDOWS_FAILED: {error}"))
             }
             #[cfg(not(windows))]
             {
@@ -692,23 +541,17 @@ pub async fn windows(
             }
         }
         ComputerBackend::Docker => {
-            ensure_container(settings, data_dir, conversation_id).await?;
-            let output = docker_exec(settings, data_dir, conversation_id, "DISPLAY=:99 wmctrl -l").await?;
-            if output.exit_code != Some(0) {
-                anyhow::bail!("COMPUTER_WINDOWS_FAILED: {}", output.stderr.trim());
-            }
-            Ok(output
-                .stdout
-                .lines()
-                .filter_map(|line| {
-                    let mut parts = line.splitn(4, char::is_whitespace);
-                    let id = parts.next()?.to_string();
-                    let _desktop = parts.next()?;
-                    let app = parts.next()?.to_string();
-                    let title = parts.next()?.trim().to_string();
-                    (!title.is_empty()).then_some(ComputerWindow { id, title, app })
-                })
-                .collect())
+            let value = docker::request(
+                settings,
+                data_dir,
+                conversation_id,
+                "windows",
+                serde_json::json!({}),
+            )
+            .await?;
+            let windows: Vec<ComputerWindow> = serde_json::from_value(value)
+                .map_err(|error| anyhow::anyhow!("COMPUTER_WINDOWS_FAILED: {error}"))?;
+            Ok(windows)
         }
     }
 }
@@ -724,25 +567,10 @@ pub async fn ui_tree(
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
-                let script = "Add-Type -AssemblyName UIAutomationClient; \
-                              Add-Type -AssemblyName UIAutomationTypes; \
-                              $root=[System.Windows.Automation.AutomationElement]::RootElement; \
-                              $all=$root.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition); \
-                              $list=@(); foreach ($e in $all) { try { $r=$e.Current.BoundingRectangle; if ($r.Width -gt 0 -and $r.Height -gt 0) { $list += [pscustomobject]@{ name=$e.Current.Name; type=$e.Current.ControlType.ProgrammaticName; x=[int]$r.X; y=[int]$r.Y; width=[int]$r.Width; height=[int]$r.Height; id=$e.Current.AutomationId } } } catch {} if ($list.Count -ge 250) { break } }; \
-                              $list | ConvertTo-Json -Compress";
-                let output = sh(
-                    data_dir,
-                    "powershell",
-                    powershell(script),
-                    Duration::from_secs(30),
-                )
-                .await?;
-                if output.exit_code != Some(0) {
-                    anyhow::bail!("COMPUTER_TREE_FAILED: {}", output.stderr.trim());
-                }
-                let value: serde_json::Value =
-                    serde_json::from_str(output.stdout.trim()).unwrap_or(serde_json::Value::Null);
-                Ok(value)
+                let _ = (data_dir, conversation_id);
+                tokio::task::spawn_blocking(win::ui_tree)
+                    .await
+                    .map_err(|error| anyhow::anyhow!("COMPUTER_TREE_FAILED: {error}"))?
             }
             #[cfg(not(windows))]
             {
@@ -769,26 +597,13 @@ pub async fn drag(
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
-                let (down, up) = if button == "right" {
-                    (0x0008, 0x0010)
-                } else {
-                    (0x0002, 0x0004)
-                };
-                let script = format!(
-                    "Add-Type @'\nusing System; using System.Runtime.InteropServices;\npublic class ZylaraDrag {{ [DllImport(\"user32.dll\")] public static extern bool SetCursorPos(int X,int Y); [DllImport(\"user32.dll\")] public static extern void mouse_event(uint f,uint dx,uint dy,uint d,IntPtr e); }}\n'@; \
-                     [ZylaraDrag]::SetCursorPos({from_x},{from_y}); [ZylaraDrag]::mouse_event({down},0,0,0,[IntPtr]::Zero); \
-                     [ZylaraDrag]::SetCursorPos({to_x},{to_y}); [ZylaraDrag]::mouse_event({up},0,0,0,[IntPtr]::Zero)"
-                );
-                let output = sh(
-                    data_dir,
-                    "powershell",
-                    powershell(&script),
-                    Duration::from_secs(10),
-                )
-                .await?;
-                if output.exit_code != Some(0) {
-                    anyhow::bail!("COMPUTER_DRAG_FAILED: {}", output.stderr.trim());
-                }
+                let _ = (data_dir, conversation_id);
+                let button = button.to_string();
+                return tokio::task::spawn_blocking(move || {
+                    win::drag(from_x, from_y, to_x, to_y, &button)
+                })
+                .await
+                .map_err(|error| anyhow::anyhow!("COMPUTER_DRAG_FAILED: {error}"))?;
             }
             #[cfg(not(windows))]
             {
@@ -796,20 +611,20 @@ pub async fn drag(
             }
         }
         ComputerBackend::Docker => {
-            ensure_container(settings, data_dir, conversation_id).await?;
-            let button = if button == "right" { "3" } else { "1" };
-            let output = docker_exec(
+            docker::request(
                 settings,
                 data_dir,
                 conversation_id,
-                &format!(
-                    "DISPLAY=:99 xdotool mousemove {from_x} {from_y} mousedown {button} mousemove {to_x} {to_y} mouseup {button}"
-                ),
+                "drag",
+                serde_json::json!({
+                    "fromX": from_x,
+                    "fromY": from_y,
+                    "toX": to_x,
+                    "toY": to_y,
+                    "button": button,
+                }),
             )
             .await?;
-            if output.exit_code != Some(0) {
-                anyhow::bail!("COMPUTER_DRAG_FAILED: {}", output.stderr.trim());
-            }
         }
     }
     Ok(())
@@ -831,20 +646,10 @@ pub async fn scroll(
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
-                let script = format!(
-                    "Add-Type @'\nusing System; using System.Runtime.InteropServices;\npublic class ZylaraScroll {{ [DllImport(\"user32.dll\")] public static extern bool SetCursorPos(int X,int Y); [DllImport(\"user32.dll\")] public static extern void mouse_event(uint f,uint dx,uint dy,uint d,IntPtr e); }}\n'@; \
-                     [ZylaraScroll]::SetCursorPos({x},{y}); [ZylaraScroll]::mouse_event(0x0800,0,0,{delta},[IntPtr]::Zero)"
-                );
-                let output = sh(
-                    data_dir,
-                    "powershell",
-                    powershell(&script),
-                    Duration::from_secs(10),
-                )
-                .await?;
-                if output.exit_code != Some(0) {
-                    anyhow::bail!("COMPUTER_SCROLL_FAILED: {}", output.stderr.trim());
-                }
+                let _ = (data_dir, conversation_id);
+                return tokio::task::spawn_blocking(move || win::scroll(x, y, delta))
+                    .await
+                    .map_err(|error| anyhow::anyhow!("COMPUTER_SCROLL_FAILED: {error}"))?;
             }
             #[cfg(not(windows))]
             {
@@ -852,21 +657,14 @@ pub async fn scroll(
             }
         }
         ComputerBackend::Docker => {
-            ensure_container(settings, data_dir, conversation_id).await?;
-            let button = if delta > 0 { "4" } else { "5" };
-            let clicks = (delta.unsigned_abs() / 120).max(1).min(20);
-            let output = docker_exec(
+            docker::request(
                 settings,
                 data_dir,
                 conversation_id,
-                &format!(
-                    "DISPLAY=:99 xdotool mousemove {x} {y} click --repeat {clicks} {button}"
-                ),
+                "scroll",
+                serde_json::json!({ "x": x, "y": y, "delta": delta }),
             )
             .await?;
-            if output.exit_code != Some(0) {
-                anyhow::bail!("COMPUTER_SCROLL_FAILED: {}", output.stderr.trim());
-            }
         }
     }
     Ok(())
@@ -883,19 +681,10 @@ pub async fn move_pointer(
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
-                let script = format!(
-                    "Add-Type @'\nusing System; using System.Runtime.InteropServices;\npublic class ZylaraMove {{ [DllImport(\"user32.dll\")] public static extern bool SetCursorPos(int X,int Y); }}\n'@; [ZylaraMove]::SetCursorPos({x},{y})"
-                );
-                let output = sh(
-                    data_dir,
-                    "powershell",
-                    powershell(&script),
-                    Duration::from_secs(10),
-                )
-                .await?;
-                if output.exit_code != Some(0) {
-                    anyhow::bail!("COMPUTER_MOVE_FAILED: {}", output.stderr.trim());
-                }
+                let _ = (data_dir, conversation_id);
+                return tokio::task::spawn_blocking(move || win::move_pointer(x, y))
+                    .await
+                    .map_err(|error| anyhow::anyhow!("COMPUTER_MOVE_FAILED: {error}"))?;
             }
             #[cfg(not(windows))]
             {
@@ -903,17 +692,14 @@ pub async fn move_pointer(
             }
         }
         ComputerBackend::Docker => {
-            ensure_container(settings, data_dir, conversation_id).await?;
-            let output = docker_exec(
+            docker::request(
                 settings,
                 data_dir,
                 conversation_id,
-                &format!("DISPLAY=:99 xdotool mousemove {x} {y}"),
+                "move",
+                serde_json::json!({ "x": x, "y": y }),
             )
             .await?;
-            if output.exit_code != Some(0) {
-                anyhow::bail!("COMPUTER_MOVE_FAILED: {}", output.stderr.trim());
-            }
         }
     }
     Ok(())
@@ -928,17 +714,10 @@ pub async fn clipboard_read(
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
-                let output = sh(
-                    data_dir,
-                    "powershell",
-                    powershell("Get-Clipboard -Raw"),
-                    Duration::from_secs(10),
-                )
-                .await?;
-                if output.exit_code != Some(0) {
-                    anyhow::bail!("COMPUTER_CLIPBOARD_FAILED: {}", output.stderr.trim());
-                }
-                Ok(output.stdout)
+                let _ = (data_dir, conversation_id);
+                return tokio::task::spawn_blocking(win::clipboard_read)
+                    .await
+                    .map_err(|error| anyhow::anyhow!("COMPUTER_CLIPBOARD_FAILED: {error}"))?;
             }
             #[cfg(not(windows))]
             {
@@ -946,16 +725,19 @@ pub async fn clipboard_read(
             }
         }
         ComputerBackend::Docker => {
-            ensure_container(settings, data_dir, conversation_id).await?;
-            let output = docker_exec(settings, data_dir, conversation_id, "xclip -selection clipboard -o")
-                .await?;
-            if output.exit_code != Some(0) {
-                anyhow::bail!(
-                    "COMPUTER_CLIPBOARD_FAILED: {}",
-                    output.stderr.trim()
-                );
-            }
-            Ok(output.stdout)
+            let value = docker::request(
+                settings,
+                data_dir,
+                conversation_id,
+                "clipboard_read",
+                serde_json::json!({}),
+            )
+            .await?;
+            Ok(value
+                .get("text")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("")
+                .to_string())
         }
     }
 }
@@ -973,17 +755,11 @@ pub async fn clipboard_write(
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
-                let script = format!("Set-Clipboard -Value '{}'", ps_quote(text));
-                let output = sh(
-                    data_dir,
-                    "powershell",
-                    powershell(&script),
-                    Duration::from_secs(10),
-                )
-                .await?;
-                if output.exit_code != Some(0) {
-                    anyhow::bail!("COMPUTER_CLIPBOARD_FAILED: {}", output.stderr.trim());
-                }
+                let _ = (data_dir, conversation_id);
+                let text = text.to_string();
+                return tokio::task::spawn_blocking(move || win::clipboard_write(&text))
+                    .await
+                    .map_err(|error| anyhow::anyhow!("COMPUTER_CLIPBOARD_FAILED: {error}"))?;
             }
             #[cfg(not(windows))]
             {
@@ -991,20 +767,14 @@ pub async fn clipboard_write(
             }
         }
         ComputerBackend::Docker => {
-            ensure_container(settings, data_dir, conversation_id).await?;
-            let output = docker_exec(
+            docker::request(
                 settings,
                 data_dir,
                 conversation_id,
-                &format!("printf '%s' {} | xclip -selection clipboard", sh_quote(text)),
+                "clipboard_write",
+                serde_json::json!({ "text": text }),
             )
             .await?;
-            if output.exit_code != Some(0) {
-                anyhow::bail!(
-                    "COMPUTER_CLIPBOARD_FAILED: {}",
-                    output.stderr.trim()
-                );
-            }
         }
     }
     Ok(())
@@ -1019,24 +789,11 @@ pub async fn focus(
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
-                let pid = window_id
-                    .parse::<u32>()
-                    .map_err(|_| anyhow::anyhow!(crate::i18n::t(
-                        "computer.errors.windowId"
-                    )))?;
-                let script = format!(
-                    "(New-Object -ComObject WScript.Shell).AppActivate({pid}) | Out-Null"
-                );
-                let output = sh(
-                    data_dir,
-                    "powershell",
-                    powershell(&script),
-                    Duration::from_secs(10),
-                )
-                .await?;
-                if output.exit_code != Some(0) {
-                    anyhow::bail!("COMPUTER_FOCUS_FAILED: {}", output.stderr.trim());
-                }
+                let _ = (data_dir, conversation_id);
+                let window_id = window_id.to_string();
+                return tokio::task::spawn_blocking(move || win::focus(&window_id))
+                    .await
+                    .map_err(|error| anyhow::anyhow!("COMPUTER_FOCUS_FAILED: {error}"))?;
             }
             #[cfg(not(windows))]
             {
@@ -1044,14 +801,14 @@ pub async fn focus(
             }
         }
         ComputerBackend::Docker => {
-            ensure_container(settings, data_dir, conversation_id).await?;
-            let output = docker_exec(                settings,                data_dir,                conversation_id,
-                &format!("DISPLAY=:99 wmctrl -ia {}", sh_quote(window_id)),
+            docker::request(
+                settings,
+                data_dir,
+                conversation_id,
+                "focus",
+                serde_json::json!({ "windowId": window_id }),
             )
             .await?;
-            if output.exit_code != Some(0) {
-                anyhow::bail!("COMPUTER_FOCUS_FAILED: {}", output.stderr.trim());
-            }
         }
     }
     Ok(())
@@ -1083,14 +840,12 @@ pub async fn remove_container(
     data_dir: &Path,
     conversation_id: &str,
 ) -> anyhow::Result<()> {
+    let container = container_for(settings, conversation_id);
+    docker::forget(&container);
     let output = sh(
         data_dir,
         "docker",
-        vec![
-            "rm".into(),
-            "-f".into(),
-            container_for(settings, conversation_id),
-        ],
+        vec!["rm".into(), "-f".into(), container],
         Duration::from_secs(30),
     )
     .await?;
@@ -1101,7 +856,7 @@ pub async fn remove_container(
 }
 
 pub async fn verify_stream_support(settings: &Settings, data_dir: &Path, conversation_id: &str) -> anyhow::Result<()> {
-    let result = docker_exec(settings, data_dir, conversation_id, "command -v socat >/dev/null && test -x /usr/local/bin/zylara-clear-input && test -f /tmp/x11vnc-view.log && test -f /tmp/x11vnc-control.log").await?;
+    let result = docker_exec(settings, data_dir, conversation_id, "command -v socat >/dev/null && test -x /usr/local/bin/zylara-clear-input && test -x /usr/local/bin/zylara-agent && test -f /tmp/x11vnc-view.log && test -f /tmp/x11vnc-control.log").await?;
     if result.exit_code != Some(0) {
         anyhow::bail!(crate::i18n::t("computer.errors.imageOutdated"));
     }
@@ -1224,60 +979,6 @@ pub async fn ensure_container(
     Ok(())
 }
 
-#[cfg(windows)]
-fn sendkeys_escape(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for ch in text.chars() {
-        match ch {
-            '+' | '^' | '%' | '~' | '(' | ')' | '{' | '}' | '[' | ']' => {
-                out.push('{');
-                out.push(ch);
-                out.push('}');
-            }
-            _ => out.push(ch),
-        }
-    }
-    out
-}
-
-#[cfg(windows)]
-fn sendkeys_combo(combo: &str) -> String {
-    let mut prefix = String::new();
-    let mut key = String::new();
-    for part in combo.split('+') {
-        let part = part.trim();
-        if part.is_empty() {
-            continue;
-        }
-        if part.eq_ignore_ascii_case("ctrl") || part.eq_ignore_ascii_case("control") {
-            prefix.push('^');
-        } else if part.eq_ignore_ascii_case("alt") {
-            prefix.push('%');
-        } else if part.eq_ignore_ascii_case("shift") {
-            prefix.push('+');
-        } else {
-            key = part.to_string();
-        }
-    }
-    let key = match key.to_ascii_lowercase().as_str() {
-        "enter" | "return" => "{ENTER}".to_string(),
-        "tab" => "{TAB}".to_string(),
-        "esc" | "escape" => "{ESC}".to_string(),
-        "space" => " ".to_string(),
-        "backspace" => "{BACKSPACE}".to_string(),
-        "delete" => "{DELETE}".to_string(),
-        "up" => "{UP}".to_string(),
-        "down" => "{DOWN}".to_string(),
-        "left" => "{LEFT}".to_string(),
-        "right" => "{RIGHT}".to_string(),
-        "home" => "{HOME}".to_string(),
-        "end" => "{END}".to_string(),
-        other if other.len() == 1 => other.to_uppercase(),
-        other => format!("{{{}}}", other.to_uppercase()),
-    };
-    format!("{prefix}{key}")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1342,14 +1043,6 @@ mod tests {
         assert!(is_sensitive_title("Windows Security"));
         assert!(!is_sensitive_title("Visual Studio Code — src/main.rs"));
         assert!(!is_sensitive_title("Notepad"));
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn sendkeys_escapes_special_characters() {
-        assert_eq!(sendkeys_escape("a+b"), "a{+}b");
-        assert_eq!(sendkeys_combo("CTRL+SHIFT+S"), "^+S");
-        assert_eq!(sendkeys_combo("ENTER"), "{ENTER}");
     }
 
     #[tokio::test]

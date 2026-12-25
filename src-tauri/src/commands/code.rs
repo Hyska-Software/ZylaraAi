@@ -779,7 +779,10 @@ fn rule_from_request(
         crate::domain::ApprovalDetail::Secret { path }
         | crate::domain::ApprovalDetail::Outside { path } => ("glob".to_string(), path.clone()),
         crate::domain::ApprovalDetail::ComputerAction { target, .. } => {
-            ("exact".to_string(), target.clone())
+            // `approve()` prefixes the canonical grant key (`app:<proc>` /
+            // `host:<domain>`) before the human-readable target.
+            let canonical = target.split(" · ").next().unwrap_or(target).trim();
+            ("exact".to_string(), canonical.to_string())
         }
         crate::domain::ApprovalDetail::Other { text } => ("exact".to_string(), text.clone()),
     };

@@ -152,6 +152,10 @@ pub struct BrowserSnapshot {
     pub screenshot: Option<String>,
     pub width: u32,
     pub height: u32,
+    /// Observation generation. Ref-based actions from a unified tool must
+    /// present it; a newer snapshot invalidates older refs.
+    #[serde(default)]
+    pub generation: String,
     pub captured_at: i64,
 }
 
@@ -163,6 +167,7 @@ struct BrowserSession {
     download_dir: PathBuf,
     active_tab: Mutex<Option<String>>,
     refs: Mutex<HashMap<String, Vec<BrowserElement>>>,
+    generations: Mutex<HashMap<String, String>>,
     held_input: Mutex<HashMap<String, HeldInput>>,
 }
 
@@ -510,7 +515,7 @@ impl BrowserManager {
             self.sessions.lock().insert(conversation_id.to_owned(), BrowserSession {
                 child, port, executable: "cdp-protocol-stub".into(), profile_dir: self.profile_dir(conversation_id),
                 download_dir: downloads.clone(), active_tab: Mutex::new(None), refs: Mutex::new(HashMap::new()),
-                held_input: Mutex::new(HashMap::new()),
+                generations: Mutex::new(HashMap::new()), held_input: Mutex::new(HashMap::new()),
             });
             if let Err(error) = self.configure_download_dir(port, &downloads).await {
                 self.close(conversation_id);
@@ -551,6 +556,7 @@ impl BrowserManager {
             download_dir: downloads.clone(),
             active_tab: Mutex::new(None),
             refs: Mutex::new(HashMap::new()),
+            generations: Mutex::new(HashMap::new()),
             held_input: Mutex::new(HashMap::new()),
         };
         self.sessions
@@ -582,16 +588,20 @@ impl BrowserManager {
         let Some(mut session) = self.sessions.lock().remove(conversation_id) else {
             return false;
         };
+        let port = session.port;
         let _ = session.child.kill();
         let _ = session.child.wait();
+        evict_cdp_port(port);
         true
     }
 
     pub fn close_all(&self) {
         let mut sessions = self.sessions.lock();
         for (_, mut session) in sessions.drain() {
+            let port = session.port;
             let _ = session.child.kill();
             let _ = session.child.wait();
+            evict_cdp_port(port);
         }
     }
 
@@ -649,6 +659,22 @@ impl BrowserManager {
             .get(conversation_id)
             .and_then(|session| session.active_tab.lock().clone());
         self.tabs_of(port, active.as_deref()).await
+    }
+
+    /// URL of the active tab (or a specific tab) without opening a CDP socket.
+    /// Used to bind standing browser grants to the current host.
+    pub async fn active_url(&self, conversation_id: &str, tab_id: Option<&str>) -> Option<String> {
+        let (port, _) = self.session_port(conversation_id).await.ok()?;
+        let active = self
+            .sessions
+            .lock()
+            .get(conversation_id)
+            .and_then(|session| session.active_tab.lock().clone());
+        let tabs = self.tabs_of(port, active.as_deref()).await.ok()?;
+        tabs.iter()
+            .find(|tab| tab_id.map_or(tab.active, |id| tab.id == id))
+            .or_else(|| tabs.first())
+            .map(|tab| tab.url.clone())
     }
 
     pub async fn new_tab(
@@ -742,6 +768,7 @@ impl BrowserManager {
         cdp_call(&ws, "Page.navigate", json!({ "url": target })).await?;
         self.activate_tab(conversation_id, &tab).await?;
         self.wait_ready(&ws).await;
+        self.invalidate_generation(conversation_id, Some(&tab));
         Ok(target)
     }
 
@@ -879,6 +906,45 @@ impl BrowserManager {
         ))
     }
 
+    async fn page_meta_viewport(&self, ws: &str) -> Result<(String, String, u32, u32), String> {
+        let value = cdp_call(
+            ws,
+            "Runtime.evaluate",
+            json!({
+                "expression": "({url: location.href, title: document.title, width: window.innerWidth, height: window.innerHeight})",
+                "returnByValue": true,
+            }),
+        )
+        .await?;
+        let result = value.get("result").and_then(|value| value.get("value"));
+        let width = result
+            .and_then(|value| value.get("width"))
+            .and_then(Value::as_f64)
+            .filter(|value| *value > 0.0)
+            .map(|value| value.round() as u32)
+            .unwrap_or(1280);
+        let height = result
+            .and_then(|value| value.get("height"))
+            .and_then(Value::as_f64)
+            .filter(|value| *value > 0.0)
+            .map(|value| value.round() as u32)
+            .unwrap_or(820);
+        Ok((
+            result
+                .and_then(|value| value.get("url"))
+                .and_then(Value::as_str)
+                .unwrap_or("about:blank")
+                .to_string(),
+            result
+                .and_then(|value| value.get("title"))
+                .and_then(Value::as_str)
+                .unwrap_or("Nova aba")
+                .to_string(),
+            width,
+            height,
+        ))
+    }
+
     pub async fn snapshot(
         &self,
         conversation_id: &str,
@@ -915,9 +981,6 @@ impl BrowserManager {
                 .and_then(|value| value.get("value"))
                 .and_then(Value::as_str)
                 .unwrap_or("");
-            if name.trim().is_empty() && role.trim().is_empty() {
-                continue;
-            }
             let Some(backend) = node.get("backendDOMNodeId").and_then(Value::as_i64) else {
                 continue;
             };
@@ -930,13 +993,18 @@ impl BrowserManager {
                     | "checkbox"
                     | "radio"
                     | "combobox"
+                    | "listbox"
+                    | "option"
                     | "menuitem"
                     | "tab"
                     | "switch"
                     | "slider"
                     | "spinbutton"
+                    | "disclosure triangle"
             );
-            if !interactive && name.trim().is_empty() {
+            if !interactive {
+                // Static text belongs to browser_extract; keeping it here used
+                // to fill the 200-node budget before the actual controls.
                 continue;
             }
             let value = node
@@ -966,10 +1034,15 @@ impl BrowserManager {
                 backend_node_id: backend,
             });
         }
+        let generation = uuid::Uuid::new_v4().to_string();
         if let Some(session) = self.sessions.lock().get(conversation_id) {
             session.refs.lock().insert(tab.clone(), elements.clone());
+            session.generations.lock().insert(tab.clone(), generation.clone());
         }
-        let meta = self.page_meta(&ws).await.unwrap_or_default();
+        let (url, title, width, height) = self
+            .page_meta_viewport(&ws)
+            .await
+            .unwrap_or_else(|_| ("about:blank".into(), "Nova aba".into(), 1280, 820));
         let shot = cdp_call(
             &ws,
             "Page.captureScreenshot",
@@ -979,14 +1052,41 @@ impl BrowserManager {
         .ok()
         .and_then(|value| value.get("data").and_then(Value::as_str).map(str::to_string));
         Ok(BrowserSnapshot {
-            url: meta.0,
-            title: meta.1,
+            url,
+            title,
             elements,
             screenshot: shot,
-            width: 1280,
-            height: 820,
+            width,
+            height,
+            generation,
             captured_at: crate::domain::now_ms(),
         })
+    }
+
+    /// Drops the current observation generation after a mutating action so the
+    /// next ref-based action must call `computer_observe` again.
+    pub fn invalidate_generation(&self, conversation_id: &str, tab_id: Option<&str>) {
+        if let Some(session) = self.sessions.lock().get(conversation_id) {
+            let tab = tab_id
+                .map(str::to_string)
+                .or_else(|| session.active_tab.lock().clone());
+            if let Some(tab) = tab {
+                session.generations.lock().remove(&tab);
+            }
+        }
+    }
+
+    /// Latest observation generation for a tab (used by the unified tools).
+    pub fn generation(&self, conversation_id: &str, tab_id: Option<&str>) -> Option<String> {
+        let sessions = self.sessions.lock();
+        let generation = {
+            let session = sessions.get(conversation_id)?;
+            let tab = tab_id
+                .map(str::to_string)
+                .or_else(|| session.active_tab.lock().clone())?;
+            session.generations.lock().get(&tab).cloned()
+        };
+        generation
     }
 
     fn lookup_ref(
@@ -1025,71 +1125,43 @@ impl BrowserManager {
             None => self.active_tab_id(conversation_id, port).await?,
         };
         let ws = self.tab_ws(port, Some(&tab)).await?;
-        let mut client = CdpClient::connect(&ws).await?;
-        let center = element_center(&mut client, element.backend_node_id).await;
-        if let Some((x, y)) = center {
-            client
-                .call(
-                    "Input.dispatchMouseEvent",
-                    json!({
-                        "type": "mouseMoved",
-                        "x": x,
-                        "y": y,
-                    }),
-                )
-                .await?;
-            client
-                .call(
-                    "Input.dispatchMouseEvent",
-                    json!({
-                        "type": "mousePressed",
-                        "x": x,
-                        "y": y,
-                        "button": "left",
-                        "clickCount": 1,
-                        "buttons": 1,
-                    }),
-                )
-                .await?;
-            client
-                .call(
-                    "Input.dispatchMouseEvent",
-                    json!({
-                        "type": "mouseReleased",
-                        "x": x,
-                        "y": y,
-                        "button": "left",
-                        "clickCount": 1,
-                        "buttons": 0,
-                    }),
-                )
-                .await?;
-        } else {
-            // Some AX nodes have no layout box (e.g. an element inside a
-            // closed shadow root); the DOM click fallback is still useful and
-            // is explicit in the result.
-            let object = client
-                .call(
-                    "DOM.resolveNode",
-                    json!({ "backendNodeId": element.backend_node_id }),
-                )
-                .await?;
-            let object_id = object
-                .get("object")
-                .and_then(|value| value.get("objectId"))
-                .and_then(Value::as_str)
-                .ok_or_else(|| crate::i18n::t("computer.browser.refWithoutObject").to_string())?;
-            client
-                .call(
-                    "Runtime.callFunctionOn",
-                    json!({
-                        "objectId": object_id,
-                        "functionDeclaration": "function(){ this.click(); }",
-                        "returnByValue": true,
-                    }),
-                )
-                .await?;
-        }
+        let center = element_center(&ws, element.backend_node_id).await;
+        let Some((x, y)) = center else {
+            return Err(crate::i18n::t("computer.browser.elementNotVisible").to_string());
+        };
+        cdp_call(
+            &ws,
+            "Input.dispatchMouseEvent",
+            json!({ "type": "mouseMoved", "x": x, "y": y }),
+        )
+        .await?;
+        cdp_call(
+            &ws,
+            "Input.dispatchMouseEvent",
+            json!({
+                "type": "mousePressed",
+                "x": x,
+                "y": y,
+                "button": "left",
+                "clickCount": 1,
+                "buttons": 1,
+            }),
+        )
+        .await?;
+        cdp_call(
+            &ws,
+            "Input.dispatchMouseEvent",
+            json!({
+                "type": "mouseReleased",
+                "x": x,
+                "y": y,
+                "button": "left",
+                "clickCount": 1,
+                "buttons": 0,
+            }),
+        )
+        .await?;
+        self.invalidate_generation(conversation_id, Some(&tab));
         Ok(element)
     }
 
@@ -1110,46 +1182,41 @@ impl BrowserManager {
             None => self.active_tab_id(conversation_id, port).await?,
         };
         let ws = self.tab_ws(port, Some(&tab)).await?;
-        let mut client = CdpClient::connect(&ws).await?;
-        let object = client
-            .call(
-                "DOM.resolveNode",
-                json!({ "backendNodeId": element.backend_node_id }),
-            )
-            .await?;
+        let object = cdp_call(
+            &ws,
+            "DOM.resolveNode",
+            json!({ "backendNodeId": element.backend_node_id }),
+        )
+        .await?;
         let object_id = object
             .get("object")
             .and_then(|value| value.get("objectId"))
             .and_then(Value::as_str)
             .ok_or_else(|| crate::i18n::t("computer.browser.refWithoutObject").to_string())?;
-        client
-            .call(
-                "Runtime.callFunctionOn",
-                json!({
-                    "objectId": object_id,
-                    "functionDeclaration": "function(){ this.focus(); }",
-                    "returnByValue": true,
-                }),
-            )
-            .await?;
-        client
-            .call(
-                "Input.insertText",
-                json!({ "text": text }),
-            )
-            .await?;
+        cdp_call(
+            &ws,
+            "Runtime.callFunctionOn",
+            json!({
+                "objectId": object_id,
+                "functionDeclaration": "function(){ this.focus(); if (typeof this.select === 'function') { try { this.select(); } catch (e) {} } }",
+                "returnByValue": true,
+            }),
+        )
+        .await?;
+        cdp_call(&ws, "Input.insertText", json!({ "text": text })).await?;
         // React/controlled inputs usually listen to input/change; the native
         // insertText already emits input, this keeps change listeners useful.
-        client
-            .call(
-                "Runtime.callFunctionOn",
-                json!({
-                    "objectId": object_id,
-                    "functionDeclaration": "function(){ this.dispatchEvent(new Event('change', {bubbles:true})); }",
-                    "returnByValue": true,
-                }),
-            )
-            .await?;
+        cdp_call(
+            &ws,
+            "Runtime.callFunctionOn",
+            json!({
+                "objectId": object_id,
+                "functionDeclaration": "function(){ this.dispatchEvent(new Event('change', {bubbles:true})); }",
+                "returnByValue": true,
+            }),
+        )
+        .await?;
+        self.invalidate_generation(conversation_id, Some(&tab));
         Ok(element)
     }
 
@@ -1168,39 +1235,38 @@ impl BrowserManager {
             None => self.active_tab_id(conversation_id, port).await?,
         };
         let ws = self.tab_ws(port, Some(&tab)).await?;
-        let mut client = CdpClient::connect(&ws).await?;
-        client
-            .call(
-                "Input.dispatchMouseEvent",
-                json!({ "type": "mouseMoved", "x": x, "y": y }),
-            )
-            .await?;
-        client
-            .call(
-                "Input.dispatchMouseEvent",
-                json!({
-                    "type": "mousePressed",
-                    "x": x,
-                    "y": y,
-                    "button": "left",
-                    "clickCount": 1,
-                    "buttons": 1,
-                }),
-            )
-            .await?;
-        client
-            .call(
-                "Input.dispatchMouseEvent",
-                json!({
-                    "type": "mouseReleased",
-                    "x": x,
-                    "y": y,
-                    "button": "left",
-                    "clickCount": 1,
-                    "buttons": 0,
-                }),
-            )
-            .await?;
+        cdp_call(
+            &ws,
+            "Input.dispatchMouseEvent",
+            json!({ "type": "mouseMoved", "x": x, "y": y }),
+        )
+        .await?;
+        cdp_call(
+            &ws,
+            "Input.dispatchMouseEvent",
+            json!({
+                "type": "mousePressed",
+                "x": x,
+                "y": y,
+                "button": "left",
+                "clickCount": 1,
+                "buttons": 1,
+            }),
+        )
+        .await?;
+        cdp_call(
+            &ws,
+            "Input.dispatchMouseEvent",
+            json!({
+                "type": "mouseReleased",
+                "x": x,
+                "y": y,
+                "button": "left",
+                "clickCount": 1,
+                "buttons": 0,
+            }),
+        )
+        .await?;
         Ok(())
     }
 
@@ -1277,19 +1343,24 @@ impl BrowserManager {
             None => self.active_tab_id(conversation_id, port).await?,
         };
         let ws = self.tab_ws(port, Some(&tab)).await?;
-        let mut client = CdpClient::connect(&ws).await?;
-        client
-            .call(
-                "Input.dispatchMouseEvent",
-                json!({
-                    "type": "mouseWheel",
-                    "x": 640,
-                    "y": 410,
-                    "deltaX": 0,
-                    "deltaY": delta,
-                }),
-            )
-            .await?;
+        let (width, height) = self
+            .page_meta_viewport(&ws)
+            .await
+            .map(|(_, _, width, height)| (width.max(1) as f64, height.max(1) as f64))
+            .unwrap_or((1280.0, 820.0));
+        cdp_call(
+            &ws,
+            "Input.dispatchMouseEvent",
+            json!({
+                "type": "mouseWheel",
+                "x": width / 2.0,
+                "y": height / 2.0,
+                "deltaX": 0,
+                "deltaY": delta,
+            }),
+        )
+        .await?;
+        self.invalidate_generation(conversation_id, Some(&tab));
         Ok(())
     }
 
@@ -1306,15 +1377,15 @@ impl BrowserManager {
             None => self.active_tab_id(conversation_id, port).await?,
         };
         let ws = self.tab_ws(port, Some(&tab)).await?;
-        let mut client = CdpClient::connect(&ws).await?;
-        if let Some((x, y)) = element_center(&mut client, element.backend_node_id).await {
-            client
-                .call(
-                    "Input.dispatchMouseEvent",
-                    json!({ "type": "mouseMoved", "x": x, "y": y }),
-                )
-                .await?;
+        if let Some((x, y)) = element_center(&ws, element.backend_node_id).await {
+            cdp_call(
+                &ws,
+                "Input.dispatchMouseEvent",
+                json!({ "type": "mouseMoved", "x": x, "y": y }),
+            )
+            .await?;
         }
+        self.invalidate_generation(conversation_id, Some(&tab));
         Ok(element)
     }
 
@@ -1332,29 +1403,31 @@ impl BrowserManager {
             None => self.active_tab_id(conversation_id, port).await?,
         };
         let ws = self.tab_ws(port, Some(&tab)).await?;
-        let mut client = CdpClient::connect(&ws).await?;
-        let object = client
-            .call(
-                "DOM.resolveNode",
-                json!({ "backendNodeId": element.backend_node_id }),
-            )
-            .await?;
+        let object = cdp_call(
+            &ws,
+            "DOM.resolveNode",
+            json!({ "backendNodeId": element.backend_node_id }),
+        )
+        .await?;
         let object_id = object
             .get("object")
             .and_then(|value| value.get("objectId"))
             .and_then(Value::as_str)
             .ok_or_else(|| crate::i18n::t("computer.browser.refWithoutObject").to_string())?;
-        client
-            .call(
-                "Runtime.callFunctionOn",
-                json!({
-                    "objectId": object_id,
-                    "functionDeclaration": "function(value){ this.value = value; this.dispatchEvent(new Event('input', {bubbles:true})); this.dispatchEvent(new Event('change', {bubbles:true})); }",
-                    "arguments": [{ "value": value }],
-                    "returnByValue": true,
-                }),
-            )
-            .await?;
+        // Use the native prototype setter so React/Vue controlled inputs see
+        // the change; direct `this.value = ...` bypasses their value tracker.
+        cdp_call(
+            &ws,
+            "Runtime.callFunctionOn",
+            json!({
+                "objectId": object_id,
+                "functionDeclaration": "function(value){ let proto = this instanceof HTMLSelectElement ? HTMLSelectElement.prototype : (this instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype); let descriptor = Object.getOwnPropertyDescriptor(proto, 'value'); if (descriptor && descriptor.set) { descriptor.set.call(this, value); } else { this.value = value; } this.dispatchEvent(new Event('input', {bubbles:true})); this.dispatchEvent(new Event('change', {bubbles:true})); }",
+                "arguments": [{ "value": value }],
+                "returnByValue": true,
+            }),
+        )
+        .await?;
+        self.invalidate_generation(conversation_id, Some(&tab));
         Ok(element)
     }
 
@@ -1372,13 +1445,13 @@ impl BrowserManager {
             None => self.active_tab_id(conversation_id, port).await?,
         };
         let ws = self.tab_ws(port, Some(&tab)).await?;
-        let mut client = CdpClient::connect(&ws).await?;
-        client
-            .call(
-                "DOM.setFileInputFiles",
-                json!({ "files": [path], "backendNodeId": element.backend_node_id }),
-            )
-            .await?;
+        cdp_call(
+            &ws,
+            "DOM.setFileInputFiles",
+            json!({ "files": [path], "backendNodeId": element.backend_node_id }),
+        )
+        .await?;
+        self.invalidate_generation(conversation_id, Some(&tab));
         Ok(element)
     }
 
@@ -1393,10 +1466,8 @@ impl BrowserManager {
             None => self.active_tab_id(conversation_id, port).await?,
         };
         let ws = self.tab_ws(port, Some(&tab)).await?;
-        let mut client = CdpClient::connect(&ws).await?;
-        client
-            .call("Input.insertText", json!({ "text": text }))
-            .await?;
+        cdp_call(&ws, "Input.insertText", json!({ "text": text })).await?;
+        self.invalidate_generation(conversation_id, Some(&tab));
         Ok(())
     }
 
@@ -1412,47 +1483,34 @@ impl BrowserManager {
             None => self.active_tab_id(conversation_id, port).await?,
         };
         let ws = self.tab_ws(port, Some(&tab)).await?;
-        let (code, vk) = match key {
-            "Enter" | "Return" => ("Enter", 13),
-            "Tab" => ("Tab", 9),
-            "Escape" | "Esc" => ("Escape", 27),
-            "Backspace" => ("Backspace", 8),
-            "ArrowUp" => ("ArrowUp", 38),
-            "ArrowDown" => ("ArrowDown", 40),
-            "ArrowLeft" => ("ArrowLeft", 37),
-            "ArrowRight" => ("ArrowRight", 39),
-            "Space" => ("Space", 32),
-            other => {
-                return Err(crate::i18n::t_args(
-                    "computer.browser.keyUnsupported",
-                    &[("key", other)],
-                ));
-            }
-        };
-        cdp_call(
-            &ws,
-            "Input.dispatchKeyEvent",
-            json!({
-                "type": "keyDown",
-                "key": key,
-                "code": code,
-                "windowsVirtualKeyCode": vk,
-                "nativeVirtualKeyCode": vk,
-            }),
-        )
-        .await?;
+        let spec = press_key_spec(key)?;
+        let mut down = json!({
+            "type": if spec.text.is_some() { "keyDown" } else { "rawKeyDown" },
+            "key": spec.key,
+            "code": spec.code,
+            "windowsVirtualKeyCode": spec.vk,
+            "nativeVirtualKeyCode": spec.vk,
+            "modifiers": spec.modifiers,
+        });
+        if let Some(text) = &spec.text {
+            down["text"] = json!(text);
+            down["unmodifiedText"] = json!(text);
+        }
+        cdp_call(&ws, "Input.dispatchKeyEvent", down).await?;
         cdp_call(
             &ws,
             "Input.dispatchKeyEvent",
             json!({
                 "type": "keyUp",
-                "key": key,
-                "code": code,
-                "windowsVirtualKeyCode": vk,
-                "nativeVirtualKeyCode": vk,
+                "key": spec.key,
+                "code": spec.code,
+                "windowsVirtualKeyCode": spec.vk,
+                "nativeVirtualKeyCode": spec.vk,
+                "modifiers": spec.modifiers,
             }),
         )
         .await?;
+        self.invalidate_generation(conversation_id, Some(&tab));
         Ok(())
     }
 
@@ -1509,6 +1567,7 @@ impl BrowserManager {
             .collect();
         self.click(conversation_id, tab_id, reference).await?;
         let started = Instant::now();
+        let mut previous: Option<(std::path::PathBuf, u64)> = None;
         while started.elapsed() < Duration::from_secs(20) {
             if let Ok(entries) = std::fs::read_dir(&dir) {
                 for entry in entries.flatten() {
@@ -1516,14 +1575,28 @@ impl BrowserManager {
                     if before.contains(&path) || !path.is_file() {
                         continue;
                     }
+                    let name = path.file_name().map(|value| value.to_string_lossy().to_string()).unwrap_or_default();
+                    let lower = name.to_ascii_lowercase();
+                    if lower.ends_with(".crdownload")
+                        || lower.ends_with(".part")
+                        || lower.ends_with(".tmp")
+                        || lower.ends_with(".download")
+                    {
+                        // Chromium keeps this suffix until the download is complete.
+                        continue;
+                    }
                     let size = entry.metadata().map(|meta| meta.len()).unwrap_or(0);
-                    if size > 0 {
+                    if size == 0 {
+                        continue;
+                    }
+                    if previous.as_ref().is_some_and(|(prev_path, prev_size)| *prev_path == path && *prev_size == size) {
                         return Ok(json!({
                             "path": path.to_string_lossy(),
-                            "name": path.file_name().map(|name| name.to_string_lossy().to_string()),
+                            "name": name,
                             "size": size,
                         }));
                     }
+                    previous = Some((path, size));
                 }
             }
             tokio::time::sleep(Duration::from_millis(250)).await;
@@ -1600,20 +1673,150 @@ pub fn normalize_navigation(raw: &str) -> Result<String, String> {
     Ok(format!("https://duckduckgo.com/?q={query}"))
 }
 
-async fn element_center(client: &mut CdpClient, backend_node_id: i64) -> Option<(f64, f64)> {
-    let _ = client
-        .call(
-            "DOM.scrollIntoViewIfNeeded",
-            json!({ "backendNodeId": backend_node_id }),
-        )
-        .await;
-    let model = client
-        .call(
-            "DOM.getBoxModel",
-            json!({ "backendNodeId": backend_node_id }),
-        )
-        .await
-        .ok()?;
+struct PressSpec {
+    key: String,
+    code: String,
+    vk: i32,
+    modifiers: u32,
+    text: Option<String>,
+}
+
+/// Parses `Enter`, `Escape`, `Ctrl+A`, `Shift+Tab`, `F5`, single characters,
+/// and similar combinations into a CDP key event description.
+fn press_key_spec(raw: &str) -> Result<PressSpec, String> {
+    const ALT: u32 = 1;
+    const CTRL: u32 = 2;
+    const META: u32 = 4;
+    const SHIFT: u32 = 8;
+    let parts: Vec<&str> = raw
+        .split('+')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .collect();
+    if parts.is_empty() {
+        return Err(crate::i18n::t_args(
+            "computer.browser.keyUnsupported",
+            &[("key", raw)],
+        ));
+    }
+    let mut modifiers = 0u32;
+    for modifier in &parts[..parts.len() - 1] {
+        match modifier.to_ascii_lowercase().as_str() {
+            "alt" | "option" => modifiers |= ALT,
+            "ctrl" | "control" => modifiers |= CTRL,
+            "meta" | "cmd" | "command" | "win" => modifiers |= META,
+            "shift" => modifiers |= SHIFT,
+            other => {
+                return Err(crate::i18n::t_args(
+                    "computer.browser.keyUnsupported",
+                    &[("key", other)],
+                ));
+            }
+        }
+    }
+    let last = parts[parts.len() - 1];
+    let lower = last.to_ascii_lowercase();
+    const NAMED: &[(&str, &str, &str, i32)] = &[
+        ("enter", "Enter", "Enter", 13),
+        ("return", "Enter", "Enter", 13),
+        ("tab", "Tab", "Tab", 9),
+        ("escape", "Escape", "Escape", 27),
+        ("esc", "Escape", "Escape", 27),
+        ("backspace", "Backspace", "Backspace", 8),
+        ("bksp", "Backspace", "Backspace", 8),
+        ("delete", "Delete", "Delete", 46),
+        ("del", "Delete", "Delete", 46),
+        ("insert", "Insert", "Insert", 45),
+        ("ins", "Insert", "Insert", 45),
+        ("arrowup", "ArrowUp", "ArrowUp", 38),
+        ("up", "ArrowUp", "ArrowUp", 38),
+        ("arrowdown", "ArrowDown", "ArrowDown", 40),
+        ("down", "ArrowDown", "ArrowDown", 40),
+        ("arrowleft", "ArrowLeft", "ArrowLeft", 37),
+        ("left", "ArrowLeft", "ArrowLeft", 37),
+        ("arrowright", "ArrowRight", "ArrowRight", 39),
+        ("right", "ArrowRight", "ArrowRight", 39),
+        ("space", " ", "Space", 32),
+        ("home", "Home", "Home", 36),
+        ("end", "End", "End", 35),
+        ("pageup", "PageUp", "PageUp", 33),
+        ("pgup", "PageUp", "PageUp", 33),
+        ("pagedown", "PageDown", "PageDown", 34),
+        ("pgdn", "PageDown", "PageDown", 34),
+        ("f1", "F1", "F1", 112),
+        ("f2", "F2", "F2", 113),
+        ("f3", "F3", "F3", 114),
+        ("f4", "F4", "F4", 115),
+        ("f5", "F5", "F5", 116),
+        ("f6", "F6", "F6", 117),
+        ("f7", "F7", "F7", 118),
+        ("f8", "F8", "F8", 119),
+        ("f9", "F9", "F9", 120),
+        ("f10", "F10", "F10", 121),
+        ("f11", "F11", "F11", 122),
+        ("f12", "F12", "F12", 123),
+    ];
+    let (key, code, vk): (String, String, i32) = if let Some((_, key, code, vk)) =
+        NAMED.iter().find(|(name, ..)| *name == lower)
+    {
+        ((*key).to_string(), (*code).to_string(), *vk)
+    } else {
+        let mut chars = last.chars();
+        let (Some(ch), None) = (chars.next(), chars.next()) else {
+            return Err(crate::i18n::t_args(
+                "computer.browser.keyUnsupported",
+                &[("key", last)],
+            ));
+        };
+        if !ch.is_ascii() {
+            return Err(crate::i18n::t_args(
+                "computer.browser.keyUnsupported",
+                &[("key", last)],
+            ));
+        }
+        if ch.is_ascii_alphabetic() {
+            let upper = ch.to_ascii_uppercase();
+            let key = if modifiers & SHIFT != 0 {
+                upper.to_string()
+            } else {
+                ch.to_ascii_lowercase().to_string()
+            };
+            (key, format!("Key{upper}"), upper as i32)
+        } else if let Some(digit) = ch.to_digit(10) {
+            (ch.to_string(), format!("Digit{digit}"), ch as i32)
+        } else {
+            // Punctuation: CDP accepts the literal key with its VK code.
+            (ch.to_string(), "Unidentified".to_string(), 0)
+        }
+    };
+    let text = if modifiers == 0 && last.chars().count() == 1 {
+        Some(last.to_string())
+    } else {
+        None
+    };
+    Ok(PressSpec {
+        key,
+        code,
+        vk,
+        modifiers,
+        text,
+    })
+}
+
+async fn element_center(ws: &str, backend_node_id: i64) -> Option<(f64, f64)> {
+    let _ = cdp_call(
+        ws,
+        "DOM.scrollIntoViewIfNeeded",
+        json!({ "backendNodeId": backend_node_id }),
+    )
+    .await;
+    let model = cdp_call(
+        ws,
+        "DOM.getBoxModel",
+        json!({ "backendNodeId": backend_node_id }),
+    )
+    .await
+    .ok()?;
     let content = model
         .get("model")
         .and_then(|value| value.get("content"))
@@ -1805,9 +2008,51 @@ impl CdpClient {
     }
 }
 
+type SharedCdp = std::sync::Arc<tokio::sync::Mutex<CdpClient>>;
+
+fn cdp_connections() -> &'static Mutex<HashMap<String, SharedCdp>> {
+    static POOL: OnceLock<Mutex<HashMap<String, SharedCdp>>> = OnceLock::new();
+    POOL.get_or_init(Default::default)
+}
+
+async fn pooled_cdp(ws_url: &str) -> Result<SharedCdp, String> {
+    if let Some(existing) = cdp_connections().lock().get(ws_url).cloned() {
+        return Ok(existing);
+    }
+    let client = CdpClient::connect(ws_url).await?;
+    let shared: SharedCdp = std::sync::Arc::new(tokio::sync::Mutex::new(client));
+    let mut pool = cdp_connections().lock();
+    Ok(pool
+        .entry(ws_url.to_string())
+        .or_insert_with(|| shared.clone())
+        .clone())
+}
+
+fn evict_cdp(ws_url: &str) {
+    cdp_connections().lock().remove(ws_url);
+}
+
+fn evict_cdp_port(port: u16) {
+    let prefix = format!("ws://127.0.0.1:{port}/");
+    let local = format!("ws://localhost:{port}/");
+    cdp_connections()
+        .lock()
+        .retain(|url, _| !url.starts_with(&prefix) && !url.starts_with(&local));
+}
+
+/// Multiplexes requests over one persistent WebSocket per target instead of
+/// opening a new connection for every CDP call. A broken connection is evicted
+/// so the next call reconnects.
 async fn cdp_call(ws_url: &str, method: &str, params: Value) -> Result<Value, String> {
-    let mut client = CdpClient::connect(ws_url).await?;
-    client.call(method, params).await
+    let shared = pooled_cdp(ws_url).await?;
+    let result = {
+        let mut client = shared.lock().await;
+        client.call(method, params).await
+    };
+    if result.is_err() {
+        evict_cdp(ws_url);
+    }
+    result
 }
 
 async fn release_held_input<F, Fut>(held: &HeldInput, mut dispatch: F) -> Result<(), String>
@@ -1829,19 +2074,9 @@ where
 async fn focus_process(pid: u32) {
     #[cfg(windows)]
     {
-        let script = format!(
-            "$ws = New-Object -ComObject WScript.Shell; [void]$ws.AppActivate({pid})"
-        );
-        let mut command = tokio::process::Command::new("powershell");
-        command
-            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-        let _ = command.status().await;
+        // Headless browser has no window; focusing its owning process is only
+        // a best-effort courtesy when a human takes over the embedded view.
+        let _ = tokio::task::spawn_blocking(move || crate::computer::win::focus_pid(pid)).await;
     }
     #[cfg(not(windows))]
     {
@@ -1893,18 +2128,20 @@ mod tests {
                 let fail = ws_fail.clone();
                 tokio::spawn(async move {
                     let Ok(mut ws) = tokio_tungstenite::accept_async(socket).await else { return };
-                    let Some(Ok(Message::Text(text))) = ws.next().await else { return };
-                    let request: Value = serde_json::from_str(&text).expect("request");
-                    let method = request["method"].as_str().unwrap_or("");
-                    if method == "Browser.setDownloadBehavior" {
-                        recorded.lock().push(request["params"]["downloadPath"].as_str().expect("download path").to_string());
+                    // Real CDP keeps the WebSocket open; the pool reuses it.
+                    while let Some(Ok(Message::Text(text))) = ws.next().await {
+                        let Ok(request) = serde_json::from_str::<Value>(&text) else { break };
+                        let method = request["method"].as_str().unwrap_or("");
+                        if method == "Browser.setDownloadBehavior" {
+                            recorded.lock().push(request["params"]["downloadPath"].as_str().expect("download path").to_string());
+                        }
+                        let response = if method == "Browser.setDownloadBehavior" && fail.swap(false, Ordering::SeqCst) {
+                            json!({"id":request["id"],"error":{"message":"rejected"}})
+                        } else if method == "Runtime.evaluate" {
+                            json!({"id":request["id"],"result":{"result":{"value":"complete"}}})
+                        } else { json!({"id":request["id"],"result":{}}) };
+                        if ws.send(Message::Text(response.to_string().into())).await.is_err() { break; }
                     }
-                    let response = if method == "Browser.setDownloadBehavior" && fail.swap(false, Ordering::SeqCst) {
-                        json!({"id":request["id"],"error":{"message":"rejected"}})
-                    } else if method == "Runtime.evaluate" {
-                        json!({"id":request["id"],"result":{"result":{"value":"complete"}}})
-                    } else { json!({"id":request["id"],"result":{}}) };
-                    let _ = ws.send(Message::Text(response.to_string().into())).await;
                 });
             }
         });
@@ -2031,40 +2268,41 @@ mod tests {
                 let state = ws_state.clone();
                 tokio::spawn(async move {
                     let Ok(mut ws) = tokio_tungstenite::accept_async(socket).await else { return };
-                    let Some(Ok(Message::Text(text))) = ws.next().await else { return };
-                    let Ok(request) = serde_json::from_str::<Value>(&text) else { return };
-                    let event = request["params"]["type"].as_str().unwrap_or("");
-                    let method = request["method"].as_str().unwrap_or("");
-                    let valid = match event {
-                        "keyDown" | "keyUp" => method == "Input.dispatchKeyEvent",
-                        "mousePressed" | "mouseReleased" => method == "Input.dispatchMouseEvent",
-                        _ => false,
-                    } && !(event == "keyUp" && request["params"].get("text").is_some());
-                    if !valid {
-                        let _ = ws.send(Message::Text(json!({ "id": request["id"], "error": { "message": "invalid input event" } }).to_string().into())).await;
-                        return;
-                    }
-                    match event {
-                        "keyDown" => {
-                            state.key.store(true, Ordering::SeqCst);
-                            if state.fail_down.swap(false, Ordering::SeqCst) { return; }
+                    while let Some(Ok(Message::Text(text))) = ws.next().await {
+                        let Ok(request) = serde_json::from_str::<Value>(&text) else { return };
+                        let event = request["params"]["type"].as_str().unwrap_or("");
+                        let method = request["method"].as_str().unwrap_or("");
+                        let valid = match event {
+                            "keyDown" | "keyUp" => method == "Input.dispatchKeyEvent",
+                            "mousePressed" | "mouseReleased" => method == "Input.dispatchMouseEvent",
+                            _ => false,
+                        } && !(event == "keyUp" && request["params"].get("text").is_some());
+                        if !valid {
+                            let _ = ws.send(Message::Text(json!({ "id": request["id"], "error": { "message": "invalid input event" } }).to_string().into())).await;
+                            return;
                         }
-                        "keyUp" => {
-                            if state.fail_up.swap(false, Ordering::SeqCst) {
+                        match event {
+                            "keyDown" => {
+                                state.key.store(true, Ordering::SeqCst);
+                                if state.fail_down.swap(false, Ordering::SeqCst) { return; }
+                            }
+                            "keyUp" => {
+                                if state.fail_up.swap(false, Ordering::SeqCst) {
+                                    state.key.store(false, Ordering::SeqCst);
+                                    return;
+                                }
+                                if state.pause_up.swap(false, Ordering::SeqCst) {
+                                    state.release_started.notify_one();
+                                    state.resume_release.notified().await;
+                                }
                                 state.key.store(false, Ordering::SeqCst);
-                                return;
                             }
-                            if state.pause_up.swap(false, Ordering::SeqCst) {
-                                state.release_started.notify_one();
-                                state.resume_release.notified().await;
-                            }
-                            state.key.store(false, Ordering::SeqCst);
+                            "mousePressed" => state.button.store(true, Ordering::SeqCst),
+                            "mouseReleased" => state.button.store(false, Ordering::SeqCst),
+                            _ => {},
                         }
-                        "mousePressed" => state.button.store(true, Ordering::SeqCst),
-                        "mouseReleased" => state.button.store(false, Ordering::SeqCst),
-                        _ => {},
+                        if ws.send(Message::Text(json!({ "id": request["id"], "result": {} }).to_string().into())).await.is_err() { return; }
                     }
-                    let _ = ws.send(Message::Text(json!({ "id": request["id"], "result": {} }).to_string().into())).await;
                 });
             }
         });
@@ -2095,7 +2333,7 @@ mod tests {
             child, port: http_port, executable: "cdp-protocol-stub".into(),
             profile_dir: temp.path().to_path_buf(), download_dir: temp.path().to_path_buf(),
             active_tab: Mutex::new(Some("tab-1".into())), refs: Mutex::new(HashMap::new()),
-            held_input: Mutex::new(HashMap::new()),
+            generations: Mutex::new(HashMap::new()), held_input: Mutex::new(HashMap::new()),
         });
         struct Cleanup { manager: Arc<BrowserManager>, conversation: String, ws: tokio::task::JoinHandle<()>, http: tokio::task::JoinHandle<()> }
         impl Drop for Cleanup {
@@ -2297,6 +2535,25 @@ mod tests {
     #[test]
     fn profile_ids_are_sanitized() {
         assert_eq!(BrowserManager::safe_id("conv/../x y"), "conv----x-y");
+    }
+
+    #[test]
+    fn press_key_spec_supports_combos_named_keys_and_characters() {
+        let combo = press_key_spec("Ctrl+A").expect("ctrl+a");
+        assert_eq!(combo.key, "a");
+        assert_eq!(combo.code, "KeyA");
+        assert_eq!(combo.modifiers, 2);
+        assert!(combo.text.is_none());
+        let enter = press_key_spec("Enter").expect("enter");
+        assert_eq!(enter.key, "Enter");
+        assert_eq!(enter.vk, 13);
+        let f5 = press_key_spec("F5").expect("f5");
+        assert_eq!(f5.vk, 116);
+        let letter = press_key_spec("x").expect("char");
+        assert_eq!(letter.text.as_deref(), Some("x"));
+        assert_eq!(letter.code, "KeyX");
+        assert!(press_key_spec("").is_err());
+        assert!(press_key_spec("Ctrl+NotAKey").is_err());
     }
 
     #[tokio::test]

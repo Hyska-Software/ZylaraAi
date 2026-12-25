@@ -1298,7 +1298,14 @@ pub async fn summarize_manual_for_conversation(
         let read_only = ["computer_screenshot", "computer_windows", "computer_ui_tree"];
         for definition in crate::tools::code::computer::definitions() {
             let allowed_by_capability = agent.as_ref().is_some_and(|agent| {
-                if definition.name == "browser_open" {
+                if matches!(
+                    definition.name.as_str(),
+                    "computer_observe" | "computer_act"
+                ) {
+                    agent.capabilities.computer_use
+                        || agent.capabilities.screen_capture
+                        || agent.capabilities.browser_use
+                } else if definition.name == "browser_open" {
                     agent.capabilities.browser_use
                 } else {
                     agent.capabilities.computer_use

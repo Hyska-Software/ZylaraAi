@@ -730,7 +730,15 @@
     "actions": {
       "controlTaken": "Tomaste el control",
       "controlReleased": "Control devuelto al agente",
+      "observe": "Observó la pantalla o la página",
+      "act": "Acción",
+      "actUnknown": "Realizó una acción en el ordenador",
       "screenshot": "Observó la pantalla",
+      "windows": "Enumeró ventanas",
+      "uiTree": "Leyó los elementos de la interfaz",
+      "wait": "Esperó a la interfaz",
+      "clipboard": "Usó el portapapeles",
+      "focus": "Enfocó una ventana",
       "click": "Hizo clic en el escritorio",
       "type": "Escribió en el escritorio",
       "key": "Usó una tecla",
@@ -742,6 +750,12 @@
       "browserSnapshot": "Observó la página",
       "browserClick": "Hizo clic en la página",
       "browserType": "Escribió en la página",
+      "press": "Usó una tecla en la página",
+      "hover": "Pasó el ratón por un elemento",
+      "select": "Seleccionó una opción",
+      "upload": "Subió un archivo",
+      "extract": "Leyó la página",
+      "tabs": "Enumeró las pestañas",
       "browserDownload": "Descargó un archivo"
     }
   },

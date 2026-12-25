@@ -27,8 +27,8 @@ Open **Settings → Agents → Private desktop (computer use)**:
 | **Download image** | Pulls it before the first session |
 | **Start Docker** | Starts the daemon and waits up to 120 seconds for it |
 | **Computer use container** | Shows the container state |
-| **Actions per turn** | Default 20 |
-| **Actions per hour** | Default 120 |
+| **Actions per turn** | Default 120 (mutating actions) |
+| **Actions per hour** | Default 600 (mutating actions) |
 | **Clean up containers** | Removes stopped containers and leftovers |
 | **Diagnostics** | Checks Docker, the image and the container |
 
@@ -42,21 +42,30 @@ Per agent, the **Works in** selector sets the environment: **Automatic**, **Priv
 
 | Action | Notes |
 | --- | --- |
-| Screenshot, window list, accessibility tree | Reading the state of the desktop |
-| Click, double-click, right-click, move, drag, scroll | Pointer control |
-| Type text, press keys, focus a window | Keyboard control |
+| Observe desktop or browser | `computer_observe` returns an annotated screenshot, element refs and an observation generation |
+| Click, double-click, right-click, move, drag, scroll | Pointer control (`computer_act`) |
+| Type text, press keys, focus a window | Keyboard control (`computer_act`) |
 | Wait | Pauses for the UI to settle |
 | Clipboard read/write | Explicit actions |
 | Browser (CDP) | An isolated browser, controlled through the controlled-browser capability |
+
+Each grounded action must present the generation from the latest `computer_observe`; after a
+mutating action the agent observes again before the next ref-based step. On Windows the desktop
+backend is native (no PowerShell per action); the private desktop uses a persistent agent inside
+the container. The legacy fine-grained tools stay callable for compatibility but are no longer
+shown to models.
 
 Each step is a tool call, so the thinking block shows exactly what the agent did and in which
 order.
 
 ## Approvals and limits
 
-- Outside **Autonomous**, every action raises an approval card (**Allow** / **Deny**) with no
-  persistent grant: you approve the action, not the session.
-- **Actions per turn** and **Actions per hour** cap the loop; the defaults are 20 and 120.
+- Outside **Autonomous**, an action raises an approval card (**Allow once** / **Deny**). You can
+  also grant **Always for this session** or **Always for this agent**; the grant is scoped to one
+  application or host, never workspace/global, and an explicit deny rule always wins.
+- **Actions per turn** and **Actions per hour** cap the loop; the defaults are 120 and 600 and
+  count only mutating actions. Observations, waits, extracts and snapshots do not consume the
+  budget.
 - Sensitive windows are denied by a built-in list, and **Settings → Agents** adds allow and
   deny lists for desktop apps and for browser hosts.
 - An audit trail records actions; typed text is not stored.
@@ -83,5 +92,8 @@ The Screen tab is interactive when you need it:
 - The image is large; the first download can take a while, and the container starts on demand.
 - Computer use does not replace the Code tools: for file work, a workspace is faster and more
   reliable.
+- The CDP-controlled browser is a separate headless process per conversation; Chromium opened by
+  the agent inside the private desktop is operated through screenshots and pointer/keyboard
+  events for now.
 
 Next: [Plugins](/docs/plugins).

@@ -672,18 +672,18 @@ pub(crate) async fn policy_check(
                 risk,
                 preview: None,
                 options: if risk == RiskClass::Computer {
-                    vec![
-                        ApprovalOption {
-                            id: "allow".into(),
-                            label: crate::i18n::t("approvals.allowOnce"),
-                            scope: None,
-                        },
-                        ApprovalOption {
-                            id: "deny".into(),
-                            label: crate::i18n::t("approvals.deny"),
-                            scope: None,
-                        },
-                    ]
+                    // Screen control can be granted for this conversation or
+                    // persona, never workspace/global: the target is an app or
+                    // a host, and the grant is intentionally narrow.
+                    crate::policy::approval::standard_options()
+                        .into_iter()
+                        .filter(|option| {
+                            matches!(
+                                option.id.as_str(),
+                                "allow" | "deny" | "allow_agent" | "allow_session"
+                            )
+                        })
+                        .collect()
                 } else {
                     crate::policy::approval::standard_options()
                 },

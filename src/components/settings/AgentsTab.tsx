@@ -526,10 +526,10 @@ export function AgentsTab() {
               type="number"
               min={1}
               max={200}
-              defaultValue={settings.computerMaxActionsPerTurn ?? 20}
+              defaultValue={settings.computerMaxActionsPerTurn ?? 120}
               aria-label={t('agents.computer.actionsPerTurn.aria')}
               onBlur={(event) => {
-                const value = Math.max(1, Math.min(200, Number(event.target.value) || 20));
+                const value = Math.max(1, Math.min(200, Number(event.target.value) || 120));
                 void saveSettings({ computerMaxActionsPerTurn: value });
               }}
             />
@@ -543,10 +543,10 @@ export function AgentsTab() {
               type="number"
               min={1}
               max={2000}
-              defaultValue={settings.computerMaxActionsPerHour ?? 120}
+              defaultValue={settings.computerMaxActionsPerHour ?? 600}
               aria-label={t('agents.computer.actionsPerHour.aria')}
               onBlur={(event) => {
-                const value = Math.max(1, Math.min(2_000, Number(event.target.value) || 120));
+                const value = Math.max(1, Math.min(2_000, Number(event.target.value) || 600));
                 void saveSettings({ computerMaxActionsPerHour: value });
               }}
             />

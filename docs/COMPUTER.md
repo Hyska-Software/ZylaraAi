@@ -1,8 +1,10 @@
 # Computer use — contract
 
-> Status: local Windows backend + graphical Docker. Per-action approval with
-> screenshot, durable audit, rate limit, control banner and screenshot
-> sent to vision models. No mouse/keyboard automation without consent.
+> Status: native Windows backend (SendInput/GDI/UI Automation) + graphical
+> Docker with a persistent `zylara-agent` channel. Per-action approval with
+> screenshot, durable audit, rate limit, control banner and screenshot sent to
+> vision models. No mouse/keyboard automation without consent; standing grants
+> are scoped to the session/persona and to one app or host.
 
 ## Capabilities
 
@@ -18,24 +20,40 @@ catalog when the corresponding capability is on.
 
 ## Tools (Code profile)
 
+The model-facing catalog has two tools. The legacy `computer_*`/`browser_*`
+names remain executable for one compatibility release but are no longer
+advertised in the prompt.
+
 | Tool | Approval | Effect |
 | --- | --- | --- |
-| `computer_screenshot` | no (read) | PNG in `<app-data>/computer/<conversation>/`, dimensions and image for vision models |
-| `computer_windows` | no (read) | lists id/title/app of the windows |
-| `computer_ui_tree` | no (read) | accessibility tree (name/type/bounds/id) |
-| `computer_click` | outside Autonomous | move + left/right/middle click |
-| `computer_type` | outside Autonomous | types into focus; approval shows only the length |
-| `computer_key` | outside Autonomous | key combination |
-| `computer_focus` | outside Autonomous | focuses a window by id |
-| `browser_open` | outside Autonomous | opens http(s) in the default browser (local) or Chromium (Docker); the page is operated by the tools above |
+| `computer_observe` | no (read) | captures the desktop (`target=desktop`) or the controlled browser (`target=browser`), returns a generation token, an annotated screenshot (set-of-marks boxes with ref labels) and groundable elements |
+| `computer_act` | outside Autonomous | one grounded action (`click`, `double_click`, `right_click`, `drag`, `scroll`, `move`, `type`, `key`, `wait`, `focus`, `clipboard`, `open`, `navigate`, `tabs`, `extract`, `hover`, `select`, `upload`, `download`) using the observation generation; ref-based actions reject stale generations (`COMPUTER_STALE_OBSERVATION`) |
+
+Desktop observations use the UI Automation tree (actionable roles with
+bounds/refs, password fields flagged) and a numbered overlay. Browser
+observations use the CDP accessibility tree (interactive controls only) and
+report the real viewport. A successful mutating action invalidates the
+generation; the agent observes again before the next ref-based step.
+
+Legacy tools (still callable): `computer_screenshot`, `computer_windows`,
+`computer_ui_tree`, `computer_click`, `computer_drag`, `computer_scroll`,
+`computer_move`, `computer_wait`, `computer_clipboard`, `computer_type`,
+`computer_key`, `computer_focus`, `browser_open`, `browser_navigate`,
+`browser_snapshot`, `browser_click`, `browser_type`, `browser_press`,
+`browser_scroll`, `browser_hover`, `browser_select`, `browser_upload`,
+`browser_wait`, `browser_extract`, `browser_tabs`, `browser_download`.
 
 `RiskClass::Computer` produces `Ask` outside Autonomous mode; in Autonomous the
-action runs directly. The card uses
-`ApprovalDetail::ComputerAction` with action, target, coordinates/URL, text
-length (never the text) and target screenshot via
-`computer_screenshot_preview`. The options are **Allow once** and **Deny**;
-there is no persistent grant. Without an approval channel the tool fails closed
-(`APPROVAL_UNAVAILABLE`).
+action runs directly. The card uses `ApprovalDetail::ComputerAction` with
+action, target, coordinates/URL, text length (never the text) and target
+screenshot via `computer_screenshot_preview`. Options are **Allow once**,
+**Deny**, and scoped grants **Always for this agent / Always for this session**;
+grants are bound to a canonical target (`app:<process>` for desktop actions,
+`host:<domain>` for browser actions), deny rules always win, and
+workspace/global grants are intentionally not offered for screen control.
+Without an approval channel the tool fails closed (`APPROVAL_UNAVAILABLE`).
+The foreground window is re-checked after the approval wait before input, so a
+window that changed while the card was open is refused.
 
 ## Audit and limits
 
@@ -43,9 +61,10 @@ there is no persistent grant. Without an approval channel the tool fails closed
   turn, tool, target (coordinates/URL/length), decision, result and error.
 - They never record typed text, screenshot bytes or secrets; the preview reads the
   file in `<app-data>/computer` and the renderer only receives a validated data URL.
-- `computer_max_actions_per_turn` (default 20) and
-  `computer_max_actions_per_hour` (default 120) fail before approval with
-  `COMPUTER_RATE_LIMIT`.
+- `computer_max_actions_per_turn` (default 120) and
+  `computer_max_actions_per_hour` (default 600) count **mutating** actions only
+  (observations, waits, extracts and snapshots do not consume the budget) and
+  fail before approval with `COMPUTER_RATE_LIMIT`.
 - The first action opens the session; the end of the turn (`done`/error/cancellation)
   closes the session. Commands: `list_computer_actions`,
   `list_computer_sessions`, `list_active_computer_sessions`,
@@ -60,12 +79,20 @@ there is no persistent grant. Without an approval channel the tool fails closed
 
 ### Local (Windows)
 
-- Screenshot via `System.Drawing`/`System.Windows.Forms` (virtual screen).
-- Input via `user32` `SetCursorPos`/`mouse_event` and `SendKeys`.
-- Windows via `Get-Process`; focus via `WScript.Shell.AppActivate`.
-- UI tree via UI Automation (`UIAutomationClient`).
+- Screenshot via GDI `BitBlt`/`CreateDIBSection` (DPI-aware virtual screen;
+  protected/DRM surfaces may appear black and are not bypassed).
+- Input via `SendInput` (`SetCursorPos`, mouse buttons including middle, Unicode
+  keyboard input with batching, drag interpolation, key combinations with
+  modifiers/Win key).
+- Windows via `EnumWindows`; focus via `SetForegroundWindow` (legacy PID ids are
+  still accepted; new ids are HWND values).
+- UI tree via UI Automation COM in a dedicated MTA call (actionable roles,
+  bounds, enabled, password flag; capped at 200 elements).
+- Clipboard via `arboard`; the live local stream encodes JPEG frames directly
+  from the native capture (120 ms interval, no PowerShell).
 - Requires a trusted workspace at runtime (a folder chosen by the user or an
   internal folder created by the application per conversation).
+- No PowerShell/process-per-action on the hot path.
 
 ### Docker
 
@@ -86,11 +113,26 @@ there is no persistent grant. Without an approval channel the tool fails closed
   A WebSocket bridge on loopback, with a random single-use token, forwards
   the bytes via `docker exec`/`socat`. No graphical port of the container is
   published on the host and the flow also works with the Docker network disabled.
-- The agent runs `scrot`/`xdotool`/`wmctrl` via `docker exec`.
+- One persistent `docker exec -i <container> python3 /usr/local/bin/zylara-agent
+  --stdio` process per conversation speaks JSON lines; screenshots (`scrot`),
+  input (`xdotool`), windows (`wmctrl`), clipboard (`xclip`) and `open_url`
+  reuse that channel instead of spawning `docker exec`/`docker cp` per action.
+- `verify_stream_support` and the Screen panel require the agent binary; an
+  older image reports `COMPUTER_STREAM_IMAGE_OUTDATED` and must be updated in
+  Settings → Agents → Private desktop.
+- The isolated container's desktop browser is opened by `open_url` inside the
+  container (screenshot/xdotool path). The CDP-controlled headless browser
+  remains a separate per-conversation process; browser tools do not yet tunnel
+  CDP into the graphical container.
 
 ## Images for the model
 
-- `computer_screenshot` returns up to 2 images per turn in `ToolOutcome.images`.
+- `computer_observe` (and legacy `computer_screenshot`/`browser_snapshot`)
+  returns an annotated image in `ToolOutcome.images`; the per-turn budget is 64
+  new images.
+- For replay, only the last 2 tool-result observations are re-sent as pixels;
+  older screenshots stay in history as text/paths, so long tasks keep vision
+  without growing the context quadratically. User attachments are untouched.
 - The harness resizes to 1280 px and saves JPEG in
   `<app-data>/tool-images/<uuid>.jpg`; the DB stores **only path/metadata**.
 - Vision models receive the image in the tool result (Anthropic:
@@ -102,7 +144,18 @@ there is no persistent grant. Without an approval channel the tool fails closed
 ### CDP browser
 
 `browser_open` opens a **local** Chromium/Edge session in **headless** mode
-(profile isolated per conversation, random CDP port on loopback). The browser does not
+(profile isolated per conversation, random CDP port on loopback). CDP requests
+reuse one persistent WebSocket per tab (`cdp_call` pool) instead of reconnecting
+per call. Snapshots keep only interactive accessibility nodes and return a
+generation token; clicks dispatch `Input.dispatchMouseEvent` and fail with
+`BROWSER_ELEMENT_NOT_VISIBLE` instead of falling back to `this.click()`;
+`select` uses the native prototype setter; `press` accepts modifiers and named
+keys (`Ctrl+A`, `F5`, `Shift+Tab`); downloads wait until the final file is
+stable and ignore `.crdownload`/`.part`/`.tmp`. After every browser action the
+active URL is re-validated against the host policy (redirects, popups and JS
+navigation), and a forbidden host is parked on `about:blank`
+(`BROWSER_URL_FORBIDDEN`). This is an action-level check, not a request-level
+network firewall. The browser does not
 open any system window: the page is drawn by the CDP screencast inside
 the agent panel **Browser** tab, which also provides tabs, address bar
 and human control. The page tools are:
@@ -272,10 +325,16 @@ recording keys, text, clipboard or frames.
 
 ## Tests
 
-- `computer::tests` (backend by settings, SendKeys escaping).
-- `policy::tests::computer_control_asks_outside_autonomous_and_is_allowed_inside_it`.
-- `db::tests::computer_audit_records_actions_without_text_and_counts_limits`.
-- `harness::tests::tool_screenshots_are_persisted_as_paths_and_replayed_only_for_vision_models`.
+- `computer::tests` (backend by settings, sensitive titles) and
+  `computer::win::tests` (key combo parser, UIA role mapping; the ignored
+  `native_windows_capture_tree_and_windows_smoke` captures the real desktop).
+- `policy::tests::computer_session_grant_skips_the_prompt_only_for_its_target`
+  and `computer_deny_rule_wins_over_allow_and_only_session_or_agent_rules_can_allow`.
+- `db::tests::computer_audit_records_actions_without_text_and_counts_limits` and
+  `computer_mutation_counters_ignore_read_only_observations`.
+- `harness::tests::tool_screenshots_are_persisted_as_paths_and_replayed_only_for_vision_models`
+  and `replay_keeps_only_the_latest_tool_observations_as_pixels`.
+- `tools::code::computer::tests` (unified audit redaction, SoM observation parsing/annotation).
 - `providers::*::tests` (image blocks per protocol).
 - `computer::browser::tests` (http/https URL, sanitized profile, CDP refs,
   host/private/metadata allow/deny and transfer with a simulated CDP server,
