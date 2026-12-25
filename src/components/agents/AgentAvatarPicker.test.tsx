@@ -113,11 +113,89 @@ describe('AgentAvatarPicker', () => {
     ).toBe('false');
   });
 
+  it('escolhe uma cor predefinida para o rosto e mantém a cor do corpo', () => {
+    const onChange = renderPicker({ ...DEFAULT_AGENT_AVATAR, faceColor: '#ed4245' });
+    openTab('Cor');
+    expect(
+      screen.getByRole('button', { name: 'Cor do rosto Vermelho' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      screen.getByRole('button', { name: 'Cor Vermelho' }).getAttribute('aria-pressed'),
+    ).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Cor do rosto Azul' }));
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'mascot', color: 'blue', faceColor: '#5865f2' }),
+    );
+  });
+
+  it('volta o rosto para a cor automática de contraste', () => {
+    const onChange = renderPicker({ ...DEFAULT_AGENT_AVATAR, faceColor: '#5865f2' });
+    openTab('Cor');
+    const auto = screen.getByRole('button', {
+      name: 'Usar cor automática de contraste para o rosto',
+    });
+    expect(auto.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(auto);
+    const next = onChange.mock.calls[0][0] as AgentAvatar;
+    expect(next).not.toHaveProperty('faceColor');
+    expect(next).toMatchObject({ kind: 'mascot', color: 'blue' });
+  });
+
+  it('aplica uma cor personalizada ao rosto pelo seletor nativo', () => {
+    const onChange = renderPicker({ ...DEFAULT_AGENT_AVATAR, faceColor: '#5865f2' });
+    openTab('Cor');
+    const picker = screen.getByLabelText('Escolher cor personalizada do rosto');
+    expect(picker.getAttribute('type')).toBe('color');
+    expect((picker as HTMLInputElement).value).toBe('#5865f2');
+    fireEvent.change(picker, { target: { value: '#00c8ff' } });
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'mascot', faceColor: '#00c8ff' }),
+    );
+  });
+
+  it('aplica cor hexadecimal do rosto e sinaliza valor inválido', () => {
+    const onChange = renderPicker();
+    openTab('Cor');
+    const input = screen.getByLabelText('Cor hexadecimal do rosto');
+    fireEvent.change(input, { target: { value: '#0F8' } });
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ faceColor: '#00ff88' }),
+    );
+
+    fireEvent.change(input, { target: { value: 'roxo' } });
+    expect(screen.getByText('Use uma cor hexadecimal como #5865F2')).toBeTruthy();
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
   it('troca a expressão para feliz na aba Rosto', () => {
     const onChange = renderPicker();
     openTab('Rosto');
     fireEvent.click(screen.getByRole('button', { name: 'Expressão Feliz' }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ expression: 'happy' }));
+  });
+
+  it('troca o corpo para coroa e foguete', () => {
+    const onChange = renderPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'Corpo Coroa' }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ body: 'crown' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Corpo Foguete' }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ body: 'rocket' }));
+  });
+
+  it('seleciona uma nova cor predefinida índigo', () => {
+    const onChange = renderPicker();
+    openTab('Cor');
+    fireEvent.click(screen.getByRole('button', { name: 'Cor Índigo' }));
+    const next = onChange.mock.calls[0][0] as AgentAvatar;
+    expect(next).toMatchObject({ color: 'indigo' });
+    expect(next).not.toHaveProperty('colorCustom');
+  });
+
+  it('troca a expressão para ciclope na aba Rosto', () => {
+    const onChange = renderPicker();
+    openTab('Rosto');
+    fireEvent.click(screen.getByRole('button', { name: 'Expressão Ciclope' }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ expression: 'cyclops' }));
   });
 
   it('seleciona uma nova expressão empolgada', () => {

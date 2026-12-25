@@ -503,6 +503,17 @@ impl StructuredError {
                     structured.code = Some(code.to_string());
                 }
             }
+            // Google error envelopes carry `error.code` as the numeric HTTP
+            // status and the machine code in `error.status`. Only accept the
+            // stable ZylaraAI gateway codes here so direct Google statuses
+            // (RESOURCE_EXHAUSTED, ...) keep their existing classification.
+            if structured.code.is_none() {
+                if let Some(status) = object.get("status").and_then(Value::as_str) {
+                    if is_gateway_error_code(status) {
+                        structured.code = Some(status.to_string());
+                    }
+                }
+            }
             if let Some(param) = object.get("param").and_then(Value::as_str) {
                 if !param.trim().is_empty() {
                     structured.param = Some(param.to_string());
@@ -564,6 +575,27 @@ const CODE_USER_NOT_ELIGIBLE: &str = "subscription_sharing_user_not_eligible";
 const CODE_USAGE_LIMIT_EXCEEDED: &str = "subscription_sharing_usage_limit_exceeded";
 /// Raw provider code for "this route/method is not supported".
 const CODE_ROUTE_NOT_SUPPORTED: &str = "subscription_sharing_route_not_supported";
+
+/// Stable gateway codes emitted by the ZylaraAI API (normalized error envelope
+/// across all four wire protocols). Used to recognize Google's `error.status`
+/// without mistaking its canonical uppercase statuses for gateway codes.
+fn is_gateway_error_code(value: &str) -> bool {
+    matches!(
+        value,
+        "invalid_api_key"
+            | "insufficient_credits"
+            | "insufficient_credit"
+            | "quota_exceeded"
+            | "model_not_found"
+            | "model_unavailable"
+            | "protocol_not_supported"
+            | "catalog_not_ready"
+            | "rate_limited"
+            | "upstream_unavailable"
+            | "bad_request"
+            | "request_too_large"
+    )
+}
 /// Raw provider code for a request field the preview route rejects.
 const CODE_UNSUPPORTED_CAPABILITY: &str = "subscription_sharing_unsupported_capability";
 
@@ -586,6 +618,11 @@ pub enum ProviderError {
     ContextOverflow(StructuredError),
     #[error("insufficient credit: {0}")]
     InsufficientCredit(String),
+    /// The ZylaraAI monthly quota (or a user-configured spending cap) was hit:
+    /// 402 `quota_exceeded`. Distinct from insufficient credits so the UI can
+    /// offer "Ajustar cota" instead of "Comprar créditos"; never auto-retried.
+    #[error("quota exceeded: {0}")]
+    QuotaExceeded(StructuredError),
     #[error("network error: {0}")]
     Network(String),
     /// A deadline expired before/while the provider responded.
@@ -694,7 +731,13 @@ impl ProviderError {
                     Self::Unauthorized(excerpt)
                 }
             }
-            402 => Self::InsufficientCredit(format!("saldo/créditos insuficientes: {excerpt}")),
+            402 => {
+                if code == Some("quota_exceeded") {
+                    Self::QuotaExceeded(structured)
+                } else {
+                    Self::InsufficientCredit(format!("saldo/créditos insuficientes: {excerpt}"))
+                }
+            }
             403 => match code {
                 Some(CODE_USER_NOT_ELIGIBLE) => Self::PlanNotEligible(structured),
                 Some(CODE_ROUTE_NOT_SUPPORTED) => Self::RouteNotSupported(structured),
@@ -741,6 +784,11 @@ impl ProviderError {
                 .filter(|status| !status.trim().is_empty())
         });
         match stream_code {
+            Some("quota_exceeded") => Self::QuotaExceeded(structured),
+            Some("insufficient_credits") | Some("insufficient_credit") => {
+                let body = structured.message.clone();
+                Self::InsufficientCredit(format!("saldo/créditos insuficientes: {body}"))
+            }
             Some(CODE_USAGE_LIMIT_EXCEEDED) | Some("insufficient_quota") => {
                 Self::PlanLimit(structured)
             }
@@ -772,6 +820,7 @@ impl ProviderError {
             Self::BadRequest(_) => Some("bad_request"),
             Self::ContextOverflow(_) => Some("context_overflow"),
             Self::InsufficientCredit(_) => Some("insufficient_credit"),
+            Self::QuotaExceeded(_) => Some("quota_exceeded"),
             Self::Network(_) => Some("network"),
             Self::Timeout { .. } | Self::StreamStalled(_) => Some("timeout"),
             Self::StreamInterrupted(_) => Some("stream_interrupted"),
@@ -787,7 +836,8 @@ impl ProviderError {
             | Self::PlanNotEligible(error)
             | Self::UnsupportedCapability(error)
             | Self::AuthRequired(error)
-            | Self::RouteNotSupported(error) => error.code.as_deref(),
+            | Self::RouteNotSupported(error)
+            | Self::QuotaExceeded(error) => error.code.as_deref(),
             Self::Transient { code, .. } => code.as_deref(),
             _ => None,
         }
@@ -815,6 +865,7 @@ impl ProviderError {
             | Self::BadRequest(_)
             | Self::ContextOverflow(_)
             | Self::InsufficientCredit(_)
+            | Self::QuotaExceeded(_)
             | Self::Other(_)
             | Self::Cancelled
             | Self::PlanLimit(_)
@@ -854,6 +905,12 @@ impl ProviderError {
     /// uso" CTA instead (the limit may be the plan's or this app's).
     pub fn is_plan_limit(&self) -> bool {
         matches!(self, Self::PlanLimit(_))
+    }
+
+    /// ZylaraAI monthly quota exhausted (402 `quota_exceeded`): permanent,
+    /// distinct from insufficient credits so the UI offers the quota action.
+    pub fn is_quota_exceeded(&self) -> bool {
+        matches!(self, Self::QuotaExceeded(_))
     }
 
     /// The input exceeded the model context window: the only recovery is to
@@ -2999,5 +3056,86 @@ mod tests {
         }));
         assert!(matches!(error, ProviderError::Other(_)));
         assert!(error.to_string().contains("resposta falhou"));
+    }
+}
+
+#[cfg(test)]
+mod zylara_gateway_error_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn zylara_quota_and_credits_are_distinct_permanent_errors() {
+        let quota = ProviderError::from_http(
+            402,
+            r#"{"error":{"type":"quota_exceeded","code":"quota_exceeded","message":"Limite mensal atingido"}}"#,
+        );
+        assert!(matches!(quota, ProviderError::QuotaExceeded(_)), "{quota:?}");
+        assert!(quota.is_quota_exceeded());
+        assert_eq!(quota.code(), Some("quota_exceeded"));
+        assert_eq!(quota.provider_code(), Some("quota_exceeded"));
+        assert_eq!(quota.retry_class(), RetryClass::Permanent);
+        assert!(!quota.is_transient());
+        assert!(quota.to_string().contains("Limite mensal atingido"));
+
+        let credits = ProviderError::from_http(
+            402,
+            r#"{"error":{"type":"insufficient_credits","code":"insufficient_credits","message":"Sem créditos"}}"#,
+        );
+        assert!(matches!(credits, ProviderError::InsufficientCredit(_)));
+        assert_eq!(credits.code(), Some("insufficient_credit"));
+        assert_eq!(credits.retry_class(), RetryClass::Permanent);
+        assert!(!credits.is_quota_exceeded());
+        assert!(credits.to_string().contains("saldo/créditos insuficientes"));
+
+        // Anthropic-style envelope with the stable code field.
+        let anthropic = ProviderError::from_http(
+            402,
+            r#"{"type":"error","error":{"type":"quota_exceeded","code":"quota_exceeded","message":"quota"}}"#,
+        );
+        assert!(matches!(anthropic, ProviderError::QuotaExceeded(_)), "{anthropic:?}");
+    }
+
+    #[test]
+    fn google_gateway_status_recognizes_only_gateway_codes() {
+        let quota = ProviderError::from_http(
+            402,
+            r#"{"error":{"code":402,"message":"Limite mensal atingido","status":"quota_exceeded"}}"#,
+        );
+        assert!(matches!(quota, ProviderError::QuotaExceeded(_)), "{quota:?}");
+        assert_eq!(quota.provider_code(), Some("quota_exceeded"));
+
+        let credits = ProviderError::from_http(
+            402,
+            r#"{"error":{"code":402,"message":"Sem créditos","status":"insufficient_credits"}}"#,
+        );
+        assert!(matches!(credits, ProviderError::InsufficientCredit(_)));
+
+        // Canonical Google statuses must not become gateway provider codes.
+        let limited = ProviderError::from_http(
+            429,
+            r#"{"error":{"code":429,"message":"slow down","status":"RESOURCE_EXHAUSTED"}}"#,
+        );
+        assert!(matches!(limited, ProviderError::RateLimited { .. }));
+        assert_eq!(limited.provider_code(), None);
+        assert_eq!(limited.retry_class(), RetryClass::Transient);
+    }
+
+    #[test]
+    fn gateway_stream_errors_classify_credits_and_quota() {
+        let quota = ProviderError::from_stream_error(&json!({
+            "type": "error",
+            "error": { "type": "quota_exceeded", "code": "quota_exceeded", "message": "quota" }
+        }));
+        assert!(matches!(quota, ProviderError::QuotaExceeded(_)));
+        assert_eq!(quota.code(), Some("quota_exceeded"));
+
+        let credits = ProviderError::from_stream_error(&json!({
+            "type": "error",
+            "error": { "type": "insufficient_credits", "code": "insufficient_credits", "message": "no credits" }
+        }));
+        assert!(matches!(credits, ProviderError::InsufficientCredit(_)));
+        assert_eq!(credits.code(), Some("insufficient_credit"));
+        assert_eq!(credits.retry_class(), RetryClass::Permanent);
     }
 }

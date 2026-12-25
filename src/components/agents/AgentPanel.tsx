@@ -23,10 +23,12 @@ import {
   RightPanelTab,
   RightPanelTabStrip,
 } from '@/components/layout/RightPanelPrimitives';
+import { useResponsiveTabStripCompact } from '@/components/layout/useResponsiveTabStripCompact';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { PluginDockTabHost } from '@/components/plugins/ui/PluginDockTabHost';
 import { PluginDockTabStrip } from '@/components/plugins/ui/PluginDockTabStrip';
 import { dockTabsForLayout, isRedundantDockTabAction } from '@/lib/plugins/ui/dock';
+import { pluginLabel } from '@/lib/plugins/registry';
 import { usePluginUi } from '@/lib/plugins/ui/registry';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import {
@@ -244,7 +246,15 @@ export function AgentPanel() {
         return entry ? [entry] : [];
       });
   const activeTab = activeChannelId ? 'data' : tab;
-  const compactTabs = panelWidth < 430;
+  const tabContentKey = `${visibleTabs
+    .map((entry) => `${entry.id}:${t(entry.labelKey as never)}`)
+    .join('|')}|${pluginTabs
+    .map((entry) => `${entry.key}:${pluginLabel(entry.plugin, entry.titleKey, entry.title)}`)
+    .join('|')}`;
+  const { compact: compactTabs, trackRef: tabStripRef } = useResponsiveTabStripCompact({
+    contentKey: tabContentKey,
+    fallbackCompact: panelWidth < 430,
+  });
   // Order/set/compact signature: any change re-measures the sliding indicator.
   const tabStripLayoutKey = `${compactTabs ? 'compact' : 'wide'}:${visibleTabs.map((entry) => entry.id).join('|')}:${pluginTabs.map((entry) => entry.key).join('|')}:${pluginDockTabOrder.join('|')}`;
 
@@ -319,6 +329,7 @@ export function AgentPanel() {
               activeKey={activePluginDock ? `plugin:${activePluginDock}` : activeTab}
               layoutKey={tabStripLayoutKey}
               containerRef={sortable.containerRef}
+              trackRef={tabStripRef}
             >
               <div
                 role="tablist"

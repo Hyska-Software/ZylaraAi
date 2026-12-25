@@ -1,11 +1,12 @@
 /**
  * Chrome row of the Agentes layout (DESIGN §5).
  *
- * Every agent surface (home, team, routines, stats, channel) starts with this
- * 40px Clesson chrome row on non-thread surfaces. On a thread the single chrome
- * row is `AgentThreadHeader` (the same `LayoutTopRow` recipe as Code's session
- * header). It sits on the same flat surface as the window's center column (no
- * bottom divider, like Chat and Code), carries the current agent/view title in
+ * Non-conversation agent surfaces (team, overview, routines, stats, channel,
+ * editor, archived agent) start with this 40px Clesson chrome row. Active agent
+ * conversations replace it with `AgentTabsHeader` (the same `LayoutTopRow`
+ * recipe as Code's session tabs). It sits on the same flat surface as the
+ * window's center column (no bottom divider, like Chat and Code), carries the
+ * current agent/view title in
  * the shared 13px semibold chrome typography, and keeps the app chrome (brand
  * when the sidebar is hidden, global actions and the window-controls corner)
  * plus the single right-panel toggle.

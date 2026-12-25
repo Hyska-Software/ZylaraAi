@@ -83,7 +83,7 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('AgentHome — primary conversation', () => {
-  it('renders the Clesson agent welcome with dot grid, unframed hero and ui-card starters', async () => {
+  it('renders the Clesson agent welcome with dot grid, unframed hero and recents, without shortcut buttons or starters', async () => {
     useChatStore.setState({
       conversations: [conversation({ id: 'recent', title: 'Recent conversation' })],
       activeId: null,
@@ -96,9 +96,14 @@ describe('AgentHome — primary conversation', () => {
     render(<AgentHome agent={{ ...agent, starters: ['Organize my day'] }} />);
 
     expect(await screen.findByRole('heading', { level: 1, name: agent.name })).toBeTruthy();
-    expect(screen.getByText('Organize my day')).toBeTruthy();
     expect(screen.getByText('Recent conversation')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: /Comece com|Start with/i })).toBeTruthy();
+    expect(screen.queryByText('Organize my day')).toBeNull();
+    expect(screen.queryByRole('heading', { name: /Comece com|Start with/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Nova conversa|New conversation/i })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Abrir conversa principal|Open main conversation/i }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /Editar agente|Edit agent/i })).toBeNull();
 
     const grid = document.querySelector('.agent-grid');
     expect(grid?.closest('[aria-hidden="true"]')).toBeTruthy();
@@ -110,18 +115,10 @@ describe('AgentHome — primary conversation', () => {
     const avatarMark = document.querySelector<HTMLElement>('[data-avatar-kind]');
     expect(avatarMark?.className).not.toContain('bg-surface-active/70');
     expect(avatarMark?.parentElement?.className).not.toContain('agent-frame');
-
-    const starter = screen.getByRole('button', { name: /Organize my day/ });
-    expect(starter.className).toContain('ui-card');
-    expect(starter.className).toContain('agent-reveal');
     expect(screen.getByRole('list').children).toHaveLength(1);
-
-    const newConversation = screen.getByRole('button', { name: /Nova conversa|New conversation/i });
-    expect(newConversation.className).toContain('ui-btn-primary');
   });
 
-  it('keeps the primary out of recents and opens it from the dedicated button', async () => {
-    const openConversation = vi.fn().mockResolvedValue(undefined);
+  it('keeps the primary out of recents without a dedicated shortcut button', async () => {
     useChatStore.setState({
       conversations: [
         conversation({ id: 'normal', title: 'Outra', updatedAt: 99 }),
@@ -131,16 +128,16 @@ describe('AgentHome — primary conversation', () => {
       messagesByConversation: {},
       streamsByConversation: {},
       streaming: null,
-      openConversation,
+      openConversation: vi.fn().mockResolvedValue(undefined),
     });
 
     render(<AgentHome agent={agent} />);
 
     expect(await screen.findByText('Outra')).toBeTruthy();
     expect(screen.queryByText('Principal')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir conversa principal' }));
-    expect(openConversation).toHaveBeenCalledWith('main');
+    expect(
+      screen.queryByRole('button', { name: /Abrir conversa principal|Open main conversation/i }),
+    ).toBeNull();
   });
 
   it('shows task-owned sessions among recent conversations and opens them', async () => {

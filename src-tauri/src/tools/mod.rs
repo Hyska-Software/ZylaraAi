@@ -13,6 +13,7 @@ use crate::providers::ToolDefinition;
 
 pub mod artifact_library;
 pub mod artifacts;
+pub mod attach_file;
 pub mod agents;
 pub mod code;
 pub mod code_exec;
@@ -25,6 +26,8 @@ pub mod memory;
 pub mod pipeline;
 pub mod plugins;
 pub mod plugins_studio;
+pub mod progress;
+pub mod reactions;
 pub mod registry;
 pub mod skills;
 pub mod tasks;
@@ -592,7 +595,7 @@ pub async fn execute(rt: &ToolRuntime, call: &ToolCallRecord) -> ToolOutcome {
         "validate_ui" => genui::run(
             &arguments,
             if rt.options.agent_id.is_some() {
-                genui::GenUiSurface::Agent
+                genui::GenUiSurface::AgentBubble
             } else {
                 genui::GenUiSurface::Chat
             },

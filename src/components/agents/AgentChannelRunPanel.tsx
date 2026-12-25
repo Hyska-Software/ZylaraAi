@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui';
-import { useReduceMotion } from '@/components/layout/hooks';
 import { api } from '@/lib/api';
 import { DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
 import type { AgentAvatar as AgentAvatarSpec, AgentChannelMessage, AgentChannelRun, AgentChannelRunUpdatedPayload, AgentTask } from '@/lib/types';
+import { AgentActivityDots } from './AgentActivityDots';
 import { AgentAvatarStack } from './AgentAvatarStack';
 import type { AgentAvatarStackMember } from './AgentAvatarStack';
 import { taskStatusMeta } from './agentTaskStatus';
@@ -38,16 +38,18 @@ export function AgentChannelRunPanel({
   tasks,
   names,
   respondingIds = [],
+  showResponderAvatars = true,
   onPresenceChange,
 }: {
   channelId: string;
   tasks: AgentTask[];
   names?: ReadonlyMap<string, { name: string; avatar: AgentAvatarSpec }>;
   respondingIds?: string[];
+  /** One-agent rooms show only the dots; multi-agent channels keep the active responders. */
+  showResponderAvatars?: boolean;
   onPresenceChange?: (agentIds: string[]) => void;
 }) {
   const { t, i18n } = useTranslation('agents');
-  const reduceMotion = useReduceMotion();
   const [runs, setRuns] = useState<AgentChannelRun[]>([]);
   const [exchanges, setExchanges] = useState<AgentChannelMessage[]>([]);
   const channelRuns = runs.filter((entry) => entry.channelId === channelId);
@@ -135,7 +137,7 @@ export function AgentChannelRunPanel({
   return (
     <section
       aria-label={run ? t('channel.coordination.title') : undefined}
-      className="mx-auto w-full max-w-3xl space-y-2 px-6 pb-6 pt-3"
+      className="mx-auto w-full max-w-7xl space-y-2 px-3 pb-6 pt-3 sm:px-6"
     >
       {activeAgents.length > 0 ? (
         <div
@@ -145,28 +147,21 @@ export function AgentChannelRunPanel({
           data-testid="channel-typing-indicator"
           className="flex items-end gap-2.5"
         >
-          <AgentAvatarStack
-            members={activeAgents}
-            size="sm"
-            max={3}
-            activity="running"
-            ringClassName="ring-background"
-          />
+          {showResponderAvatars ? (
+            <AgentAvatarStack
+              members={activeAgents}
+              size="sm"
+              max={3}
+              activity="running"
+              ringClassName="ring-background"
+            />
+          ) : null}
           <div className="flex min-w-0 flex-col items-start gap-1">
-            <div
-              aria-hidden="true"
-              className="flex items-center gap-1 rounded-2xl rounded-bl-md bg-surface-hover px-3 py-2"
-            >
-              {[0, 1, 2].map((dot) => (
-                <span
-                  key={dot}
-                  className={[
-                    'size-1.5 rounded-full bg-foreground-subtle',
-                    !reduceMotion && 'animate-bounce motion-reduce:animate-none',
-                  ].filter(Boolean).join(' ')}
-                />
-              ))}
-            </div>
+            <AgentActivityDots
+              size="md"
+              decorative
+              className="rounded-2xl rounded-bl-md bg-surface-hover px-3 py-2"
+            />
             <span className="text-[11px] text-foreground-muted">{typingLabel}</span>
           </div>
         </div>

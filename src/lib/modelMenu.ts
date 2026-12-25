@@ -291,6 +291,11 @@ export interface BuildModelGroupsOptions {
   favoriteMatch?: (providerId: string, modelId: string) => boolean;
   /** The dialog shows unavailable models (disabled); the compact pill hides them. */
   includeUnavailable?: boolean;
+  /**
+   * `providerId:modelId` keys hidden from the list (e.g. ZylaraAI models the
+   * user disabled in Settings). Callers keep the current selection out of it.
+   */
+  hiddenModelKeys?: ReadonlySet<string>;
 }
 
 function toEntry(provider: ProviderInfo, model: ModelInfo, favorite: boolean): ModelListEntry {
@@ -343,6 +348,7 @@ export function buildModelGroups(
     favorites = [],
     favoriteMatch,
     includeUnavailable = false,
+    hiddenModelKeys,
   } = options;
   const isFavorite = (candidateProvider: ProviderInfo, model: ModelInfo): boolean =>
     favoriteMatch
@@ -358,6 +364,7 @@ export function buildModelGroups(
     .map((provider) => ({
       provider,
       models: provider.models.filter((model) => {
+        if (hiddenModelKeys?.has(`${provider.id}:${model.id}`)) return false;
         if (!includeUnavailable && model.status === 'unavailable') return false;
         if (!modelMatchesFilters(model, filters, favorites, (modelId) => favoriteMatch
           ? favoriteMatch(provider.id, modelId)

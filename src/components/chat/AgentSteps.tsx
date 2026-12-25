@@ -45,6 +45,7 @@ import { useReduceMotion } from '@/components/layout/hooks';
 import { ComponentSlot, Slot } from '@/components/plugins/ui/Slot';
 import { Spinner } from '@/components/ui';
 import {
+  buildAgentProgressUpdates,
   buildAgentResponseBlocks,
   buildAgentTrace,
   buildCompactTurnRows,
@@ -59,11 +60,14 @@ import {
   type PageLink,
   type ToolGroup,
 } from '@/lib/agentTrace';
+import { AgentActivityDots } from '@/components/agents/AgentActivityDots';
+import { isAgentStepViewerEnabled } from '@/lib/agentConversation';
 import { isMcpToolName } from '@/lib/mcp';
 import { useAppStore, useUiStore } from '@/lib/store';
 import type { ChatMessage } from '@/lib/types';
 import { cn, formatDuration, formatThinkingDuration, truncate } from '@/lib/utils';
 import { AutoFollowScrollArea } from './AutoFollowScrollArea';
+import { AgentProgressFeed } from './AgentProgressFeed';
 import { ChatIconTile } from './ChatPrimitives';
 import { CHAT_CAPSULE_CLASS, CHAT_PANEL_CLASS } from './chatStyles';
 import { openExternalUrl } from './external';
@@ -80,6 +84,12 @@ export interface AgentStepsProps {
   phase: AgentStepsPhase | null;
   /** Turn start timestamp, used by the live counter. */
   startedAt?: number | null;
+  /**
+   * The caller renders narration and progress updates as agent bubbles, so
+   * this component only keeps the quiet working indicator (or the detailed
+   * timeline when explicitly enabled) and never duplicates the feed.
+   */
+  bubbleFormat?: boolean;
   className?: string;
 }
 
@@ -447,7 +457,14 @@ function CompactTraceRows({
  * it took (web searches, pages read, files created), replacing the old
  * stand-alone reasoning block and tool cards.
  */
-export function AgentSteps({ message, streaming, phase, startedAt, className }: AgentStepsProps) {
+export function AgentSteps({
+  message,
+  streaming,
+  phase,
+  startedAt,
+  bubbleFormat = false,
+  className,
+}: AgentStepsProps) {
   const { t, i18n } = useTranslation('chat');
   const reduceMotion = useReduceMotion();
   // `buildAgentTrace` resolves localized labels, so the language is a dependency.
@@ -476,12 +493,13 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
   // título agregado fala em "Trabalhou por …". No Chat o bloco resume apenas o
   // raciocínio do modelo → "Pensou por …" (DESIGN §6.3).
   const layoutMode = useUiStore((state) => state.layoutMode);
-  const detailedSteps = useAppStore(
+  const chatDetailedSteps = useAppStore(
     (state) => state.settings.detailedAgentStepsEnabled === true,
   );
+  const agentStepViewer = useAppStore((state) => isAgentStepViewerEnabled(state.settings));
   // Only chat switches to the compact, height-capped action list by default;
-  // Code and Agentes keep their detailed transcript.
-  const compact = layoutMode === 'chat' && !detailedSteps;
+  // Code keeps its detailed transcript and Agents has its own opt-in viewer.
+  const compact = layoutMode === 'chat' && !chatDetailedSteps;
   const compactRows = useMemo(
     () => (compact ? buildCompactTurnRows(entries) : []),
     [compact, entries],
@@ -518,28 +536,97 @@ export function AgentSteps({ message, streaming, phase, startedAt, className }: 
     () => buildAgentResponseBlocks(message),
     [message.reasoning, message.toolCalls, message.trace, i18n.language],
   );
+  const progressUpdates = useMemo(
+    () => (layoutMode === 'agent' ? buildAgentProgressUpdates(message) : []),
+    [layoutMode, message.toolCalls],
+  );
   // Code and Agentes always use the compact per-stretch line, including the
   // first action before the model produced any narration. Chat keeps its
   // single thinking block.
   const segmented = layoutMode !== 'chat';
   if (segmented) {
+    // Agentes default: no work block. Narration stays as normal Markdown,
+    // progress updates stay as short plain lines and the live state is the
+    // working pill with the current tool activity. The detailed step viewer is
+    // opt-in through Settings → General → Agent step viewer.
+    if (layoutMode === 'agent' && !agentStepViewer) {
+      const narration = bubbleFormat
+        ? []
+        : blocks.filter(
+            (block): block is Extract<AgentResponseBlock, { kind: 'text' }> =>
+              block.kind === 'text',
+          );
+      const showProgressFeed = !bubbleFormat && progressUpdates.length > 0;
+      const contentEmpty = (message.content ?? '').trim().length === 0;
+      const quietWorking =
+        streaming && (contentEmpty || (phase !== null && phase !== 'text'));
+      if (narration.length === 0 && !showProgressFeed && !quietWorking) return null;
+      const activity = quietWorking ? describeTraceActivity(entries) : null;
+      const liveTool = activity?.kind === 'tool' && activity.running ? activity : null;
+      const liveStatus = liveTool
+        ? [liveTool.label, liveTool.preview].filter(Boolean).join(' · ')
+        : null;
+      return (
+        <div className={className}>
+          {narration.map((block, index) => (
+            <div key={`text-${index}`} className="mb-3">
+              <Markdown content={block.text} />
+            </div>
+          ))}
+          {showProgressFeed ? <AgentProgressFeed updates={progressUpdates} /> : null}
+          {quietWorking ? (
+            <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <AgentActivityDots
+                size="md"
+                label={t('trace.working')}
+                className="rounded-full bg-surface-hover px-3 py-2"
+              />
+              {liveStatus ? (
+                <span className="min-w-0 truncate text-[12px] text-foreground-muted">
+                  {liveStatus}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      );
+    }
     const timelineBlocks: AgentResponseBlock[] =
       blocks.length > 0
         ? blocks
         : streaming && phase !== 'text'
           ? [{ kind: 'execution', entries: [], durationMs: 0 }]
           : [];
-    if (timelineBlocks.length === 0) return null;
+    const showProgressFeed =
+      layoutMode === 'agent' && !bubbleFormat && progressUpdates.length > 0;
+    if (!showProgressFeed) {
+      if (timelineBlocks.length === 0) return null;
+      return (
+        <SegmentedTimeline
+          blocks={timelineBlocks}
+          parentConversationId={message.conversationId}
+          streaming={streaming}
+          phase={phase}
+          turnDurationMs={message.usage?.durationMs ?? null}
+          liveElapsed={liveElapsed}
+          className={className}
+        />
+      );
+    }
     return (
-      <SegmentedTimeline
-        blocks={timelineBlocks}
-        parentConversationId={message.conversationId}
-        streaming={streaming}
-        phase={phase}
-        turnDurationMs={message.usage?.durationMs ?? null}
-        liveElapsed={liveElapsed}
-        className={className}
-      />
+      <div className={className}>
+        <AgentProgressFeed updates={progressUpdates} />
+        {timelineBlocks.length > 0 ? (
+          <SegmentedTimeline
+            blocks={timelineBlocks}
+            parentConversationId={message.conversationId}
+            streaming={streaming}
+            phase={phase}
+            turnDurationMs={message.usage?.durationMs ?? null}
+            liveElapsed={liveElapsed}
+          />
+        ) : null}
+      </div>
     );
   }
 

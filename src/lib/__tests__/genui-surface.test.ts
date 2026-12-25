@@ -17,9 +17,18 @@ function source(type: string, props: Record<string, unknown>): string {
 }
 
 describe('superfícies da UI generativa', () => {
-  it('declara as três superfícies no contrato', () => {
-    expect(GENUI_SURFACES).toEqual(['chat', 'code', 'agent']);
-    expect(GENUI_CONTRACT.surfaces.default).toEqual(['chat', 'code', 'agent']);
+  it('declara as quatro superfícies no contrato', () => {
+    expect(GENUI_SURFACES).toEqual(['chat', 'code', 'agent', 'agent_bubble']);
+    expect(GENUI_CONTRACT.surfaces.default).toEqual(['chat', 'code', 'agent', 'agent_bubble']);
+    expect(GENUI_CONTRACT.surfaces.catalogs?.agent_bubble).toEqual([
+      'stack',
+      'actions',
+      'choices',
+      'checklist',
+      'progress',
+      'stat',
+      'agentActionCard',
+    ]);
   });
 
   for (const [type, props] of Object.entries(AGENT_ONLY)) {
@@ -31,7 +40,7 @@ describe('superfícies da UI generativa', () => {
     });
 
     it(`rejeita ${type} fora do layout de Agentes`, () => {
-      for (const surface of ['chat', 'code'] as const) {
+      for (const surface of ['chat', 'code', 'agent_bubble'] as const) {
         const result = parseGenUI(source(type, props), { surface });
         expect(result.spec).toBeNull();
         expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toContain('ui.surface-unavailable');
@@ -39,10 +48,54 @@ describe('superfícies da UI generativa', () => {
     });
   }
 
-  it('mantém componentes universais disponíveis em todas as superfícies', () => {
+  it('mantém componentes universais disponíveis nas superfícies legadas', () => {
     const universal = source('badge', { label: 'novo' });
     for (const surface of ['chat', 'code', 'agent'] as const) {
       expect(parseGenUI(universal, { surface }).error).toBeNull();
+    }
+    expect(parseGenUI(universal, { surface: 'agent_bubble' }).spec).toBeNull();
+  });
+
+  it('mantém apenas o catálogo compacto no formato em bolhas do Agente', () => {
+    for (const [type, props] of Object.entries({
+      stack: { children: [] },
+      actions: { items: [{ label: 'Revisar', prompt: 'Revise.' }] },
+      choices: { options: [{ label: 'A' }, { label: 'B' }], submitLabel: 'Enviar' },
+      checklist: { items: [{ label: 'Etapa', status: 'done' }] },
+      progress: { value: 40, max: 100, label: 'Andamento' },
+      stat: { label: 'Receita', value: 'R$ 1 mi' },
+      agentActionCard: { title: 'Tarefa programada' },
+    })) {
+      const result = parseGenUI(source(type, props), { surface: 'agent_bubble' });
+      expect(result.error, type).toBeNull();
+    }
+    for (const [type, props] of Object.entries({
+      card: { title: 'Painel' },
+      chart: { type: 'bar', data: [{ label: 'A', value: 1 }, { label: 'B', value: 2 }] },
+      diagram: { source: 'graph TD; A-->B' },
+      routineCard: { title: 'Rotina', schedule: 'daily' },
+      quote: { text: 'Citação' },
+    })) {
+      const result = parseGenUI(source(type, props), { surface: 'agent_bubble' });
+      expect(result.spec, type).toBeNull();
+      expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toContain('ui.surface-unavailable');
+    }
+  });
+
+  it('aceita o novo agentActionCard no Agente legado e no formato em bolhas', () => {
+    const action = source('agentActionCard', {
+      eyebrow: 'Tarefa programada',
+      title: 'Alerta vermelho',
+      description: 'Avisa quando houver alerta.',
+      icon: 'calendar',
+    });
+    for (const surface of ['agent', 'agent_bubble'] as const) {
+      const result = parseGenUI(action, { surface });
+      expect(result.error).toBeNull();
+      expect(result.spec?.components[0].type).toBe('agentActionCard');
+    }
+    for (const surface of ['chat', 'code'] as const) {
+      expect(parseGenUI(action, { surface }).spec).toBeNull();
     }
   });
 

@@ -812,6 +812,12 @@ export interface WorkspaceFileEntry {
   children?: WorkspaceFileEntry[];
 }
 
+/** One entry moved by `move_workspace_entries` (workspace-relative `/` paths). */
+export interface WorkspaceMovedEntry {
+  from: string;
+  to: string;
+}
+
 /** Conteúdo de um arquivo do workspace para prévia read-only (aba central). */
 export interface WorkspaceFileContent {
   path: string;
@@ -1547,6 +1553,14 @@ export interface MessageError {
   attempts: number;
 }
 
+/** One emoji reaction attached to a message (WhatsApp-style). */
+export interface MessageReaction {
+  emoji: string;
+  /** Agent that reacted; absent/`null` for legacy rows. */
+  agentId?: string | null;
+  createdAt: number;
+}
+
 export interface ChatMessage {
   id: string;
   conversationId: string;
@@ -1557,6 +1571,8 @@ export interface ChatMessage {
   toolCalls: ToolCallRecord[];
   citations: Citation[];
   attachments: AttachmentInfo[];
+  /** Emoji reactions attached to this message (Agents layout). */
+  reactions?: MessageReaction[];
   /** Agent loop trace (thinking timeline). Absent on legacy/non-agent turns. */
   trace?: TraceStep[];
   modelId?: string | null;
@@ -1686,7 +1702,17 @@ export type AgentAvatarBody =
   | 'bolt'
   | 'capsule'
   | 'sun'
-  | 'comet';
+  | 'comet'
+  | 'crown'
+  | 'ghost'
+  | 'rocket'
+  | 'planet'
+  | 'flower'
+  | 'cat'
+  | 'robot'
+  | 'mushroom'
+  | 'fish'
+  | 'cactus';
 export type AgentAvatarExpression =
   | 'neutral'
   | 'happy'
@@ -1707,7 +1733,17 @@ export type AgentAvatarExpression =
   | 'skeptical'
   | 'determined'
   | 'love'
-  | 'tongue';
+  | 'tongue'
+  | 'cool'
+  | 'starstruck'
+  | 'shy'
+  | 'kiss'
+  | 'angel'
+  | 'imp'
+  | 'pirate'
+  | 'queasy'
+  | 'goofy'
+  | 'cyclops';
 export type AgentAvatarColor =
   | 'green'
   | 'blue'
@@ -1720,7 +1756,19 @@ export type AgentAvatarColor =
   | 'emerald'
   | 'coral'
   | 'gray'
-  | 'silver';
+  | 'silver'
+  | 'indigo'
+  | 'lavender'
+  | 'magenta'
+  | 'crimson'
+  | 'rose'
+  | 'amber'
+  | 'lime'
+  | 'mint'
+  | 'sky'
+  | 'navy'
+  | 'brown'
+  | 'slate';
 
 /** Visual identity of an agent: built-in mascot, uploaded image or legacy emoji. */
 export type AgentAvatar = (
@@ -1731,6 +1779,8 @@ export type AgentAvatar = (
       color: AgentAvatarColor;
       /** Optional `#rrggbb` custom color overriding the preset `color`. */
       colorCustom?: string;
+      /** Optional `#rrggbb` face ink color; absent uses automatic contrast with the body. */
+      faceColor?: string;
       face: AgentAvatarFace;
     }
   | { kind: 'image'; dataUrl: string }
@@ -1872,6 +1922,8 @@ export interface AgentChannelMessage {
   agentId: string | null;
   content: string;
   attachments: AttachmentInfo[];
+  /** Emoji reactions attached to this message (WhatsApp-style). */
+  reactions?: MessageReaction[];
   createdAt: number;
 }
 
@@ -2903,10 +2955,23 @@ export interface Settings {
    */
   thinkingCollapsedByDefault: boolean;
   /**
-   * Opt-in: keeps the expanded agent-step timeline in chat instead of the
+   * Opt-in: keeps the expanded agent-step timeline in Chat instead of the
    * compact scrollable action list. Absent means false (compact is the default).
+   * The Agents layout has its own switch (`agentStepViewerEnabled`).
    */
   detailedAgentStepsEnabled?: boolean;
+  /**
+   * Opt-in: shows the detailed reasoning/tool timeline in the Agents layout.
+   * Absent means false: the Agents layout keeps only the working animation and
+   * short progress updates.
+   */
+  agentStepViewerEnabled?: boolean;
+  /**
+   * New Agents conversation format: left-aligned bounded bubbles with Markdown,
+   * compact GenUI cards and artifact attachments. Absent means true (legacy
+   * settings upgrade to the new format).
+   */
+  agentBubbleMessagesEnabled?: boolean;
   /**
    * Opt-in: the context manager popover (usage, composition, prompt cache)
    * shows only the essential lines. Session cost is unaffected.
@@ -3059,6 +3124,11 @@ export interface Settings {
   catalogAutoRefresh?: boolean;
   /** Effective local context window for ChatGPT plan requests; null keeps model metadata. */
   openaiPlanContextWindow?: 248_000 | 512_000 | null;
+  /**
+   * ZylaraAI model ids hidden from the model picker. The available list comes
+   * from GET /v1/models; this only filters the selector locally.
+   */
+  zylaraAiDisabledModels?: string[];
   /** Deadline entre conexão e headers da resposta, em segundos. */
   providerHeadersTimeoutSecs?: number;
   /** Deadline do primeiro evento SSE com dados, em segundos. */
@@ -3130,6 +3200,182 @@ export interface ProviderAuthStatus {
   clientIdMasked?: string | null;
   hostIdMasked?: string | null;
   hint?: string | null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Native ZylaraAI provider                                            */
+/* ------------------------------------------------------------------ */
+
+/** Two-phase ZylaraAI account login attempt (opened in the system browser). */
+export interface ZylaraLoginChallenge {
+  attemptId: string;
+  authUrl: string;
+  expiresAt: number;
+  browserOpened: boolean;
+  browserError?: string | null;
+}
+
+export interface ZylaraAccountSummary {
+  email: string;
+  name: string;
+}
+
+export interface ZylaraAuthStatus {
+  state: 'signed-in' | 'signed-out';
+  account?: ZylaraAccountSummary | null;
+  accessExpiresAt?: number | null;
+  hasRefreshToken: boolean;
+  /** True when a `zylara-ai` inference API key is saved locally (or in env). */
+  apiKeyConfigured: boolean;
+  webBaseUrl: string;
+  billingUrl: string;
+  apiKeysUrl: string;
+}
+
+export interface ZylaraAccountProfile {
+  id: string;
+  email: string;
+  name: string;
+  emailVerified: boolean;
+  createdAt: string;
+}
+
+export interface ZylaraCredits {
+  balanceMicros: number;
+  heldMicros: number;
+  availableMicros: number;
+  currency: string;
+  lowBalance: boolean;
+  lowBalanceThresholdMicros: number;
+}
+
+export interface ZylaraQuota {
+  monthlyLimitMicros: number | null;
+  monthlySpentMicros: number;
+  monthlyHeldMicros: number;
+  monthlyRemainingMicros: number | null;
+  periodStart: string;
+  periodEnd: string;
+}
+
+export interface ZylaraOverview {
+  account: ZylaraAccountProfile;
+  credits: ZylaraCredits;
+  quota: ZylaraQuota;
+  apiKeyConfigured: boolean;
+  billingConfigured: boolean;
+}
+
+export interface ZylaraQuotaInput {
+  monthlyLimitMicros: number | null;
+  lowBalanceThresholdMicros: number | null;
+}
+
+export interface ZylaraApiKey {
+  id: string;
+  name: string;
+  keyPrefix: string;
+  lastFour: string;
+  scopes: string[];
+  createdAt: string;
+  lastUsedAt?: string | null;
+  revokedAt?: string | null;
+}
+
+export interface ZylaraLedgerItem {
+  id: number;
+  kind: string;
+  amountMicros: number;
+  balanceAfterMicros: number;
+  referenceType?: string | null;
+  referenceId?: string | null;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface ZylaraLedgerPage {
+  items: ZylaraLedgerItem[];
+  nextCursor?: string | null;
+}
+
+export interface ZylaraUsageParams {
+  from?: string;
+  to?: string;
+  model?: string;
+  provider?: string;
+  status?: string;
+  limit?: number;
+  cursor?: string;
+  groupBy?: 'day' | 'model' | 'provider';
+}
+
+export interface ZylaraUsageItem {
+  id: string;
+  requestId: string;
+  modelId: string;
+  upstreamProvider: string;
+  protocol: string;
+  status: string;
+  inputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  outputTokens: number;
+  costMicros: number;
+  usageEstimated: boolean;
+  latencyMs?: number | null;
+  ttftMs?: number | null;
+  errorCode?: string | null;
+  createdAt: string;
+}
+
+export interface ZylaraUsagePage {
+  items: ZylaraUsageItem[];
+  nextCursor?: string | null;
+}
+
+export interface ZylaraUsageTotals {
+  requests: number;
+  failedRequests: number;
+  inputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  outputTokens: number;
+  costMicros: number;
+}
+
+export interface ZylaraUsageGroup extends ZylaraUsageTotals {
+  key: string;
+}
+
+export interface ZylaraUsageSummary {
+  totals: ZylaraUsageTotals;
+  groups: ZylaraUsageGroup[];
+  groupBy?: string | null;
+  from?: string | null;
+  to?: string | null;
+}
+
+export interface ZylaraCreditPack {
+  id: string;
+  name: string;
+  description?: string;
+  amountCents: number;
+  creditsMicroUsd: number;
+}
+
+export interface ZylaraPacksResponse {
+  currency: string;
+  packs: ZylaraCreditPack[];
+}
+
+export interface ZylaraCheckoutResponse {
+  purchaseId: string;
+  sessionId: string;
+  url: string;
+  packId: string;
+  amountCents: number;
+  creditsMicroUsd: number;
+  currency: string;
 }
 
 export interface SettingsView {

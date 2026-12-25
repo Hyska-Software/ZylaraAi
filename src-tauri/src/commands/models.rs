@@ -298,7 +298,11 @@ fn models_endpoint(provider: &ProviderInfo) -> String {
         .get("models")
         .map(String::as_str)
         .unwrap_or("/models");
-    format!("{}{}", provider.base_url.trim_end_matches('/'), path)
+    format!(
+        "{}{}",
+        crate::zylara::provider_base_url(provider).trim_end_matches('/'),
+        path
+    )
 }
 
 fn api_key_for(app: &AppHandle, provider: &ProviderInfo) -> Option<String> {
@@ -342,6 +346,67 @@ async fn bearer_for(
         return Ok(key);
     }
     Err(oauth_error.unwrap_or_else(|| missing_credential_message(provider)))
+}
+
+/// Fetches the live ZylaraAI model list (`GET /v1/models`) with the saved
+/// inference API key. The response already carries full `ModelInfo` metadata
+/// (protocols, reasoning, modalities, limits and per-million-token prices)
+/// synced from the official upstream providers, so no local seed is needed.
+async fn fetch_zylara_models(
+    app: &AppHandle,
+    state: &AppState,
+    provider: &ProviderInfo,
+) -> Result<Vec<ModelInfo>, String> {
+    let api_key = bearer_for(app, state, provider).await?;
+    let url = models_endpoint(provider);
+    let (header_name, header_value) = provider.credential_header(&api_key);
+    let response = state
+        .http
+        .get(&url)
+        .header(header_name.as_str(), header_value.as_str())
+        .header("accept", "application/json")
+        .header("User-Agent", concat!("Zylara/", env!("CARGO_PKG_VERSION")))
+        .timeout(std::time::Duration::from_secs(25))
+        .send()
+        .await
+        .map_err(|error| format!("falha ao listar modelos do ZylaraAI: {error}"))?;
+    let status = response.status();
+    let text = response.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(crate::zylara::client::parse_api_error_body(
+            status.as_u16(),
+            &text,
+        ));
+    }
+    let document: Value = serde_json::from_str(&text).map_err(|error| {
+        crate::i18n::t_args(
+            "models.errors.invalidResponse",
+            &[("provider", &provider.name), ("error", &error.to_string())],
+        )
+    })?;
+    let mut models: Vec<ModelInfo> = document
+        .get("data")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| serde_json::from_value::<ModelInfo>(item.clone()).ok())
+                .filter(|model| !model.id.trim().is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    if models.is_empty() {
+        return Err(crate::i18n::t_args(
+            "models.errors.noModels",
+            &[("provider", &provider.name)],
+        ));
+    }
+    models.sort_by(|left, right| {
+        left.name
+            .to_ascii_lowercase()
+            .cmp(&right.name.to_ascii_lowercase())
+    });
+    Ok(models)
 }
 
 /// Upper bound of remote pages per refresh (the Models API caps `limit` at 1000
@@ -633,6 +698,13 @@ pub fn catalog_view(app: &AppHandle, state: &AppState) -> CatalogView {
     let mut catalog = state.catalog_with_plugins();
     for provider in &mut catalog.providers {
         provider.models = state.models(&provider.id);
+        // ZylaraAI ships with an empty seed (the model list comes from the API);
+        // keep a usable fallback default as soon as the dynamic list arrives.
+        if provider.default_model_id.trim().is_empty() {
+            if let Some(first) = provider.models.first() {
+                provider.default_model_id = first.id.clone();
+            }
+        }
     }
     let keys = config::all_key_status(app, &catalog.providers);
     CatalogView {
@@ -715,6 +787,15 @@ pub async fn refresh_provider_models_impl(
         }
         return Ok(catalog_view(app, state));
     }
+    if provider_id == "zylara-ai" {
+        let models = fetch_zylara_models(app, state, &provider)
+            .await
+            .map_err(anyhow::Error::msg)?;
+        state.set_dynamic_models(provider_id, models, crate::domain::now_ms());
+        state.prune_unknown_dynamic_models();
+        save_models_cache(app, state)?;
+        return Ok(catalog_view(app, state));
+    }
     let remote = fetch_remote_models(app, state, &provider)
         .await
         .map_err(anyhow::Error::msg)?;
@@ -735,6 +816,20 @@ async fn refresh_all_providers(app: &AppHandle, state: &AppState) -> bool {
             provider.transport,
             crate::catalog::ProviderTransport::Acp
         ) {
+            continue;
+        }
+        if provider.id == "zylara-ai" {
+            match fetch_zylara_models(app, state, &provider).await {
+                Ok(models) => {
+                    state.set_dynamic_models(&provider.id, models, crate::domain::now_ms());
+                    refreshed = true;
+                }
+                Err(error) => {
+                    if !error.contains("nenhuma credencial") {
+                        eprintln!("[catalog] {}: {error}", provider.id);
+                    }
+                }
+            }
             continue;
         }
         if !provider.endpoints.contains_key("models") {
@@ -843,6 +938,10 @@ pub async fn list_remote_models(
     let provider = state
         .provider(&provider_id)
         .ok_or_else(|| crate::i18n::t_args("models.errors.providerUnknown", &[("provider_id", &provider_id)]))?;
+    if provider_id == "zylara-ai" {
+        let models = fetch_zylara_models(&app, &state, &provider).await?;
+        return Ok(models.into_iter().map(|model| model.id).collect());
+    }
     let remote = fetch_remote_models(&app, &state, &provider).await?;
     Ok(remote.into_iter().map(|model| model.id).collect())
 }

@@ -357,6 +357,18 @@ fn normalize_settings(mut settings: Settings) -> Settings {
         .filter(|character| !character.is_control())
         .take(2_000)
         .collect();
+    // ZylaraAI disabled model ids: trim, drop empties, dedupe and cap so the
+    // renderer never receives an unbounded selector filter.
+    let mut disabled_models: Vec<String> = settings
+        .zylara_ai_disabled_models
+        .iter()
+        .map(|id| id.trim().to_string())
+        .filter(|id| !id.is_empty() && id.chars().count() <= 200)
+        .collect();
+    disabled_models.sort();
+    disabled_models.dedup();
+    disabled_models.truncate(500);
+    settings.zylara_ai_disabled_models = disabled_models;
     settings
 }
 
@@ -624,6 +636,62 @@ pub struct SecretsFile {
     /// BYOK Composio project key. Additive block: older files parse with `None`.
     #[serde(default)]
     pub composio: Option<String>,
+    /// ZylaraAI account session (opaque access + rotating refresh token). Never
+    /// returned to the renderer; the inference API key stays in `providers`.
+    #[serde(default)]
+    pub zylara: ZylaraSession,
+}
+
+/// ZylaraAI account session persisted in `secrets.json`. Tokens are opaque and
+/// redacted from `Debug`; the refresh token is the long-lived credential.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ZylaraSession {
+    pub access_token: Option<String>,
+    pub refresh_token: Option<String>,
+    /// Unix ms when the access token expires (`0`/`None` = unknown).
+    pub access_expires_at: Option<i64>,
+    pub account_email: Option<String>,
+    pub account_name: Option<String>,
+}
+
+impl std::fmt::Debug for ZylaraSession {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ZylaraSession")
+            .field(
+                "access_token",
+                &self.access_token.as_ref().map(|_| REDACTED),
+            )
+            .field(
+                "refresh_token",
+                &self.refresh_token.as_ref().map(|_| REDACTED),
+            )
+            .field("access_expires_at", &self.access_expires_at)
+            .field("account_email", &self.account_email)
+            .field("account_name", &self.account_name)
+            .finish()
+    }
+}
+
+impl ZylaraSession {
+    pub fn has_refresh_token(&self) -> bool {
+        self.refresh_token
+            .as_deref()
+            .map(str::trim)
+            .is_some_and(|token| !token.is_empty())
+    }
+
+    pub fn is_expired(&self, now_ms: i64) -> bool {
+        self.access_token
+            .as_deref()
+            .map(str::trim)
+            .filter(|token| !token.is_empty())
+            .is_none()
+            || self
+                .access_expires_at
+                .map(|expires| expires <= now_ms + 60_000)
+                .unwrap_or(true)
+    }
 }
 
 impl Default for SecretsFile {
@@ -636,6 +704,7 @@ impl Default for SecretsFile {
             plugins: BTreeMap::new(),
             acp: BTreeMap::new(),
             composio: None,
+            zylara: ZylaraSession::default(),
         }
     }
 }
@@ -653,6 +722,7 @@ impl std::fmt::Debug for SecretsFile {
             )
             .field("acp", &self.acp.keys().collect::<Vec<_>>())
             .field("composio", &self.composio.as_ref().map(|_| REDACTED))
+            .field("zylara", &self.zylara)
             .finish()
     }
 }
@@ -1001,6 +1071,46 @@ pub fn update_oauth<T>(
     f: impl FnOnce(&mut OAuthStore) -> anyhow::Result<T>,
 ) -> anyhow::Result<T> {
     update_oauth_at(&secrets_path(app), f)
+}
+
+fn zylara_session_at(path: &Path) -> ZylaraSession {
+    match read_secrets_at(path) {
+        Ok(Some(secrets)) => secrets.zylara,
+        _ => ZylaraSession::default(),
+    }
+}
+
+fn update_zylara_at<T>(
+    path: &Path,
+    f: impl FnOnce(&mut ZylaraSession) -> anyhow::Result<T>,
+) -> anyhow::Result<T> {
+    let _guard = credentials_lock().lock();
+    let mut secrets = read_secrets_for_write_at(path)?;
+    let value = f(&mut secrets.zylara)?;
+    secrets.version = SECRETS_VERSION;
+    save_secrets_at(path, &secrets)?;
+    Ok(value)
+}
+
+/// Read-only snapshot of the ZylaraAI account session.
+pub fn zylara_session(app: &AppHandle) -> ZylaraSession {
+    zylara_session_at(&secrets_path(app))
+}
+
+/// Serialized read-modify-write of the ZylaraAI account session block.
+pub fn update_zylara_session<T>(
+    app: &AppHandle,
+    f: impl FnOnce(&mut ZylaraSession) -> anyhow::Result<T>,
+) -> anyhow::Result<T> {
+    update_zylara_at(&secrets_path(app), f)
+}
+
+/// Clears the local ZylaraAI account session (tokens, expiry and cached profile).
+pub fn clear_zylara_session(app: &AppHandle) -> anyhow::Result<()> {
+    update_zylara_session(app, |session| {
+        *session = ZylaraSession::default();
+        Ok(())
+    })
 }
 
 fn normalized_host_id(value: Option<&str>) -> Option<String> {
@@ -2803,6 +2913,28 @@ mod tests {
     }
 
     #[test]
+    fn agent_step_viewer_defaults_to_off_and_round_trips_with_camel_case() {
+        let defaults: Settings = serde_json::from_str("{}").expect("Settings with defaults");
+        assert!(!defaults.agent_step_viewer_enabled);
+
+        // Existing settings.json files without the new key stay quiet in Agents,
+        // even when the legacy Chat detailed-steps flag is on.
+        let legacy: Settings = serde_json::from_str(r#"{"detailedAgentStepsEnabled":true}"#)
+            .expect("legacy settings without the agent step viewer");
+        assert!(legacy.detailed_agent_steps_enabled);
+        assert!(!legacy.agent_step_viewer_enabled);
+
+        let enabled: Settings = serde_json::from_str(r#"{"agentStepViewerEnabled":true}"#)
+            .expect("deserialize agent step viewer");
+        let normalized = normalize_settings(enabled);
+        assert!(normalized.agent_step_viewer_enabled);
+
+        let value = serde_json::to_value(&normalized).expect("serialize settings");
+        assert_eq!(value["agentStepViewerEnabled"], true);
+        assert!(value.get("agent_step_viewer_enabled").is_none());
+    }
+
+    #[test]
     fn reasoning_slider_setting_round_trips_and_defaults_to_off() {
         let parsed: Settings = serde_json::from_str(r#"{"reasoningSliderEnabled":true}"#)
             .expect("deserialize settings from renderer");
@@ -3367,5 +3499,48 @@ mod tests {
         assert_eq!(composio_key_at(&temp.path).as_deref(), Some(key));
         assert_eq!(composio_key_source(&temp.path), "file");
         assert!(composio_keychain_warning().is_some());
+    }
+
+    #[test]
+    fn zylara_session_round_trips_redacts_and_preserves_providers() {
+        let temp = TempDir::new();
+        let path = temp.secrets();
+        std::fs::write(
+            &path,
+            r#"{"version":2,"providers":{"zylara-ai":"zyl_sk_saved"}}"#,
+        )
+        .expect("seed secrets");
+
+        update_zylara_at(&path, |session| {
+            session.access_token = Some("zyl_at_access_secret".into());
+            session.refresh_token = Some("zyl_rt_refresh_secret".into());
+            session.access_expires_at = Some(1_900_000_000_000);
+            session.account_email = Some("user@example.com".into());
+            session.account_name = Some("User".into());
+            Ok(())
+        })
+        .expect("update zylara session");
+
+        let loaded = zylara_session_at(&path);
+        assert_eq!(loaded.access_token.as_deref(), Some("zyl_at_access_secret"));
+        assert_eq!(loaded.refresh_token.as_deref(), Some("zyl_rt_refresh_secret"));
+        assert!(loaded.has_refresh_token());
+        assert!(!loaded.is_expired(1_800_000_000_000));
+        assert!(loaded.is_expired(1_900_000_000_000));
+        assert!(!ZylaraSession::default().has_refresh_token());
+        assert!(ZylaraSession::default().is_expired(0));
+
+        let persisted = read_secrets_at(&path).expect("read").expect("file");
+        assert_eq!(
+            persisted.providers.get("zylara-ai").map(String::as_str),
+            Some("zyl_sk_saved")
+        );
+        let debug = format!("{persisted:?}");
+        assert!(!debug.contains("zyl_at_access_secret"), "{debug}");
+        assert!(!debug.contains("zyl_rt_refresh_secret"), "{debug}");
+
+        let legacy: SecretsFile =
+            serde_json::from_str(r#"{"version":2,"providers":{}}"#).expect("legacy");
+        assert!(!legacy.zylara.has_refresh_token());
     }
 }

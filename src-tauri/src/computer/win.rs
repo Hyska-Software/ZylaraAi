@@ -1,0 +1,872 @@
+//! Native Windows desktop backend.
+//!
+//! Uses `SendInput`, GDI, UI Automation and Win32 window APIs directly instead
+//! of spawning PowerShell per action. All functions here are blocking and run
+//! on `spawn_blocking` threads from the async wrappers in `computer::mod`.
+
+use std::ffi::c_void;
+use std::path::Path;
+use std::sync::Once;
+
+use serde_json::{json, Value};
+use windows::core::{BOOL, PWSTR};
+use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM};
+use windows::Win32::Graphics::Gdi::{
+    BitBlt, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC,
+    SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, SRCCOPY,
+};
+use windows::Win32::System::Com::{
+    CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED,
+};
+use windows::Win32::System::Threading::{
+    OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
+};
+use windows::Win32::UI::Accessibility::{
+    CUIAutomation, IUIAutomation, IUIAutomationElement, TreeScope_Descendants,
+    UIA_ButtonControlTypeId, UIA_CheckBoxControlTypeId, UIA_ComboBoxControlTypeId,
+    UIA_DataItemControlTypeId, UIA_EditControlTypeId, UIA_HyperlinkControlTypeId,
+    UIA_ListItemControlTypeId, UIA_MenuItemControlTypeId, UIA_RadioButtonControlTypeId,
+    UIA_SliderControlTypeId, UIA_SpinnerControlTypeId, UIA_SplitButtonControlTypeId,
+    UIA_TabItemControlTypeId, UIA_TreeItemControlTypeId,
+};
+use windows::Win32::UI::HiDpi::{
+    SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    SendInput, VkKeyScanW, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT,
+    KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MOUSEEVENTF_LEFTDOWN,
+    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_RIGHTDOWN,
+    MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEINPUT, VIRTUAL_KEY, VK_BACK, VK_CONTROL,
+    VK_DELETE, VK_DOWN, VK_ESCAPE, VK_F1, VK_HOME, VK_INSERT, VK_LEFT, VK_LWIN, VK_MENU,
+    VK_NEXT, VK_PRIOR, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, GetForegroundWindow, GetSystemMetrics, GetWindowTextLengthW, GetWindowTextW,
+    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, SetCursorPos,
+    SetForegroundWindow, ShowWindow, ShowWindowAsync, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
+    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SW_RESTORE,
+};
+
+use crate::domain::{now_ms, Settings};
+
+use super::{ComputerScreenshot, ComputerWindow};
+
+const MAX_UIA_ELEMENTS: usize = 200;
+
+static DPI_AWARE: Once = Once::new();
+
+fn ensure_dpi_awareness() {
+    DPI_AWARE.call_once(|| unsafe {
+        // Fails harmlessly if the host already set a DPI context (Tauri does).
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    });
+}
+
+fn wide_to_string(buffer: &[u16]) -> String {
+    let len = buffer.iter().position(|value| *value == 0).unwrap_or(buffer.len());
+    String::from_utf16_lossy(&buffer[..len])
+}
+
+fn process_name(pid: u32) -> Option<String> {
+    if pid == 0 {
+        return None;
+    }
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut buffer = [0u16; 1024];
+        let mut size = buffer.len() as u32;
+        let result = QueryFullProcessImageNameW(
+            handle,
+            Default::default(),
+            PWSTR(buffer.as_mut_ptr()),
+            &mut size,
+        );
+        let _ = CloseHandle(handle);
+        result.ok()?;
+        let path = String::from_utf16_lossy(&buffer[..size as usize]);
+        Path::new(&path)
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().to_string())
+    }
+}
+
+fn foreground_title() -> String {
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd.0.is_null() {
+            return String::new();
+        }
+        let len = GetWindowTextLengthW(hwnd);
+        if len <= 0 {
+            return String::new();
+        }
+        let mut buffer = vec![0u16; len as usize + 1];
+        let copied = GetWindowTextW(hwnd, &mut buffer);
+        if copied <= 0 {
+            return String::new();
+        }
+        wide_to_string(&buffer[..copied as usize])
+    }
+}
+
+fn foreground_pid() -> u32 {
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd.0.is_null() {
+            return 0;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        pid
+    }
+}
+
+pub fn active_window_title() -> String {
+    foreground_title()
+}
+
+pub fn active_window_app() -> String {
+    process_name(foreground_pid()).unwrap_or_default()
+}
+
+struct WindowList {
+    hwnds: Vec<(HWND, u32)>,
+    items: Vec<ComputerWindow>,
+}
+
+unsafe extern "system" fn enum_window(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    if !IsWindowVisible(hwnd).as_bool() {
+        return BOOL(1);
+    }
+    let len = GetWindowTextLengthW(hwnd);
+    if len <= 0 {
+        return BOOL(1);
+    }
+    let mut buffer = vec![0u16; len as usize + 1];
+    let copied = GetWindowTextW(hwnd, &mut buffer);
+    if copied <= 0 {
+        return BOOL(1);
+    }
+    let title = wide_to_string(&buffer[..copied as usize]);
+    if title.trim().is_empty() {
+        return BOOL(1);
+    }
+    let mut pid = 0u32;
+    GetWindowThreadProcessId(hwnd, Some(&mut pid));
+    let app = process_name(pid).unwrap_or_default();
+    let listing = &mut *(lparam.0 as *mut WindowList);
+    listing.hwnds.push((hwnd, pid));
+    listing.items.push(ComputerWindow {
+        id: (hwnd.0 as usize).to_string(),
+        title,
+        app,
+    });
+    BOOL(1)
+}
+
+fn list_windows() -> WindowList {
+    let mut listing = WindowList {
+        hwnds: Vec::new(),
+        items: Vec::new(),
+    };
+    unsafe {
+        let _ = EnumWindows(
+            Some(enum_window),
+            LPARAM(&mut listing as *mut WindowList as isize),
+        );
+    }
+    listing
+}
+
+pub fn windows() -> Vec<ComputerWindow> {
+    list_windows().items
+}
+
+/// Origin of the virtual screen in physical pixels (negative on multi-monitor
+/// setups where a display sits to the left/top of the primary monitor).
+pub fn virtual_screen_origin() -> (i32, i32) {
+    ensure_dpi_awareness();
+    unsafe {
+        (
+            GetSystemMetrics(SM_XVIRTUALSCREEN),
+            GetSystemMetrics(SM_YVIRTUALSCREEN),
+        )
+    }
+}
+
+fn activate(hwnd: HWND) -> anyhow::Result<()> {
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        if SetForegroundWindow(hwnd).as_bool() {
+            return Ok(());
+        }
+        let _ = ShowWindowAsync(hwnd, SW_RESTORE);
+        if SetForegroundWindow(hwnd).as_bool() {
+            return Ok(());
+        }
+    }
+    anyhow::bail!("COMPUTER_FOCUS_FAILED: o Windows recusou ativar a janela")
+}
+
+pub fn focus(window_id: &str) -> anyhow::Result<()> {
+    let trimmed = window_id.trim();
+    let listing = list_windows();
+    // Current ids are HWND values. Legacy ids were process ids.
+    if let Ok(raw) = trimmed.parse::<usize>() {
+        let hwnd = HWND(raw as *mut c_void);
+        unsafe {
+            if IsWindow(Some(hwnd)).as_bool() && listing.hwnds.iter().any(|(h, _)| *h == hwnd) {
+                return activate(hwnd);
+            }
+        }
+        if let Ok(pid) = trimmed.parse::<u32>() {
+            if let Some((hwnd, _)) = listing.hwnds.iter().find(|(_, owner)| *owner == pid) {
+                return activate(*hwnd);
+            }
+        }
+    }
+    anyhow::bail!("COMPUTER_WINDOW_NOT_FOUND: `{trimmed}`")
+}
+
+pub fn focus_pid(pid: u32) -> anyhow::Result<()> {
+    let listing = list_windows();
+    if let Some((hwnd, _)) = listing.hwnds.iter().find(|(_, owner)| *owner == pid) {
+        return activate(*hwnd);
+    }
+    anyhow::bail!("COMPUTER_WINDOW_NOT_FOUND: pid {pid}")
+}
+
+/* ----------------------------- capture ----------------------------- */
+
+struct Captured {
+    width: u32,
+    height: u32,
+    rgba: Vec<u8>,
+}
+
+fn capture_virtual_screen() -> anyhow::Result<Captured> {
+    ensure_dpi_awareness();
+    unsafe {
+        let x = GetSystemMetrics(SM_XVIRTUALSCREEN);
+        let y = GetSystemMetrics(SM_YVIRTUALSCREEN);
+        let width = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+        let height = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+        if width <= 0 || height <= 0 {
+            anyhow::bail!("COMPUTER_SCREENSHOT_FAILED: tela virtual vazia");
+        }
+        let screen_dc = GetDC(None);
+        if screen_dc.0.is_null() {
+            anyhow::bail!("COMPUTER_SCREENSHOT_FAILED: GetDC falhou");
+        }
+        struct DcGuard(HDC, HDC, HBITMAP);
+        impl Drop for DcGuard {
+            fn drop(&mut self) {
+                unsafe {
+                    if !self.2.0.is_null() {
+                        let _ = DeleteObject(self.2.into());
+                    }
+                    if !self.1.0.is_null() {
+                        let _ = DeleteDC(self.1);
+                    }
+                    if !self.0.0.is_null() {
+                        ReleaseDC(None, self.0);
+                    }
+                }
+            }
+        }
+        let mem_dc = CreateCompatibleDC(Some(screen_dc));
+        if mem_dc.0.is_null() {
+            ReleaseDC(None, screen_dc);
+            anyhow::bail!("COMPUTER_SCREENSHOT_FAILED: CreateCompatibleDC falhou");
+        }
+        let bitmap_info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: width,
+                biHeight: -height, // top-down
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut bits: *mut c_void = std::ptr::null_mut();
+        let bitmap = match CreateDIBSection(
+            Some(screen_dc),
+            &bitmap_info,
+            DIB_RGB_COLORS,
+            &mut bits,
+            None,
+            0,
+        ) {
+            Ok(bitmap) => bitmap,
+            Err(error) => {
+                let _ = DeleteDC(mem_dc);
+                ReleaseDC(None, screen_dc);
+                anyhow::bail!("COMPUTER_SCREENSHOT_FAILED: CreateDIBSection: {error}");
+            }
+        };
+        let guard = DcGuard(screen_dc, mem_dc, bitmap);
+        if bits.is_null() {
+            drop(guard);
+            anyhow::bail!("COMPUTER_SCREENSHOT_FAILED: buffer DIB nulo");
+        }
+        let old = SelectObject(guard.1, bitmap.into());
+        if old.0.is_null() {
+            drop(guard);
+            anyhow::bail!("COMPUTER_SCREENSHOT_FAILED: SelectObject falhou");
+        }
+        let copied = BitBlt(guard.1, 0, 0, width, height, Some(screen_dc), x, y, SRCCOPY);
+        let _ = SelectObject(guard.1, old);
+        if let Err(error) = copied {
+            drop(guard);
+            anyhow::bail!("COMPUTER_SCREENSHOT_FAILED: BitBlt: {error}");
+        }
+        let byte_len = width as usize * height as usize * 4;
+        let bgra = std::slice::from_raw_parts(bits as *const u8, byte_len);
+        let mut rgba = vec![0u8; byte_len];
+        for pixel in bgra.chunks_exact(4).zip(rgba.chunks_exact_mut(4)) {
+            pixel.1[0] = pixel.0[2];
+            pixel.1[1] = pixel.0[1];
+            pixel.1[2] = pixel.0[0];
+            pixel.1[3] = 255;
+        }
+        Ok(Captured {
+            width: width as u32,
+            height: height as u32,
+            rgba,
+        })
+    }
+}
+
+pub fn screenshot(path: &Path) -> anyhow::Result<(u32, u32)> {
+    let captured = capture_virtual_screen()?;
+    let image = image::RgbaImage::from_raw(captured.width, captured.height, captured.rgba)
+        .ok_or_else(|| anyhow::anyhow!("COMPUTER_SCREENSHOT_FAILED: buffer RGBA inválido"))?;
+    image
+        .save(path)
+        .map_err(|error| anyhow::anyhow!("COMPUTER_SCREENSHOT_FAILED: salvar PNG: {error}"))?;
+    Ok((captured.width, captured.height))
+}
+
+/// JPEG frame for the live local stream (no temp files, no PowerShell).
+pub fn capture_jpeg(quality: u8) -> anyhow::Result<(u32, u32, Vec<u8>)> {
+    let captured = capture_virtual_screen()?;
+    let image = image::RgbaImage::from_raw(captured.width, captured.height, captured.rgba)
+        .ok_or_else(|| anyhow::anyhow!("COMPUTER_SCREENSHOT_FAILED: buffer RGBA inválido"))?;
+    let mut bytes = Vec::new();
+    let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(
+        &mut bytes,
+        quality.clamp(30, 95),
+    );
+    encoder
+        .encode_image(&image)
+        .map_err(|error| anyhow::anyhow!("COMPUTER_STREAM_FRAME_FAILED: {error}"))?;
+    Ok((captured.width, captured.height, bytes))
+}
+
+pub async fn screenshot_async(
+    settings: &Settings,
+    data_dir: &std::path::Path,
+    conversation_id: &str,
+) -> anyhow::Result<ComputerScreenshot> {
+    if super::backend(settings) != super::ComputerBackend::Local {
+        anyhow::bail!("COMPUTER_BACKEND_MISMATCH");
+    }
+    let dir = super::screenshot_dir(data_dir, conversation_id);
+    std::fs::create_dir_all(&dir)?;
+    let path = dir.join(format!("shot-{}.png", uuid::Uuid::new_v4()));
+    let target = path.clone();
+    let (width, height) = tokio::task::spawn_blocking(move || screenshot(&target))
+        .await
+        .map_err(|error| anyhow::anyhow!("COMPUTER_SCREENSHOT_FAILED: {error}"))??;
+    Ok(ComputerScreenshot {
+        path: path.to_string_lossy().to_string(),
+        width,
+        height,
+        display: "primary".to_string(),
+        captured_at: now_ms(),
+    })
+}
+
+/* ------------------------------ input ------------------------------ */
+
+fn send_inputs(inputs: &[INPUT]) -> anyhow::Result<()> {
+    if inputs.is_empty() {
+        return Ok(());
+    }
+    let inserted = unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) };
+    if inserted as usize != inputs.len() {
+        anyhow::bail!(
+            "COMPUTER_INPUT_FAILED: SendInput enviou {inserted} de {} eventos",
+            inputs.len()
+        );
+    }
+    Ok(())
+}
+
+fn mouse_input(flags: windows::Win32::UI::Input::KeyboardAndMouse::MOUSE_EVENT_FLAGS, data: u32) -> INPUT {
+    INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT {
+                dx: 0,
+                dy: 0,
+                mouseData: data,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    }
+}
+
+fn key_input(vk: VIRTUAL_KEY, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
+    INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: vk,
+                wScan: scan,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    }
+}
+
+fn move_cursor(x: i32, y: i32) -> anyhow::Result<()> {
+    unsafe { SetCursorPos(x, y) }
+        .map_err(|error| anyhow::anyhow!("COMPUTER_MOVE_FAILED: SetCursorPos({x}, {y}): {error}"))
+}
+
+fn button_flags(button: &str) -> (windows::Win32::UI::Input::KeyboardAndMouse::MOUSE_EVENT_FLAGS, windows::Win32::UI::Input::KeyboardAndMouse::MOUSE_EVENT_FLAGS) {
+    match button {
+        "right" => (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP),
+        "middle" => (MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP),
+        _ => (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP),
+    }
+}
+
+pub fn click(x: i32, y: i32, button: &str, clicks: u8) -> anyhow::Result<()> {
+    ensure_dpi_awareness();
+    move_cursor(x, y)?;
+    let (down, up) = button_flags(button);
+    let repeats = clicks.clamp(1, 3);
+    for index in 0..repeats {
+        send_inputs(&[mouse_input(down, 0), mouse_input(up, 0)])?;
+        if index + 1 < repeats {
+            std::thread::sleep(std::time::Duration::from_millis(40));
+        }
+    }
+    Ok(())
+}
+
+pub fn move_pointer(x: i32, y: i32) -> anyhow::Result<()> {
+    ensure_dpi_awareness();
+    move_cursor(x, y)
+}
+
+pub fn drag(from_x: i32, from_y: i32, to_x: i32, to_y: i32, button: &str) -> anyhow::Result<()> {
+    ensure_dpi_awareness();
+    move_cursor(from_x, from_y)?;
+    let (down, up) = button_flags(button);
+    send_inputs(&[mouse_input(down, 0)])?;
+    let steps = 16i32;
+    for step in 1..=steps {
+        let x = from_x + (to_x - from_x) * step / steps;
+        let y = from_y + (to_y - from_y) * step / steps;
+        let _ = unsafe { SetCursorPos(x, y) };
+        std::thread::sleep(std::time::Duration::from_millis(8));
+    }
+    send_inputs(&[mouse_input(up, 0)])?;
+    Ok(())
+}
+
+pub fn scroll(x: i32, y: i32, delta: i32) -> anyhow::Result<()> {
+    ensure_dpi_awareness();
+    if delta == 0 {
+        return Ok(());
+    }
+    move_cursor(x, y)?;
+    send_inputs(&[mouse_input(MOUSEEVENTF_WHEEL, delta as u32)])?;
+    Ok(())
+}
+
+fn is_modifier(name: &str) -> bool {
+    matches!(
+        name,
+        "ctrl" | "control" | "alt" | "shift" | "win" | "meta" | "cmd" | "super"
+    )
+}
+
+fn modifier_vk(name: &str) -> Option<VIRTUAL_KEY> {
+    match name {
+        "ctrl" | "control" => Some(VK_CONTROL),
+        "alt" => Some(VK_MENU),
+        "shift" => Some(VK_SHIFT),
+        "win" | "meta" | "cmd" | "super" => Some(VK_LWIN),
+        _ => None,
+    }
+}
+
+fn named_key(name: &str) -> Option<VIRTUAL_KEY> {
+    Some(match name {
+        "enter" | "return" => VK_RETURN,
+        "tab" => VK_TAB,
+        "esc" | "escape" => VK_ESCAPE,
+        "space" => VK_SPACE,
+        "backspace" | "bksp" => VK_BACK,
+        "delete" | "del" => VK_DELETE,
+        "insert" | "ins" => VK_INSERT,
+        "up" => VK_UP,
+        "down" => VK_DOWN,
+        "left" => VK_LEFT,
+        "right" => VK_RIGHT,
+        "home" => VK_HOME,
+        "end" => windows::Win32::UI::Input::KeyboardAndMouse::VK_END,
+        "pageup" | "pgup" => VK_PRIOR,
+        "pagedown" | "pgdn" => VK_NEXT,
+        "f1" => VK_F1,
+        "f2" => VIRTUAL_KEY(VK_F1.0 + 1),
+        "f3" => VIRTUAL_KEY(VK_F1.0 + 2),
+        "f4" => VIRTUAL_KEY(VK_F1.0 + 3),
+        "f5" => VIRTUAL_KEY(VK_F1.0 + 4),
+        "f6" => VIRTUAL_KEY(VK_F1.0 + 5),
+        "f7" => VIRTUAL_KEY(VK_F1.0 + 6),
+        "f8" => VIRTUAL_KEY(VK_F1.0 + 7),
+        "f9" => VIRTUAL_KEY(VK_F1.0 + 8),
+        "f10" => VIRTUAL_KEY(VK_F1.0 + 9),
+        "f11" => VIRTUAL_KEY(VK_F1.0 + 10),
+        "f12" => VIRTUAL_KEY(VK_F1.0 + 11),
+        _ => return None,
+    })
+}
+
+/// Parses a key combination into modifiers + one key. Pure so it can be
+/// unit-tested without injecting input.
+pub(crate) fn key_combo_plan(combo: &str) -> Result<(Vec<VIRTUAL_KEY>, VIRTUAL_KEY, u16), String> {
+    let mut modifiers = Vec::new();
+    let parts: Vec<&str> = combo
+        .split('+')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .collect();
+    if parts.is_empty() {
+        return Err(crate::i18n::t("computer.errors.keyCombo"));
+    }
+    for part in &parts[..parts.len() - 1] {
+        let lower = part.to_ascii_lowercase();
+        let vk = modifier_vk(&lower)
+            .ok_or_else(|| crate::i18n::t_args("computer.errors.keyUnsupported", &[("key", part)]))?;
+        if !modifiers.contains(&vk) {
+            modifiers.push(vk);
+        }
+    }
+    let last = parts[parts.len() - 1];
+    if is_modifier(&last.to_ascii_lowercase()) {
+        // A lone modifier/combo ending in a modifier is accepted as that key.
+        let vk = modifier_vk(&last.to_ascii_lowercase())
+            .ok_or_else(|| crate::i18n::t("computer.errors.keyCombo"))?;
+        return Ok((modifiers, vk, 0));
+    }
+    if let Some(vk) = named_key(&last.to_ascii_lowercase()) {
+        return Ok((modifiers, vk, 0));
+    }
+    let mut chars = last.chars();
+    let Some(ch) = chars.next() else {
+        return Err(crate::i18n::t("computer.errors.keyCombo"));
+    };
+    if chars.next().is_some() || !ch.is_ascii() {
+        return Err(crate::i18n::t_args(
+            "computer.errors.keyUnsupported",
+            &[("key", last)],
+        ));
+    }
+    let scan = unsafe { VkKeyScanW(ch as u16) };
+    if scan == -1 {
+        return Err(crate::i18n::t_args(
+            "computer.errors.keyUnsupported",
+            &[("key", last)],
+        ));
+    }
+    let vk = VIRTUAL_KEY((scan & 0xFF) as u16);
+    // Letters/digits in a shortcut are virtual keys, not characters: "WIN+R"
+    // must not synthesize Shift just because the model wrote an uppercase R.
+    // Shift is only inferred for punctuation that requires it on the layout.
+    let shift = if ch.is_ascii_alphanumeric() { 0 } else { (scan >> 8) & 1 };
+    if shift != 0 && !modifiers.contains(&VK_SHIFT) {
+        modifiers.push(VK_SHIFT);
+    }
+    Ok((modifiers, vk, 0))
+}
+
+pub fn key(combo: &str) -> anyhow::Result<()> {
+    ensure_dpi_awareness();
+    let (modifiers, vk, scan) = key_combo_plan(combo).map_err(|error| anyhow::anyhow!(error))?;
+    let mut inputs = Vec::with_capacity(modifiers.len() * 2 + 2);
+    for modifier in &modifiers {
+        inputs.push(key_input(*modifier, 0, KEYBD_EVENT_FLAGS(0)));
+    }
+    inputs.push(key_input(vk, scan, KEYBD_EVENT_FLAGS(0)));
+    inputs.push(key_input(vk, scan, KEYEVENTF_KEYUP));
+    for modifier in modifiers.iter().rev() {
+        inputs.push(key_input(*modifier, 0, KEYEVENTF_KEYUP));
+    }
+    send_inputs(&inputs)
+}
+
+fn enter_inputs() -> [INPUT; 2] {
+    [
+        key_input(VK_RETURN, 0, KEYBD_EVENT_FLAGS(0)),
+        key_input(VK_RETURN, 0, KEYEVENTF_KEYUP),
+    ]
+}
+
+pub fn type_text(text: &str) -> anyhow::Result<()> {
+    ensure_dpi_awareness();
+    let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+    let mut inputs: Vec<INPUT> = Vec::new();
+    let flush = |inputs: &mut Vec<INPUT>| -> anyhow::Result<()> {
+        if inputs.is_empty() {
+            return Ok(());
+        }
+        let result = send_inputs(inputs);
+        inputs.clear();
+        result
+    };
+    for ch in normalized.chars() {
+        match ch {
+            '\n' => {
+                inputs.extend(enter_inputs());
+            }
+            '\t' => {
+                inputs.push(key_input(VK_TAB, 0, KEYBD_EVENT_FLAGS(0)));
+                inputs.push(key_input(VK_TAB, 0, KEYEVENTF_KEYUP));
+            }
+            _ => {
+                let mut units = [0u16; 2];
+                for unit in ch.encode_utf16(&mut units) {
+                    inputs.push(key_input(
+                        VIRTUAL_KEY(0),
+                        *unit,
+                        KEYEVENTF_UNICODE,
+                    ));
+                    inputs.push(key_input(
+                        VIRTUAL_KEY(0),
+                        *unit,
+                        KEYEVENTF_KEYUP | KEYEVENTF_UNICODE,
+                    ));
+                }
+            }
+        }
+        if inputs.len() >= 128 {
+            flush(&mut inputs)?;
+        }
+    }
+    flush(&mut inputs)
+}
+
+/* ----------------------------- clipboard ----------------------------- */
+
+fn arboard_error(code: &str, error: impl std::fmt::Display) -> anyhow::Error {
+    anyhow::anyhow!("{code}: {error}")
+}
+
+pub fn clipboard_read() -> anyhow::Result<String> {
+    let mut clipboard = arboard::Clipboard::new().map_err(|error| arboard_error("COMPUTER_CLIPBOARD_FAILED", error))?;
+    match clipboard.get_text() {
+        Ok(text) => Ok(text),
+        Err(arboard::Error::ContentNotAvailable) => Ok(String::new()),
+        Err(error) => Err(arboard_error("COMPUTER_CLIPBOARD_FAILED", error)),
+    }
+}
+
+pub fn clipboard_write(text: &str) -> anyhow::Result<()> {
+    let mut clipboard = arboard::Clipboard::new().map_err(|error| arboard_error("COMPUTER_CLIPBOARD_FAILED", error))?;
+    clipboard
+        .set_text(text.to_string())
+        .map_err(|error| arboard_error("COMPUTER_CLIPBOARD_FAILED", error))
+}
+
+/* -------------------------- UI Automation -------------------------- */
+
+fn control_type_role(control_type: i32) -> Option<&'static str> {
+    let id = control_type;
+    if id == UIA_ButtonControlTypeId.0 {
+        Some("button")
+    } else if id == UIA_EditControlTypeId.0 {
+        Some("edit")
+    } else if id == UIA_ComboBoxControlTypeId.0 {
+        Some("combobox")
+    } else if id == UIA_CheckBoxControlTypeId.0 {
+        Some("checkbox")
+    } else if id == UIA_RadioButtonControlTypeId.0 {
+        Some("radio")
+    } else if id == UIA_HyperlinkControlTypeId.0 {
+        Some("link")
+    } else if id == UIA_ListItemControlTypeId.0 {
+        Some("listitem")
+    } else if id == UIA_MenuItemControlTypeId.0 {
+        Some("menuitem")
+    } else if id == UIA_TabItemControlTypeId.0 {
+        Some("tab")
+    } else if id == UIA_TreeItemControlTypeId.0 {
+        Some("treeitem")
+    } else if id == UIA_DataItemControlTypeId.0 {
+        Some("dataitem")
+    } else if id == UIA_SliderControlTypeId.0 {
+        Some("slider")
+    } else if id == UIA_SpinnerControlTypeId.0 {
+        Some("spinner")
+    } else if id == UIA_SplitButtonControlTypeId.0 {
+        Some("splitbutton")
+    } else {
+        None
+    }
+}
+
+unsafe fn collect_uia(automation: &IUIAutomation) -> Result<Vec<Value>, String> {
+    let root = automation.GetRootElement().map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
+    let condition = automation
+        .CreateTrueCondition()
+        .map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
+    let elements = root
+        .FindAll(TreeScope_Descendants, &condition)
+        .map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
+    let length = elements.Length().map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
+    let mut output = Vec::new();
+    for index in 0..length {
+        if output.len() >= MAX_UIA_ELEMENTS {
+            break;
+        }
+        let Ok(element) = elements.GetElement(index) else {
+            continue;
+        };
+        collect_element(&element, &mut output);
+    }
+    Ok(output)
+}
+
+unsafe fn collect_element(element: &IUIAutomationElement, output: &mut Vec<Value>) {
+    if element
+        .CurrentIsOffscreen()
+        .map(|flag| flag.as_bool())
+        .unwrap_or(true)
+    {
+        return;
+    }
+    let Ok(control_type) = element.CurrentControlType() else {
+        return;
+    };
+    let Some(role) = control_type_role(control_type.0) else {
+        return;
+    };
+    let Ok(rect) = element.CurrentBoundingRectangle() else {
+        return;
+    };
+    let width = rect.right - rect.left;
+    let height = rect.bottom - rect.top;
+    if width <= 0 || height <= 0 {
+        return;
+    }
+    let name = element
+        .CurrentName()
+        .map(|value| value.to_string())
+        .unwrap_or_default();
+    let automation_id = element
+        .CurrentAutomationId()
+        .map(|value| value.to_string())
+        .unwrap_or_default();
+    let password = element
+        .CurrentIsPassword()
+        .map(|flag| flag.as_bool())
+        .unwrap_or(false);
+    let enabled = element
+        .CurrentIsEnabled()
+        .map(|flag| flag.as_bool())
+        .unwrap_or(true);
+    if name.trim().is_empty() && automation_id.trim().is_empty() && !password {
+        return;
+    }
+    output.push(json!({
+        "name": name.chars().take(160).collect::<String>(),
+        "type": role,
+        "x": rect.left,
+        "y": rect.top,
+        "width": width,
+        "height": height,
+        "id": automation_id,
+        "password": password,
+        "enabled": enabled,
+    }));
+}
+
+pub fn ui_tree() -> anyhow::Result<Value> {
+    unsafe {
+        let init = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let should_uninitialize = init.is_ok();
+        let result = (|| -> Result<Vec<Value>, String> {
+            let automation: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)
+                .map_err(|error| format!("COMPUTER_TREE_FAILED: UIAutomation indisponível: {error}"))?;
+            collect_uia(&automation)
+        })();
+        if should_uninitialize {
+            CoUninitialize();
+        }
+        result
+            .map(|items| Value::Array(items))
+            .map_err(|error| anyhow::anyhow!(error))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn key_combo_parser_handles_modifiers_named_keys_and_shifted_chars() {
+        let (modifiers, key, _) = key_combo_plan("CTRL+SHIFT+S").expect("combo");
+        assert_eq!(modifiers, vec![VK_CONTROL, VK_SHIFT]);
+        assert_eq!(key, VIRTUAL_KEY(0x53));
+        let (modifiers, key, _) = key_combo_plan("ENTER").expect("enter");
+        assert!(modifiers.is_empty());
+        assert_eq!(key, VK_RETURN);
+        let (modifiers, key, _) = key_combo_plan("WIN+R").expect("win combo");
+        assert_eq!(modifiers, vec![VK_LWIN]);
+        assert_eq!(key, VIRTUAL_KEY(0x52));
+        let (modifiers, key, _) = key_combo_plan("SHIFT+TAB").expect("shift+tab");
+        assert_eq!(modifiers, vec![VK_SHIFT]);
+        assert_eq!(key, VK_TAB);
+        assert!(key_combo_plan("CTRL+NOTAKEY").is_err());
+        assert!(key_combo_plan("").is_err());
+    }
+
+    #[test]
+    fn control_types_map_to_grounding_roles() {
+        assert_eq!(control_type_role(UIA_ButtonControlTypeId.0), Some("button"));
+        assert_eq!(control_type_role(UIA_EditControlTypeId.0), Some("edit"));
+        assert_eq!(control_type_role(50020), None);
+    }
+
+    #[test]
+    #[ignore = "captures and reads the real Windows desktop"]
+    fn native_windows_capture_tree_and_windows_smoke() {
+        let (width, height, bytes) = capture_jpeg(70).expect("native capture");
+        assert!(width > 0 && height > 0);
+        assert!(bytes.len() > 100);
+        let tree = ui_tree().expect("uia tree");
+        assert!(tree.is_array(), "ui_tree must always return an array");
+        let listing = windows();
+        assert!(listing.iter().all(|window| !window.title.is_empty()));
+        let _ = active_window_title();
+        let _ = active_window_app();
+        let _ = virtual_screen_origin();
+        let capture = capture_virtual_screen().expect("raw capture");
+        assert_eq!(capture.rgba.len(), capture.width as usize * capture.height as usize * 4);
+    }
+}

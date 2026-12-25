@@ -26,6 +26,13 @@ function setDetailedAgentSteps(value: boolean): void {
   });
 }
 
+/** The Agents work timeline is its own opt-in, independent from Chat. */
+function setAgentStepViewer(value: boolean): void {
+  useAppStore.setState({
+    settings: { ...useAppStore.getState().settings, agentStepViewerEnabled: value },
+  });
+}
+
 beforeEach(() => {
   setThinkingCollapsedByDefault(false);
   // Existing detailed-view assertions run with the opt-in switch enabled.
@@ -38,6 +45,7 @@ afterEach(() => {
   useAppStore.setState({ composioToolkits: [] });
   setThinkingCollapsedByDefault(false);
   setDetailedAgentSteps(false);
+  setAgentStepViewer(false);
   useUiStore.setState({ layoutMode: 'chat' });
 });
 
@@ -292,6 +300,7 @@ describe('AgentSteps — raciocínio recolhido por padrão', () => {
 
   it('starts collapsed in the Agentes layout even when the global setting is off', () => {
     setThinkingCollapsedByDefault(false);
+    setAgentStepViewer(true);
     useUiStore.setState({ layoutMode: 'agent' });
     render(
       <AgentSteps
@@ -1218,6 +1227,7 @@ describe('AgentSteps — execução separada por resposta (Code e Agentes)', () 
   });
 
   it('mostra a linha compacta com duração ao vivo no layout Agentes', () => {
+    setAgentStepViewer(true);
     useUiStore.setState({ layoutMode: 'agent' });
 
     render(
@@ -1542,6 +1552,7 @@ describe('AgentSteps — primeira ação compacta no Code e Agentes', () => {
   });
 
   it('aplica a mesma linha compacta no primeiro turno do layout Agentes', () => {
+    setAgentStepViewer(true);
     useUiStore.setState({ layoutMode: 'agent' });
 
     render(
@@ -1559,6 +1570,7 @@ describe('AgentSteps — primeira ação compacta no Code e Agentes', () => {
   });
 
   it('mostra a atualização de progresso do Agente como texto normal', () => {
+    setAgentStepViewer(true);
     useUiStore.setState({ layoutMode: 'agent' });
 
     render(
@@ -1674,6 +1686,7 @@ describe('AgentSteps — primeira ação compacta no Code e Agentes', () => {
 
 describe('AgentSteps — subagent no layout Agents', () => {
   it('passa a conversa pai do passo para o pedido de abertura do modal', () => {
+    setAgentStepViewer(true);
     useUiStore.setState({ layoutMode: 'agent' });
     const onRequest = vi.fn();
     const stopListening = listenForAgentSubagentOpenRequest(onRequest);
@@ -1921,5 +1934,218 @@ describe('AgentSteps — MCP tool row', () => {
 
     await user.click(within(row).getByRole('button'));
     expect(within(row).getByText('conteudo MCP')).toBeTruthy();
+  });
+});
+
+describe('AgentSteps — modo silencioso padrão no layout Agentes', () => {
+  const READ = tool({
+    id: 'quiet-read',
+    name: 'read_file',
+    arguments: '{"path":"src/app.ts"}',
+    result: 'ok',
+  });
+
+  beforeEach(() => {
+    useUiStore.setState({ layoutMode: 'agent' });
+    setAgentStepViewer(false);
+    // The legacy Chat detailed-steps preference must not leak into Agents.
+    setDetailedAgentSteps(true);
+  });
+
+  function quietMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
+    return message({
+      content: 'Resposta final.',
+      toolCalls: [READ],
+      trace: [
+        {
+          reasoning: 'Vou ler o arquivo.',
+          text: 'Vou revisar o contexto antes de concluir.',
+          durationMs: 2_000,
+          toolCalls: 1,
+        },
+      ],
+      ...overrides,
+    });
+  }
+
+  it('mostra a narração normalmente e nenhum bloco de trabalho quando concluído', () => {
+    render(<AgentSteps streaming={false} phase={null} message={quietMessage()} />);
+
+    expect(screen.getByText('Vou revisar o contexto antes de concluir.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Trabalhou/ })).toBeNull();
+    expect(screen.queryByRole('button', { expanded: false })).toBeNull();
+    expect(screen.queryByRole('listitem')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('mostra apenas a animação de três pontos enquanto o agente trabalha', () => {
+    const { container } = render(
+      <AgentSteps
+        streaming
+        phase="tool"
+        startedAt={Date.now() - 1_000}
+        message={quietMessage({
+          status: 'streaming',
+          content: '',
+          toolCalls: [{ ...READ, status: 'running', result: null }],
+        })}
+      />,
+    );
+
+    expect(screen.getByText('Vou revisar o contexto antes de concluir.')).toBeTruthy();
+    const status = screen.getByRole('status', { name: 'Trabalhando…' });
+    expect(status.querySelectorAll('.agent-activity-dot')).toHaveLength(3);
+    expect(container.querySelector('.agent-activity-dots[data-size="md"]')).not.toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('listitem')).toBeNull();
+    expect(screen.queryByText(/Trabalhando por/)).toBeNull();
+  });
+
+  it('mostra somente a animação quando ainda não há narração nem conteúdo', () => {
+    render(
+      <AgentSteps
+        streaming
+        phase="reasoning"
+        startedAt={Date.now() - 1_000}
+        message={message({
+          status: 'streaming',
+          content: '',
+          reasoning: 'Analisando o pedido.',
+          toolCalls: [],
+          trace: [{ reasoning: 'Analisando o pedido.', toolCalls: 0 }],
+        })}
+      />,
+    );
+
+    expect(screen.getByRole('status', { name: 'Trabalhando…' })).toBeTruthy();
+    expect(screen.queryByText('Analisando o pedido.')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('remove a animação quando a resposta final começa a chegar', () => {
+    render(
+      <AgentSteps
+        streaming
+        phase="text"
+        startedAt={Date.now() - 1_000}
+        message={quietMessage({ status: 'streaming', content: 'Resposta em andamento.' })}
+      />,
+    );
+
+    expect(screen.getByText('Vou revisar o contexto antes de concluir.')).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText('Resposta em andamento.')).toBeNull();
+  });
+
+  it('restaura o mostrador de passos quando a configuração do Agents é ativada', async () => {
+    setAgentStepViewer(true);
+    const user = userEvent.setup();
+    render(
+      <AgentSteps
+        streaming={false}
+        phase={null}
+        message={message({
+          content: 'Resposta final.',
+          reasoning: 'Vou ler o arquivo.',
+          toolCalls: [READ],
+          trace: [{ reasoning: 'Vou ler o arquivo.', durationMs: 2_000, toolCalls: 1 }],
+        })}
+      />,
+    );
+
+    const header = screen.getByRole('button', {
+      name: 'Trabalhou por 2s',
+      expanded: false,
+    });
+    await user.click(header);
+    expect(screen.getByRole('listitem', { name: 'Leu src/app.ts' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Raciocínio 2s' })).toBeTruthy();
+  });
+
+  it('mostra a atualização de progresso persistida sem transformar em tool ou trabalho', () => {
+    const progress = tool({
+      id: 'progress-quiet',
+      name: 'progress_update',
+      arguments: JSON.stringify({ message: 'Vou revisar os testes antes de concluir.' }),
+    });
+    render(
+      <AgentSteps
+        streaming={false}
+        phase={null}
+        message={message({
+          content: 'Resposta final.',
+          toolCalls: [progress, READ],
+          trace: [{ durationMs: 2_000, toolCalls: 2 }],
+        })}
+      />,
+    );
+
+    const feed = screen.getByRole('list', { name: 'Atualizações de progresso do agente' });
+    expect(within(feed).getByText('Vou revisar os testes antes de concluir.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Trabalhou/ })).toBeNull();
+    expect(screen.getAllByRole('listitem').filter((item) => !feed.contains(item))).toHaveLength(0);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('exibe atualização, dots e a atividade da tool em execução ao lado', () => {
+    const progress = tool({
+      id: 'progress-live',
+      name: 'progress_update',
+      arguments: JSON.stringify({ message: 'Vou ler o componente principal.' }),
+    });
+    const runningRead = tool({
+      id: 'read-running',
+      name: 'read_file',
+      arguments: '{"path":"src/app.ts"}',
+      status: 'running',
+      result: null,
+    });
+    render(
+      <AgentSteps
+        streaming
+        phase="tool"
+        startedAt={Date.now() - 1_000}
+        message={message({
+          status: 'streaming',
+          content: '',
+          toolCalls: [progress, runningRead],
+          trace: [{ durationMs: 2_000, toolCalls: 2 }],
+        })}
+      />,
+    );
+
+    const feed = screen.getByRole('list', { name: 'Atualizações de progresso do agente' });
+    expect(within(feed).getByText('Vou ler o componente principal.')).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Trabalhando…' })).toBeTruthy();
+    expect(screen.getByText('Lendo arquivos · src/app.ts')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getAllByRole('listitem').filter((item) => !feed.contains(item))).toHaveLength(0);
+  });
+
+  it('mantém o feed e oculta o progress_update na timeline quando o mostrador está ativado', async () => {
+    setAgentStepViewer(true);
+    const user = userEvent.setup();
+    const progress = tool({
+      id: 'progress-detailed',
+      name: 'progress_update',
+      arguments: JSON.stringify({ message: 'Vou ler o arquivo.' }),
+    });
+    render(
+      <AgentSteps
+        streaming={false}
+        phase={null}
+        message={message({
+          content: 'Resposta final.',
+          toolCalls: [progress, READ],
+          trace: [{ durationMs: 2_000, toolCalls: 2 }],
+        })}
+      />,
+    );
+
+    const feed = screen.getByRole('list', { name: 'Atualizações de progresso do agente' });
+    expect(within(feed).getByText('Vou ler o arquivo.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Trabalhou por 2s', expanded: false }));
+    expect(screen.getByRole('listitem', { name: 'Leu src/app.ts' })).toBeTruthy();
+    expect(screen.getAllByRole('listitem').filter((item) => !feed.contains(item))).toHaveLength(1);
   });
 });

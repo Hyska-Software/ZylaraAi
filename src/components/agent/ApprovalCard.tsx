@@ -220,9 +220,13 @@ export function ApprovalCard({
   const allowOption: ApprovalOption | null =
     approval.options.find((option) => !option.scope) ?? approval.options[0] ?? null;
 
-  const scopeItems = SCOPE_ORDER.map((scope) => {
+  // Prefer the scopes the backend offered for this risk class: computer use
+  // supports session/persona grants, never workspace/global. Older fixtures
+  // without explicit options keep the full fallback list.
+  const scopeItems = SCOPE_ORDER.flatMap((scope) => {
     const option = approval.options.find((candidate) => candidate.scope === scope);
-    return { scope, option, label: option?.label ?? t(SCOPE_LABEL[scope]) };
+    if (!option && approval.options.length > 0) return [];
+    return [{ scope, option, label: option?.label ?? t(SCOPE_LABEL[scope]) }];
   });
 
   const decide = (decision: ApprovalDecision, options?: ApprovalDecisionOptions) => {
@@ -355,39 +359,41 @@ export function ApprovalCard({
               <Button size="sm" variant="secondary" disabled={busy} onClick={() => setDenying(true)}>
                 {t('approval.deny')}
               </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    rightIcon={<ChevronDown className="size-3.5" />}
-                  >
-                    {t('approval.allowAlways')}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>{t('approval.rememberFor')}</DropdownMenuLabel>
-                  {savedScope ? (
-                    <p className="px-2 pb-1 text-[11px] leading-snug text-foreground-muted">
-                      {t('approval.savedRule', { scope: t(SCOPE_SHORT[savedScope]) })}
-                    </p>
-                  ) : null}
-                  {scopeItems.map(({ scope, option, label }) => (
-                    <DropdownMenuItem
-                      key={scope}
-                      checked={savedScope === scope}
-                      onSelect={() => decide('approved', { scope, optionId: option?.id })}
+              {scopeItems.length > 0 ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      rightIcon={<ChevronDown className="size-3.5" />}
                     >
-                      {label}
-                    </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuSeparator />
-                  <p className="px-2 py-1 text-[11px] leading-snug text-foreground-muted">
-                    {t('approval.ruleOnlyFor', { tool: toolLabel })}
-                  </p>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                      {t('approval.allowAlways')}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>{t('approval.rememberFor')}</DropdownMenuLabel>
+                    {savedScope ? (
+                      <p className="px-2 pb-1 text-[11px] leading-snug text-foreground-muted">
+                        {t('approval.savedRule', { scope: t(SCOPE_SHORT[savedScope]) })}
+                      </p>
+                    ) : null}
+                    {scopeItems.map(({ scope, option, label }) => (
+                      <DropdownMenuItem
+                        key={scope}
+                        checked={savedScope === scope}
+                        onSelect={() => decide('approved', { scope, optionId: option?.id })}
+                      >
+                        {label}
+                      </DropdownMenuItem>
+                    ))}
+                    <DropdownMenuSeparator />
+                    <p className="px-2 py-1 text-[11px] leading-snug text-foreground-muted">
+                      {t('approval.ruleOnlyFor', { tool: toolLabel })}
+                    </p>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
             </div>
           )}
         </>

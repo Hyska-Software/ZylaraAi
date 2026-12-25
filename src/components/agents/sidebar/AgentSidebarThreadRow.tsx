@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import {
   CircleAlert,
   Download,
-  Ellipsis,
   MessageCircleQuestion,
   MessageSquare,
   Pencil,
@@ -21,23 +20,22 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  IconButton,
   sortableDropClass,
 } from '@/components/ui';
 import type { SortableListApi } from '@/components/ui';
-import {
-  SIDEBAR_MENU_TRIGGER_CLASS,
-  SIDEBAR_NAV_CLASS,
-} from '@/components/layout/sidebarStyles';
 import { useChatStore, useCodeStore, useMessageQueueStore } from '@/lib/store';
 import type { Conversation } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { AgentActivityDots } from '../AgentActivityDots';
 import { isDefaultMainConversationTitle, relativeTime } from '../agentUtils';
+import { AGENT_SIDEBAR_ITEM_CLASS, agentSidebarRowStyle } from './agentSidebarStyles';
+import { useSidebarContextMenu } from './useSidebarContextMenu';
 
 export interface AgentSidebarThreadRowProps {
   conversation: Conversation;
   active: boolean;
+  /** Mascot color of the owning agent (darkened into the selected card tint). */
+  tint?: string | null;
   sortable: SortableListApi;
   onSelect: () => void;
   onTogglePin: () => void;
@@ -49,13 +47,17 @@ export interface AgentSidebarThreadRowProps {
 }
 
 /**
- * Conversation row nested under an agent on the Clesson rail: 32px rounded-2xl
- * row with the active rail on its shell, status glyph (queue, approval,
- * question, failure) replacing the relative time and hover-only options menu.
+ * Conversation row nested under an agent in the same Context-view capsule as
+ * the agent card: 32px `.ui-menu-item.ui-agent-row-card`, selected with the
+ * owning agent's mascot tint darkened and white title, status glyph (queue,
+ * approval, question, failure) replacing the time. Its context menu opens on
+ * right-click on the row (or via the ContextMenu key / Shift+F10), with no
+ * visible ellipsis button.
  */
 export function AgentSidebarThreadRow({
   conversation,
   active,
+  tint = null,
   sortable,
   onSelect,
   onTogglePin,
@@ -80,6 +82,7 @@ export function AgentSidebarThreadRow({
   const awaitingMcpSetup = (session?.mcpSetups?.length ?? 0) > 0;
   const failed = Boolean(session?.error);
   const { t } = useTranslation('agents');
+  const contextMenu = useSidebarContextMenu();
   const mainTitle = t('threads.main');
   const mainLabel = conversation.isMain
     ? isDefaultMainConversationTitle(conversation.title, mainTitle)
@@ -90,11 +93,12 @@ export function AgentSidebarThreadRow({
   return (
     <div {...sortable.dropProps(conversation.id)} className={cn('group', sortableDropClass)}>
       <div
-        data-active={active ? 'true' : undefined}
-        className={cn(
-          'ui-sidebar-row relative flex min-w-0 items-center rounded-2xl',
-          'hover:bg-surface-hover focus-within:bg-surface-hover has-[[data-state=open]]:bg-surface-hover',
-        )}
+        data-selected={active ? 'true' : undefined}
+        data-no-scale="true"
+        style={agentSidebarRowStyle(tint)}
+        onContextMenu={contextMenu.onContextMenu}
+        onKeyDown={contextMenu.onKeyDown}
+        className={cn('group', AGENT_SIDEBAR_ITEM_CLASS)}
       >
         <button
           type="button"
@@ -103,9 +107,9 @@ export function AgentSidebarThreadRow({
           aria-current={active ? 'page' : undefined}
           title={mainLabel}
           className={cn(
-            SIDEBAR_NAV_CLASS,
-            'h-8 gap-2 pr-9 text-[12px] hover:bg-transparent',
-            active && 'text-accent hover:text-accent',
+            'flex h-8 min-w-0 flex-1 items-center gap-2 rounded-2xl px-2.5 text-left text-[12px] font-medium',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+            active ? 'text-white' : 'text-foreground-muted',
             !sortable.disabled && 'cursor-grab active:cursor-grabbing',
           )}
         >
@@ -163,31 +167,16 @@ export function AgentSidebarThreadRow({
             </span>
           )}
         </button>
-        <span
-          aria-hidden
-          className={cn(
-            'pointer-events-none absolute inset-y-0.5 right-0 z-0 w-11 rounded-xl bg-linear-to-l to-transparent',
-            'transition-opacity duration-150 motion-reduce:transition-none',
-            'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:group-has-[[data-state=open]]:opacity-100',
-            active
-              ? 'from-surface'
-              : 'from-surface group-hover:from-surface-hover group-focus-within:from-surface-hover group-has-[[data-state=open]]:from-surface-hover',
-          )}
-        />
-        <DropdownMenu>
+        <DropdownMenu open={contextMenu.open} onOpenChange={contextMenu.setOpen}>
           <DropdownMenuTrigger asChild>
-            <IconButton
-              label={t('sidebar.threadOptions', { title: conversation.title })}
-              title={t('sidebar.threadOptions', { title: conversation.title })}
-              size="sm"
-              variant="ghost"
-              onClick={(event) => event.stopPropagation()}
-              className={cn('absolute right-1 top-1/2 -translate-y-1/2', SIDEBAR_MENU_TRIGGER_CLASS)}
-            >
-              <Ellipsis aria-hidden className="size-4" strokeWidth={1.75} />
-            </IconButton>
+            <span
+              aria-hidden
+              tabIndex={-1}
+              className="pointer-events-none absolute size-0"
+              style={{ left: contextMenu.anchor.x, top: contextMenu.anchor.y }}
+            />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-44">
+          <DropdownMenuContent align="start" sideOffset={2} className="min-w-44">
             {busy ? (
               <>
                 <DropdownMenuItem

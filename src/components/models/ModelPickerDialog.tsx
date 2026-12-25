@@ -33,6 +33,7 @@ import {
   type ModelListEntry,
 } from '@/lib/modelMenu';
 import { openExternal } from '@/lib/genui/open-external';
+import { hiddenZylaraModelKeys } from '@/lib/zylaraAi';
 import type {
   ModelInfo,
   ModelSelection,
@@ -163,7 +164,14 @@ function ModelPickerDialogBody({ onClose }: ModelPickerDialogBodyProps) {
   const keys = useAppStore((state) => state.keys);
   const auth = useAppStore((state) => state.auth);
   const storeProviders = useAppStore((state) => state.providers);
+  const disabledZylaraModels = useAppStore(
+    (state) => state.settings.zylaraAiDisabledModels,
+  );
   const toggleFavorite = useAppStore((state) => state.toggleFavorite);
+  const hiddenModelKeys = useMemo(
+    () => hiddenZylaraModelKeys(disabledZylaraModels, selection),
+    [disabledZylaraModels, selection],
+  );
 
   const providerList = useMemo<ProviderInfo[]>(
     () =>
@@ -202,8 +210,9 @@ function ModelPickerDialogBody({ onClose }: ModelPickerDialogBodyProps) {
         includeUnavailable: true,
         favorites,
         favoriteMatch: (pid, modelId) => favoriteEntryMatches(favorites, pid, modelId),
+        hiddenModelKeys,
       }),
-    [providerList, providerId, query, filters, favorites, searching, i18nInstance.language],
+    [providerList, providerId, query, filters, favorites, searching, i18nInstance.language, hiddenModelKeys],
   );
   const entries = useMemo(() => flattenGroups(groups), [groups]);
   const entryCount = entries.length;

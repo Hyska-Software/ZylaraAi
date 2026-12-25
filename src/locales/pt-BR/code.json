@@ -771,6 +771,9 @@
       "copyRelativePath": "Copiar caminho relativo",
       "reveal": "Mostrar no Explorer",
       "download": "Baixar",
+      "cut": "Recortar",
+      "paste": "Colar",
+      "pasteRoot": "Colar na raiz",
       "rename": "Renomear",
       "duplicate": "Duplicar",
       "delete": "Excluir"
@@ -800,7 +803,21 @@
       "copyError": "Não foi possível copiar o caminho",
       "revealed": "Aberto no Explorer",
       "downloaded": "{{name}} baixado",
+      "moved_one": "{{count}} item movido para {{target}}",
+      "moved_other": "{{count}} itens movidos para {{target}}",
+      "moveError": "Não foi possível mover os itens",
       "error": "Não foi possível concluir a ação"
+    },
+    "dnd": {
+      "root": "raiz",
+      "many_one": "{{count}} item",
+      "many_other": "{{count}} itens"
+    },
+    "a11y": {
+      "cut_one": "{{count}} item recortado. Foque uma pasta e pressione Ctrl+V para mover.",
+      "cut_other": "{{count}} itens recortados. Foque uma pasta e pressione Ctrl+V para mover.",
+      "moved_one": "{{count}} item movido para {{target}}",
+      "moved_other": "{{count}} itens movidos para {{target}}"
     },
     "filterPlaceholder": "Filtrar arquivos…",
     "filterAria": "Filtrar arquivos",

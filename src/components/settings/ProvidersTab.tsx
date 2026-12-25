@@ -43,7 +43,8 @@ import type {
   ProviderKeyStatus,
   Settings,
 } from '@/lib/types';
-import { useAppStore } from '@/lib/store';
+import { useAppStore, useUiStore } from '@/lib/store';
+import { ZylaraAiProviderCard } from '@/components/zylara/ZylaraAiProviderCard';
 import {
   Badge,
   Button,
@@ -1858,9 +1859,18 @@ export function ProvidersTab() {
         onClose={() => setOpenProviderId(null)}
       >
         {openProvider
-          ? providerAuth(openProvider) === 'oauth'
-            ? renderChatGptBody(openProvider)
-            : renderApiKeyBody(openProvider)
+          ? openProvider.id === 'zylara-ai'
+            ? (
+                <ZylaraAiProviderCard
+                  onOpenZylaraAi={() => {
+                    setOpenProviderId(null);
+                    useUiStore.getState().openSettings('zylara-ai');
+                  }}
+                />
+              )
+            : providerAuth(openProvider) === 'oauth'
+              ? renderChatGptBody(openProvider)
+              : renderApiKeyBody(openProvider)
           : null}
       </ProviderConfigDialog>
 

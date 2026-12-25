@@ -771,6 +771,9 @@
       "copyRelativePath": "Copy relative path",
       "reveal": "Show in Explorer",
       "download": "Download",
+      "cut": "Cut",
+      "paste": "Paste",
+      "pasteRoot": "Paste into root",
       "rename": "Rename",
       "duplicate": "Duplicate",
       "delete": "Delete"
@@ -800,7 +803,21 @@
       "copyError": "Could not copy the path",
       "revealed": "Opened in Explorer",
       "downloaded": "Downloaded {{name}}",
+      "moved_one": "Moved {{count}} item to {{target}}",
+      "moved_other": "Moved {{count}} items to {{target}}",
+      "moveError": "Could not move the items",
       "error": "Could not complete the action"
+    },
+    "dnd": {
+      "root": "root",
+      "many_one": "{{count}} item",
+      "many_other": "{{count}} items"
+    },
+    "a11y": {
+      "cut_one": "{{count}} item cut. Focus a folder and press Ctrl+V to move it.",
+      "cut_other": "{{count}} items cut. Focus a folder and press Ctrl+V to move them.",
+      "moved_one": "Moved {{count}} item to {{target}}",
+      "moved_other": "Moved {{count}} items to {{target}}"
     },
     "filterPlaceholder": "Filter files…",
     "filterAria": "Filter files",

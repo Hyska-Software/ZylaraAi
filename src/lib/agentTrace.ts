@@ -52,6 +52,53 @@ export type AgentTraceEntry =
   | { kind: 'reasoning'; text: string; durationMs?: number | null }
   | { kind: 'tools'; group: ToolGroup };
 
+/**
+ * Internal meta-tool used by direct agent turns to deliver short, user-facing
+ * progress updates while the loop keeps working. Its calls stay in
+ * `toolCalls` for replay and persistence, but never render as tool rows.
+ */
+export const PROGRESS_UPDATE_TOOL = 'progress_update';
+const MAX_PROGRESS_UPDATE_CHARS = 400;
+
+export interface AgentProgressUpdate {
+  id: string;
+  text: string;
+}
+
+export function isProgressUpdateTool(name: string): boolean {
+  return name === PROGRESS_UPDATE_TOOL;
+}
+
+/** Optional WhatsApp-style reaction meta-tool: never rendered as a tool row. */
+export const REACT_MESSAGE_TOOL = 'react_message';
+
+export function isReactionTool(name: string): boolean {
+  return name === REACT_MESSAGE_TOOL;
+}
+
+/** Plain-text feedback of one `progress_update` call, or null when not usable. */
+export function progressUpdateText(tool: ToolCallRecord): string | null {
+  if (!isProgressUpdateTool(tool.name) || tool.status === 'error') return null;
+  const args = safeJsonParse<Record<string, unknown>>(tool.arguments, {});
+  const raw = args?.message;
+  if (typeof raw !== 'string') return null;
+  const text = raw.trim();
+  if (!text) return null;
+  return truncate(text, MAX_PROGRESS_UPDATE_CHARS);
+}
+
+/** Chronological progress updates carried by one assistant message. */
+export function buildAgentProgressUpdates(
+  message: Pick<ChatMessage, 'toolCalls'>,
+): AgentProgressUpdate[] {
+  const updates: AgentProgressUpdate[] = [];
+  for (const [index, tool] of (message.toolCalls ?? []).entries()) {
+    const text = progressUpdateText(tool);
+    if (text) updates.push({ id: tool.id || `progress-${index}`, text });
+  }
+  return updates;
+}
+
 const MAX_ERROR_CHARS = 220;
 
 /**
@@ -285,9 +332,12 @@ export function buildAgentResponseBlocks(
     const count = Math.max(0, Math.floor(step.toolCalls ?? 0));
     const stepTools = tools.slice(cursor, cursor + count);
     cursor += count;
-    if (stepTools.length > 0) {
+    const visibleTools = stepTools.filter(
+      (tool) => !isProgressUpdateTool(tool.name) && !isReactionTool(tool.name),
+    );
+    if (visibleTools.length > 0) {
       if (!credited) pendingDuration += stepDuration;
-      for (const group of groupTools(stepTools)) {
+      for (const group of groupTools(visibleTools)) {
         pending.push({ kind: 'tools', group });
         for (const tool of group.tools) pendingDuration += toolExecutionMs(tool);
       }
@@ -475,6 +525,7 @@ function pushToolGroups(entries: AgentTraceEntry[], tools: ToolCallRecord[]): vo
 function groupTools(tools: ToolCallRecord[]): ToolGroup[] {
   const groups: ToolCallRecord[][] = [];
   for (const tool of tools) {
+    if (isProgressUpdateTool(tool.name) || isReactionTool(tool.name)) continue;
     const current = groups[groups.length - 1];
     if (current && current[0].name === tool.name) current.push(tool);
     else groups.push([tool]);

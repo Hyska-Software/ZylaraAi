@@ -75,6 +75,7 @@ import {
 } from './components/GenUIDidactic';
 import { GenUIDiagram, GenUIEquation } from './components/GenUIMathDiagram';
 import {
+  GenUIAgentActionCard,
   GenUIAgentMessage,
   GenUIAppCall,
   GenUIHandoffCard,
@@ -233,6 +234,8 @@ function GenUINode({ node, depth, surface }: RenderNodeProps) {
       return <GenUITestRun props={props} />;
     case 'agentCard':
       return <GenUIAgentCard props={props}>{children}</GenUIAgentCard>;
+    case 'agentActionCard':
+      return <GenUIAgentActionCard props={props}>{children}</GenUIAgentActionCard>;
     case 'taskCard':
       return <GenUITaskCard props={props}>{children}</GenUITaskCard>;
     case 'taskBoard':

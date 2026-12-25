@@ -29,8 +29,8 @@ use crate::computer::{ComputerActionRecord, ComputerSession};
 use crate::domain::{
     conversation_mode_or_default, now_ms, ApprovalDecision, ApprovalRule, ApprovalScope, Artifact,
     ArtifactKind, ArtifactShare, AttachmentInfo, CacheBreakReason, CacheSample, CacheState, ChatMessage,
-    Conversation, ConversationDetail, FileChangeKind, LibraryArtifact, MessageError, MessageRole,
-    MessageStatus, PermissionMode, SegmentDigest, ToolCallRecord, ToolCallStatus, TurnKind,
+    Conversation, ConversationDetail, FileChangeKind, LibraryArtifact, MessageError, MessageReaction,
+    MessageRole, MessageStatus, PermissionMode, SegmentDigest, ToolCallRecord, ToolCallStatus, TurnKind,
     UsageInfo, Workspace, CONVERSATION_MODE_AGENT, CONVERSATION_MODE_CHAT, CONVERSATION_MODE_CODE,
 };
 
@@ -79,7 +79,7 @@ const WORKSPACE_COLUMNS: &str = "id, name, path, created_at, updated_at, last_op
 
 const MESSAGE_COLUMNS: &str = "id, conversation_id, role, content, reasoning, status, \
      tool_calls, citations, attachments, model_id, provider_id, usage, provider_state, created_at, \
-     trace, origin, error, resume_state";
+     trace, origin, error, resume_state, reactions";
 
 const ATTACHMENT_COLUMNS: &str = "id, name, mime_type, size, kind, text, page_count, \
      width, height, file_path, created_at";
@@ -284,6 +284,7 @@ CREATE TABLE IF NOT EXISTS agent_channel_messages (
   agent_id    TEXT,
   content     TEXT NOT NULL,
   attachments TEXT NOT NULL DEFAULT '[]',
+  reactions   TEXT NOT NULL DEFAULT '[]',
   created_at  INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_agent_channel_messages
@@ -598,7 +599,9 @@ CREATE TABLE IF NOT EXISTS messages (
   -- terminar (erro do provedor, Stop, app fechado, gate de completion). A
   -- mensagem já guarda conteúdo/trace/tool calls/usage/replay; esta coluna
   -- carrega só o metadado do loop (passo, opções, motivo).
-  resume_state    TEXT
+  resume_state    TEXT,
+  -- Reações com emoji (JSON): lista de {emoji, agentId, createdAt}.
+  reactions       TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE IF NOT EXISTS attachments (
@@ -1516,13 +1519,19 @@ fn migrate_session_summaries_schema(conn: &Connection) -> Result<()> {
 }
 
 /// Shared channels: `attachments` (JSON) added after the first release; old
-/// messages get an empty list.
+/// messages get an empty list. `reactions` (JSON) follows the same additive path.
 fn migrate_agent_channel_messages_schema(conn: &Connection) -> Result<()> {
     ensure_column(
         conn,
         "agent_channel_messages",
         "attachments",
         "ALTER TABLE agent_channel_messages ADD COLUMN attachments TEXT NOT NULL DEFAULT '[]'",
+    )?;
+    ensure_column(
+        conn,
+        "agent_channel_messages",
+        "reactions",
+        "ALTER TABLE agent_channel_messages ADD COLUMN reactions TEXT NOT NULL DEFAULT '[]'",
     )
 }
 
@@ -1639,6 +1648,13 @@ fn migrate_messages_schema(conn: &Connection) -> Result<()> {
         "messages",
         "resume_state",
         "ALTER TABLE messages ADD COLUMN resume_state TEXT",
+    )?;
+    // Reações com emoji (estilo WhatsApp) em mensagens de qualquer layout.
+    ensure_column(
+        conn,
+        "messages",
+        "reactions",
+        "ALTER TABLE messages ADD COLUMN reactions TEXT NOT NULL DEFAULT '[]'",
     )
 }
 
@@ -2471,6 +2487,7 @@ fn agent_channel_message_from_row(row: &Row<'_>) -> rusqlite::Result<AgentChanne
         content: row.get(4)?,
         created_at: row.get(5)?,
         attachments: decode_json(&row.get::<_, String>(6)?),
+        reactions: decode_json(&row.get::<_, String>(7)?),
     })
 }
 
@@ -2895,6 +2912,7 @@ fn message_from_row(row: &Row<'_>) -> rusqlite::Result<ChatMessage> {
         origin: turn_kind_from_str(&origin),
         error: decode_opt::<crate::domain::MessageError>(row.get(16)?),
         resume_state: decode_opt::<crate::domain::ResumeState>(row.get(17)?),
+        reactions: decode_json(&row.get::<_, String>(18)?),
     })
 }
 
@@ -2966,6 +2984,7 @@ struct MessageColumns {
     trace: String,
     error: Option<String>,
     resume_state: Option<String>,
+    reactions: String,
 }
 
 fn serialize_message(message: &ChatMessage) -> Result<MessageColumns> {
@@ -2982,6 +3001,7 @@ fn serialize_message(message: &ChatMessage) -> Result<MessageColumns> {
         trace: encode_json(&message.trace)?,
         error: message.error.as_ref().map(encode_json).transpose()?,
         resume_state: message.resume_state.as_ref().map(encode_json).transpose()?,
+        reactions: encode_json(&message.reactions)?,
     })
 }
 
@@ -2993,8 +3013,8 @@ fn insert_message_row(
     conn.execute(
         "INSERT INTO messages (id, conversation_id, role, content, reasoning, status, \
          tool_calls, citations, attachments, model_id, provider_id, usage, provider_state, \
-         created_at, trace, origin, error, resume_state) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+         created_at, trace, origin, error, resume_state, reactions) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
         params![
             &message.id,
             &message.conversation_id,
@@ -3014,6 +3034,7 @@ fn insert_message_row(
             turn_kind_to_str(message.origin),
             &cols.error,
             &cols.resume_state,
+            &cols.reactions,
         ],
     )
     .with_context(|| format!("falha ao inserir mensagem {}", message.id))?;
@@ -3030,7 +3051,7 @@ fn update_message_row(
             "UPDATE messages SET role = ?2, content = ?3, reasoning = ?4, status = ?5, \
              tool_calls = ?6, citations = ?7, attachments = ?8, model_id = ?9, \
              provider_id = ?10, usage = ?11, provider_state = ?12, created_at = ?13, \
-             trace = ?14, origin = ?15, error = ?16, resume_state = ?17 \
+             trace = ?14, origin = ?15, error = ?16, resume_state = ?17, reactions = ?18 \
              WHERE id = ?1",
             params![
                 &message.id,
@@ -3050,6 +3071,7 @@ fn update_message_row(
                 turn_kind_to_str(message.origin),
                 &cols.error,
                 &cols.resume_state,
+                &cols.reactions,
             ],
         )
         .with_context(|| format!("falha ao atualizar mensagem {}", message.id))?;
@@ -5031,6 +5053,39 @@ impl Db {
         let conn = self.conn.lock();
         let count = conn.query_row(
             "SELECT COUNT(*) FROM computer_actions WHERE agent_id = ?1 AND created_at >= ?2",
+            params![agent_id, since],
+            |row| row.get(0),
+        )?;
+        Ok(count)
+    }
+
+    /// Rate-limit counters exclude read-only observations: watching the screen
+    /// or reading the page must not consume the action budget for real input.
+    pub fn count_computer_mutations_for_turn(&self, turn_id: &str) -> Result<i64> {
+        let conn = self.conn.lock();
+        let count = conn.query_row(
+            "SELECT COUNT(*) FROM computer_actions WHERE turn_id = ?1 AND tool NOT IN \
+             ('computer_screenshot','computer_windows','computer_ui_tree','computer_wait', \
+              'computer_observe','browser_snapshot','browser_tabs','browser_wait', \
+              'browser_extract','browser_hover')",
+            [turn_id],
+            |row| row.get(0),
+        )?;
+        Ok(count)
+    }
+
+    pub fn count_computer_mutations_for_agent_since(
+        &self,
+        agent_id: &str,
+        since: i64,
+    ) -> Result<i64> {
+        let conn = self.conn.lock();
+        let count = conn.query_row(
+            "SELECT COUNT(*) FROM computer_actions WHERE agent_id = ?1 AND created_at >= ?2 \
+             AND tool NOT IN \
+             ('computer_screenshot','computer_windows','computer_ui_tree','computer_wait', \
+              'computer_observe','browser_snapshot','browser_tabs','browser_wait', \
+              'browser_extract','browser_hover')",
             params![agent_id, since],
             |row| row.get(0),
         )?;
@@ -7125,7 +7180,7 @@ impl Db {
     pub fn channel_run_messages(&self, run_id: &str) -> Result<Vec<AgentChannelMessage>> {
         let conn = self.conn.lock();
         let mut stmt = conn.prepare(
-            "SELECT m.id, m.channel_id, m.role, m.agent_id, m.content, m.created_at, m.attachments
+            "SELECT m.id, m.channel_id, m.role, m.agent_id, m.content, m.created_at, m.attachments, m.reactions
              FROM agent_channel_run_messages r JOIN agent_channel_messages m ON m.id = r.message_id
              WHERE r.run_id = ?1 ORDER BY m.created_at, m.rowid",
         )?;
@@ -7723,7 +7778,7 @@ impl Db {
         let limit = limit.unwrap_or(200).clamp(1, 500) as i64;
         let conn = self.conn.lock();
         let mut stmt = conn.prepare(
-            "SELECT id, channel_id, role, agent_id, content, created_at, attachments \
+            "SELECT id, channel_id, role, agent_id, content, created_at, attachments, reactions \
              FROM agent_channel_messages WHERE channel_id = ?1 \
              ORDER BY created_at DESC, id DESC LIMIT ?2",
         )?;
@@ -7783,6 +7838,7 @@ impl Db {
             agent_id: agent_id.map(str::to_string),
             content: content.to_string(),
             attachments: attachments.to_vec(),
+            reactions: Vec::new(),
             created_at: now,
         })
     }
@@ -7895,6 +7951,7 @@ impl Db {
                 agent_id: None,
                 content: content.to_string(),
                 attachments: attachments.to_vec(),
+                reactions: Vec::new(),
                 created_at: now,
             },
             AgentChannelRun {
@@ -8006,6 +8063,7 @@ impl Db {
             agent_id: Some(agent_id.to_string()),
             content: content.to_string(),
             attachments: Vec::new(),
+            reactions: Vec::new(),
             created_at: now,
         };
         let run = self
@@ -8290,11 +8348,69 @@ impl Db {
     pub fn get_agent_channel_message(&self, id: &str) -> Result<Option<AgentChannelMessage>> {
         let conn = self.conn.lock();
         let mut stmt = conn.prepare(
-            "SELECT id, channel_id, role, agent_id, content, created_at, attachments
+            "SELECT id, channel_id, role, agent_id, content, created_at, attachments, reactions
              FROM agent_channel_messages WHERE id = ?1",
         )?;
         let mut rows = stmt.query_map([id], agent_channel_message_from_row)?;
         Ok(rows.next().transpose()?)
+    }
+
+    /// Sets (or replaces) one agent's emoji reaction on a user-authored channel
+    /// message. `message_id = None` targets the most recent user message of the
+    /// channel. Returns the updated message, or `None` when the target is not
+    /// an eligible user message of this channel.
+    pub fn react_to_channel_message(
+        &self,
+        channel_id: &str,
+        message_id: Option<&str>,
+        agent_id: &str,
+        emoji: &str,
+        now: i64,
+    ) -> Result<Option<AgentChannelMessage>> {
+        let conn = self.conn.lock();
+        let explicit = message_id.map(str::trim).filter(|id| !id.is_empty());
+        let target_id: Option<String> = match explicit {
+            Some(id) => conn
+                .query_row(
+                    "SELECT id FROM agent_channel_messages \
+                     WHERE id = ?1 AND channel_id = ?2 AND role = 'user'",
+                    params![id, channel_id],
+                    |row| row.get(0),
+                )
+                .optional()?,
+            None => conn
+                .query_row(
+                    "SELECT id FROM agent_channel_messages \
+                     WHERE channel_id = ?1 AND role = 'user' \
+                     ORDER BY created_at DESC, id DESC LIMIT 1",
+                    [channel_id],
+                    |row| row.get(0),
+                )
+                .optional()?,
+        };
+        let Some(target_id) = target_id else {
+            return Ok(None);
+        };
+        let mut message: AgentChannelMessage = conn.query_row(
+            "SELECT id, channel_id, role, agent_id, content, created_at, attachments, reactions \
+             FROM agent_channel_messages WHERE id = ?1 AND channel_id = ?2",
+            params![target_id, channel_id],
+            agent_channel_message_from_row,
+        )?;
+        message
+            .reactions
+            .retain(|reaction| reaction.agent_id.as_deref() != Some(agent_id));
+        message.reactions.push(MessageReaction {
+            emoji: emoji.to_string(),
+            agent_id: Some(agent_id.to_string()),
+            created_at: now,
+        });
+        conn.execute(
+            "UPDATE agent_channel_messages SET reactions = ?2 WHERE id = ?1",
+            params![target_id, encode_json(&message.reactions)?],
+        )
+        .context("failed to save channel message reaction")?;
+        Ok(Some(message))
     }
 
     pub fn list_agent_tasks_for_channel_run(&self, run_id: &str) -> Result<Vec<AgentTask>> {
@@ -9621,8 +9737,8 @@ impl Db {
             .context("falha ao listar mensagens recentes")
     }
 
-    // Somente os testes de persistência leem mensagens individuais; a produção não usa.
-    #[cfg(test)]
+    /// Reads one message by id (used to refresh the user message snapshot at the
+    /// end of a turn, e.g. after `react_message` updated its reactions).
     pub fn get_message(&self, id: &str) -> anyhow::Result<Option<ChatMessage>> {
         let conn = self.conn.lock();
         let sql = format!("SELECT {MESSAGE_COLUMNS} FROM messages WHERE id = ?1");
@@ -9653,6 +9769,63 @@ impl Db {
         refresh_conversation_stats(&tx, &message.conversation_id)?;
         tx.commit()?;
         Ok(())
+    }
+
+    /// Sets (or replaces) one agent's emoji reaction on a user-authored message
+    /// of a thread. `message_id = None` targets the most recent user message.
+    /// Returns the updated message, or `None` when the target is not an eligible
+    /// user message of this conversation.
+    pub fn react_to_thread_message(
+        &self,
+        conversation_id: &str,
+        message_id: Option<&str>,
+        agent_id: &str,
+        emoji: &str,
+        now: i64,
+    ) -> Result<Option<ChatMessage>> {
+        let conn = self.conn.lock();
+        let explicit = message_id.map(str::trim).filter(|id| !id.is_empty());
+        let target_id: Option<String> = match explicit {
+            Some(id) => conn
+                .query_row(
+                    "SELECT id FROM messages WHERE id = ?1 AND conversation_id = ?2 \
+                     AND role = 'user' AND origin = 'user'",
+                    params![id, conversation_id],
+                    |row| row.get(0),
+                )
+                .optional()?,
+            None => conn
+                .query_row(
+                    "SELECT id FROM messages WHERE conversation_id = ?1 \
+                     AND role = 'user' AND origin = 'user' \
+                     ORDER BY created_at DESC, id DESC LIMIT 1",
+                    [conversation_id],
+                    |row| row.get(0),
+                )
+                .optional()?,
+        };
+        let Some(target_id) = target_id else {
+            return Ok(None);
+        };
+        let sql = format!(
+            "SELECT {MESSAGE_COLUMNS} FROM messages WHERE id = ?1 AND conversation_id = ?2"
+        );
+        let mut message: ChatMessage =
+            conn.query_row(&sql, params![target_id, conversation_id], message_from_row)?;
+        message
+            .reactions
+            .retain(|reaction| reaction.agent_id.as_deref() != Some(agent_id));
+        message.reactions.push(MessageReaction {
+            emoji: emoji.to_string(),
+            agent_id: Some(agent_id.to_string()),
+            created_at: now,
+        });
+        conn.execute(
+            "UPDATE messages SET reactions = ?2 WHERE id = ?1",
+            params![target_id, encode_json(&message.reactions)?],
+        )
+        .context("failed to save message reaction")?;
+        Ok(Some(message))
     }
 
     /// Lightweight progress write while a turn streams: only the mutable message
@@ -11531,6 +11704,149 @@ mod tests {
     }
 
     #[test]
+    fn message_reactions_roundtrip_and_replace_per_agent() {
+        let db = test_db();
+        let agent = db.create_agent(&agent_input("Ana")).expect("agent");
+        let other = db.create_agent(&agent_input("Bia")).expect("agent");
+        let conversation = db
+            .create_agent_conversation(&agent.id, "Reações")
+            .expect("thread");
+        let user = ChatMessage::user(&conversation.id, "Olha o gato dormindo");
+        db.insert_message(&user).expect("user");
+        let assistant = ChatMessage::assistant(&conversation.id);
+        db.insert_message(&assistant).expect("assistant");
+
+        // Default target is the latest user message (never the assistant row).
+        let updated = db
+            .react_to_thread_message(&conversation.id, None, &agent.id, "😻", 10)
+            .expect("react")
+            .expect("target");
+        assert_eq!(updated.id, user.id);
+        assert_eq!(updated.reactions.len(), 1);
+        assert_eq!(updated.reactions[0].emoji, "😻");
+        assert_eq!(updated.reactions[0].agent_id.as_deref(), Some(agent.id.as_str()));
+
+        // Persisted and reloaded through the normal message query.
+        let listed = db.list_messages(&conversation.id).expect("messages");
+        let stored = listed.iter().find(|message| message.id == user.id).expect("stored");
+        assert_eq!(stored.reactions, updated.reactions);
+
+        // Same agent reacts again: replaces its own reaction, never duplicates.
+        let updated = db
+            .react_to_thread_message(&conversation.id, Some(&user.id), &agent.id, "🎉", 20)
+            .expect("react again")
+            .expect("target");
+        assert_eq!(updated.reactions.len(), 1);
+        assert_eq!(updated.reactions[0].emoji, "🎉");
+
+        // A different agent keeps its own reaction alongside.
+        let updated = db
+            .react_to_thread_message(&conversation.id, Some(&user.id), &other.id, "👏", 30)
+            .expect("react other")
+            .expect("target");
+        assert_eq!(updated.reactions.len(), 2);
+
+        // Assistant rows and messages from another conversation are refused.
+        assert!(db
+            .react_to_thread_message(&conversation.id, Some(&assistant.id), &agent.id, "😻", 40)
+            .expect("assistant target")
+            .is_none());
+        let other_conversation = db
+            .create_agent_conversation(&agent.id, "Outra")
+            .expect("other thread");
+        let foreign = ChatMessage::user(&other_conversation.id, "Outra");
+        db.insert_message(&foreign).expect("foreign");
+        assert!(db
+            .react_to_thread_message(&conversation.id, Some(&foreign.id), &agent.id, "😻", 40)
+            .expect("foreign target")
+            .is_none());
+        // Goal-round user rows are not human messages and are not eligible.
+        let mut goal_round = ChatMessage::user(&conversation.id, "rodada");
+        goal_round.origin = TurnKind::GoalRound;
+        db.insert_message(&goal_round).expect("goal round");
+        assert!(db
+            .react_to_thread_message(&conversation.id, Some(&goal_round.id), &agent.id, "😻", 40)
+            .expect("goal round target")
+            .is_none());
+    }
+
+    #[test]
+    fn agent_channel_message_reactions_roundtrip_per_agent() {
+        let db = test_db();
+        let ana = db.create_agent(&agent_input("Ana")).expect("agent");
+        let bia = db.create_agent(&agent_input("Bia")).expect("agent");
+        let channel = db
+            .create_agent_channel(
+                &crate::agents::AgentChannelInput {
+                    name: "Geral".to_string(),
+                    member_ids: vec![ana.id.clone(), bia.id.clone()],
+                    leader_agent_id: None,
+                    workspace_id: None,
+                },
+                now_ms(),
+            )
+            .expect("channel");
+        let post = db
+            .append_agent_channel_message(&channel.id, "user", None, "Boa notícia!", &[], 10)
+            .expect("post");
+        let answer = db
+            .append_agent_channel_message(&channel.id, "agent", Some(&ana.id), "Valeu", &[], 11)
+            .expect("answer");
+
+        let updated = db
+            .react_to_channel_message(&channel.id, None, &ana.id, "😻", 20)
+            .expect("react ana")
+            .expect("target");
+        assert_eq!(updated.id, post.id);
+        assert_eq!(updated.reactions.len(), 1);
+        assert_eq!(updated.reactions[0].agent_id.as_deref(), Some(ana.id.as_str()));
+
+        let updated = db
+            .react_to_channel_message(&channel.id, Some(&post.id), &bia.id, "🎉", 21)
+            .expect("react bia")
+            .expect("target");
+        assert_eq!(updated.reactions.len(), 2);
+
+        let updated = db
+            .react_to_channel_message(&channel.id, Some(&post.id), &ana.id, "👍", 22)
+            .expect("replace ana")
+            .expect("target");
+        assert_eq!(updated.reactions.len(), 2);
+        assert!(updated
+            .reactions
+            .iter()
+            .any(|reaction| reaction.emoji == "👍" && reaction.agent_id.as_deref() == Some(ana.id.as_str())));
+        assert!(!updated.reactions.iter().any(|reaction| reaction.emoji == "😻"));
+
+        let listed = db
+            .list_agent_channel_messages(&channel.id, Some(10))
+            .expect("list");
+        let stored = listed.iter().find(|message| message.id == post.id).expect("post");
+        assert_eq!(stored.reactions.len(), 2);
+        // Agent-authored channel messages are not valid targets.
+        assert!(db
+            .react_to_channel_message(&channel.id, Some(&answer.id), &ana.id, "😻", 23)
+            .expect("agent target")
+            .is_none());
+        // A message from another channel is refused even with its explicit id.
+        let other_channel = db
+            .create_agent_channel(
+                &crate::agents::AgentChannelInput {
+                    name: "Outro".to_string(),
+                    member_ids: vec![ana.id.clone()],
+                    leader_agent_id: None,
+                    workspace_id: None,
+                },
+                now_ms(),
+            )
+            .expect("other channel");
+        assert!(db
+            .react_to_channel_message(&other_channel.id, Some(&post.id), &ana.id, "😻", 24)
+            .expect("foreign channel target")
+            .is_none());
+    }
+
+    #[test]
     fn channel_leader_is_persisted_and_cleared_on_archive() {
         let db = test_db();
         let first = db.create_agent(&agent_input("Ana")).expect("first");
@@ -11756,6 +12072,7 @@ mod tests {
             .expect("messages");
         assert_eq!(messages.len(), 1);
         assert!(messages[0].attachments.is_empty());
+        assert!(messages[0].reactions.is_empty());
     }
 
     #[test]
@@ -12254,6 +12571,53 @@ mod tests {
         assert_eq!(
             db.list_computer_sessions("conv-1").expect("sessions")[0].status,
             "completed"
+        );
+    }
+
+    #[test]
+    fn computer_mutation_counters_ignore_read_only_observations() {
+        let db = test_db();
+        let now = now_ms();
+        let session = db
+            .get_or_create_computer_session(Some("agent-1"), "conv-1", "local", now)
+            .expect("session");
+        for (tool, result) in [
+            ("computer_screenshot", "read"),
+            ("computer_ui_tree", "read"),
+            ("computer_wait", "read"),
+            ("browser_snapshot", "read"),
+            ("browser_extract", "read"),
+            ("computer_click", "once"),
+            ("browser_click", "once"),
+        ] {
+            db.insert_computer_action(
+                &session.id,
+                Some("agent-1"),
+                "conv-1",
+                "turn-1",
+                tool,
+                tool,
+                &serde_json::json!({}),
+                Some(result),
+                Some("allowed"),
+                "ok",
+                None,
+                None,
+                None,
+                now,
+            )
+            .expect("action");
+        }
+        assert_eq!(db.count_computer_actions_for_turn("turn-1").expect("all"), 7);
+        assert_eq!(
+            db.count_computer_mutations_for_turn("turn-1")
+                .expect("mutations"),
+            2
+        );
+        assert_eq!(
+            db.count_computer_mutations_for_agent_since("agent-1", now - 1000)
+                .expect("agent mutations"),
+            2
         );
     }
 
@@ -16484,6 +16848,10 @@ mod tests {
                 .iter()
                 .all(|message| message.origin == TurnKind::User),
             "bancos legados não têm rodada de objetivo"
+        );
+        assert!(
+            stored.iter().all(|message| message.reactions.is_empty()),
+            "bancos legados não têm reações"
         );
 
         // Reabrir o banco roda a migração de novo sem alterar nada.

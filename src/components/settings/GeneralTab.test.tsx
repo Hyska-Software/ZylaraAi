@@ -42,6 +42,7 @@ function settings(overrides: Partial<Settings> = {}): Settings {
     reduceMotion: false,
     thinkingCollapsedByDefault: false,
     detailedAgentStepsEnabled: false,
+    agentStepViewerEnabled: false,
     compactContextManager: false,
     fontScale: 1,
     includeAttachments: true,
@@ -121,24 +122,24 @@ describe('GeneralTab — raciocínio recolhido por padrão', () => {
   });
 });
 
-describe('GeneralTab — passos detalhados do agente', () => {
+describe('GeneralTab — passos detalhados no Chat', () => {
   function detailedStepsSwitch(): HTMLButtonElement {
     return screen.getByRole('switch', {
-      name: 'Passos detalhados do agente',
+      name: 'Passos detalhados no Chat',
     }) as HTMLButtonElement;
   }
 
-  it('is off by default and describes the compact chat view', () => {
+  it('is off by default and scopes the copy to Chat', () => {
     render(<GeneralTab />);
 
-    expect(screen.getByText('Passos detalhados do agente')).toBeTruthy();
+    expect(screen.getByText('Passos detalhados no Chat')).toBeTruthy();
     expect(
-      screen.getByText(/linha do tempo expandida com detalhes por chamada/),
+      screen.getByText(/linha do tempo expandida com detalhes por chamada no Chat/),
     ).toBeTruthy();
     expect(detailedStepsSwitch().getAttribute('aria-checked')).toBe('false');
   });
 
-  it('saves detailedAgentStepsEnabled when toggled', async () => {
+  it('saves detailedAgentStepsEnabled when toggled without enabling the Agents viewer', async () => {
     render(<GeneralTab />);
 
     fireEvent.click(detailedStepsSwitch());
@@ -149,6 +150,7 @@ describe('GeneralTab — passos detalhados do agente', () => {
       );
     });
     expect(useAppStore.getState().settings.detailedAgentStepsEnabled).toBe(true);
+    expect(useAppStore.getState().settings.agentStepViewerEnabled).toBe(false);
   });
 
   it('shows checked when enabled and saves false when turned off', async () => {
@@ -164,6 +166,100 @@ describe('GeneralTab — passos detalhados do agente', () => {
     await waitFor(() => {
       expect(mocks.saveSettings).toHaveBeenCalledWith(
         expect.objectContaining({ detailedAgentStepsEnabled: false }),
+      );
+    });
+  });
+});
+
+describe('GeneralTab — mostrador de passos do agente', () => {
+  function agentStepViewerSwitch(): HTMLButtonElement {
+    return screen.getByRole('switch', {
+      name: 'Mostrador de passos do agente',
+    }) as HTMLButtonElement;
+  }
+
+  it('is off by default even when the legacy Chat detailed steps are on', () => {
+    useAppStore.setState({
+      settings: settings({ detailedAgentStepsEnabled: true }),
+    });
+    render(<GeneralTab />);
+
+    expect(screen.getByText('Mostrador de passos do agente')).toBeTruthy();
+    expect(
+      screen.getByText(/mostra apenas a animação de trabalho e atualizações curtas de progresso/),
+    ).toBeTruthy();
+    expect(agentStepViewerSwitch().getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('saves agentStepViewerEnabled when toggled', async () => {
+    render(<GeneralTab />);
+
+    fireEvent.click(agentStepViewerSwitch());
+
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ agentStepViewerEnabled: true }),
+      );
+    });
+    expect(useAppStore.getState().settings.agentStepViewerEnabled).toBe(true);
+    expect(useAppStore.getState().settings.detailedAgentStepsEnabled).toBe(false);
+  });
+
+  it('shows checked when enabled and saves false when turned off', async () => {
+    useAppStore.setState({
+      settings: settings({ agentStepViewerEnabled: true }),
+    });
+
+    render(<GeneralTab />);
+    expect(agentStepViewerSwitch().getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(agentStepViewerSwitch());
+
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ agentStepViewerEnabled: false }),
+      );
+    });
+  });
+});
+
+describe('GeneralTab — formato em bolhas do Agente', () => {
+  function agentBubbleSwitch(): HTMLButtonElement {
+    return screen.getByRole('switch', {
+      name: 'Mensagens do agente em bolhas',
+    }) as HTMLButtonElement;
+  }
+
+  it('is on by default and saves false when turned off', async () => {
+    render(<GeneralTab />);
+
+    expect(screen.getByText('Mensagens do agente em bolhas')).toBeTruthy();
+    expect(screen.getByText(/bolhas compactas, com Markdown, cartões e anexos/)).toBeTruthy();
+    expect(agentBubbleSwitch().getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(agentBubbleSwitch());
+
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ agentBubbleMessagesEnabled: false }),
+      );
+    });
+    expect(useAppStore.getState().settings.agentBubbleMessagesEnabled).toBe(false);
+  });
+
+  it('shows off when disabled and saves true when turned back on', async () => {
+    useAppStore.setState({
+      settings: settings({ agentBubbleMessagesEnabled: false }),
+    });
+
+    render(<GeneralTab />);
+    expect(agentBubbleSwitch().getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(agentBubbleSwitch());
+
+    await waitFor(() => {
+      expect(mocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ agentBubbleMessagesEnabled: true }),
       );
     });
   });

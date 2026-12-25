@@ -12,11 +12,15 @@ import type { PluginComponent } from '@/lib/plugins/ui/types';
 import { useReduceMotion } from '@/components/layout/hooks';
 import { Badge, Button, IconButton, Spinner } from '@/components/ui';
 import { findModel, getModel } from '@/lib/catalog';
+import { agentBubbleStyle, agentBubbleTint } from '@/lib/agentBubble';
 import { useAppStore, useAgentStore, useChatStore, useUiStore } from '@/lib/store';
 import type { ChatMessage } from '@/lib/types';
 import { cn, copyText, formatDuration, formatTokens } from '@/lib/utils';
 import { AgentAvatar } from '@/components/agents/AgentAvatar';
-import { hasTraceText } from '@/lib/agentTrace';
+import { AgentBubbleContent } from '@/components/agents/AgentBubbleContent';
+import { AgentMessageReactions } from '@/components/agents/AgentMessageReactions';
+import { buildAgentProgressUpdates, buildAgentResponseBlocks, hasTraceText } from '@/lib/agentTrace';
+import { isAgentBubbleFormatEnabled, isAgentStepViewerEnabled } from '@/lib/agentConversation';
 import { chatInteraction } from './interactionMotion';
 import { ChatActionDock, ChatIconTile } from './ChatPrimitives';
 import { CitationChips } from './CitationChips';
@@ -115,6 +119,22 @@ const UserMessageItem = memo(function UserMessageItem({
     'chat.message.user',
     'ui-user-bubble whitespace-pre-wrap break-words rounded-3xl rounded-tr-lg bg-user-bubble px-4 py-2.5 text-[15px] leading-relaxed text-foreground',
   );
+  /* 1:1 agent conversation: the user bubble follows the agent mascot color.
+     Channel-owned private threads and plugin recipes with their own surface
+     keep the default skin. */
+  const tintAgentId = useChatStore((state) => {
+    const conversation = state.conversations.find((entry) => entry.id === message.conversationId);
+    return conversation?.mode === 'agent' && !conversation.channelId
+      ? (conversation.agentId ?? null)
+      : null;
+  });
+  const tintAvatar = useAgentStore((state) =>
+    tintAgentId ? (state.agentsById[tintAgentId]?.avatar ?? null) : null,
+  );
+  const tint =
+    bubble.recipe?.surface && bubble.recipe.surface !== 'user-bubble'
+      ? null
+      : agentBubbleTint(tintAvatar);
 
   const startEditing = () => {
     setDraft(message.content);
@@ -173,14 +193,23 @@ const UserMessageItem = memo(function UserMessageItem({
             </div>
           ) : message.content ? (
             <div
-              className={cn(bubble.className, chatInteraction(reduceMotion))}
+              className={cn(bubble.className, chatInteraction(reduceMotion), tint && 'ui-agent-bubble')}
               data-variant={bubble.variantId ?? undefined}
+              data-agent-tint={tint ? 'true' : undefined}
+              style={agentBubbleStyle(tint)}
             >
               {message.content}
             </div>
           ) : null}
         </Slot>
       </div>
+
+      {!editing && message.reactions?.length ? (
+        <AgentMessageReactions
+          reactions={message.reactions}
+          className="-mt-3 mr-2 self-end"
+        />
+      ) : null}
 
       {!editing ? (
         <ChatActionDock align="end">
@@ -244,6 +273,10 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
   const showTokenUsage = useAppStore((state) => state.settings.showTokenUsage);
   const artifacts = useUiStore((state) => state.artifacts);
   const layoutMode = useUiStore((state) => state.layoutMode);
+  const agentBubblesEnabled = useAppStore((state) =>
+    isAgentBubbleFormatEnabled(state.settings),
+  );
+  const agentBubbleFormat = layoutMode === 'agent' && agentBubblesEnabled;
   const conversationAgentId = useChatStore(
     (state) =>
       state.conversations.find((entry) => entry.id === message.conversationId)?.agentId ??
@@ -255,7 +288,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
   /* The Code workbench is task-focused: the assistant avatar (brand mark) adds
      chrome without information, so it only belongs to the Chat layout. In the
      Agentes layout the avatar is the persona, not the Zylara brand. */
-  const showAssistantAvatar = layoutMode !== 'code';
+  const showAssistantAvatar = layoutMode !== 'code' && !agentBubbleFormat;
   const assistantAvatar =
     layoutMode === 'agent' && conversationAgent ? (
       <AgentAvatar
@@ -287,13 +320,45 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
   const assistant = useStyleRecipe('chat.message.assistant', 'min-w-0 flex-1');
   const reasoning = message.reasoning?.trim() ?? '';
   const reasoningActive = isStreaming && phase === 'reasoning';
+  const agentStepViewer = useAppStore((state) => isAgentStepViewerEnabled(state.settings));
+  const quietAgentActivity = layoutMode === 'agent' && !agentStepViewer;
+  const contentEmpty = (message.content ?? '').trim().length === 0;
+  const showQuietWorking =
+    quietAgentActivity &&
+    isStreaming &&
+    (contentEmpty || (phase !== null && phase !== 'text'));
   const awaitingText =
-    isStreaming && phase !== 'retrying' && !message.content && !reasoning && toolCalls.length === 0;
+    !quietAgentActivity &&
+    isStreaming &&
+    phase !== 'retrying' &&
+    !message.content &&
+    !reasoning &&
+    toolCalls.length === 0;
   const showCaret = isStreaming && phase === 'text' && message.content.length > 0;
   const messageArtifacts = useMemo(
     () => artifacts.filter((artifact) => artifact.messageId === message.id),
     [artifacts, message.id],
   );
+  const bubbleNarration = useMemo(
+    () =>
+      agentBubbleFormat && !agentStepViewer
+        ? buildAgentResponseBlocks(message)
+            .filter((block): block is Extract<typeof block, { kind: 'text' }> => block.kind === 'text')
+            .map((block) => block.text)
+        : [],
+    [agentBubbleFormat, agentStepViewer, message],
+  );
+  const bubbleProgressUpdates = useMemo(
+    () => (agentBubbleFormat ? buildAgentProgressUpdates(message) : []),
+    [agentBubbleFormat, message],
+  );
+  const hasBubblePayload =
+    agentBubbleFormat &&
+    (Boolean(message.content) ||
+      bubbleNarration.length > 0 ||
+      bubbleProgressUpdates.length > 0 ||
+      messageArtifacts.length > 0);
+  const showsAgentBubbles = message.status !== 'error' && hasBubblePayload;
 
   const usage = message.usage;
   const totalTokens =
@@ -347,20 +412,48 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
 
       <div className={assistant.className} data-variant={assistant.variantId ?? undefined}>
         <Slot name="chat.message.body.frame" owner={owner}>
-        {reasoning || reasoningActive || toolCalls.length > 0 || hasTraceText(message.trace) ? (
+        {!(agentBubbleFormat && quietAgentActivity) &&
+        (reasoning ||
+        reasoningActive ||
+        toolCalls.length > 0 ||
+        hasTraceText(message.trace) ||
+        showQuietWorking) ? (
           <AgentSteps
             message={message}
             streaming={isStreaming}
             phase={phase}
             startedAt={startedAt}
+            bubbleFormat={agentBubbleFormat}
           />
         ) : null}
 
-        {message.status !== 'error' && message.content ? (
+        {showsAgentBubbles ? (
+          <AgentBubbleContent
+            content={message.content}
+            narration={bubbleNarration}
+            progressUpdates={bubbleProgressUpdates}
+            artifacts={messageArtifacts}
+            streaming={showCaret}
+          />
+        ) : message.status !== 'error' && message.content ? (
           <ComponentSlot
             name="chat.message.markdown"
             fallback={MarkdownHost as unknown as PluginComponent}
             props={{ content: message.content, streaming: showCaret }}
+          />
+        ) : null}
+
+        {/* In the bubble format the quiet working indicator belongs below the
+            progress bubbles, not above them. The detailed viewer still sits
+            above the answer as before. */}
+        {agentBubbleFormat && quietAgentActivity ? (
+          <AgentSteps
+            message={message}
+            streaming={isStreaming}
+            phase={phase}
+            startedAt={startedAt}
+            bubbleFormat
+            className={showsAgentBubbles ? 'mt-1.5' : undefined}
           />
         ) : null}
 
@@ -375,7 +468,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
           </div>
         ) : null}
 
-        {isStreaming && phase === 'retrying' ? (
+        {isStreaming && phase === 'retrying' && !quietAgentActivity ? (
           <div
             role="status"
             data-live="true"
@@ -452,14 +545,14 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
             <AttachmentChips attachments={attachments} className="mt-3" />
           </Slot>
         ) : null}
-        {/* Source chips are a Chat surface; the Code layout has no sources panel. */}
-        {citations.length > 0 && layoutMode !== 'code' ? (
+        {/* Source chips are a Chat surface; Code and Agents have no sources panel. */}
+        {citations.length > 0 && layoutMode === 'chat' ? (
           <Slot name="chat.message.citations.frame" owner={owner}>
             <CitationChips citations={citations} className="mt-3" />
           </Slot>
         ) : null}
 
-        {messageArtifacts.length > 0 ? (
+        {messageArtifacts.length > 0 && !agentBubbleFormat ? (
           <Slot name="chat.message.artifacts.frame" owner={owner}>
             <MessageArtifacts artifacts={messageArtifacts} />
           </Slot>

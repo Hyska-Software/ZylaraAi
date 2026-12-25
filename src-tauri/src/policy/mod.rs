@@ -95,9 +95,15 @@ pub fn decide(ctx: &PolicyContext<'_>, facts: &CallFacts<'_>) -> PolicyDecision 
         };
     }
 
-    // 4. Computer use asks in interactive modes: the screen may contain
-    //    secrets and the action may be induced by hostile content.
+    // 4. Computer use: explicit deny rules always win; an allow grant only
+    //    suppresses the prompt when it is scoped to the session or persona and
+    //    matches the canonical target (`app:<process>` / `host:<domain>`).
+    //    Otherwise the screen may contain secrets and the action may be induced
+    //    by hostile content, so ask.
     if facts.risk == RiskClass::Computer {
+        if let Some(decision) = match_computer_rule(ctx, facts) {
+            return decision;
+        }
         return PolicyDecision::Ask {
             risk: RiskClass::Computer,
             reason: crate::i18n::t("policy.reasons.computer"),
@@ -219,6 +225,40 @@ fn match_rule(ctx: &PolicyContext<'_>, facts: &CallFacts<'_>) -> Option<PolicyDe
         .iter()
         .find(|rule| rule.decision == ApprovalDecision::Approved)
         .map(|_| PolicyDecision::Allow)
+}
+
+/// Computer/browser rules: any explicit deny wins; an allow only applies when
+/// it is scoped to the conversation or the persona (never workspace/global) and
+/// matches the canonical target (`app:...`/`host:...`). This keeps standing
+/// grants narrow while still letting the user say "allow for this session/site".
+fn match_computer_rule(ctx: &PolicyContext<'_>, facts: &CallFacts<'_>) -> Option<PolicyDecision> {
+    let candidates: Vec<&ApprovalRule> = ctx
+        .rules
+        .iter()
+        .filter(|rule| rule.tool == facts.tool || rule.tool == "*")
+        .filter(|rule| rule.scope_id_applies(ctx))
+        .filter(|rule| rule.matches(facts.target))
+        .collect();
+    let denied = candidates
+        .iter()
+        .find(|rule| rule.decision == ApprovalDecision::Denied);
+    if let Some(rule) = denied {
+        return Some(PolicyDecision::Deny {
+            code: "POLICY_DENIED",
+            reason: crate::i18n::t_args(
+                "policy.reasons.deniedByRule",
+                &[("pattern", &rule.pattern)],
+            ),
+        });
+    }
+    let approved = candidates.iter().find(|rule| {
+        rule.decision == ApprovalDecision::Approved
+            && matches!(
+                rule.scope,
+                crate::domain::ApprovalScope::Session | crate::domain::ApprovalScope::Agent
+            )
+    });
+    approved.map(|_| PolicyDecision::Allow)
 }
 
 /// Check explicit denials for tools that otherwise need no approval gate.
@@ -392,6 +432,106 @@ mod tests {
             );
         }
         assert_eq!(decide(&ctx(PermissionMode::Autonomous), &facts), PolicyDecision::Allow);
+    }
+
+    fn computer_rule(scope: ApprovalScope, tool: &str, target: &str, decision: ApprovalDecision) -> ApprovalRule {
+        ApprovalRule {
+            id: "computer-rule".into(),
+            scope,
+            scope_id: match scope {
+                ApprovalScope::Session => Some("sess-1".into()),
+                ApprovalScope::Agent => Some("agent-1".into()),
+                ApprovalScope::Workspace => Some("ws-1".into()),
+                ApprovalScope::Global => None,
+            },
+            tool: tool.into(),
+            matcher: "exact".into(),
+            pattern: target.into(),
+            decision,
+            created_at: 0,
+        }
+    }
+
+    fn computer_facts(tool: &'static str, target: &'static str) -> CallFacts<'static> {
+        CallFacts {
+            tool,
+            risk: RiskClass::Computer,
+            mutating: true,
+            target: Some(target),
+            inside_workspace: true,
+            secret: false,
+            destructive_reason: None,
+        }
+    }
+
+    #[test]
+    fn computer_session_grant_skips_the_prompt_only_for_its_target() {
+        let rules = vec![computer_rule(
+            ApprovalScope::Session,
+            "computer_act",
+            "host:example.com",
+            ApprovalDecision::Approved,
+        )];
+        let c = PolicyContext {
+            mode: PermissionMode::Edit,
+            plan_mode: false,
+            trusted: true,
+            session_id: "sess-1",
+            workspace_id: Some("ws-1"),
+            agent_id: Some("agent-1"),
+            rules: &rules,
+        };
+        assert_eq!(decide(&c, &computer_facts("computer_act", "host:example.com")), PolicyDecision::Allow);
+        assert!(matches!(
+            decide(&c, &computer_facts("computer_act", "host:other.test")),
+            PolicyDecision::Ask { risk: RiskClass::Computer, .. }
+        ));
+        // A grant for one tool never authorizes another computer tool.
+        assert!(matches!(
+            decide(&c, &computer_facts("browser_click", "host:example.com")),
+            PolicyDecision::Ask { .. }
+        ));
+    }
+
+    #[test]
+    fn computer_deny_rule_wins_over_allow_and_only_session_or_agent_rules_can_allow() {
+        let deny = computer_rule(
+            ApprovalScope::Global,
+            "computer_act",
+            "app:notepad.exe",
+            ApprovalDecision::Denied,
+        );
+        let global_allow = computer_rule(
+            ApprovalScope::Global,
+            "computer_act",
+            "host:example.com",
+            ApprovalDecision::Approved,
+        );
+        let session_allow = computer_rule(
+            ApprovalScope::Session,
+            "computer_act",
+            "app:notepad.exe",
+            ApprovalDecision::Approved,
+        );
+        let rules = vec![global_allow, session_allow, deny];
+        let c = PolicyContext {
+            mode: PermissionMode::Edit,
+            plan_mode: false,
+            trusted: true,
+            session_id: "sess-1",
+            workspace_id: Some("ws-1"),
+            agent_id: Some("agent-1"),
+            rules: &rules,
+        };
+        assert!(matches!(
+            decide(&c, &computer_facts("computer_act", "app:notepad.exe")),
+            PolicyDecision::Deny { code: "POLICY_DENIED", .. }
+        ));
+        // Workspace/global allows are too broad for screen control.
+        assert!(matches!(
+            decide(&c, &computer_facts("computer_act", "host:example.com")),
+            PolicyDecision::Ask { .. }
+        ));
     }
 
     #[test]

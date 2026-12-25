@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-import { SortableList, sortableDropClass, sortableDropClassHorizontal } from './sortable-list';
+import { SortableList, sortableDropClass, sortableDropClassGrid, sortableDropClassHorizontal } from './sortable-list';
 
 function rect(top: number, height = 32, left = 0, right = 240): DOMRect {
   return {
@@ -119,6 +119,49 @@ function HorizontalHarness({
   );
 }
 
+interface GridHarnessProps {
+  initial?: string[];
+  disabled?: boolean;
+  onReorder?: (ids: string[]) => void;
+}
+
+function GridHarness({
+  initial = ['a', 'b', 'c', 'd'],
+  disabled = false,
+  onReorder = vi.fn(),
+}: GridHarnessProps) {
+  const [ids, setIds] = useState(initial);
+  return (
+    <SortableList
+      ids={ids}
+      label="Grade"
+      orientation="grid"
+      disabled={disabled}
+      onReorder={(next) => {
+        onReorder(next);
+        setIds(next);
+      }}
+    >
+      {(sortable) => (
+        <div ref={sortable.containerRef} data-testid="grid-container" className="grid">
+          {ids.map((id) => (
+            <div
+              key={id}
+              {...sortable.dropProps(id)}
+              data-testid={`g-row-${id}`}
+              className={sortableDropClassGrid}
+            >
+              <button type="button" {...sortable.itemProps(id)} data-testid={`g-item-${id}`}>
+                {id}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </SortableList>
+  );
+}
+
 function stubHorizontalLayout(ids = ['a', 'b', 'c']) {
   const container = screen.getByTestId('h-container');
   container.getBoundingClientRect = () => rect(0, 32, 0, 300);
@@ -134,6 +177,23 @@ function stubLayout(ids = ['a', 'b', 'c']) {
   ids.forEach((id, index) => {
     const item = screen.getByTestId(`item-${id}`);
     item.getBoundingClientRect = () => rect(index * 32);
+  });
+}
+
+/** Two-column grid with `a`/`b` on the first row and `c`/`d` on the second. */
+function stubGridLayout(ids = ['a', 'b', 'c', 'd']) {
+  const container = screen.getByTestId('grid-container');
+  container.getBoundingClientRect = () => rect(0, 150, 0, 240);
+  const cells: Record<string, { top: number; left: number }> = {
+    a: { top: 0, left: 0 },
+    b: { top: 0, left: 120 },
+    c: { top: 80, left: 0 },
+    d: { top: 80, left: 120 },
+  };
+  ids.forEach((id) => {
+    const item = screen.getByTestId(`g-item-${id}`);
+    const cell = cells[id] ?? { top: 0, left: 0 };
+    item.getBoundingClientRect = () => rect(cell.top, 70, cell.left, cell.left + 90);
   });
 }
 
@@ -322,6 +382,90 @@ describe('SortableList (horizontal)', () => {
     });
     fireEvent.pointerMove(window, { clientX: 250, clientY: 10 });
     fireEvent.pointerUp(window, { clientX: 250, clientY: 10 });
+
+    expect(onReorder).not.toHaveBeenCalled();
+  });
+});
+
+describe('SortableList (grid)', () => {
+  it('drops a tile after a tile on the same row and marks the target with a vertical bar', () => {
+    const onReorder = vi.fn();
+    render(<GridHarness onReorder={onReorder} />);
+    stubGridLayout();
+
+    fireEvent.pointerDown(screen.getByTestId('g-item-a'), {
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+    });
+    fireEvent.pointerMove(window, { clientX: 200, clientY: 35 });
+    expect(screen.getByTestId('g-row-b').getAttribute('data-drop')).toBe('after');
+    fireEvent.pointerUp(window, { clientX: 200, clientY: 35 });
+
+    expect(onReorder).toHaveBeenCalledWith(['b', 'a', 'c', 'd']);
+  });
+
+  it('drops a tile before a tile on another row', () => {
+    const onReorder = vi.fn();
+    render(<GridHarness onReorder={onReorder} />);
+    stubGridLayout();
+
+    fireEvent.pointerDown(screen.getByTestId('g-item-c'), {
+      button: 0,
+      clientX: 10,
+      clientY: 90,
+    });
+    fireEvent.pointerMove(window, { clientX: 10, clientY: 35 });
+    expect(screen.getByTestId('g-row-a').getAttribute('data-drop')).toBe('before');
+    fireEvent.pointerUp(window, { clientX: 10, clientY: 35 });
+
+    expect(onReorder).toHaveBeenCalledWith(['c', 'a', 'b', 'd']);
+  });
+
+  it('ignores drops outside the grid bounds', () => {
+    const onReorder = vi.fn();
+    render(<GridHarness onReorder={onReorder} />);
+    stubGridLayout();
+
+    fireEvent.pointerDown(screen.getByTestId('g-item-a'), {
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+    });
+    fireEvent.pointerMove(window, { clientX: 400, clientY: 35 });
+    expect(screen.getByTestId('g-row-b').getAttribute('data-drop')).toBeNull();
+    fireEvent.pointerUp(window, { clientX: 400, clientY: 35 });
+
+    expect(onReorder).not.toHaveBeenCalled();
+  });
+
+  it('reorders with Alt+ArrowRight and Alt+ArrowUp and exposes all four shortcuts', () => {
+    const onReorder = vi.fn();
+    render(<GridHarness onReorder={onReorder} />);
+    const item = screen.getByTestId('g-item-b');
+    expect(item.getAttribute('aria-keyshortcuts')).toBe(
+      'Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown',
+    );
+
+    fireEvent.keyDown(item, { key: 'ArrowRight', altKey: true });
+    expect(onReorder).toHaveBeenLastCalledWith(['a', 'c', 'b', 'd']);
+
+    fireEvent.keyDown(item, { key: 'ArrowUp', altKey: true });
+    expect(onReorder).toHaveBeenLastCalledWith(['a', 'b', 'c', 'd']);
+  });
+
+  it('ignores pointer reorder when disabled', () => {
+    const onReorder = vi.fn();
+    render(<GridHarness onReorder={onReorder} disabled />);
+    stubGridLayout();
+
+    fireEvent.pointerDown(screen.getByTestId('g-item-a'), {
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+    });
+    fireEvent.pointerMove(window, { clientX: 200, clientY: 35 });
+    fireEvent.pointerUp(window, { clientX: 200, clientY: 35 });
 
     expect(onReorder).not.toHaveBeenCalled();
   });

@@ -1,0 +1,24 @@
+{% extends "web/templates/base.html" %}
+{% block content %}
+<h1>Entrar na sua conta</h1>
+<p>Use sua conta Google ou e-mail e senha para continuar.</p>
+{% if notice != "" %}<div class="notice">{{ notice }}</div>{% endif %}
+{% if error != "" %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+{% if google_enabled %}
+<a class="button" href="{{ google_start_url }}">Continuar com Google</a>
+<p class="muted">ou entre com e-mail</p>
+{% endif %}
+<form method="post" action="/login">
+  <input type="hidden" name="return_to" value="{{ return_to }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="email">E-mail</label>
+  <input id="email" name="email" type="email" autocomplete="email" required value="{{ email }}">
+  <label for="password">Senha</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required>
+  <button type="submit" {% if google_enabled %}class="secondary"{% endif %}>Entrar com e-mail</button>
+</form>
+<div class="links">
+  <a href="{{ signup_url }}">Criar uma conta</a>
+  <a href="{{ forgot_url }}">Esqueci minha senha</a>
+</div>
+{% endblock %}

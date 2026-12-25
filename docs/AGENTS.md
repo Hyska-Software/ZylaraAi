@@ -32,17 +32,23 @@ the existing usage, routine and task APIs — it adds no commands or persisted
 state, and the initial view remains `team`.
 
 The **Agents chrome and headers** follow the Clesson design system: `AgentTopBar`
-is the borderless 40px chrome row on non-thread surfaces (title 13px
+is the borderless 40px chrome row on non-conversation surfaces (title 13px
 semibold/tracking-tight; agent/view name; global actions and the single
-right-panel toggle stay on this row). On a thread, `AgentThreadHeader` replaces
-it as the layout's only 40px `LayoutTopRow`, following the same flat Code
-`CodeSessionHeader` composition (no `.ui-info-card`, rounded frame, blur,
-divider or bottom border): back `IconButton`, transparent `AgentAvatar` (`sm`)
-with activity, the conversation title as the 13px semibold `h2` plus
-running/task `Badge`s, an 11px muted `agent.name · role · model` meta line and,
-on the right, computer control, subagents, `agent.header.actions`, conversation
-workspace picker, `CodeContextMeterChip`, workspace panel toggle, edit and the
-single panel toggle. `AgentChannelView` and `AgentCodeViewHeader` keep their
+right-panel toggle stay on this row). An active agent conversation replaces it
+with `AgentTabsHeader` as the layout's only 40px `LayoutTopRow`, following the
+Code `CodeSessionHeader` tab strip (flat `bg-background`, no `.ui-info-card`,
+rounded frame, blur, divider or bottom border): the selected agent's open
+conversations are tabs (`role="tablist"`, `.ui-code-tab-indicator`, sliding
+indicator, `h-8` triggers, close overlay on secondary tabs, keyboard and
+horizontal wheel support). The main conversation is pinned first with the
+transparent `AgentAvatar` (`xs`, activity-aware) and is not closable; other tabs
+use `MessagesSquare`; `+` creates another conversation of the agent. Running
+turns/tasks show compact indicators on the tab, and the main tab tooltip keeps
+`agent.name · role · model`. On the right, the row keeps computer control,
+subagents, `agent.header.actions`, conversation workspace picker,
+`CodeContextMeterChip`, workspace panel toggle, edit and the single panel
+toggle. Tabs are kept per agent in `AgentWorkspace` (in memory for the
+session), so switching agents swaps the visible tab set. `AgentChannelView` and `AgentCodeViewHeader` keep their
 inset `.ui-info-card` identity bar (`min-h-12`, `rounded-2xl`, `bg-surface/70`,
 `px-3` gutter, no bottom divider): avatar/stack where the surface has a
 persona, 13px semibold name, 11px muted meta (role · model or member summary),
@@ -84,9 +90,10 @@ starters, `capabilities_json`, `memory_enabled`, `workspace_id`,
 
 - `avatar_json` stores the persona avatar from three sources: `mascot` (12×12
   pixel-art sprite without a frame, with body, expression and color defined in
-  `src/lib/agentAvatar.ts`; the color can be one of the 12 presets or a custom
-  hex in `colorCustom`, and eyes/mouth automatically use the highest-contrast
-  color against the body, with no pupil), `image` (normalized data URL) and
+  `src/lib/agentAvatar.ts`; the color can be one of the 24 presets or a custom
+  hex in `colorCustom`, and eyes/mouth/accessories use the highest-contrast
+  color against the body by default, with no pupil; an optional `faceColor` hex
+  overrides that ink for every face feature), `image` (normalized data URL) and
   `emoji` (legacy avatars). The shape is
   `mascot | circle | rounded | square`; it controls clipping for images and
   legacy emoji without adding a surface fill. For the `mascot` avatar, the saved
@@ -127,13 +134,16 @@ recreated by the backfill for old databases and by `reset`. It is born with
 in the agent's history and is the destination of all routine runs.
 The main conversation cannot be unpinned or deleted on its own; it is removed together
 with the agent when there are no other conversations. Clicking an agent in the sidebar
-opens its main conversation and toggles its conversation list; collapsing the list leaves
-the conversation open. The thread header returns to the agent home. Editing the persona
+opens its main conversation automatically (the main tab is pinned first) and no
+longer expands its conversation list; the list opens only from the list button next
+to the agent's actions menu. The tabs show the selected agent's open conversations;
+`+` starts another conversation tab, and secondary tabs can be closed back to their
+neighbor or the main tab. Editing the persona
 syncs the main conversation's route/workspace/permission while it is empty; after
 the first message the normal thread freeze applies. `list_agent_threads`
 keeps sorting by recency; Sidebar/Home apply main-first ordering. Task-owned
 conversations (`conversations.task_id`) appear under their owner like regular
-threads as soon as the runner creates and links them; the thread header and Task
+threads as soon as the runner creates and links them; the conversation tabs and Task
 Board continue to expose the task status and controls. Channel-owned threads stay
 hidden from agent lists.
 
@@ -163,18 +173,27 @@ paths; member-specific workspaces are not inherited. The history is chronologica
 `user`/`agent`; each message stores
 `attachments` (JSON `[]` in old ones). Each member has a hidden private thread
 (`conversations.channel_id`) used for the real turn. The renderer shows a transient
-chat-style typing indicator from local reply targets, channel tasks in `running`,
+chat-style typing indicator with the avatar(s) of the active responder(s) beside the
+shared three-dot working pill from local reply targets, channel tasks in `running`,
 and channel runs in `leader_turn`/`synthesizing`; existing task/run events update it
 without polling or persisted presence. The channel header's Tasks button opens the
 channel-filtered task board, while run coordination details stay collapsible below
 the transcript.
+
+`messages.reactions` and `agent_channel_messages.reactions` store emoji reactions as a JSON
+list (`[{ emoji, agentId, createdAt }]`, default `[]`; additive migration). The optional
+`react_message` meta-tool attaches one emoji to the most recent user message (threads also
+require `origin = user`) or to an explicit `messageId` in the same channel, replacing the
+same agent's previous reaction. In threads it emits `TurnEvent::MessageUpdated`; in channels
+it calls `channel_updated` so the view reloads. The renderer draws a WhatsApp-style pill
+overlapping the bottom edge of the user bubble (`AgentMessageReactions`).
 
 ## 3. Capabilities — enforced in the backend
 
 `AgentCapabilities` only **removes** access:
 
 - `webSearch` → gate for `web_search`;
-- `fileAccess` → gate for `create_file`;
+- `fileAccess` → gate for `create_file` and `attach_file`;
 - `codeExecution` → gate for `run_code` (in addition to the global gate);
 - `shellExecution` (default off) → per-agent gate for `run_command`, `run_checks` and job tools; it is separate from `codeExecution` and also requires the global `Settings.shellEnabled` gate plus an explicit trusted workspace;
 - `delegation` → gate for `delegate_task`/`handoff_task`/`send_message`; the owner
@@ -238,8 +257,9 @@ the persona from the conversation, never from the model:
   the UI's `update_agent` command. Requires `createAgents` and the tool in the
   `capabilities.tools` allowlist. The `patch` is partial: missing keys are preserved;
   `capabilities` and the mascot avatar traits (`body`, `expression`, `color`,
-  `colorCustom`, `face`) merge with the current state; choosing `color` without
-  `colorCustom` (or `colorCustom: null`) clears the custom color. The target
+  `colorCustom`, `faceColor`, `face`) merge with the current state; choosing
+  `color` without `colorCustom` (or `colorCustom: null`) clears the custom body
+  color, and `faceColor: null` restores automatic face contrast. The target
   is resolved by id via `agent_directory`; archived agents are refused. In
   Plan mode the call is denied; in the Code profile it goes through `policy_check` with
   write risk. A `zylara:agent-updated` event refreshes the UI catalog.
@@ -307,19 +327,69 @@ the renderer sends the Chat profile and the conversation has no folder selected:
 - The Code prompt receives the `# Agent profile` block (identity/instructions/
   memory) and the snapshot key includes `agent.id` + `prompt_version`.
 - In direct Agents conversations — including the main conversation used by
-  routines — the prompt asks for a short update before the first use of
-  tools in relevant work and at milestones or blockers. The update is
-  normal text in the same response, persisted in `TraceStep.text`; simple
-  requests can get a direct answer. Channels, internal tasks and subagents
-  keep their own flows.
-- The global Settings instructions and the trusted repository rules
-  also reach threads and channels: precedence base → project → persona →
-  global instructions. Changing them produces a new snapshot; the persona remains
+  routines — the prompt forbids interim updates as normal assistant text and
+  asks the agent to keep working. When it deems an update important, it calls
+  the `progress_update` meta-tool (1–400 chars) in the same tool batch as its
+  next work tool; the call is persisted in `tool_calls` for replay and renders
+  as feedback (bubble-format: its own Markdown bubble, never a tool row or work
+  block; legacy format: plain-text feed). Simple requests can get a direct answer.
+  Channels, internal tasks and subagents do not receive `progress_update`; the
+  model loop continues after a progress call even if the model sends it alone.
+- `react_message` — optional (never required) WhatsApp-style emoji reaction on a
+  user-authored message of the current agent thread or channel. Args: `emoji` (a
+  single emoji or emoji sequence, validated in the backend) and optional
+  `messageId` (a user message of the same channel); omitting it targets the most
+  recent user message. Calling it again replaces the same agent's previous
+  reaction; it never asks for approval (explicit `deny` rules still apply), is
+  offered only in agent threads and channel threads (not Chat/Code, task-owned
+  threads or subagents) and is hidden from the work timeline and Markdown export.
+- The global Settings instructions and the trusted repository rules also reach
+  threads and channels: precedence base → project → persona → global
+  instructions. Changing them produces a new snapshot; the persona remains
   configuration, not authorization.
-- The Agents layout uses the Code profile; the generative UI section of the Code prompt
-  applies to threads and channels, and `ui` blocks render inline. The agent should
-  prefer a `ui` block whenever it deems it viable and the response has structured
-  data.
+- **Conversation format (Agents layout):** the default bubble format is controlled
+  by Settings → General → **Agent message bubbles**
+  (`agentBubbleMessagesEnabled`, default `true`). Agent replies render in
+  left-aligned bounded bubbles (`w-fit max-w-[80%]`, real Markdown); 1:1 threads
+  hide the agent avatar in this format while channels keep the responding agent's
+  avatar and name. Turning the setting off restores the previous full-width
+  unframed format; Chat and Code are unchanged. Top-level `ui` fences and real
+  artifacts render as standalone cards in the same left column, never inside a
+  text bubble. `progress_update` feedback and trace narration render as separate
+  bubbles before the answer; the three-dot working pill sits below them while
+  the agent works. When the agent reacts with `react_message`, the emoji pill
+  (`AgentMessageReactions`) overlaps the bottom edge of the user bubble in
+  threads and channels, persists across reloads, and stays out of the step
+  viewer and Markdown export. In both formats, the detailed per-response work timeline is
+  opt-in through Settings → General → **Agent step viewer**
+  (`agentStepViewerEnabled`, off by default and independent from the Chat-only
+  `detailedAgentStepsEnabled`); when off, execution/work blocks and
+  awaiting/retry capsules are hidden. Turning it on restores the
+  “Trabalhou por…” timeline; `progress_update` stays filtered from technical
+  rows and Markdown export. Multi-agent channels keep the active responder
+  avatar(s) next to the shared dots; one-agent rooms show only the dots.
+  In the Agents layout the transcript and channel run panel use a wider fluid
+  column (`max-w-7xl` with `px-3 sm:px-6` horizontal padding) so bubbles use the
+  available horizontal space and shrink responsively with the center pane; the
+  composer/queue keeps its previous centered `max-w-3xl` column with `px-4`
+  padding (it does not follow the wider transcript), as in Chat and Code.
+- **GenUI in Agents:** all Agents-layout generation (threads, channels and agent
+  runs) validates and prompts against the compact `agent_bubble` surface: only
+  `stack`, `actions`, `choices`, `checklist`, `progress`, `stat` and the new
+  `agentActionCard` are allowed; other components return
+  `ui.surface-unavailable`. Chat, Code and the legacy `agent`/renderer parser
+  keep the full catalog for compatibility and stored history. Files are never
+  GenUI cards.
+- **Agent attachments:** artifacts created by `create_file`/`run_code` stay
+  linked to the assistant message via `message_id`. `attach_file(path)` copies
+  an existing trusted-workspace file into the app-owned artifact store (linked
+  to the current conversation/message, no workspace mutation; relative path,
+  traversal/symlink-safe, 25 MB cap) so it appears as an inline attachment card
+  in 1:1 agent threads with image thumbnail or lazy first-PDF-page preview, kind
+  icon fallback and open/save actions. Channel messages do not carry artifact
+  links yet, so inline agent attachments remain a 1:1-thread feature. The tool
+  is gated by `fileAccess` and appears in the Code catalog (Agents with a
+  workspace share that profile).
 - With an explicit folder, FS/shell/git/jobs/plan/goal/subagent tools,
   approval policy, journal/diff and jobs follow Code, subject to `shellExecution`,
   the global `Settings.shellEnabled` gate and normal permission/approval rules.
@@ -705,8 +775,8 @@ Full contract: `docs/DOCKER.md`.
   buttons switch which panel occupies the dock; there is no "Code" tab inside
   `AgentPanel`.
 - Reopening: the `PanelRight` toggle in the left sidebar, the layout chrome row
-  on the thread (`AgentThreadHeader`) and on the channel (`AgentTopBar`), and the
-  floating button (`AgentPanelOpener`) on surfaces without a header (home and
+  on the active conversation (`AgentTabsHeader`) and on the channel (`AgentTopBar`),
+  and the floating button (`AgentPanelOpener`) on surfaces without a header (home and
   archived agent) bring the panel back; collapsing it never leaves the screen
   without a control to reopen it.
 - State in `uiStore` (`agentPanelOpen`, `agentPanelTab`, `agentRightPanel`) and
@@ -767,17 +837,52 @@ Full contract: `docs/DOCKER.md`.
   Department groups are also reorderable by dragging the header
   (and Alt+↑/↓), with the order persisted in `uiStore.agentDepartmentOrder`; new
   groups enter the natural alphabetical position.
-- The agent row is a 46px two-line `rounded-2xl` shell on the rail (`data-active`
-  drives the rail/accent wash; avatar, name, role, capabilities and neutral
-  conversation count) with hover-only 28px `IconButton` actions (**+** new
-  conversation and **…** menu) over a `w-16` tokenized scrim. Nested threads are
-  32px `rounded-2xl` rows with their active rail on a shell separate from the
-  SortableList drop container, keeping time/status, queue badge, options menu with
-  Stop and a `w-11` scrim. Channels are 36px single-line `rounded-2xl` rows with
-  the member avatar stack, pin, unread accent badge, `w-11` scrim and hover menu.
-- Reordering by drag and Alt+↑/↓ continues in agents, threads and channels; the
-  `agent.sidebar.header`, `agent.thread.row.frame`, `agent.channel.row.frame`,
-  `agent.sidebar.footer` and `sidebar.nav.before|after` slots are preserved.
+- **Pinned agents** (`AgentSidebarPinnedGrid`/`AgentSidebarPinnedTile`) render only
+  in the **Pinned** section, as a centered wrapping row (`flex flex-wrap
+  justify-center`) of fixed 4.5rem-wide tile columns: every row stays centered,
+  including a partial last row, and tiles reflow to the middle as more agents are
+  pinned or the sidebar is resized. Each tile shows a 48px
+  `AgentAvatar size="tile"` plus the truncated name centered below,
+  with no role, counter, status dots or nested inline conversation list. The active
+  tile keeps the same `.ui-menu-item.ui-agent-row-card` selected capsule
+  (mascot tint darkened into `surface`, sheen/hairline, white name); inactive tiles
+  stay transparent with muted names that brighten on hover/focus. Pinned agents are
+  excluded from department groups, so they never appear twice; their full agent
+  context menu (`AgentSidebarAgentMenu`, shared with the normal row) opens on
+  right-click anywhere on the tile (or via the ContextMenu key / Shift+F10) with
+  no visible ellipsis button and retains **Unpin**, **View all conversations**,
+  routines, edit, avatar, duplicate, export, archive and delete. Pinned tiles
+  reorder by dragging across the grid or Alt+←/→/↑/↓ through
+  `SortableList orientation="grid"` (`sortableDropClassGrid` insertion bar), and
+  persist their order with `reorderAgents`/`sortOrder`; a single pinned agent
+  disables dragging.
+- The agent row and its nested conversation list are the only pieces in the
+  Context-view capsule language: the 46px two-line `.ui-menu-item.ui-agent-row-card`
+  shell with `data-selected="true"` for the active persona uses the mascot color
+  darkened into `surface` via `--agent-row-tint` plus capsule sheen/hairline and a
+  slightly stronger tint on hover/focus/open menu — never a flat `accent-soft`
+  fill, 3px `.ui-sidebar-row` rail or glow — an inset conversation count pill and
+  the selected agent name in white (avatar, name, role, capabilities), with a
+  hover-only 28px `IconButton` **conversation list** toggle over a `w-16`
+  tokenized scrim; the agent context menu opens on right-click on the row/card
+  (or via the ContextMenu key / Shift+F10) instead of an ellipsis button.
+  Clicking the row opens the main conversation; it never expands the list
+  automatically. The list toggle carries
+  `aria-expanded`/`aria-controls` and its panel stays collapsed by default. Nested
+  threads reuse the same 32px `rounded-2xl` `.ui-menu-item.ui-agent-row-card`
+  capsule with `data-selected="true"` and the same `--agent-row-tint` (darkened
+  mascot color, capsule sheen/hairline, stronger tint on hover/focus/open menu,
+  white selected title, no rail or glow; shells stay separate from the
+  SortableList drop container), keeping time/status and queue badge; their
+  context menu (Stop, Pin/Unpin, Rename, Export, Clear/Delete) opens on
+  right-click on the row (or via ContextMenu / Shift+F10) with no ellipsis
+  button and no right-edge scrim. Channels remain 36px single-line `rounded-2xl`
+  `.ui-sidebar-row` rows with the member avatar stack, pin, unread accent badge,
+  `w-11` scrim and hover menu.
+- Reordering by drag and Alt+↑/↓ continues in pinned tiles, agents, threads and
+  channels; the `agent.sidebar.header`, `agent.thread.row.frame`,
+  `agent.channel.row.frame`, `agent.sidebar.footer` and
+  `sidebar.nav.before|after` slots are preserved.
 - With `CompactRail` active (`legacyLayoutEnabled: false`) the chrome, masthead
   actions, search and footer controls leave the sidebar: the rail takes over the
   host pages, the layout switcher and Settings, and the footer keeps only the
@@ -797,8 +902,8 @@ Full contract: `docs/DOCKER.md`.
   (`host:overview-agent`) is born as the first movable icon, right after the brand and
   sidebar toggle, and remains reorderable by drag.
 - The right panel toggle is exclusive to the layout's chrome row (`AgentPanelButton`):
-  `AgentTopBar` on non-thread surfaces and `AgentThreadHeader` (the thread's single
-  `LayoutTopRow`) on a thread. It does not appear as a second control in the rail,
+  `AgentTopBar` on non-conversation surfaces and `AgentTabsHeader` (the active
+  conversation's single `LayoutTopRow`) on a thread. It does not appear as a second control in the rail,
   masthead, channel header, overlay or floating shortcut — one action, one control.
 
 ### Playbooks, suggestions and file sharing

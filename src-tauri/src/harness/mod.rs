@@ -54,7 +54,11 @@ const MAX_HISTORY_IMAGE_BASE64_CHARS: usize = 16_000_000;
 /// Single image payload limit (providers reject very large inline images).
 const MAX_INLINE_IMAGE_BYTES: usize = 10 * 1024 * 1024;
 /// Screenshots fed back to vision models are capped per turn and resized.
-const MAX_TOOL_IMAGES_PER_TURN: usize = 8;
+const MAX_TOOL_IMAGES_PER_TURN: usize = 64;
+/// Only the latest observations are replayed as pixels; older screenshots stay
+/// in the history as text/paths so a long computer-use turn does not grow the
+/// context quadratically.
+const MAX_REPLAYED_TOOL_IMAGE_MESSAGES: usize = 2;
 const MAX_TOOL_IMAGE_WIDTH: u32 = 1280;
 /// Tool result text sent to the renderer (the model gets a larger budget).
 const MAX_EVENT_TOOL_RESULT_CHARS: usize = 8_000;
@@ -281,7 +285,7 @@ fn provider_config(
     ProviderConfig {
         provider_id: provider.id.clone(),
         provider_name: provider.name.clone(),
-        base_url: provider.base_url.clone(),
+        base_url: crate::zylara::provider_base_url(provider),
         api_key: credential.token().to_string(),
         auth_header: provider.auth_header.clone(),
         auth_prefix: provider.auth_prefix.clone(),
@@ -560,6 +564,9 @@ impl TurnFailure {
                 )),
                 Some("insufficient_credit") => {
                     Some(crate::i18n::t("harness.hints.insufficientCredit"))
+                }
+                Some("quota_exceeded") => {
+                    Some(crate::i18n::t("harness.hints.quotaExceeded"))
                 }
                 Some("context_overflow") => {
                     Some(crate::i18n::t("harness.hints.contextOverflow"))
@@ -1362,10 +1369,17 @@ fn chat_prompt_snapshot(
     // Chat/Code keep the old key byte-for-byte. Agent conversations add the
     // persona id + prompt version, so editing instructions causes exactly one
     // cache miss and never reuses another agent's prompt.
+    let agent_genui_surface = if agent.is_some() {
+        tools::genui::GenUiSurface::AgentBubble
+    } else {
+        tools::genui::GenUiSurface::Chat
+    };
     let snapshot_key = match agent {
         Some(agent) => format!(
-            "{base_key}|agent:{}:v{}",
-            agent.id, agent.prompt_version
+            "{base_key}|agent:{}:v{}|agent-genui:v{}",
+            agent.id,
+            agent.prompt_version,
+            crate::harness::code::prompt::AGENT_GENUI_PROMPT_VERSION
         ),
         None => base_key,
     };
@@ -1394,7 +1408,7 @@ fn chat_prompt_snapshot(
     // 3) Constrói uma única vez (data de sessão congelada) e persiste.
     let session_date = prompt::session_date(conversation.created_at);
     let agent_section = agent.map(crate::agents::prompt_section);
-    let system_prompt = prompt::build_system_prompt_with_sections(
+    let system_prompt = prompt::build_system_prompt_with_sections_and_surface(
         model,
         options,
         settings,
@@ -1402,6 +1416,7 @@ fn chat_prompt_snapshot(
         &session_date,
         project_instructions,
         agent_section.as_deref(),
+        agent_genui_surface,
     );
     let mut system_prompt = system_prompt;
     // MCP tools enter both the wire catalog (hash) and the frozen prompt.
@@ -1457,6 +1472,13 @@ fn agent_progress_prompt_applies(
     has_agent && channel_id.is_none() && task_id.is_none() && !subagent
 }
 
+/// `react_message` is an optional, user-facing meta-tool for agent surfaces:
+/// direct agent threads and channel threads (member, leader and DM). Task-owned
+/// threads and subagents never receive it.
+fn agent_reaction_tool_applies(has_agent: bool, task_id: Option<&str>, subagent: bool) -> bool {
+    has_agent && task_id.is_none() && !subagent
+}
+
 fn code_prompt_snapshot_key(
     base_key: &str,
     agent: Option<(&str, i64)>,
@@ -1464,7 +1486,10 @@ fn code_prompt_snapshot_key(
 ) -> String {
     let mut key = match agent {
         Some((agent_id, prompt_version)) => {
-            format!("{base_key}|agent:{agent_id}:v{prompt_version}")
+            format!(
+                "{base_key}|agent:{agent_id}:v{prompt_version}|agent-genui:v{}",
+                crate::harness::code::prompt::AGENT_GENUI_PROMPT_VERSION
+            )
         }
         None => base_key.to_string(),
     };
@@ -1557,7 +1582,7 @@ fn code_prompt_snapshot(
         &settings.locale,
         settings.genui_enabled,
         if agent.is_some() {
-            tools::genui::GenUiSurface::Agent
+            tools::genui::GenUiSurface::AgentBubble
         } else {
             tools::genui::GenUiSurface::Code
         },
@@ -3104,11 +3129,56 @@ pub async fn run_turn(
         }
         code_tool_prompts_list.push(code::prompt::ToolPrompt {
             name: "computer_screenshot",
-            guidance: "Observe before acting: take a screenshot and list windows, then request \
-                       one input action at a time. Approval prompts depend on the permission \
-                       mode (Autonomous runs without them); never assume consent the active \
-                       mode does not grant.",
+            guidance: "Computer use loop: observe (screenshot/refs/windows or browser_snapshot), \
+                       act on one grounded target, then verify the result with a fresh \
+                       observation before the next step. Prefer element refs over blind \
+                       coordinates; re-observe after navigation, dialogs or a failed action. \
+                       When a login, CAPTCHA, 2FA or payment blocks progress, stop and ask the \
+                       user to take control with `ask_user` (header computer_desktop or \
+                       computer_browser); never request passwords or codes in chat. Approval \
+                       prompts depend on the permission mode; autonomy does not remove the \
+                       app/domain policy or the sensitive-window guard.",
         });
+    }
+    if let (TurnProfile::Code, Some(code_ctx)) = (profile, code_context.as_ref()) {
+        if agent_progress_prompt_applies(
+            agent.is_some(),
+            conversation.channel_id.as_deref(),
+            conversation.task_id.as_deref(),
+            code_ctx.subagent,
+        ) {
+            if !code_tool_definitions_canonical
+                .iter()
+                .any(|tool| tool.name == crate::tools::progress::NAME)
+            {
+                code_tool_definitions_canonical.push(crate::tools::progress::definition());
+            }
+            code_tool_prompts_list.push(code::prompt::ToolPrompt {
+                name: crate::tools::progress::NAME,
+                guidance: crate::tools::progress::GUIDANCE,
+            });
+        }
+        if agent_reaction_tool_applies(
+            agent.is_some(),
+            conversation.task_id.as_deref(),
+            code_ctx.subagent,
+        ) {
+            if !code_tool_definitions_canonical
+                .iter()
+                .any(|tool| tool.name == crate::tools::reactions::NAME)
+            {
+                code_tool_definitions_canonical.push(crate::tools::reactions::definition());
+            }
+            if !code_tool_prompts_list
+                .iter()
+                .any(|prompt| prompt.name == crate::tools::reactions::NAME)
+            {
+                code_tool_prompts_list.push(code::prompt::ToolPrompt {
+                    name: crate::tools::reactions::NAME,
+                    guidance: crate::tools::reactions::GUIDANCE,
+                });
+            }
+        }
     }
     let code_snapshot = match (profile, code_context.as_ref()) {
         (TurnProfile::Code, Some(code_ctx)) => Some(code_prompt_snapshot(
@@ -3138,7 +3208,7 @@ pub async fn run_turn(
                 &settings.locale,
                 settings.genui_enabled,
                 if agent.is_some() {
-                    tools::genui::GenUiSurface::Agent
+                    tools::genui::GenUiSurface::AgentBubble
                 } else {
                     tools::genui::GenUiSurface::Code
                 },
@@ -3149,7 +3219,7 @@ pub async fn run_turn(
         _ => match chat_snapshot.as_ref() {
             Some(snapshot) => snapshot.system_prompt.clone(),
             None => {
-                let mut text = prompt::build_system_prompt_with_sections(
+                let mut text = prompt::build_system_prompt_with_sections_and_surface(
                     &model,
                     &options,
                     &settings,
@@ -3157,6 +3227,15 @@ pub async fn run_turn(
                     &session_date,
                     chat_project_instructions.as_deref(),
                     None,
+                    if conversation.mode == crate::domain::CONVERSATION_MODE_AGENT
+                        || conversation.agent_id.is_some()
+                        || conversation.channel_id.is_some()
+                        || conversation.task_id.is_some()
+                    {
+                        tools::genui::GenUiSurface::AgentBubble
+                    } else {
+                        tools::genui::GenUiSurface::Chat
+                    },
                 );
                 if !mcp_prompt_section.is_empty() {
                     text.push_str(&mcp_prompt_section);
@@ -3787,10 +3866,12 @@ pub async fn run_turn(
                 if let Some((name, value)) = compaction::anthropic_beta_header(&history) {
                     crate::providers::add_header(&mut config, name, value);
                 }
+                let mut replay_history = history.clone();
+                prune_replayed_tool_images(&mut replay_history);
                 let mut request = CompletionRequest {
                     config,
                     protocols: protocols.clone(),
-                    history: history.clone(),
+                    history: replay_history,
                     system_prompt: step_system_prompt.clone(),
                     tools: tool_definitions.clone(),
                     reasoning: reasoning.clone(),
@@ -4413,10 +4494,12 @@ pub async fn run_turn(
                 if let Some((name, value)) = compaction::anthropic_beta_header(&forced_history) {
                     crate::providers::add_header(&mut config, name, value);
                 }
+                let mut replay_history = forced_history.clone();
+                prune_replayed_tool_images(&mut replay_history);
                 let mut forced_request = CompletionRequest {
                     config,
                     protocols: protocols.clone(),
-                    history: forced_history.clone(),
+                    history: replay_history,
                     system_prompt: forced_system_prompt.clone(),
                     tools: tool_definitions.clone(),
                     reasoning: reasoning.clone(),
@@ -4587,8 +4670,10 @@ pub async fn run_turn(
         let contract = tools::genui::contract();
         let surface = if options.agent_id.is_some()
             || conversation.mode == crate::domain::CONVERSATION_MODE_AGENT
+            || conversation.channel_id.is_some()
+            || conversation.task_id.is_some()
         {
-            tools::genui::GenUiSurface::Agent
+            tools::genui::GenUiSurface::AgentBubble
         } else {
             tools::genui::GenUiSurface::Chat
         };
@@ -4749,6 +4834,14 @@ pub async fn run_turn(
         .db
         .get_conversation(&conversation.id)?
         .or(Some(conversation.clone()));
+
+    // `react_message` updates the persisted user message (reactions) without
+    // touching this turn's in-memory snapshot. Reload it so the final `done`
+    // result does not overwrite the live reaction in the renderer.
+    let user_message = deps
+        .db
+        .get_message(&user_message.id)?
+        .unwrap_or(user_message);
 
     let result = TurnResult {
         user_message: user_message.clone(),
@@ -5518,6 +5611,22 @@ fn persist_tool_images(
         .collect()
 }
 
+/// Keeps pixels only for the latest tool-result observations. Attachments on
+/// user messages are never touched; older tool images remain as text/path refs.
+fn prune_replayed_tool_images(history: &mut [HistoryMessage]) {
+    let mut kept = 0usize;
+    for message in history.iter_mut().rev() {
+        if message.role != HistoryRole::Tool || message.images.is_empty() {
+            continue;
+        }
+        if kept < MAX_REPLAYED_TOOL_IMAGE_MESSAGES {
+            kept += 1;
+            continue;
+        }
+        message.images.clear();
+    }
+}
+
 /// Reads persisted tool images back for replay. Missing/deleted files simply
 /// drop the image; the textual tool result remains.
 fn history_tool_images(images: &[ToolImageRef]) -> Vec<ImagePart> {
@@ -6047,6 +6156,11 @@ fn agent_computer_tool_allowed(name: &str, computer_use: bool, screen_capture: b
     if crate::tools::code::computer::is_browser_tool(name) {
         return environment != "off" && browser_use;
     }
+    if matches!(name, "computer_observe" | "computer_act") {
+        // Target (desktop or browser) is selected per call; the tool checks
+        // the runtime capability and environment before executing.
+        return environment != "off" && (computer_use || screen_capture || browser_use);
+    }
     if matches!(environment, "off" | "browser") {
         return false;
     }
@@ -6083,6 +6197,7 @@ pub(crate) fn code_agent_allowed_tools(
         "git_status",
         "git_diff",
         "git_log",
+        "attach_file",
         "task",
     ];
     let web_tools = ["web_search", "fetch_url"];
@@ -6477,24 +6592,49 @@ fn agent_call_is_parallel_read(call: &ToolCallRecord) -> bool {
 }
 
 async fn execute_agent_tools(ctx: &crate::tools::registry::ToolCtx, runtime: &ToolRuntime, calls: &[ToolCallRecord]) -> Vec<ToolOutcome> {
+    // Progress updates are user-facing side notes: acknowledge them before any
+    // long-running work call so they never wait behind a tool. Preserve the
+    // original outcome order for the step loop.
+    let mut slots: Vec<Option<ToolOutcome>> = vec![None; calls.len()];
+    let mut work: Vec<usize> = Vec::new();
+    for (index, call) in calls.iter().enumerate() {
+        if call.name == crate::tools::progress::NAME {
+            slots[index] = Some(dispatch_agent_tool(ctx, runtime, call).await);
+        } else {
+            work.push(index);
+        }
+    }
+    let work_calls: Vec<ToolCallRecord> = work.iter().map(|&index| calls[index].clone()).collect();
     // Mutating, shell, MCP, agent-only and unknown tools stay ordered: running
     // them concurrently can race approvals and make the observed state differ
     // from the state an action operates on. An all-read batch has no such
     // hazard, so it runs together (the same contract the Code profile already
     // applies in `code::tools::execute_batch`).
-    if calls.len() > 1 && calls.iter().all(agent_call_is_parallel_read) {
-        return join_all(
-            calls
+    let work_outcomes = if work_calls.len() > 1 && work_calls.iter().all(agent_call_is_parallel_read) {
+        join_all(
+            work_calls
                 .iter()
                 .map(|call| dispatch_agent_tool(ctx, runtime, call)),
         )
-        .await;
+        .await
+    } else {
+        let mut outcomes = Vec::with_capacity(work_calls.len());
+        for call in &work_calls {
+            outcomes.push(dispatch_agent_tool(ctx, runtime, call).await);
+        }
+        outcomes
+    };
+    for (index, outcome) in work.into_iter().zip(work_outcomes.into_iter()) {
+        slots[index] = Some(outcome);
     }
-    let mut outcomes = Vec::with_capacity(calls.len());
-    for call in calls {
-        outcomes.push(dispatch_agent_tool(ctx, runtime, call).await);
-    }
-    outcomes
+    slots
+        .into_iter()
+        .map(|outcome| {
+            outcome.unwrap_or_else(|| {
+                ToolOutcome::error("TOOL_UNKNOWN: missing tool outcome in agent batch")
+            })
+        })
+        .collect()
 }
 
 /* ------------------------------------------------------------------ */
@@ -6971,14 +7111,16 @@ mod tests {
         assert!(std::path::Path::new(&refs[0].path).exists());
         assert!(!serde_json::to_string(&refs).expect("json").contains("data_base64"));
 
-        let many: Vec<_> = std::iter::repeat_with(|| image.clone()).take(9).collect();
+        let many: Vec<_> = std::iter::repeat_with(|| image.clone())
+            .take(MAX_TOOL_IMAGES_PER_TURN + 1)
+            .collect();
         let capped = persist_tool_images(
             &directory,
             "call-cap",
             &many,
             MAX_TOOL_IMAGES_PER_TURN,
         );
-        assert_eq!(capped.len(), 8);
+        assert_eq!(capped.len(), MAX_TOOL_IMAGES_PER_TURN);
 
         let call = ToolCallRecord {
             id: "call-1".to_string(),
@@ -6998,9 +7140,35 @@ mod tests {
         assert!(with_vision.text.contains("shot.png"));
         let without_vision = tool_result_message(&call, None, false);
         assert!(without_vision.images.is_empty());
-        // The 8-image per-turn cap is enforced before anything is written.
+        // The per-turn cap is enforced before anything is written.
         assert!(persist_tool_images(&directory, "call-2", &[image.clone()], 0).is_empty());
         let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn replay_keeps_only_the_latest_tool_observations_as_pixels() {
+        let image = crate::providers::ImagePart {
+            mime_type: "image/jpeg".to_string(),
+            data_base64: "AA==".to_string(),
+        };
+        let tool_message = |id: &str| {
+            let mut message = HistoryMessage::tool_result(id, "computer_observe", "{}");
+            message.images.push(image.clone());
+            message
+        };
+        let mut user_with_image = HistoryMessage::user("veja isto");
+        user_with_image.images.push(image.clone());
+        let mut history = vec![
+            user_with_image,
+            tool_message("call-1"),
+            tool_message("call-2"),
+            tool_message("call-3"),
+        ];
+        prune_replayed_tool_images(&mut history);
+        assert_eq!(history[0].images.len(), 1, "user attachments stay untouched");
+        assert!(history[1].images.is_empty(), "old observation loses pixels");
+        assert_eq!(history[2].images.len(), 1);
+        assert_eq!(history[3].images.len(), 1);
     }
 
     #[test]
@@ -8110,7 +8278,7 @@ mod agent_loop_tests {
                 *definitions.lock().expect("lock") = request.tools.iter().map(|tool| tool.name.clone()).collect();
                 let current = step.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                 Box::pin(async move {
-                    if current == 0 { tool_call_stream(&sink, "browser-call", "browser_open"); }
+                    if current == 0 { tool_call_stream(&sink, "browser-call", "computer_observe"); }
                     else { text_stream(&sink, "Ready"); }
                     Ok(())
                 })
@@ -8127,11 +8295,11 @@ mod agent_loop_tests {
             goal_request: false, turn_id: None, resume_assistant_message_id: None,
         }, Settings::default(), channel, CancellationToken::new()).await.expect("agent turn");
         let definitions = definitions.lock().expect("lock");
-        assert!(definitions.iter().any(|name| name == "computer_screenshot"));
-        assert!(definitions.iter().any(|name| name == "browser_snapshot"));
+        assert!(definitions.iter().any(|name| name == "computer_observe"));
+        assert!(definitions.iter().any(|name| name == "computer_act"));
         assert!(!definitions.iter().any(|name| name == "run_command"));
-        let browser_call = result.assistant_message.tool_calls.iter().find(|call| call.name == "browser_open").expect("browser call");
-        let response = browser_call.result.as_deref().expect("browser result");
+        let browser_call = result.assistant_message.tool_calls.iter().find(|call| call.name == "computer_observe").expect("computer call");
+        let response = browser_call.result.as_deref().expect("computer result");
         assert!(!response.contains("TOOL_UNKNOWN"), "{response}");
         assert!(!response.contains("TOOL_NOT_ENABLED"), "{response}");
         assert!(data.path().join("agent-workspaces").is_dir());
@@ -14050,15 +14218,432 @@ mod agent_loop_tests {
         assert_eq!(
             direct_agent_key,
             format!(
-                "base|agent:agent-1:v7|agent-progress:v{}",
+                "base|agent:agent-1:v7|agent-genui:v{}|agent-progress:v{}",
+                code::prompt::AGENT_GENUI_PROMPT_VERSION,
                 code::prompt::AGENT_PROGRESS_PROMPT_VERSION
             )
         );
         assert_eq!(
             code_prompt_snapshot_key("base", Some(("agent-1", 7)), false),
-            "base|agent:agent-1:v7"
+            format!(
+                "base|agent:agent-1:v7|agent-genui:v{}",
+                code::prompt::AGENT_GENUI_PROMPT_VERSION
+            )
         );
         assert_eq!(code_prompt_snapshot_key("base", None, false), "base");
+    }
+
+    fn progress_test_agent(temp: &TempDb) -> (crate::agents::Agent, Conversation) {
+        let input = crate::agents::normalize_input(crate::agents::AgentInput {
+            name: "Progress".to_string(),
+            role: "Engineer".to_string(),
+            description: String::new(),
+            avatar: crate::agents::AgentAvatar::emoji("🧭"),
+            department: "Geral".to_string(),
+            provider_id: "opencode-go".to_string(),
+            model_id: "deepseek-v4.1-flash".to_string(),
+            fallback_provider_id: None,
+            fallback_model_id: None,
+            reasoning: None,
+            instructions: String::new(),
+            starters: Vec::new(),
+            capabilities: crate::agents::AgentCapabilities::default(),
+            memory_enabled: false,
+            workspace_id: None,
+            permission_mode: crate::domain::PermissionMode::Edit,
+            docker_image: None,
+            computer_environment: "auto".to_string(),
+            template: None,
+        })
+        .expect("agent input");
+        let agent = temp.db.create_agent(&input).expect("agent");
+        let conversation = temp
+            .db
+            .create_agent_conversation(&agent.id, "Thread")
+            .expect("conversation");
+        (agent, conversation)
+    }
+
+    #[tokio::test]
+    async fn progress_update_tool_is_scoped_to_direct_agent_turns() {
+        let temp = TempDb::new();
+        let (agent, direct) = progress_test_agent(&temp);
+        let progress_channel = temp
+            .db
+            .create_agent_channel(
+                &crate::agents::AgentChannelInput {
+                    name: "Progress channel".to_string(),
+                    member_ids: vec![agent.id.clone()],
+                    leader_agent_id: None,
+                    workspace_id: None,
+                },
+                crate::domain::now_ms(),
+            )
+            .expect("channel");
+        let channel_thread = temp
+            .db
+            .create_agent_conversation_in_channel(
+                &agent.id,
+                "Private channel thread",
+                Some(&progress_channel.id),
+            )
+            .expect("channel thread");
+        let (_workspace_dir, code_transcript) = code_workspace(&temp);
+
+        async fn offered_tools(temp: &TempDb, turn: TurnPayload) -> Vec<String> {
+            let requests: Arc<Mutex<Vec<CompletionRequest>>> = Arc::new(Mutex::new(Vec::new()));
+            let (emitter, _events) = channel();
+            run_turn(
+                deps(
+                    temp.db.clone(),
+                    capturing_streamer(requests.clone(), "Ok."),
+                ),
+                turn,
+                Settings::default(),
+                emitter,
+                CancellationToken::new(),
+            )
+            .await
+            .expect("turn");
+            let captured = requests.lock().expect("requests");
+            captured[0]
+                .tools
+                .iter()
+                .map(|tool| tool.name.clone())
+                .collect()
+        }
+
+        let direct_tools = offered_tools(&temp, payload(&direct, 1)).await;
+        assert!(
+            direct_tools
+                .iter()
+                .any(|name| name == crate::tools::progress::NAME),
+            "direct agent missing progress_update: {direct_tools:?}"
+        );
+        let channel_tools = offered_tools(&temp, payload(&channel_thread, 1)).await;
+        assert!(
+            !channel_tools
+                .iter()
+                .any(|name| name == crate::tools::progress::NAME),
+            "channel should not receive progress_update: {channel_tools:?}"
+        );
+        let code_tools = offered_tools(&temp, code_payload(&code_transcript)).await;
+        assert!(
+            !code_tools
+                .iter()
+                .any(|name| name == crate::tools::progress::NAME),
+            "Code layout should not receive progress_update: {code_tools:?}"
+        );
+    }
+
+    #[test]
+    fn agent_reaction_tool_scope_is_limited_to_user_facing_agent_turns() {
+        assert!(agent_reaction_tool_applies(true, None, false));
+        assert!(!agent_reaction_tool_applies(false, None, false));
+        assert!(!agent_reaction_tool_applies(true, Some("task"), false));
+        assert!(!agent_reaction_tool_applies(true, None, true));
+    }
+
+    fn reaction_streamer(emoji: &'static str, final_text: &'static str) -> ProviderStreamer {
+        let step = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        Arc::new(move |_request, sink| {
+            let step = step.clone();
+            Box::pin(async move {
+                if step.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                    emit(
+                        &sink,
+                        ProviderEvent::ToolCallStart {
+                            index: 0,
+                            id: "react-1".to_string(),
+                            name: crate::tools::reactions::NAME.to_string(),
+                        },
+                    );
+                    emit(
+                        &sink,
+                        ProviderEvent::ToolCallDone {
+                            index: 0,
+                            arguments: serde_json::json!({ "emoji": emoji }).to_string(),
+                        },
+                    );
+                    emit(&sink, ProviderEvent::Done);
+                } else {
+                    text_stream(&sink, final_text);
+                }
+                Ok(())
+            })
+        })
+    }
+
+    #[tokio::test]
+    async fn react_message_tool_is_scoped_to_agent_threads_and_channels() {
+        let temp = TempDb::new();
+        let (agent, direct) = progress_test_agent(&temp);
+        let reaction_channel = temp
+            .db
+            .create_agent_channel(
+                &crate::agents::AgentChannelInput {
+                    name: "Reaction channel".to_string(),
+                    member_ids: vec![agent.id.clone()],
+                    leader_agent_id: None,
+                    workspace_id: None,
+                },
+                crate::domain::now_ms(),
+            )
+            .expect("channel");
+        let channel_thread = temp
+            .db
+            .create_agent_conversation_in_channel(
+                &agent.id,
+                "Private channel thread",
+                Some(&reaction_channel.id),
+            )
+            .expect("channel thread");
+        let chat = temp
+            .db
+            .create_conversation("Chat", "opencode-go", "deepseek-v4.1-flash")
+            .expect("chat");
+        let (_workspace_dir, code_transcript) = code_workspace(&temp);
+
+        async fn offered_tools(temp: &TempDb, turn: TurnPayload) -> Vec<String> {
+            let requests: Arc<Mutex<Vec<CompletionRequest>>> = Arc::new(Mutex::new(Vec::new()));
+            let (emitter, _events) = channel();
+            run_turn(
+                deps(
+                    temp.db.clone(),
+                    capturing_streamer(requests.clone(), "Ok."),
+                ),
+                turn,
+                Settings::default(),
+                emitter,
+                CancellationToken::new(),
+            )
+            .await
+            .expect("turn");
+            let captured = requests.lock().expect("requests");
+            captured[0]
+                .tools
+                .iter()
+                .map(|tool| tool.name.clone())
+                .collect()
+        }
+
+        let direct_tools = offered_tools(&temp, payload(&direct, 1)).await;
+        assert!(
+            direct_tools
+                .iter()
+                .any(|name| name == crate::tools::reactions::NAME),
+            "direct agent missing react_message: {direct_tools:?}"
+        );
+        let channel_tools = offered_tools(&temp, payload(&channel_thread, 1)).await;
+        assert!(
+            channel_tools
+                .iter()
+                .any(|name| name == crate::tools::reactions::NAME),
+            "channel missing react_message: {channel_tools:?}"
+        );
+        let chat_tools = offered_tools(&temp, payload(&chat, 1)).await;
+        assert!(
+            !chat_tools
+                .iter()
+                .any(|name| name == crate::tools::reactions::NAME),
+            "Chat layout should not receive react_message: {chat_tools:?}"
+        );
+        let code_tools = offered_tools(&temp, code_payload(&code_transcript)).await;
+        assert!(
+            !code_tools
+                .iter()
+                .any(|name| name == crate::tools::reactions::NAME),
+            "Code layout should not receive react_message: {code_tools:?}"
+        );
+        // A normal turn without a reaction call stays untouched.
+        let stored = temp.db.list_messages(&direct.id).expect("messages");
+        assert!(
+            stored.iter().all(|message| message.reactions.is_empty()),
+            "ordinary turns must not add reactions"
+        );
+    }
+
+    #[tokio::test]
+    async fn react_message_saves_thread_reaction_and_emits_updated_user_message() {
+        let temp = TempDb::new();
+        let (agent, conversation) = progress_test_agent(&temp);
+        let (emitter, events) = channel();
+        let result = run_turn(
+            deps(
+                temp.db.clone(),
+                reaction_streamer("😻", "Que gato fofo!"),
+            ),
+            payload(&conversation, 5),
+            Settings::default(),
+            emitter,
+            CancellationToken::new(),
+        )
+        .await
+        .expect("turn");
+
+        assert_eq!(result.assistant_message.content.trim(), "Que gato fofo!");
+        assert_eq!(result.user_message.reactions.len(), 1);
+        assert_eq!(result.user_message.reactions[0].emoji, "😻");
+        assert_eq!(
+            result.user_message.reactions[0].agent_id.as_deref(),
+            Some(agent.id.as_str())
+        );
+        let stored = temp
+            .db
+            .get_message(&result.user_message.id)
+            .expect("read")
+            .expect("user message");
+        assert_eq!(stored.reactions, result.user_message.reactions);
+        let emitted = events.lock().expect("events");
+        assert!(
+            emitted.iter().any(|event| {
+                event.contains("\"type\":\"message_updated\"")
+                    && event.contains(&result.user_message.id)
+                    && event.contains("😻")
+            }),
+            "expected a live message_updated event for the user message: {emitted:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn react_message_persists_channel_reaction() {
+        let temp = TempDb::new();
+        let (agent, _direct) = progress_test_agent(&temp);
+        let reaction_channel = temp
+            .db
+            .create_agent_channel(
+                &crate::agents::AgentChannelInput {
+                    name: "Geral".to_string(),
+                    member_ids: vec![agent.id.clone()],
+                    leader_agent_id: None,
+                    workspace_id: None,
+                },
+                crate::domain::now_ms(),
+            )
+            .expect("channel");
+        let post = temp
+            .db
+            .append_agent_channel_message(&reaction_channel.id, "user", None, "Boa notícia!", &[], 10)
+            .expect("post");
+        let thread = temp
+            .db
+            .create_agent_conversation_in_channel(
+                &agent.id,
+                "#Geral · Progress",
+                Some(&reaction_channel.id),
+            )
+            .expect("channel thread");
+        let (emitter, _events) = channel();
+        let result = run_turn(
+            deps(
+                temp.db.clone(),
+                reaction_streamer("🎉", "Que ótimo!"),
+            ),
+            payload(&thread, 5),
+            Settings::default(),
+            emitter,
+            CancellationToken::new(),
+        )
+        .await
+        .expect("turn");
+
+        assert_eq!(result.assistant_message.content.trim(), "Que ótimo!");
+        let messages = temp
+            .db
+            .list_agent_channel_messages(&reaction_channel.id, Some(10))
+            .expect("messages");
+        let stored = messages.iter().find(|message| message.id == post.id).expect("post");
+        assert_eq!(stored.reactions.len(), 1);
+        assert_eq!(stored.reactions[0].emoji, "🎉");
+        assert_eq!(
+            stored.reactions[0].agent_id.as_deref(),
+            Some(agent.id.as_str())
+        );
+    }
+
+    #[tokio::test]
+    async fn progress_update_batches_with_work_and_keeps_the_loop_running() {
+        let temp = TempDb::new();
+        let (_agent, conversation) = progress_test_agent(&temp);
+        let step = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let streamer: ProviderStreamer = {
+            let step = step.clone();
+            Arc::new(move |_request, sink| {
+                let current = step.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Box::pin(async move {
+                    if current == 0 {
+                        emit(
+                            &sink,
+                            ProviderEvent::ToolCallStart {
+                                index: 0,
+                                id: "progress-1".to_string(),
+                                name: crate::tools::progress::NAME.to_string(),
+                            },
+                        );
+                        emit(
+                            &sink,
+                            ProviderEvent::ToolCallDone {
+                                index: 0,
+                                arguments: serde_json::json!({
+                                    "message": "Vou organizar a verificação."
+                                })
+                                .to_string(),
+                            },
+                        );
+                        emit(
+                            &sink,
+                            ProviderEvent::ToolCallStart {
+                                index: 1,
+                                id: "skills-1".to_string(),
+                                name: "list_skills".to_string(),
+                            },
+                        );
+                        emit(
+                            &sink,
+                            ProviderEvent::ToolCallDone {
+                                index: 1,
+                                arguments: "{}".to_string(),
+                            },
+                        );
+                        emit(&sink, ProviderEvent::Done);
+                    } else {
+                        text_stream(&sink, "Pronto.");
+                    }
+                    Ok(())
+                })
+            })
+        };
+        let (emitter, _events) = channel();
+        let result = run_turn(
+            deps(temp.db.clone(), streamer),
+            payload(&conversation, 5),
+            Settings::default(),
+            emitter,
+            CancellationToken::new(),
+        )
+        .await
+        .expect("turn");
+        assert_eq!(result.assistant_message.content.trim(), "Pronto.");
+        let names: Vec<&str> = result
+            .assistant_message
+            .tool_calls
+            .iter()
+            .map(|call| call.name.as_str())
+            .collect();
+        assert_eq!(names, vec![crate::tools::progress::NAME, "list_skills"]);
+        assert!(result
+            .assistant_message
+            .tool_calls
+            .iter()
+            .all(|call| call.status == crate::domain::ToolCallStatus::Done));
+        let trace_calls: u32 = result
+            .assistant_message
+            .trace
+            .iter()
+            .map(|entry| entry.tool_calls)
+            .sum();
+        assert_eq!(trace_calls, 2);
+        assert_eq!(step.load(std::sync::atomic::Ordering::SeqCst), 2);
     }
 
     /// The Settings rules must reach the wire system prompt in all three
@@ -16669,7 +17254,7 @@ mod agent_loop_tests {
     }
 
     /// Subagente (somente leitura) não recebe a tool `goal`; o turno de topo
-    /// recebe (27 tools no catálogo Code, incluindo `validate_ui` e `mcp_manage`).
+    /// recebe o catálogo Code incluindo `validate_ui`, `attach_file` e `mcp_manage`.
     #[test]
     fn subagent_catalog_excludes_the_goal_tool() {
         let mut context = code::context::CodeTurnContext::default();
@@ -16683,9 +17268,9 @@ mod agent_loop_tests {
         assert!(top_level.contains(&"validate_ui"));
         assert!(top_level.contains(&"mcp_manage"));
         let expected = if crate::tools::composio::composio_ready() {
-            32
+            33
         } else {
-            27
+            28
         };
         assert_eq!(top_level.len(), expected, "catálogo Code");
         let subagent: Vec<&str> = code_enabled_specs(&context, &settings, 1, false)

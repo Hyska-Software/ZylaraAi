@@ -205,7 +205,21 @@ pub fn write_artifact_file(
     conversation_id: Option<&str>,
     source: &Path,
 ) -> anyhow::Result<Artifact> {
-    write_artifact_file_with(data_dir, conversation_id, source, |stored| {
+    write_artifact_file_with(data_dir, conversation_id, None, source, |stored| {
+        db.insert_artifact(stored)
+    })
+}
+
+/// Copies an existing file into the artifact store and links it to the
+/// conversation/message that presented it (used by `attach_file`).
+pub fn write_artifact_file_for_message(
+    db: &Db,
+    data_dir: &Path,
+    conversation_id: Option<&str>,
+    message_id: Option<&str>,
+    source: &Path,
+) -> anyhow::Result<Artifact> {
+    write_artifact_file_with(data_dir, conversation_id, message_id, source, |stored| {
         db.insert_artifact(stored)
     })
 }
@@ -216,6 +230,7 @@ pub fn write_artifact_file(
 fn write_artifact_file_with(
     data_dir: &Path,
     conversation_id: Option<&str>,
+    message_id: Option<&str>,
     source: &Path,
     insert: impl FnOnce(&StoredArtifact) -> anyhow::Result<()>,
 ) -> anyhow::Result<Artifact> {
@@ -266,7 +281,7 @@ fn write_artifact_file_with(
     let artifact = Artifact {
         id: artifact_id,
         conversation_id: conversation_id.map(str::to_string),
-        message_id: None,
+        message_id: message_id.map(str::to_string),
         name,
         mime_type: mime,
         kind,
@@ -953,7 +968,7 @@ mod tests {
         let temp = TempDir::new();
         let source = write_source(&temp.path, "contrato.pdf", &pdf_bytes());
 
-        let error = write_artifact_file_with(&temp.path, None, &source, |_stored| {
+        let error = write_artifact_file_with(&temp.path, None, None, &source, |_stored| {
             anyhow::bail!("falha simulada no INSERT")
         })
         .expect_err("INSERT com falha deve propagar o erro");

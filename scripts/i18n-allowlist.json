@@ -10,6 +10,11 @@
     "reason": "False positive from the lexical JSX-text scanner (generic/type token)."
   },
   {
+    "file": "src/components/ui/sortable-list.tsx",
+    "text": "pointerX",
+    "reason": "False positive from the lexical JSX-text scanner (generic/type token)."
+  },
+  {
     "file": "src/components/genui/HtmlPreview.tsx",
     "text": "/i.test(html)) return html.replace(/",
     "reason": "False positive from the lexical JSX-text scanner (regex source)."

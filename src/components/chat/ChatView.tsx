@@ -7,7 +7,7 @@ import { Composer } from '@/components/composer/Composer';
 import { useReduceMotion } from '@/components/layout/hooks';
 import { providerSupportsPlan } from '@/lib/catalog';
 import { isConversationVisibleIn } from '@/lib/conversations';
-import { selectActiveMessages, useAppStore, useChatStore, useCodeStore, useUiStore } from '@/lib/store';
+import { selectActiveMessages, useAppStore, useChatStore, useCodeStore, useUiStore, useZylaraAiStore } from '@/lib/store';
 import { sessionPendingCount } from '@/lib/store/codeStore';
 import type { ChatMessage, CompactionMark } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -143,7 +143,11 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
   );
   const selectedAuth = useAppStore((state) => state.authStatus(state.selection.providerId));
   const openSettings = useUiStore((state) => state.openSettings);
+  const zylaraBillingUrl = useZylaraAiStore((state) => state.status?.billingUrl ?? null);
   const reduceMotion = useReduceMotion();
+  // Agents threads and channels use the available horizontal space with a
+  // responsive wide measure; Chat and Code keep the 768px reading column.
+  const wideLayout = layoutMode === 'agent';
 
   const scrollRef = useRef<HTMLDivElement>(null);
   // Size-driven follow: the transcript keeps growing between message commits
@@ -229,7 +233,7 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
         {loading ? (
-          <LoadingSkeleton />
+          <LoadingSkeleton wide={wideLayout} />
         ) : messages.length === 0 && pendingGateCount === 0 ? (
           <div className="flex min-h-full items-center justify-center">
             {welcome ?? (
@@ -241,7 +245,12 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
             )}
           </div>
         ) : (
-          <div className="mx-auto w-full max-w-3xl px-6 pb-10 pt-6">
+          <div
+            className={cn(
+              'mx-auto w-full pb-10 pt-6',
+              wideLayout ? 'max-w-7xl px-3 sm:px-6' : 'max-w-3xl px-6',
+            )}
+          >
             <Slot name="chat.messages.before" owner={owner} />
             {messages.length > 0 ? (
               <MessageList
@@ -290,7 +299,9 @@ export function ChatView({ welcome }: { welcome?: ReactNode } = {}) {
                   hint: errorHint,
                   planProvider,
                   usageUrl: planUsageUrl(selectedProvider),
+                  billingUrl: zylaraBillingUrl,
                   onOpenProviders: () => openSettings('providers'),
+                  onOpenZylara: () => openSettings('zylara-ai'),
                 }}
               />
             </Slot>

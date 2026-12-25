@@ -1,0 +1,10 @@
+{% extends "web/templates/base.html" %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p>{{ message }}</p>
+{% if success %}
+<p class="muted">Os créditos entram na sua conta assim que o Stripe confirmar o pagamento. Volte ao aplicativo Zylara e atualize o saldo na aba ZylaraAI.</p>
+{% else %}
+<p class="muted">Você pode fechar esta página e tentar novamente pelo aplicativo Zylara.</p>
+{% endif %}
+{% endblock %}

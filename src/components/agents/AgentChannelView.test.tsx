@@ -20,7 +20,8 @@ vi.mock('sonner', () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }),
 }));
 
-import { useAgentStore, useUiStore } from '@/lib/store';
+import { useAgentStore, useAppStore, useUiStore } from '@/lib/store';
+import { DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
 import type { Agent, AgentChannel, AgentTask, AttachmentInfo } from '@/lib/types';
 import { AgentChannelView } from './AgentChannelView';
 
@@ -104,6 +105,9 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  useAppStore.setState({
+    settings: { ...useAppStore.getState().settings, agentBubbleMessagesEnabled: true },
+  });
   vi.restoreAllMocks();
 });
 
@@ -147,6 +151,71 @@ describe('AgentChannelView mention picker', () => {
     await screen.findByLabelText('Mensagem para o canal Lançamento');
     // The right panel toggle lives in the layout chrome row (AgentTopBar).
     expect(screen.queryByRole('button', { name: /painel do agente/ })).toBeNull();
+  });
+});
+
+describe('AgentChannelView — formato em bolhas', () => {
+  function agentReply(content: string) {
+    return {
+      id: 'm-reply',
+      channelId: 'channel-1',
+      role: 'agent' as const,
+      agentId: 'agent-1',
+      content,
+      attachments: [],
+      createdAt: 2,
+    };
+  }
+
+  it('renderiza a resposta em bolha limitada com Markdown, avatar e nome', async () => {
+    mocks.listAgentChannelMessages.mockResolvedValue([agentReply('**Pronta.** Ajustei o texto.')]);
+    const { container } = render(
+      <AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />,
+    );
+
+    const strong = await screen.findByText('Pronta.');
+    const bubble = strong.closest('[data-agent-bubble-kind="answer"]');
+    expect(bubble).toBeTruthy();
+    expect(bubble?.className).toContain('ui-agent-message-bubble');
+    expect(bubble?.className).toContain('max-w-full');
+    expect(container.querySelector('[data-avatar-kind]')).toBeTruthy();
+    expect(screen.getByText('Ana')).toBeTruthy();
+  });
+
+  it('volta ao transcript sem bolhas quando o formato em bolhas está desligado', async () => {
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, agentBubbleMessagesEnabled: false },
+    });
+    mocks.listAgentChannelMessages.mockResolvedValue([agentReply('Resposta no formato atual.')]);
+    const { container } = render(
+      <AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />,
+    );
+
+    expect(await screen.findByText('Resposta no formato atual.')).toBeTruthy();
+    expect(container.querySelector('[data-agent-bubble-format]')).toBeNull();
+    expect(container.querySelector('.ui-agent-message-bubble')).toBeNull();
+  });
+});
+
+describe('AgentChannelView — reações', () => {
+  it('mostra o selo de reação na bolha do usuário', async () => {
+    mocks.listAgentChannelMessages.mockResolvedValue([
+      {
+        id: 'm-user',
+        channelId: 'channel-1',
+        role: 'user',
+        agentId: null,
+        content: 'Olha o meu gato dormindo',
+        attachments: [],
+        reactions: [{ emoji: '😻', agentId: 'agent-1', createdAt: 5 }],
+        createdAt: 1,
+      },
+    ]);
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+
+    expect(await screen.findByText('Olha o meu gato dormindo')).toBeTruthy();
+    const pill = await screen.findByRole('img', { name: 'Ana reagiu com 😻' });
+    expect(pill.getAttribute('data-agent-reaction')).toBe('😻');
   });
 });
 
@@ -390,6 +459,23 @@ describe('AgentChannelView — avatares de quem está trabalhando', () => {
     await waitFor(() => expect(row.querySelectorAll('[data-activity="running"]')).toHaveLength(1));
     expect(within(row).getByText('👷')).toBeTruthy();
     expect(within(row).queryByText('🤖')).toBeNull();
+    expect(row.querySelectorAll('.agent-activity-dot')).toHaveLength(3);
+    expect(within(row).getByText('Ana está digitando…')).toBeTruthy();
+    await act(async () => finish());
+  });
+
+  it('mostra apenas a animação de trabalho em um canal com um único agente', async () => {
+    distinctAvatars();
+    mocks.listAgentChannels.mockResolvedValue([{ ...channel, memberIds: ['agent-1'] }]);
+    const finish = holdPost();
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+    const composer = await screen.findByLabelText('Mensagem para o canal Lançamento');
+    fireEvent.change(composer, { target: { value: 'oi' } });
+    fireEvent.keyDown(composer, { key: 'Enter' });
+
+    const row = await screen.findByTestId('channel-typing-indicator');
+    expect(row.querySelectorAll('[data-avatar-kind]')).toHaveLength(0);
+    expect(row.querySelectorAll('.agent-activity-dot')).toHaveLength(3);
     expect(within(row).getByText('Ana está digitando…')).toBeTruthy();
     await act(async () => finish());
   });
@@ -496,5 +582,154 @@ describe('AgentChannelView channel composer', () => {
     render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
     expect(await screen.findByRole('textbox')).toBeTruthy();
     expect(screen.queryByLabelText('Gerenciar apps conectados')).toBeNull();
+  });
+});
+
+describe('AgentChannelView — cor da bolha do usuário', () => {
+  const userMessage = {
+    id: 'm-user-bubble',
+    channelId: 'channel-1',
+    role: 'user' as const,
+    agentId: null,
+    content: 'mensagem colorida',
+    attachments: [],
+    createdAt: 1,
+  };
+
+  it('usa a cor do mascote quando o canal tem um único agente', async () => {
+    useAgentStore.setState({
+      agentsById: {
+        'agent-1': agent('agent-1', 'Ana', { ...DEFAULT_AGENT_AVATAR, color: 'blue' }),
+      },
+      orderedIds: ['agent-1'],
+    });
+    mocks.listAgentChannels.mockResolvedValue([{ ...channel, memberIds: ['agent-1'] }]);
+    mocks.listAgentChannelMessages.mockResolvedValue([userMessage]);
+
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+    const bubble = await screen.findByText('mensagem colorida');
+    expect(bubble.getAttribute('data-agent-tint')).toBe('true');
+    expect(bubble.className).toContain('ui-agent-bubble');
+    expect(bubble.style.backgroundColor).toBe('rgb(88, 101, 242)');
+    expect(bubble.style.color).toBe('rgb(255, 255, 255)');
+  });
+
+  it('usa texto branco na bolha rosa de um canal com um agente', async () => {
+    useAgentStore.setState({
+      agentsById: {
+        'agent-1': agent('agent-1', 'Ana', { ...DEFAULT_AGENT_AVATAR, color: 'pink' }),
+      },
+      orderedIds: ['agent-1'],
+    });
+    mocks.listAgentChannels.mockResolvedValue([{ ...channel, memberIds: ['agent-1'] }]);
+    mocks.listAgentChannelMessages.mockResolvedValue([userMessage]);
+
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+    const bubble = await screen.findByText('mensagem colorida');
+    expect(bubble.getAttribute('data-agent-tint')).toBe('true');
+    expect(bubble.className).toContain('ui-agent-bubble');
+    expect(bubble.style.backgroundColor).toBe('rgb(235, 69, 158)');
+    expect(bubble.style.color).toBe('rgb(255, 255, 255)');
+  });
+
+  it('mantém a cor padrão em canais com mais de um agente', async () => {
+    useAgentStore.setState({
+      agentsById: {
+        'agent-1': agent('agent-1', 'Ana', { ...DEFAULT_AGENT_AVATAR, color: 'blue' }),
+        'agent-2': agent('agent-2', 'Bia', { ...DEFAULT_AGENT_AVATAR, color: 'pink' }),
+      },
+      orderedIds: ['agent-1', 'agent-2'],
+    });
+    mocks.listAgentChannelMessages.mockResolvedValue([userMessage]);
+
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+    const bubble = await screen.findByText('mensagem colorida');
+    expect(bubble.getAttribute('data-agent-tint')).toBeNull();
+    expect(bubble.className).not.toContain('ui-agent-bubble');
+    expect(bubble.style.backgroundColor).toBe('');
+  });
+
+  it('mantém a cor padrão quando o único agente não tem avatar com cor', async () => {
+    useAgentStore.setState({
+      agentsById: { 'agent-1': agent('agent-1', 'Ana') },
+      orderedIds: ['agent-1'],
+    });
+    mocks.listAgentChannels.mockResolvedValue([{ ...channel, memberIds: ['agent-1'] }]);
+    mocks.listAgentChannelMessages.mockResolvedValue([userMessage]);
+
+    render(<AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />);
+    const bubble = await screen.findByText('mensagem colorida');
+    expect(bubble.getAttribute('data-agent-tint')).toBeNull();
+    expect(bubble.className).not.toContain('ui-agent-bubble');
+    expect(bubble.style.backgroundColor).toBe('');
+  });
+});
+
+describe('AgentChannelView — largura ampla responsiva', () => {
+  it('ocupa a coluna ampla no transcript e no painel de execução, mantendo o composer em 3xl', async () => {
+    mocks.listAgentChannelMessages.mockResolvedValue([
+      {
+        id: 'm-user',
+        channelId: 'channel-1',
+        role: 'user',
+        agentId: 'agent-1',
+        content: 'Mensagem larga',
+        attachments: [],
+        createdAt: 1,
+      },
+    ]);
+    mocks.listAgentTasks.mockResolvedValue([
+      {
+        id: 'task-1',
+        channelId: 'channel-1',
+        parentTaskId: null,
+        ownerAgentId: 'agent-2',
+        createdByAgentId: 'agent-1',
+        createdByUser: false,
+        title: 'Resumir notícias de hoje',
+        brief: 'Pesquise e resuma.',
+        acceptance: '',
+        status: 'running',
+        priority: 0,
+        maxTurns: 5,
+        maxTokens: 5000,
+        maxCost: 1,
+        deadlineAt: null,
+        conversationId: null,
+        originConversationId: null,
+        result: null,
+        resultArtifactIds: [],
+        leaseUntil: null,
+        handoffCount: 0,
+        version: 1,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+    ]);
+    const { container } = render(
+      <AgentChannelView channelId="channel-1" onBack={() => {}} onEdit={() => {}} />,
+    );
+
+    await screen.findByText('Mensagem larga');
+    const log = container.querySelector('[role="log"]') as HTMLElement;
+    expect(log).not.toBeNull();
+    const transcript = log.parentElement as HTMLElement;
+    expect(transcript.className).toContain('max-w-7xl');
+    expect(transcript.className).toContain('px-3');
+    expect(transcript.className).toContain('sm:px-6');
+
+    const typing = await screen.findByTestId('channel-typing-indicator');
+    const runPanel = typing.closest('section') as HTMLElement;
+    expect(runPanel.className).toContain('max-w-7xl');
+    expect(runPanel.className).toContain('px-3');
+    expect(runPanel.className).toContain('sm:px-6');
+
+    const composer = await screen.findByLabelText('Mensagem para o canal Lançamento');
+    const composerColumn = composer.closest('.max-w-3xl') as HTMLElement;
+    expect(composerColumn).not.toBeNull();
+    expect(composerColumn.className).toContain('relative');
+    expect(composerColumn.className).not.toContain('max-w-7xl');
+    expect(composerColumn.parentElement?.className).toContain('px-4');
+    expect(composerColumn.parentElement?.className).not.toContain('sm:px-6');
   });
 });

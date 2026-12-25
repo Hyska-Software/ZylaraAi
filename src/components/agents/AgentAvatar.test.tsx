@@ -123,6 +123,24 @@ describe('AgentAvatar', () => {
     expect(colors).toContain('#111114');
   });
 
+  it('usa a cor escolhida para o rosto no lugar do contraste automático', () => {
+    const { container } = render(
+      <AgentAvatar avatar={{ ...DEFAULT_AGENT_AVATAR, faceColor: '#00c8ff' }} />,
+    );
+    const colors = fills(container);
+    expect(colors).toContain('#00c8ff');
+    expect(colors).not.toContain('#FFFFFF');
+  });
+
+  it('ignora uma faceColor inválida e volta ao contraste automático', () => {
+    const { container } = render(
+      <AgentAvatar avatar={{ ...DEFAULT_AGENT_AVATAR, faceColor: 'nope' }} />,
+    );
+    const colors = fills(container);
+    expect(colors).toContain('#FFFFFF');
+    expect(colors).not.toContain('nope');
+  });
+
   it('marca execução com distorção e piscada no mascote', () => {
     const { container } = render(
       <AgentAvatar avatar={DEFAULT_AGENT_AVATAR} activity="running" />,

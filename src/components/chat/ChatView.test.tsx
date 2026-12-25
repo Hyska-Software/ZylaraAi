@@ -186,6 +186,65 @@ describe('ChatView — linha de chrome do layout Chat', () => {
   });
 });
 
+describe('ChatView — largura ampla no layout Agentes', () => {
+  function seedAgentConversation(options: { loading?: boolean } = {}): void {
+    const agentConversation: Conversation = {
+      ...conversation(),
+      mode: 'agent',
+      agentId: 'agent-1',
+    };
+    useChatStore.setState({
+      conversations: [agentConversation],
+      activeId: 'conv-1',
+      messagesByConversation: {
+        'conv-1': [userMessage(), assistantMessage('complete')],
+      },
+      streaming: null,
+      loadingConversationId: options.loading ? 'conv-1' : null,
+      errorCode: null,
+      errorHint: null,
+      error: null,
+    });
+    useUiStore.setState({ layoutMode: 'agent' });
+  }
+
+  it('usa max-w-7xl no transcript do Agents, mantendo o composer e o Chat em 3xl', () => {
+    seedAgentConversation();
+    render(<ChatView />);
+
+    const transcript = screen.getByTestId('messages').parentElement as HTMLElement;
+    expect(transcript.className).toContain('max-w-7xl');
+    expect(transcript.className).toContain('px-3');
+    expect(transcript.className).toContain('sm:px-6');
+    const composerColumn = screen.getByTestId('composer').parentElement as HTMLElement;
+    expect(composerColumn.className).toContain('max-w-3xl');
+    expect(composerColumn.className).not.toContain('max-w-7xl');
+    expect(composerColumn.parentElement?.className).toContain('px-4');
+    expect(composerColumn.parentElement?.className).not.toContain('sm:px-6');
+    cleanup();
+
+    useUiStore.setState({ layoutMode: 'chat' });
+    seed();
+    render(<ChatView />);
+    const chatTranscript = screen.getByTestId('messages').parentElement as HTMLElement;
+    expect(chatTranscript.className).toContain('max-w-3xl');
+    expect(chatTranscript.className).not.toContain('max-w-7xl');
+    const chatComposerColumn = screen.getByTestId('composer').parentElement as HTMLElement;
+    expect(chatComposerColumn.className).toContain('max-w-3xl');
+    expect(chatComposerColumn.className).not.toContain('max-w-7xl');
+  });
+
+  it('aplica a coluna ampla ao esqueleto de carregamento no layout Agentes', () => {
+    seedAgentConversation({ loading: true });
+    render(<ChatView />);
+
+    const skeleton = screen.getByRole('status');
+    expect(skeleton.className).toContain('max-w-7xl');
+    expect(skeleton.className).toContain('px-3');
+    expect(skeleton.className).toContain('sm:px-6');
+  });
+});
+
 describe('ChatView — tela vazia', () => {
   function seedEmpty(): void {
     useChatStore.setState({

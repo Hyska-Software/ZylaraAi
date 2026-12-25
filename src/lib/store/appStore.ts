@@ -203,6 +203,7 @@ const DEFAULT_SETTINGS: Settings = {
   closeToTrayPrompted: false,
   catalogAutoRefresh: true,
   openaiPlanContextWindow: null,
+  zylaraAiDisabledModels: [],
   pluginsEnabled: true,
   pluginRegistryUrl: '',
   pluginAutoUpdate: false,

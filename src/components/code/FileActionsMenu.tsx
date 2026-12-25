@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  ClipboardPaste,
   Copy,
   CopyPlus,
   Download,
@@ -11,6 +12,7 @@ import {
   MoreHorizontal,
   PanelRight,
   Pencil,
+  Scissors,
   Trash2,
 } from 'lucide-react';
 import {
@@ -32,6 +34,8 @@ export type FileAction =
   | 'copyRelativePath'
   | 'reveal'
   | 'download'
+  | 'cut'
+  | 'paste'
   | 'rename'
   | 'duplicate'
   | 'delete';
@@ -47,6 +51,11 @@ function icon(Icon: typeof Copy): ReactNode {
   return <Icon aria-hidden className="size-4" strokeWidth={1.75} />;
 }
 
+export interface FileActionGroupOptions {
+  /** Enables the paste action on the workspace root and on directory rows. */
+  canPaste?: boolean;
+}
+
 /**
  * Action groups of the Files tab. `entry === null` means the panel header
  * (root), where only creation makes sense. Files and directories intentionally
@@ -55,6 +64,7 @@ function icon(Icon: typeof Copy): ReactNode {
 export function fileActionGroups(
   entry: WorkspaceFileEntry | null,
   t: (key: string) => string,
+  options: FileActionGroupOptions = {},
 ): ActionItem[][] {
   const creation: ActionItem[] = !entry || entry.isDir
     ? [
@@ -62,6 +72,13 @@ export function fileActionGroups(
         { action: 'newFolder', label: t('code:tree.menu.newFolder'), icon: icon(FolderPlus) },
       ]
     : [];
+  if (options.canPaste && (!entry || entry.isDir)) {
+    creation.push({
+      action: 'paste',
+      label: entry ? t('code:tree.menu.paste') : t('code:tree.menu.pasteRoot'),
+      icon: icon(ClipboardPaste),
+    });
+  }
   const open: ActionItem[] = entry && !entry.isDir
     ? [{ action: 'openToSide', label: t('code:tree.menu.openToSide'), icon: icon(PanelRight) }]
     : [];
@@ -81,6 +98,7 @@ export function fileActionGroups(
   }
   const manage: ActionItem[] = entry
     ? [
+        { action: 'cut', label: t('code:tree.menu.cut'), icon: icon(Scissors) },
         { action: 'rename', label: t('code:tree.menu.rename'), icon: icon(Pencil) },
         { action: 'duplicate', label: t('code:tree.menu.duplicate'), icon: icon(CopyPlus) },
       ]
@@ -94,12 +112,13 @@ export function fileActionGroups(
 export interface FileActionItemsProps {
   entry: WorkspaceFileEntry | null;
   onSelect: (action: FileAction) => void;
+  canPaste?: boolean;
 }
 
 /** Shared item list used by the header dropdown and by the row context menu. */
-export function FileActionItems({ entry, onSelect }: FileActionItemsProps) {
+export function FileActionItems({ entry, onSelect, canPaste = false }: FileActionItemsProps) {
   const { t } = useTranslation('code');
-  const groups = fileActionGroups(entry, t);
+  const groups = fileActionGroups(entry, t, { canPaste });
   return (
     <>
       {groups.map((group, groupIndex) => (
@@ -123,10 +142,11 @@ export function FileActionItems({ entry, onSelect }: FileActionItemsProps) {
 
 export interface FileActionsMenuButtonProps {
   onSelect: (action: FileAction) => void;
+  canPaste?: boolean;
 }
 
 /** Ellipsis button in the Files panel toolbar (creation actions at the root). */
-export function FileActionsMenuButton({ onSelect }: FileActionsMenuButtonProps) {
+export function FileActionsMenuButton({ onSelect, canPaste = false }: FileActionsMenuButtonProps) {
   const { t } = useTranslation('code');
   return (
     <DropdownMenu>
@@ -136,7 +156,7 @@ export function FileActionsMenuButton({ onSelect }: FileActionsMenuButtonProps) 
         </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
-        <FileActionItems entry={null} onSelect={onSelect} />
+        <FileActionItems entry={null} onSelect={onSelect} canPaste={canPaste} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

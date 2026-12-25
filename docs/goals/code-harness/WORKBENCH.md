@@ -304,10 +304,25 @@ acima das abas: `⎇ main ▾` (lista de branches, criar/trocar), `+N −M`, bot
 - Árvore do workspace (`role="tree"`, virtualizada): pastas expandíveis, ícones por tipo, filtro
   incremental no topo, **badges de estado git** (`M`, `A`, `D`, `U`, `!`). A árvore **mostra
   sempre todos os arquivos**, inclusive ocultos e ignorados pelo Git — sem toggle.
-- Clique curto → abre o arquivo em uma **aba central** (a mesma faixa de abas das sessões, como o
+- **Mover e multisseleção**: clique seleciona um item sem abrir o arquivo; `Ctrl/Cmd+clique` alterna itens,
+  `Shift+clique` seleciona o intervalo visível, `Ctrl/Cmd+A` seleciona todos os visíveis e
+  `Shift+↑/↓` estende a seleção. Duplo clique ou `Enter` abre o arquivo na aba central. Arrastar um item selecionado (ou a seleção inteira) até uma
+  pasta move os itens para ela; soltar em um arquivo usa a pasta-pai e soltar na área vazia ou no
+  cabeçalho move para a raiz. A pasta-alvo colapsada expande ao pairar (~550 ms), as bordas da
+  lista rolam sozinhas e alvos inválidos (a própria pasta, descendentes, itens já no destino)
+  não disparam movimento. O drag é por pointer events (`useFileTreeDrag`), porque
+  `dragDropEnabled: true` bloqueia HTML5 DnD no Windows; `SortableList` usa a mesma técnica.
+  `Ctrl/Cmd+X` recorta a seleção e `Ctrl/Cmd+V` cola na pasta focada (ou pasta-pai/raiz), com
+  “Recortar”/“Colar” no menu de contexto como alternativa acessível. A seleção e a expansão
+  acompanham os caminhos movidos; abas abertas e buffers do editor (inclusive sujos) são
+  retargetados sem fechar nem salvar. A árvore é atualizada imediatamente após o movimento
+  (`refresh_workspace_tree` com o destino e os diretórios movidos), sem esperar o debounce do
+  watcher; conflitos de nome são recusados pelo backend (`ENTRY_EXISTS`) sem sobrescrever.
+- Duplo clique ou `Enter` → abre o arquivo em uma **aba central** (a mesma faixa de abas das sessões, como o
   diff de Alterações): **cada arquivo aberto tem a sua própria aba** (ícone do tipo + nome truncado
-  + X para fechar, com **ponto de não salvo** quando há edições), na ordem de abertura; clicar num
-  arquivo já aberto apenas ativa a aba dele (sem duplicar).
+  + X para fechar, com **ponto de não salvo** quando há edições), na ordem de abertura; abrir um
+  arquivo já aberto apenas ativa a aba dele (sem duplicar). O clique simples apenas seleciona o
+  item na árvore, para multisseleção, arraste e recortar/colar.
 - **Editor de texto** (v0.17): arquivos UTF-8 até 512 KiB abrem no editor próprio do app —
   `CodeEditor` (textarea nativa transparente sobre a camada Prism, sem CodeMirror/Monaco) — com
   digitação, seleção, undo/redo, Tab/Shift+Tab, indentação automática, fechamento de colchetes e

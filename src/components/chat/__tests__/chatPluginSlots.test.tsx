@@ -8,7 +8,10 @@ vi.mock('@/lib/api', () => ({
 
 import { Markdown } from '../Markdown';
 import { MessageItem } from '../MessageItem';
+import { DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
+import { useAgentStore, useChatStore } from '@/lib/store';
 import { useUiStore } from '@/lib/store/uiStore';
+import type { Agent, Conversation } from '@/lib/types';
 import { EMPTY_PREFS, usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import { setPluginUiState } from '@/lib/plugins/ui/registry';
 import type {
@@ -103,6 +106,8 @@ const message = {
 
 beforeEach(() => {
   useUiStore.setState({ layoutMode: 'chat' });
+  useChatStore.setState({ conversations: [] });
+  useAgentStore.setState({ agentsById: {} });
   usePluginUiPrefs.setState({ ...EMPTY_PREFS });
   setPluginUiState(emptyState());
 });
@@ -161,6 +166,43 @@ describe('chat plugin surfaces', () => {
     );
     const bubble = container.querySelector('[data-variant="card"]');
     expect(bubble).toBeTruthy();
+    expect(bubble?.className).toContain('bg-surface-raised');
+  });
+
+  it('keeps the variant recipe surface instead of tinting the agent bubble', () => {
+    useUiStore.setState({ layoutMode: 'agent' });
+    usePluginUiPrefs.setState({
+      ...EMPTY_PREFS,
+      variants: { 'chat.message.user:agent': 'builtin:card' },
+    });
+    useChatStore.setState({
+      conversations: [
+        {
+          id: 'conv-agent-card',
+          mode: 'agent',
+          agentId: 'agent-card',
+          channelId: null,
+        } as Conversation,
+      ],
+    });
+    useAgentStore.setState({
+      agentsById: {
+        'agent-card': {
+          id: 'agent-card',
+          avatar: { ...DEFAULT_AGENT_AVATAR, color: 'blue' },
+        } as Agent,
+      },
+    });
+    const { container } = render(
+      <MessageItem
+        message={{ ...message, conversationId: 'conv-agent-card' } as never}
+        isStreaming={false}
+        isGroupStart
+      />,
+    );
+    const bubble = container.querySelector('[data-variant="card"]');
+    expect(bubble).toBeTruthy();
+    expect(bubble?.getAttribute('data-agent-tint')).toBeNull();
     expect(bubble?.className).toContain('bg-surface-raised');
   });
 

@@ -647,10 +647,33 @@ describe('selectorProviders', () => {
     expect(ids(selectorProviders(allProviders, [], []))).toEqual([
       'opencode-go',
       'opencode-zen',
+      'zylara-ai',
       'openai',
       'anthropic',
       'gemini',
     ]);
+  });
+
+  it('hides disabled ZylaraAI models from scoped and global lists', () => {
+    const source = allProviders.find((provider) => provider.id === 'opencode-go')!;
+    const zylara: ProviderInfo = {
+      ...source,
+      id: 'zylara-ai',
+      name: 'ZylaraAI',
+      shortName: 'ZylaraAI',
+      models: source.models.slice(0, 2),
+    };
+    const [hidden, visible] = zylara.models;
+    const hiddenModelKeys = new Set([`zylara-ai:${hidden.id}`]);
+    const scoped = flattenGroups(
+      buildModelGroups([zylara], { providerId: 'zylara-ai', hiddenModelKeys }),
+    );
+    expect(scoped.some((entry) => entry.model.id === hidden.id)).toBe(false);
+    expect(scoped.some((entry) => entry.model.id === visible.id)).toBe(true);
+    const searched = flattenGroups(
+      buildModelGroups([zylara], { query: hidden.name, hiddenModelKeys }),
+    );
+    expect(searched).toHaveLength(0);
   });
 
   it('adds a provider once it has a stored key or a connected account', () => {

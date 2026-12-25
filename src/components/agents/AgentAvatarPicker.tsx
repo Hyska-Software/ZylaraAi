@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ImagePlus, Pipette } from 'lucide-react';
+import { ImagePlus, Pipette, Sparkles } from 'lucide-react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { toast } from 'sonner';
 
@@ -23,6 +23,7 @@ import {
   DEFAULT_AGENT_AVATAR,
   isMascotAvatar,
   mascotColorHex,
+  mascotFaceColorHex,
   mascotVariant,
   normalizeHexColor,
 } from '@/lib/agentAvatar';
@@ -62,13 +63,22 @@ export function AgentAvatarPicker({
   const [uploading, setUploading] = useState(false);
   const mascot = isMascotAvatar(value) ? value : null;
   const customColor = mascot ? normalizeHexColor(mascot.colorCustom) : null;
+  const faceColor = mascot ? normalizeHexColor(mascot.faceColor) : null;
+  const effectiveFaceColor = mascot ? mascotFaceColorHex(mascot) : '#ffffff';
   const [customDraft, setCustomDraft] = useState(customColor ?? '');
+  const [faceDraft, setFaceDraft] = useState(faceColor ?? '');
 
   useEffect(() => {
     setCustomDraft((draft) =>
       customColor !== null && normalizeHexColor(draft) === customColor ? draft : (customColor ?? ''),
     );
   }, [customColor, value]);
+
+  useEffect(() => {
+    setFaceDraft((draft) =>
+      faceColor !== null && normalizeHexColor(draft) === faceColor ? draft : (faceColor ?? ''),
+    );
+  }, [faceColor, value]);
 
   const pickImage = async () => {
     if (disabled || uploading) return;
@@ -102,7 +112,31 @@ export function AgentAvatarPicker({
     }
   };
 
+  const updateFaceColor = (raw: string) => {
+    if (!mascot) return;
+    setFaceDraft(raw);
+    const normalized = normalizeHexColor(raw);
+    if (normalized) {
+      onChange(mascotVariant(mascot, { faceColor: normalized }));
+    }
+  };
+
+  const selectFaceColor = (hex: string) => {
+    if (!mascot) return;
+    const normalized = normalizeHexColor(hex);
+    if (!normalized) return;
+    setFaceDraft('');
+    onChange(mascotVariant(mascot, { faceColor: normalized }));
+  };
+
+  const clearFaceColor = () => {
+    if (!mascot) return;
+    setFaceDraft('');
+    onChange(mascotVariant(mascot, { faceColor: undefined }));
+  };
+
   const hexInvalid = customDraft.trim() !== '' && normalizeHexColor(customDraft) === null;
+  const faceHexInvalid = faceDraft.trim() !== '' && normalizeHexColor(faceDraft) === null;
 
   return (
     <div className={cn('space-y-4', className)}>
@@ -118,6 +152,7 @@ export function AgentAvatarPicker({
           className="absolute right-2 top-2 z-10 h-7 rounded-lg px-2 text-[11px] text-foreground-muted"
           onClick={() => {
             setCustomDraft('');
+            setFaceDraft('');
             onChange(DEFAULT_AGENT_AVATAR);
           }}
         >
@@ -189,8 +224,9 @@ export function AgentAvatarPicker({
             </div>
           </TabsContent>
 
-          <TabsContent value="color" className="space-y-3">
+          <TabsContent value="color" className="space-y-4">
             <section className="space-y-2">
+              <p className={LABEL}>{t('avatar.color')}</p>
               <div role="group" aria-label={t('avatar.color')} className="grid grid-cols-6 gap-2">
                 {AGENT_AVATAR_COLORS.map((spec) => {
                   const selected = customColor === null && mascot.color === spec.value;
@@ -263,6 +299,98 @@ export function AgentAvatarPicker({
                 />
               </div>
               {hexInvalid ? (
+                <p className="text-[11px] text-danger">{t('avatar.hexColorInvalid')}</p>
+              ) : null}
+            </section>
+
+            <section className="space-y-2 border-t border-border/60 pt-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className={LABEL}>{t('avatar.faceColor')}</p>
+                <button
+                  type="button"
+                  aria-label={t('avatar.faceColorAutoAria')}
+                  aria-pressed={faceColor === null}
+                  disabled={disabled}
+                  onClick={clearFaceColor}
+                  className={cn(
+                    'agent-frame inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider transition-colors',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                    faceColor === null
+                      ? 'agent-frame-strong bg-accent-soft/60 text-foreground'
+                      : 'bg-surface/60 text-foreground-muted hover:bg-surface-hover/70',
+                    disabled && 'pointer-events-none opacity-60',
+                  )}
+                >
+                  <Sparkles className="size-3" />
+                  {t('avatar.faceColorAuto')}
+                </button>
+              </div>
+              <div role="group" aria-label={t('avatar.faceColor')} className="grid grid-cols-6 gap-2">
+                {AGENT_AVATAR_COLORS.map((spec) => {
+                  const selected = faceColor === spec.hex.toLowerCase();
+                  return (
+                    <button
+                      key={`face-${spec.value}`}
+                      type="button"
+                      aria-label={t('avatar.faceColorAria', { label: t(spec.labelKey as never) })}
+                      aria-pressed={selected}
+                      disabled={disabled}
+                      onClick={() => selectFaceColor(spec.hex)}
+                      className={tileClass(selected)}
+                    >
+                      <span
+                        className="size-full rounded-lg"
+                        style={{ background: spec.hex }}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              <p className={LABEL}>{t('avatar.customColor')}</p>
+              <div className="flex items-center gap-2">
+                <label
+                  className={cn(
+                    'agent-frame relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg p-1 transition-colors',
+                    'focus-within:ring-2 focus-within:ring-accent/40',
+                    faceColor !== null
+                      ? 'agent-frame-strong bg-accent-soft/60'
+                      : 'bg-surface/60 hover:bg-surface-hover/70',
+                    disabled && 'pointer-events-none opacity-60',
+                  )}
+                >
+                  <span
+                    className="size-full rounded-md"
+                    style={{ background: effectiveFaceColor }}
+                  />
+                  <span className="pointer-events-none absolute flex size-4 items-center justify-center rounded-full bg-background/80">
+                    <Pipette className="size-2.5 text-foreground" />
+                  </span>
+                  <input
+                    type="color"
+                    value={effectiveFaceColor}
+                    onChange={(event) => updateFaceColor(event.target.value)}
+                    aria-label={t('avatar.faceCustomColorAria')}
+                    disabled={disabled}
+                    className="absolute inset-0 size-full cursor-pointer opacity-0"
+                  />
+                </label>
+                <Input
+                  value={faceDraft}
+                  onChange={(event) => updateFaceColor(event.target.value)}
+                  onBlur={() => {
+                    if (!faceHexInvalid) setFaceDraft(faceColor ?? '');
+                  }}
+                  placeholder={t('avatar.hexColorPlaceholder')}
+                  aria-label={t('avatar.faceHexColorAria')}
+                  invalid={faceHexInvalid}
+                  maxLength={7}
+                  spellCheck={false}
+                  autoComplete="off"
+                  disabled={disabled}
+                  className="font-mono uppercase"
+                />
+              </div>
+              {faceHexInvalid ? (
                 <p className="text-[11px] text-danger">{t('avatar.hexColorInvalid')}</p>
               ) : null}
             </section>

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { createRef } from 'react';
 import { FileDiff, Files, PanelRight } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -149,6 +150,26 @@ describe('RightPanelTab / RightPanelTabStrip', () => {
     expect(indicator).not.toBeNull();
     expect(indicator?.getAttribute('aria-hidden')).toBe('true');
     expect(indicator?.className).toContain('ui-tabs-indicator');
+  });
+
+  it('forwards an external trackRef alongside the sortable containerRef', () => {
+    const externalTrackRef = createRef<HTMLDivElement>();
+    const containerRef = createRef<HTMLDivElement>();
+    render(
+      <RightPanelTabStrip
+        activeKey="files"
+        containerRef={containerRef}
+        trackRef={externalTrackRef}
+        role="tablist"
+        aria-label="Conteúdo do painel"
+      >
+        <RightPanelTab icon={Files} label="Arquivos" selected />
+      </RightPanelTabStrip>,
+    );
+
+    const track = screen.getByRole('tablist', { name: 'Conteúdo do painel' });
+    expect(externalTrackRef.current).toBe(track);
+    expect(containerRef.current).toBe(track);
   });
 
   it('keeps the indicator sized to the active tab when layout/order changes or a tab resizes', async () => {

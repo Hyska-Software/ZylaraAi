@@ -1,0 +1,53 @@
+# Operational configuration for the model catalog sync and inference gateway.
+# Models and prices are NOT declared here.
+#
+# - Availability and capabilities come from each upstream's official models API
+#   (`models_url`, authenticated with the upstream API key).
+# - Prices come from the models.dev catalog (`MODELS_DEV_URL`, default
+#   https://models.dev/api.json), the same public feed the app uses to build
+#   its bundled catalog for the API-key providers. `models_dev_provider` is the
+#   provider bucket in that feed. If the models API itself returns `cost`/
+#   `pricing` for a model, it is used only as a fallback when models.dev has no
+#   price for that model.
+
+[[upstreams]]
+id = "openai"
+protocol = "openai-responses"
+base_url = "https://api.openai.com/v1"
+# Official models API: GET {models_url} (Bearer OPENAI_API_KEY).
+models_url = "https://api.openai.com/v1/models"
+models_dev_provider = "openai"
+api_key_env = "OPENAI_API_KEY"
+
+[[upstreams]]
+id = "anthropic"
+protocol = "anthropic"
+base_url = "https://api.anthropic.com/v1"
+models_url = "https://api.anthropic.com/v1/models"
+models_dev_provider = "anthropic"
+api_key_env = "ANTHROPIC_API_KEY"
+
+[[upstreams]]
+id = "google"
+protocol = "google"
+base_url = "https://generativelanguage.googleapis.com/v1beta"
+models_url = "https://generativelanguage.googleapis.com/v1beta/models"
+models_dev_provider = "google"
+api_key_env = "GOOGLE_API_KEY"
+
+[[upstreams]]
+id = "deepseek"
+protocol = "openai-chat"
+base_url = "https://api.deepseek.com/v1"
+models_url = "https://api.deepseek.com/models"
+models_dev_provider = "deepseek"
+api_key_env = "DEEPSEEK_API_KEY"
+
+[[upstreams]]
+id = "moonshot"
+protocol = "openai-chat"
+base_url = "https://api.moonshot.ai/v1"
+models_url = "https://api.moonshot.ai/v1/models"
+# models.dev bucket for Moonshot/Kimi models.
+models_dev_provider = "moonshotai"
+api_key_env = "MOONSHOT_API_KEY"

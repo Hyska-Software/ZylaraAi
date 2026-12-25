@@ -1,31 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import {
-  Archive,
-  CalendarClock,
-  Copy,
-  Download,
-  Ellipsis,
   Globe2,
-  ListChecks,
   ListTree,
-  MessageSquarePlus,
   Monitor,
-  Palette,
-  Pencil,
   Pin,
-  PinOff,
-  Plus,
   Power,
-  Trash2,
-  WandSparkles,
 } from 'lucide-react';
 
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
   IconButton,
   SortableList,
   sortableDropClass,
@@ -34,19 +16,27 @@ import type { SortableListApi } from '@/components/ui';
 import {
   SIDEBAR_MENU_TRIGGER_CLASS,
   SIDEBAR_MORE_CLASS,
-  SIDEBAR_SESSION_ROW_CLASS,
 } from '@/components/layout/sidebarStyles';
 import { Slot } from '@/components/plugins/ui/Slot';
+import { agentBubbleTint } from '@/lib/agentBubble';
 import { useChatStore } from '@/lib/store';
 import type { Agent, Conversation } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { AgentActivityDots } from '../AgentActivityDots';
 import { AgentAvatar } from '../AgentAvatar';
+import { AgentSidebarAgentMenu, type AgentSidebarAgentActions } from './AgentSidebarAgentMenu';
+import { useSidebarContextMenu } from './useSidebarContextMenu';
 import { AgentSidebarThreadRow } from './AgentSidebarThreadRow';
+import {
+  AGENT_SIDEBAR_COUNTER_CLASS,
+  AGENT_SIDEBAR_ITEM_CLASS,
+  agentSidebarRowStyle,
+  agentSidebarScrimStyle,
+} from './agentSidebarStyles';
 
 const SHOWN_THREADS = 5;
 
-export interface AgentSidebarAgentRowProps {
+export interface AgentSidebarAgentRowProps extends AgentSidebarAgentActions {
   agent: Agent;
   active: boolean;
   expanded: boolean;
@@ -56,15 +46,7 @@ export interface AgentSidebarAgentRowProps {
   threadsDisabled: boolean;
   onReorderThreads: (ids: string[]) => void;
   onSelect: () => void;
-  onNewThread: () => void;
-  onEdit: () => void;
-  onAvatar: () => void;
-  onRevise: () => void;
-  onDuplicate: () => void;
-  onExport: () => void;
-  onPin: () => void;
-  onArchive: () => void;
-  onDelete: () => void;
+  onToggleThreads: () => void;
   onOpenThread: (id: string) => void;
   onToggleThreadPin: (thread: Conversation) => void;
   onStartThreadRename: (thread: Conversation) => void;
@@ -72,16 +54,14 @@ export interface AgentSidebarAgentRowProps {
   onClearThread: (thread: Conversation) => void;
   onDeleteThread: (thread: Conversation) => void;
   onStopThread: (thread: Conversation) => void;
-  onShowAllThreads: () => void;
-  onRoutines: () => void;
-  onTasks: () => void;
 }
 
 /**
  * Agent row of the Agentes sidebar on the Clesson rail: a 46px two-line
  * rounded-2xl shell (avatar, name/role, conversation count) with hover-only
  * quick actions over a tokenized scrim. Clicking the row opens the main
- * conversation and toggles the nested conversation list.
+ * conversation; the nested conversation list stays collapsed until the explicit
+ * list button next to the options menu is pressed.
  */
 export function AgentSidebarAgentRow({
   agent,
@@ -93,6 +73,7 @@ export function AgentSidebarAgentRow({
   threadsDisabled,
   onReorderThreads,
   onSelect,
+  onToggleThreads,
   onNewThread,
   onEdit,
   onAvatar,
@@ -123,8 +104,10 @@ export function AgentSidebarAgentRow({
     ),
   );
   const { t } = useTranslation('agents');
+  const contextMenu = useSidebarContextMenu();
   const threadsId = `agent-sidebar-threads-${agent.id}`;
   const hasThreads = threads.length > 0;
+  const rowTint = agentBubbleTint(agent.avatar)?.background ?? null;
   const computerLabel =
     agent.computerEnvironment === 'off'
       ? t('sidebar.computerOff')
@@ -140,8 +123,12 @@ export function AgentSidebarAgentRow({
   return (
     <div {...sortable.dropProps(agent.id)} className={sortableDropClass}>
       <div
-        data-active={active ? 'true' : undefined}
-        className={cn('group', SIDEBAR_SESSION_ROW_CLASS)}
+        data-selected={active ? 'true' : undefined}
+        data-no-scale="true"
+        style={agentSidebarRowStyle(rowTint)}
+        onContextMenu={contextMenu.onContextMenu}
+        onKeyDown={contextMenu.onKeyDown}
+        className={cn('group', AGENT_SIDEBAR_ITEM_CLASS, 'gap-0.5 px-1 py-0.5')}
       >
         <button
           type="button"
@@ -149,7 +136,7 @@ export function AgentSidebarAgentRow({
           onClick={onSelect}
           aria-current={active ? 'true' : undefined}
           className={cn(
-            'flex min-h-[46px] min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 py-1 text-left',
+            'flex min-h-[46px] min-w-0 flex-1 items-center gap-2 rounded-2xl px-1.5 py-1 text-left',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             !sortable.disabled && 'cursor-grab active:cursor-grabbing',
           )}
@@ -160,7 +147,7 @@ export function AgentSidebarAgentRow({
               <span
                 className={cn(
                   'min-w-0 truncate text-[12.5px] font-medium leading-4',
-                  active ? 'text-accent' : 'text-foreground',
+                  active ? 'text-white' : 'text-foreground',
                 )}
               >
                 {agent.name}
@@ -177,7 +164,8 @@ export function AgentSidebarAgentRow({
                 <span
                   title={t('sidebar.threadCount', { count: threads.length })}
                   className={cn(
-                    'ml-auto hidden shrink-0 rounded-full bg-surface-hover/70 px-1.5 text-[10px] font-medium leading-4 tabular-nums text-foreground-subtle lg:inline-flex',
+                    AGENT_SIDEBAR_COUNTER_CLASS,
+                    'ml-auto hidden lg:inline-flex',
                     'transition-opacity duration-150 motion-reduce:transition-none',
                     'lg:group-hover:opacity-0 lg:group-focus-within:opacity-0',
                   )}
@@ -215,146 +203,118 @@ export function AgentSidebarAgentRow({
 
         <span
           aria-hidden
+          style={agentSidebarScrimStyle(active)}
           className={cn(
             'pointer-events-none absolute inset-y-1 right-0 z-0 w-16 rounded-xl bg-linear-to-l to-transparent',
             'transition-opacity duration-150 motion-reduce:transition-none',
             'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:group-has-[[data-state=open]]:opacity-100',
-            active
-              ? 'from-surface'
-              : 'from-surface group-hover:from-surface-hover group-focus-within:from-surface-hover group-has-[[data-state=open]]:from-surface-hover',
+            !active &&
+              'from-surface group-hover:from-surface-hover group-focus-within:from-surface-hover group-has-[[data-state=open]]:from-surface-hover',
           )}
         />
 
         <div className="absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5">
           <IconButton
-            label={t('sidebar.newThreadAria', { name: agent.name })}
-            title={t('sidebar.newThreadAria', { name: agent.name })}
+            label={
+              expanded
+                ? t('sidebar.collapseThreadsAria', { name: agent.name })
+                : t('sidebar.expandThreadsAria', { name: agent.name })
+            }
+            title={
+              expanded
+                ? t('sidebar.collapseThreadsAria', { name: agent.name })
+                : t('sidebar.expandThreadsAria', { name: agent.name })
+            }
             size="sm"
             variant="ghost"
-            onClick={onNewThread}
+            aria-expanded={expanded}
+            aria-controls={threadsId}
+            active={expanded}
+            onClick={onToggleThreads}
             className={SIDEBAR_MENU_TRIGGER_CLASS}
           >
-            <Plus aria-hidden className="size-3.5" strokeWidth={1.75} />
+            <ListTree aria-hidden className="size-3.5" strokeWidth={1.75} />
           </IconButton>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton
-                label={t('sidebar.agentOptions', { name: agent.name })}
-                title={t('sidebar.agentOptions', { name: agent.name })}
-                size="sm"
-                variant="ghost"
-                onClick={(event) => event.stopPropagation()}
-                className={SIDEBAR_MENU_TRIGGER_CLASS}
-              >
-                <Ellipsis aria-hidden className="size-4" strokeWidth={1.75} />
-              </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-48">
-              <DropdownMenuItem
-                icon={<MessageSquarePlus className="size-3.5" />}
-                onSelect={onNewThread}
-              >
-                {t('sidebar.newConversation')}
-              </DropdownMenuItem>
-              <DropdownMenuItem icon={<ListTree className="size-3.5" />} onSelect={onShowAllThreads}>
-                {t('sidebar.allThreads')}
-              </DropdownMenuItem>
-              <DropdownMenuItem icon={<CalendarClock className="size-3.5" />} onSelect={onRoutines}>
-                {t('panel.tabs.routines')}
-              </DropdownMenuItem>
-              <DropdownMenuItem icon={<ListChecks className="size-3.5" />} onSelect={onTasks}>
-                {t('tasks.heading')}
-              </DropdownMenuItem>
-              <DropdownMenuItem icon={<Pencil className="size-3.5" />} onSelect={onEdit}>
-                {t('panel.editAgent')}
-              </DropdownMenuItem>
-              <DropdownMenuItem icon={<Palette className="size-3.5" />} onSelect={onAvatar}>
-                {t('sidebar.agentAvatar')}
-              </DropdownMenuItem>
-              <DropdownMenuItem icon={<WandSparkles className="size-3.5" />} onSelect={onRevise}>
-                {t('sidebar.editWithAi')}
-              </DropdownMenuItem>
-              <DropdownMenuItem icon={<Copy className="size-3.5" />} onSelect={onDuplicate}>
-                {t('sidebar.duplicate')}
-              </DropdownMenuItem>
-              <DropdownMenuItem icon={<Download className="size-3.5" />} onSelect={onExport}>
-                {t('sidebar.export')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                icon={agent.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
-                onSelect={onPin}
-              >
-                {agent.pinned ? t('sidebar.unpin') : t('sidebar.pin')}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem icon={<Archive className="size-3.5" />} onSelect={onArchive}>
-                {t('sidebar.archive')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                variant="danger"
-                icon={<Trash2 className="size-3.5" />}
-                onSelect={onDelete}
-              >
-                {t('common:actions.delete')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
+
+        <AgentSidebarAgentMenu
+          agent={agent}
+          open={contextMenu.open}
+          onOpenChange={contextMenu.setOpen}
+          anchor={contextMenu.anchor}
+          onNewThread={onNewThread}
+          onShowAllThreads={onShowAllThreads}
+          onRoutines={onRoutines}
+          onTasks={onTasks}
+          onEdit={onEdit}
+          onAvatar={onAvatar}
+          onRevise={onRevise}
+          onDuplicate={onDuplicate}
+          onExport={onExport}
+          onPin={onPin}
+          onArchive={onArchive}
+          onDelete={onDelete}
+        />
       </div>
 
-      {expanded ? (
-        <div id={threadsId} className="mb-0.5 mt-0.5">
-          {shown.length > 0 ? (
-            <SortableList
-              ids={shown.map((thread) => thread.id)}
-              label={t('sidebar.agentThreadsLabel', { name: agent.name })}
-              itemLabel={(id) => threads.find((thread) => thread.id === id)?.title ?? id}
-              disabled={threadsDisabled}
-              lockedCount={shown.filter((thread) => thread.pinned).length}
-              onReorder={onReorderThreads}
-            >
-              {(threadSortable) => (
-                <div ref={threadSortable.containerRef} className="flex flex-col gap-0.5">
-                  {shown.map((thread) => (
-                    <Slot
-                      key={thread.id}
-                      name="agent.thread.row.frame"
-                      owner={{ conversation: thread, active: activeThreadId === thread.id }}
-                    >
-                      <AgentSidebarThreadRow
-                        conversation={thread}
-                        active={activeThreadId === thread.id}
-                        sortable={threadSortable}
-                        onSelect={() => onOpenThread(thread.id)}
-                        onTogglePin={() => onToggleThreadPin(thread)}
-                        onStartRename={() => onStartThreadRename(thread)}
-                        onExport={() => onExportThread(thread)}
-                        onClear={() => onClearThread(thread)}
-                        onDelete={() => onDeleteThread(thread)}
-                        onStop={() => onStopThread(thread)}
-                      />
-                    </Slot>
-                  ))}
-                </div>
-              )}
-            </SortableList>
-          ) : null}
-          {threads.length > shown.length ? (
-            <button
-              type="button"
-              onClick={onShowAllThreads}
-              className={cn(SIDEBAR_MORE_CLASS, 'px-2.5')}
-            >
-              <span aria-hidden className="w-5 shrink-0" />
-              <ListTree aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
-              {t('sidebar.showAllThreads', { count: threads.length })}
-            </button>
-          ) : null}
-          {threads.length === 0 ? (
-            <p className="px-2.5 py-1 text-[11.5px] text-foreground-subtle">{t('sidebar.noThreads')}</p>
-          ) : null}
-        </div>
-      ) : null}
+      <div id={threadsId} className="mb-0.5 mt-0.5" hidden={!expanded}>
+        {expanded ? (
+          <>
+            {shown.length > 0 ? (
+              <SortableList
+                ids={shown.map((thread) => thread.id)}
+                label={t('sidebar.agentThreadsLabel', { name: agent.name })}
+                itemLabel={(id) => threads.find((thread) => thread.id === id)?.title ?? id}
+                disabled={threadsDisabled}
+                lockedCount={shown.filter((thread) => thread.pinned).length}
+                onReorder={onReorderThreads}
+              >
+                {(threadSortable) => (
+                  <div ref={threadSortable.containerRef} className="flex flex-col gap-0.5">
+                    {shown.map((thread) => (
+                      <Slot
+                        key={thread.id}
+                        name="agent.thread.row.frame"
+                        owner={{ conversation: thread, active: activeThreadId === thread.id }}
+                      >
+                        <AgentSidebarThreadRow
+                          conversation={thread}
+                          active={activeThreadId === thread.id}
+                          tint={rowTint}
+                          sortable={threadSortable}
+                          onSelect={() => onOpenThread(thread.id)}
+                          onTogglePin={() => onToggleThreadPin(thread)}
+                          onStartRename={() => onStartThreadRename(thread)}
+                          onExport={() => onExportThread(thread)}
+                          onClear={() => onClearThread(thread)}
+                          onDelete={() => onDeleteThread(thread)}
+                          onStop={() => onStopThread(thread)}
+                        />
+                      </Slot>
+                    ))}
+                  </div>
+                )}
+              </SortableList>
+            ) : null}
+            {threads.length > shown.length ? (
+              <button
+                type="button"
+                onClick={onShowAllThreads}
+                className={cn(SIDEBAR_MORE_CLASS, 'px-2.5')}
+              >
+                <span aria-hidden className="w-5 shrink-0" />
+                <ListTree aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
+                {t('sidebar.showAllThreads', { count: threads.length })}
+              </button>
+            ) : null}
+            {threads.length === 0 ? (
+              <p className="px-2.5 py-1 text-[11.5px] text-foreground-subtle">
+                {t('sidebar.noThreads')}
+              </p>
+            ) : null}
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }

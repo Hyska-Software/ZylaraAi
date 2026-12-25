@@ -28,6 +28,16 @@
       "title": "Credencial necessária",
       "body": "Reconecte o provedor para continuar enviando mensagens."
     },
+    "credits": {
+      "title": "Créditos insuficientes",
+      "body": "Seu saldo de créditos ZylaraAI não cobre esta requisição. Adicione créditos para continuar.",
+      "buy": "Comprar créditos"
+    },
+    "quota": {
+      "title": "Cota mensal atingida",
+      "body": "Sua cota mensal de gastos do ZylaraAI foi atingida. Ajuste a cota em Configurações → ZylaraAI ou aguarde o próximo período.",
+      "adjust": "Ajustar cota"
+    },
     "openProviders": "Abrir Provedores",
     "dismiss": "Dispensar aviso"
   },
@@ -183,6 +193,7 @@
     "worked": "Trabalhou",
     "reasoned": "Raciocinou",
     "working": "Trabalhando…",
+    "progressUpdates": "Atualizações de progresso do agente",
     "sourcesAria": "Fontes: {{domains}}",
     "openPageAria": "Abrir {{title}} no navegador",
     "toolLabel": "{{verb}} {{detail}}",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildAgentProgressUpdates,
   buildAgentResponseBlocks,
   buildAgentTrace,
   buildCompactTurnRows,
@@ -9,6 +10,9 @@ import {
   describeTraceActivity,
   hasTraceReasoning,
   hasTraceText,
+  isProgressUpdateTool,
+  isReactionTool,
+  progressUpdateText,
   resolveComposioToolkit,
   summarizeCompactTurn,
   toolActivityLabel,
@@ -1063,6 +1067,129 @@ describe('buildAgentResponseBlocks', () => {
     expect(blockKinds(blocks)).toEqual(['execution']);
     expect(reasoningTexts(executionBlocks(blocks)[0].entries)).toEqual(['Vou inspecionar.']);
     expect(executionBlocks(blocks)[0].entries.length).toBe(2);
+  });
+});
+
+describe('progress_update meta-tool', () => {
+  const update = (overrides: Partial<ToolCallRecord> = {}): ToolCallRecord =>
+    tool({
+      id: 'progress-1',
+      name: 'progress_update',
+      arguments: JSON.stringify({ message: 'Vou verificar os testes.' }),
+      ...overrides,
+    });
+
+  it('extrai atualizações válidas em ordem e ignora inválidas, erro e outras chamadas', () => {
+    expect(isProgressUpdateTool('progress_update')).toBe(true);
+    expect(isProgressUpdateTool('run_command')).toBe(false);
+    expect(progressUpdateText(update())).toBe('Vou verificar os testes.');
+    expect(progressUpdateText(update({ arguments: '{"message":"   "}' }))).toBeNull();
+    expect(progressUpdateText(update({ arguments: '{"message":' }))).toBeNull();
+    expect(progressUpdateText(update({ status: 'error' }))).toBeNull();
+
+    const updates = buildAgentProgressUpdates({
+      toolCalls: [
+        update({ id: 'p1', arguments: JSON.stringify({ message: ' Primeiro ' }) }),
+        tool({ id: 'work', name: 'read_file', arguments: '{"path":"src/app.ts"}' }),
+        update({ id: 'p2', status: 'running', arguments: JSON.stringify({ message: 'Segundo' }) }),
+        update({ id: 'bad', arguments: '{"message":' }),
+        update({ id: 'p3', arguments: JSON.stringify({ message: '   ' }) }),
+      ],
+    });
+    expect(updates).toEqual([
+      { id: 'p1', text: 'Primeiro' },
+      { id: 'p2', text: 'Segundo' },
+    ]);
+  });
+
+  it('mantém o cursor do trace e remove progress_update dos grupos, contadores e compacto', () => {
+    const work = tool({
+      id: 'work-1',
+      name: 'run_command',
+      arguments: '{"command":"pnpm test"}',
+      status: 'running',
+    });
+    const progress = update();
+    const trace: TraceStep[] = [
+      { durationMs: 1_000, toolCalls: 1 },
+      { durationMs: 2_000, toolCalls: 1 },
+    ];
+    const entries = buildAgentTrace({
+      reasoning: null,
+      toolCalls: [progress, work],
+      trace,
+    });
+    const groups = toolGroups(entries);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].tools.map((call) => call.id)).toEqual(['work-1']);
+    expect(groups[0].status).toBe('running');
+    expect(countTraceTools(entries)).toBe(1);
+    expect(describeTraceActivity(entries)).toMatchObject({ kind: 'tool', running: true });
+    expect(buildCompactTurnRows(entries).map((row) => row.kind)).toEqual(['tool']);
+    expect(summarizeCompactTurn(entries).commands).toBe(1);
+  });
+
+  it('não cria bloco de execução para um passo que só enviou atualização', () => {
+    const blocks = buildAgentResponseBlocks({
+      reasoning: null,
+      toolCalls: [update()],
+      trace: [{ durationMs: 3_000, toolCalls: 1 }],
+    });
+    expect(blocks).toEqual([]);
+  });
+
+  it('continua agrupando a tool real do mesmo passo após a atualização', () => {
+    const work = tool({
+      id: 'work-2',
+      name: 'read_file',
+      arguments: '{"path":"src/app.ts"}',
+      status: 'done',
+    });
+    const blocks = buildAgentResponseBlocks({
+      reasoning: null,
+      toolCalls: [update(), work],
+      trace: [{ durationMs: 2_000, toolCalls: 2 }],
+    });
+    expect(blockKinds(blocks)).toEqual(['execution']);
+    expect(toolGroups(executionBlocks(blocks)[0].entries)).toHaveLength(1);
+    expect(toolGroups(executionBlocks(blocks)[0].entries)[0].tools[0].id).toBe('work-2');
+  });
+});
+
+describe('react_message meta-tool', () => {
+  const reaction = (): ToolCallRecord =>
+    tool({
+      id: 'react-1',
+      name: 'react_message',
+      arguments: JSON.stringify({ emoji: '😻' }),
+    });
+
+  it('is recognized as a hidden meta-tool', () => {
+    expect(isReactionTool('react_message')).toBe(true);
+    expect(isReactionTool('progress_update')).toBe(false);
+    expect(isReactionTool('read_file')).toBe(false);
+  });
+
+  it('is excluded from trace groups, counters, compact rows and response blocks', () => {
+    const work = tool({ id: 'work-1', name: 'read_file', arguments: '{"path":"a.ts"}' });
+    const trace: TraceStep[] = [{ durationMs: 1_000, toolCalls: 2 }];
+    const entries = buildAgentTrace({
+      reasoning: null,
+      toolCalls: [reaction(), work],
+      trace,
+    });
+    const groups = toolGroups(entries);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].tools.map((call) => call.id)).toEqual(['work-1']);
+    expect(countTraceTools(entries)).toBe(1);
+    expect(buildCompactTurnRows(entries).map((row) => row.kind)).toEqual(['tool']);
+
+    const blocks = buildAgentResponseBlocks({
+      reasoning: null,
+      toolCalls: [reaction()],
+      trace: [{ durationMs: 500, toolCalls: 1 }],
+    });
+    expect(blocks).toEqual([]);
   });
 });
 

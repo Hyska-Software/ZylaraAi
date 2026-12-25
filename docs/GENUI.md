@@ -22,19 +22,25 @@ comparisons, tables, steps) and **clickable next steps** (`actions`), instead of
 dumping everything into Markdown.
 
 The same contract applies in the **three layouts**: Chat, Code and Agents (the
-threads and channels of the Agents layout use the Code profile). The `code` profile
-receives the generated contract section in the system prompt and the `validate_ui`
-tool (always available; except in the read-only subagent), with specific guidance
-to avoid duplicating the file/diff close-out and to handle blocking decisions
-with `ask_user`.
+threads and channels of the Agents layout use the Code profile). Chat, Code and the
+legacy `agent` surface keep the full catalog below. The Agents layout has a
+fourth, generation-only surface, **`agent_bubble`**, for its compact
+conversation format: threads, channels and agent runs validate against exactly
+seven components — `stack`, `actions`, `choices`, `checklist`, `progress`,
+`stat` and `agentActionCard`. Everything else is rejected with
+`ui.surface-unavailable` by `validate_ui` in those turns (the prompt only
+documents the compact catalog and one canonical example). The renderer keeps
+using the legacy `agent` parser so messages saved before this restriction still
+render when the visual format is toggled.
 
-The catalog is the same in the three layouts, but **eight components are exclusive
-to the Agents layout** (§5.6): `taskCard`, `taskBoard`, `handoffCard`,
-`agentMessage`, `routineCard`, `routineRuns`, `appCall` and `teamPulse`. The contract
-declares `"surfaces": ["agent"]` on them; `validate_ui` in Chat/Code and the renderer
-outside Agents return `ui.surface-unavailable` and degrade the block to
-code. In practice, Agents threads and channels use the Code profile, but receive
-a prompt with these components and an `agent` surface on validation.
+The eight **Agents-only** legacy components (`taskCard`, `taskBoard`,
+`handoffCard`, `agentMessage`, `routineCard`, `routineRuns`, `appCall` and
+`teamPulse`) keep `"surfaces": ["agent"]` and remain available in the legacy
+Agents catalog; `agentActionCard` is available in both `agent` and
+`agent_bubble`. In practice, Agents threads and channels use the Code profile,
+but receive the `agent_bubble` prompt/validation surface when they generate UI.
+Real files are delivered through artifacts (`create_file`, `run_code`,
+`attach_file`), never as GenUI media cards.
 
 ````markdown
 ```ui
@@ -105,9 +111,12 @@ only the tonal glyph color — no background, tile or hairline); only numeric or
 initial markers that are not icons (steps, lesson sections, app initials) use
 `.genui-marker-tile`.
 
-- **One renderer, three surface profiles.** `GenUIRenderer` sets
-  `data-genui-surface="chat|code|agent"` on `.genui-root` from the active
-  `layoutMode` used by `GenUIBlock`:
+- **One renderer, three surface profiles (plus one generation catalog).**
+  `GenUIRenderer` sets `data-genui-surface="chat|code|agent"` on `.genui-root`
+  from the active `layoutMode` used by `GenUIBlock`. `agent_bubble` is a
+  validation/prompt surface, not a fourth visual profile: bubble-format cards
+  use the renderer's `agent` profile and the legacy parser stays permissive
+  for stored history.
   - **Chat** — reading-first: balanced spacing, neutral hairline, soft top
     glint, low elevation, quiet hover lift and 260ms/8px reveal.
   - **Code** — workbench: compact padding/radii, crisp hairline, minimal
@@ -168,7 +177,10 @@ do not duplicate the same content in both formats.
 | Agent identity and activity, with suggested actions | `agentCard` (container) + `actions`; `activityFeed` for history |
 | Single task, task board or transfer between agents | `taskCard`, `taskBoard`, `handoffCard` (**Agents only**) |
 | Channel/DM message, team and queues | `agentMessage`, `teamPulse` (**Agents only**) |
-| Routine definition, run history and connected app result | `routineCard`, `routineRuns`, `appCall` (**Agents only**) |
+| Routine definition, run history and connected app result | `routineCard`, `routineRuns`, `appCall` (legacy **Agents only**) |
+| Scheduled task or notice in the Agents bubble format | `agentActionCard` (+ `actions`) |
+| Compact progress, steps or choices in the Agents bubble format | `checklist`, `progress`, `stat`, `choices`, `actions` inside `stack` |
+| File attachment shown in the conversation | real artifact (`create_file`, `run_code` or `attach_file`) — not a GenUI card |
 | Teaching with question and answer, cards or steps | `quiz`, `flashcards` or `walkthrough` (container) |
 | Structured explanation (objective, sections, terms, example) | `lesson`, `glossary`, `examplePair` or `prosCons` |
 | Concept map, formula, diagram or annotated code | `conceptMap`, `equation`, `diagram` (Mermaid with `kind`) or `annotatedCode` |
@@ -393,6 +405,32 @@ Canonical example (valid only on the `agent` surface; the same JSON is in
 }
 ```
 
+### 5.7 Agents bubble format (`agent_bubble` catalog)
+
+The Agents-layout conversation format (default; `agentBubbleMessagesEnabled`)
+uses a **compact generation/validation surface** named `agent_bubble`. Its
+allowlist is exactly:
+
+| Type | Role |
+| --- | --- |
+| `stack` | Invisible grouping for up to 4 root components (no page/card chrome). |
+| `actions` | 1–4 next-step buttons that only fill the composer. |
+| `choices` | Local option picker with `submitLabel`. |
+| `checklist` | Short execution/status list with normalized statuses. |
+| `progress` | One progress bar with label/value. |
+| `stat` | One compact metric. |
+| `agentActionCard` | New container for a scheduled task or notice: `title` (required, ≤ 80), `eyebrow?` (≤ 40), `description?` (≤ 240), `icon?`, `tone?` (`neutral\|accent\|success\|warning\|danger`), plus children (normally `actions`). Available in `agent` and `agent_bubble`. |
+
+Everything else in this document is **outside** the Agents bubble allowlist:
+`validate_ui` in an Agents-layout turn rejects it with `ui.surface-unavailable`
+and the prompt does not advertise it. The renderer keeps using the legacy
+`agent` parser, so existing messages that contain other components continue to
+render; changing the visual format does not rewrite stored messages. The
+canonical bubble example lives in `data/genui-example-agent-bubble.json`, and
+the `agent_bubble` rules are filtered by each rule's optional `surfaces` list.
+Text, tables, lists and code stay in Markdown; real files use artifacts
+(`create_file`, `run_code`, `attach_file`) and never a GenUI media card.
+
 ## 6. UI/UX rules (design lint)
 
 Every rule emits a **warning** (`warning`) with `code`, `path`, and `hint`. Warnings
@@ -517,7 +555,7 @@ do not block rendering, but the agent should fix them before emitting (the
 | `text.text` | 1,200 chars | Avoid long paragraphs inside the UI |
 | `tabs` (panel label) | 80 chars | 40 (`props.label` should be short) |
 | Unknown props | Discarded | `ui.unknown-prop` warning |
-| Components exclusive to Agents | `ui.surface-unavailable` error outside the Agents layout | The prompt filters the catalog by surface |
+| Components outside the current surface or its `catalogs` allowlist (e.g., an Agents-only component in Chat/Code, or a dashboard/chart in `agent_bubble`) | `ui.surface-unavailable` error | The prompt filters the catalog and rules by surface; legacy render surfaces have no catalog |
 | Invalid JSON | `ui.invalid-json` error | — |
 
 Text over a hard limit is **truncated** with a `ui.text-truncated` warning;
@@ -538,7 +576,7 @@ there is an **error** — warnings render with the normalized tree.
 | `ui.invalid-component` | A list item is not an object. |
 | `ui.missing-type` | A component has no string `type`. |
 | `ui.unknown-type` | Type is outside the whitelist (e.g., `iframe`). |
-| `ui.surface-unavailable` | An Agents-only component is emitted in Chat/Code (or a universal component is emitted outside its declared surface). |
+| `ui.surface-unavailable` | A component is not allowed in the current surface: an Agents-only legacy component in Chat/Code, or anything outside the seven-type `agent_bubble` catalog in the Agents bubble format. |
 | `ui.invalid-props` | `props` is not an object. |
 | `ui.invalid-children` | `children` is not an array. |
 | `ui.children-not-allowed` | A leaf component has `children`. |

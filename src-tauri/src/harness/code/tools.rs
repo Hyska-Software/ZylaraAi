@@ -62,7 +62,10 @@ pub async fn execute(ctx: &ToolCtx, call: &ToolCallRecord) -> ToolOutcome {
     // dispatched by the static registry — in a subagent that would open
     // `ask_user`, plan, `goal` and MCP in a turn whose events are discarded.
     if !ctx.is_tool_enabled(&call.name) {
-        let known = call.name.starts_with("mcp__") || ToolExec::for_tool(&call.name).is_some();
+        let known = call.name == crate::tools::progress::NAME
+            || call.name == crate::tools::reactions::NAME
+            || call.name.starts_with("mcp__")
+            || ToolExec::for_tool(&call.name).is_some();
         return if known {
             ToolOutcome::error(format!(
                 "TOOL_NOT_ENABLED: a ferramenta `{}` não está habilitada neste turno",
@@ -79,6 +82,9 @@ pub async fn execute(ctx: &ToolCtx, call: &ToolCallRecord) -> ToolOutcome {
         Ok(args) => args,
         Err(outcome) => return outcome,
     };
+    if call.name == crate::tools::progress::NAME {
+        return crate::tools::progress::run(&args);
+    }
     let target = ["path", "toAgentId", "channelId", "taskId"].iter()
         .find_map(|key| args.get(*key).and_then(Value::as_str)).unwrap_or("");
     if let Some(outcome) = ctx.explicit_denial(&call.name, target) { return outcome; }
@@ -86,6 +92,9 @@ pub async fn execute(ctx: &ToolCtx, call: &ToolCallRecord) -> ToolOutcome {
     // apresentação (`presentation`) do card correto.
     let mut call_ctx = ctx.clone();
     call_ctx.tool_call_id = call.id.clone();
+    if call.name == crate::tools::reactions::NAME {
+        return crate::tools::reactions::run(&call_ctx, &args);
+    }
     if let Some(manager) = crate::plugins::global_manager() {
         if let Some((plugin_id, tool)) = manager.tool_owner(&call.name) {
             use crate::domain::RiskClass;
@@ -396,6 +405,23 @@ mod tests {
         let outcome = execute(&ctx, &call).await;
         assert!(!outcome.is_error, "{}", outcome.content);
         assert!(outcome.content.contains("\"ok\":true"), "{}", outcome.content);
+    }
+
+    #[tokio::test]
+    async fn progress_update_is_dispatched_only_when_enabled() {
+        let mut ctx = test_ctx();
+        ctx.enabled_tools = std::sync::Arc::new(
+            [crate::tools::progress::NAME.to_string()].into_iter().collect(),
+        );
+        let mut call = ToolCallRecord::running("call-progress", crate::tools::progress::NAME);
+        call.arguments = serde_json::json!({ "message": "Vou rodar os testes." }).to_string();
+        let outcome = execute(&ctx, &call).await;
+        assert!(!outcome.is_error, "{}", outcome.content);
+
+        ctx.enabled_tools = std::sync::Arc::new(std::collections::HashSet::new());
+        let denied = execute(&ctx, &call).await;
+        assert!(denied.is_error);
+        assert!(denied.content.contains("TOOL_NOT_ENABLED"), "{}", denied.content);
     }
 
     #[tokio::test]

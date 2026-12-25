@@ -137,10 +137,14 @@ pub fn definitions(agent: &Agent) -> Vec<ToolDefinition> {
                                 "type": ["string", "null"],
                                 "description": "Optional custom body color as #RRGGBB; overrides `color`. Null clears it."
                             },
+                            "faceColor": {
+                                "type": ["string", "null"],
+                                "description": "Optional custom face color as #RRGGBB for eyes and mouth; overrides automatic contrast. Null clears it."
+                            },
                             "face": {
                                 "type": "string",
                                 "enum": ["white", "black"],
-                                "description": "Legacy field accepted for compatibility; face ink now contrasts with the body automatically."
+                                "description": "Legacy field accepted for compatibility; use `faceColor` for face ink, otherwise it contrasts with the body automatically."
                             }
                         },
                         "additionalProperties": false
@@ -259,10 +263,14 @@ pub fn definitions(agent: &Agent) -> Vec<ToolDefinition> {
                                         "type": ["string", "null"],
                                         "description": "Custom body color as #RRGGBB, overriding `color`; null clears it. Sending `color` without this key also clears it."
                                     },
+                                    "faceColor": {
+                                        "type": ["string", "null"],
+                                        "description": "Custom face color as #RRGGBB for eyes and mouth, overriding automatic contrast; null clears it."
+                                    },
                                     "face": {
                                         "type": "string",
                                         "enum": ["white", "black"],
-                                        "description": "Legacy field accepted for compatibility; face ink now contrasts with the body automatically."
+                                        "description": "Legacy field accepted for compatibility; use `faceColor` for face ink, otherwise it contrasts with the body automatically."
                                     }
                                 },
                                 "additionalProperties": false
@@ -429,7 +437,8 @@ pub fn guidance(agent: &Agent) -> Vec<(&'static str, &'static str)> {
              workspace and the global Docker/computer defaults. When the user did list \
              capabilities, send only those keys and change nothing else. Configure the avatar: \
              a new agent gets a random mascot by default; when the user asked for a body, \
-             expression, preset colour or custom hex colour (`colorCustom`), send only those \
+             expression, preset colour, custom hex body colour (`colorCustom`) or custom hex face \
+             colour (`faceColor`), send only those \
              `avatar` keys. Never use emoji \
              avatars. Thinking: omit `reasoning` to inherit your current thinking; when the user \
              asked for a thinking level, send `{ \"mode\": \"effort\", \"effort\": ... }` or \
@@ -885,7 +894,7 @@ fn agent_avatar_from_args(args: &Value) -> Result<crate::agents::AgentAvatar, St
     for (key, override_value) in overrides {
         if !matches!(
             key.as_str(),
-            "body" | "expression" | "color" | "colorCustom" | "face"
+            "body" | "expression" | "color" | "colorCustom" | "faceColor" | "face"
         ) {
             return Err(format!(
                 "AGENT_AVATAR_INVALID: {}",
@@ -1232,7 +1241,7 @@ fn merge_avatar(
     for key in overrides.keys() {
         if !matches!(
             key.as_str(),
-            "body" | "expression" | "color" | "colorCustom" | "face"
+            "body" | "expression" | "color" | "colorCustom" | "faceColor" | "face"
         ) {
             return Err(format!(
                 "AGENT_PATCH_INVALID: {}",
@@ -1972,7 +1981,8 @@ mod tests {
                     "body": "star",
                     "expression": "grin",
                     "color": "purple",
-                    "face": "black"
+                    "face": "black",
+                    "faceColor": "#00FF88"
                 }
             }),
             &Settings::default(),
@@ -1988,6 +1998,7 @@ mod tests {
                 expression,
                 color,
                 color_custom,
+                face_color,
                 face,
             } => {
                 assert_eq!(*body, crate::agents::avatar::AgentAvatarBody::Star);
@@ -1995,6 +2006,7 @@ mod tests {
                 assert_eq!(*color, crate::agents::avatar::AgentAvatarColor::Purple);
                 assert_eq!(*face, crate::agents::avatar::AgentAvatarFace::Black);
                 assert_eq!(*color_custom, None);
+                assert_eq!(face_color.as_deref(), Some("#00ff88"));
             }
             other => panic!("unexpected avatar: {other:?}"),
         }
@@ -2081,6 +2093,12 @@ mod tests {
             }
             other => panic!("unexpected avatar: {other:?}"),
         };
+        let face_color = |agent: &crate::agents::Agent| match &agent.avatar.source {
+            crate::agents::AgentAvatarSource::Mascot { face_color, .. } => {
+                face_color.clone()
+            }
+            other => panic!("unexpected avatar: {other:?}"),
+        };
 
         let outcome = call(json!({ "colorCustom": "#FF8800" }));
         assert!(!outcome.is_error, "{}", outcome.content);
@@ -2112,7 +2130,24 @@ mod tests {
         let updated = db.get_agent(&target.id).expect("get").expect("agent");
         assert_eq!(custom_color(&updated), None);
 
+        // Face color merges independently, survives body patches, and null clears it.
+        let outcome = call(json!({ "faceColor": "#00FF88" }));
+        assert!(!outcome.is_error, "{}", outcome.content);
+        let updated = db.get_agent(&target.id).expect("get").expect("agent");
+        assert_eq!(face_color(&updated).as_deref(), Some("#00ff88"));
+        let outcome = call(json!({ "body": "star" }));
+        assert!(!outcome.is_error, "{}", outcome.content);
+        let updated = db.get_agent(&target.id).expect("get").expect("agent");
+        assert_eq!(face_color(&updated).as_deref(), Some("#00ff88"));
+        let outcome = call(json!({ "faceColor": null }));
+        assert!(!outcome.is_error, "{}", outcome.content);
+        let updated = db.get_agent(&target.id).expect("get").expect("agent");
+        assert_eq!(face_color(&updated), None);
+
         let outcome = call(json!({ "colorCustom": "#12" }));
+        assert!(outcome.is_error);
+        assert!(outcome.content.contains("AGENT_PATCH_INVALID"));
+        let outcome = call(json!({ "faceColor": "#12" }));
         assert!(outcome.is_error);
         assert!(outcome.content.contains("AGENT_PATCH_INVALID"));
         let outcome = call(json!({ "custom": true }));

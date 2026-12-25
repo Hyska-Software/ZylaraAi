@@ -527,9 +527,17 @@ fn export_markdown(detail: &ConversationDetail) -> String {
             }
             out.push('\n');
         }
-        if !message.tool_calls.is_empty() {
+        let visible_tool_calls: Vec<_> = message
+            .tool_calls
+            .iter()
+            .filter(|call| {
+                call.name != crate::tools::progress::NAME
+                    && call.name != crate::tools::reactions::NAME
+            })
+            .collect();
+        if !visible_tool_calls.is_empty() {
             out.push_str(&crate::i18n::t("conversations.export.toolsHeader"));
-            for call in &message.tool_calls {
+            for call in visible_tool_calls {
                 let mut line = format!("- `{}` ({})", call.name, tool_status_label(call.status));
                 if let Some(summary) = call
                     .summary
@@ -821,6 +829,55 @@ mod tests {
         assert!(markdown.contains("[Receita simples](https://example.com/receita)"));
         assert!(markdown.contains("Uso de tokens: entrada 10, saída 20"));
         assert!(markdown.contains("_Exportado por Zylara "));
+    }
+
+    #[test]
+    fn markdown_export_hides_internal_progress_update_calls() {
+        let progress = crate::domain::ToolCallRecord {
+            id: "progress-1".to_string(),
+            name: crate::tools::progress::NAME.to_string(),
+            arguments: r#"{"message":"Vou verificar os testes."}"#.to_string(),
+            result: Some("ok".to_string()),
+            status: ToolCallStatus::Done,
+            summary: None,
+            started_at: None,
+            finished_at: None,
+            presentation: None,
+            images: Vec::new(),
+        };
+        let mut detail = sample_detail();
+        detail.messages[1].tool_calls.push(progress.clone());
+        let markdown = export_markdown(&detail);
+        assert!(markdown.contains("`web_search`"));
+        assert!(!markdown.contains(crate::tools::progress::NAME));
+
+        detail.messages[1].tool_calls = vec![progress];
+        let markdown = export_markdown(&detail);
+        assert!(!markdown.contains(crate::tools::progress::NAME));
+        assert!(!markdown.contains("**Ferramentas:**"));
+        assert!(!markdown.contains("**Tools:**"));
+    }
+
+    #[test]
+    fn markdown_export_hides_internal_reaction_calls() {
+        let reaction = crate::domain::ToolCallRecord {
+            id: "react-1".to_string(),
+            name: crate::tools::reactions::NAME.to_string(),
+            arguments: r#"{"emoji":"😻"}"#.to_string(),
+            result: Some("ok".to_string()),
+            status: ToolCallStatus::Done,
+            summary: None,
+            started_at: None,
+            finished_at: None,
+            presentation: None,
+            images: Vec::new(),
+        };
+        let mut detail = sample_detail();
+        detail.messages[1].tool_calls = vec![reaction];
+        let markdown = export_markdown(&detail);
+        assert!(!markdown.contains(crate::tools::reactions::NAME));
+        assert!(!markdown.contains("**Ferramentas:**"));
+        assert!(!markdown.contains("**Tools:**"));
     }
 
     #[test]

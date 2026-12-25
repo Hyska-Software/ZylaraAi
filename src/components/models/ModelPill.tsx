@@ -31,6 +31,7 @@ import {
   type ThinkingOption,
 } from '@/lib/modelMenu';
 import { openExternal } from '@/lib/genui/open-external';
+import { hiddenZylaraModelKeys } from '@/lib/zylaraAi';
 import type { ReasoningSelection } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import {
@@ -221,6 +222,9 @@ export function ModelPill({
   const auth = useAppStore((state) => state.auth);
   const storeProviders = useAppStore((state) => state.providers);
   const sliderEnabled = useAppStore((state) => state.settings.reasoningSliderEnabled ?? false);
+  const disabledZylaraModels = useAppStore(
+    (state) => state.settings.zylaraAiDisabledModels,
+  );
   const refreshAcpThinking = useAppStore((state) => state.refreshAcpThinking);
   const toggleFavorite = useAppStore((state) => state.toggleFavorite);
   const setReasoning = useChatStore((state) => state.setReasoning);
@@ -292,6 +296,10 @@ export function ModelPill({
     : null;
 
   const searching = normalizeSearch(query).length > 0;
+  const hiddenModelKeys = useMemo(
+    () => hiddenZylaraModelKeys(disabledZylaraModels, { providerId: pid, modelId: mid }),
+    [disabledZylaraModels, pid, mid],
+  );
 
   const groups = useMemo(
     () =>
@@ -304,8 +312,9 @@ export function ModelPill({
         includeUnavailable: false,
         favorites,
         favoriteMatch: (pid, modelId) => favoriteEntryMatches(favorites, pid, modelId),
+        hiddenModelKeys,
       }),
-    [providerList, searching, query, favorites, listProviderId, i18nInstance.language],
+    [providerList, searching, query, favorites, listProviderId, i18nInstance.language, hiddenModelKeys],
   );
 
   const entries = useMemo(() => flattenGroups(groups), [groups]);
@@ -559,6 +568,7 @@ export function ModelPill({
       includeUnavailable: false,
       favorites,
       favoriteMatch: (pid, modelId) => favoriteEntryMatches(favorites, pid, modelId),
+      hiddenModelKeys,
     });
     // Keep the highlighted row when it is still visible (e.g. switching back to
     // All); otherwise anchor on the first selectable model of the new scope.

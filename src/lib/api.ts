@@ -148,7 +148,19 @@ import type {
   WorkspaceGitBranches,
   WorkspaceGitStatus,
   GitDiscardScope,
+  WorkspaceMovedEntry,
   WorkspaceTreeSnapshot,
+  ZylaraApiKey,
+  ZylaraAuthStatus,
+  ZylaraCheckoutResponse,
+  ZylaraLedgerPage,
+  ZylaraLoginChallenge,
+  ZylaraOverview,
+  ZylaraPacksResponse,
+  ZylaraQuotaInput,
+  ZylaraUsagePage,
+  ZylaraUsageParams,
+  ZylaraUsageSummary,
 } from './types';
 import type {
   PluginAuditRow,
@@ -303,6 +315,36 @@ export const api = {
   openaiSignOut: (providerId: string) =>
     invoke<ProviderAuthStatus>('openai_sign_out', { providerId }),
   openaiAuthStatus: () => invoke<ProviderAuthStatus[]>('openai_auth_status'),
+
+  /* -------- ZylaraAI nativo (conta, créditos, uso, API keys, checkout) -------- */
+  zylaraAuthStatus: () => invoke<ZylaraAuthStatus>('zylara_auth_status'),
+  zylaraLoginStart: () => invoke<ZylaraLoginChallenge>('zylara_login_start'),
+  zylaraLoginWait: (attemptId: string) =>
+    invoke<ZylaraAuthStatus>('zylara_login_wait', { attemptId }),
+  zylaraLoginCancel: (attemptId: string) =>
+    invoke<void>('zylara_login_cancel', { attemptId }),
+  zylaraSignOut: () => invoke<ZylaraAuthStatus>('zylara_sign_out'),
+  zylaraOverview: () => invoke<ZylaraOverview>('zylara_overview'),
+  zylaraSetQuota: (input: ZylaraQuotaInput) =>
+    invoke<ZylaraOverview>('zylara_set_quota', { input }),
+  zylaraUsage: (params: ZylaraUsageParams) =>
+    invoke<ZylaraUsagePage>('zylara_usage', { params }),
+  zylaraUsageSummary: (params: ZylaraUsageParams) =>
+    invoke<ZylaraUsageSummary>('zylara_usage_summary', { params }),
+  zylaraCreditsLedger: (beforeId?: number | null, limit?: number) =>
+    invoke<ZylaraLedgerPage>('zylara_credits_ledger', {
+      beforeId: beforeId ?? null,
+      limit: limit ?? null,
+    }),
+  zylaraApiKeysList: () =>
+    invoke<{ items: ZylaraApiKey[] }>('zylara_api_keys_list'),
+  zylaraApiKeysCreate: (input: { name: string }) =>
+    invoke<{ key: ZylaraApiKey; saved: boolean }>('zylara_api_keys_create', { input }),
+  zylaraApiKeysRevoke: (keyId: string) =>
+    invoke<{ revoked: boolean }>('zylara_api_keys_revoke', { keyId }),
+  zylaraBillingPacks: () => invoke<ZylaraPacksResponse>('zylara_billing_packs'),
+  zylaraCreateCheckout: (packId: string) =>
+    invoke<ZylaraCheckoutResponse>('zylara_create_checkout', { packId }),
 
   /* -------- conversations -------- */
   listConversations: () => invoke<Conversation[]>('list_conversations'),
@@ -752,6 +794,9 @@ export const api = {
     invoke<string>('create_workspace_dir', { workspaceId, path }),
   renameWorkspaceEntry: (workspaceId: string, from: string, to: string) =>
     invoke<string>('rename_workspace_entry', { workspaceId, from, to }),
+  /** Moves entries into `targetDir` (empty = workspace root); returns the moved pairs. */
+  moveWorkspaceEntries: (workspaceId: string, paths: string[], targetDir: string) =>
+    invoke<WorkspaceMovedEntry[]>('move_workspace_entries', { workspaceId, paths, targetDir }),
   duplicateWorkspaceEntry: (workspaceId: string, path: string) =>
     invoke<string>('duplicate_workspace_entry', { workspaceId, path }),
   deleteWorkspaceEntry: (workspaceId: string, path: string) =>

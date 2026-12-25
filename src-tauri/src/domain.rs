@@ -678,6 +678,17 @@ impl ResumeState {
     }
 }
 
+/// One emoji reaction attached to a message (WhatsApp-style). `agent_id` is
+/// `Some` when an agent reacted; the renderer shows the pill under the bubble.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MessageReaction {
+    pub emoji: String,
+    #[serde(default)]
+    pub agent_id: Option<String>,
+    pub created_at: i64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatMessage {
@@ -695,6 +706,9 @@ pub struct ChatMessage {
     pub citations: Vec<Citation>,
     #[serde(default)]
     pub attachments: Vec<AttachmentInfo>,
+    /// Emoji reactions attached to this message (JSON column, default `[]`).
+    #[serde(default)]
+    pub reactions: Vec<MessageReaction>,
     #[serde(default)]
     pub model_id: Option<String>,
     #[serde(default)]
@@ -739,6 +753,7 @@ impl ChatMessage {
             tool_calls: Vec::new(),
             citations: Vec::new(),
             attachments: Vec::new(),
+            reactions: Vec::new(),
             model_id: None,
             provider_id: None,
             usage: None,
@@ -762,6 +777,7 @@ impl ChatMessage {
             tool_calls: Vec::new(),
             citations: Vec::new(),
             attachments: Vec::new(),
+            reactions: Vec::new(),
             model_id: None,
             provider_id: None,
             usage: None,
@@ -785,6 +801,7 @@ impl ChatMessage {
             tool_calls: Vec::new(),
             citations: Vec::new(),
             attachments: Vec::new(),
+            reactions: Vec::new(),
             model_id: None,
             provider_id: None,
             usage: None,
@@ -1474,11 +1491,11 @@ fn default_computer_docker_container() -> String {
 }
 
 fn default_computer_max_actions_per_turn() -> u32 {
-    20
+    120
 }
 
 fn default_computer_max_actions_per_hour() -> u32 {
-    120
+    600
 }
 
 /* ------------------------------------------------------------------ */
@@ -1555,9 +1572,18 @@ pub struct Settings {
     /// Mantém o bloco de raciocínio/passos do assistente recolhido por padrão
     /// (não abre sozinho durante o streaming; o usuário pode expandir).
     pub thinking_collapsed_by_default: bool,
-    /// When true, chat keeps the expanded agent-step timeline with per-call
-    /// details instead of the compact scrollable action list.
+    /// When true, Chat keeps the expanded agent-step timeline with per-call
+    /// details instead of the compact scrollable action list. The Agents layout
+    /// has its own opt-in (`agent_step_viewer_enabled`).
     pub detailed_agent_steps_enabled: bool,
+    /// Opt-in: shows the detailed reasoning/tool timeline ("Worked for …") in
+    /// the Agents layout. False (default) keeps the quiet working animation and
+    /// the short progress updates only.
+    pub agent_step_viewer_enabled: bool,
+    /// New conversational format of the Agents layout: left-aligned bounded
+    /// bubbles with Markdown, GenUI cards and artifact attachments. False keeps
+    /// the previous full-width transcript. Legacy files default to true.
+    pub agent_bubble_messages_enabled: bool,
     /// Opt-in: the context manager popover (usage, composition, prompt cache)
     /// shows only the essential lines. Session cost is unaffected.
     pub compact_context_manager: bool,
@@ -1755,6 +1781,11 @@ pub struct Settings {
     /// Local context window override for ChatGPT plan requests; `None` uses model metadata.
     #[serde(default)]
     pub openai_plan_context_window: Option<u32>,
+    /// ZylaraAI models the user disabled in the picker. The provider list itself
+    /// comes from `GET /v1/models` and the local models cache; this only filters
+    /// the selector (the current selection stays usable).
+    #[serde(default)]
+    pub zylara_ai_disabled_models: Vec<String>,
     /* ---- resiliência de requests aos provedores ---- */
     /// Deadline between connection open and response headers, in seconds.
     pub provider_headers_timeout_secs: u32,
@@ -1812,6 +1843,8 @@ impl Default for Settings {
             reduce_motion: false,
             thinking_collapsed_by_default: false,
             detailed_agent_steps_enabled: false,
+            agent_step_viewer_enabled: false,
+            agent_bubble_messages_enabled: true,
             compact_context_manager: false,
             legacy_layout_enabled: false,
             reasoning_slider_enabled: false,
@@ -1888,6 +1921,7 @@ impl Default for Settings {
             cache: CacheSettings::default(),
             catalog_auto_refresh: true,
             openai_plan_context_window: None,
+            zylara_ai_disabled_models: Vec::new(),
             provider_headers_timeout_secs: 120,
             provider_first_event_timeout_secs: 180,
             provider_idle_timeout_secs: 120,
@@ -3522,6 +3556,47 @@ mod tests {
         let json = serde_json::to_value(&enabled).expect("serialize settings");
         assert_eq!(json["detailedAgentStepsEnabled"], true);
         assert!(json.get("detailed_agent_steps_enabled").is_none());
+    }
+
+    #[test]
+    fn settings_agent_step_viewer_defaults_to_false_and_uses_camel_case() {
+        // The Agents work strip is opt-in and independent from the legacy Chat
+        // detailed-steps preference.
+        let settings: Settings = serde_json::from_str("{}").expect("Settings with defaults");
+        assert!(!settings.agent_step_viewer_enabled);
+
+        let legacy: Settings =
+            serde_json::from_str(r#"{"detailedAgentStepsEnabled":true}"#)
+                .expect("legacy detailed chat steps");
+        assert!(legacy.detailed_agent_steps_enabled);
+        assert!(!legacy.agent_step_viewer_enabled);
+
+        let enabled: Settings = serde_json::from_str(r#"{"agentStepViewerEnabled":true}"#)
+            .expect("enable agent step viewer");
+        assert!(enabled.agent_step_viewer_enabled);
+        assert!(!enabled.detailed_agent_steps_enabled);
+
+        let json = serde_json::to_value(&enabled).expect("serialize settings");
+        assert_eq!(json["agentStepViewerEnabled"], true);
+        assert!(json.get("agent_step_viewer_enabled").is_none());
+    }
+
+    #[test]
+    fn settings_agent_bubble_messages_default_to_true_and_use_camel_case() {
+        // The bubble conversation format is the default; absent fields keep the
+        // new format for existing settings files.
+        let settings: Settings = serde_json::from_str("{}").expect("Settings with defaults");
+        assert!(settings.agent_bubble_messages_enabled);
+        assert!(Settings::default().agent_bubble_messages_enabled);
+
+        let disabled: Settings =
+            serde_json::from_str(r#"{"agentBubbleMessagesEnabled":false}"#)
+                .expect("disable agent bubble messages");
+        assert!(!disabled.agent_bubble_messages_enabled);
+
+        let json = serde_json::to_value(&disabled).expect("serialize settings");
+        assert_eq!(json["agentBubbleMessagesEnabled"], false);
+        assert!(json.get("agent_bubble_messages_enabled").is_none());
     }
 
     #[test]

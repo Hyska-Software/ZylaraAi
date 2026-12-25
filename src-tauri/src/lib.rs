@@ -45,6 +45,7 @@ mod tools;
 mod tray;
 mod update;
 mod workspace;
+mod zylara;
 
 use tauri::{Emitter, Manager};
 use tauri_plugin_deep_link::DeepLinkExt;
@@ -364,6 +365,22 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::oauth::openai_login_cancel,
             commands::oauth::openai_sign_out,
             commands::oauth::openai_auth_status,
+            /* -------- ZylaraAI nativo (conta, créditos, uso, API keys, checkout) -------- */
+            commands::zylara::zylara_auth_status,
+            commands::zylara::zylara_login_start,
+            commands::zylara::zylara_login_wait,
+            commands::zylara::zylara_login_cancel,
+            commands::zylara::zylara_sign_out,
+            commands::zylara::zylara_overview,
+            commands::zylara::zylara_set_quota,
+            commands::zylara::zylara_usage,
+            commands::zylara::zylara_usage_summary,
+            commands::zylara::zylara_credits_ledger,
+            commands::zylara::zylara_api_keys_list,
+            commands::zylara::zylara_api_keys_create,
+            commands::zylara::zylara_api_keys_revoke,
+            commands::zylara::zylara_billing_packs,
+            commands::zylara::zylara_create_checkout,
             commands::agents::list_agents,
             commands::agents::get_agent,
             commands::agents::create_agent,
@@ -524,6 +541,7 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::workspace::create_workspace_file,
             commands::workspace::create_workspace_dir,
             commands::workspace::rename_workspace_entry,
+            commands::workspace::move_workspace_entries,
             commands::workspace::duplicate_workspace_entry,
             commands::workspace::delete_workspace_entry,
             commands::workspace::reveal_workspace_entry,

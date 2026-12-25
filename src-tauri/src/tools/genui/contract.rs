@@ -28,6 +28,9 @@ pub const EXAMPLE_INTERACTIVE_JSON: &str =
     include_str!("../../../../data/genui-example-interactive.json");
 /// Exemplo canônico de componentes exclusivos do layout Agentes.
 pub const EXAMPLE_AGENTS_JSON: &str = include_str!("../../../../data/genui-example-agents.json");
+/// Exemplo canônico do formato compacto em bolhas do layout Agentes.
+pub const EXAMPLE_AGENT_BUBBLE_JSON: &str =
+    include_str!("../../../../data/genui-example-agent-bubble.json");
 /// Exemplo mínimo (usado nos testes de documentação).
 #[cfg(test)]
 pub const MINIMAL_EXAMPLE_JSON: &str =
@@ -83,6 +86,28 @@ fn validate_embedded_contract(contract: &Contract) {
             }
         }
     }
+    for (surface, catalog) in &contract.surfaces.catalogs {
+        assert!(
+            contract.surfaces.values.iter().any(|valid| valid == surface),
+            "data/genui-contract.json: catálogo de superfície inválida `{surface}`"
+        );
+        let mut seen = std::collections::HashSet::new();
+        for typ in catalog {
+            assert!(
+                seen.insert(typ.clone()),
+                "data/genui-contract.json: tipo `{typ}` duplicado no catálogo `{surface}`"
+            );
+            let component = contract.component(typ).unwrap_or_else(|| {
+                panic!(
+                    "data/genui-contract.json: catálogo `{surface}` cita componente desconhecido `{typ}`"
+                )
+            });
+            assert!(
+                component.available_in(GenUiSurface::parse(surface)),
+                "data/genui-contract.json: catálogo `{surface}` cita `{typ}`, mas `surfaces` do componente não o permite"
+            );
+        }
+    }
     for rule in &contract.rules {
         assert!(
             matches!(rule.scope.as_str(), "block" | "message"),
@@ -95,6 +120,20 @@ fn validate_embedded_contract(contract: &Contract) {
             "data/genui-contract.json: regra `{}` sem categoria",
             rule.id
         );
+        if let Some(surfaces) = &rule.surfaces {
+            assert!(
+                !surfaces.is_empty(),
+                "data/genui-contract.json: regra `{}` com `surfaces` vazio",
+                rule.id
+            );
+            for value in surfaces {
+                assert!(
+                    contract.surfaces.values.iter().any(|valid| valid == value),
+                    "data/genui-contract.json: regra `{}` com surface inválida `{value}`",
+                    rule.id
+                );
+            }
+        }
     }
     for component in &contract.components {
         for (name, prop) in &component.props {
@@ -174,6 +213,20 @@ impl Contract {
             .collect()
     }
 
+    /// Whether `component` may be emitted/validated in `surface`: its own
+    /// `surfaces` list plus, when the surface declares a compact catalog, the
+    /// explicit type allowlist. The renderer's legacy surfaces have no catalog
+    /// and remain permissive for stored history.
+    pub fn component_available_in(&self, component: &ComponentSpec, surface: GenUiSurface) -> bool {
+        if !component.available_in(surface) {
+            return false;
+        }
+        match self.surfaces.catalogs.get(surface.as_str()) {
+            Some(catalog) => catalog.iter().any(|typ| typ == &component.typ),
+            None => true,
+        }
+    }
+
     /// Valor padrão declarado para uma prop (o renderer aplica defaults; o
     /// normalizador não materializa — exceto enum inválido com default).
     pub fn prop_default(&self, type_name: &str, prop_name: &str) -> Option<&Value> {
@@ -224,11 +277,14 @@ pub struct Limits {
 
 /// Surfaces (layouts) where a component may be emitted/rendered. Components
 /// without `surfaces` are universal; agent-only components declare `["agent"]`.
+/// A surface may also publish a compact allowlist via `catalogs`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SurfacesSpec {
     pub values: Vec<String>,
     pub default: Vec<String>,
+    #[serde(default)]
+    pub catalogs: BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -352,11 +408,20 @@ pub struct RuleSpec {
     pub hint: String,
     /// Regra resumida em uma linha, usada no system prompt.
     pub prompt: String,
+    /// Optional surface restriction; absent means the rule applies everywhere.
+    #[serde(default)]
+    pub surfaces: Option<Vec<String>>,
 }
 
 impl RuleSpec {
     pub fn param_u64(&self, key: &str) -> Option<u64> {
         self.params.get(key).and_then(Value::as_u64)
+    }
+
+    pub fn available_in(&self, surface: GenUiSurface) -> bool {
+        self.surfaces.as_ref().map_or(true, |values| {
+            values.iter().any(|value| value == surface.as_str())
+        })
     }
 }
 
@@ -476,6 +541,7 @@ mod tests {
             EXAMPLE_JSON,
             EXAMPLE_INTERACTIVE_JSON,
             EXAMPLE_AGENTS_JSON,
+            EXAMPLE_AGENT_BUBBLE_JSON,
             MINIMAL_EXAMPLE_JSON,
         ] {
             let value: Value = serde_json::from_str(raw).expect("exemplo embutido é JSON válido");
@@ -495,6 +561,11 @@ mod tests {
                 GenUiSurface::Chat,
             ),
             ("genui-example-agents.json", EXAMPLE_AGENTS_JSON, GenUiSurface::Agent),
+            (
+                "genui-example-agent-bubble.json",
+                EXAMPLE_AGENT_BUBBLE_JSON,
+                GenUiSurface::AgentBubble,
+            ),
             ("genui-example-minimal.json", MINIMAL_EXAMPLE_JSON, GenUiSurface::Chat),
         ] {
             let analysis = analyze_for(raw, surface);
@@ -595,7 +666,10 @@ mod tests {
     #[test]
     fn agent_only_components_are_restricted_to_the_agent_surface() {
         let contract = contract();
-        assert_eq!(contract.surfaces.values, vec!["chat", "code", "agent"]);
+        assert_eq!(
+            contract.surfaces.values,
+            vec!["chat", "code", "agent", "agent_bubble"]
+        );
         assert!(contract.component("card").unwrap().available_in(GenUiSurface::Chat));
         assert!(contract.component("card").unwrap().available_in(GenUiSurface::Agent));
         for typ in [
@@ -616,6 +690,73 @@ mod tests {
             assert!(!component.available_in(GenUiSurface::Chat));
             assert!(!component.available_in(GenUiSurface::Code));
             assert!(component.available_in(GenUiSurface::Agent));
+            assert!(
+                !contract.component_available_in(component, GenUiSurface::AgentBubble),
+                "`{typ}` fica fora do catálogo compacto do formato em bolhas"
+            );
+        }
+    }
+
+    #[test]
+    fn agent_bubble_catalog_is_the_compact_conversation_allowlist() {
+        let contract = contract();
+        let catalog = contract
+            .surfaces
+            .catalogs
+            .get("agent_bubble")
+            .expect("catálogo agent_bubble");
+        assert_eq!(
+            catalog,
+            &vec![
+                "stack".to_string(),
+                "actions".to_string(),
+                "choices".to_string(),
+                "checklist".to_string(),
+                "progress".to_string(),
+                "stat".to_string(),
+                "agentActionCard".to_string(),
+            ]
+        );
+        for typ in catalog {
+            let component = contract.component(typ).unwrap_or_else(|| panic!("`{typ}` ausente"));
+            assert!(
+                contract.component_available_in(component, GenUiSurface::AgentBubble),
+                "`{typ}` precisa estar disponível no catálogo agent_bubble"
+            );
+        }
+        for typ in ["card", "table", "chart", "diagram", "taskBoard", "routineCard", "quote", "code"] {
+            let component = contract.component(typ).unwrap_or_else(|| panic!("`{typ}` ausente"));
+            assert!(
+                !contract.component_available_in(component, GenUiSurface::AgentBubble),
+                "`{typ}` não pode entrar no formato em bolhas"
+            );
+            assert!(
+                contract.component_available_in(component, GenUiSurface::Chat)
+                    || contract.component_available_in(component, GenUiSurface::Agent)
+                    || contract.component_available_in(component, GenUiSurface::Code),
+                "`{typ}` precisa continuar disponível nas superfícies legadas"
+            );
+        }
+
+        let action = contract.component("agentActionCard").expect("agentActionCard");
+        assert_eq!(action.category, "agent");
+        assert!(action.is_container());
+        assert_eq!(
+            action.surfaces.as_ref().unwrap(),
+            &vec!["agent".to_string(), "agent_bubble".to_string()]
+        );
+        assert!(contract.component_available_in(action, GenUiSurface::AgentBubble));
+        assert!(contract.component_available_in(action, GenUiSurface::Agent));
+        assert!(!contract.component_available_in(action, GenUiSurface::Chat));
+        assert!(!contract.component_available_in(action, GenUiSurface::Code));
+
+        // Regras ligadas a componentes fora do catálogo não valem no formato
+        // compacto; as universais continuam valendo.
+        for id in ["ui.card-title", "ui.chart-title", "ui.diagram-kind", "ui.tabs-count"] {
+            assert!(!contract.rule(id).expect(id).available_in(GenUiSurface::AgentBubble));
+        }
+        for id in ["ui.root-count", "ui.empty-container", "ui.action-primary", "ui.choices-submit"] {
+            assert!(contract.rule(id).expect(id).available_in(GenUiSurface::AgentBubble));
         }
     }
 }

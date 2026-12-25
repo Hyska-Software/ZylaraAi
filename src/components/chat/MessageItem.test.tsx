@@ -6,10 +6,11 @@
  * vira um divisor "Continuação do objetivo" (separator acessível), sem bolha,
  * sem copiar/editar e sem regenerar. Mensagens normais continuam idênticas.
  */
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
-import type { Agent, ChatMessage, Conversation } from '@/lib/types';
-import { useAgentStore, useChatStore, useUiStore, type StreamingState } from '@/lib/store';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
+import type { Agent, AgentAvatar, ChatMessage, Conversation } from '@/lib/types';
+import { useAgentStore, useAppStore, useChatStore, useUiStore, type StreamingState } from '@/lib/store';
 import { MessageItem } from './MessageItem';
 
 function message(overrides: Partial<ChatMessage> = {}): ChatMessage {
@@ -49,14 +50,22 @@ function renderMessage(entry: ChatMessage, isStreaming = false) {
   return render(<MessageItem message={entry} isStreaming={isStreaming} isGroupStart />);
 }
 
+function setAgentBubbleFormat(value: boolean): void {
+  useAppStore.setState({
+    settings: { ...useAppStore.getState().settings, agentBubbleMessagesEnabled: value },
+  });
+}
+
 afterEach(() => {
   cleanup();
   useChatStore.setState({ streaming: null });
   useUiStore.setState({ layoutMode: 'chat' });
+  setAgentBubbleFormat(true);
 });
 
 describe('MessageItem — avatar do agente', () => {
-  it('usa o ícone do agente no layout Agentes em vez do logo do app', () => {
+  it('usa o ícone do agente no layout Agentes em vez do logo do app no formato atual', () => {
+    setAgentBubbleFormat(false);
     useUiStore.setState({ layoutMode: 'agent' });
     useChatStore.setState({
       conversations: [
@@ -92,7 +101,44 @@ describe('MessageItem — avatar do agente', () => {
     expect(container.querySelector('img[src*="zylara-mark"]')).toBeNull();
   });
 
-  it('anima o avatar do agente enquanto a mensagem está em streaming', () => {
+  it('oculta o avatar no formato em bolhas e renderiza Markdown na bolha limitada', () => {
+    useUiStore.setState({ layoutMode: 'agent' });
+    useChatStore.setState({
+      conversations: [
+        { id: 'conv-agent', agentId: 'agent-1' } as Conversation,
+      ],
+    });
+    useAgentStore.setState({
+      agentsById: {
+        'agent-1': {
+          id: 'agent-1',
+          avatar: { kind: 'emoji', value: '🔎', shape: 'rounded' },
+        } as Agent,
+      },
+    });
+
+    const { container } = render(
+      <MessageItem
+        message={message({
+          id: 'a-agent-bubble',
+          conversationId: 'conv-agent',
+          role: 'assistant',
+          content: '**Pronto.** Resposta em Markdown.',
+        })}
+        isStreaming={false}
+        isGroupStart
+      />,
+    );
+
+    expect(screen.queryByText('🔎')).toBeNull();
+    const bubble = container.querySelector('[data-agent-bubble-kind="answer"]');
+    expect(bubble?.className).toContain('ui-agent-message-bubble');
+    expect(bubble?.className).toContain('max-w-[80%]');
+    expect(bubble?.querySelector('strong')?.textContent).toBe('Pronto.');
+  });
+
+  it('anima o avatar do agente enquanto a mensagem está em streaming no formato atual', () => {
+    setAgentBubbleFormat(false);
     useUiStore.setState({ layoutMode: 'agent' });
     useChatStore.setState({
       conversations: [{ id: 'conv-agent', agentId: 'agent-1' } as Conversation],
@@ -119,6 +165,120 @@ describe('MessageItem — avatar do agente', () => {
 
     rerender(<MessageItem message={entry} isStreaming={false} isGroupStart />);
     expect(container.querySelector('[data-activity="idle"]')).not.toBeNull();
+  });
+});
+
+describe('MessageItem — bolha com a cor do avatar do agente', () => {
+  function seedAgentBubble(
+    avatar: AgentAvatar,
+    conversation: Partial<Conversation> = {},
+  ): void {
+    useChatStore.setState({
+      conversations: [
+        {
+          id: 'conv-tint',
+          mode: 'agent',
+          agentId: 'agent-tint',
+          channelId: null,
+          ...conversation,
+        } as Conversation,
+      ],
+    });
+    useAgentStore.setState({
+      agentsById: {
+        'agent-tint': { id: 'agent-tint', avatar } as Agent,
+      },
+    });
+  }
+
+  afterEach(() => {
+    useChatStore.setState({ conversations: [] });
+    useAgentStore.setState({ agentsById: {} });
+  });
+
+  it('colore a bolha com a cor do mascote e tinta contrastante', () => {
+    seedAgentBubble({ ...DEFAULT_AGENT_AVATAR, color: 'blue' });
+    renderMessage(message({ conversationId: 'conv-tint' }));
+
+    const bubble = screen.getByText('Ajuste os arquivos.');
+    expect(bubble.getAttribute('data-agent-tint')).toBe('true');
+    expect(bubble.className).toContain('ui-agent-bubble');
+    expect(bubble.style.backgroundColor).toBe('rgb(88, 101, 242)');
+    expect(bubble.style.color).toBe('rgb(255, 255, 255)');
+  });
+
+  it('usa texto branco na bolha rosa do agente para manter a leitura', () => {
+    seedAgentBubble({ ...DEFAULT_AGENT_AVATAR, color: 'pink' });
+    renderMessage(message({ conversationId: 'conv-tint' }));
+
+    const bubble = screen.getByText('Ajuste os arquivos.');
+    expect(bubble.getAttribute('data-agent-tint')).toBe('true');
+    expect(bubble.className).toContain('ui-agent-bubble');
+    expect(bubble.style.backgroundColor).toBe('rgb(235, 69, 158)');
+    expect(bubble.style.color).toBe('rgb(255, 255, 255)');
+  });
+
+  it('reflete a cor personalizada e a atualização ao vivo do avatar', () => {
+    seedAgentBubble({
+      ...DEFAULT_AGENT_AVATAR,
+      color: 'pink',
+      colorCustom: '#12ab34',
+    });
+    renderMessage(message({ conversationId: 'conv-tint' }));
+
+    const bubble = screen.getByText('Ajuste os arquivos.');
+    expect(bubble.style.backgroundColor).toBe('rgb(18, 171, 52)');
+
+    act(() => {
+      useAgentStore.setState({
+        agentsById: {
+          'agent-tint': {
+            id: 'agent-tint',
+            avatar: { ...DEFAULT_AGENT_AVATAR, color: 'red' },
+          } as Agent,
+        },
+      });
+    });
+    expect(bubble.style.backgroundColor).toBe('rgb(237, 66, 69)');
+  });
+
+  it('mantém a cor padrão em conversa comum e em thread de canal', () => {
+    seedAgentBubble(
+      { ...DEFAULT_AGENT_AVATAR, color: 'blue' },
+      { mode: 'chat', agentId: null },
+    );
+    renderMessage(message({ conversationId: 'conv-tint' }));
+    let bubble = screen.getByText('Ajuste os arquivos.');
+    expect(bubble.getAttribute('data-agent-tint')).toBeNull();
+    expect(bubble.className).not.toContain('ui-agent-bubble');
+    expect(bubble.style.backgroundColor).toBe('');
+    cleanup();
+
+    seedAgentBubble(
+      { ...DEFAULT_AGENT_AVATAR, color: 'blue' },
+      { channelId: 'channel-1' },
+    );
+    renderMessage(message({ conversationId: 'conv-tint' }));
+    bubble = screen.getByText('Ajuste os arquivos.');
+    expect(bubble.getAttribute('data-agent-tint')).toBeNull();
+    expect(bubble.className).not.toContain('ui-agent-bubble');
+    expect(bubble.style.backgroundColor).toBe('');
+  });
+
+  it('mantém a cor padrão para avatares de imagem ou emoji', () => {
+    const avatars: AgentAvatar[] = [
+      { kind: 'emoji', value: '🤖', shape: 'rounded' },
+      { kind: 'image', dataUrl: 'data:image/png;base64,AAAA', shape: 'circle' },
+    ];
+    for (const avatar of avatars) {
+      seedAgentBubble(avatar);
+      renderMessage(message({ conversationId: 'conv-tint' }));
+      const bubble = screen.getByText('Ajuste os arquivos.');
+      expect(bubble.getAttribute('data-agent-tint')).toBeNull();
+      expect(bubble.className).not.toContain('ui-agent-bubble');
+      expect(bubble.style.backgroundColor).toBe('');
+      cleanup();
+    }
   });
 });
 
@@ -205,6 +365,38 @@ describe('MessageItem — mensagem normal do usuário (regressão)', () => {
   });
 });
 
+describe('MessageItem — reações do agente', () => {
+  it('mostra o selo de reação na bolha do usuário com o nome do agente', () => {
+    useAgentStore.setState({
+      agentsById: { 'agent-1': { id: 'agent-1', name: 'Ana' } as Agent },
+    });
+    useChatStore.setState({
+      conversations: [{ id: 'conv-agent', mode: 'agent', agentId: 'agent-1' } as Conversation],
+    });
+
+    const { container } = render(
+      <MessageItem
+        message={message({
+          id: 'm-reaction',
+          conversationId: 'conv-agent',
+          reactions: [{ emoji: '😻', agentId: 'agent-1', createdAt: 100 }],
+        })}
+        isStreaming={false}
+        isGroupStart
+      />,
+    );
+
+    expect(screen.getByText('Ajuste os arquivos.')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Ana reagiu com 😻' })).toBeTruthy();
+    expect(container.querySelector('[data-agent-reactions]')).not.toBeNull();
+  });
+
+  it('não mostra selo quando a mensagem não tem reações', () => {
+    const { container } = renderMessage(message());
+    expect(container.querySelector('[data-agent-reactions]')).toBeNull();
+  });
+});
+
 describe('MessageItem — diferenças do layout Code', () => {
   const cited = message({
     id: 'a-cited',
@@ -233,6 +425,19 @@ describe('MessageItem — diferenças do layout Code', () => {
     expect(container.querySelector('img[src*="zylara-mark"]')).not.toBeNull();
     expect(screen.getByText('tauri.app')).toBeTruthy();
   });
+
+  it.each([true, false])(
+    'omite os chips de fontes no layout Agentes (bolhas: %s)',
+    (bubbles) => {
+      setAgentBubbleFormat(bubbles);
+      useUiStore.setState({ layoutMode: 'agent' });
+
+      renderMessage(cited);
+
+      expect(screen.getByText('Resposta com fontes.')).toBeTruthy();
+      expect(screen.queryByText('tauri.app')).toBeNull();
+    },
+  );
 });
 
 describe('MessageItem — execução separada por resposta', () => {
@@ -289,6 +494,281 @@ describe('MessageItem — execução separada por resposta', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Usou / })).toBeNull();
     expect(screen.queryByRole('button', { name: /Trabalhou por/ })).toBeNull();
+  });
+});
+
+describe('MessageItem — modo silencioso no layout Agentes', () => {
+  function setAgentStepViewer(value: boolean): void {
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, agentStepViewerEnabled: value },
+    });
+  }
+
+  function setChatDetailedSteps(value: boolean): void {
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, detailedAgentStepsEnabled: value },
+    });
+  }
+
+  function quietAssistant(overrides: Partial<ChatMessage> = {}): ChatMessage {
+    return message({
+      id: 'a-quiet',
+      conversationId: 'conv-quiet',
+      role: 'assistant',
+      content: '',
+      status: 'streaming',
+      ...overrides,
+    });
+  }
+
+  beforeEach(() => {
+    useUiStore.setState({ layoutMode: 'agent' });
+    setAgentStepViewer(false);
+    setChatDetailedSteps(false);
+  });
+
+  afterEach(() => {
+    setAgentStepViewer(false);
+    setChatDetailedSteps(false);
+    useUiStore.setState({ layoutMode: 'chat' });
+  });
+
+  it('mostra apenas a animação ao aguardar a primeira resposta', () => {
+    render(
+      <MessageItem
+        message={quietAssistant()}
+        isStreaming
+        isGroupStart
+        streamPhase="starting"
+        streamStartedAt={Date.now()}
+      />,
+    );
+
+    const status = screen.getByRole('status', { name: 'Trabalhando…' });
+    expect(status.querySelectorAll('.agent-activity-dot')).toHaveLength(3);
+    expect(screen.queryByText('Gerando resposta…')).toBeNull();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
+  it('mostra apenas a animação durante ferramentas, sem raciocínio nem bloco de trabalho', () => {
+    render(
+      <MessageItem
+        message={quietAssistant({
+          reasoning: 'Analisando o pedido.',
+          toolCalls: [
+            {
+              id: 'read-quiet',
+              name: 'read_file',
+              arguments: '{"path":"src/app.ts"}',
+              status: 'running',
+              result: null,
+            },
+          ],
+          trace: [{ reasoning: 'Analisando o pedido.', toolCalls: 1 }],
+        })}
+        isStreaming
+        isGroupStart
+        streamPhase="tool"
+        streamStartedAt={Date.now()}
+      />,
+    );
+
+    expect(screen.getByRole('status', { name: 'Trabalhando…' })).toBeTruthy();
+    expect(screen.queryByText('Analisando o pedido.')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('listitem')).toBeNull();
+  });
+
+  it('exibe narração e resposta final sem animação quando o texto começa a chegar', () => {
+    render(
+      <MessageItem
+        message={quietAssistant({
+          content: 'Resposta final em andamento.',
+          toolCalls: [
+            {
+              id: 'read-quiet',
+              name: 'read_file',
+              arguments: '{"path":"src/app.ts"}',
+              status: 'done',
+              result: 'ok',
+            },
+          ],
+          trace: [
+            {
+              reasoning: null,
+              text: 'Vou revisar o contexto.',
+              durationMs: 2_000,
+              toolCalls: 1,
+            },
+          ],
+        })}
+        isStreaming
+        isGroupStart
+        streamPhase="text"
+        streamStartedAt={Date.now()}
+      />,
+    );
+
+    expect(screen.getByText('Vou revisar o contexto.')).toBeTruthy();
+    expect(screen.getByText('Resposta final em andamento.')).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('troca a cápsula de retry pela animação no modo silencioso', () => {
+    render(
+      <MessageItem
+        message={quietAssistant()}
+        isStreaming
+        isGroupStart
+        streamPhase="retrying"
+        streamStartedAt={Date.now()}
+      />,
+    );
+
+    expect(screen.getByRole('status', { name: 'Trabalhando…' })).toBeTruthy();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
+  it('mantém o feedback do agente como bolha própria antes da resposta final, sem mostrador de trabalho', () => {
+    const { container } = render(
+      <MessageItem
+        message={quietAssistant({
+          content: 'Resposta final.',
+          status: 'complete',
+          toolCalls: [
+            {
+              id: 'progress-quiet',
+              name: 'progress_update',
+              arguments: JSON.stringify({ message: 'Vou revisar os testes antes de concluir.' }),
+              status: 'done',
+              result: 'ok',
+            },
+            {
+              id: 'read-quiet',
+              name: 'read_file',
+              arguments: '{"path":"src/app.ts"}',
+              status: 'done',
+              result: 'ok',
+            },
+          ],
+          trace: [{ durationMs: 2_000, toolCalls: 2 }],
+        })}
+        isStreaming={false}
+        isGroupStart
+      />,
+    );
+
+    const progress = container.querySelector('[data-agent-bubble-kind="progress"]');
+    const answer = container.querySelector('[data-agent-bubble-kind="answer"]');
+    expect(progress?.textContent).toContain('Vou revisar os testes antes de concluir.');
+    expect(answer?.textContent).toContain('Resposta final.');
+    expect(screen.queryByRole('list', { name: 'Atualizações de progresso do agente' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Trabalhou/ })).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('não mostra o bloco de trabalho quando só os passos detalhados do Chat estão ligados', () => {
+    setChatDetailedSteps(true);
+    const { container } = render(
+      <MessageItem
+        message={quietAssistant({
+          content: 'Resposta final.',
+          status: 'complete',
+          reasoning: 'Vou ler o arquivo.',
+          toolCalls: [
+            {
+              id: 'read-quiet',
+              name: 'read_file',
+              arguments: '{"path":"src/app.ts"}',
+              status: 'done',
+              result: 'ok',
+            },
+          ],
+          trace: [{ reasoning: 'Vou ler o arquivo.', durationMs: 2_000, toolCalls: 1 }],
+        })}
+        isStreaming={false}
+        isGroupStart
+      />,
+    );
+
+    expect(container.querySelector('[data-agent-bubble-kind="answer"]')?.textContent).toContain(
+      'Resposta final.',
+    );
+    expect(screen.queryByRole('button', { name: /Trabalhou/ })).toBeNull();
+    expect(screen.queryByText(/Trabalhou por/)).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('separa a pílula de trabalho da última bolha no formato em bolhas', () => {
+    setAgentBubbleFormat(true);
+    const { container, unmount } = render(
+      <MessageItem
+        message={quietAssistant({
+          content: '',
+          toolCalls: [
+            {
+              id: 'progress-spacing',
+              name: 'progress_update',
+              arguments: JSON.stringify({ message: 'Vou consultar as páginas de tecnologia.' }),
+              status: 'done',
+              result: 'ok',
+            },
+          ],
+          trace: [{ durationMs: 1_000, toolCalls: 1 }],
+        })}
+        isStreaming
+        isGroupStart
+        streamPhase="tool"
+        streamStartedAt={Date.now()}
+      />,
+    );
+
+    expect(container.querySelector('[data-agent-bubble-kind="progress"]')).not.toBeNull();
+    const status = screen.getByRole('status', { name: 'Trabalhando…' });
+    expect(status.parentElement?.parentElement?.className).toContain('mt-1.5');
+    unmount();
+
+    render(
+      <MessageItem
+        message={quietAssistant({ content: '', toolCalls: [], trace: [] })}
+        isStreaming
+        isGroupStart
+        streamPhase="starting"
+        streamStartedAt={Date.now()}
+      />,
+    );
+    const loneStatus = screen.getByRole('status', { name: 'Trabalhando…' });
+    expect(loneStatus.parentElement?.parentElement?.className ?? '').not.toContain('mt-1.5');
+  });
+
+  it('restaura o mostrador de passos quando a configuração é ativada', () => {
+    setAgentStepViewer(true);
+    render(
+      <MessageItem
+        message={quietAssistant({
+          content: 'Resposta final.',
+          status: 'complete',
+          reasoning: 'Vou ler o arquivo.',
+          toolCalls: [
+            {
+              id: 'read-quiet',
+              name: 'read_file',
+              arguments: '{"path":"src/app.ts"}',
+              status: 'done',
+              result: 'ok',
+            },
+          ],
+          trace: [{ reasoning: 'Vou ler o arquivo.', durationMs: 2_000, toolCalls: 1 }],
+        })}
+        isStreaming={false}
+        isGroupStart
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Trabalhou por 2s', expanded: false }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });
 

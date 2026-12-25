@@ -27,6 +27,8 @@ import { toast } from 'sonner';
 
 import { AgentAvatar } from './AgentAvatar';
 import { AgentAvatarStack } from './AgentAvatarStack';
+import { AgentBubbleContent } from './AgentBubbleContent';
+import { AgentMessageReactions } from './AgentMessageReactions';
 import { channelReplyTargets } from './agentUtils';
 import { AgentTaskBoardDialog } from './AgentTaskBoardDialog';
 import { AgentChannelRunPanel } from './AgentChannelRunPanel';
@@ -41,6 +43,8 @@ import { ComposerActivity } from '@/components/composer/ComposerActivity';
 import { useReduceMotion } from '@/components/layout/hooks';
 import { Badge, Button, IconButton, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
+import { agentBubbleStyle, agentBubbleTint } from '@/lib/agentBubble';
+import { isAgentBubbleFormatEnabled } from '@/lib/agentConversation';
 import { agentAvatarForEmoji, DEFAULT_AGENT_AVATAR } from '@/lib/agentAvatar';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { localeLowerCase } from '@/lib/i18n/format';
@@ -138,6 +142,7 @@ export function AgentChannelView({
   const { t } = useTranslation('agents');
   const agents = useAgentStore((state) => state.agentsById);
   const sendKey = useAppStore((state) => state.settings.sendKey);
+  const bubbleFormat = useAppStore((state) => isAgentBubbleFormatEnabled(state.settings));
   const [channel, setChannel] = useState<AgentChannel | null>(null);
   const [messages, setMessages] = useState<AgentChannelMessage[]>([]);
   const [tasks, setTasks] = useState<AgentTask[]>([]);
@@ -165,6 +170,12 @@ export function AgentChannelView({
   const activeChannelId = useUiStore((state) => state.activeChannelId);
   const activeAgentId = useUiStore((state) => state.activeAgentId);
   const setActiveChannelId = useUiStore((state) => state.setActiveChannelId);
+  /* Only a single-agent channel is a 1:1 room; multi-agent channels keep the
+     neutral user bubble. */
+  const singleMemberId = channel?.memberIds.length === 1 ? channel.memberIds[0] : null;
+  const singleMemberAvatar = useAgentStore((state) =>
+    singleMemberId ? (state.agentsById[singleMemberId]?.avatar ?? null) : null,
+  );
 
   useEffect(() => {
     attachmentsRef.current = attachments;
@@ -210,6 +221,7 @@ export function AgentChannelView({
   const activeMentionIndex =
     mentionCandidates.length > 0 ? Math.min(mentionIndex, mentionCandidates.length - 1) : 0;
   const isDm = channel?.kind === 'dm';
+  const userBubbleTint = isDm ? null : agentBubbleTint(singleMemberAvatar);
   const memberNames = members.map((member) => member.name).join(', ');
 
   /* A DM channel is an agent-to-agent inbox: the human cannot post in it.
@@ -433,6 +445,7 @@ export function AgentChannelView({
       agentId: null,
       content,
       attachments: pendingAttachments,
+      reactions: [],
       createdAt: Date.now(),
     };
     setMessages((current) => [...current, optimistic]);
@@ -607,7 +620,7 @@ export function AgentChannelView({
             </div>
           </div>
         ) : (
-          <div className="mx-auto w-full max-w-3xl px-6 pb-10 pt-6">
+          <div className="mx-auto w-full max-w-7xl px-3 pb-10 pt-6 sm:px-6">
             <div
               role="log"
               aria-live={sending ? 'polite' : 'off'}
@@ -654,10 +667,23 @@ export function AgentChannelView({
                           name="agent.channel.message.body.frame"
                           owner={{ agentId: message.agentId ?? slotAgentId, channelId: channel.id, message }}
                         >
-                          <div className="max-w-[80%] whitespace-pre-wrap break-words rounded-3xl bg-user-bubble px-4 py-2.5 text-[15px] leading-relaxed text-foreground">
+                          <div
+                            className={cn(
+                              'max-w-[80%] whitespace-pre-wrap break-words rounded-3xl bg-user-bubble px-4 py-2.5 text-[15px] leading-relaxed text-foreground',
+                              userBubbleTint && 'ui-agent-bubble',
+                            )}
+                            data-agent-tint={userBubbleTint ? 'true' : undefined}
+                            style={agentBubbleStyle(userBubbleTint)}
+                          >
                             {message.content}
                           </div>
                         </Slot>
+                      ) : null}
+                      {message.reactions && message.reactions.length > 0 ? (
+                        <AgentMessageReactions
+                          reactions={message.reactions}
+                          className="-mt-3 mr-2 self-end"
+                        />
                       ) : null}
                       {message.content ? (
                         <div className="mt-1 flex items-center gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/message:opacity-100">
@@ -681,7 +707,7 @@ export function AgentChannelView({
                       size="sm"
                       className="mt-0.5"
                     />
-                    <div className="min-w-0 flex-1">
+                    <div className={cn('min-w-0', bubbleFormat ? 'max-w-[80%] flex-1' : 'flex-1')}>
                       <p className="mb-0.5 text-[11px] font-medium text-foreground-subtle">
                         {author.name}
                       </p>
@@ -689,7 +715,14 @@ export function AgentChannelView({
                         name="agent.channel.message.body.frame"
                         owner={{ agentId: message.agentId ?? slotAgentId, channelId: channel.id, message }}
                       >
-                        <Markdown content={message.content} />
+                        {bubbleFormat ? (
+                          <AgentBubbleContent
+                            content={message.content}
+                            maxWidthClassName="max-w-full"
+                          />
+                        ) : (
+                          <Markdown content={message.content} />
+                        )}
                       </Slot>
                       <div className="mt-1 flex items-center gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/message:opacity-100">
                         <MessageCopyButton content={message.content} label={t('channel.copyReply')} />
@@ -708,6 +741,7 @@ export function AgentChannelView({
           tasks={tasks}
           names={names}
           respondingIds={sending ? respondingIds : []}
+          showResponderAvatars={members.length > 1}
           onPresenceChange={reportPresence}
         />
       </div>

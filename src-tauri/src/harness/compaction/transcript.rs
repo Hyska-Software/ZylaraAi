@@ -428,6 +428,7 @@ mod tests {
             tool_calls: vec![call],
             citations: Vec::new(),
             attachments: Vec::new(),
+            reactions: Vec::new(),
             model_id: None,
             provider_id: None,
             usage: None,

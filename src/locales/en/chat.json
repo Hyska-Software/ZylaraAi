@@ -28,6 +28,16 @@
       "title": "Credential required",
       "body": "Reconnect the provider to keep sending messages."
     },
+    "credits": {
+      "title": "Insufficient credits",
+      "body": "Your ZylaraAI credit balance cannot cover this request. Add credits to continue.",
+      "buy": "Buy credits"
+    },
+    "quota": {
+      "title": "Monthly quota reached",
+      "body": "Your ZylaraAI monthly spending quota was reached. Raise the quota in Settings → ZylaraAI or wait for the next period.",
+      "adjust": "Adjust quota"
+    },
     "openProviders": "Open Providers",
     "dismiss": "Dismiss notice"
   },
@@ -183,6 +193,7 @@
     "worked": "Worked",
     "reasoned": "Reasoned",
     "working": "Working…",
+    "progressUpdates": "Agent progress updates",
     "sourcesAria": "Sources: {{domains}}",
     "openPageAria": "Open {{title}} in the browser",
     "toolLabel": "{{verb}} {{detail}}",

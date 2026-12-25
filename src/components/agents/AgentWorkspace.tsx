@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArchiveRestore, ArrowLeft, MessagesSquare } from 'lucide-react';
 
@@ -10,10 +10,11 @@ import { AgentOverviewView } from './AgentOverviewView';
 import { AgentRoutinesView } from './AgentRoutinesView';
 import { AgentSuggestionStrip } from './AgentSuggestionStrip';
 import { AgentStatsView } from './AgentStatsView';
-import { AgentThreadHeader } from './AgentThreadHeader';
+import { AgentTabsHeader } from './AgentTabsHeader';
 import { AgentTopBar } from './AgentTopBar';
 import { AgentWorkView } from './AgentWorkView';
 import { TeamView } from './TeamView';
+import { AGENT_CONVERSATION_PANEL_ID } from './agentTabs';
 import { isDefaultMainConversationTitle } from './agentUtils';
 import { ChatView } from '@/components/chat/ChatView';
 import {
@@ -153,8 +154,9 @@ function AgentCodeViewHeader({ title, onBack }: { title: string; onBack: () => v
 /**
  * Adds the layout's single 40px chrome row above an agent surface. Every
  * Agentes state goes through it so the brand, the global actions and the
- * reserved window-controls corner are always present. Threads pass their own
- * Code-style header (`AgentThreadHeader`); other surfaces use `AgentTopBar`.
+ * reserved window-controls corner are always present. Active agent
+ * conversations pass the Code-style tab header (`AgentTabsHeader`); other
+ * surfaces use `AgentTopBar`.
  */
 function AgentSurface({
   title,
@@ -182,7 +184,16 @@ export function AgentWorkspace() {
   const setActiveChannelId = useUiStore((state) => state.setActiveChannelId);
   const [editingChannel, setEditingChannel] = useState<AgentChannel | null>(null);
   const [channelRevision, setChannelRevision] = useState(0);
+  const [tabsByAgent, setTabsByAgent] = useState<Record<string, string[]>>({});
   const agent = useAgentStore((state) => selectAgent(state, activeAgentId));
+  const agentId = agent?.id ?? null;
+  const handleOpenTabIdsChange = useCallback(
+    (ids: string[]) => {
+      if (!agentId) return;
+      setTabsByAgent((current) => ({ ...current, [agentId]: ids }));
+    },
+    [agentId],
+  );
   const editorAgent = useAgentStore((state) =>
     agentEditor?.mode === 'edit' ? selectAgent(state, agentEditor.agentId) : null,
   );
@@ -190,10 +201,8 @@ export function AgentWorkspace() {
   const activeId = useChatStore((state) => state.activeId);
   const clearActiveConversation = useChatStore((state) => state.clearActiveConversation);
   const openConversation = useChatStore((state) => state.openConversation);
-  const startNewConversation = useChatStore((state) => state.startNewConversation);
   const streaming = useChatStore((state) => state.streaming);
   const processQueue = useChatStore((state) => state.processQueue);
-  const openEditor = useUiStore((state) => state.openAgentEditor);
   const codeView = useUiStore((state) => state.codeView);
   const codeDiffTab = useUiStore((state) => state.codeDiffTab);
   const codeFileTab = useUiStore((state) => state.codeFileTab);
@@ -207,6 +216,15 @@ export function AgentWorkspace() {
     activeConversation?.mode === 'agent' &&
     !activeConversation.channelId &&
     activeConversation.agentId === agent?.id;
+  const mainConversation = agent
+    ? conversations.find(
+        (conversation) =>
+          conversation.mode === 'agent' &&
+          conversation.agentId === agent.id &&
+          !conversation.channelId &&
+          conversation.isMain,
+      )
+    : undefined;
   const showCodeCenter =
     Boolean(activeConversation?.workspaceId) &&
     ((codeView === 'diff' && codeDiffTab !== null) ||
@@ -215,9 +233,9 @@ export function AgentWorkspace() {
       (codeView === 'commits' && codeCommitsTab !== null) ||
       codeView === 'goal');
 
-  /* Title of the layout's chrome row: on non-thread surfaces `AgentTopBar`
-     shows the agent or view name; on a thread `AgentThreadHeader` is the chrome
-     row and owns both the conversation title and the agent identity. */
+  /* Title of the layout's chrome row: non-conversation surfaces use
+     `AgentTopBar` with the agent or view name; active agent conversations use
+     `AgentTabsHeader`, where the title lives in the selected tab. */
   const chromeTitle = agentEditor
     ? (editorAgent?.name ??
       t(agentEditor.mode === 'create' ? 'editor.titleCreate' : 'editor.titleEdit'))
@@ -245,6 +263,15 @@ export function AgentWorkspace() {
   useEffect(() => {
     if (agent && activeId && !isThread) clearActiveConversation();
   }, [agent, activeId, isThread, clearActiveConversation]);
+
+  // Clicking a persona (or returning from the editor/palette with no active
+  // thread) lands on the pinned main conversation, which seeds the first tab.
+  useEffect(() => {
+    if (!agent || agent.archivedAt !== null) return;
+    if (agentEditor || activeChannelId) return;
+    if (isThread || !mainConversation) return;
+    void openConversation(mainConversation.id);
+  }, [activeChannelId, agent, agentEditor, isThread, mainConversation, openConversation]);
 
   // A queue that survived a layout switch drains when the thread is opened
   // again, as long as no other turn is running.
@@ -319,25 +346,23 @@ export function AgentWorkspace() {
     );
   }
 
-  const threads = conversations
-    .filter((conversation) => conversation.mode === 'agent' && conversation.agentId === agent.id)
-    .sort(
-      (left, right) =>
-        Number(right.pinned) - Number(left.pinned) || right.updatedAt - left.updatedAt,
-    );
+  const tabsHeader = activeConversation ? (
+    <AgentTabsHeader
+      agent={agent}
+      conversation={activeConversation}
+      openTabIds={tabsByAgent[agent.id] ?? []}
+      onOpenTabIdsChange={handleOpenTabIdsChange}
+    />
+  ) : null;
+
   if (isThread && activeConversation && showCodeCenter) {
     return (
-      <AgentSurface
-        title={chromeTitle}
-        header={
-          <AgentThreadHeader
-            agent={agent}
-            conversation={activeConversation}
-            onBack={clearActiveConversation}
-          />
-        }
-      >
-        <div className="min-h-0 flex-1">
+      <AgentSurface title={chromeTitle} header={tabsHeader}>
+        <div
+          id={AGENT_CONVERSATION_PANEL_ID}
+          role="tabpanel"
+          className="min-h-0 flex-1"
+        >
           <AgentCodeView conversationId={activeConversation.id} />
         </div>
       </AgentSurface>
@@ -346,32 +371,25 @@ export function AgentWorkspace() {
 
   if (isThread && activeConversation) {
     return (
-      <AgentSurface
-        title={chromeTitle}
-        header={
-          <AgentThreadHeader
-            agent={agent}
-            conversation={activeConversation}
-            onBack={clearActiveConversation}
-          />
-        }
-      >
-        <AgentSuggestionStrip conversationId={activeConversation.id} />
-        <div className="min-h-0 flex-1">
-          <ChatView
-            key={activeConversation.id}
-            welcome={
-              <AgentWelcome
-                agent={agent}
-                threads={[]}
-                onNewConversation={() =>
-                  void startNewConversation('agent', { agentId: agent.id })
-                }
-                onEdit={() => openEditor({ mode: 'edit', agentId: agent.id })}
-                onOpenThread={(id) => void openConversation(id)}
-              />
-            }
-          />
+      <AgentSurface title={chromeTitle} header={tabsHeader}>
+        <div
+          id={AGENT_CONVERSATION_PANEL_ID}
+          role="tabpanel"
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <AgentSuggestionStrip conversationId={activeConversation.id} />
+          <div className="min-h-0 flex-1">
+            <ChatView
+              key={activeConversation.id}
+              welcome={
+                <AgentWelcome
+                  agent={agent}
+                  threads={[]}
+                  onOpenThread={(id) => void openConversation(id)}
+                />
+              }
+            />
+          </div>
         </div>
       </AgentSurface>
     );

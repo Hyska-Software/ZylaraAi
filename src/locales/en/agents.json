@@ -1,5 +1,9 @@
 {
   "agentFallback": "Agent",
+  "reactions": {
+    "agentReacted": "{{name}} reacted with {{emoji}}",
+    "unknownAgent": "Unknown agent"
+  },
   "departments": {
     "general": "General",
     "research": "Research",
@@ -599,7 +603,13 @@
     "customColorAria": "Pick a custom color",
     "hexColorAria": "Hex color",
     "hexColorPlaceholder": "#RRGGBB",
-    "hexColorInvalid": "Use a hex color like #5865F2"
+    "hexColorInvalid": "Use a hex color like #5865F2",
+    "faceColor": "Face color",
+    "faceColorAuto": "Automatic",
+    "faceColorAutoAria": "Use automatic contrast color for the face",
+    "faceColorAria": "Face color {{label}}",
+    "faceCustomColorAria": "Pick a custom face color",
+    "faceHexColorAria": "Face hex color"
   },
   "home": {
     "customizeAvatarAria": "Customize {{name}}’s avatar",
@@ -720,7 +730,15 @@
     "actions": {
       "controlTaken": "You took control",
       "controlReleased": "Control returned to the agent",
+      "observe": "Observed the screen or page",
+      "act": "Action",
+      "actUnknown": "Performed a computer action",
       "screenshot": "Observed the screen",
+      "windows": "Listed windows",
+      "uiTree": "Read the interface elements",
+      "wait": "Waited for the interface",
+      "clipboard": "Used the clipboard",
+      "focus": "Focused a window",
       "click": "Clicked the desktop",
       "type": "Typed on the desktop",
       "key": "Pressed a key",
@@ -732,6 +750,12 @@
       "browserSnapshot": "Observed the page",
       "browserClick": "Clicked the page",
       "browserType": "Typed on the page",
+      "press": "Pressed a key on the page",
+      "hover": "Hovered an element",
+      "select": "Selected an option",
+      "upload": "Uploaded a file",
+      "extract": "Read the page",
+      "tabs": "Listed browser tabs",
       "browserDownload": "Downloaded a file"
     }
   },
@@ -1867,11 +1891,15 @@
     "archivedDescription_zero": "This agent is archived. Its {{count}} conversations are preserved, but new turns are blocked until you restore it."
   },
   "threadHeader": {
-    "back": "Back to the agent",
     "running": "Running",
     "collapseWorkspace": "Collapse workspace tools",
     "openWorkspace": "Open workspace tools",
     "editAgent": "Edit agent"
+  },
+  "tabs": {
+    "label": "Agent conversations",
+    "newConversation": "New conversation",
+    "close": "Close {{title}}"
   },
   "routineRuns": {
     "title": "Runs of {{title}}",
@@ -2088,7 +2116,17 @@
       "bolt": "Bolt",
       "capsule": "Capsule",
       "sun": "Sun",
-      "comet": "Comet"
+      "comet": "Comet",
+      "crown": "Crown",
+      "ghost": "Ghost",
+      "rocket": "Rocket",
+      "planet": "Planet",
+      "flower": "Flower",
+      "cat": "Cat",
+      "robot": "Robot",
+      "mushroom": "Mushroom",
+      "fish": "Fish",
+      "cactus": "Cactus"
     },
     "color": {
       "green": "Green",
@@ -2102,7 +2140,19 @@
       "emerald": "Emerald",
       "coral": "Coral",
       "gray": "Gray",
-      "silver": "Silver"
+      "silver": "Silver",
+      "indigo": "Indigo",
+      "lavender": "Lavender",
+      "magenta": "Magenta",
+      "crimson": "Crimson",
+      "rose": "Rose",
+      "amber": "Amber",
+      "lime": "Lime",
+      "mint": "Mint",
+      "sky": "Sky",
+      "navy": "Navy",
+      "brown": "Brown",
+      "slate": "Slate"
     },
     "expression": {
       "neutral": "Neutral",
@@ -2124,7 +2174,17 @@
       "skeptical": "Skeptical",
       "determined": "Determined",
       "love": "In love",
-      "tongue": "Tongue out"
+      "tongue": "Tongue out",
+      "cool": "Cool",
+      "starstruck": "Starstruck",
+      "shy": "Shy",
+      "kiss": "Kiss",
+      "angel": "Angel",
+      "imp": "Imp",
+      "pirate": "Pirate",
+      "queasy": "Queasy",
+      "goofy": "Goofy",
+      "cyclops": "Cyclops"
     },
     "shape": {
       "mascot": "Mascot",
@@ -2142,10 +2202,11 @@
     "agentCount_other": "{{count}} agents",
     "activeRuns_one": "{{count}} run in progress",
     "activeRuns_other": "{{count}} runs in progress",
-    "newThreadAria": "New conversation with {{name}}",
     "emptyHint": "Create a persona with a role, model and memory.",
     "expandThreads": "Expand conversations",
     "collapseThreads": "Collapse conversations",
+    "expandThreadsAria": "Expand conversations of {{name}}",
+    "collapseThreadsAria": "Collapse conversations of {{name}}",
     "threadOptions": "Options for {{title}}",
     "queueTitle": "{{count}} message(s) queued",
     "awaitingApproval": "Waiting for approval",

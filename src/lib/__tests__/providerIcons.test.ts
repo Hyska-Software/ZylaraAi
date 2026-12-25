@@ -19,6 +19,7 @@ import {
 const EXPECTED_PROVIDER_ICONS: Readonly<Record<string, string | null>> = {
   'opencode-go': 'opencode',
   'opencode-zen': 'opencode',
+  'zylara-ai': 'zylara',
   openai: 'openai',
   anthropic: 'anthropic',
   gemini: 'gemini',
@@ -88,6 +89,7 @@ const EXPECTED_SVG_TITLES: Readonly<Record<string, string>> = {
   vercel: 'Vercel',
   xai: 'Grok',
   zhipu: 'Zhipu',
+  zylara: 'Zylara',
 };
 
 describe('providerIconFor', () => {

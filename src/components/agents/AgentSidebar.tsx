@@ -16,6 +16,7 @@ import {
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
+import { agentBubbleTint } from '@/lib/agentBubble';
 import { AgentActivityDialog } from './AgentActivityDialog';
 import { AgentConfirmDialog } from './AgentConfirmDialog';
 import { AgentChannelDialog } from './AgentChannelDialog';
@@ -28,8 +29,10 @@ import { AgentSidebarMasthead } from './sidebar/AgentSidebarMasthead';
 import { AgentSidebarSearch } from './sidebar/AgentSidebarSearch';
 import { AgentSidebarSection } from './sidebar/AgentSidebarSection';
 import { AgentSidebarAgentRow } from './sidebar/AgentSidebarAgentRow';
+import type { AgentSidebarAgentActions } from './sidebar/AgentSidebarAgentMenu';
 import { AgentSidebarChannelRow } from './sidebar/AgentSidebarChannelRow';
 import { AgentSidebarFooter } from './sidebar/AgentSidebarFooter';
+import { AgentSidebarPinnedGrid } from './sidebar/AgentSidebarPinnedGrid';
 import { AgentSidebarThreadRow } from './sidebar/AgentSidebarThreadRow';
 import { departmentKey, localizedDepartment } from './agentUtils';
 import { compareText } from '@/lib/i18n/format';
@@ -188,16 +191,14 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
     onClose?.();
   };
 
-  useEffect(() => {
-    if (activeAgentId) {
-      setExpanded((current) => {
-        if (current.has(activeAgentId)) return current;
-        const next = new Set(current);
-        next.add(activeAgentId);
-        return next;
-      });
-    }
-  }, [activeAgentId]);
+  const toggleThreads = (agentId: string) => {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(agentId)) next.delete(agentId);
+      else next.add(agentId);
+      return next;
+    });
+  };
 
   const loadChannels = useCallback(() => {
     void Promise.all([api.listAgentChannels(), api.listAgentChannelInboxCounts()])
@@ -238,6 +239,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
   const groups = useMemo(() => {
     const byDepartment = new Map<string, Agent[]>();
     for (const agent of agents) {
+      if (agent.pinned) continue;
       const key = departmentKey(agent.department);
       const list = byDepartment.get(key) ?? [];
       list.push(agent);
@@ -272,12 +274,6 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
     const mainConversation = threadsFor(agent.id).find((thread) => thread.isMain);
     if (mainConversation) void openConversation(mainConversation.id);
     else clearActiveConversation();
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (activeAgentId === agent.id && next.has(agent.id)) next.delete(agent.id);
-      else next.add(agent.id);
-      return next;
-    });
     onClose?.();
   };
 
@@ -318,6 +314,12 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
     void reorderAgents(ids).catch((error) => {
       toast.error(t('sidebar.reorderAgentsError'), { description: String(error) });
     });
+  };
+
+  const handleReorderPinnedAgents = (ids: string[]) => {
+    const pinnedIds = new Set(visiblePinned.map((agent) => agent.id));
+    if (ids.length !== pinnedIds.size || ids.some((id) => !pinnedIds.has(id))) return;
+    handleReorderAgents(ids);
   };
 
   const handleReorderDepartments = (ids: string[]) => {
@@ -525,6 +527,21 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
     onClose?.();
   };
 
+  const actionsFor = (agent: Agent): AgentSidebarAgentActions => ({
+    onNewThread: () => newThread(agent),
+    onShowAllThreads: () => setAllThreadsAgent(agent),
+    onRoutines: () => openRoutines(agent.id),
+    onTasks: () => setTasksAgent(agent),
+    onEdit: () => openEditor({ mode: 'edit', agentId: agent.id }),
+    onAvatar: () => openAvatarEditor(agent.id),
+    onRevise: () => setRevisionAgent(agent),
+    onDuplicate: () => void duplicateAgent(agent),
+    onExport: () => void exportAgent(agent),
+    onPin: () => void togglePinned(agent),
+    onArchive: () => void archiveAgent(agent),
+    onDelete: () => setDeleteTarget(agent),
+  });
+
   const renderAgentRow = (agent: Agent, sortable: SortableListApi) => (
     <AgentSidebarAgentRow
       key={agent.id}
@@ -537,15 +554,8 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
       threadsDisabled={false}
       onReorderThreads={(ids) => handleReorderThreads(agent, ids)}
       onSelect={() => selectAgent(agent)}
-      onNewThread={() => newThread(agent)}
-      onEdit={() => openEditor({ mode: 'edit', agentId: agent.id })}
-      onAvatar={() => openAvatarEditor(agent.id)}
-      onRevise={() => setRevisionAgent(agent)}
-      onDuplicate={() => void duplicateAgent(agent)}
-      onExport={() => void exportAgent(agent)}
-      onPin={() => void togglePinned(agent)}
-      onArchive={() => void archiveAgent(agent)}
-      onDelete={() => setDeleteTarget(agent)}
+      onToggleThreads={() => toggleThreads(agent.id)}
+      {...actionsFor(agent)}
       onOpenThread={(threadId) => openThread(agent, threadId)}
       onToggleThreadPin={toggleThreadPinned}
       onStartThreadRename={startThreadRename}
@@ -553,9 +563,6 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
       onClearThread={startThreadClear}
       onDeleteThread={setDeleteThreadTarget}
       onStopThread={stopThread}
-      onShowAllThreads={() => setAllThreadsAgent(agent)}
-      onRoutines={() => openRoutines(agent.id)}
-      onTasks={() => setTasksAgent(agent)}
     />
   );
 
@@ -681,19 +688,14 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
             count={visiblePinned.length}
             icon={<Pin className="size-3.5" strokeWidth={1.75} />}
           >
-            <SortableList
-              ids={visiblePinned.map((agent) => agent.id)}
-              label={t('sidebar.pinned')}
-              itemLabel={(id) => visiblePinned.find((agent) => agent.id === id)?.name ?? id}
-              disabled={false}
-              onReorder={handleReorderAgents}
-            >
-              {(sortable) => (
-                <div ref={sortable.containerRef} className="flex flex-col gap-0.5">
-                  {visiblePinned.map((agent) => renderAgentRow(agent, sortable))}
-                </div>
-              )}
-            </SortableList>
+            <AgentSidebarPinnedGrid
+              agents={visiblePinned}
+              activeAgentId={activeAgentId}
+              threadsFor={threadsFor}
+              actionsFor={actionsFor}
+              onSelect={selectAgent}
+              onReorder={handleReorderPinnedAgents}
+            />
           </AgentSidebarSection>
         ) : null}
 
@@ -902,6 +904,7 @@ export function AgentSidebar({ className, onClose }: AgentSidebarProps) {
                         key={thread.id}
                         conversation={thread}
                         active={activeId === thread.id}
+                        tint={agentBubbleTint(allThreadsAgent.avatar)?.background ?? null}
                         sortable={sortable}
                         onSelect={() => {
                           openThread(allThreadsAgent, thread.id);

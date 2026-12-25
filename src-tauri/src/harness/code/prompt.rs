@@ -34,19 +34,24 @@ use crate::harness::prompt::{
 /// Bump whenever the stable prompt text changes.
 pub const PROMPT_VERSION: u32 = 22;
 
+/// Version of the compact GenUI catalog/guidance used by Agents-layout turns.
+/// Included only in agent prompt snapshot keys so older agent conversations
+/// rebuild their frozen prompt once when the surface changes.
+pub(crate) const AGENT_GENUI_PROMPT_VERSION: u32 = 1;
+
 /// Version of the direct Agent conversation progress policy.
 /// This is included only in direct Agent snapshot keys.
-pub(crate) const AGENT_PROGRESS_PROMPT_VERSION: u32 = 1;
+pub(crate) const AGENT_PROGRESS_PROMPT_VERSION: u32 = 2;
 
 /// User-facing progress guidance for direct Agent conversations.
 pub(crate) const AGENT_PROGRESS_PROMPT_SECTION: &str =
     "\n# User-facing progress updates\n\n\
-     For a non-trivial request that needs tools or multiple steps, send one short, concrete status update in the conversation language before your first tool call. Tell the user what you are starting, not your private reasoning.\n\
-     - During longer work, send another update only when a meaningful milestone is reached, new information changes the next step, or the work becomes blocked. State the blocker plainly; ask the user for a decision only when one is needed.\n\
-     - Do not narrate every tool call, repeat generic waiting messages, or claim progress or results that tools have not confirmed.\n\
-     - Never reveal chain-of-thought, hidden reasoning, secrets, credentials, or internal system paths.\n\
+     The user sees a live working indicator while you execute tools. Do not pause or end your work just to write a status message, and do not emit normal assistant text as an interim progress update before tool calls.\n\
+     - When the user would benefit from an update, include one `progress_update` tool call in the same tool batch as your next work tool call. Tell the user what you are starting, a meaningful finding, a change of plan, or a blocker — never your private reasoning.\n\
+     - Use `progress_update` only for meaningful milestones or blockers; do not narrate every tool call, send generic waiting messages, or repeat updates. Never call it alone and never use it as the final answer. Continue the task until you can give the complete final response.\n\
+     - State only what tools have confirmed; ask the user for a decision only when one is genuinely needed. Never reveal chain-of-thought, secrets, credentials, or internal system paths.\n\
      - A progress update is not the final answer: continue the work unless it is genuinely blocked, then explain what is missing and provide a complete final response when possible.\n\
-     - For simple requests that need no meaningful work, answer directly without a progress preamble. If the user asks for no progress updates for this turn, comply.\n";
+     - For simple requests that need no meaningful work, answer directly without a progress update. If the user asks for no progress updates for this turn, comply.\n";
 
 /// Orientação de uma ferramenta habilitada no turno (gerada pelo registry).
 #[derive(Debug, Clone, Copy)]
@@ -103,9 +108,8 @@ pub const MAX_TREE_CHARS: usize = 4_000;
 /// Limite de cada descrição de tool no prompt.
 pub const MAX_TOOL_GUIDANCE_CHARS: usize = 900;
 /// Limite do plano aprovado no contexto volátil: o mesmo teto aceito por
-/// `submit_plan`/`PlanCard` (20 000), para não perder fases do plano na rodada
-/// do Goal.
-pub const MAX_PLAN_PROMPT_CHARS: usize = 20_000;
+/// `submit_plan`/`PlanCard`, para não perder fases do plano na rodada do Goal.
+pub const MAX_PLAN_PROMPT_CHARS: usize = crate::tools::code::exec::MAX_PLAN_CHARS;
 
 fn truncate(text: &str, max: usize) -> String {
     if text.chars().count() <= max {
@@ -739,6 +743,26 @@ fn response_section(subagent: bool, locale: &str, genui_enabled: bool) -> String
 /// (the turn summary card, the Changes panel, the plan and blocking decisions).
 fn generative_ui_section(locale: &str, surface: GenUiSurface) -> String {
     let language = crate::i18n::language_meta(locale).prompt_name;
+    if surface == GenUiSurface::AgentBubble {
+        let mut out = format!(
+            "# Generative UI in this session\n\n\
+             In this compact Agents conversation format, use a `ui` block only when a short card, \
+             status, choice or next step is clearly better than plain text. Text, explanations, \
+             tables and code stay in Markdown; files are delivered as real artifacts.\n\
+             - Prefer at most one block per response; never duplicate the same information in text \
+               and UI.\n\
+             - Put all user-facing copy in {language}, with plain text in props (no Markdown, HTML \
+               or CSS inside the block).\n\
+             - Validate the block with `validate_ui` before emitting it and emit only after \
+               `ok: true`; the compact catalog below is the complete allowlist for this format.\n\n",
+        );
+        out.push_str(&crate::harness::prompt::generative_ui_section_with_budget(
+            contract::contract(),
+            "data-tool budget",
+            surface,
+        ));
+        return out;
+    }
     let mut out = format!(
         "# Generative UI in this session\n\n\
          The `ui` block contract below is the same one used by the Chat layout; the Code and Agents \
@@ -1227,8 +1251,12 @@ mod tests {
             !prompt.contains("(see **Markdown formatting**)"),
             "o prompt do Code não tem a seção de Markdown do Chat"
         );
-        // Catálogo e regras vêm exclusivamente do contrato (fonte única).
+        // Catálogo e regras vêm exclusivamente do contrato (fonte única); os
+        // componentes exclusivos do layout Agentes não pertencem ao catálogo Code.
         for component in &contract.components {
+            if !component.available_in(GenUiSurface::Code) {
+                continue;
+            }
             assert!(
                 prompt.contains(&format!("`{}`", component.typ)),
                 "componente `{}` ausente no prompt do Code",
@@ -1273,15 +1301,43 @@ mod tests {
     }
 
     #[test]
+    fn agent_bubble_surface_uses_the_compact_guide_and_catalog() {
+        let prompt = build_system_prompt_with_surface(
+            &model(),
+            &ctx(),
+            &[],
+            "Windows",
+            "2026-10-27",
+            "pt-BR",
+            true,
+            GenUiSurface::AgentBubble,
+        );
+        for needle in [
+            "# Generative UI in this session",
+            "In this compact Agents conversation format",
+            "Example — scheduled task card with its next action",
+            "`agentActionCard` (container)",
+            "`stack` (container)",
+        ] {
+            assert!(prompt.contains(needle), "trecho compacto ausente: {needle}");
+        }
+        for excluded in ["`card`", "`taskBoard`", "`routineCard`", "`terminal`", "`testRun`", "Example 3 — Agents-only surfaces"] {
+            assert!(!prompt.contains(excluded), "prompt em bolhas vazou `{excluded}`");
+        }
+        assert!(!prompt.contains(contract::EXAMPLE_AGENTS_JSON.trim()));
+        assert!(prompt.contains(contract::EXAMPLE_AGENT_BUBBLE_JSON.trim()));
+    }
+
+    #[test]
     fn agent_progress_policy_sets_milestone_and_privacy_boundaries() {
         for needle in [
             "# User-facing progress updates",
-            "before your first tool call",
-            "meaningful milestone",
-            "work becomes blocked",
-            "Do not narrate every tool call",
+            "same tool batch as your next work tool call",
+            "meaningful milestones or blockers",
+            "do not narrate every tool call",
+            "Never call it alone and never use it as the final answer",
             "Never reveal chain-of-thought",
-            "answer directly without a progress preamble",
+            "answer directly without a progress update",
         ] {
             assert!(
                 AGENT_PROGRESS_PROMPT_SECTION.contains(needle),
@@ -1472,14 +1528,17 @@ mod tests {
     }
 
     #[test]
-    fn runtime_context_keeps_the_full_approved_plan_up_to_the_20k_cap() {
+    fn runtime_context_keeps_the_full_approved_plan_up_to_the_30k_cap() {
         let mut context = ctx();
         let markdown = format!(
             "# Plano aprovado\n\n{}",
-            "Fase com passos, arquivos e critérios de verificação.\n".repeat(250)
+            "Fase com passos, arquivos e critérios de verificação.\n".repeat(500)
         );
         let size = markdown.chars().count();
-        assert!(size > 8_000 && size < MAX_PLAN_PROMPT_CHARS, "plano de teste: {size}");
+        assert!(
+            size > 20_000 && size < MAX_PLAN_PROMPT_CHARS,
+            "plano de teste: {size}"
+        );
         context.plan = Some(PlanView {
             state: PlanState::Approved,
             markdown: Some(markdown.clone()),
@@ -1491,7 +1550,7 @@ mod tests {
         assert!(runtime.contains("Session plan: approved"), "{runtime}");
         assert!(
             runtime.contains(&markdown),
-            "o plano de {size} caracteres não pode ser truncado antes de 20k"
+            "o plano de {size} caracteres não pode ser truncado antes de 30k"
         );
         assert!(!runtime.contains("…[truncated]"), "{runtime}");
     }

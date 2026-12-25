@@ -130,7 +130,7 @@ async function openOpenAiTab(user: UserEvent) {
 }
 
 describe('ModelPickerDialog — provedor OpenAI', () => {
-  it('lista os cinco provedores do catálogo, incluindo OpenAI (ChatGPT), Anthropic e Gemini', async () => {
+  it('lista os provedores curados do catálogo, incluindo ZylaraAI, OpenAI (ChatGPT), Anthropic e Gemini', async () => {
     await renderOpenDialog();
     const user = userEvent.setup();
 
@@ -139,10 +139,11 @@ describe('ModelPickerDialog — provedor OpenAI', () => {
     await user.click(trigger);
 
     const items = await screen.findAllByRole('menuitemradio');
-    expect(items).toHaveLength(6);
+    expect(items).toHaveLength(7);
     expect(screen.getByRole('menuitemradio', { name: 'Todos os provedores' })).toBeTruthy();
     expect(screen.getByRole('menuitemradio', { name: 'Go' })).toBeTruthy();
     expect(screen.getByRole('menuitemradio', { name: 'Zen' })).toBeTruthy();
+    expect(screen.getByRole('menuitemradio', { name: 'ZylaraAI' })).toBeTruthy();
     expect(screen.getByRole('menuitemradio', { name: 'ChatGPT' })).toBeTruthy();
     expect(screen.getByRole('menuitemradio', { name: 'Anthropic' })).toBeTruthy();
     expect(screen.getByRole('menuitemradio', { name: 'Gemini' })).toBeTruthy();

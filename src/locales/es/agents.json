@@ -1,5 +1,9 @@
 {
   "agentFallback": "Agente",
+  "reactions": {
+    "agentReacted": "{{name}} reaccionó con {{emoji}}",
+    "unknownAgent": "Agente desconocido"
+  },
   "departments": {
     "general": "General",
     "research": "Investigación",
@@ -599,7 +603,13 @@
     "customColorAria": "Elegir color personalizado",
     "hexColorAria": "Color hexadecimal",
     "hexColorPlaceholder": "#RRGGBB",
-    "hexColorInvalid": "Usa un color hexadecimal como #5865F2"
+    "hexColorInvalid": "Usa un color hexadecimal como #5865F2",
+    "faceColor": "Color del rostro",
+    "faceColorAuto": "Automática",
+    "faceColorAutoAria": "Usar color automático de contraste para el rostro",
+    "faceColorAria": "Color del rostro {{label}}",
+    "faceCustomColorAria": "Elegir color personalizado del rostro",
+    "faceHexColorAria": "Color hexadecimal del rostro"
   },
   "home": {
     "customizeAvatarAria": "Personalizar avatar de {{name}}",
@@ -720,7 +730,15 @@
     "actions": {
       "controlTaken": "Tomaste el control",
       "controlReleased": "Control devuelto al agente",
+      "observe": "Observó la pantalla o la página",
+      "act": "Acción",
+      "actUnknown": "Realizó una acción en el ordenador",
       "screenshot": "Observó la pantalla",
+      "windows": "Enumeró ventanas",
+      "uiTree": "Leyó los elementos de la interfaz",
+      "wait": "Esperó a la interfaz",
+      "clipboard": "Usó el portapapeles",
+      "focus": "Enfocó una ventana",
       "click": "Hizo clic en el escritorio",
       "type": "Escribió en el escritorio",
       "key": "Usó una tecla",
@@ -732,6 +750,12 @@
       "browserSnapshot": "Observó la página",
       "browserClick": "Hizo clic en la página",
       "browserType": "Escribió en la página",
+      "press": "Usó una tecla en la página",
+      "hover": "Pasó el ratón por un elemento",
+      "select": "Seleccionó una opción",
+      "upload": "Subió un archivo",
+      "extract": "Leyó la página",
+      "tabs": "Enumeró las pestañas",
       "browserDownload": "Descargó un archivo"
     }
   },
@@ -1867,11 +1891,15 @@
     "archivedDescription_zero": "Este agente está archivado. Sus {{count}} conversaciones se conservan, pero los turnos nuevos se bloquean hasta restaurarlo."
   },
   "threadHeader": {
-    "back": "Volver al agente",
     "running": "Ejecutando",
     "collapseWorkspace": "Contraer herramientas del espacio de trabajo",
     "openWorkspace": "Abrir herramientas del espacio de trabajo",
     "editAgent": "Editar agente"
+  },
+  "tabs": {
+    "label": "Conversaciones del agente",
+    "newConversation": "Nueva conversación",
+    "close": "Cerrar {{title}}"
   },
   "routineRuns": {
     "title": "Ejecuciones de {{title}}",
@@ -2088,7 +2116,17 @@
       "bolt": "Rayo",
       "capsule": "Cápsula",
       "sun": "Sol",
-      "comet": "Cometa"
+      "comet": "Cometa",
+      "crown": "Corona",
+      "ghost": "Fantasma",
+      "rocket": "Cohete",
+      "planet": "Planeta",
+      "flower": "Flor",
+      "cat": "Gato",
+      "robot": "Robot",
+      "mushroom": "Hongo",
+      "fish": "Pez",
+      "cactus": "Cactus"
     },
     "color": {
       "green": "Verde",
@@ -2102,7 +2140,19 @@
       "emerald": "Esmeralda",
       "coral": "Coral",
       "gray": "Gris",
-      "silver": "Plata"
+      "silver": "Plata",
+      "indigo": "Índigo",
+      "lavender": "Lavanda",
+      "magenta": "Magenta",
+      "crimson": "Carmesí",
+      "rose": "Rosado",
+      "amber": "Ámbar",
+      "lime": "Lima",
+      "mint": "Menta",
+      "sky": "Cielo",
+      "navy": "Azul marino",
+      "brown": "Marrón",
+      "slate": "Pizarra"
     },
     "expression": {
       "neutral": "Neutro",
@@ -2124,7 +2174,17 @@
       "skeptical": "Escéptico",
       "determined": "Decidido",
       "love": "Enamorado",
-      "tongue": "Con la lengua fuera"
+      "tongue": "Con la lengua fuera",
+      "cool": "Genial",
+      "starstruck": "Deslumbrado",
+      "shy": "Tímido",
+      "kiss": "Beso",
+      "angel": "Ángel",
+      "imp": "Travieso",
+      "pirate": "Pirata",
+      "queasy": "Asqueado",
+      "goofy": "Bromista",
+      "cyclops": "Cíclope"
     },
     "shape": {
       "mascot": "Mascota",
@@ -2142,10 +2202,11 @@
     "agentCount_other": "{{count}} agentes",
     "activeRuns_one": "{{count}} ejecución en curso",
     "activeRuns_other": "{{count}} ejecuciones en curso",
-    "newThreadAria": "Nueva conversación con {{name}}",
     "emptyHint": "Crea una persona con rol, modelo y memoria.",
     "expandThreads": "Expandir conversaciones",
     "collapseThreads": "Contraer conversaciones",
+    "expandThreadsAria": "Expandir conversaciones de {{name}}",
+    "collapseThreadsAria": "Contraer conversaciones de {{name}}",
     "threadOptions": "Opciones de {{title}}",
     "queueTitle": "{{count}} mensaje(s) en cola",
     "awaitingApproval": "Esperando aprobación",

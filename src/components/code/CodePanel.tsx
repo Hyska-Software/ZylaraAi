@@ -40,11 +40,13 @@ import {
   RightPanelTab,
   RightPanelTabStrip,
 } from '@/components/layout/RightPanelPrimitives';
+import { useResponsiveTabStripCompact } from '@/components/layout/useResponsiveTabStripCompact';
 import { PluginSlot } from '@/components/plugins/PluginHosts';
 import { Slot } from '@/components/plugins/ui/Slot';
 import { PluginDockTabHost } from '@/components/plugins/ui/PluginDockTabHost';
 import { PluginDockTabStrip } from '@/components/plugins/ui/PluginDockTabStrip';
 import { dockTabsForLayout, isRedundantDockTabAction } from '@/lib/plugins/ui/dock';
+import { pluginLabel } from '@/lib/plugins/registry';
 import { usePluginUi } from '@/lib/plugins/ui/registry';
 import { usePluginUiPrefs } from '@/lib/plugins/ui/prefs';
 import { api } from '@/lib/api';
@@ -56,6 +58,7 @@ import {
   useAppStore,
   useChatStore,
   useCodeStore,
+  editorBufferKey,
   useEditorStore,
   useUiStore,
   type CodePanelTab,
@@ -65,6 +68,7 @@ import { resolveSidePanelLayout, useViewportWidth } from '@/lib/sidePanel';
 import type {
   WorkspaceChangedEvent,
   WorkspaceFileEntry,
+  WorkspaceMovedEntry,
   WorkspaceTreeSnapshot,
 } from '@/lib/types';
 import { toast } from 'sonner';
@@ -74,6 +78,7 @@ import { BranchPicker } from './BranchPicker';
 import type { FileAction } from './FileActionsMenu';
 import { FileNameDialog, type FileNameDialogMode } from './FileNameDialog';
 import { FileTree } from './FileTree';
+import { remapExpandedPaths, remapMovedPath } from './fileTreeDnd';
 import { GitActionsMenu } from './GitActionsMenu';
 import { saveEditorBuffer } from './saveBuffer';
 import { CODE_WORKSPACE_REFRESH_EVENT } from './codeEvents';
@@ -531,6 +536,109 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
     [openCodeFileToSide, refreshAll, t, workspace, workspaceId],
   );
 
+  /**
+   * Moves selected tree entries into `targetDir` (`''` = workspace root).
+   * Unlike rename, an open file keeps its tab and editor buffer (including
+   * unsaved text) by retargeting both to the new path. The tree is refreshed
+   * immediately instead of waiting for the watcher's debounce, and the target
+   * folder is expanded/loaded so the moved entries are visible right away.
+   */
+  const handleMoveEntries = useCallback(
+    async (paths: string[], targetDir: string): Promise<WorkspaceMovedEntry[]> => {
+      if (!workspaceId || paths.length === 0) return [];
+      setFileActionBusy(true);
+      try {
+        const moved = await api.moveWorkspaceEntries(workspaceId, paths, targetDir);
+        if (!moved || moved.length === 0) return [];
+        const remap = (path: string) => remapMovedPath(path, moved);
+
+        const tabsSnapshot = useUiStore.getState().codeFileTabs;
+        for (const tab of tabsSnapshot) {
+          if (tab.workspaceId !== workspaceId) continue;
+          const nextPath = remap(tab.path);
+          if (nextPath !== tab.path) {
+            useUiStore.getState().retargetCodeFile(tab, { ...tab, path: nextPath });
+          }
+        }
+
+        for (const buffer of Object.values(useEditorStore.getState().buffers)) {
+          if (buffer.workspaceId !== workspaceId) continue;
+          const nextPath = remap(buffer.path);
+          if (nextPath === buffer.path) continue;
+          useEditorStore.getState().retarget(editorBufferKey(workspaceId, buffer.path), {
+            workspaceId,
+            path: nextPath,
+            hash: buffer.savedHash,
+            eol: buffer.eol,
+          });
+        }
+
+        const expandedBefore =
+          useUiStore.getState().codeFileTreeExpandedByWorkspace[workspaceId] ?? [];
+        setCodeFileTreeExpanded(
+          workspaceId,
+          remapExpandedPaths(expandedBefore, moved, targetDir),
+        );
+
+        // Re-key the lazy cache: caches under moved directories are stale and
+        // will be re-fetched below; untouched directories stay as they are.
+        // The destination and the moved directories go first so the 32-dir
+        // snapshot budget never drops the folders the user is looking at.
+        const movedDirs = new Set<string>();
+        const untouchedDirs = new Set<string>();
+        for (const dir of Object.keys(lazyChildren)) {
+          const nextDir = remap(dir);
+          if (nextDir !== dir) movedDirs.add(nextDir);
+          else untouchedDirs.add(dir);
+        }
+        setLazyChildren((current) => {
+          const next: Record<string, WorkspaceFileEntry[]> = {};
+          for (const [dir, entries] of Object.entries(current)) {
+            if (remap(dir) === dir) next[dir] = entries;
+          }
+          return next;
+        });
+
+        const dirs = [
+          ...new Set([
+            ...(targetDir ? [targetDir] : []),
+            ...movedDirs,
+            ...untouchedDirs,
+          ]),
+        ].slice(0, 32);
+        const snapshot = await panel.refresh({ dirs });
+        if (snapshot) applySnapshotDirs(snapshot, dirs);
+        if (activeId) void refreshSession(activeId);
+        notifyCodeGitRefresh(workspaceId);
+
+        toast.success(
+          t('code:tree.toast.moved', {
+            count: moved.length,
+            target: targetDir || t('code:tree.dnd.root'),
+          }),
+        );
+        return moved;
+      } catch (error) {
+        toast.error(t('code:tree.toast.moveError'), {
+          description: describeError(error, t('code:tree.toast.moveError')),
+        });
+        throw error;
+      } finally {
+        setFileActionBusy(false);
+      }
+    },
+    [
+      activeId,
+      applySnapshotDirs,
+      lazyChildren,
+      panel,
+      refreshSession,
+      setCodeFileTreeExpanded,
+      t,
+      workspaceId,
+    ],
+  );
+
   const submitNameDialog = useCallback(
     async (name: string) => {
       if (!workspaceId || !nameDialog) return;
@@ -733,9 +841,18 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
   const branch = panel.gitStatus?.branch ?? workspace?.git?.branch ?? null;
   if (panel.gitStatus) repoKnownRef.current = panel.gitStatus.isRepo;
   const repoKnown = panel.gitStatus?.isRepo ?? repoKnownRef.current;
-  // Icon-only tabs below this width keep the three labels + actions from
-  // colliding at the minimum docked panel width (360–430px).
-  const compactTabs = layout.width < 430;
+  // Body controls keep the legacy width threshold; tab density follows the
+  // real available space in the header (window controls, actions, plugins).
+  const compactControls = layout.width < 430;
+  const tabContentKey = `${visibleTabIds
+    .map((id) => `${id}:${t(PANEL_TAB_KEYS[id])}`)
+    .join('|')}|${pluginTabs
+    .map((entry) => `${entry.key}:${pluginLabel(entry.plugin, entry.titleKey, entry.title)}`)
+    .join('|')}|${pendingChanges}`;
+  const { compact: compactTabs, trackRef: tabStripRef } = useResponsiveTabStripCompact({
+    contentKey: tabContentKey,
+    fallbackCompact: compactControls,
+  });
   // Order/set/compact signature: any change re-measures the sliding indicator.
   const tabStripLayoutKey = `${compactTabs ? 'compact' : 'wide'}:${visibleTabIds.join('|')}:${pluginTabs.map((entry) => entry.key).join('|')}:${pluginDockTabOrder.join('|')}:${pendingChanges}`;
 
@@ -775,7 +892,7 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
             currentBranch={branch}
             ahead={panel.gitStatus?.ahead ?? 0}
             behind={panel.gitStatus?.behind ?? 0}
-            compact={compactTabs}
+            compact={compactControls}
             onChanged={handleBranchChanged}
             onRefresh={refreshAll}
           />
@@ -824,6 +941,7 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
               layoutKey={tabStripLayoutKey}
               recipeComponent="code.tab.strip"
               containerRef={sortable.containerRef}
+              trackRef={tabStripRef}
               role="tablist"
               aria-label={t('code:panel.tablist')}
               onMouseDown={(event) => {
@@ -995,7 +1113,7 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
                         });
                       }
                 }
-                compact={compactTabs}
+                compact={compactControls}
                 className="min-h-0 flex-1"
               />
             ) : (
@@ -1019,6 +1137,7 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
           />
         ) : (
           <FileTree
+            key={workspaceId}
             entries={treeEntries}
             loading={panel.filesLoading}
             error={panel.filesError}
@@ -1044,6 +1163,7 @@ export function CodePanel({ layout: hostLayout = 'code' }: { layout?: 'chat' | '
             onExpandAll={handleExpandAll}
             onCollapseAll={handleCollapseAll}
             onAction={handleFileAction}
+            onMoveEntries={handleMoveEntries}
             className="min-h-0 flex-1"
           />
         )}
