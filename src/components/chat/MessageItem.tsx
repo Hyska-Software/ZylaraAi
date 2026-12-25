@@ -358,6 +358,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
       bubbleNarration.length > 0 ||
       bubbleProgressUpdates.length > 0 ||
       messageArtifacts.length > 0);
+  const showsAgentBubbles = message.status !== 'error' && hasBubblePayload;
 
   const usage = message.usage;
   const totalTokens =
@@ -426,7 +427,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
           />
         ) : null}
 
-        {message.status !== 'error' && agentBubbleFormat && hasBubblePayload ? (
+        {showsAgentBubbles ? (
           <AgentBubbleContent
             content={message.content}
             narration={bubbleNarration}
@@ -452,6 +453,7 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
             phase={phase}
             startedAt={startedAt}
             bubbleFormat
+            className={showsAgentBubbles ? 'mt-1.5' : undefined}
           />
         ) : null}
 
@@ -543,8 +545,8 @@ const AssistantMessageItem = memo(function AssistantMessageItem({
             <AttachmentChips attachments={attachments} className="mt-3" />
           </Slot>
         ) : null}
-        {/* Source chips are a Chat surface; the Code layout has no sources panel. */}
-        {citations.length > 0 && layoutMode !== 'code' ? (
+        {/* Source chips are a Chat surface; Code and Agents have no sources panel. */}
+        {citations.length > 0 && layoutMode === 'chat' ? (
           <Slot name="chat.message.citations.frame" owner={owner}>
             <CitationChips citations={citations} className="mt-3" />
           </Slot>

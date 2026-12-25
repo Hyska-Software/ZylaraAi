@@ -425,6 +425,19 @@ describe('MessageItem — diferenças do layout Code', () => {
     expect(container.querySelector('img[src*="zylara-mark"]')).not.toBeNull();
     expect(screen.getByText('tauri.app')).toBeTruthy();
   });
+
+  it.each([true, false])(
+    'omite os chips de fontes no layout Agentes (bolhas: %s)',
+    (bubbles) => {
+      setAgentBubbleFormat(bubbles);
+      useUiStore.setState({ layoutMode: 'agent' });
+
+      renderMessage(cited);
+
+      expect(screen.getByText('Resposta com fontes.')).toBeTruthy();
+      expect(screen.queryByText('tauri.app')).toBeNull();
+    },
+  );
 });
 
 describe('MessageItem — execução separada por resposta', () => {
@@ -684,6 +697,48 @@ describe('MessageItem — modo silencioso no layout Agentes', () => {
     expect(screen.queryByRole('button', { name: /Trabalhou/ })).toBeNull();
     expect(screen.queryByText(/Trabalhou por/)).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('separa a pílula de trabalho da última bolha no formato em bolhas', () => {
+    setAgentBubbleFormat(true);
+    const { container, unmount } = render(
+      <MessageItem
+        message={quietAssistant({
+          content: '',
+          toolCalls: [
+            {
+              id: 'progress-spacing',
+              name: 'progress_update',
+              arguments: JSON.stringify({ message: 'Vou consultar as páginas de tecnologia.' }),
+              status: 'done',
+              result: 'ok',
+            },
+          ],
+          trace: [{ durationMs: 1_000, toolCalls: 1 }],
+        })}
+        isStreaming
+        isGroupStart
+        streamPhase="tool"
+        streamStartedAt={Date.now()}
+      />,
+    );
+
+    expect(container.querySelector('[data-agent-bubble-kind="progress"]')).not.toBeNull();
+    const status = screen.getByRole('status', { name: 'Trabalhando…' });
+    expect(status.parentElement?.parentElement?.className).toContain('mt-1.5');
+    unmount();
+
+    render(
+      <MessageItem
+        message={quietAssistant({ content: '', toolCalls: [], trace: [] })}
+        isStreaming
+        isGroupStart
+        streamPhase="starting"
+        streamStartedAt={Date.now()}
+      />,
+    );
+    const loneStatus = screen.getByRole('status', { name: 'Trabalhando…' });
+    expect(loneStatus.parentElement?.parentElement?.className ?? '').not.toContain('mt-1.5');
   });
 
   it('restaura o mostrador de passos quando a configuração é ativada', () => {
