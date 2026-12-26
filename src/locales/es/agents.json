@@ -712,6 +712,7 @@
     "title": "Zylara está controlando la computadora · {{backend}}",
     "active": "Zylara está controlando la computadora",
     "activeShort": "Controlando",
+    "watchLive": "Ver en vivo",
     "stopAria": "Detener computer use",
     "stop": "Detener",
     "stopped": "Computer use interrumpido",
@@ -730,6 +731,9 @@
     "actions": {
       "controlTaken": "Tomaste el control",
       "controlReleased": "Control devuelto al agente",
+      "modeChanged": "Cambió el modo del ordenador",
+      "paused": "Pausó al agente",
+      "resumed": "Reanudó al agente",
       "observe": "Observó la pantalla o la página",
       "act": "Acción",
       "actUnknown": "Realizó una acción en el ordenador",
@@ -757,6 +761,28 @@
       "extract": "Leyó la página",
       "tabs": "Enumeró las pestañas",
       "browserDownload": "Descargó un archivo"
+    }
+  },
+  "computerLive": {
+    "aria": "Sesión en vivo del ordenador de {{name}}",
+    "title": "Sesión en vivo",
+    "connecting": "Conectando a la vista en vivo…",
+    "surfaceError": "No se pudo mostrar la vista en vivo.",
+    "browserIdle": "El navegador controlado no está abierto.",
+    "openInPanel": "Abrir en el panel",
+    "desktopAlt": "Escritorio en vivo de {{name}}",
+    "browserAlt": "Página en vivo controlada por {{name}}",
+    "hide": "Ocultar visor en vivo",
+    "actionError": "No se pudo aplicar la acción en el ordenador",
+    "status": {
+      "live": "En vivo",
+      "observing": "Observando",
+      "acting": "Ejecutando",
+      "awaitingApproval": "Esperando aprobación"
+    },
+    "overlay": {
+      "observing": "Observando la pantalla",
+      "awaitingApproval": "Esperando tu aprobación"
     }
   },
   "desktopViewer": {
@@ -903,6 +929,10 @@
   "screen": {
     "youControl": "Tienes el control",
     "paused": "En pausa",
+    "pauseAgent": "Pausar agente",
+    "resumeAgent": "Reanudar agente",
+    "agentPaused": "Agente en pausa",
+    "agentResumed": "Agente reanudado",
     "confirmEnvironmentTitle": "¿Cambiar entorno?",
     "confirmComputer": "¿Activar el control de la computadora para {{name}}? Toda acción de ratón/teclado sigue exigiendo aprobación.",
     "confirmBrowser": "¿Permitir que {{name}} use un navegador controlado? Las descargas y acciones de página siguen sujetas a aprobación.",
@@ -945,6 +975,37 @@
     "noSchedules": "Aún no hay programaciones",
     "schedules_one": "{{count}} programación",
     "schedules_other": "{{count}} programaciones",
+    "computerMode": {
+      "title": "Modo del ordenador",
+      "description": "Se aplica a esta conversación. Las conversaciones nuevas heredan el modo de permiso del agente; esta elección no cambia los permisos de archivos ni de shell.",
+      "explicit": "Definido en esta conversación",
+      "inherited": "Heredado",
+      "saved": "Modo del ordenador: {{mode}}",
+      "saveError": "No se pudo cambiar el modo del ordenador",
+      "confirmTitle": "¿Activar el control automático del ordenador?",
+      "confirmDescription": "El agente hará clic, escribirá y navegará sin pedir aprobación en cada acción. Las reglas explícitas de denegación, las listas de aplicaciones y dominios, el bloqueo de ventanas sensibles, la pausa/toma de control y los límites siguen vigentes. Actívalo solo para tareas de confianza.",
+      "confirmLabel": "Activar automático",
+      "disabled": {
+        "noConversation": "Abre una conversación para elegir cómo puede usar el ordenador el agente.",
+        "noCapability": "Activa primero el control del ordenador o del navegador para este agente.",
+        "unavailable": "Activa el control del ordenador y abre una conversación para elegir un modo.",
+        "readOnly": "El modo de permiso de solo lectura no permite el control automático del ordenador."
+      },
+      "modes": {
+        "observe": {
+          "title": "Observar",
+          "description": "El agente puede mirar la pantalla y las páginas, pero no puede hacer clic, escribir ni navegar."
+        },
+        "ask": {
+          "title": "Preguntar en cada acción",
+          "description": "Cada clic, tecla o navegación necesita tu aprobación; los permisos por aplicación o sitio para esta sesión o agente siguen aplicándose."
+        },
+        "auto": {
+          "title": "Automático",
+          "description": "El agente actúa sin avisos por acción; las listas de bloqueo, las ventanas sensibles, la pausa y los límites siguen vigentes."
+        }
+      }
+    },
     "environments": {
       "auto": {
         "title": "Automático",

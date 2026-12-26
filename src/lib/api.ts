@@ -45,7 +45,10 @@ import type {
   AudioModelDownloadEvent,
   AudioModelDownloadResult,
   ComputerActionRecord,
+  ComputerControlStatus,
   ComputerControlTarget,
+  ComputerLiveActivity,
+  ComputerMode,
   ComputerPreview,
   ComputerSession,
   BrowserFrame,
@@ -648,7 +651,11 @@ export const api = {
   computerOpenStream: (conversationId: string, interactive: boolean) =>
     invoke<string>('computer_open_stream', { conversationId, interactive }),
   computerControlStatus: (conversationId: string) =>
-    invoke<{ paused: boolean; takenOver: boolean; target: string; generation: string | null }>('computer_control_status', { conversationId }),
+    invoke<ComputerControlStatus>('computer_control_status', { conversationId }),
+  computerLiveState: (conversationId: string) =>
+    invoke<ComputerLiveActivity | null>('computer_live_state', { conversationId }),
+  setComputerMode: (conversationId: string, mode: ComputerMode) =>
+    invoke<ComputerControlStatus>('set_computer_mode', { conversationId, mode }),
   computerStartLocalStream: (conversationId: string, streamId: string, onFrame: (frame: { dataUrl: string; width: number; height: number; capturedAt: number }) => void) => {
     const channel = new Channel<{ dataUrl: string; width: number; height: number; capturedAt: number }>();
     channel.onmessage = onFrame;

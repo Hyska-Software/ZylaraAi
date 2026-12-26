@@ -1,13 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { listen } from '@tauri-apps/api/event';
 
-export interface ComputerControlEvent {
-  conversationId: string;
-  paused: boolean;
-  takenOver: boolean;
-  target: string;
-  generation: string | null;
-}
+import type { ComputerControlStatus } from '@/lib/types';
+
+export type ComputerControlEvent = ComputerControlStatus;
 
 export function useComputerControlEvents(conversationId: string | null, onChange: (event: ComputerControlEvent) => void) {
   const callback = useRef(onChange);

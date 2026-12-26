@@ -81,16 +81,19 @@ describe('MermaidBlock', () => {
     await screen.findByRole('img', { name: 'Diagrama Mermaid' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Aumentar zoom' }));
-    expect(screen.getByText('125%')).toBeTruthy();
-    expect(content().style.transform).toContain('scale(1.25)');
+    expect(await screen.findByText('125%')).toBeTruthy();
+    await waitFor(() => expect(content().style.transform).toContain('scale(1.25)'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Diminuir zoom' }));
-    expect(screen.getByText('100%')).toBeTruthy();
+    expect(await screen.findByText('100%')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Aumentar zoom' }));
+    expect(await screen.findByText('125%')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Ajustar à visualização' }));
-    expect(screen.getByText('100%')).toBeTruthy();
-    expect(content().style.transform).not.toContain('scale(1.25)');
+    await waitFor(() => {
+      expect(screen.getByText('100%')).toBeTruthy();
+      expect(content().style.transform).not.toContain('scale(1.25)');
+    });
   });
 
   it('zooms toward the pointer with the mouse wheel', async () => {
@@ -103,7 +106,7 @@ describe('MermaidBlock', () => {
       clientY: 40,
     });
 
-    expect(screen.queryByText('100%')).toBeNull();
+    await waitFor(() => expect(screen.queryByText('100%')).toBeNull());
     expect(content().style.transform).toMatch(/translate\([-\d.]+px, [-\d.]+px\) scale\(/);
   });
 

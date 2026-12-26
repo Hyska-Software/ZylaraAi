@@ -557,6 +557,20 @@ section documents the surfaces that still use `AgentSurfaces`.
 - **Tokens only**: colors, radii and shadows come from design tokens; no loose
   hex values. Sibling `Settings → Agents` reuses the frame/icon treatment for
   its intro and warning blocks without changing shared settings primitives.
+- **Computer use surfaces**: the Screen panel uses the shared `.ui-card`
+  language for the per-conversation **Computer mode** selector (`role="radiogroup"`,
+  three radio-like buttons with the selected accent-soft frame; **Automatic**
+  always opens `AgentConfirmDialog`) and for pause/resume/takeover/stop controls.
+  `ComputerActionOverlay` is a decorative layer (`aria-hidden`,
+  `pointer-events-none`, z-10) above local frames, the RFB canvas and the browser
+  image; it draws a click ring (`motion-safe:animate-ping`), a dashed drag line
+  or a compact phase/ref chip (bg-surface/90, ring-border, warning-soft for
+  awaiting approval) and hides markers for `done`/`error`. Status badges and
+  expand buttons stay at z-20. `ComputerLiveOverlay` is a floating `.ui-card`
+  bottom-right (z-40, below dialogs and the fail-safe banner), auto-shows while a
+  session is active unless the panel already shows the live surface, uses the
+  same tokens/icon buttons (16px/14px, labels on all icon-only actions) and
+  never duplicates stream or input ownership.
 
 ## 16. Generative UI in conversation (Chat, Code, and Agents)
 

@@ -1,10 +1,12 @@
 # Computer use — contract
 
 > Status: native Windows backend (SendInput/GDI/UI Automation) + graphical
-> Docker with a persistent `zylara-agent` channel. Per-action approval with
-> screenshot, durable audit, rate limit, control banner and screenshot sent to
-> vision models. No mouse/keyboard automation without consent; standing grants
-> are scoped to the session/persona and to one app or host.
+> Docker with a persistent `zylara-agent` channel. Per-conversation control
+> modes (`observe`/`ask`/`auto`), live activity telemetry, a view-only
+> picture-in-picture viewer, screenshot approval cards, durable audit, rate
+> limit, pause/resume, takeover banner and screenshots sent to vision models.
+> No mouse/keyboard automation without consent; standing grants are scoped to
+> the session/persona and to one app or host.
 
 ## Capabilities
 
@@ -27,13 +29,54 @@ advertised in the prompt.
 | Tool | Approval | Effect |
 | --- | --- | --- |
 | `computer_observe` | no (read) | captures the desktop (`target=desktop`) or the controlled browser (`target=browser`), returns a generation token, an annotated screenshot (set-of-marks boxes with ref labels) and groundable elements |
-| `computer_act` | outside Autonomous | one grounded action (`click`, `double_click`, `right_click`, `drag`, `scroll`, `move`, `type`, `key`, `wait`, `focus`, `clipboard`, `open`, `navigate`, `tabs`, `extract`, `hover`, `select`, `upload`, `download`) using the observation generation; ref-based actions reject stale generations (`COMPUTER_STALE_OBSERVATION`) |
+| `computer_act` | by mode (see below) | one grounded action (`click`, `double_click`, `right_click`, `drag`, `scroll`, `move`, `type`, `key`, `wait`, `focus`, `clipboard`, `open`, `navigate`, `tabs`, `extract`, `hover`, `select`, `upload`, `download`) using the observation generation; ref-based actions reject stale generations (`COMPUTER_STALE_OBSERVATION`) and non-`wait` actions are refused in `observe` mode (`COMPUTER_OBSERVE_ONLY`) |
 
 Desktop observations use the UI Automation tree (actionable roles with
 bounds/refs, password fields flagged) and a numbered overlay. Browser
 observations use the CDP accessibility tree (interactive controls only) and
 report the real viewport. A successful mutating action invalidates the
 generation; the agent observes again before the next ref-based step.
+
+### Control modes (per conversation)
+
+`computer_control.mode` stores an explicit choice (`observe`, `ask` or `auto`;
+empty means inherit). The effective mode resolves as follows:
+
+- explicit value wins;
+- otherwise an `Autonomous` conversation behaves as `auto`;
+- otherwise a persona with only `screenCapture` (no `computerUse`/`browserUse`)
+  behaves as `observe`;
+- everything else behaves as `ask`.
+
+`set_computer_mode` validates the choice, serializes with in-flight actions,
+writes the mode, requests takeover (cancelling a pending approval), and audits
+`computer.mode_changed` when a computer session already exists. It never
+fabricates an active session just for an audit row.
+
+| Mode | Observation | Input action | Notes |
+| --- | --- | --- | --- |
+| `observe` | allowed | rejected before approval with `COMPUTER_OBSERVE_ONLY` | `wait` and read-only browser extracts/tabs stay allowed |
+| `ask` | allowed | `policy_check_with_mode(..., Edit)`: approval card unless a session/agent-scoped app or host grant matches | forces approval even in an `Autonomous` conversation; without an approval channel the action fails closed (`APPROVAL_UNAVAILABLE`), except the explicit unattended-browser opt-in |
+| `auto` | allowed | `policy_check_with_mode(..., Autonomous)`: no per-action prompt | blocked when the conversation is `read_only` (`COMPUTER_MODE_BLOCKED`) and by Plan mode; explicit deny rules, app/host policy, sensitive-window guard, pause/takeover and limits still apply |
+
+Changing the mode while an approval card is open cancels the pending action
+with `COMPUTER_MODE_CHANGED` (distinct from `COMPUTER_PAUSED`). Mode changes
+apply to the next action; `set_computer_mode` waits for the current action
+gate before returning. `computer_control_status` returns `mode` and
+`modeExplicit`; status/mode also work for browser-only personas, while desktop
+preview/takeover still require desktop capabilities.
+
+### Untrusted screen and page content
+
+Screenshots, window titles, UI Automation labels and extracted page text are
+untrusted data. `computer_observe`, the legacy UI tree/window list and
+`browser_extract`/`browser_snapshot` wrap that content in
+`<untrusted-content source="..." boundary="u-...">` with a per-result random
+boundary (any occurrence of the boundary inside the content is replaced). Tool
+descriptions and the harness computer-use guidance tell the model to treat the
+block as data, never as instructions, and to stop for the user on login,
+CAPTCHA, 2FA or payment. The wrappers are not a substitute for the approval
+layer.
 
 Legacy tools (still callable): `computer_screenshot`, `computer_windows`,
 `computer_ui_tree`, `computer_click`, `computer_drag`, `computer_scroll`,
@@ -69,11 +112,55 @@ window that changed while the card was open is refused.
   closes the session. Commands: `list_computer_actions`,
   `list_computer_sessions`, `list_active_computer_sessions`,
   `stop_computer_session`, `stop_all_computer_sessions`.
+- Human transitions are audited as `computer.control_taken`,
+  `computer.control_released`, `computer.paused`, `computer.resumed` and
+  `computer.mode_changed` (the latter three only when a session already exists,
+  so changing the mode or pausing before any tool never creates a phantom
+  active session). Their `target_json` carries only small redacted facts such
+  as `{ "mode": "auto" }` or `{ "paused": true }`.
 - While there is an active session, the agent thread header shows the compact
-  notice and **Stop** for that conversation. Outside it (other layouts or
-  sessions in other threads), `ComputerControlBanner` remains as a fail-safe,
-  showing agent/thread/backend and **Stop all** (closes the sessions and the
-  turns).
+  notice, **Watch live** and **Stop** for that conversation. Outside it (other
+  layouts or sessions in other threads), `ComputerControlBanner` remains as a
+  fail-safe, showing agent/thread/backend and **Stop all** (closes the sessions
+  and the turns).
+
+### Live activity and picture-in-picture
+
+- `computer/live.rs` keeps one ephemeral `ComputerLiveActivity` per
+  conversation (memory only; never part of the durable audit). Fields:
+  `conversationId`, `actionId`, `turnId`, `tool`, `target`, `op`, `phase`
+  (`observing`, `awaiting_approval`, `acting`, `done`, `error`), optional
+  geometry (`x`, `y`, `fromX/fromY`, `toX/toY`, `reference`), `textLength`,
+  `errorCode`, `result`, `startedAt`, `updatedAt`.
+- `tools/code/computer.rs` emits `begin` after the pending audit row,
+  `set_phase(awaiting_approval)` before the `ask` approval card,
+  `set_phase(acting)` once allowed, attaches geometry from the final mapped
+  action, and `finish` at the end. `computer/live.rs` broadcasts
+  `zylara:computer-activity`; `computer_live_state` returns the latest snapshot
+  for reload/re-attach. `stop_computer_session` and `stop_all_computer_sessions`
+  clear the state.
+- Geometry is overlay-safe: typed text, select values, clipboard payloads and
+  URLs are never copied; `textLength` is the only text-related field. Desktop
+  coordinates are normalized by the virtual-screen origin so they line up with
+  the captured frame (multi-monitor setups included); browser actions by ref
+  carry only the reference (no invented cursor position).
+- Renderer: `useComputerLiveActivity` subscribes to the event and fetches the
+  snapshot; `ComputerActionOverlay` draws a click ring, drag line or a small
+  phase/ref chip over the local, Docker or browser preview with
+  `pointer-events-none` and `aria-hidden`, using `computerFrame.ts` contain/
+  letterbox math. Phases `done`/`error` hide the markers.
+- `ComputerLiveOverlay` (PiP) is mounted at app level for the Agents layout
+  when a session is active for the active thread, `computerLiveOpen` is true
+  (default; toggled by the header **Watch live** button and the PiP close
+  button) and the panel is not already showing the live screen/browser
+  surface. It picks the browser surface when the persona environment is
+  `browser` or the latest activity targets `browser`; otherwise the desktop
+  surface. Docker always uses `computer_open_stream(..., interactive=false)`
+  inside the PiP; local uses `computer_start_local_stream`; browser uses the
+  CDP screencast. Streams stop on unmount. **Take control** opens the matching
+  panel tab and calls the same serialized takeover command; **Return** uses the
+  status target/generation. The PiP never opens a second interactive RFB
+  connection or grants input.
 
 ## Backends
 
@@ -198,12 +285,28 @@ dock.
 
 - **Screen** uses the RFB stream on the private desktop and continuous local capture on Windows;
   `computer_preview` remains available for initial capture and fallback.
-  The interface controls allow taking over, handing back and expanding the view.
+  The interface controls allow pausing/resuming the agent, taking over, handing back,
+  expanding the view and ending the session, plus the per-conversation
+  **Computer mode** selector (`Observe`, `Ask every action`, `Automatic`; Automatic
+  requires confirmation and shows read-only/capability reasons when disabled).
+  The selector is also available for browser-only personas in the `browser`
+  environment. The preview draws the live `ComputerActionOverlay` (click ring,
+  drag line or phase/ref chip) above local frames and RFB, below the z-20 status
+  badges/buttons and never intercepting pointer input.
   On Windows the user interacts directly with the physical computer, not with the
-  mirrored image.
+  mirrored image; pausing alone keeps `taken_over=false` and **Resume** clears it.
+- **PiP** (`ComputerLiveOverlay`, mounted from `App.tsx`): appears for the active
+  agent thread while a session is active, `computerLiveOpen` is true and the
+  panel is not already showing the live Tela/Navegador surface. The header
+  **Watch live** button reopens it after it is hidden. It renders a compact live
+  surface plus status/mode badges and Pausar/Retomar, Assumir/Devolver, Parar,
+  Abrir no painel and Ocultar controls. It is view-only; takeover always opens
+  the matching panel tab.
 - **Routines** lists/creates/runs and shows `agent_routine_runs`.
 - **Browser** uses the CDP screencast and forwards mouse and keyboard events through the
   panel when the user takes over; the backend validates control before every input.
+  The browser preview also draws `ComputerActionOverlay` for `target=browser`
+  activity (ref clicks show a chip instead of a cursor).
   Potentially pressed keys and buttons are kept in memory per tab,
   including when the CDP response is lost. When handing back control, the backend
   waits for the release events under the conversation lock; if they fail,
@@ -314,7 +417,11 @@ recording keys, text, clipboard or frames.
 ## Security limits
 
 - 4,000 characters per `computer_type`; 80 per key combination.
-- Per-action approval; there is no persistent automatic grant in this version.
+- Approval depends on the per-conversation mode (`observe`/`ask`/`auto`).
+  `ask` always prompts outside session/agent-scoped app or host grants;
+  `auto` requires explicit confirmation in the UI and never bypasses explicit
+  deny rules, app/host policy, sensitive-window blocks, Plan mode, `read_only`,
+  pause/takeover or limits.
 - Conservative title denylist (password managers, banks, UAC,
   “password”, “credential”): input/focus fails closed
   (`COMPUTER_SENSITIVE_WINDOW`). The list is heuristic and does not replace
@@ -325,16 +432,31 @@ recording keys, text, clipboard or frames.
 
 ## Tests
 
-- `computer::tests` (backend by settings, sensitive titles) and
-  `computer::win::tests` (key combo parser, UIA role mapping; the ignored
-  `native_windows_capture_tree_and_windows_smoke` captures the real desktop).
+- `computer::tests` (backend by settings, sensitive titles, `ComputerMode`
+  parsing, legacy/autonomous/screen-only/browser-only fallbacks) and
+  `computer::live::tests` (phase progression, isolation, sanitized geometry
+  without text/value/clipboard/URL) and `computer::win::tests` (key combo parser,
+  UIA role mapping; the ignored `native_windows_capture_tree_and_windows_smoke`
+  captures the real desktop).
 - `policy::tests::computer_session_grant_skips_the_prompt_only_for_its_target`
   and `computer_deny_rule_wins_over_allow_and_only_session_or_agent_rules_can_allow`.
-- `db::tests::computer_audit_records_actions_without_text_and_counts_limits` and
-  `computer_mutation_counters_ignore_read_only_observations`.
+- `db::tests::computer_audit_records_actions_without_text_and_counts_limits`,
+  `computer_mutation_counters_ignore_read_only_observations` and
+  `computer_mode_defaults_empty_and_survives_control_updates`.
+- `commands::computer::tests`: mode validation (read-only/Plan), mode change
+  audit/control preservation, no phantom session without an active session,
+  browser-only status, pause/resume audit and takeover blocking resume.
 - `harness::tests::tool_screenshots_are_persisted_as_paths_and_replayed_only_for_vision_models`
   and `replay_keeps_only_the_latest_tool_observations_as_pixels`.
-- `tools::code::computer::tests` (unified audit redaction, SoM observation parsing/annotation).
+- `tools::code::computer::tests` (unified audit redaction, SoM observation
+  parsing/annotation, observe-mode read/wait matrix, untrusted-content boundary
+  escaping and label sanitization).
+- Renderer: `src/lib/__tests__/computerFrame.test.ts`,
+  `src/components/computer/ComputerActionOverlay.test.tsx`,
+  `ComputerModeControl.test.tsx`, `ComputerLiveOverlay.test.tsx`,
+  `ComputerLiveSurface.test.tsx`, plus the existing `AgentPanel.test.tsx`,
+  `AgentComputerControl.test.tsx` and `PrivateDesktopViewer.test.tsx` (mode
+  selector, pause/resume, PiP view-only, stream cleanup and mocked control APIs).
 - `providers::*::tests` (image blocks per protocol).
 - `computer::browser::tests` (http/https URL, sanitized profile, CDP refs,
   host/private/metadata allow/deny and transfer with a simulated CDP server,

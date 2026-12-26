@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/api', () => ({ api: mocks }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { useUiStore } from '@/lib/store';
 import { AgentComputerControl } from './AgentComputerControl';
 
 const session = {
@@ -40,6 +41,15 @@ describe('AgentComputerControl', () => {
     await waitFor(() => expect(mocks.stopComputerSession).toHaveBeenCalledWith('conv-1'));
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Computer use ativo' })).toBeNull());
     expect(mocks.stopComputerSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('reopens the live viewer from the header control', async () => {
+    useUiStore.setState({ computerLiveOpen: false });
+    render(<AgentComputerControl conversationId="conv-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Assistir ao vivo' }));
+    expect(useUiStore.getState().computerLiveOpen).toBe(true);
+    expect(mocks.stopComputerSession).not.toHaveBeenCalled();
   });
 
   it('does not show a session that belongs to another conversation', async () => {

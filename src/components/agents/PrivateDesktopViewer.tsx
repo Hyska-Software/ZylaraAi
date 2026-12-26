@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Expand, Minimize2, RefreshCw } from 'lucide-react';
 
@@ -14,10 +14,12 @@ interface Props {
   busy: boolean;
   onTakeControl: () => void;
   onReleaseControl: () => void;
+  /** Non-interactive layer rendered above the RFB canvas (live activity). */
+  overlay?: ReactNode;
 }
 
 /** One mounted viewer is resized in place when expanded; it never starts a second desktop. */
-export function PrivateDesktopViewer({ conversationId, agentName, interactive, busy, onTakeControl, onReleaseControl }: Props) {
+export function PrivateDesktopViewer({ conversationId, agentName, interactive, busy, onTakeControl, onReleaseControl, overlay }: Props) {
   const { t } = useTranslation('agents');
   const target = useRef<HTMLDivElement>(null);
   const clientRef = useRef<RFB | null>(null);
@@ -136,6 +138,7 @@ export function PrivateDesktopViewer({ conversationId, agentName, interactive, b
       </div>
       <div className={cn('relative bg-background', expanded ? 'min-h-0 flex-1' : 'aspect-video')}>
         <div ref={target} aria-label={t('desktopViewer.desktopOf', { name: agentName })} className="absolute inset-0 overflow-hidden" />
+        {overlay}
         {status !== 'connected' ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background p-4 text-center text-[12px] text-foreground-muted">
             <span>{status === 'connecting' ? t('desktopViewer.connectingDesktop') : t('desktopViewer.connectError')}</span>

@@ -729,6 +729,30 @@ Full contract: `docs/COMPUTER.md`.
 - `RiskClass::Computer` asks for approval outside Autonomous; the card
   shows the screenshot/target and only offers allow once/deny; without an approval
   channel the tool fails closed.
+- Per-conversation computer mode in `computer_control.mode`
+  (`observe`/`ask`/`auto`; empty inherits, with `Autonomous → auto` and
+  screen-only personas → `observe`): `observe` rejects input with
+  `COMPUTER_OBSERVE_ONLY`, `ask` forces the approval card even in an Autonomous
+  thread (scoped grants still apply), `auto` skips the prompt but keeps explicit
+  deny rules, app/host policy, sensitive-window guard, pause/takeover, limits
+  and Plan/`read_only` blocks. Changing the mode cancels a pending approval with
+  `COMPUTER_MODE_CHANGED`; `setComputerMode` audits `computer.mode_changed` only
+  when a session already exists.
+- Pause/resume (`setComputerPaused`) is exposed in the Screen panel and PiP and
+  audited as `computer.paused`/`computer.resumed` (only with an active session).
+- Ephemeral live telemetry (`computer/live.rs`, event
+  `zylara:computer-activity`, snapshot `computer_live_state`) drives
+  `ComputerActionOverlay`: click rings, drag lines and phase/ref chips with no
+  text, clipboard, select values or URLs. Desktop points are normalized by the
+  virtual-screen origin; phases `done`/`error` hide markers.
+- `ComputerLiveOverlay` (PiP in `App.tsx`, `uiStore.computerLiveOpen` default
+  true) shows the active thread's live desktop local/Docker or browser surface
+  view-only, hides when the panel already shows the live surface, and exposes
+  pause/resume, takeover/return, stop and hide. RFB there is always
+  `interactive=false`; takeover opens the matching panel tab.
+- Screen/browser/UI-tree observations are wrapped as untrusted content with a
+  random boundary (`<untrusted-content>`); tool descriptions and harness
+  guidance forbid following instructions found in screens/pages.
 - Every action has a session/record in `computer_sessions`/`computer_actions`, without
   typed text or screenshot bytes; rate limit per turn/hour.
 - `computer_screenshot` becomes an image for vision models (max 2/turn,
@@ -785,6 +809,16 @@ Full contract: `docs/DOCKER.md`.
   continuous local capture on Windows; `computer_preview` is the initial capture without
   model/DB. `computer_take_control`/`release_computer_control` serialize the
   transfer and the pause blocks tools in the backend (`COMPUTER_PAUSED`).
+  Pause/Resume and the per-conversation **Computer mode** selector
+  (`ComputerModeControl`: Observar / Perguntar a cada ação / Automático, with
+  confirmation for Automático) live in the Screen card and also work for
+  browser-only personas; the live activity overlay (click ring/drag/ref chip)
+  is drawn above the preview.
+- PiP: `ComputerLiveOverlay` (mounted in `App.tsx`) renders a view-only live
+  surface for the active agent session unless the panel is already showing the
+  live Tela/Navegador tab; header **Watch live** reopens it after hiding. It
+  never creates a second interactive RFB connection; takeover routes to the
+  panel.
 - Every action writes `computer_actions` as `pending` before executing and closes as
   `ok`/`error`; boot marks pending ones as `interrupted`.
 - Graphical container per conversation (not global), with no published graphical port;

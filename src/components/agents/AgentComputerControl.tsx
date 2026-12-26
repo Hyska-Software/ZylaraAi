@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MonitorStop, Square } from 'lucide-react';
+import { Eye, MonitorStop, Square } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { IconButton } from '@/components/ui';
 import { useActiveComputerSessions } from '@/components/computer/useActiveComputerSessions';
 import { api } from '@/lib/api';
+import { useUiStore } from '@/lib/store';
 
 /**
  * Compact computer-use status for the agent thread topbar.
@@ -17,6 +18,7 @@ import { api } from '@/lib/api';
 export function AgentComputerControl({ conversationId }: { conversationId: string }) {
   const { t } = useTranslation('agents');
   const { sessions, clear } = useActiveComputerSessions();
+  const setComputerLiveOpen = useUiStore((state) => state.setComputerLiveOpen);
   const [busy, setBusy] = useState(false);
   const session = sessions.find((entry) => entry.conversationId === conversationId);
   if (!session) return null;
@@ -46,6 +48,15 @@ export function AgentComputerControl({ conversationId }: { conversationId: strin
         {t('computerControl.active')}
       </span>
       <span className="text-[11px] font-medium xl:hidden">{t('computerControl.activeShort')}</span>
+      <IconButton
+        label={t('computerControl.watchLive')}
+        title={t('computerControl.watchLive')}
+        size="sm"
+        variant="ghost"
+        onClick={() => setComputerLiveOpen(true)}
+      >
+        <Eye aria-hidden className="size-3.5" strokeWidth={1.75} />
+      </IconButton>
       <IconButton
         label={t('computerControl.stopAria')}
         title={t('computerControl.stop')}

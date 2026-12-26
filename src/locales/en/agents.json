@@ -712,6 +712,7 @@
     "title": "Zylara is controlling the computer · {{backend}}",
     "active": "Zylara is controlling the computer",
     "activeShort": "Controlling",
+    "watchLive": "Watch live",
     "stopAria": "Stop computer use",
     "stop": "Stop",
     "stopped": "Computer use stopped",
@@ -730,6 +731,9 @@
     "actions": {
       "controlTaken": "You took control",
       "controlReleased": "Control returned to the agent",
+      "modeChanged": "Changed the computer mode",
+      "paused": "Paused the agent",
+      "resumed": "Resumed the agent",
       "observe": "Observed the screen or page",
       "act": "Action",
       "actUnknown": "Performed a computer action",
@@ -757,6 +761,28 @@
       "extract": "Read the page",
       "tabs": "Listed browser tabs",
       "browserDownload": "Downloaded a file"
+    }
+  },
+  "computerLive": {
+    "aria": "Live computer session for {{name}}",
+    "title": "Live session",
+    "connecting": "Connecting to the live view…",
+    "surfaceError": "Could not show the live view.",
+    "browserIdle": "The controlled browser is not open.",
+    "openInPanel": "Open in panel",
+    "desktopAlt": "Live desktop of {{name}}",
+    "browserAlt": "Live page controlled by {{name}}",
+    "hide": "Hide live viewer",
+    "actionError": "Could not apply the computer action",
+    "status": {
+      "live": "Live",
+      "observing": "Observing",
+      "acting": "Acting",
+      "awaitingApproval": "Awaiting approval"
+    },
+    "overlay": {
+      "observing": "Observing the screen",
+      "awaitingApproval": "Waiting for your approval"
     }
   },
   "desktopViewer": {
@@ -903,6 +929,10 @@
   "screen": {
     "youControl": "You have control",
     "paused": "Paused",
+    "pauseAgent": "Pause agent",
+    "resumeAgent": "Resume agent",
+    "agentPaused": "Agent paused",
+    "agentResumed": "Agent resumed",
     "confirmEnvironmentTitle": "Change environment?",
     "confirmComputer": "Enable computer control for {{name}}? Every mouse/keyboard action still requires approval.",
     "confirmBrowser": "Let {{name}} use a controlled browser? Downloads and page actions still require approval.",
@@ -945,6 +975,37 @@
     "noSchedules": "No schedule yet",
     "schedules_one": "{{count}} schedule",
     "schedules_other": "{{count}} schedules",
+    "computerMode": {
+      "title": "Computer mode",
+      "description": "Applies to this conversation. New conversations inherit the agent’s permission mode; this choice does not change file or shell permissions.",
+      "explicit": "Set for this conversation",
+      "inherited": "Inherited",
+      "saved": "Computer mode: {{mode}}",
+      "saveError": "Could not change the computer mode",
+      "confirmTitle": "Enable automatic computer control?",
+      "confirmDescription": "The agent will click, type and navigate without asking for each action. Explicit deny rules, app and domain lists, sensitive-window blocks, pause/takeover and limits still apply. Only enable it for tasks you trust.",
+      "confirmLabel": "Enable automatic",
+      "disabled": {
+        "noConversation": "Open a conversation to choose how the agent may use the computer.",
+        "noCapability": "Enable computer or browser control for this agent first.",
+        "unavailable": "Enable computer control and open a conversation to choose a mode.",
+        "readOnly": "Read-only permission mode does not allow automatic computer control."
+      },
+      "modes": {
+        "observe": {
+          "title": "Observe",
+          "description": "The agent can look at the screen and pages, but cannot click, type or navigate."
+        },
+        "ask": {
+          "title": "Ask every action",
+          "description": "Each click, key or navigation needs your approval; app and site grants for this session or agent still apply."
+        },
+        "auto": {
+          "title": "Automatic",
+          "description": "The agent acts without per-action prompts; deny lists, sensitive windows, pause and limits still apply."
+        }
+      }
+    },
     "environments": {
       "auto": {
         "title": "Automatic",

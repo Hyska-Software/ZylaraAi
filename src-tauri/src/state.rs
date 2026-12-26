@@ -283,6 +283,7 @@ impl AppState {
         let settings = crate::config::load_settings(app);
         let data_dir = crate::config::data_dir(app)?;
         crate::computer::browser::init_global(&data_dir);
+        crate::computer::live::init(app.clone());
         let db_path = data_dir.join("zylara.db");
         let db = Arc::new(Db::open(&db_path)?);
         let catalog = CatalogFile::load()?;

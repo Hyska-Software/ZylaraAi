@@ -11,10 +11,18 @@ fn to_error(error: impl std::fmt::Display) -> String {
 }
 
 pub(crate) fn begin_control_audit(state: &AppState, conversation_id: &str, backend: &str, action: &str) -> Result<String, String> {
-    begin_control_audit_db(&state.db, conversation_id, backend, action)
+    begin_control_audit_with_target(&state.db, conversation_id, backend, action, &serde_json::json!({}))
 }
 
-fn begin_control_audit_db(db: &crate::db::Db, conversation_id: &str, backend: &str, action: &str) -> Result<String, String> {
+/// Durable audit row for a human control transition (takeover, release,
+/// pause/resume or mode change). `target` is intentionally small and redacted.
+pub(crate) fn begin_control_audit_with_target(
+    db: &crate::db::Db,
+    conversation_id: &str,
+    backend: &str,
+    action: &str,
+    target: &serde_json::Value,
+) -> Result<String, String> {
     let conversation = db.get_conversation(conversation_id).map_err(to_error)?
         .ok_or_else(|| "COMPUTER_CONVERSATION_NOT_FOUND".to_string())?;
     let now = crate::domain::now_ms();
@@ -25,13 +33,55 @@ fn begin_control_audit_db(db: &crate::db::Db, conversation_id: &str, backend: &s
     };
     let action = db.begin_computer_action(
         &session.id, conversation.agent_id.as_deref(), conversation_id, "human-control",
-        action, action, &serde_json::json!({}), None, "human", now,
+        action, action, target, None, "human", now,
     ).map_err(to_error)?;
     Ok(action.id)
 }
 
 pub(crate) fn finish_control_audit(state: &AppState, id: &str) -> Result<(), String> {
-    state.db.finish_computer_action(id, "ok", None, None, Some("allowed"), Some("human"), crate::domain::now_ms()).map_err(to_error)
+    finish_control_audit_db(&state.db, id)
+}
+
+fn finish_control_audit_db(db: &crate::db::Db, id: &str) -> Result<(), String> {
+    db.finish_computer_action(id, "ok", None, None, Some("allowed"), Some("human"), crate::domain::now_ms()).map_err(to_error)
+}
+
+/// Audits a human transition only when a computer session already exists.
+/// Pausing or changing the mode before any tool runs must never fabricate an
+/// active session (which would surface the live overlay/banner out of nowhere).
+fn begin_active_control_audit(
+    db: &crate::db::Db,
+    conversation_id: &str,
+    action: &str,
+    target: &serde_json::Value,
+) -> Result<Option<String>, String> {
+    let conversation = db
+        .get_conversation(conversation_id)
+        .map_err(to_error)?
+        .ok_or_else(|| "COMPUTER_CONVERSATION_NOT_FOUND".to_string())?;
+    let Some(session) = db
+        .list_computer_sessions(conversation_id)
+        .map_err(to_error)?
+        .into_iter()
+        .find(|session| session.status == "active")
+    else {
+        return Ok(None);
+    };
+    let record = db
+        .begin_computer_action(
+            &session.id,
+            conversation.agent_id.as_deref(),
+            conversation_id,
+            "human-control",
+            action,
+            action,
+            target,
+            None,
+            "human",
+            crate::domain::now_ms(),
+        )
+        .map_err(to_error)?;
+    Ok(Some(record.id))
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -65,6 +115,8 @@ pub struct ComputerControlStatus {
     taken_over: bool,
     target: String,
     generation: Option<String>,
+    mode: String,
+    mode_explicit: bool,
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -135,26 +187,66 @@ pub fn computer_control_status(
     state: State<'_, AppState>,
     conversation_id: String,
 ) -> Result<ComputerControlStatus, String> {
-    let conversation = state.db.get_conversation(&conversation_id).map_err(to_error)?
-        .ok_or_else(|| "COMPUTER_CONVERSATION_NOT_FOUND".to_string())?;
-    if let Some(agent_id) = conversation.agent_id {
-        let agent = state.db.get_agent(&agent_id).map_err(to_error)?
-            .ok_or_else(|| "COMPUTER_AGENT_NOT_FOUND".to_string())?;
-        if !agent.capabilities.computer_use && !agent.capabilities.screen_capture && !agent.capabilities.browser_use {
-            return Err("COMPUTER_CAPABILITY_DENIED".to_string());
-        }
-    }
-    let (paused, taken_over) = state.db.computer_control(&conversation_id).map_err(to_error)?;
-    let target = state.db.computer_control_target(&conversation_id).map_err(to_error)?;
-    let generation = if paused && taken_over && target == "browser" { crate::computer::control::gate(&conversation_id).browser_generation() } else { None };
-    Ok(ComputerControlStatus { conversation_id, paused, taken_over, target, generation })
+    ensure_control_capability(&state, &conversation_id)?;
+    control_status_inner(&state.db, &conversation_id)
+}
+
+fn control_status_inner(
+    db: &crate::db::Db,
+    conversation_id: &str,
+) -> Result<ComputerControlStatus, String> {
+    let (paused, taken_over) = db.computer_control(conversation_id).map_err(to_error)?;
+    let target = db.computer_control_target(conversation_id).map_err(to_error)?;
+    let generation = if paused && taken_over && target == "browser" {
+        crate::computer::control::gate(conversation_id).browser_generation()
+    } else {
+        None
+    };
+    let mode = crate::computer::effective_mode(db, conversation_id).map_err(to_error)?;
+    let mode_explicit = crate::computer::explicit_mode(db, conversation_id).map_err(to_error)?.is_some();
+    Ok(ComputerControlStatus {
+        conversation_id: conversation_id.to_string(),
+        paused,
+        taken_over,
+        target,
+        generation,
+        mode: mode.as_str().to_string(),
+        mode_explicit,
+    })
 }
 
 pub(crate) fn emit_control_status(app: &AppHandle, state: &AppState, conversation_id: &str) {
-    if let (Ok((paused, taken_over)), Ok(target)) = (state.db.computer_control(conversation_id), state.db.computer_control_target(conversation_id)) {
-        let generation = if paused && taken_over && target == "browser" { crate::computer::control::gate(conversation_id).browser_generation() } else { None };
-        let _ = app.emit("zylara:computer-control", ComputerControlStatus { conversation_id: conversation_id.to_string(), paused, taken_over, target, generation });
+    if let Ok(status) = control_status_inner(&state.db, conversation_id) {
+        let _ = app.emit("zylara:computer-control", status);
     }
+}
+
+/// Mode and status are also meaningful for browser-only personas, while
+/// desktop preview/takeover commands keep requiring desktop capabilities.
+fn ensure_control_capability(
+    state: &AppState,
+    conversation_id: &str,
+) -> Result<(), String> {
+    let conversation = state
+        .db
+        .get_conversation(conversation_id)
+        .map_err(to_error)?
+        .ok_or_else(|| format!("COMPUTER_CONVERSATION_NOT_FOUND: `{conversation_id}`"))?;
+    let Some(agent_id) = conversation.agent_id.as_deref() else {
+        return Ok(());
+    };
+    let agent = state
+        .db
+        .get_agent(agent_id)
+        .map_err(to_error)?
+        .ok_or_else(|| crate::i18n::t("computer.errors.agentNotFound"))?;
+    if !agent.capabilities.computer_use
+        && !agent.capabilities.screen_capture
+        && !agent.capabilities.browser_use
+    {
+        return Err(crate::i18n::t("computer.errors.capabilityDenied"));
+    }
+    Ok(())
 }
 
 /// Opens a one-use local bridge to the isolated desktop's RFB server.
@@ -297,23 +389,128 @@ pub async fn set_computer_paused(
     paused: bool,
 ) -> Result<(), String> {
     ensure_computer_capability(&state, &conversation_id)?;
-    let gate = crate::computer::control::gate(&conversation_id);
+    set_computer_paused_inner(&state.db, &conversation_id, paused).await?;
+    emit_control_status(&app, &state, &conversation_id);
+    Ok(())
+}
+
+async fn set_computer_paused_inner(
+    db: &crate::db::Db,
+    conversation_id: &str,
+    paused: bool,
+) -> Result<(), String> {
+    let gate = crate::computer::control::gate(conversation_id);
     let _transition = gate.transition.lock().await;
     if paused {
-        state.db.set_computer_control(&conversation_id, Some(true), None, crate::domain::now_ms()).map_err(to_error)?;
+        db.set_computer_control(conversation_id, Some(true), None, crate::domain::now_ms()).map_err(to_error)?;
         gate.request_takeover();
     }
     let _action = gate.action.lock().await;
-    let (_, taken_over) = state.db.computer_control(&conversation_id).map_err(to_error)?;
+    let (_, taken_over) = db.computer_control(conversation_id).map_err(to_error)?;
     if !paused && taken_over {
         return Err("COMPUTER_CONTROL_HELD: devolva o controle antes de retomar".to_string());
     }
-    state
-        .db
-        .set_computer_control(&conversation_id, Some(paused), None, crate::domain::now_ms())
+    let audit = begin_active_control_audit(
+        db,
+        conversation_id,
+        if paused { "computer.paused" } else { "computer.resumed" },
+        &serde_json::json!({ "paused": paused }),
+    )?;
+    db.set_computer_control(conversation_id, Some(paused), None, crate::domain::now_ms())
         .map_err(to_error)?;
-    emit_control_status(&app, &state, &conversation_id);
+    if let Some(audit) = audit {
+        finish_control_audit_db(db, &audit)?;
+    }
     Ok(())
+}
+
+/// Applies the computer-only mode for one conversation. The write is
+/// serialized with in-flight actions; a pending approval is cancelled through
+/// `request_takeover` before waiting for the action gate.
+#[tauri::command]
+pub async fn set_computer_mode(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    conversation_id: String,
+    mode: String,
+) -> Result<ComputerControlStatus, String> {
+    ensure_control_capability(&state, &conversation_id)?;
+    let requested = crate::computer::ComputerMode::parse(&mode)
+        .ok_or_else(|| format!("COMPUTER_MODE_INVALID: `{mode}` (use observe, ask or auto)"))?;
+    validate_mode_choice(&state.db, &conversation_id, requested)?;
+    set_computer_mode_inner(&state.db, &conversation_id, requested).await?;
+    emit_control_status(&app, &state, &conversation_id);
+    control_status_inner(&state.db, &conversation_id)
+}
+
+fn validate_mode_choice(
+    db: &crate::db::Db,
+    conversation_id: &str,
+    mode: crate::computer::ComputerMode,
+) -> Result<(), String> {
+    let conversation = db
+        .get_conversation(conversation_id)
+        .map_err(to_error)?
+        .ok_or_else(|| "COMPUTER_CONVERSATION_NOT_FOUND".to_string())?;
+    if mode != crate::computer::ComputerMode::Auto {
+        return Ok(());
+    }
+    if conversation.permission_mode == crate::domain::PermissionMode::ReadOnly {
+        return Err("COMPUTER_MODE_BLOCKED: read-only permission mode does not allow automatic computer control".into());
+    }
+    if crate::harness::code::session::plan_mode_active(db, conversation_id).unwrap_or(true) {
+        return Err("COMPUTER_MODE_BLOCKED: Plan mode does not allow automatic computer control".into());
+    }
+    if let Some(agent_id) = conversation.agent_id.as_deref() {
+        let agent = db
+            .get_agent(agent_id)
+            .map_err(to_error)?
+            .ok_or_else(|| "COMPUTER_AGENT_NOT_FOUND".to_string())?;
+        let environment = agent.computer_environment.trim();
+        if environment == "off" {
+            return Err("COMPUTER_DISABLED: computer environment is off".into());
+        }
+        let can_act = if environment == "browser" {
+            agent.capabilities.browser_use
+        } else {
+            agent.capabilities.computer_use || agent.capabilities.browser_use
+        };
+        if !can_act {
+            return Err("COMPUTER_CAPABILITY_DENIED: enable computerUse or browserUse for automatic mode".into());
+        }
+    }
+    Ok(())
+}
+
+async fn set_computer_mode_inner(
+    db: &crate::db::Db,
+    conversation_id: &str,
+    mode: crate::computer::ComputerMode,
+) -> Result<(), String> {
+    let gate = crate::computer::control::gate(conversation_id);
+    let _transition = gate.transition.lock().await;
+    db.set_computer_mode(conversation_id, mode.as_str()).map_err(to_error)?;
+    gate.request_takeover();
+    let _action = gate.action.lock().await;
+    let audit = begin_active_control_audit(
+        db,
+        conversation_id,
+        "computer.mode_changed",
+        &serde_json::json!({ "mode": mode.as_str() }),
+    )?;
+    if let Some(audit) = audit {
+        finish_control_audit_db(db, &audit)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn computer_live_state(
+    state: State<'_, AppState>,
+    conversation_id: String,
+) -> Result<Option<crate::computer::live::ComputerLiveActivity>, String> {
+    ensure_control_capability(&state, &conversation_id)?;
+    Ok(crate::computer::live::snapshot(&conversation_id))
 }
 
 /// Pauses the agent and grants control only after in-flight actions finish.
@@ -443,7 +640,13 @@ pub(crate) async fn release_computer_control_with_browser(
             .release_human_input(conversation_id).await?;
         gate.invalidate_browser_generation();
     }
-    let audit = begin_control_audit_db(db, conversation_id, "control", "computer.control_released")?;
+    let audit = begin_control_audit_with_target(
+        db,
+        conversation_id,
+        "control",
+        "computer.control_released",
+        &serde_json::json!({}),
+    )?;
     db.set_computer_needs_observation(conversation_id, true).map_err(to_error)?;
     db
         .set_computer_control(
@@ -539,6 +742,7 @@ pub async fn stop_computer_session(
     let _stream = gate.interactive_stream.lock().await;
     let _action = gate.action.lock().await;
     gate.invalidate_browser_generation();
+    crate::computer::live::clear(&conversation_id);
     if host_owned { crate::computer::control::release_host(&state.db, &conversation_id)?; }
     state
         .db
@@ -617,6 +821,207 @@ pub fn computer_screenshot_preview(
 
 #[cfg(test)]
 mod tests {
+    fn agent_conversation(
+        db: &crate::db::Db,
+        permission: &str,
+        environment: &str,
+        capabilities: serde_json::Value,
+    ) -> (crate::agents::Agent, crate::domain::Conversation) {
+        let input: crate::agents::AgentInput = serde_json::from_value(serde_json::json!({
+            "name": "Computer mode test",
+            "providerId": "provider",
+            "modelId": "model",
+            "permissionMode": permission,
+            "computerEnvironment": environment,
+            "capabilities": capabilities,
+        }))
+        .expect("agent input");
+        let agent = db.create_agent(&input).expect("agent");
+        let conversation = db
+            .create_agent_conversation(&agent.id, "Computer mode")
+            .expect("conversation");
+        (agent, conversation)
+    }
+
+    #[tokio::test]
+    async fn mode_change_persists_audits_and_preserves_control() {
+        let db = crate::db::Db::open_in_memory().expect("database");
+        let (agent, conversation) = agent_conversation(
+            &db,
+            "edit",
+            "this_computer",
+            serde_json::json!({ "computerUse": true, "screenCapture": false, "browserUse": false }),
+        );
+        db.get_or_create_computer_session(Some(&agent.id), &conversation.id, "local", 1)
+            .expect("active session");
+        db.set_computer_control(&conversation.id, Some(true), Some(true), 1)
+            .expect("takeover");
+        db.set_computer_control_target(&conversation.id, "desktop")
+            .expect("target");
+
+        super::set_computer_mode_inner(
+            &db,
+            &conversation.id,
+            crate::computer::ComputerMode::Observe,
+        )
+        .await
+        .expect("mode change");
+
+        assert_eq!(db.computer_mode(&conversation.id).expect("mode"), "observe");
+        assert_eq!(
+            db.computer_control(&conversation.id).expect("control"),
+            (true, true)
+        );
+        assert_eq!(
+            db.computer_control_target(&conversation.id).expect("target"),
+            "desktop"
+        );
+        let actions = db
+            .list_computer_actions(Some(&conversation.id), Some(10))
+            .expect("actions");
+        let audit = actions
+            .iter()
+            .find(|action| action.action == "computer.mode_changed")
+            .expect("mode audit");
+        assert_eq!(audit.result, "ok");
+        assert_eq!(audit.target["mode"], "observe");
+        assert_eq!(audit.initiator.as_deref(), Some("human"));
+    }
+
+    #[tokio::test]
+    async fn mode_change_without_session_does_not_fabricate_active_session() {
+        let db = crate::db::Db::open_in_memory().expect("database");
+        let (_agent, conversation) = agent_conversation(
+            &db,
+            "edit",
+            "this_computer",
+            serde_json::json!({ "computerUse": true, "screenCapture": false, "browserUse": false }),
+        );
+        super::set_computer_mode_inner(
+            &db,
+            &conversation.id,
+            crate::computer::ComputerMode::Ask,
+        )
+        .await
+        .expect("mode change");
+        assert_eq!(db.computer_mode(&conversation.id).expect("mode"), "ask");
+        assert!(db.list_active_computer_sessions().expect("sessions").is_empty());
+    }
+
+    #[test]
+    fn read_only_and_plan_block_auto_but_allow_observe_and_ask() {
+        let db = crate::db::Db::open_in_memory().expect("database");
+        let (_agent, conversation) = agent_conversation(
+            &db,
+            "edit",
+            "this_computer",
+            serde_json::json!({ "computerUse": true, "screenCapture": false, "browserUse": false }),
+        );
+        db.set_conversation_permission_mode(
+            &conversation.id,
+            crate::domain::PermissionMode::ReadOnly,
+        )
+        .expect("read only");
+        let error = super::validate_mode_choice(
+            &db,
+            &conversation.id,
+            crate::computer::ComputerMode::Auto,
+        )
+        .expect_err("read-only blocks auto");
+        assert!(error.contains("COMPUTER_MODE_BLOCKED"));
+        assert!(super::validate_mode_choice(
+            &db,
+            &conversation.id,
+            crate::computer::ComputerMode::Ask
+        )
+        .is_ok());
+
+        db.set_conversation_permission_mode(
+            &conversation.id,
+            crate::domain::PermissionMode::Edit,
+        )
+        .expect("edit");
+        crate::harness::code::session::set_plan_mode(&db, &conversation.id, true)
+            .expect("plan mode");
+        let error = super::validate_mode_choice(
+            &db,
+            &conversation.id,
+            crate::computer::ComputerMode::Auto,
+        )
+        .expect_err("plan mode blocks auto");
+        assert!(error.contains("COMPUTER_MODE_BLOCKED"));
+        assert!(super::validate_mode_choice(
+            &db,
+            &conversation.id,
+            crate::computer::ComputerMode::Observe
+        )
+        .is_ok());
+    }
+
+    #[test]
+    fn browser_only_conversation_exposes_status_and_auto_mode() {
+        let db = crate::db::Db::open_in_memory().expect("database");
+        let (_agent, conversation) = agent_conversation(
+            &db,
+            "edit",
+            "browser",
+            serde_json::json!({ "computerUse": false, "screenCapture": false, "browserUse": true }),
+        );
+        let status = super::control_status_inner(&db, &conversation.id).expect("status");
+        assert_eq!(status.mode, "ask");
+        assert!(!status.mode_explicit);
+        assert!(super::validate_mode_choice(
+            &db,
+            &conversation.id,
+            crate::computer::ComputerMode::Auto
+        )
+        .is_ok());
+        db.set_computer_mode(&conversation.id, "auto")
+            .expect("explicit auto");
+        let status = super::control_status_inner(&db, &conversation.id).expect("status");
+        assert_eq!(status.mode, "auto");
+        assert!(status.mode_explicit);
+    }
+
+    #[tokio::test]
+    async fn pause_and_resume_are_audited_and_takeover_blocks_resume() {
+        let db = crate::db::Db::open_in_memory().expect("database");
+        let (agent, conversation) = agent_conversation(
+            &db,
+            "edit",
+            "this_computer",
+            serde_json::json!({ "computerUse": true, "screenCapture": false, "browserUse": false }),
+        );
+        db.get_or_create_computer_session(Some(&agent.id), &conversation.id, "local", 1)
+            .expect("active session");
+        super::set_computer_paused_inner(&db, &conversation.id, true)
+            .await
+            .expect("pause");
+        assert_eq!(
+            db.computer_control(&conversation.id).expect("control"),
+            (true, false)
+        );
+        super::set_computer_paused_inner(&db, &conversation.id, false)
+            .await
+            .expect("resume");
+        assert_eq!(
+            db.computer_control(&conversation.id).expect("control"),
+            (false, false)
+        );
+        let actions = db
+            .list_computer_actions(Some(&conversation.id), Some(10))
+            .expect("actions");
+        assert!(actions.iter().any(|action| action.action == "computer.paused"));
+        assert!(actions.iter().any(|action| action.action == "computer.resumed"));
+
+        db.set_computer_control(&conversation.id, Some(true), Some(true), 3)
+            .expect("takeover");
+        let error = super::set_computer_paused_inner(&db, &conversation.id, false)
+            .await
+            .expect_err("takeover keeps control");
+        assert!(error.contains("COMPUTER_CONTROL_HELD"));
+    }
+
     #[tokio::test]
     async fn release_keeps_human_control_when_rfb_cleanup_fails() {
         let db = crate::db::Db::open_in_memory().expect("database");

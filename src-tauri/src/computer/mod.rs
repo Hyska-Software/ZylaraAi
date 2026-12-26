@@ -17,6 +17,7 @@ use crate::workspace::exec::{self, ExecRequest};
 pub mod browser;
 pub mod control;
 pub mod docker;
+pub mod live;
 pub mod stream;
 #[cfg(windows)]
 pub mod win;
@@ -95,6 +96,81 @@ pub fn backend(settings: &Settings) -> ComputerBackend {
             }
         }
     }
+}
+
+/// Per-conversation computer policy. Explicit values live in
+/// `computer_control.mode`; an empty value keeps the legacy behavior derived
+/// from the conversation permission mode and the persona capabilities.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ComputerMode {
+    Observe,
+    Ask,
+    Auto,
+}
+
+impl ComputerMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Observe => "observe",
+            Self::Ask => "ask",
+            Self::Auto => "auto",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "observe" => Some(Self::Observe),
+            "ask" => Some(Self::Ask),
+            "auto" => Some(Self::Auto),
+            _ => None,
+        }
+    }
+}
+
+/// Explicit mode chosen for this conversation, when present.
+pub fn explicit_mode(
+    db: &crate::db::Db,
+    conversation_id: &str,
+) -> anyhow::Result<Option<ComputerMode>> {
+    let raw = db.computer_mode(conversation_id)?;
+    if raw.trim().is_empty() {
+        return Ok(None);
+    }
+    ComputerMode::parse(&raw)
+        .map(Some)
+        .ok_or_else(|| anyhow::anyhow!("COMPUTER_MODE_INVALID: `{raw}`"))
+}
+
+/// Resolves the mode that actually governs computer/browser actions.
+///
+/// Legacy fallback (no explicit choice): Autonomous conversations behave as
+/// `auto`; personas that can only observe the screen (`screenCapture` without
+/// `computerUse`/`browserUse`) behave as `observe`; everything else asks.
+pub fn effective_mode(
+    db: &crate::db::Db,
+    conversation_id: &str,
+) -> anyhow::Result<ComputerMode> {
+    if let Some(mode) = explicit_mode(db, conversation_id)? {
+        return Ok(mode);
+    }
+    let Some(conversation) = db.get_conversation(conversation_id)? else {
+        anyhow::bail!("COMPUTER_CONVERSATION_NOT_FOUND: `{conversation_id}`");
+    };
+    if conversation.permission_mode == crate::domain::PermissionMode::Autonomous {
+        return Ok(ComputerMode::Auto);
+    }
+    if let Some(agent_id) = conversation.agent_id.as_deref() {
+        if let Some(agent) = db.get_agent(agent_id)? {
+            if !agent.capabilities.computer_use
+                && !agent.capabilities.browser_use
+                && agent.capabilities.screen_capture
+            {
+                return Ok(ComputerMode::Observe);
+            }
+        }
+    }
+    Ok(ComputerMode::Ask)
 }
 
 /// Desktop computer use is available in `auto`, `this_computer` and
@@ -222,7 +298,7 @@ pub async fn screenshot(
             let encoded = result
                 .get("data_base64")
                 .and_then(serde_json::Value::as_str)
-                .ok_or_else(|| anyhow::anyhow!("COMPUTER_SCREENSHOT_FAILED: agente sem imagem"))?;
+                .ok_or_else(|| anyhow::anyhow!("COMPUTER_SCREENSHOT_FAILED: agent returned no image"))?;
             let bytes = base64::engine::general_purpose::STANDARD
                 .decode(encoded)
                 .map_err(|error| anyhow::anyhow!("COMPUTER_SCREENSHOT_INVALID: {error}"))?;
@@ -1034,6 +1110,98 @@ mod tests {
         assert!(!desktop_enabled(&settings));
         settings.computer_environment = "this_computer".into();
         assert!(desktop_enabled(&settings));
+    }
+
+    #[test]
+    fn computer_mode_parses_and_resolves_legacy_fallback() {
+        assert_eq!(ComputerMode::parse(" OBSERVE "), Some(ComputerMode::Observe));
+        assert_eq!(ComputerMode::parse("ask"), Some(ComputerMode::Ask));
+        assert_eq!(ComputerMode::parse("auto"), Some(ComputerMode::Auto));
+        assert_eq!(ComputerMode::parse("other"), None);
+
+        let db = crate::db::Db::open_in_memory().expect("database");
+        let create_agent = |name: &str, permission: &str, capabilities: serde_json::Value| {
+            let input: crate::agents::AgentInput = serde_json::from_value(serde_json::json!({
+                "name": name,
+                "providerId": "provider",
+                "modelId": "model",
+                "permissionMode": permission,
+                "computerEnvironment": "this_computer",
+                "capabilities": capabilities,
+            }))
+            .expect("agent input");
+            db.create_agent(&input).expect("agent")
+        };
+
+        let interactive = create_agent(
+            "Interactive",
+            "edit",
+            serde_json::json!({ "computerUse": true, "screenCapture": false, "browserUse": false }),
+        );
+        let interactive_conversation = db
+            .create_agent_conversation(&interactive.id, "Interactive")
+            .expect("conversation");
+        assert_eq!(
+            effective_mode(&db, &interactive_conversation.id).expect("mode"),
+            ComputerMode::Ask
+        );
+        assert_eq!(
+            explicit_mode(&db, &interactive_conversation.id).expect("explicit"),
+            None
+        );
+
+        db.set_conversation_permission_mode(
+            &interactive_conversation.id,
+            crate::domain::PermissionMode::Autonomous,
+        )
+        .expect("autonomous");
+        assert_eq!(
+            effective_mode(&db, &interactive_conversation.id).expect("mode"),
+            ComputerMode::Auto
+        );
+
+        db.set_computer_mode(&interactive_conversation.id, "observe")
+            .expect("explicit mode");
+        assert_eq!(
+            effective_mode(&db, &interactive_conversation.id).expect("mode"),
+            ComputerMode::Observe
+        );
+        assert_eq!(
+            explicit_mode(&db, &interactive_conversation.id).expect("explicit"),
+            Some(ComputerMode::Observe)
+        );
+        db.set_computer_mode(&interactive_conversation.id, "")
+            .expect("clear explicit");
+        assert_eq!(
+            effective_mode(&db, &interactive_conversation.id).expect("mode"),
+            ComputerMode::Auto
+        );
+
+        let screen_only = create_agent(
+            "Screen only",
+            "edit",
+            serde_json::json!({ "computerUse": false, "screenCapture": true, "browserUse": false }),
+        );
+        let screen_conversation = db
+            .create_agent_conversation(&screen_only.id, "Screen")
+            .expect("conversation");
+        assert_eq!(
+            effective_mode(&db, &screen_conversation.id).expect("mode"),
+            ComputerMode::Observe
+        );
+
+        let browser_only = create_agent(
+            "Browser only",
+            "edit",
+            serde_json::json!({ "computerUse": false, "screenCapture": false, "browserUse": true }),
+        );
+        let browser_conversation = db
+            .create_agent_conversation(&browser_only.id, "Browser")
+            .expect("conversation");
+        assert_eq!(
+            effective_mode(&db, &browser_conversation.id).expect("mode"),
+            ComputerMode::Ask
+        );
     }
 
     #[test]

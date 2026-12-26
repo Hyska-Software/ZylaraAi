@@ -16,6 +16,12 @@ const mocks = vi.hoisted(() => ({
   browserStopStream: vi.fn(),
   browserHumanInput: vi.fn(),
   computerControlStatus: vi.fn(),
+  computerLiveState: vi.fn(),
+  computerStartLocalStream: vi.fn(),
+  computerStopLocalStream: vi.fn(),
+  computerTakeControl: vi.fn(),
+  setComputerPaused: vi.fn(),
+  setComputerMode: vi.fn(),
   browserTakeControl: vi.fn(),
   browserClickAt: vi.fn(),
   browserPressKey: vi.fn(),
@@ -93,6 +99,10 @@ const context = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.computerPreview.mockReset().mockResolvedValue(null);
+  mocks.computerControlStatus.mockReset();
+  mocks.setComputerPaused.mockReset();
+  mocks.setComputerMode.mockReset();
   mocks.listAgentRoutines.mockResolvedValue([]);
   mocks.listAgentRoutineRuns.mockResolvedValue([]);
   mocks.listAgentChannels.mockResolvedValue([]);
@@ -113,7 +123,29 @@ beforeEach(() => {
   mocks.browserStartStream.mockResolvedValue(undefined);
   mocks.browserStopStream.mockResolvedValue(undefined);
   mocks.browserHumanInput.mockResolvedValue(undefined);
-  mocks.computerControlStatus.mockResolvedValue({ paused: false, takenOver: false });
+  mocks.computerControlStatus.mockResolvedValue({
+    conversationId: 'conv-1',
+    paused: false,
+    takenOver: false,
+    target: '',
+    generation: null,
+    mode: 'ask',
+    modeExplicit: false,
+  });
+  mocks.computerLiveState.mockResolvedValue(null);
+  mocks.computerStartLocalStream.mockResolvedValue(undefined);
+  mocks.computerStopLocalStream.mockResolvedValue(undefined);
+  mocks.computerTakeControl.mockResolvedValue({ kind: 'local', url: null, generation: null });
+  mocks.setComputerPaused.mockResolvedValue(undefined);
+  mocks.setComputerMode.mockImplementation(async (conversationId: string, mode: 'observe' | 'ask' | 'auto') => ({
+    conversationId,
+    paused: false,
+    takenOver: false,
+    target: '',
+    generation: null,
+    mode,
+    modeExplicit: true,
+  }));
   mocks.browserTakeControl.mockResolvedValue({ kind: 'browser', url: null, generation: 'generation-1' });
   mocks.browserClickAt.mockResolvedValue(undefined);
   mocks.browserPressKey.mockResolvedValue(undefined);
@@ -864,6 +896,83 @@ describe('AgentPanel — ordem das abas', () => {
         value: previousWidth,
       });
     }
+  });
+});
+
+describe('AgentPanel — modos e pausa', () => {
+  const conversation = {
+    id: 'conv-1',
+    workspaceId: 'existing',
+    permissionMode: 'edit',
+    mode: 'agent',
+    agentId: agent.id,
+  };
+  const control = (overrides: Record<string, unknown> = {}) => ({
+    conversationId: 'conv-1',
+    paused: false,
+    takenOver: false,
+    target: '',
+    generation: null,
+    mode: 'ask',
+    modeExplicit: false,
+    ...overrides,
+  });
+
+  it('shows the per-conversation mode selector and persists Observe immediately', async () => {
+    mocks.setComputerMode.mockImplementation(async (_id: string, mode: string) => {
+      const next = control({ mode, modeExplicit: true });
+      mocks.computerControlStatus.mockResolvedValue(next);
+      return next;
+    });
+    render(<AgentPanelScreen context={{ ...context, conversation: conversation as never }} />);
+
+    const group = await screen.findByRole('radiogroup', { name: 'Modo do computador' });
+    await waitFor(() =>
+      expect(
+        within(group).getByRole('radio', { name: 'Perguntar a cada ação' }).getAttribute('aria-checked'),
+      ).toBe('true'),
+    );
+    expect(screen.getByText('Herdado')).toBeTruthy();
+
+    fireEvent.click(within(group).getByRole('radio', { name: 'Observar' }));
+    await waitFor(() => expect(mocks.setComputerMode).toHaveBeenCalledWith('conv-1', 'observe'));
+    await waitFor(() =>
+      expect(within(group).getByRole('radio', { name: 'Observar' }).getAttribute('aria-checked')).toBe('true'),
+    );
+    expect(screen.getByText('Definido nesta conversa')).toBeTruthy();
+  });
+
+  it('requires confirmation before enabling Automatic in the Screen panel', async () => {
+    render(<AgentPanelScreen context={{ ...context, conversation: conversation as never }} />);
+
+    const group = await screen.findByRole('radiogroup', { name: 'Modo do computador' });
+    fireEvent.click(within(group).getByRole('radio', { name: 'Automático' }));
+    expect(mocks.setComputerMode).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(mocks.setComputerMode).not.toHaveBeenCalled();
+
+    fireEvent.click(within(group).getByRole('radio', { name: 'Automático' }));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Ativar automático' }),
+    );
+    await waitFor(() => expect(mocks.setComputerMode).toHaveBeenCalledWith('conv-1', 'auto'));
+  });
+
+  it('pauses and resumes the agent from the desktop controls', async () => {
+    mocks.setComputerPaused.mockImplementation(async (_id: string, paused: boolean) => {
+      mocks.computerControlStatus.mockResolvedValue(control({ paused }));
+    });
+    render(<AgentPanelScreen context={{ ...context, conversation: conversation as never }} />);
+
+    const pause = await screen.findByRole('button', { name: 'Pausar agente' });
+    fireEvent.click(pause);
+    await waitFor(() => expect(mocks.setComputerPaused).toHaveBeenCalledWith('conv-1', true));
+
+    const resume = await screen.findByRole('button', { name: 'Retomar agente' });
+    fireEvent.click(resume);
+    await waitFor(() => expect(mocks.setComputerPaused).toHaveBeenLastCalledWith('conv-1', false));
   });
 });
 

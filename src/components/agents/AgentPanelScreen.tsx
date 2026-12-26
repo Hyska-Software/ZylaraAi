@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
@@ -11,6 +11,7 @@ import {
   Minimize2,
   Monitor,
   MonitorCog,
+  MousePointerClick,
   Pause,
   Play,
   RefreshCw,
@@ -24,10 +25,14 @@ import { toast } from 'sonner';
 import type { AgentPanelContext } from './AgentPanel';
 import { AgentConfirmDialog } from './AgentConfirmDialog';
 import { inputFromAgent } from './agentUtils';
+import { ComputerActionOverlay } from '@/components/computer/ComputerActionOverlay';
+import { ComputerModeControl } from '@/components/computer/ComputerModeControl';
+import { useComputerControl } from '@/components/computer/useComputerControl';
+import { useComputerLiveActivity } from '@/components/computer/useComputerLiveActivity';
+import { useComputerPreview } from '@/components/computer/useComputerPreview';
 import { ComputerDockerHelp, isComputerDockerError } from './ComputerDockerHelp';
 import { PrivateDesktopViewer } from './PrivateDesktopViewer';
 import { ComputerActivity } from './ComputerActivity';
-import { useComputerControlEvents } from './useComputerControlEvents';
 import { AgentWorkspaceNotice } from './AgentWorkspaceNotice';
 import {
   RightPanelHeading,
@@ -36,7 +41,7 @@ import {
 import { Badge, Button, IconButton, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAgentStore, useChatStore, useUiStore } from '@/lib/store';
-import type { ComputerEnvironment, ComputerPreview } from '@/lib/types';
+import type { ComputerEnvironment } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 type Translate = TFunction<'agents'>;
@@ -196,27 +201,42 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
   const turnActive = useChatStore((state) => Boolean(conversationId && state.streamsByConversation[conversationId]));
   const openSettings = useUiStore((state) => state.openSettings);
   const setAgentPanelTab = useUiStore((state) => state.setAgentPanelTab);
-  const [preview, setPreview] = useState<ComputerPreview | null>(null);
-  const [previewError, setPreviewError] = useState<string | null>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
   const [previewEnabled, setPreviewEnabled] = useState(true);
   const [environmentBusy, setEnvironmentBusy] = useState(false);
   const [pendingEnvironment, setPendingEnvironment] = useState<ComputerEnvironment | null>(null);
-  const [controlBusy, setControlBusy] = useState(false);
   const [routineCount, setRoutineCount] = useState(0);
   const [localExpanded, setLocalExpanded] = useState(false);
   const [clock, setClock] = useState(Date.now());
-  const loadingRef = useRef(false);
-  const previewGeneration = useRef(0);
-  const controlRevision = useRef(0);
   const environment = (agent.computerEnvironment ?? 'auto') as ComputerEnvironment;
-  const computerCapable =
-    agent.capabilities.computerUse || agent.capabilities.screenCapture;
+  const computerCapable = Boolean(
+    agent.capabilities.computerUse || agent.capabilities.screenCapture,
+  );
+  const browserCapable = Boolean(agent.capabilities.browserUse);
+  const controlCapable = computerCapable || browserCapable;
   const previewAvailable =
     Boolean(conversationId) &&
     environment !== 'off' &&
     environment !== 'browser' &&
     computerCapable;
+  const { preview, error: previewError, loading: previewLoading, refresh: refreshPreview } =
+    useComputerPreview(conversationId, previewEnabled && previewAvailable);
+  const control = useComputerControl(
+    conversationId,
+    Boolean(conversationId) && controlCapable && environment !== 'off',
+  );
+  const liveActivity = useComputerLiveActivity(
+    conversationId,
+    Boolean(conversationId) && previewAvailable && previewEnabled,
+  );
+  const status = control.status;
+  const paused = status?.paused ?? preview?.paused ?? false;
+  const controlTarget = status?.target ?? preview?.controlTarget ?? '';
+  const takenOver = Boolean(
+    (status?.takenOver ?? preview?.takenOver) && controlTarget === 'desktop',
+  );
+  const browserControlled = Boolean(
+    status?.takenOver && controlTarget === 'browser',
+  ) || Boolean(preview?.takenOver && preview?.controlTarget === 'browser');
   const dockerSetupError = Boolean(previewError && isComputerDockerError(previewError));
   const localExpandedActive = Boolean(localExpanded && preview?.backend === 'local');
   const desktopInactive = !computerCapable || environment === 'off' || environment === 'browser';
@@ -227,82 +247,34 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
     computerCapable &&
     environment !== 'off' &&
     environment !== 'browser';
-  useComputerControlEvents(conversationId, (control) => {
-    controlRevision.current += 1;
-    setPreview((current) => current ? { ...current, paused: control.paused, takenOver: control.takenOver && control.target === 'desktop', controlTarget: control.target } : current);
-  });
-
-  const loadPreview = useCallback(async () => {
-    if (!conversationId || !previewAvailable || loadingRef.current) return;
-    const generation = previewGeneration.current;
-    loadingRef.current = true;
-    setPreviewLoading(true);
-    try {
-      const next = await api.computerPreview(conversationId);
-      if (generation === previewGeneration.current) {
-        setPreview({ ...next, takenOver: next.takenOver && next.controlTarget === 'desktop' });
-        setPreviewError(null);
-      }
-    } catch (error) {
-      if (generation === previewGeneration.current) {
-        setPreview(null);
-        setPreviewError(String(error));
-      }
-    } finally {
-      loadingRef.current = false;
-      setPreviewLoading(false);
-    }
-  }, [conversationId, previewAvailable]);
+  const canInteract = environment === 'browser'
+    ? browserCapable
+    : Boolean(agent.capabilities.computerUse || browserCapable);
+  const mode = control.status?.mode ?? 'ask';
+  const modeExplicit = control.status?.modeExplicit ?? false;
+  const modeDisabledReason = !conversationId
+    ? t('screen.computerMode.disabled.noConversation')
+    : !controlCapable
+      ? t('screen.computerMode.disabled.noCapability')
+      : null;
+  const autoDisabledReason =
+    conversationId && controlCapable && environment !== 'off'
+      ? !canInteract
+        ? t('screen.computerMode.disabled.noCapability')
+        : conversation?.permissionMode === 'read_only'
+          ? t('screen.computerMode.disabled.readOnly')
+          : null
+      : null;
 
   useEffect(() => {
-    previewGeneration.current += 1;
-    setPreview(null);
-    setPreviewError(null);
     setPreviewEnabled(true);
-    return () => { previewGeneration.current += 1; };
+    setLocalExpanded(false);
   }, [conversationId, environment, agent.id]);
-
-  useEffect(() => {
-    if (!previewEnabled || !previewAvailable || previewError) return;
-    if (preview) return;
-    void loadPreview();
-  }, [previewEnabled, previewAvailable, loadPreview, previewError, preview, previewLoading]);
-
-  useEffect(() => {
-    if (!conversationId || !previewEnabled || preview?.backend !== 'local') return;
-    let disposed = false;
-    const streamId = crypto.randomUUID();
-    void api.computerStartLocalStream(conversationId, streamId, (frame) => {
-      if (!disposed) setPreview((current) => current?.backend === 'local' ? { ...current, ...frame } : current);
-    }).then(() => {
-      if (disposed) void api.computerStopLocalStream(streamId).catch(() => undefined);
-    }).catch((error) => { if (!disposed) setPreviewError(String(error)); });
-    return () => {
-      disposed = true;
-      void api.computerStopLocalStream(streamId).catch(() => undefined);
-    };
-  }, [conversationId, previewEnabled, preview?.backend]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
-
-  useEffect(() => {
-    if (!conversationId || !previewAvailable) return;
-    let disposed = false;
-    const refresh = async () => {
-      const revision = controlRevision.current;
-      try {
-        const control = await api.computerControlStatus(conversationId);
-        if (!disposed && revision === controlRevision.current) setPreview((current) => current ? { ...current, paused: control.paused, takenOver: control.takenOver && control.target === 'desktop', controlTarget: control.target } : current);
-      } catch {
-        // The stream cannot grant input if authoritative state is unavailable.
-      }
-    };
-    const interval = window.setInterval(() => void refresh(), 1000);
-    return () => { disposed = true; window.clearInterval(interval); };
-  }, [conversationId, previewAvailable]);
 
   useEffect(() => {
     let disposed = false;
@@ -363,52 +335,47 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
 
   const takeControl = async () => {
     if (!conversationId) return;
-    setControlBusy(true);
     try {
-      const target = await api.computerTakeControl(conversationId);
+      const target = await control.takeControl();
       toast.info(t('screen.youControl'), {
         description: target.kind === 'local'
           ? t('screen.takeControlLocal')
           : t('screen.takeControlRemote'),
       });
-      setPreview((current) =>
-        current ? { ...current, paused: true, takenOver: true, controlTarget: 'desktop' } : current,
-      );
     } catch (error) {
       toast.error(t('screen.takeControlError'), { description: String(error) });
-    } finally {
-      setControlBusy(false);
     }
   };
 
   const releaseControl = async () => {
     if (!conversationId) return;
-    setControlBusy(true);
     try {
-      await api.releaseComputerControl(conversationId, 'desktop');
-      setPreview((current) =>
-        current ? { ...current, paused: false, takenOver: false, controlTarget: '' } : current,
-      );
+      await control.releaseControl('desktop');
       toast.success(t('screen.controlReleased'));
     } catch (error) {
       toast.error(t('screen.releaseError'), { description: String(error) });
-    } finally {
-      setControlBusy(false);
+    }
+  };
+
+  const togglePause = async () => {
+    if (!conversationId) return;
+    try {
+      await control.setPaused(!paused);
+      toast.success(paused ? t('screen.agentResumed') : t('screen.agentPaused'));
+    } catch (error) {
+      toast.error(t('computerLive.actionError'), { description: String(error) });
     }
   };
 
   const stopSession = async () => {
     if (!conversationId) return;
-    setControlBusy(true);
     try {
       await api.stopComputerSession(conversationId);
       setPreviewEnabled(false);
-      setPreview(null);
+      await control.refresh();
       toast.success(t('screen.sessionStopped'));
     } catch (error) {
       toast.error(t('screen.stopError'), { description: String(error) });
-    } finally {
-      setControlBusy(false);
     }
   };
 
@@ -427,7 +394,7 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
               <RightPanelHeading
                 icon={Monitor}
                 tone={
-                  preview?.paused || preview?.takenOver
+                  paused || takenOver
                     ? 'warning'
                     : desktopInactive
                       ? 'neutral'
@@ -436,9 +403,9 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
                 titleId="agent-screen-heading"
                 title={t('screen.screenOf', { name: agent.name })}
                 badge={
-                  preview?.paused || preview?.takenOver ? (
+                  paused || takenOver ? (
                     <Badge tone="warning">
-                      {preview.takenOver ? t('screen.youControl') : t('screen.paused')}
+                      {takenOver ? t('screen.youControl') : t('screen.paused')}
                     </Badge>
                   ) : null
                 }
@@ -471,7 +438,7 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
                       size="sm"
                       loading={previewLoading}
                       disabled={!previewAvailable || previewLoading}
-                      onClick={() => void loadPreview()}
+                      onClick={() => void refreshPreview()}
                     >
                       <RefreshCw aria-hidden="true" className="size-4" />
                     </IconButton>
@@ -526,10 +493,17 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
                   <PrivateDesktopViewer
                     conversationId={conversationId}
                     agentName={agent.name}
-                    interactive={preview.takenOver}
-                    busy={controlBusy}
+                    interactive={takenOver}
+                    busy={control.busy}
                     onTakeControl={() => void takeControl()}
                     onReleaseControl={() => void releaseControl()}
+                    overlay={
+                      <ComputerActionOverlay
+                        activity={liveActivity}
+                        target="desktop"
+                        frame={{ width: preview.width, height: preview.height }}
+                      />
+                    }
                   />
                 ) : previewEnabled && preview ? (
                   <>
@@ -541,9 +515,14 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
                         localExpandedActive ? 'min-h-0 flex-1' : 'aspect-video',
                       )}
                     />
+                    <ComputerActionOverlay
+                      activity={liveActivity}
+                      target="desktop"
+                      frame={{ width: preview.width, height: preview.height }}
+                    />
                     <Badge
                       tone={freshFrame ? 'success' : 'warning'}
-                      className="pointer-events-none absolute left-2 top-2 shadow-sm"
+                      className="pointer-events-none absolute left-2 top-2 z-20 shadow-sm"
                     >
                       <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
                       {freshFrame ? t('screen.live') : t('screen.staleFrame')}
@@ -562,7 +541,7 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
                     error={previewError}
                     onRetry={() => {
                       setPreviewEnabled(true);
-                      void loadPreview();
+                      void refreshPreview();
                     }}
                     onOpenSettings={() => openSettings('agents')}
                   />
@@ -581,7 +560,7 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
                           leftIcon={<RefreshCw aria-hidden="true" className="size-3.5" />}
                           onClick={() => {
                             setPreviewEnabled(true);
-                            void loadPreview();
+                            void refreshPreview();
                           }}
                         >
                           {t('common:actions.retry')}
@@ -617,41 +596,90 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
 
             {showControls ? (
               <div className="flex shrink-0 flex-col gap-2 border-t border-border/60 px-3 py-2.5">
-                {preview?.paused && preview.controlTarget === 'browser' ? (
+                {paused && browserControlled ? (
                   <p role="status" className="text-[11px] leading-relaxed text-warning">
                     {t('screen.releaseBrowserFirst')}
                   </p>
                 ) : null}
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant={preview?.takenOver ? 'secondary' : 'primary'}
-                    disabled={
-                      controlBusy ||
-                      dockerSetupError ||
-                      !previewEnabled ||
-                      (preview?.paused && preview.controlTarget === 'browser')
-                    }
-                    title={dockerSetupError ? t('screen.dockerImageTitle') : undefined}
-                    onClick={() =>
-                      preview?.takenOver ? void releaseControl() : void takeControl()
-                    }
-                    className="min-w-0 flex-1"
-                    loading={controlBusy}
-                    leftIcon={
-                      preview?.takenOver ? (
-                        <Play aria-hidden="true" className="size-3.5" />
-                      ) : (
+                  {takenOver ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={control.busy || dockerSetupError || !previewEnabled}
+                      title={dockerSetupError ? t('screen.dockerImageTitle') : undefined}
+                      onClick={() => void releaseControl()}
+                      className="min-w-0 flex-1"
+                      loading={control.busy}
+                      leftIcon={<Play aria-hidden="true" className="size-3.5" />}
+                    >
+                      {t('screen.giveBack')}
+                    </Button>
+                  ) : paused ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        disabled={
+                          control.busy ||
+                          dockerSetupError ||
+                          !previewEnabled ||
+                          browserControlled
+                        }
+                        title={dockerSetupError ? t('screen.dockerImageTitle') : undefined}
+                        onClick={() => void togglePause()}
+                        className="min-w-0 flex-1"
+                        loading={control.busy}
+                        leftIcon={<Play aria-hidden="true" className="size-3.5" />}
+                      >
+                        {t('screen.resumeAgent')}
+                      </Button>
+                      <IconButton
+                        label={t('screen.takeControl')}
+                        title={t('screen.takeControl')}
+                        size="sm"
+                        variant="secondary"
+                        disabled={
+                          control.busy ||
+                          dockerSetupError ||
+                          !previewEnabled ||
+                          browserControlled
+                        }
+                        onClick={() => void takeControl()}
+                      >
+                        <MousePointerClick aria-hidden="true" className="size-3.5" />
+                      </IconButton>
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        disabled={control.busy || dockerSetupError || !previewEnabled}
+                        title={dockerSetupError ? t('screen.dockerImageTitle') : undefined}
+                        onClick={() => void takeControl()}
+                        className="min-w-0 flex-1"
+                        loading={control.busy}
+                        leftIcon={<Pause aria-hidden="true" className="size-3.5" />}
+                      >
+                        {t('screen.takeControl')}
+                      </Button>
+                      <IconButton
+                        label={t('screen.pauseAgent')}
+                        title={t('screen.pauseAgent')}
+                        size="sm"
+                        variant="secondary"
+                        disabled={control.busy || dockerSetupError || !previewEnabled}
+                        onClick={() => void togglePause()}
+                      >
                         <Pause aria-hidden="true" className="size-3.5" />
-                      )
-                    }
-                  >
-                    {preview?.takenOver ? t('screen.giveBack') : t('screen.takeControl')}
-                  </Button>
+                      </IconButton>
+                    </>
+                  )}
                   <Button
                     size="sm"
                     variant="secondary"
-                    disabled={controlBusy || !previewEnabled}
+                    disabled={control.busy || !previewEnabled}
                     onClick={() => void stopSession()}
                     leftIcon={<Square aria-hidden="true" className="size-3.5" />}
                   >
@@ -661,6 +689,20 @@ export function AgentPanelScreen({ context }: { context: AgentPanelContext }) {
               </div>
             ) : null}
           </section>
+
+          {environment !== 'off' ? (
+            <ComputerModeControl
+              mode={mode}
+              explicit={modeExplicit}
+              available={Boolean(conversationId) && controlCapable}
+              canInteract={canInteract}
+              disabledReason={modeDisabledReason}
+              autoDisabledReason={autoDisabledReason}
+              onModeChange={async (next) => {
+                await control.setMode(next);
+              }}
+            />
+          ) : null}
 
           <section
             aria-labelledby="agent-work-environment"

@@ -2408,6 +2408,42 @@ export interface ComputerSession {
   endedAt: number | null;
 }
 
+/** Per-conversation computer policy chosen in the Screen panel. */
+export type ComputerMode = 'observe' | 'ask' | 'auto';
+
+export interface ComputerControlStatus {
+  conversationId: string;
+  paused: boolean;
+  takenOver: boolean;
+  target: string;
+  generation: string | null;
+  mode: ComputerMode;
+  modeExplicit: boolean;
+}
+
+/** Ephemeral live telemetry emitted while a computer action runs. */
+export interface ComputerLiveActivity {
+  conversationId: string;
+  actionId: string;
+  turnId: string;
+  tool: string;
+  target: 'desktop' | 'browser' | string;
+  op: string | null;
+  phase: 'observing' | 'awaiting_approval' | 'acting' | 'done' | 'error' | string;
+  x?: number | null;
+  y?: number | null;
+  fromX?: number | null;
+  fromY?: number | null;
+  toX?: number | null;
+  toY?: number | null;
+  reference?: string | null;
+  textLength?: number | null;
+  errorCode?: string | null;
+  result?: string | null;
+  startedAt: number;
+  updatedAt: number;
+}
+
 export interface ComputerPreview {
   dataUrl: string;
   width: number;

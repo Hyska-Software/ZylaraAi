@@ -529,6 +529,8 @@ interface UiState {
   agentPanelTabOrder: AgentPanelTab[];
   /** Which panel owns the agent right dock (agent sidebar or workspace tools). */
   agentRightPanel: AgentRightPanel;
+  /** Floating live computer-use viewer (volatile; enabled by default). */
+  computerLiveOpen: boolean;
   /** Global task board dialog, opened from the rail or the sidebar (volatile). */
   agentTaskBoardOpen: boolean;
   /** Workspace ativo do layout Code (`null` = nenhum/nenhuma pasta aberta). */
@@ -685,6 +687,7 @@ interface UiState {
   /** Persists the drag-and-drop order of the agent right sidebar tabs. */
   setAgentPanelTabOrder: (order: readonly AgentPanelTab[]) => void;
   setAgentRightPanel: (panel: AgentRightPanel) => void;
+  setComputerLiveOpen: (open: boolean) => void;
   /** Define o workspace ativo do layout Code (persistido). */
   setActiveWorkspace: (workspaceId: string | null) => void;
   /** Abre (ou ativa) uma aba de sessão dentro de um workspace. */
@@ -844,6 +847,7 @@ export const useUiStore = create<UiState>()(
       agentPanelTab: 'screen',
       agentPanelTabOrder: [...AGENT_PANEL_TAB_ORDER_DEFAULT],
       agentRightPanel: 'agent',
+      computerLiveOpen: true,
       agentTaskBoardOpen: false,
       activeWorkspaceId: null,
       openSessionsByWorkspace: {},
@@ -1238,6 +1242,7 @@ export const useUiStore = create<UiState>()(
           agentRightPanel: agentRightPanel === 'workspace' ? 'workspace' : 'agent',
           pluginPages: { ...state.pluginPages, agent: null },
         })),
+      setComputerLiveOpen: (computerLiveOpen) => set({ computerLiveOpen }),
       setActiveWorkspace: (activeWorkspaceId) => set({ activeWorkspaceId }),
       openWorkspaceSession: (workspaceId, conversationId) =>
         set((state) => {

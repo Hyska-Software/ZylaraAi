@@ -27,6 +27,8 @@ import { toast } from 'sonner';
 import type { AgentPanelContext } from './AgentPanel';
 import { inputFromAgent } from './agentUtils';
 import { ComputerActivity } from './ComputerActivity';
+import { ComputerActionOverlay } from '@/components/computer/ComputerActionOverlay';
+import { useComputerLiveActivity } from '@/components/computer/useComputerLiveActivity';
 import { useComputerControlEvents } from './useComputerControlEvents';
 import { AgentWorkspaceNotice } from './AgentWorkspaceNotice';
 import {
@@ -77,6 +79,7 @@ export function AgentPanelBrowser({ context }: { context: AgentPanelContext }) {
   const activeTab = status?.tabs.find((tab) => tab.id === status.activeTab) ?? null;
   const enabled = agent.capabilities.browserUse;
   const hasWorkspace = Boolean(conversation ? conversation.workspaceId : agent.workspaceId);
+  const liveActivity = useComputerLiveActivity(conversationId, enabled);
   useComputerControlEvents(conversationId, (control) => {
     controlRevision.current += 1;
     controlGeneration.current = control.paused && control.takenOver && control.target === 'browser' && control.generation
@@ -728,6 +731,11 @@ export function AgentPanelBrowser({ context }: { context: AgentPanelContext }) {
                   ) : (
                     <Spinner size="md" className="text-accent" />
                   )}
+                  <ComputerActionOverlay
+                    activity={liveActivity}
+                    target="browser"
+                    frame={frame ? { width: frame.width, height: frame.height } : null}
+                  />
                   <textarea
                     ref={keyboardTarget}
                     aria-label={t('browser.keyboardAria')}
@@ -748,7 +756,7 @@ export function AgentPanelBrowser({ context }: { context: AgentPanelContext }) {
                   {paused ? (
                     <Badge
                       tone="warning"
-                      className="pointer-events-none absolute left-2 top-2 shadow-sm"
+                      className="pointer-events-none absolute left-2 top-2 z-20 shadow-sm"
                     >
                       <Lock aria-hidden="true" className="size-2.5" />
                       {t('browser.humanControl')}
@@ -759,7 +767,7 @@ export function AgentPanelBrowser({ context }: { context: AgentPanelContext }) {
                       label={t('browser.expand')}
                       size="sm"
                       variant="secondary"
-                      className="absolute right-2 top-2"
+                      className="absolute right-2 top-2 z-20"
                       onClick={() => setExpanded(true)}
                     >
                       <Expand aria-hidden="true" className="size-3.5" />

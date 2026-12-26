@@ -345,10 +345,10 @@ fn capture_virtual_screen() -> anyhow::Result<Captured> {
 pub fn screenshot(path: &Path) -> anyhow::Result<(u32, u32)> {
     let captured = capture_virtual_screen()?;
     let image = image::RgbaImage::from_raw(captured.width, captured.height, captured.rgba)
-        .ok_or_else(|| anyhow::anyhow!("COMPUTER_SCREENSHOT_FAILED: buffer RGBA inválido"))?;
+        .ok_or_else(|| anyhow::anyhow!("COMPUTER_SCREENSHOT_FAILED: invalid RGBA buffer"))?;
     image
         .save(path)
-        .map_err(|error| anyhow::anyhow!("COMPUTER_SCREENSHOT_FAILED: salvar PNG: {error}"))?;
+        .map_err(|error| anyhow::anyhow!("COMPUTER_SCREENSHOT_FAILED: save PNG: {error}"))?;
     Ok((captured.width, captured.height))
 }
 
@@ -356,7 +356,7 @@ pub fn screenshot(path: &Path) -> anyhow::Result<(u32, u32)> {
 pub fn capture_jpeg(quality: u8) -> anyhow::Result<(u32, u32, Vec<u8>)> {
     let captured = capture_virtual_screen()?;
     let image = image::RgbaImage::from_raw(captured.width, captured.height, captured.rgba)
-        .ok_or_else(|| anyhow::anyhow!("COMPUTER_SCREENSHOT_FAILED: buffer RGBA inválido"))?;
+        .ok_or_else(|| anyhow::anyhow!("COMPUTER_SCREENSHOT_FAILED: invalid RGBA buffer"))?;
     let mut bytes = Vec::new();
     let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(
         &mut bytes,
@@ -812,7 +812,7 @@ pub fn ui_tree() -> anyhow::Result<Value> {
         let should_uninitialize = init.is_ok();
         let result = (|| -> Result<Vec<Value>, String> {
             let automation: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)
-                .map_err(|error| format!("COMPUTER_TREE_FAILED: UIAutomation indisponível: {error}"))?;
+                .map_err(|error| format!("COMPUTER_TREE_FAILED: UIAutomation unavailable: {error}"))?;
             collect_uia(&automation)
         })();
         if should_uninitialize {

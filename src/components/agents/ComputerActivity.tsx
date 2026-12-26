@@ -24,6 +24,12 @@ function labelFor(
       return t('computerActivity.actions.controlTaken');
     case 'computer.control_released':
       return t('computerActivity.actions.controlReleased');
+    case 'computer.mode_changed':
+      return t('computerActivity.actions.modeChanged');
+    case 'computer.paused':
+      return t('computerActivity.actions.paused');
+    case 'computer.resumed':
+      return t('computerActivity.actions.resumed');
     case 'computer_observe':
       return t('computerActivity.actions.observe');
     case 'computer_act': {
@@ -92,9 +98,11 @@ function detailFor(target: unknown): string | null {
   const targetName = typeof data.target === 'string' ? data.target : null;
   const op = typeof data.op === 'string' ? data.op : null;
   const ref = typeof data.ref === 'string' ? data.ref : null;
+  const mode = typeof data.mode === 'string' ? data.mode : null;
   if (targetName) parts.push(targetName);
   if (op) parts.push(op);
   if (ref) parts.push(ref);
+  if (mode) parts.push(mode);
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 

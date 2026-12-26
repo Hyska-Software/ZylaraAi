@@ -43,6 +43,7 @@ import { applyBorderRadius } from '@/lib/theme/apply';
 import { resolveRightPanelDockOwner, useViewportWidth } from '@/lib/sidePanel';
 import { resolveHotkey, type HotkeyCommand } from '@/lib/hotkeys';
 import { ComputerControlBanner } from '@/components/computer/ComputerControlBanner';
+import { ComputerLiveOverlay } from '@/components/computer/ComputerLiveOverlay';
 import { PluginSafeModeBanner } from '@/components/plugins/PluginSafeModeBanner';
 import { PluginUiDisabledBanner } from '@/components/plugins/PluginUiDisabledBanner';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -175,9 +176,14 @@ export default function App() {
   const layoutMode = useUiStore((state) => state.layoutMode);
   const codePanelOpen = useUiStore((state) => state.codePanelOpen);
   const agentPanelOpen = useUiStore((state) => state.agentPanelOpen);
+  const agentPanelTab = useUiStore((state) => state.agentPanelTab);
   const agentRightPanel = useUiStore((state) => state.agentRightPanel);
   const activeAgentId = useUiStore((state) => state.activeAgentId);
   const activeChannelId = useUiStore((state) => state.activeChannelId);
+  const activeAgentEnvironment = useAgentStore((state) => {
+    const agent = activeAgentId ? state.agentsById[activeAgentId] : undefined;
+    return agent?.computerEnvironment ?? 'auto';
+  });
   const artifactPanelOpen = useUiStore((state) => state.artifactPanelOpen);
   const sourcesPanelOpen = useUiStore((state) => state.sourcesPanelOpen);
   const pluginDockTab = useUiStore((state) => state.pluginDockTab);
@@ -231,6 +237,18 @@ export default function App() {
     !sourcesPanelOpen;
   const agentWorkspacePanel =
     agentPanelVisible && agentWorkspaceSession && agentRightPanel === 'workspace';
+  /* The floating live viewer yields to the panel only when the panel itself is
+     showing the live desktop/browser surface (not a plugin dock or workspace). */
+  const agentLiveSurfaceCovered =
+    agentPanelVisible &&
+    agentPanelOpen &&
+    !agentWorkspacePanel &&
+    !activeDockTab &&
+    !takeoverDock &&
+    ((agentPanelTab === 'screen' &&
+      activeAgentEnvironment !== 'browser' &&
+      activeAgentEnvironment !== 'off') ||
+      agentPanelTab === 'browser');
   const viewportWidth = useViewportWidth();
   /* Which surface owns the window's top-right corner (`ChromeCorner`).
      Closing the right panel must hand the corner back to the layout's chrome row,
@@ -796,6 +814,7 @@ export default function App() {
           name="palette.dialog"
           fallback={CommandPalette as unknown as PluginComponent}
         />
+        <ComputerLiveOverlay enabled={layoutMode === 'agent'} covered={agentLiveSurfaceCovered} />
         <ComputerControlBanner
           hideConversationId={agentThreadHeaderVisible ? activeConversation?.id ?? null : null}
         />

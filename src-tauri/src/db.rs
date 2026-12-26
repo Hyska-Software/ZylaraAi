@@ -524,6 +524,7 @@ CREATE TABLE IF NOT EXISTS computer_control (
   taken_over      INTEGER NOT NULL DEFAULT 0,
   needs_observation INTEGER NOT NULL DEFAULT 0,
   control_target TEXT NOT NULL DEFAULT '',
+  mode           TEXT NOT NULL DEFAULT '',
   updated_at      INTEGER NOT NULL
 );
 
@@ -1973,6 +1974,7 @@ fn migrate_conversations_schema(conn: &Connection) -> Result<()> {
     }
     ensure_column(conn, "computer_control", "needs_observation", "ALTER TABLE computer_control ADD COLUMN needs_observation INTEGER NOT NULL DEFAULT 0")?;
     ensure_column(conn, "computer_control", "control_target", "ALTER TABLE computer_control ADD COLUMN control_target TEXT NOT NULL DEFAULT ''")?;
+    ensure_column(conn, "computer_control", "mode", "ALTER TABLE computer_control ADD COLUMN mode TEXT NOT NULL DEFAULT ''")?;
     conn.execute_batch(
         "CREATE INDEX IF NOT EXISTS idx_agent_memories_agent \
          ON agent_memories(agent_id, pinned DESC, updated_at DESC);",
@@ -4833,6 +4835,30 @@ impl Db {
     pub fn set_computer_control_target(&self, conversation_id: &str, target: &str) -> Result<()> {
         let conn = self.conn.lock();
         conn.execute("INSERT INTO computer_control (conversation_id, paused, taken_over, control_target, updated_at) VALUES (?1, 0, 0, ?2, ?3) ON CONFLICT(conversation_id) DO UPDATE SET control_target = excluded.control_target, updated_at = excluded.updated_at", params![conversation_id, target, crate::domain::now_ms()])?;
+        Ok(())
+    }
+
+    /// Explicit computer mode for a conversation (`""` = inherit legacy policy).
+    pub fn computer_mode(&self, conversation_id: &str) -> Result<String> {
+        let conn = self.conn.lock();
+        Ok(conn
+            .query_row(
+                "SELECT mode FROM computer_control WHERE conversation_id = ?1",
+                [conversation_id],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?
+            .unwrap_or_default())
+    }
+
+    /// Writes only the explicit mode; pause, takeover and target are preserved.
+    pub fn set_computer_mode(&self, conversation_id: &str, mode: &str) -> Result<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "INSERT INTO computer_control (conversation_id, mode, updated_at) VALUES (?1, ?2, ?3) \
+             ON CONFLICT(conversation_id) DO UPDATE SET mode = excluded.mode, updated_at = excluded.updated_at",
+            params![conversation_id, mode, crate::domain::now_ms()],
+        )?;
         Ok(())
     }
 
@@ -12619,6 +12645,38 @@ mod tests {
                 .expect("agent mutations"),
             2
         );
+    }
+
+    #[test]
+    fn computer_mode_defaults_empty_and_survives_control_updates() {
+        let db = test_db();
+        assert_eq!(db.computer_mode("conv-mode").expect("default"), "");
+        db.set_computer_mode("conv-mode", "auto").expect("set mode");
+        assert_eq!(db.computer_mode("conv-mode").expect("mode"), "auto");
+
+        db.set_computer_control("conv-mode", Some(true), Some(false), 1)
+            .expect("pause");
+        db.set_computer_control_target("conv-mode", "desktop")
+            .expect("target");
+        db.set_computer_needs_observation("conv-mode", true)
+            .expect("observation");
+        db.set_computer_control("conv-mode", Some(false), Some(true), 2)
+            .expect("takeover");
+        assert_eq!(
+            db.computer_mode("conv-mode").expect("mode after control changes"),
+            "auto"
+        );
+
+        db.set_computer_control_target("conv-mode", "")
+            .expect("clear target");
+        db.reset_all_computer_controls().expect("reset controls");
+        assert_eq!(
+            db.computer_mode("conv-mode").expect("mode after reset"),
+            "auto"
+        );
+
+        db.set_computer_mode("conv-mode", "").expect("clear mode");
+        assert_eq!(db.computer_mode("conv-mode").expect("cleared"), "");
     }
 
     #[test]

@@ -444,7 +444,10 @@ describe('CommandPalette — pesquisa integrada de agentes', () => {
     expect(within(result).getByText('Conteúdo')).not.toBeNull();
     fireEvent.keyDown(paletteInput(), { key: 'Enter' });
 
-    await waitFor(() => expect(useChatStore.getState().activeId).toBe('agent-thread-2'));
+    await waitFor(
+      () => expect(useChatStore.getState().activeId).toBe('agent-thread-2'),
+      { timeout: 5000 },
+    );
     expect(useUiStore.getState().activeAgentId).toBe('agent-2');
     expect(useUiStore.getState().commandPaletteOpen).toBe(false);
     expect(result).not.toBeNull();

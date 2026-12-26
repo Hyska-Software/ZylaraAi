@@ -56,12 +56,12 @@ async fn agent_for(container: &str) -> anyhow::Result<Arc<tokio::sync::Mutex<Doc
     }
     let mut child = command
         .spawn()
-        .map_err(|error| anyhow::anyhow!("COMPUTER_AGENT_UNAVAILABLE: docker exec falhou: {error}"))?;
+        .map_err(|error| anyhow::anyhow!("COMPUTER_AGENT_UNAVAILABLE: docker exec failed: {error}"))?;
     let Some(stdin) = child.stdin.take() else {
-        anyhow::bail!("COMPUTER_AGENT_UNAVAILABLE: stdin do agente indisponível");
+        anyhow::bail!("COMPUTER_AGENT_UNAVAILABLE: agent stdin is unavailable");
     };
     let Some(stdout) = child.stdout.take() else {
-        anyhow::bail!("COMPUTER_AGENT_UNAVAILABLE: stdout do agente indisponível");
+        anyhow::bail!("COMPUTER_AGENT_UNAVAILABLE: agent stdout is unavailable");
     };
     let agent = Arc::new(tokio::sync::Mutex::new(DockerAgent {
         _child: child,
@@ -93,21 +93,21 @@ pub async fn request(
     let shared = agent_for(&container).await?;
     let mut guard = tokio::time::timeout(Duration::from_secs(20), shared.lock())
         .await
-        .map_err(|_| anyhow::anyhow!("COMPUTER_AGENT_TIMEOUT: agente do desktop ocupado"))?;
+        .map_err(|_| anyhow::anyhow!("COMPUTER_AGENT_TIMEOUT: desktop agent is busy"))?;
     let id = guard.next_id;
     guard.next_id = guard.next_id.wrapping_add(1);
     let payload = json!({ "id": id, "op": op, "args": args }).to_string() + "\n";
     let result: anyhow::Result<Value> = async {
         tokio::time::timeout(Duration::from_secs(35), guard.stdin.write_all(payload.as_bytes()))
             .await
-            .map_err(|_| anyhow::anyhow!("COMPUTER_AGENT_TIMEOUT: escrita para o agente"))??;
+            .map_err(|_| anyhow::anyhow!("COMPUTER_AGENT_TIMEOUT: write to agent timed out"))??;
         guard.stdin.flush().await?;
         let line = tokio::time::timeout(Duration::from_secs(35), guard.stdout.next_line())
             .await
-            .map_err(|_| anyhow::anyhow!("COMPUTER_AGENT_TIMEOUT: resposta do agente"))??;
+            .map_err(|_| anyhow::anyhow!("COMPUTER_AGENT_TIMEOUT: agent response timed out"))??;
         let Some(line) = line else {
             anyhow::bail!(
-                "COMPUTER_AGENT_UNAVAILABLE: o agente do desktop não respondeu; atualize a imagem do desktop privado em Configurações → Agentes"
+                "COMPUTER_AGENT_UNAVAILABLE: the desktop agent did not respond; update the private desktop image in Settings → Agents"
             );
         };
         let value: Value = serde_json::from_str(&line)

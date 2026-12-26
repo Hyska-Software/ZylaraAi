@@ -588,6 +588,7 @@ pub(crate) fn mcp_rule_decision(
 
 /// Aplica a matriz de permissões e, se necessário, pausa o turno pedindo
 /// aprovação humana. `Allow` → `Ok`; `Deny`/`Ask` recusado → `Err(erro)`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn policy_check(
     ctx: &ToolCtx,
     tool: &str,
@@ -598,6 +599,37 @@ pub(crate) async fn policy_check(
     destructive_reason: Option<String>,
     detail: ApprovalDetail,
     title: &str,
+) -> Result<(), ToolOutcome> {
+    policy_check_with_mode(
+        ctx,
+        tool,
+        risk,
+        mutating,
+        target,
+        secret,
+        destructive_reason,
+        detail,
+        title,
+        None,
+    )
+    .await
+}
+
+/// Same policy matrix, with an optional mode override for one call. Computer
+/// use uses it to apply the per-conversation computer mode without changing
+/// file/shell permissions.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn policy_check_with_mode(
+    ctx: &ToolCtx,
+    tool: &str,
+    risk: RiskClass,
+    mutating: bool,
+    target: Option<&str>,
+    secret: bool,
+    destructive_reason: Option<String>,
+    detail: ApprovalDetail,
+    title: &str,
+    mode_override: Option<PermissionMode>,
 ) -> Result<(), ToolOutcome> {
     let Some(workspace) = ctx.workspace.as_ref() else {
         if mutating {
@@ -631,10 +663,12 @@ pub(crate) async fn policy_check(
         &ctx.conversation_id,
     )
     .unwrap_or(true); // leitura falhou ⇒ falha fechada (age como Plano)
-    let mode = conversation
-        .as_ref()
-        .map(|conversation| conversation.permission_mode)
-        .unwrap_or(workspace.permission_mode);
+    let mode = mode_override.unwrap_or_else(|| {
+        conversation
+            .as_ref()
+            .map(|conversation| conversation.permission_mode)
+            .unwrap_or(workspace.permission_mode)
+    });
     let workspace_id = conversation
         .as_ref()
         .and_then(|conversation| conversation.workspace_id.as_deref());
