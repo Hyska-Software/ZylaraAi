@@ -105,6 +105,9 @@ pub struct WorkspaceHandle {
 pub struct ToolCtx {
     /// Internal turn options carried into the agent tool bridge.
     pub agent_options: crate::domain::TurnOptions,
+    /// Whether the active model accepts image input. Computer/browser tools
+    /// skip screenshot capture and encoding when false.
+    pub supports_images: bool,
     pub db: Arc<Db>,
     pub http: reqwest::Client,
     pub conversation_id: String,
@@ -1010,6 +1013,7 @@ mod tests {
     fn test_ctx() -> ToolCtx {
         ToolCtx {
             agent_options: Default::default(),
+            supports_images: true,
             db: Arc::new(Db::open_in_memory().expect("banco em memória")),
             http: reqwest::Client::new(),
             conversation_id: "conv-1".into(),

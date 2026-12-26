@@ -21,14 +21,20 @@ use windows::Win32::System::Com::{
 use windows::Win32::System::Threading::{
     OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
 };
+use windows::Win32::System::Variant::{
+    VariantClear, VARIANT, VT_BOOL, VT_BSTR, VT_I2, VT_I4,
+};
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationTextPattern,
-    TreeScope_Descendants, UIA_ButtonControlTypeId, UIA_CheckBoxControlTypeId,
-    UIA_ComboBoxControlTypeId, UIA_DataItemControlTypeId, UIA_DocumentControlTypeId,
-    UIA_EditControlTypeId, UIA_HyperlinkControlTypeId, UIA_ListItemControlTypeId,
-    UIA_MenuItemControlTypeId, UIA_RadioButtonControlTypeId, UIA_SliderControlTypeId,
-    UIA_SpinnerControlTypeId, UIA_SplitButtonControlTypeId, UIA_TabItemControlTypeId,
-    UIA_TextControlTypeId, UIA_TextPatternId, UIA_TreeItemControlTypeId,
+    CUIAutomation, IUIAutomation, IUIAutomationCacheRequest, IUIAutomationElement,
+    IUIAutomationTextPattern, TreeScope_Descendants, UIA_AutomationIdPropertyId,
+    UIA_ButtonControlTypeId, UIA_CheckBoxControlTypeId, UIA_ComboBoxControlTypeId,
+    UIA_ControlTypePropertyId, UIA_DataItemControlTypeId, UIA_DocumentControlTypeId,
+    UIA_EditControlTypeId, UIA_HyperlinkControlTypeId, UIA_IsEnabledPropertyId,
+    UIA_IsOffscreenPropertyId, UIA_IsPasswordPropertyId, UIA_ListItemControlTypeId,
+    UIA_MenuItemControlTypeId, UIA_NamePropertyId, UIA_PROPERTY_ID,
+    UIA_RadioButtonControlTypeId, UIA_SliderControlTypeId, UIA_SpinnerControlTypeId,
+    UIA_SplitButtonControlTypeId, UIA_TabItemControlTypeId, UIA_TextControlTypeId,
+    UIA_TextPatternId, UIA_TreeItemControlTypeId,
 };
 use windows::Win32::UI::HiDpi::{
     SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
@@ -239,6 +245,20 @@ pub fn virtual_screen_origin() -> (i32, i32) {
     }
 }
 
+/// Size of the virtual screen in physical pixels, without capturing pixels.
+pub fn virtual_screen_size() -> (u32, u32) {
+    ensure_dpi_awareness();
+    unsafe {
+        let width = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+        let height = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+        if width > 0 && height > 0 {
+            (width as u32, height as u32)
+        } else {
+            (0, 0)
+        }
+    }
+}
+
 fn activate(hwnd: HWND) -> anyhow::Result<()> {
     unsafe {
         if GetForegroundWindow() == hwnd {
@@ -330,13 +350,19 @@ pub fn focus_pid(pid: u32) -> anyhow::Result<()> {
 
 /* ----------------------------- capture ----------------------------- */
 
-struct Captured {
-    width: u32,
-    height: u32,
-    rgba: Vec<u8>,
+pub(crate) struct RawCapture {
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) rgba: Vec<u8>,
 }
 
-fn capture_virtual_screen() -> anyhow::Result<Captured> {
+/// One native GDI capture of the virtual screen for tools that annotate and
+/// encode the frame themselves (no intermediate PNG on disk).
+pub(crate) fn capture_raw() -> anyhow::Result<RawCapture> {
+    capture_virtual_screen()
+}
+
+fn capture_virtual_screen() -> anyhow::Result<RawCapture> {
     ensure_dpi_awareness();
     unsafe {
         let x = GetSystemMetrics(SM_XVIRTUALSCREEN);
@@ -424,7 +450,7 @@ fn capture_virtual_screen() -> anyhow::Result<Captured> {
             pixel.1[2] = pixel.0[0];
             pixel.1[3] = 255;
         }
-        Ok(Captured {
+        Ok(RawCapture {
             width: width as u32,
             height: height as u32,
             rgba,
@@ -820,6 +846,148 @@ fn control_type_role(control_type: i32) -> Option<&'static str> {
     }
 }
 
+unsafe fn variant_string(value: &VARIANT) -> String {
+    let inner = &value.Anonymous.Anonymous;
+    if inner.vt == VT_BSTR {
+        let bstr: &windows::core::BSTR = &inner.Anonymous.bstrVal;
+        bstr.to_string()
+    } else {
+        String::new()
+    }
+}
+
+unsafe fn cached_string(element: &IUIAutomationElement, property: UIA_PROPERTY_ID) -> String {
+    let Ok(mut value) = element.GetCachedPropertyValue(property) else {
+        return String::new();
+    };
+    let text = variant_string(&value);
+    let _ = VariantClear(&mut value);
+    text
+}
+
+unsafe fn cached_i32(element: &IUIAutomationElement, property: UIA_PROPERTY_ID) -> Option<i32> {
+    let mut value = element.GetCachedPropertyValue(property).ok()?;
+    let inner = &value.Anonymous.Anonymous;
+    let result = if inner.vt == VT_I4 {
+        Some(inner.Anonymous.lVal)
+    } else if inner.vt == VT_I2 {
+        Some(i32::from(inner.Anonymous.iVal))
+    } else {
+        None
+    };
+    let _ = VariantClear(&mut value);
+    result
+}
+
+unsafe fn cached_bool(element: &IUIAutomationElement, property: UIA_PROPERTY_ID) -> Option<bool> {
+    let mut value = element.GetCachedPropertyValue(property).ok()?;
+    let inner = &value.Anonymous.Anonymous;
+    let result = if inner.vt == VT_BOOL {
+        Some(inner.Anonymous.boolVal.0 != 0)
+    } else {
+        None
+    };
+    let _ = VariantClear(&mut value);
+    result
+}
+
+unsafe fn build_uia_cache_request(
+    automation: &IUIAutomation,
+) -> Result<IUIAutomationCacheRequest, String> {
+    let cache = automation
+        .CreateCacheRequest()
+        .map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
+    cache
+        .SetTreeScope(TreeScope_Descendants)
+        .map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
+    for property in [
+        UIA_ControlTypePropertyId,
+        UIA_NamePropertyId,
+        UIA_IsOffscreenPropertyId,
+        UIA_IsPasswordPropertyId,
+        UIA_IsEnabledPropertyId,
+        UIA_AutomationIdPropertyId,
+    ] {
+        cache
+            .AddProperty(property)
+            .map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
+    }
+    Ok(cache)
+}
+
+/// Reads the element properties from the UIA cache filled by
+/// `FindAllBuildCache`, avoiding one cross-process call per property. The
+/// bounding rectangle stays a current property (a cached VARIANT array would
+/// need a SafeArray round-trip of its own).
+unsafe fn collect_element_cached(element: &IUIAutomationElement, output: &mut Vec<Value>) {
+    let Some(role) = cached_i32(element, UIA_ControlTypePropertyId)
+        .and_then(control_type_role)
+    else {
+        return;
+    };
+    if cached_bool(element, UIA_IsOffscreenPropertyId).unwrap_or(true) {
+        return;
+    }
+    let Ok(rect) = element.CurrentBoundingRectangle() else {
+        return;
+    };
+    let width = rect.right - rect.left;
+    let height = rect.bottom - rect.top;
+    if width <= 0 || height <= 0 {
+        return;
+    }
+    let name = cached_string(element, UIA_NamePropertyId);
+    let automation_id = cached_string(element, UIA_AutomationIdPropertyId);
+    let password = cached_bool(element, UIA_IsPasswordPropertyId).unwrap_or(false);
+    let enabled = cached_bool(element, UIA_IsEnabledPropertyId).unwrap_or(true);
+    if name.trim().is_empty() && automation_id.trim().is_empty() && !password {
+        return;
+    }
+    output.push(json!({
+        "name": name.chars().take(160).collect::<String>(),
+        "type": role,
+        "x": rect.left,
+        "y": rect.top,
+        "width": width,
+        "height": height,
+        "id": automation_id,
+        "password": password,
+        "enabled": enabled,
+    }));
+}
+
+unsafe fn collect_uia_from_cached(
+    automation: &IUIAutomation,
+    root: &IUIAutomationElement,
+    cache: &IUIAutomationCacheRequest,
+    output: &mut Vec<Value>,
+) -> Result<(), String> {
+    let condition = automation
+        .CreateTrueCondition()
+        .map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
+    let elements = match root.FindAllBuildCache(TreeScope_Descendants, &condition, cache) {
+        Ok(elements) => elements,
+        Err(_) => {
+            // Some providers reject cached traversals; fall back to the
+            // uncached collector instead of returning an empty tree.
+            return collect_uia_from(automation, root, output);
+        }
+    };
+    let length = elements
+        .Length()
+        .map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
+    for index in 0..length {
+        if output.len() >= MAX_UIA_ELEMENTS {
+            break;
+        }
+        let Ok(element) = elements.GetElement(index) else {
+            continue;
+        };
+        collect_element_cached(&element, output);
+    }
+    Ok(())
+}
+
 unsafe fn collect_uia_from(
     automation: &IUIAutomation,
     root: &IUIAutomationElement,
@@ -869,14 +1037,22 @@ unsafe fn collect_scoped(
     active_only: bool,
 ) -> Result<Vec<Value>, String> {
     let mut output = Vec::new();
+    let cache = build_uia_cache_request(automation).ok();
     let scoped = if active_only {
         foreground_roots(automation)
     } else {
         Vec::new()
     };
+    let collect = |root: &IUIAutomationElement, output: &mut Vec<Value>| -> Result<(), String> {
+        if let Some(cache) = cache.as_ref() {
+            collect_uia_from_cached(automation, root, cache, output)
+        } else {
+            collect_uia_from(automation, root, output)
+        }
+    };
     if !scoped.is_empty() {
         for root in scoped {
-            collect_uia_from(automation, &root, &mut output)?;
+            collect(&root, &mut output)?;
             if output.len() >= MAX_UIA_ELEMENTS {
                 break;
             }
@@ -886,7 +1062,7 @@ unsafe fn collect_scoped(
     let root = automation
         .GetRootElement()
         .map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
-    collect_uia_from(automation, &root, &mut output)?;
+    collect(&root, &mut output)?;
     Ok(output)
 }
 

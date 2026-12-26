@@ -618,6 +618,12 @@ impl BrowserManager {
     }
 
     async fn tab_ws(&self, port: u16, tab_id: Option<&str>) -> Result<String, String> {
+        let cache_key = tab_id.map(|id| format!("{port}:{id}"));
+        if let Some(key) = &cache_key {
+            if let Some(cached) = ws_url_cache().lock().get(key).cloned() {
+                return Ok(cached);
+            }
+        }
         let value = self.endpoint_json(port, "/json/list").await?;
         let items = value.as_array().cloned().unwrap_or_default();
         let target = match tab_id {
@@ -629,11 +635,17 @@ impl BrowserManager {
                 .find(|item| item.get("type").and_then(Value::as_str) == Some("page")),
         }
         .ok_or_else(|| crate::i18n::t("computer.browser.tabNotFound").to_string())?;
-        target
+        let ws = target
             .get("webSocketDebuggerUrl")
             .and_then(Value::as_str)
-            .map(str::to_string)
-            .ok_or_else(|| "BROWSER_CDP_INVALID: aba sem WebSocket de debug".to_string())
+            .ok_or_else(|| "BROWSER_CDP_INVALID: aba sem WebSocket de debug".to_string())?
+            .to_string();
+        if let Some(id) = target.get("id").and_then(Value::as_str) {
+            ws_url_cache()
+                .lock()
+                .insert(format!("{port}:{id}"), ws.clone());
+        }
+        Ok(ws)
     }
 
     async fn active_tab_id(&self, conversation_id: &str, port: u16) -> Result<String, String> {
@@ -733,6 +745,7 @@ impl BrowserManager {
                 *active = None;
             }
             session.refs.lock().remove(tab_id);
+            evict_ws_url_tab(port, tab_id);
         }
         Ok(())
     }
@@ -950,6 +963,18 @@ impl BrowserManager {
         conversation_id: &str,
         tab_id: Option<&str>,
     ) -> Result<BrowserSnapshot, String> {
+        self.snapshot_with(conversation_id, tab_id, true).await
+    }
+
+    /// Snapshots accessibility elements, page metadata and (when
+    /// `include_screenshot` is false) skips the JPEG capture for text-only
+    /// models.
+    pub async fn snapshot_with(
+        &self,
+        conversation_id: &str,
+        tab_id: Option<&str>,
+        include_screenshot: bool,
+    ) -> Result<BrowserSnapshot, String> {
         let (port, _) = self.session_port(conversation_id).await?;
         let tab = match tab_id {
             Some(id) => id.to_string(),
@@ -966,14 +991,11 @@ impl BrowserManager {
             .page_meta_viewport(&ws)
             .await
             .unwrap_or_else(|_| ("about:blank".into(), "Nova aba".into(), 1280, 820));
-        let shot = cdp_call(
-            &ws,
-            "Page.captureScreenshot",
-            json!({ "format": "jpeg", "quality": 65, "captureBeyondViewport": false }),
-        )
-        .await
-        .ok()
-        .and_then(|value| value.get("data").and_then(Value::as_str).map(str::to_string));
+        let shot = if include_screenshot {
+            capture_page_jpeg(&ws).await
+        } else {
+            None
+        };
         Ok(BrowserSnapshot {
             url,
             title,
@@ -993,13 +1015,67 @@ impl BrowserManager {
         conversation_id: &str,
         tab_id: Option<&str>,
     ) -> Result<(String, String), String> {
+        let (url, title, _, _) = self.probe_meta_viewport(conversation_id, tab_id).await?;
+        Ok((url, title))
+    }
+
+    /// URL, title and viewport probe for `wait_for` (single Runtime.evaluate,
+    /// no screenshot and no AX tree).
+    pub async fn probe_meta_viewport(
+        &self,
+        conversation_id: &str,
+        tab_id: Option<&str>,
+    ) -> Result<(String, String, u32, u32), String> {
         let (port, _) = self.session_port(conversation_id).await?;
         let tab = match tab_id {
             Some(id) => id.to_string(),
             None => self.active_tab_id(conversation_id, port).await?,
         };
         let ws = self.tab_ws(port, Some(&tab)).await?;
-        self.page_meta(&ws).await
+        self.page_meta_viewport(&ws).await
+    }
+
+    /// Commits a `wait_for` success using the elements/meta already fetched
+    /// during polling: installs refs + a fresh generation and captures at most
+    /// one screenshot. Avoids a second AX tree/meta read.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn commit_wait_observation(
+        &self,
+        conversation_id: &str,
+        tab_id: Option<&str>,
+        url: String,
+        title: String,
+        width: u32,
+        height: u32,
+        elements: Vec<BrowserElement>,
+        include_screenshot: bool,
+    ) -> Result<BrowserSnapshot, String> {
+        let (port, _) = self.session_port(conversation_id).await?;
+        let tab = match tab_id {
+            Some(id) => id.to_string(),
+            None => self.active_tab_id(conversation_id, port).await?,
+        };
+        let ws = self.tab_ws(port, Some(&tab)).await?;
+        let generation = uuid::Uuid::new_v4().to_string();
+        if let Some(session) = self.sessions.lock().get(conversation_id) {
+            session.refs.lock().insert(tab.clone(), elements.clone());
+            session.generations.lock().insert(tab.clone(), generation.clone());
+        }
+        let screenshot = if include_screenshot {
+            capture_page_jpeg(&ws).await
+        } else {
+            None
+        };
+        Ok(BrowserSnapshot {
+            url,
+            title,
+            elements,
+            screenshot,
+            width,
+            height,
+            generation,
+            captured_at: crate::domain::now_ms(),
+        })
     }
 
     /// Interactive accessibility elements without minting a generation or
@@ -1575,6 +1651,24 @@ impl BrowserManager {
     }
 }
 
+/// One bounded JPEG screenshot of the tab viewport (same settings as the
+/// observation snapshot).
+async fn capture_page_jpeg(ws: &str) -> Option<String> {
+    cdp_call(
+        ws,
+        "Page.captureScreenshot",
+        json!({ "format": "jpeg", "quality": 65, "captureBeyondViewport": false }),
+    )
+    .await
+    .ok()
+    .and_then(|value| {
+        value
+            .get("data")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    })
+}
+
 /// Interactive accessibility elements of the page's current AX tree. Shared by
 /// `snapshot` (which also takes a screenshot and mints the generation) and by
 /// `wait_for` polling (which must not mint a new generation on every poll).
@@ -2056,6 +2150,25 @@ fn cdp_connections() -> &'static Mutex<HashMap<String, SharedCdp>> {
     POOL.get_or_init(Default::default)
 }
 
+/// WebSocket URL per `(port, tab id)`. The target URL survives navigations, so
+/// caching it avoids an HTTP `/json/list` lookup for every CDP action and
+/// every `wait_for` poll.
+fn ws_url_cache() -> &'static Mutex<HashMap<String, String>> {
+    static CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    CACHE.get_or_init(Default::default)
+}
+
+fn evict_ws_url_port(port: u16) {
+    let prefix = format!("{port}:");
+    ws_url_cache()
+        .lock()
+        .retain(|key, _| !key.starts_with(&prefix));
+}
+
+fn evict_ws_url_tab(port: u16, tab_id: &str) {
+    ws_url_cache().lock().remove(&format!("{port}:{tab_id}"));
+}
+
 async fn pooled_cdp(ws_url: &str) -> Result<SharedCdp, String> {
     if let Some(existing) = cdp_connections().lock().get(ws_url).cloned() {
         return Ok(existing);
@@ -2079,6 +2192,7 @@ fn evict_cdp_port(port: u16) {
     cdp_connections()
         .lock()
         .retain(|url, _| !url.starts_with(&prefix) && !url.starts_with(&local));
+    evict_ws_url_port(port);
 }
 
 /// Multiplexes requests over one persistent WebSocket per target instead of
@@ -2138,6 +2252,30 @@ mod tests {
         assert!(arguments.iter().any(|argument| argument == "--window-size=1280,820"));
         assert_eq!(arguments.last().map(String::as_str), Some("about:blank"));
         assert!(!arguments.iter().any(|argument| argument == "--app"));
+    }
+
+    #[test]
+    fn ws_url_cache_is_scoped_by_port_and_tab() {
+        let port = 64000u16 + u16::from(uuid::Uuid::new_v4().as_bytes()[0]) % 500;
+        let first = format!("{port}:tab-a");
+        let second = format!("{}:tab-b", port.wrapping_add(1));
+        ws_url_cache()
+            .lock()
+            .insert(first.clone(), "ws://127.0.0.1/tab-a".into());
+        ws_url_cache()
+            .lock()
+            .insert(second.clone(), "ws://127.0.0.1/tab-b".into());
+        assert_eq!(
+            ws_url_cache().lock().get(&first).map(String::as_str),
+            Some("ws://127.0.0.1/tab-a")
+        );
+        evict_ws_url_tab(port, "tab-a");
+        assert!(ws_url_cache().lock().get(&first).is_none());
+        assert!(ws_url_cache().lock().get(&second).is_some());
+        evict_ws_url_port(port);
+        assert!(ws_url_cache().lock().get(&first).is_none());
+        evict_ws_url_port(port.wrapping_add(1));
+        assert!(ws_url_cache().lock().get(&second).is_none());
     }
 
     #[tokio::test]
@@ -2212,6 +2350,7 @@ mod tests {
             let internal = conversation_download_dir(&db, temp.path(), &conversation.id).expect("resolve").expect("directory");
             let ctx = crate::tools::registry::ToolCtx {
     agent_options: Default::default(),
+                supports_images: true,
                 db: db.clone(), http: reqwest::Client::new(), conversation_id: conversation.id.clone(),
                 message_id: "message".into(), tool_call_id: "call".into(), turn_id: "turn".into(),
                 workspace: None, settings: settings.clone(), cancel: tokio_util::sync::CancellationToken::new(), agent_hooks: None,
@@ -2422,6 +2561,7 @@ mod tests {
         assert!(gate.action.try_lock().is_err());
         let ctx = crate::tools::registry::ToolCtx {
     agent_options: Default::default(),
+            supports_images: true,
             db: db.clone(), http: reqwest::Client::new(), conversation_id: conversation.clone(),
             message_id: "cdp-message".into(), tool_call_id: "cdp-call".into(), turn_id: "cdp-turn".into(),
             workspace: None, settings: crate::domain::Settings { execution_environment: "docker".into(), ..Default::default() },

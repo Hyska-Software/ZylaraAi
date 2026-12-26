@@ -1116,6 +1116,7 @@ mod tests {
     fn code_ctx(db: Arc<Db>) -> ToolCtx {
         ToolCtx {
             agent_options: Default::default(),
+            supports_images: true,
             db,
             http: reqwest::Client::new(),
             conversation_id: "conv-1".into(),

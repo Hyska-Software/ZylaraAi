@@ -28,8 +28,8 @@ advertised in the prompt.
 
 | Tool | Approval | Effect |
 | --- | --- | --- |
-| `computer_observe` | no (read) | captures the desktop (`target=desktop`) or the controlled browser (`target=browser`), returns a generation token, an annotated screenshot (set-of-marks boxes with ref labels) and groundable elements. Desktop params: `scope` (`active` default = foreground window + its active popup; `all` = whole desktop), `offset`/`limit` (pagination over up to 400 elements, 120 per page), `ocr` (Windows OCR text lines) |
-| `computer_act` | by mode (see below) | one grounded action (`click`, `double_click`, `right_click`, `drag`, `scroll`, `move`, `type`, `key`, `wait`, `wait_for`, `focus`, `minimize`, `maximize`, `restore`, `list_windows`, `clipboard`, `open`, `navigate`, `tabs`, `extract`, `find_text`, `hover`, `select`, `upload`, `download`) using the observation generation; ref-based actions reject stale generations (`COMPUTER_STALE_OBSERVATION`) and mutating actions are refused in `observe` mode (`COMPUTER_OBSERVE_ONLY`). **Read-only ops** (`wait`, `wait_for`, `list_windows`, `extract`, `tabs`, `find_text`) need no generation, no approval and do not consume the mutation budget |
+| `computer_observe` | no (read) | captures the desktop (`target=desktop`) or the controlled browser (`target=browser`), returns a generation token, an annotated screenshot (set-of-marks boxes with ref labels) and groundable elements. Local desktop observations capture raw pixels once, scale to ≤1280 px, draw boxes in preview coordinates and encode one JPEG (no PNG round-trip); text with no image input gets the UI tree only (`Image: omitted`). Desktop params: `scope` (`active` default = foreground window + its active popup; `all` = whole desktop), `offset`/`limit` (pagination over up to 400 elements, 120 per page), `ocr` (Windows OCR text lines) |
+| `computer_act` | by mode (see below) | one grounded action or a short sequence (`op:"sequence"`, `steps` 1–12, each with optional `waitFor`) using the observation generation; ref-based actions reject stale generations (`COMPUTER_STALE_OBSERVATION`) and mutating actions are refused in `observe` mode (`COMPUTER_OBSERVE_ONLY`). Sequence steps run in order in one call; a final observation is returned by default (`observe:false` skips it). `observe:true` on a single action or `wait_for` returns the next observation in the same call. **Read-only ops** (`wait`, `wait_for`, `list_windows`, `extract`, `tabs`, `find_text`) need no generation, no approval and do not consume the mutation budget. Ops: `sequence`, `click`, `double_click`, `right_click`, `drag`, `scroll`, `move`, `type`, `key`, `wait`, `wait_for`, `focus`, `minimize`, `maximize`, `restore`, `list_windows`, `clipboard`, `open`, `navigate`, `tabs`, `extract`, `find_text`, `hover`, `select`, `upload`, `download` |
 
 Desktop observations use the UI Automation tree scoped to the foreground window
 (plus its active popup) by default: actionable roles with bounds/refs, password
@@ -42,6 +42,57 @@ use the CDP accessibility tree (interactive controls only) and report the real
 viewport. A successful mutating action invalidates the generation (the element
 list stays as the diff baseline); the agent observes again or uses `wait_for`
 before the next ref-based step.
+
+### Sequence, `observe` and fast observation
+
+- `computer_act { op:"sequence", steps:[...], observe? }` executes 1–12 grounded
+  interaction steps in order in one tool call. Supported steps are desktop
+  `click`/`double_click`/`right_click`/`drag`/`scroll`/`move`/`type`/`key`/`wait`/
+  `clipboard` and browser `click`/`double_click`/`right_click`/`scroll`/`type`/
+  `key`/`press`/`open`/`navigate`/`hover`/`select`/`upload`/`download`/`wait`;
+  each can carry a `waitFor` object (`element`, `role`, `title`, `app`, `url`,
+  `absent`, `timeoutMs`) waited after that step. Query ops and nested sequences
+  are rejected. Invalid steps fail in preflight before approval or input.
+- A sequence shares one valid generation from the latest observation. For
+  desktop ref steps after a mutation the ref is revalidated against a fresh
+  cached UIA tree (role/name/bounds must still match; otherwise the sequence
+  stops with `COMPUTER_STALE_OBSERVATION`). Browser refs after a navigation
+  step are stale by definition and require a new observation. `waitFor` inside
+  a sequence does not replace the sequence's refs/generation.
+- Each mutating step writes its own pending `computer_actions` row (tool
+  `computer_act`, `target_json.op` = step op) before running and closes it after;
+  read-only steps stay out of the mutation counters. Limits are pre-checked for
+  the sum of mutating steps. Cancellation, pause/takeover, a mode change to
+  `observe` or an explicit deny rule stops the sequence before the next step.
+- `observe` defaults to `true` for `sequence` and `false` for single ops. When
+  true, the call returns a final observation (fresh generation, elements and
+  screenshot; computed once) after success, or after a failure to make recovery
+  actionable. `observe:false` leaves the generation invalidated. Single ops and
+  `wait_for` can also set `observe:true` to avoid a separate observe turn.
+- In `ask` mode a mutating sequence shows one card summarizing every step
+  (typed text/value lengths only, one preview). The card's tool is
+  `computer_sequence` (desktop) or `browser_sequence`; scoped grants bind to the
+  canonical `app:<process>` / `host:<domain>` prefix. A step cannot switch tabs,
+  open/navigate to another host than the approved one, or run after the
+  foreground app/host changed; it stops with `COMPUTER_SEQUENCE_APPROVAL_REQUIRED`.
+  In `auto` mode no card is shown and each step still re-checks explicit deny
+  rules and controls. Per-step steps run under the batch approval flag
+  (`TurnOptions.computer_sequence_approved`, internal and never deserialized),
+  so they do not show another card.
+- Hot path: approval preview screenshots are captured only in `ask` mode (never
+  in `auto`, and only once for a sequence); post-approval foreground re-checks
+  only happen after a possible approval wait. Local `observe` gathers capture,
+  UIA, active window and window list concurrently, writes no intermediate PNG
+  on the normal path, and returns a bounded JPEG (`Observation image: WxH`);
+  coordinates remain virtual-screen pixels while boxes/labels are drawn in
+  preview pixels. `wait_for` uses adaptive polling (40→240 ms desktop,
+  40→200 ms browser), reuses the polled browser AX tree/meta to mint the fresh
+  generation and caches each tab's CDP WebSocket URL; local UIA reads cached
+  properties via `FindAllBuildCache` (bounding rectangle stays current), with
+  fallback to the uncached collector. Non-vision models skip screenshot capture
+  and browser captureScreenshot. `persist_tool_images` stores pre-encoded JPEG
+  from computer/browser tools directly after header validation instead of
+  decoding and re-encoding.
 
 ### Window management, `wait_for` and text extraction
 
@@ -273,8 +324,12 @@ window that changed while the card was open is refused.
 - For replay, only the last 2 tool-result observations are re-sent as pixels;
   older screenshots stay in history as text/paths, so long tasks keep vision
   without growing the context quadratically. User attachments are untouched.
-- The harness resizes to 1280 px and saves JPEG in
-  `<app-data>/tool-images/<uuid>.jpg`; the DB stores **only path/metadata**.
+- Local desktop/browser observations already encode a bounded JPEG (≤1280 px
+  wide; desktop annotated after scaling to preview coordinates). The harness
+  resizes to 1280 px only when needed and stores JPEG in
+  `<app-data>/tool-images/<uuid>.jpg`; pre-encoded JPEG from computer/browser
+  tools is stored byte-for-byte after JPEG header/dimension validation. The DB
+  stores **only path/metadata**.
 - Vision models receive the image in the tool result (Anthropic:
   `tool_result` with `image` blocks; Responses: `function_call_output` with
   `input_image`; Google: `inlineData`; Chat Completions: a `user` message
@@ -487,10 +542,10 @@ recording keys, text, clipboard or frames.
 
 - `computer::tests` (backend by settings, sensitive titles, `ComputerMode`
   parsing, legacy/autonomous/screen-only/browser-only fallbacks) and
-  `computer::live::tests` (phase progression, isolation, sanitized geometry
-  without text/value/clipboard/URL) and `computer::win::tests` (key combo parser,
-  UIA role mapping; the ignored `native_windows_capture_tree_and_windows_smoke`
-  captures the real desktop).
+  `computer::live::tests` (phase progression, isolation, per-step `set_step`,
+  sanitized geometry without text/value/clipboard/URL) and `computer::win::tests`
+  (key combo parser, UIA role mapping; the ignored
+  `native_windows_capture_tree_and_windows_smoke` captures the real desktop).
 - `policy::tests::computer_session_grant_skips_the_prompt_only_for_its_target`
   and `computer_deny_rule_wins_over_allow_and_only_session_or_agent_rules_can_allow`.
 - `db::tests::computer_audit_records_actions_without_text_and_counts_limits`,
@@ -499,7 +554,8 @@ recording keys, text, clipboard or frames.
 - `commands::computer::tests`: mode validation (read-only/Plan), mode change
   audit/control preservation, no phantom session without an active session,
   browser-only status, pause/resume audit and takeover blocking resume.
-- `harness::tests::tool_screenshots_are_persisted_as_paths_and_replayed_only_for_vision_models`
+- `harness::tests::tool_screenshots_are_persisted_as_paths_and_replayed_only_for_vision_models`,
+  `persist_tool_images_keeps_pre_encoded_jpeg_bytes_and_falls_back_for_oversized`
   and `replay_keeps_only_the_latest_tool_observations_as_pixels`.
 - `tools::code::computer::tests` (unified audit redaction including `find_text`
   text length and `wait_for` conditions, SoM observation parsing/annotation,
@@ -507,7 +563,10 @@ recording keys, text, clipboard or frames.
   read-only op matrix and observe-mode allow list, `wait_for` argument
   normalization/clamping and condition matching, schema exposure of the new
   ops/params, window-op target guard routing, untrusted-content boundary
-  escaping and label sanitization).
+  escaping and label sanitization, `sequence` validation/limits/redaction,
+  single-pass scaled preview JPEG, `observe` argument and merge helpers,
+  preview/post-guard mode helpers, mutation-budget classification, and the
+  read-only sequence execution/audit test).
 - `computer::ocr::tests` (phrase union box, case-insensitive match, multiple
   matches in one line; ignored `native_windows_ocr_smoke`).
 - `computer::win::tests` (key combo parser, UIA role mapping; ignored
@@ -522,8 +581,8 @@ recording keys, text, clipboard or frames.
   selector, pause/resume, PiP view-only, stream cleanup and mocked control APIs).
 - `providers::*::tests` (image blocks per protocol).
 - `computer::browser::tests` (http/https URL, sanitized profile, CDP refs,
-  host/private/metadata allow/deny and transfer with a simulated CDP server,
-  including lost responses and concurrency).
+  host/private/metadata allow/deny, WebSocket URL cache scoping and transfer
+  with a simulated CDP server, including lost responses and concurrency).
 - `computer::tests::graphical_container_is_isolated_per_conversation` and
   `screenshot_retention_removes_old_files_and_empty_dirs`.
 - `db::tests::computer_audit_pending_action_is_finished_or_interrupted`.

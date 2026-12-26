@@ -77,9 +77,29 @@ describe('ThinkingLevelSlider', () => {
     const fill = container.querySelector('.ui-thinking-fill') as HTMLElement;
     const thumb = container.querySelector('.z-10') as HTMLElement;
     expect(fill.style.backgroundColor).toBe('var(--danger)');
-    expect(fill.style.width).toContain('100%');
+    // The fill stops at the thumb center (100% minus half a thumb at the end).
+    expect(fill.style.width).toBe('calc(100% - 7px)');
     expect(thumb.style.left).toBe('100%');
     expect(thumb.style.transform).toContain('translate(-100%');
+  });
+
+  it('centers the thumb on the fill edge at intermediate stops', () => {
+    const { container } = render(
+      <ThinkingLevelSlider
+        model={model}
+        value={{ mode: 'effort', effort: 'high' }}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    // Off + low/medium/high/max: "high" is stop 3 of 4 (75% of the free travel).
+    // Fill width = 75% × track + (half thumb − 75% × thumb) = 75% − 3.5px,
+    // which is exactly the thumb center (left 75% + 7px − 75% × 14px).
+    const fill = container.querySelector('.ui-thinking-fill') as HTMLElement;
+    const thumb = container.querySelector('.z-10') as HTMLElement;
+    expect(thumb.style.left).toBe('75%');
+    expect(thumb.style.transform).toContain('translate(-75%');
+    expect(fill.style.width).toBe('calc(75% - 3.5px)');
   });
 
   it('uses the reference header layout and a chunky dotted track', () => {
@@ -106,8 +126,8 @@ describe('ThinkingLevelSlider', () => {
 
     const fill = container.querySelector('.ui-thinking-fill') as HTMLElement;
     expect(fill.style.backgroundColor).toBe('var(--accent)');
-    expect(fill.style.width).toContain('50%');
-    expect(fill.style.width).toContain('7px');
+    // Mid-scale: the fill ends at the thumb center, i.e. the 50% stop.
+    expect(fill.style.width).toBe('calc(50% + 0px)');
     expect(fill.querySelector('.ui-thinking-pattern')).toBeTruthy();
 
     const thumb = container.querySelector('.z-10') as HTMLElement;

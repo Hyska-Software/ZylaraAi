@@ -959,6 +959,10 @@ pub struct TurnOptions {
     /// Internal: resolved from the persona, never accepted from the renderer.
     #[serde(skip)]
     pub composio_disabled: bool,
+    /// Internal: this call is one step of a `computer_act` sequence whose
+    /// approval was already obtained for the whole batch. Never deserialized.
+    #[serde(skip)]
+    pub computer_sequence_approved: bool,
 }
 
 impl Default for TurnOptions {
@@ -999,6 +1003,7 @@ impl Default for TurnOptions {
             agent_browser: false,
             agent_docker: false,
             composio_disabled: false,
+            computer_sequence_approved: false,
         }
     }
 }

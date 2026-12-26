@@ -473,6 +473,7 @@ mod tests {
     fn test_ctx() -> ToolCtx {
         ToolCtx {
             agent_options: Default::default(),
+            supports_images: true,
             db: std::sync::Arc::new(crate::db::Db::open_in_memory().expect("db")),
             http: reqwest::Client::new(),
             conversation_id: "conv-1".into(),

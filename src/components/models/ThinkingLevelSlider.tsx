@@ -52,14 +52,15 @@ export function reasoningLevelColor(option: ThinkingOption): string {
   }
 }
 
-/** Filled portion runs from the left cap to the thumb's right edge. */
-function fillWidth(fraction: number): string {
-  return `calc(${fraction * 100}% + ${(1 - fraction) * THUMB_WIDTH}px)`;
-}
-
-/** Horizontal center of a stop: thumb edge (fraction of free travel) + half thumb. */
+/**
+ * Horizontal center of a stop: thumb edge (fraction of free travel) + half the
+ * thumb (a negative offset mirrored when past the midpoint). The fill ends here
+ * too, so the thumb straddles the color boundary and the tick centers on both.
+ */
 function stopCenterLeft(fraction: number): string {
-  return `calc(${fraction * 100}% + ${THUMB_WIDTH / 2 - fraction * THUMB_WIDTH}px)`;
+  const offset = THUMB_WIDTH / 2 - fraction * THUMB_WIDTH;
+  const sign = offset < 0 ? '-' : '+';
+  return `calc(${fraction * 100}% ${sign} ${Math.abs(offset)}px)`;
 }
 
 /**
@@ -193,7 +194,7 @@ export function ThinkingLevelSlider({
         <div className="ui-thinking-track absolute inset-x-0 top-1/2 h-8 -translate-y-1/2 overflow-hidden rounded-xl">
           <div
             className="ui-thinking-fill absolute inset-y-0 left-0 transition-[width,background-color] duration-150 ease-out motion-reduce:transition-none"
-            style={{ width: fillWidth(fraction), backgroundColor: color }}
+            style={{ width: stopCenterLeft(fraction), backgroundColor: color }}
           >
             <span aria-hidden className="ui-thinking-pattern pointer-events-none absolute inset-0" />
           </div>

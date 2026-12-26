@@ -220,6 +220,32 @@ pub fn attach_geometry(conversation_id: &str, geometry: LiveGeometry) -> Option<
     })
 }
 
+/// Advances a sequence's live overlay to its next step without starting a new
+/// audit action. Only sanitized op/geometry fields are copied.
+pub fn set_step(
+    conversation_id: &str,
+    op: Option<&str>,
+    geometry: LiveGeometry,
+) -> Option<ComputerLiveActivity> {
+    let op = op.and_then(sanitize_ref);
+    update(conversation_id, move |activity| {
+        if let Some(op) = op {
+            activity.op = Some(op);
+        }
+        activity.phase = PHASE_ACTING.to_string();
+        activity.x = geometry.x;
+        activity.y = geometry.y;
+        activity.from_x = geometry.from_x;
+        activity.from_y = geometry.from_y;
+        activity.to_x = geometry.to_x;
+        activity.to_y = geometry.to_y;
+        activity.reference = geometry.reference;
+        activity.text_length = geometry.text_length;
+        activity.error_code = None;
+        activity.result = None;
+    })
+}
+
 pub fn set_phase(conversation_id: &str, phase: &str) -> Option<ComputerLiveActivity> {
     update(conversation_id, |activity| {
         activity.phase = phase.to_string();
@@ -314,6 +340,40 @@ mod tests {
         assert_eq!(snapshot(&second).expect("second").target, "browser");
         clear(&first);
         clear(&second);
+    }
+
+    #[test]
+    fn set_step_updates_sanitized_op_and_geometry() {
+        let conversation = unique("live-step");
+        begin(
+            &conversation,
+            "action-step",
+            "turn-step",
+            "computer_act",
+            "desktop",
+            Some("sequence"),
+            PHASE_ACTING,
+        );
+        set_step(
+            &conversation,
+            Some("click"),
+            LiveGeometry {
+                x: Some(12),
+                y: Some(34),
+                reference: Some("e1".into()),
+                text_length: Some(5),
+                ..Default::default()
+            },
+        )
+        .expect("step");
+        let activity = snapshot(&conversation).expect("snapshot");
+        assert_eq!(activity.op.as_deref(), Some("click"));
+        assert_eq!((activity.x, activity.y), (Some(12), Some(34)));
+        assert_eq!(activity.reference.as_deref(), Some("e1"));
+        assert_eq!(activity.text_length, Some(5));
+        assert_eq!(activity.phase, PHASE_ACTING);
+        assert_eq!(activity.action_id, "action-step");
+        clear(&conversation);
     }
 
     #[test]

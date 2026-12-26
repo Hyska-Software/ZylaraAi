@@ -355,6 +355,7 @@ os.chmod(p,0o755)"#;
             if release.is_finished() { return Err("handoff completed before cleanup".into()); }
             let ctx = crate::tools::registry::ToolCtx {
     agent_options: Default::default(),
+                supports_images: true,
                 db: db.clone(), http: reqwest::Client::new(), conversation_id: conversation.clone(),
                 message_id: "rfb-message".into(), tool_call_id: "rfb-call".into(), turn_id: "rfb-turn".into(),
                 workspace: None, settings: settings.clone(), cancel: tokio_util::sync::CancellationToken::new(), agent_hooks: None,

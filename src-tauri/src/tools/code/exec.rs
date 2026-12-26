@@ -3890,6 +3890,7 @@ mod tests {
             let emit: Arc<dyn crate::harness::EventEmitter> = self.recorder.clone();
             ToolCtx {
     agent_options: Default::default(),
+                supports_images: true,
                 turn_kind,
                 db: self.db.clone(),
                 http: reqwest::Client::new(),

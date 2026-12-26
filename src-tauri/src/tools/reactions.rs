@@ -279,6 +279,7 @@ mod tests {
         options.agent_id = agent_id.map(str::to_string);
         ToolCtx {
             agent_options: options,
+            supports_images: true,
             db,
             http: reqwest::Client::new(),
             conversation_id: conversation_id.to_string(),
