@@ -72,7 +72,7 @@ export interface FileTreeProps {
   totalCount?: number;
   /** Backend reported a truncated scan; keeps the count visible even when equal. */
   truncated?: boolean;
-  /** Opens a file (double-click or Enter); single-click only selects it. */
+  /** Opens a file (plain single click or Enter); Ctrl/Cmd/Shift-click only adjusts selection. */
   onSelectFile?: (path: string) => void;
   /** Fired when a directory is expanded/collapsed; the container may fetch children. */
   onToggleDir?: (path: string) => void;
@@ -404,25 +404,12 @@ export function FileTree({
     }
     setSelectedPaths(new Set([path]));
     setAnchorPath(path);
-    if (row.entry.isDir) toggleDirectory(path);
-  };
-
-  /**
-   * Selection is a single click; opening is an explicit gesture (double-click
-   * or Enter), so selecting files for drag/cut/multi-select never swaps the
-   * central editor tab.
-   */
-  const handleRowDoubleClick = (event: MouseEvent<HTMLDivElement>, row: TreeRow) => {
-    if (event.defaultPrevented || row.entry.isDir) return;
-    if (drag.suppressClickRef.current) {
-      drag.suppressClickRef.current = false;
-      event.preventDefault();
+    if (row.entry.isDir) {
+      toggleDirectory(path);
       return;
     }
-    const path = row.entry.path;
-    setFocusedPath(path);
-    setSelectedPaths(new Set([path]));
-    setAnchorPath(path);
+    // A plain click opens the file in the editor; modified clicks (Ctrl/Cmd/Shift
+    // above) only adjust the multi-selection without swapping the central tab.
     openFile(path);
   };
 
@@ -754,7 +741,6 @@ export function FileTree({
                   aria-expanded={entry.isDir ? hasChildren && isExpanded : undefined}
                   tabIndex={treeTabIndex(entry.path)}
                   onClick={(event) => handleRowClick(event, row)}
-                  onDoubleClick={(event) => handleRowDoubleClick(event, row)}
                   onPointerDown={(event) => drag.startDrag(event, entry)}
                   onContextMenu={(event) => {
                     event.preventDefault();

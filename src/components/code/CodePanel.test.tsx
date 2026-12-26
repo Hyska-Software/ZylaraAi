@@ -353,7 +353,7 @@ describe('CodePanel — abas Arquivos / Alterações', () => {
     expect(screen.getByText('Nenhum terminal aberto').closest('.ui-card')).toBeNull();
   });
 
-  it('seleciona o arquivo na árvore sem abrir a aba central', async () => {
+  it('abre o arquivo na aba central com clique simples na árvore', async () => {
     useChatStore.setState({
       conversations: [conversation({ workspaceId: 'ws-1' })],
       activeId: 'conv-1',
@@ -385,17 +385,16 @@ describe('CodePanel — abas Arquivos / Alterações', () => {
     const file = await screen.findByRole('treeitem', { name: 'app.ts' });
     fireEvent.click(file);
 
-    expect(file.getAttribute('aria-selected')).toBe('true');
-    expect(useUiStore.getState().codeFileTab).toBeNull();
-    expect(useUiStore.getState().codeFileTabs).toEqual([]);
-
-    fireEvent.doubleClick(file);
     await waitFor(() => {
       expect(useUiStore.getState().codeFileTab).toEqual({
         workspaceId: 'ws-1',
         path: 'src/app.ts',
       });
     });
+    expect(file.getAttribute('aria-selected')).toBe('true');
+    expect(useUiStore.getState().codeFileTabs).toEqual([
+      { workspaceId: 'ws-1', path: 'src/app.ts' },
+    ]);
   });
 
   it('abre o arquivo em aba central sem carregar prévia inline', async () => {
@@ -432,9 +431,9 @@ describe('CodePanel — abas Arquivos / Alterações', () => {
     // Directories start collapsed; open the parent before using the file.
     fireEvent.click(await screen.findByRole('treeitem', { name: 'src' }));
     expect(await screen.findByText('app.ts')).toBeTruthy();
-    fireEvent.doubleClick(screen.getByText('app.ts'));
+    fireEvent.click(screen.getByText('app.ts'));
 
-    // O duplo clique abre a aba central (`openCodeFile`); o painel não lê o
+    // O clique abre a aba central (`openCodeFile`); o painel não lê o
     // arquivo nem renderiza mais a prévia inline.
     await waitFor(() => {
       expect(useUiStore.getState().codeFileTab).toEqual({
@@ -1045,7 +1044,7 @@ describe('CodePanel — árvore lazy', () => {
       expect(apiMock.listWorkspaceFiles).toHaveBeenCalledWith('ws-1', 'apps', 2),
     );
     const file = await screen.findByRole('treeitem', { name: 'index.html' });
-    fireEvent.doubleClick(file);
+    fireEvent.click(file);
 
     // Abrir o arquivo é só estado de UI: quem carrega o conteúdo é a CodeFileView.
     await waitFor(() =>
@@ -1965,7 +1964,7 @@ describe('CodePanel — mover itens da árvore', () => {
     render(<CodePanel />);
 
     fireEvent.click(await screen.findByRole('treeitem', { name: 'src' }));
-    fireEvent.doubleClick(await screen.findByRole('treeitem', { name: 'app.ts' }));
+    fireEvent.click(await screen.findByRole('treeitem', { name: 'app.ts' }));
     await waitFor(() =>
       expect(useUiStore.getState().codeFileTab).toEqual({
         workspaceId: 'ws-1',

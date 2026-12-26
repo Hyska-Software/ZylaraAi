@@ -159,16 +159,23 @@ describe('FileTree', () => {
     expect(screen.getByRole('treeitem', { name: /app\.ts/ })).toBeTruthy();
   });
 
-  it('selects a file on click without opening it and opens it on double click', () => {
+  it('opens a file on a plain click and keeps it selected', () => {
     const props = renderTree();
     fireEvent.click(row(/app\.ts/));
-    expect(props.onSelectFile).not.toHaveBeenCalled();
+    expect(props.onSelectFile).toHaveBeenCalledWith('src/app.ts');
+    expect(props.onSelectFile).toHaveBeenCalledTimes(1);
     expect(row(/app\.ts/).getAttribute('aria-selected')).toBe('true');
     expect(row(/README\.md/).getAttribute('aria-selected')).toBe('false');
+  });
 
-    fireEvent.doubleClick(row(/app\.ts/));
-    expect(props.onSelectFile).toHaveBeenCalledWith('src/app.ts');
+  it('keeps modified clicks selection-only without opening the file', () => {
+    const props = renderTree();
+    fireEvent.click(row(/app\.ts/), { metaKey: true });
     expect(row(/app\.ts/).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(row(/util\.ts/), { ctrlKey: true });
+    fireEvent.click(row(/main\.rs/), { shiftKey: true });
+    expect(props.onSelectFile).not.toHaveBeenCalled();
+    expect(row(/main\.rs/).getAttribute('aria-selected')).toBe('true');
   });
 
   it('respects a controlled selectedPath', () => {
@@ -490,6 +497,7 @@ describe('FileTree — multisseleção e recortar/colar', () => {
     );
 
     fireEvent.click(row(/app\.ts/));
+    expect(props.onSelectFile).toHaveBeenCalledTimes(1);
     fireEvent.click(row(/util\.ts/), { metaKey: true });
     expect(row(/app\.ts/).getAttribute('aria-selected')).toBe('true');
     expect(row(/util\.ts/).getAttribute('aria-selected')).toBe('true');
@@ -506,6 +514,8 @@ describe('FileTree — multisseleção e recortar/colar', () => {
     for (const element of within(tree()).getAllByRole('treeitem')) {
       expect(element.getAttribute('aria-selected')).toBe('true');
     }
+    // Modifier-driven selection never opens files.
+    expect(props.onSelectFile).toHaveBeenCalledTimes(1);
 
     fireEvent.click(row(/app\.ts/));
     fireEvent.keyDown(tree(), { key: 'ArrowDown', shiftKey: true });
@@ -514,8 +524,9 @@ describe('FileTree — multisseleção e recortar/colar', () => {
     expect(row(/util\.ts/).getAttribute('aria-selected')).toBe('true');
     expect(row('src/components').getAttribute('aria-selected')).toBe('true');
     expect(row(/Button\.tsx/).getAttribute('aria-selected')).toBe('false');
-    // Selecting with any modifier is not an open gesture.
-    expect(props.onSelectFile).not.toHaveBeenCalled();
+    // Only plain clicks open files (the first and the one before Shift+ArrowDown).
+    expect(props.onSelectFile).toHaveBeenCalledTimes(2);
+    expect(props.onSelectFile).toHaveBeenLastCalledWith('src/app.ts');
   });
 
   it('recorta pelo menu e cola na pasta de destino', async () => {
@@ -587,7 +598,8 @@ describe('FileTree — drag and drop', () => {
     const { centers } = installTreeLayout();
 
     fireEvent.click(row(/README\.md/));
-    expect(onSelectFile).not.toHaveBeenCalled();
+    expect(onSelectFile).toHaveBeenCalledWith('README.md');
+    onSelectFile.mockClear();
 
     const session = startDrag(centers, 'README.md', centers.get('docs')!);
     expect(document.querySelector('[data-file-tree-drag-preview]')?.textContent).toContain(
