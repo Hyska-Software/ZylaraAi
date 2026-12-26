@@ -28,14 +28,50 @@ advertised in the prompt.
 
 | Tool | Approval | Effect |
 | --- | --- | --- |
-| `computer_observe` | no (read) | captures the desktop (`target=desktop`) or the controlled browser (`target=browser`), returns a generation token, an annotated screenshot (set-of-marks boxes with ref labels) and groundable elements |
-| `computer_act` | by mode (see below) | one grounded action (`click`, `double_click`, `right_click`, `drag`, `scroll`, `move`, `type`, `key`, `wait`, `focus`, `clipboard`, `open`, `navigate`, `tabs`, `extract`, `hover`, `select`, `upload`, `download`) using the observation generation; ref-based actions reject stale generations (`COMPUTER_STALE_OBSERVATION`) and non-`wait` actions are refused in `observe` mode (`COMPUTER_OBSERVE_ONLY`) |
+| `computer_observe` | no (read) | captures the desktop (`target=desktop`) or the controlled browser (`target=browser`), returns a generation token, an annotated screenshot (set-of-marks boxes with ref labels) and groundable elements. Desktop params: `scope` (`active` default = foreground window + its active popup; `all` = whole desktop), `offset`/`limit` (pagination over up to 400 elements, 120 per page), `ocr` (Windows OCR text lines) |
+| `computer_act` | by mode (see below) | one grounded action (`click`, `double_click`, `right_click`, `drag`, `scroll`, `move`, `type`, `key`, `wait`, `wait_for`, `focus`, `minimize`, `maximize`, `restore`, `list_windows`, `clipboard`, `open`, `navigate`, `tabs`, `extract`, `find_text`, `hover`, `select`, `upload`, `download`) using the observation generation; ref-based actions reject stale generations (`COMPUTER_STALE_OBSERVATION`) and mutating actions are refused in `observe` mode (`COMPUTER_OBSERVE_ONLY`). **Read-only ops** (`wait`, `wait_for`, `list_windows`, `extract`, `tabs`, `find_text`) need no generation, no approval and do not consume the mutation budget |
 
-Desktop observations use the UI Automation tree (actionable roles with
-bounds/refs, password fields flagged) and a numbered overlay. Browser
-observations use the CDP accessibility tree (interactive controls only) and
-report the real viewport. A successful mutating action invalidates the
-generation; the agent observes again before the next ref-based step.
+Desktop observations use the UI Automation tree scoped to the foreground window
+(plus its active popup) by default: actionable roles with bounds/refs, password
+fields flagged, duplicates (same role/name/bounds) dropped, refs numbered over
+the full element list and kept across pages. The observation also lists the
+visible windows (`[win <hwnd>] app "title" active|minimized`), the virtual-screen
+geometry (`Screen: WxH (origin x,y)`), and a diff against the previous
+observation (`Changes since last observation: +a -r ~m`). Browser observations
+use the CDP accessibility tree (interactive controls only) and report the real
+viewport. A successful mutating action invalidates the generation (the element
+list stays as the diff baseline); the agent observes again or uses `wait_for`
+before the next ref-based step.
+
+### Window management, `wait_for` and text extraction
+
+- Window ops `focus`, `minimize`, `maximize`, `restore` take a `windowId` from
+  the observation's window list (`minimize`/`maximize`/`restore` default to the
+  active window). They validate the **target** window (sensitive title, app
+  allow/deny) before and after approval, scope approval grants to
+  `app:<target app>`, and verify the resulting state (foreground HWND / iconic /
+  zoomed) instead of trusting the call. On Windows, `win::activate` retries with
+  an Alt tap + `ShowWindowAsync`/`BringWindowToTop` when the foreground lock
+  refuses `SetForegroundWindow`, and fails with `COMPUTER_FOCUS_FAILED` when the
+  foreground did not change.
+- `wait_for` polls (200 ms desktop, 250 ms browser) until every given condition
+  matches: `element` (+ optional `role`), `title`, `app` (desktop), `url`
+  (browser); `absent:true` inverts the match; `timeoutMs` 50–15000 (default
+  5000). On success it returns a **fresh generation** (desktop: a new scoped
+  UIA tree without a screenshot; browser: a snapshot with refs and screenshot),
+  so the loop is `act → wait_for → act`. Timeout fails with
+  `COMPUTER_WAIT_TIMEOUT`. The private desktop supports `title`/`app` only
+  (`element` returns `COMPUTER_WAIT_UNSUPPORTED`).
+- `list_windows` returns the visible window list; `extract` on desktop reads the
+  target window's text with UI Automation `TextPattern` (fallback: names of
+  Text/Document nodes, 30k chars cap, untrusted wrapper); on Docker `extract`
+  returns `COMPUTER_UNSUPPORTED` (use the browser target).
+- `find_text` runs Windows OCR (`Windows.Media.Ocr`) on a fresh screenshot and
+  returns up to 20 matches (default 8) with text, line and absolute coordinates;
+  `computer_observe { ocr: true }` appends up to 2000 chars of recognized lines.
+  Requires a Windows OCR language pack (`COMPUTER_OCR_UNAVAILABLE` otherwise) and
+  the local Windows desktop (`COMPUTER_UNSUPPORTED` on Docker). Password fields
+  are never exposed by UI Automation, matching the screenshot policy.
 
 ### Control modes (per conversation)
 
@@ -55,7 +91,7 @@ fabricates an active session just for an audit row.
 
 | Mode | Observation | Input action | Notes |
 | --- | --- | --- | --- |
-| `observe` | allowed | rejected before approval with `COMPUTER_OBSERVE_ONLY` | `wait` and read-only browser extracts/tabs stay allowed |
+| `observe` | allowed | rejected before approval with `COMPUTER_OBSERVE_ONLY` | read-only ops stay allowed: `wait`, `wait_for`, `list_windows`, `extract`, `tabs`, `find_text` |
 | `ask` | allowed | `policy_check_with_mode(..., Edit)`: approval card unless a session/agent-scoped app or host grant matches | forces approval even in an `Autonomous` conversation; without an approval channel the action fails closed (`APPROVAL_UNAVAILABLE`), except the explicit unattended-browser opt-in |
 | `auto` | allowed | `policy_check_with_mode(..., Autonomous)`: no per-action prompt | blocked when the conversation is `read_only` (`COMPUTER_MODE_BLOCKED`) and by Plan mode; explicit deny rules, app/host policy, sensitive-window guard, pause/takeover and limits still apply |
 
@@ -106,8 +142,10 @@ window that changed while the card was open is refused.
   file in `<app-data>/computer` and the renderer only receives a validated data URL.
 - `computer_max_actions_per_turn` (default 120) and
   `computer_max_actions_per_hour` (default 600) count **mutating** actions only
-  (observations, waits, extracts and snapshots do not consume the budget) and
-  fail before approval with `COMPUTER_RATE_LIMIT`.
+  (observations, waits, `wait_for`, `list_windows`, extracts, `tabs`, `find_text`
+  and snapshots do not consume the budget — for unified `computer_act` rows the
+  counter reads `target_json.op`) and fail before approval with
+  `COMPUTER_RATE_LIMIT`.
 - The first action opens the session; the end of the turn (`done`/error/cancellation)
   closes the session. Commands: `list_computer_actions`,
   `list_computer_sessions`, `list_active_computer_sessions`,
@@ -171,10 +209,19 @@ window that changed while the card was open is refused.
 - Input via `SendInput` (`SetCursorPos`, mouse buttons including middle, Unicode
   keyboard input with batching, drag interpolation, key combinations with
   modifiers/Win key).
-- Windows via `EnumWindows`; focus via `SetForegroundWindow` (legacy PID ids are
-  still accepted; new ids are HWND values).
+- Windows via `EnumWindows` (id is the HWND, plus `active` and `minimized`
+  flags; legacy PID ids are still accepted); focus/minimize/maximize/restore via
+  `win::window_action` with state verification; activation retries with an Alt
+  tap and `BringWindowToTop` when Windows' foreground lock refuses the first
+  `SetForegroundWindow`.
 - UI tree via UI Automation COM in a dedicated MTA call (actionable roles,
-  bounds, enabled, password flag; capped at 200 elements).
+  bounds, enabled, password flag), scoped to the foreground window (plus its
+  active popup from `GetLastActivePopup`); the whole desktop is read only when
+  there is no foreground window or when `scope=all`; capped at 400 elements.
+- Text extraction via UI Automation `TextPattern` (`DocumentRange().GetText`),
+  falling back to Text/Document element names; OCR fallback via
+  `Windows.Media.Ocr` (`Media_Ocr`, `Graphics_Imaging`, `Storage` features),
+  downscaling above `OcrEngine::MaxImageDimension` and mapping boxes back.
 - Clipboard via `arboard`; the live local stream encodes JPEG frames directly
   from the native capture (120 ms interval, no PowerShell).
 - Requires a trusted workspace at runtime (a folder chosen by the user or an
@@ -202,8 +249,14 @@ window that changed while the card was open is refused.
   published on the host and the flow also works with the Docker network disabled.
 - One persistent `docker exec -i <container> python3 /usr/local/bin/zylara-agent
   --stdio` process per conversation speaks JSON lines; screenshots (`scrot`),
-  input (`xdotool`), windows (`wmctrl`), clipboard (`xclip`) and `open_url`
-  reuse that channel instead of spawning `docker exec`/`docker cp` per action.
+  input (`xdotool`), windows (`wmctrl`), clipboard (`xclip`), `open_url`,
+  `active_window`, `minimize`, `maximize` and `restore` reuse that channel
+  instead of spawning `docker exec`/`docker cp` per action. `windows` includes
+  the `active` flag; an older image without the new ops answers
+  `COMPUTER_OP_UNSUPPORTED` (update the image in Settings → Agents → Private
+  desktop). The private desktop has no UI Automation: `wait_for` supports
+  `title`/`app` only, and `extract`/`find_text`/`ocr` return
+  `COMPUTER_UNSUPPORTED`.
 - `verify_stream_support` and the Screen panel require the agent binary; an
   older image reports `COMPUTER_STREAM_IMAGE_OUTDATED` and must be updated in
   Settings → Agents → Private desktop.
@@ -448,9 +501,19 @@ recording keys, text, clipboard or frames.
   browser-only status, pause/resume audit and takeover blocking resume.
 - `harness::tests::tool_screenshots_are_persisted_as_paths_and_replayed_only_for_vision_models`
   and `replay_keeps_only_the_latest_tool_observations_as_pixels`.
-- `tools::code::computer::tests` (unified audit redaction, SoM observation
-  parsing/annotation, observe-mode read/wait matrix, untrusted-content boundary
+- `tools::code::computer::tests` (unified audit redaction including `find_text`
+  text length and `wait_for` conditions, SoM observation parsing/annotation,
+  dedupe and stable ref numbering, observation diff added/removed/moved,
+  read-only op matrix and observe-mode allow list, `wait_for` argument
+  normalization/clamping and condition matching, schema exposure of the new
+  ops/params, window-op target guard routing, untrusted-content boundary
   escaping and label sanitization).
+- `computer::ocr::tests` (phrase union box, case-insensitive match, multiple
+  matches in one line; ignored `native_windows_ocr_smoke`).
+- `computer::win::tests` (key combo parser, UIA role mapping; ignored
+  `native_windows_capture_tree_and_windows_smoke` covering the scoped tree,
+  window info and `extract_text`, and ignored
+  `native_windows_window_action_smoke` for focus/minimize/restore).
 - Renderer: `src/lib/__tests__/computerFrame.test.ts`,
   `src/components/computer/ComputerActionOverlay.test.tsx`,
   `ComputerModeControl.test.tsx`, `ComputerLiveOverlay.test.tsx`,

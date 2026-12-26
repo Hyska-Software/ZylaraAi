@@ -1693,6 +1693,34 @@
       inset 0 0 0 1px color-mix(in oklab, var(--accent-foreground) 18%, transparent),
       0 0 16px -4px var(--ui-accent-shadow-strong);
   }
+  /* Thinking-level slider: chunky rounded track with a token-tinted fill,
+     halftone dot texture near the thumb and a rounded-rectangle thumb. All
+     colors derive from semantic tokens so Light/Dark and installed themes
+     recolor the control automatically. */
+  .ui-thinking-track {
+    background-color: var(--surface-active);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--border) 92%, transparent),
+      inset 0 1px 2px color-mix(in oklab, var(--foreground) 6%, transparent);
+  }
+  .ui-thinking-pattern {
+    background-image: radial-gradient(
+      circle,
+      color-mix(in oklab, var(--foreground) 34%, transparent) 1.25px,
+      transparent 1.6px
+    );
+    background-size: 8px 8px;
+    background-position: 1px 1px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, currentColor 40%, currentColor 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, currentColor 40%, currentColor 100%);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+  }
+  .ui-thinking-tick {
+    background-color: color-mix(in oklab, var(--foreground-subtle) 52%, transparent);
+  }
   .ui-progress-accent {
     background-image: linear-gradient(
       90deg,

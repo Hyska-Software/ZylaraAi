@@ -73,6 +73,55 @@ describe('ThinkingLevelSlider', () => {
       'var(--danger)',
     );
     expect(container.firstElementChild?.getAttribute('style')).toBeNull();
+
+    const fill = container.querySelector('.ui-thinking-fill') as HTMLElement;
+    const thumb = container.querySelector('.z-10') as HTMLElement;
+    expect(fill.style.backgroundColor).toBe('var(--danger)');
+    expect(fill.style.width).toContain('100%');
+    expect(thumb.style.left).toBe('100%');
+    expect(thumb.style.transform).toContain('translate(-100%');
+  });
+
+  it('uses the reference header layout and a chunky dotted track', () => {
+    const { container } = render(
+      <ThinkingLevelSlider model={model} value={medium} onSelect={vi.fn()} />,
+    );
+
+    const label = screen.getByText('Raciocínio');
+    const modelName = screen.getByText('Level Test');
+    const value = screen.getByText('Médio');
+    const header = label.parentElement?.parentElement?.parentElement;
+
+    expect(header?.className).toContain('justify-between');
+    expect(header?.contains(value)).toBe(true);
+    expect(header?.className).not.toContain('text-center');
+    expect(label.className).toContain('text-foreground-muted');
+    expect(modelName.className).toContain('text-foreground-subtle');
+    expect(value.className).toContain('text-foreground');
+
+    const track = container.querySelector('.ui-thinking-track') as HTMLElement;
+    expect(track.className).toContain('h-8');
+    expect(track.className).toContain('rounded-xl');
+    expect(track.className).toContain('overflow-hidden');
+
+    const fill = container.querySelector('.ui-thinking-fill') as HTMLElement;
+    expect(fill.style.backgroundColor).toBe('var(--accent)');
+    expect(fill.style.width).toContain('50%');
+    expect(fill.style.width).toContain('7px');
+    expect(fill.querySelector('.ui-thinking-pattern')).toBeTruthy();
+
+    const thumb = container.querySelector('.z-10') as HTMLElement;
+    expect(thumb.className).toContain('h-6');
+    expect(thumb.className).toContain('w-3.5');
+    expect(thumb.className).toContain('rounded-md');
+    expect(thumb.className).toContain('bg-foreground');
+    expect(thumb.style.left).toBe('50%');
+    expect(thumb.style.transform).toContain('translate(-50%');
+
+    const slider = screen.getByRole('slider', { name: 'Nível de pensamento' });
+    expect(slider.className).toContain('inset-0');
+    expect(slider.className).toContain('z-20');
+    expect(slider.className).toContain('opacity-0');
   });
 
   it('puts the focus ring on the card and animates level changes', () => {
@@ -89,17 +138,22 @@ describe('ThinkingLevelSlider', () => {
     expect(card.className).toContain('focus-within:ring-offset-background');
     expect(track.className).not.toContain('focus-within:ring');
 
-    const fill = track.firstElementChild?.firstElementChild as HTMLElement;
+    const fill = container.querySelector('.ui-thinking-fill') as HTMLElement;
     expect(fill.className).toContain('transition-[width,background-color]');
     expect(fill.className).toContain('motion-reduce:transition-none');
+    expect(fill.querySelector('.ui-thinking-pattern')).toBeTruthy();
 
     const thumb = container.querySelector('.z-10') as HTMLElement;
-    expect(thumb.className).toContain('transition-[left,box-shadow]');
+    expect(thumb.className).toContain('transition-[left,transform,box-shadow]');
     expect(thumb.className).toContain('motion-reduce:transition-none');
 
-    const dots = track.querySelectorAll('span[aria-hidden]');
-    expect(dots.length).toBeGreaterThan(0);
-    expect(dots[0].className).toContain('transition-colors');
+    const ticks = container.querySelectorAll('.ui-thinking-tick');
+    expect(ticks).toHaveLength(5);
+    expect(container.querySelectorAll('.ui-thinking-tick.opacity-100')).toHaveLength(2);
+    expect(ticks[0].className).toContain('opacity-0');
+    expect(ticks[4].className).toContain('opacity-100');
+    expect(ticks[0].className).toContain('transition-opacity');
+    expect(ticks[0].className).toContain('motion-reduce:transition-none');
   });
 
   it('resets to the model default', () => {

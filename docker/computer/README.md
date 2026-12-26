@@ -40,11 +40,18 @@ O app inicia o container automaticamente com:
 
 O agente conversa com o display via `docker exec` (`computer_screenshot`,
 `computer_click`, `computer_type`, `computer_key`, `computer_windows`,
-`computer_focus`). O VNC nunca é exposto ao modelo.
+`computer_focus`, além de `minimize`, `maximize`, `restore` e `active_window`
+pelo canal persistente `zylara-agent --stdio`). O VNC nunca é exposto ao modelo.
+
+O desktop privado não tem UI Automation: `wait_for` aceita só `title`/`app`;
+`extract`, `find_text` e `observe { ocr: true }` respondem `COMPUTER_UNSUPPORTED`
+(use o alvo `browser` para páginas web).
 
 As imagens anteriores não têm os dois servidores e `socat`: atualize a imagem
 publicada ou faça o build local acima e encerre/reinicie a sessão. Não há pull
-automático. O pacote `@novnc/novnc` (MPL-2.0) é o cliente integrado do renderer.
+automático. Imagens sem as ops novas de janela respondem `COMPUTER_OP_UNSUPPORTED`
+(com fallback por `docker exec` para a janela ativa). O pacote `@novnc/novnc`
+(MPL-2.0) é o cliente integrado do renderer.
 
 Com argumentos, o entrypoint executa o comando em vez de subir o desktop
 (`docker run <imagem> sh -lc 'comando'`), o que mantém checagens de saúde e

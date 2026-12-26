@@ -42,18 +42,22 @@ Per agent, the **Works in** selector sets the environment: **Automatic**, **Priv
 
 | Action | Notes |
 | --- | --- |
-| Observe desktop or browser | `computer_observe` returns an annotated screenshot, element refs and an observation generation |
+| Observe desktop or browser | `computer_observe` returns an annotated screenshot, element refs and an observation generation. On the desktop the elements are scoped to the active window (and its popup) by default, the visible windows and screen geometry are listed, pages use `offset`/`limit` beyond 60 elements, and a diff shows what changed since the previous observation (`ocr: true` appends recognized screen text) |
 | Click, double-click, right-click, move, drag, scroll | Pointer control (`computer_act`) |
-| Type text, press keys, focus a window | Keyboard control (`computer_act`) |
-| Wait | Pauses for the UI to settle |
+| Type text, press keys | Keyboard control (`computer_act`) |
+| Manage windows | `focus`, `minimize`, `maximize`, `restore` a window by its id from the window list (`minimize`/`maximize`/`restore` default to the active window); the resulting state is verified |
+| Wait | `wait` pauses for a fixed time; `wait_for` polls until an element, title, app or URL condition matches (or disappears) and returns a fresh generation to act on directly |
+| Read text | `extract` reads the active window text with UI Automation (desktop) or the page text (browser); `find_text` runs Windows OCR on the local desktop |
 | Clipboard read/write | Explicit actions |
 | Browser (CDP) | An isolated browser, controlled through the controlled-browser capability |
 
-Each grounded action must present the generation from the latest `computer_observe`; after a
-mutating action the agent observes again before the next ref-based step. On Windows the desktop
-backend is native (no PowerShell per action); the private desktop uses a persistent agent inside
-the container. The legacy fine-grained tools stay callable for compatibility but are no longer
-shown to models.
+Each grounded action must present the generation from the latest `computer_observe` (or successful
+`wait_for`); after a mutating action the agent observes again or uses `wait_for` before the next
+ref-based step. The read-only ops (`wait`, `wait_for`, `list_windows`, `extract`, `tabs`,
+`find_text`) are allowed in **Observe** mode and do not consume the action budget. On Windows the
+desktop backend is native (no PowerShell per action); the private desktop uses a persistent agent
+inside the container. The legacy fine-grained tools stay callable for compatibility but are no
+longer shown to models.
 
 Each step is a tool call, so the thinking block shows exactly what the agent did and in which
 order.
@@ -88,7 +92,12 @@ The Screen tab is interactive when you need it:
 - The private desktop is a container: it has its own filesystem and no access to your files
   unless you copy them in.
 - Screenshots are images; text extraction depends on the accessibility tree, which many Linux
-  apps expose only partially.
+  apps expose only partially. The private desktop has no UI Automation text extraction, OCR or
+  element-based `wait_for`; for web pages use the controlled browser target.
+- `find_text` and `observe { ocr: true }` need the local Windows desktop and a Windows OCR
+  language pack; without one they report `COMPUTER_OCR_UNAVAILABLE`.
+- The controlled browser uses an isolated profile per conversation, so it does not inherit your
+  logged-in browser profile; sign in inside the Browser panel when a site needs it.
 - The image is large; the first download can take a while, and the container starts on demand.
 - Computer use does not replace the Code tools: for file work, a workspace is faster and more
   reliable.

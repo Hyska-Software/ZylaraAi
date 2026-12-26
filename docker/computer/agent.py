@@ -82,18 +82,14 @@ def key(args):
     return {"key": combo}
 
 
-def focus(args):
-    window_id = str(args.get("windowId") or "").strip()
-    if not window_id:
-        raise RuntimeError("COMPUTER_WINDOW_INVALID: empty id")
-    run(["wmctrl", "-ia", window_id])
-    return {"windowId": window_id}
-
-
-def windows(_args=None):
+def _parse_windows():
     proc = run(["wmctrl", "-lx"], check=False)
     if proc.returncode != 0 or not proc.stdout.strip():
         proc = run(["wmctrl", "-l"], check=False)
+    active_id = ""
+    active_proc = run(["xdotool", "getactivewindow"], check=False)
+    if active_proc.returncode == 0:
+        active_id = active_proc.stdout.decode("utf-8", "replace").strip()
     items = []
     for raw_line in proc.stdout.decode("utf-8", "replace").splitlines():
         parts = raw_line.split(None, 4)
@@ -106,8 +102,87 @@ def windows(_args=None):
                 app = parts[2] if len(parts) > 3 else ""
                 title = " ".join(parts[3:])
             if title.strip():
-                items.append({"id": window_id, "title": title.strip(), "app": app})
+                items.append({
+                    "id": window_id,
+                    "title": title.strip(),
+                    "app": app,
+                    "minimized": False,
+                    "active": window_id == active_id,
+                })
     return items
+
+
+def windows(_args=None):
+    return _parse_windows()
+
+
+def active_window(_args=None):
+    proc = run(["xdotool", "getactivewindow"], check=False)
+    window_id = proc.stdout.decode("utf-8", "replace").strip() if proc.returncode == 0 else ""
+    title = ""
+    app = ""
+    if window_id:
+        name = run(["xdotool", "getwindowname", window_id], check=False)
+        if name.returncode == 0:
+            title = name.stdout.decode("utf-8", "replace").strip()
+        cls = run(["xprop", "-id", window_id, "WM_CLASS"], check=False)
+        raw = cls.stdout.decode("utf-8", "replace").strip()
+        if "=" in raw:
+            app = raw.split("=", 1)[1].replace('"', "").strip()
+        if not title:
+            item = next((entry for entry in _parse_windows() if entry["id"] == window_id), None)
+            if item is not None:
+                title = item["title"]
+                app = app or item["app"]
+    return {"title": title, "app": app}
+
+
+def _window_payload(window_id, minimized=None):
+    item = next((entry for entry in _parse_windows() if entry["id"] == window_id), None)
+    if item is None:
+        return {
+            "id": window_id,
+            "title": "",
+            "app": "",
+            "minimized": bool(minimized),
+            "active": False,
+        }
+    if minimized is not None:
+        item["minimized"] = bool(minimized)
+    return item
+
+
+def _required_window(args):
+    window_id = str(args.get("windowId") or "").strip()
+    if not window_id:
+        raise RuntimeError("COMPUTER_WINDOW_INVALID: empty id")
+    return window_id
+
+
+def focus(args):
+    window_id = _required_window(args)
+    run(["wmctrl", "-ia", window_id])
+    return _window_payload(window_id)
+
+
+def minimize(args):
+    window_id = _required_window(args)
+    run(["xdotool", "windowminimize", window_id])
+    return _window_payload(window_id, minimized=True)
+
+
+def maximize(args):
+    window_id = _required_window(args)
+    run(["wmctrl", "-ir", window_id, "-b", "add,maximized_vert,maximized_horz"])
+    run(["wmctrl", "-ia", window_id], check=False)
+    return _window_payload(window_id)
+
+
+def restore(args):
+    window_id = _required_window(args)
+    run(["wmctrl", "-ir", window_id, "-b", "remove,maximized_vert,maximized_horz"])
+    run(["wmctrl", "-ia", window_id], check=False)
+    return _window_payload(window_id, minimized=False)
 
 
 def drag(args):
@@ -189,6 +264,10 @@ OPS = {
     "type": type_text,
     "key": key,
     "focus": focus,
+    "minimize": minimize,
+    "maximize": maximize,
+    "restore": restore,
+    "active_window": active_window,
     "windows": windows,
     "ui_tree": windows,
     "drag": drag,

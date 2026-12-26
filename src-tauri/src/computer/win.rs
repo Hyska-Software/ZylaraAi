@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::Once;
 
 use serde_json::{json, Value};
-use windows::core::{BOOL, PWSTR};
+use windows::core::{Interface, BOOL, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM};
 use windows::Win32::Graphics::Gdi::{
     BitBlt, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC,
@@ -22,12 +22,13 @@ use windows::Win32::System::Threading::{
     OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation, IUIAutomation, IUIAutomationElement, TreeScope_Descendants,
-    UIA_ButtonControlTypeId, UIA_CheckBoxControlTypeId, UIA_ComboBoxControlTypeId,
-    UIA_DataItemControlTypeId, UIA_EditControlTypeId, UIA_HyperlinkControlTypeId,
-    UIA_ListItemControlTypeId, UIA_MenuItemControlTypeId, UIA_RadioButtonControlTypeId,
-    UIA_SliderControlTypeId, UIA_SpinnerControlTypeId, UIA_SplitButtonControlTypeId,
-    UIA_TabItemControlTypeId, UIA_TreeItemControlTypeId,
+    CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationTextPattern,
+    TreeScope_Descendants, UIA_ButtonControlTypeId, UIA_CheckBoxControlTypeId,
+    UIA_ComboBoxControlTypeId, UIA_DataItemControlTypeId, UIA_DocumentControlTypeId,
+    UIA_EditControlTypeId, UIA_HyperlinkControlTypeId, UIA_ListItemControlTypeId,
+    UIA_MenuItemControlTypeId, UIA_RadioButtonControlTypeId, UIA_SliderControlTypeId,
+    UIA_SpinnerControlTypeId, UIA_SplitButtonControlTypeId, UIA_TabItemControlTypeId,
+    UIA_TextControlTypeId, UIA_TextPatternId, UIA_TreeItemControlTypeId,
 };
 use windows::Win32::UI::HiDpi::{
     SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
@@ -41,17 +42,20 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_NEXT, VK_PRIOR, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetForegroundWindow, GetSystemMetrics, GetWindowTextLengthW, GetWindowTextW,
-    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, SetCursorPos,
-    SetForegroundWindow, ShowWindow, ShowWindowAsync, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
-    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SW_RESTORE,
+    BringWindowToTop, EnumWindows, GetForegroundWindow, GetLastActivePopup, GetSystemMetrics,
+    GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
+    IsWindowVisible, IsZoomed, SetCursorPos, SetForegroundWindow, ShowWindow, ShowWindowAsync,
+    SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SW_MAXIMIZE,
+    SW_MINIMIZE, SW_RESTORE,
 };
 
 use crate::domain::{now_ms, Settings};
 
 use super::{ComputerScreenshot, ComputerWindow};
 
-const MAX_UIA_ELEMENTS: usize = 200;
+const MAX_UIA_ELEMENTS: usize = 400;
+/// Hard cap for the text-name fallback of `extract_text`.
+const MAX_UIA_TEXT_NODES: usize = 400;
 
 static DPI_AWARE: Once = Once::new();
 
@@ -160,6 +164,8 @@ unsafe extern "system" fn enum_window(hwnd: HWND, lparam: LPARAM) -> BOOL {
         id: (hwnd.0 as usize).to_string(),
         title,
         app,
+        minimized: IsIconic(hwnd).as_bool(),
+        active: GetForegroundWindow() == hwnd,
     });
     BOOL(1)
 }
@@ -182,6 +188,45 @@ pub fn windows() -> Vec<ComputerWindow> {
     list_windows().items
 }
 
+/// Title and application of the foreground window in one snapshot.
+pub fn active_window() -> (String, String) {
+    let pid = foreground_pid();
+    (foreground_title(), process_name(pid).unwrap_or_default())
+}
+
+/// Visible window matching `window_id` (HWND id from `windows()`; legacy
+/// process ids are accepted when they unambiguously match a window owner).
+pub fn window_info(window_id: &str) -> Option<ComputerWindow> {
+    let trimmed = window_id.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let listing = list_windows();
+    let position = resolve_position(&listing, trimmed)?;
+    listing.items.get(position).cloned()
+}
+
+/// Info for the current foreground window, when it is in the visible listing.
+pub fn active_window_info() -> Option<ComputerWindow> {
+    list_windows().items.into_iter().find(|item| item.active)
+}
+
+fn resolve_position(listing: &WindowList, window_id: &str) -> Option<usize> {
+    if let Some(position) = listing.items.iter().position(|item| item.id == window_id) {
+        return Some(position);
+    }
+    if let Ok(raw) = window_id.parse::<usize>() {
+        let hwnd = HWND(raw as *mut c_void);
+        if let Some(position) = listing.hwnds.iter().position(|(handle, _)| *handle == hwnd) {
+            return Some(position);
+        }
+        if let Ok(pid) = window_id.parse::<u32>() {
+            return listing.hwnds.iter().position(|(_, owner)| *owner == pid);
+        }
+    }
+    None
+}
+
 /// Origin of the virtual screen in physical pixels (negative on multi-monitor
 /// setups where a display sits to the left/top of the primary monitor).
 pub fn virtual_screen_origin() -> (i32, i32) {
@@ -196,38 +241,83 @@ pub fn virtual_screen_origin() -> (i32, i32) {
 
 fn activate(hwnd: HWND) -> anyhow::Result<()> {
     unsafe {
+        if GetForegroundWindow() == hwnd {
+            return Ok(());
+        }
         if IsIconic(hwnd).as_bool() {
             let _ = ShowWindow(hwnd, SW_RESTORE);
         }
-        if SetForegroundWindow(hwnd).as_bool() {
+        if SetForegroundWindow(hwnd).as_bool() && GetForegroundWindow() == hwnd {
             return Ok(());
         }
+        // Windows only lets a background process take the foreground when it
+        // received the last input event. A harmless Alt tap unlocks the retry.
+        let _ = send_inputs(&[
+            key_input(VK_MENU, 0, KEYBD_EVENT_FLAGS(0)),
+            key_input(VK_MENU, 0, KEYEVENTF_KEYUP),
+        ]);
         let _ = ShowWindowAsync(hwnd, SW_RESTORE);
-        if SetForegroundWindow(hwnd).as_bool() {
+        let _ = BringWindowToTop(hwnd);
+        if SetForegroundWindow(hwnd).as_bool() && GetForegroundWindow() == hwnd {
             return Ok(());
         }
     }
-    anyhow::bail!("COMPUTER_FOCUS_FAILED: o Windows recusou ativar a janela")
+    anyhow::bail!(
+        "COMPUTER_FOCUS_FAILED: the Windows foreground lock refused to activate the window"
+    )
 }
 
 pub fn focus(window_id: &str) -> anyhow::Result<()> {
+    window_action(window_id, "focus").map(|_| ())
+}
+
+/// Focus, minimize, maximize or restore a visible window and verify the result
+/// against the real window state before returning.
+pub fn window_action(window_id: &str, action: &str) -> anyhow::Result<ComputerWindow> {
+    ensure_dpi_awareness();
     let trimmed = window_id.trim();
+    if trimmed.is_empty() {
+        anyhow::bail!("COMPUTER_WINDOW_INVALID: empty window id");
+    }
     let listing = list_windows();
-    // Current ids are HWND values. Legacy ids were process ids.
-    if let Ok(raw) = trimmed.parse::<usize>() {
-        let hwnd = HWND(raw as *mut c_void);
-        unsafe {
-            if IsWindow(Some(hwnd)).as_bool() && listing.hwnds.iter().any(|(h, _)| *h == hwnd) {
-                return activate(hwnd);
+    let position = resolve_position(&listing, trimmed)
+        .ok_or_else(|| anyhow::anyhow!("COMPUTER_WINDOW_NOT_FOUND: `{trimmed}`"))?;
+    let (hwnd, _) = listing.hwnds[position];
+    unsafe {
+        match action {
+            "focus" => activate(hwnd)?,
+            "minimize" => {
+                let _ = ShowWindow(hwnd, SW_MINIMIZE);
+                if !IsIconic(hwnd).as_bool() {
+                    anyhow::bail!("COMPUTER_WINDOW_FAILED: the window did not minimize");
+                }
             }
-        }
-        if let Ok(pid) = trimmed.parse::<u32>() {
-            if let Some((hwnd, _)) = listing.hwnds.iter().find(|(_, owner)| *owner == pid) {
-                return activate(*hwnd);
+            "maximize" => {
+                if IsIconic(hwnd).as_bool() {
+                    let _ = ShowWindow(hwnd, SW_RESTORE);
+                }
+                activate(hwnd)?;
+                let _ = ShowWindow(hwnd, SW_MAXIMIZE);
+                if !IsZoomed(hwnd).as_bool() {
+                    anyhow::bail!("COMPUTER_WINDOW_FAILED: the window did not maximize");
+                }
             }
+            "restore" => {
+                if IsIconic(hwnd).as_bool() || IsZoomed(hwnd).as_bool() {
+                    let _ = ShowWindow(hwnd, SW_RESTORE);
+                }
+                activate(hwnd)?;
+                if IsIconic(hwnd).as_bool() || IsZoomed(hwnd).as_bool() {
+                    anyhow::bail!(
+                        "COMPUTER_WINDOW_FAILED: the window is still minimized or maximized"
+                    );
+                }
+            }
+            other => anyhow::bail!("COMPUTER_OP_UNSUPPORTED: `{other}`"),
         }
     }
-    anyhow::bail!("COMPUTER_WINDOW_NOT_FOUND: `{trimmed}`")
+    window_info(&(hwnd.0 as usize).to_string())
+        .ok_or_else(|| anyhow::anyhow!("COMPUTER_WINDOW_NOT_FOUND: `{trimmed}`"))
 }
 
 pub fn focus_pid(pid: u32) -> anyhow::Result<()> {
@@ -730,8 +820,11 @@ fn control_type_role(control_type: i32) -> Option<&'static str> {
     }
 }
 
-unsafe fn collect_uia(automation: &IUIAutomation) -> Result<Vec<Value>, String> {
-    let root = automation.GetRootElement().map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
+unsafe fn collect_uia_from(
+    automation: &IUIAutomation,
+    root: &IUIAutomationElement,
+    output: &mut Vec<Value>,
+) -> Result<(), String> {
     let condition = automation
         .CreateTrueCondition()
         .map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
@@ -739,7 +832,6 @@ unsafe fn collect_uia(automation: &IUIAutomation) -> Result<Vec<Value>, String> 
         .FindAll(TreeScope_Descendants, &condition)
         .map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
     let length = elements.Length().map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
-    let mut output = Vec::new();
     for index in 0..length {
         if output.len() >= MAX_UIA_ELEMENTS {
             break;
@@ -747,9 +839,197 @@ unsafe fn collect_uia(automation: &IUIAutomation) -> Result<Vec<Value>, String> 
         let Ok(element) = elements.GetElement(index) else {
             continue;
         };
-        collect_element(&element, &mut output);
+        collect_element(&element, output);
     }
+    Ok(())
+}
+
+/// Roots of a scoped observation: the foreground window plus its active popup
+/// (menus and dropdowns live in separate top-level windows).
+unsafe fn foreground_roots(automation: &IUIAutomation) -> Vec<IUIAutomationElement> {
+    let foreground = GetForegroundWindow();
+    if foreground.0.is_null() {
+        return Vec::new();
+    }
+    let mut roots = Vec::new();
+    if let Ok(element) = automation.ElementFromHandle(foreground) {
+        roots.push(element);
+    }
+    let popup = GetLastActivePopup(foreground);
+    if !popup.0.is_null() && popup != foreground && IsWindowVisible(popup).as_bool() {
+        if let Ok(element) = automation.ElementFromHandle(popup) {
+            roots.push(element);
+        }
+    }
+    roots
+}
+
+unsafe fn collect_scoped(
+    automation: &IUIAutomation,
+    active_only: bool,
+) -> Result<Vec<Value>, String> {
+    let mut output = Vec::new();
+    let scoped = if active_only {
+        foreground_roots(automation)
+    } else {
+        Vec::new()
+    };
+    if !scoped.is_empty() {
+        for root in scoped {
+            collect_uia_from(automation, &root, &mut output)?;
+            if output.len() >= MAX_UIA_ELEMENTS {
+                break;
+            }
+        }
+        return Ok(output);
+    }
+    let root = automation
+        .GetRootElement()
+        .map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
+    collect_uia_from(automation, &root, &mut output)?;
     Ok(output)
+}
+
+fn run_uia<T>(body: impl FnOnce(&IUIAutomation) -> Result<T, String>) -> anyhow::Result<T> {
+    unsafe {
+        let init = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let should_uninitialize = init.is_ok();
+        let result = (|| -> Result<T, String> {
+            let automation: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)
+                .map_err(|error| format!("COMPUTER_TREE_FAILED: UIAutomation unavailable: {error}"))?;
+            body(&automation)
+        })();
+        if should_uninitialize {
+            CoUninitialize();
+        }
+        result.map_err(|error| anyhow::anyhow!(error))
+    }
+}
+
+pub fn ui_tree() -> anyhow::Result<Value> {
+    Ok(Value::Array(run_uia(|automation| unsafe {
+        collect_scoped(automation, false)
+    })?))
+}
+
+/// UIA tree scoped to the foreground window (and its active popup); the whole
+/// desktop is used only when there is no foreground window.
+pub fn ui_tree_scoped(active_only: bool) -> anyhow::Result<Value> {
+    Ok(Value::Array(run_uia(|automation| unsafe {
+        collect_scoped(automation, active_only)
+    })?))
+}
+
+unsafe fn text_pattern_text(element: &IUIAutomationElement, max_chars: usize) -> Option<String> {
+    let unknown = element.GetCurrentPattern(UIA_TextPatternId).ok()?;
+    let pattern: IUIAutomationTextPattern = unknown.cast().ok()?;
+    let range = pattern.DocumentRange().ok()?;
+    let limit = i32::try_from(max_chars.saturating_add(1)).unwrap_or(i32::MAX);
+    let text = range.GetText(limit).ok()?.to_string();
+    if text.trim().is_empty() {
+        None
+    } else {
+        Some(text)
+    }
+}
+
+/// Visible text of the foreground window (or `window_id`). TextPattern covers
+/// browsers/editors; when it is unavailable the names of Text/Document nodes
+/// are collected instead. Sensitive fields marked as password are never
+/// exposed by UIA, matching the screenshot policy.
+pub fn extract_text(window_id: Option<&str>, max_chars: usize) -> anyhow::Result<String> {
+    let max_chars = max_chars.clamp(200, 60_000);
+    let hwnd = match window_id.map(str::trim).filter(|value| !value.is_empty()) {
+        Some(id) => {
+            let listing = list_windows();
+            let position = resolve_position(&listing, id)
+                .ok_or_else(|| anyhow::anyhow!("COMPUTER_WINDOW_NOT_FOUND: `{id}`"))?;
+            listing.hwnds[position].0
+        }
+        None => unsafe { GetForegroundWindow() },
+    };
+    if hwnd.0.is_null() {
+        anyhow::bail!("COMPUTER_WINDOW_NOT_FOUND: no foreground window");
+    }
+    run_uia(|automation| unsafe {
+        let root = automation
+            .ElementFromHandle(hwnd)
+            .map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
+        let condition = automation
+            .CreateTrueCondition()
+            .map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
+        let elements = root
+            .FindAll(TreeScope_Descendants, &condition)
+            .map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
+        let length = elements.Length().map_err(|error| format!("COMPUTER_TREE_FAILED: {error}"))?;
+        let mut best = String::new();
+        let mut candidates = 0usize;
+        for index in 0..length {
+            if candidates >= 8 {
+                break;
+            }
+            let Ok(element) = elements.GetElement(index) else {
+                continue;
+            };
+            let Ok(control_type) = element.CurrentControlType() else {
+                continue;
+            };
+            let document_like = control_type.0 == UIA_DocumentControlTypeId.0
+                || control_type.0 == UIA_EditControlTypeId.0
+                || control_type.0 == UIA_TextControlTypeId.0;
+            if !document_like {
+                continue;
+            }
+            candidates += 1;
+            if let Some(text) = text_pattern_text(&element, max_chars) {
+                if text.chars().count() > best.chars().count() {
+                    best = text;
+                }
+            }
+        }
+        if best.trim().is_empty() {
+            let mut joined = String::new();
+            let mut seen = std::collections::HashSet::new();
+            let limit = length.min(MAX_UIA_TEXT_NODES as i32);
+            for index in 0..limit {
+                let Ok(element) = elements.GetElement(index) else {
+                    continue;
+                };
+                let Ok(control_type) = element.CurrentControlType() else {
+                    continue;
+                };
+                if control_type.0 != UIA_TextControlTypeId.0
+                    && control_type.0 != UIA_DocumentControlTypeId.0
+                {
+                    continue;
+                }
+                if element
+                    .CurrentIsOffscreen()
+                    .map(|flag| flag.as_bool())
+                    .unwrap_or(true)
+                {
+                    continue;
+                }
+                let name = element
+                    .CurrentName()
+                    .map(|value| value.to_string())
+                    .unwrap_or_default();
+                let name = name.trim();
+                if name.is_empty() || !seen.insert(name.to_string()) {
+                    continue;
+                }
+                if joined.chars().count() + name.chars().count() + 1 > max_chars {
+                    break;
+                }
+                if !joined.is_empty() {
+                    joined.push('\n');
+                }
+                joined.push_str(name);
+            }
+            best = joined;
+        }
+        Ok(best.chars().take(max_chars).collect::<String>())
+    })
 }
 
 unsafe fn collect_element(element: &IUIAutomationElement, output: &mut Vec<Value>) {
@@ -806,24 +1086,6 @@ unsafe fn collect_element(element: &IUIAutomationElement, output: &mut Vec<Value
     }));
 }
 
-pub fn ui_tree() -> anyhow::Result<Value> {
-    unsafe {
-        let init = CoInitializeEx(None, COINIT_MULTITHREADED);
-        let should_uninitialize = init.is_ok();
-        let result = (|| -> Result<Vec<Value>, String> {
-            let automation: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)
-                .map_err(|error| format!("COMPUTER_TREE_FAILED: UIAutomation unavailable: {error}"))?;
-            collect_uia(&automation)
-        })();
-        if should_uninitialize {
-            CoUninitialize();
-        }
-        result
-            .map(|items| Value::Array(items))
-            .map_err(|error| anyhow::anyhow!(error))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -861,12 +1123,39 @@ mod tests {
         assert!(bytes.len() > 100);
         let tree = ui_tree().expect("uia tree");
         assert!(tree.is_array(), "ui_tree must always return an array");
+        let scoped = ui_tree_scoped(true).expect("scoped uia tree");
+        assert!(scoped.is_array(), "scoped tree must always return an array");
         let listing = windows();
         assert!(listing.iter().all(|window| !window.title.is_empty()));
+        let active = active_window();
+        assert!(!active.0.is_empty());
+        let _ = active_window_info();
+        if let Some(window) = listing.first() {
+            assert!(window_info(&window.id).is_some());
+            let excerpt = extract_text(Some(&window.id), 500).expect("extract text");
+            assert!(excerpt.chars().count() <= 500);
+        }
         let _ = active_window_title();
         let _ = active_window_app();
         let _ = virtual_screen_origin();
         let capture = capture_virtual_screen().expect("raw capture");
         assert_eq!(capture.rgba.len(), capture.width as usize * capture.height as usize * 4);
+    }
+
+    #[test]
+    #[ignore = "moves focus and window state on the real Windows desktop"]
+    fn native_windows_window_action_smoke() {
+        let listing = windows();
+        let Some(target) = listing.iter().find(|window| !window.minimized) else {
+            return;
+        };
+        let restored = window_action(&target.id, "restore").expect("restore");
+        assert!(!restored.minimized);
+        let focused = window_action(&target.id, "focus").expect("focus");
+        assert!(focused.active, "focus must verify the foreground window");
+        let minimized = window_action(&target.id, "minimize").expect("minimize");
+        assert!(minimized.minimized);
+        let restored = window_action(&target.id, "restore").expect("restore after minimize");
+        assert!(!restored.minimized);
     }
 }

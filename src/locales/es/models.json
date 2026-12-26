@@ -129,6 +129,7 @@
     "budgetRange": "De {{min}} a {{max}} tokens reservados para el razonamiento.",
     "tokens": "{{value}} tokens",
     "sliderAria": "Nivel de razonamiento",
+    "sliderLabel": "Razonamiento",
     "resetAria": "Restablecer el nivel de razonamiento al valor predeterminado del modelo",
     "sliderModel": "{{model}}"
   },

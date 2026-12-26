@@ -18,6 +18,8 @@ pub mod browser;
 pub mod control;
 pub mod docker;
 pub mod live;
+#[cfg(windows)]
+pub mod ocr;
 pub mod stream;
 #[cfg(windows)]
 pub mod win;
@@ -73,6 +75,10 @@ pub struct ComputerWindow {
     pub id: String,
     pub title: String,
     pub app: String,
+    #[serde(default)]
+    pub minimized: bool,
+    #[serde(default)]
+    pub active: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -347,36 +353,84 @@ pub fn is_sensitive_title(title: &str) -> bool {
     .any(|needle| title.contains(needle))
 }
 
-pub async fn active_window_title(
+/// Title and application of the foreground window in one backend call.
+pub async fn active_window(
     settings: &Settings,
     data_dir: &Path,
     conversation_id: &str,
-) -> anyhow::Result<String> {
+) -> anyhow::Result<(String, String)> {
     match backend(settings) {
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
                 let _ = (data_dir, conversation_id);
-                Ok(win::active_window_title())
+                Ok(win::active_window())
             }
             #[cfg(not(windows))]
             {
                 let _ = (data_dir, conversation_id);
-                Ok(String::new())
+                Ok((String::new(), String::new()))
             }
         }
         ComputerBackend::Docker => {
             ensure_container(settings, data_dir, conversation_id).await?;
-            let output = docker_exec(
+            match docker::request(
                 settings,
                 data_dir,
                 conversation_id,
-                "DISPLAY=:99 xdotool getactivewindow getwindowname",
+                "active_window",
+                serde_json::json!({}),
             )
-            .await?;
-            Ok(output.stdout.trim().to_string())
+            .await
+            {
+                Ok(value) => Ok((
+                    value
+                        .get("title")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
+                    value
+                        .get("app")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
+                )),
+                Err(error) if error.to_string().contains("COMPUTER_OP_UNSUPPORTED") => {
+                    // Older images predate the `active_window` op; keep the
+                    // previous docker-exec path working for them.
+                    let title = docker_exec(
+                        settings,
+                        data_dir,
+                        conversation_id,
+                        "DISPLAY=:99 xdotool getactivewindow getwindowname",
+                    )
+                    .await?;
+                    let app = docker_exec(
+                        settings,
+                        data_dir,
+                        conversation_id,
+                        "id=$(DISPLAY=:99 xdotool getactivewindow); DISPLAY=:99 xprop -id $id WM_CLASS 2>/dev/null | sed 's/.*= //'",
+                    )
+                    .await?;
+                    Ok((
+                        title.stdout.trim().to_string(),
+                        app.stdout.trim().replace('"', ""),
+                    ))
+                }
+                Err(error) => Err(error),
+            }
         }
     }
+}
+
+pub async fn active_window_title(
+    settings: &Settings,
+    data_dir: &Path,
+    conversation_id: &str,
+) -> anyhow::Result<String> {
+    Ok(active_window(settings, data_dir, conversation_id)
+        .await?
+        .0)
 }
 
 /// Application/process of the foreground window. Used for app allow/deny
@@ -386,31 +440,9 @@ pub async fn active_window_app(
     data_dir: &Path,
     conversation_id: &str,
 ) -> anyhow::Result<String> {
-    match backend(settings) {
-        ComputerBackend::Local => {
-            #[cfg(windows)]
-            {
-                let _ = (data_dir, conversation_id);
-                Ok(win::active_window_app())
-            }
-            #[cfg(not(windows))]
-            {
-                let _ = (data_dir, conversation_id);
-                Ok(String::new())
-            }
-        }
-        ComputerBackend::Docker => {
-            ensure_container(settings, data_dir, conversation_id).await?;
-            let output = docker_exec(
-                settings,
-                data_dir,
-                conversation_id,
-                "id=$(DISPLAY=:99 xdotool getactivewindow); DISPLAY=:99 xprop -id $id WM_CLASS 2>/dev/null | sed 's/.*= //'",
-            )
-            .await?;
-            Ok(output.stdout.trim().replace('"', ""))
-        }
-    }
+    Ok(active_window(settings, data_dir, conversation_id)
+        .await?
+        .1)
 }
 
 /// Opens an http(s) URL in the local default browser or in Chromium inside the
@@ -639,23 +671,70 @@ pub async fn ui_tree(
     data_dir: &Path,
     conversation_id: &str,
 ) -> anyhow::Result<serde_json::Value> {
+    ui_tree_scoped(settings, data_dir, conversation_id, false).await
+}
+
+/// Accessibility tree scoped to the foreground window (and its active popup)
+/// when `active_only` is true. Docker only has a window list, not UIA.
+pub async fn ui_tree_scoped(
+    settings: &Settings,
+    data_dir: &Path,
+    conversation_id: &str,
+    active_only: bool,
+) -> anyhow::Result<serde_json::Value> {
     match backend(settings) {
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
                 let _ = (data_dir, conversation_id);
-                tokio::task::spawn_blocking(win::ui_tree)
+                tokio::task::spawn_blocking(move || win::ui_tree_scoped(active_only))
                     .await
                     .map_err(|error| anyhow::anyhow!("COMPUTER_TREE_FAILED: {error}"))?
             }
             #[cfg(not(windows))]
             {
+                let _ = active_only;
                 Ok(serde_json::Value::Array(Vec::new()))
             }
         }
         ComputerBackend::Docker => Ok(serde_json::to_value(
             windows(settings, data_dir, conversation_id).await?,
         )?),
+    }
+}
+
+/// Visible text of the foreground window (or `window_id`) through UI
+/// Automation. The private desktop has no UIA; only the local Windows desktop
+/// and the controlled browser (page extract) provide text.
+pub async fn extract_text(
+    settings: &Settings,
+    data_dir: &Path,
+    conversation_id: &str,
+    window_id: Option<&str>,
+    max_chars: usize,
+) -> anyhow::Result<String> {
+    match backend(settings) {
+        ComputerBackend::Local => {
+            #[cfg(windows)]
+            {
+                let _ = (data_dir, conversation_id);
+                let window_id = window_id.map(str::to_string);
+                tokio::task::spawn_blocking(move || win::extract_text(window_id.as_deref(), max_chars))
+                    .await
+                    .map_err(|error| anyhow::anyhow!("COMPUTER_TREE_FAILED: {error}"))?
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = (window_id, max_chars);
+                anyhow::bail!("COMPUTER_UNSUPPORTED: text extraction requires the local Windows desktop")
+            }
+        }
+        ComputerBackend::Docker => {
+            let _ = (window_id, max_chars);
+            anyhow::bail!(
+                "COMPUTER_UNSUPPORTED: the private desktop has no UI Automation text extraction; use the browser target for web pages"
+            )
+        }
     }
 }
 
@@ -861,33 +940,77 @@ pub async fn focus(
     data_dir: &Path,
     conversation_id: &str,
     window_id: &str,
-) -> anyhow::Result<()> {    match backend(settings) {
+) -> anyhow::Result<()> {
+    window_action(settings, data_dir, conversation_id, window_id, "focus")
+        .await
+        .map(|_| ())
+}
+
+/// Focus, minimize, maximize or restore a visible window and return its state
+/// after the operation (verified by the backend).
+pub async fn window_action(
+    settings: &Settings,
+    data_dir: &Path,
+    conversation_id: &str,
+    window_id: &str,
+    action: &str,
+) -> anyhow::Result<ComputerWindow> {
+    match backend(settings) {
         ComputerBackend::Local => {
             #[cfg(windows)]
             {
                 let _ = (data_dir, conversation_id);
                 let window_id = window_id.to_string();
-                return tokio::task::spawn_blocking(move || win::focus(&window_id))
+                let action = action.to_string();
+                return tokio::task::spawn_blocking(move || win::window_action(&window_id, &action))
                     .await
-                    .map_err(|error| anyhow::anyhow!("COMPUTER_FOCUS_FAILED: {error}"))?;
+                    .map_err(|error| anyhow::anyhow!("COMPUTER_WINDOW_FAILED: {error}"))?;
             }
             #[cfg(not(windows))]
             {
+                let _ = (window_id, action);
                 anyhow::bail!("COMPUTER_UNSUPPORTED: use Docker neste sistema");
             }
         }
         ComputerBackend::Docker => {
-            docker::request(
+            let op = match action {
+                "focus" | "minimize" | "maximize" | "restore" => action,
+                other => anyhow::bail!("COMPUTER_OP_UNSUPPORTED: `{other}`"),
+            };
+            let value = docker::request(
                 settings,
                 data_dir,
                 conversation_id,
-                "focus",
+                op,
                 serde_json::json!({ "windowId": window_id }),
             )
             .await?;
+            Ok(window_from_value(&value, window_id))
         }
     }
-    Ok(())
+}
+
+fn window_from_value(value: &serde_json::Value, fallback_id: &str) -> ComputerWindow {
+    let read = |key: &str| {
+        value
+            .get(key)
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
+    let flag = |key: &str| value.get(key).and_then(serde_json::Value::as_bool).unwrap_or(false);
+    let id = read("id");
+    ComputerWindow {
+        id: if id.is_empty() {
+            fallback_id.to_string()
+        } else {
+            id
+        },
+        title: read("title"),
+        app: read("app"),
+        minimized: flag("minimized"),
+        active: flag("active"),
+    }
 }
 
 async fn docker_exec(
@@ -1053,6 +1176,99 @@ pub async fn ensure_container(
     // Give Xvfb/the desktop a brief moment to come up.
     tokio::time::sleep(Duration::from_millis(700)).await;
     Ok(())
+}
+
+/// A screen-text match from the Windows OCR fallback, in absolute desktop
+/// coordinates (the virtual-screen origin is already applied).
+#[derive(Debug, Clone)]
+pub struct OcrMatch {
+    pub text: String,
+    pub line: String,
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+}
+
+/// OCR text search for canvas/game windows without UI Automation elements.
+/// Local Windows desktop only; coordinates are absolute virtual-screen pixels.
+pub async fn find_text(
+    settings: &Settings,
+    data_dir: &Path,
+    conversation_id: &str,
+    image_path: &Path,
+    query: &str,
+    limit: usize,
+) -> anyhow::Result<Vec<OcrMatch>> {
+    match backend(settings) {
+        ComputerBackend::Local => {
+            #[cfg(windows)]
+            {
+                let _ = (data_dir, conversation_id);
+                let path = image_path.to_path_buf();
+                let query = query.to_string();
+                let matches = tokio::task::spawn_blocking(move || ocr::find(&path, &query, limit))
+                    .await
+                    .map_err(|error| anyhow::anyhow!("COMPUTER_OCR_FAILED: {error}"))??;
+                let origin = win::virtual_screen_origin();
+                Ok(matches
+                    .into_iter()
+                    .map(|item| OcrMatch {
+                        text: item.text,
+                        line: item.line,
+                        x: item.x + origin.0,
+                        y: item.y + origin.1,
+                        width: item.width,
+                        height: item.height,
+                    })
+                    .collect())
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = (image_path, query, limit);
+                anyhow::bail!("COMPUTER_UNSUPPORTED: OCR requires the local Windows desktop")
+            }
+        }
+        ComputerBackend::Docker => {
+            let _ = (image_path, query, limit);
+            anyhow::bail!(
+                "COMPUTER_UNSUPPORTED: OCR requires the local Windows desktop; the private desktop has no OCR"
+            )
+        }
+    }
+}
+
+/// OCR text lines of `image_path`, capped at `max_chars`.
+pub async fn ocr_lines(
+    settings: &Settings,
+    data_dir: &Path,
+    conversation_id: &str,
+    image_path: &Path,
+    max_chars: usize,
+) -> anyhow::Result<String> {
+    match backend(settings) {
+        ComputerBackend::Local => {
+            #[cfg(windows)]
+            {
+                let _ = (data_dir, conversation_id);
+                let path = image_path.to_path_buf();
+                tokio::task::spawn_blocking(move || ocr::lines(&path, max_chars))
+                    .await
+                    .map_err(|error| anyhow::anyhow!("COMPUTER_OCR_FAILED: {error}"))?
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = (image_path, max_chars);
+                anyhow::bail!("COMPUTER_UNSUPPORTED: OCR requires the local Windows desktop")
+            }
+        }
+        ComputerBackend::Docker => {
+            let _ = (image_path, max_chars);
+            anyhow::bail!(
+                "COMPUTER_UNSUPPORTED: OCR requires the local Windows desktop; the private desktop has no OCR"
+            )
+        }
+    }
 }
 
 #[cfg(test)]

@@ -5087,13 +5087,19 @@ impl Db {
 
     /// Rate-limit counters exclude read-only observations: watching the screen
     /// or reading the page must not consume the action budget for real input.
+    /// Unified `computer_act` rows store the op in `target_json`; read-only
+    /// ops (wait, wait_for, list_windows, extract, tabs, find_text) are
+    /// excluded there as well.
     pub fn count_computer_mutations_for_turn(&self, turn_id: &str) -> Result<i64> {
         let conn = self.conn.lock();
         let count = conn.query_row(
             "SELECT COUNT(*) FROM computer_actions WHERE turn_id = ?1 AND tool NOT IN \
              ('computer_screenshot','computer_windows','computer_ui_tree','computer_wait', \
               'computer_observe','browser_snapshot','browser_tabs','browser_wait', \
-              'browser_extract','browser_hover')",
+              'browser_extract','browser_hover', \
+              'computer_list_windows','computer_wait_for','computer_extract_text','computer_find_text') \
+             AND NOT (tool = 'computer_act' AND COALESCE(json_extract(target_json, '$.op'), '') IN \
+              ('wait','wait_for','list_windows','extract','tabs','find_text'))",
             [turn_id],
             |row| row.get(0),
         )?;
@@ -5111,7 +5117,10 @@ impl Db {
              AND tool NOT IN \
              ('computer_screenshot','computer_windows','computer_ui_tree','computer_wait', \
               'computer_observe','browser_snapshot','browser_tabs','browser_wait', \
-              'browser_extract','browser_hover')",
+              'browser_extract','browser_hover', \
+              'computer_list_windows','computer_wait_for','computer_extract_text','computer_find_text') \
+             AND NOT (tool = 'computer_act' AND COALESCE(json_extract(target_json, '$.op'), '') IN \
+              ('wait','wait_for','list_windows','extract','tabs','find_text'))",
             params![agent_id, since],
             |row| row.get(0),
         )?;
@@ -12644,6 +12653,48 @@ mod tests {
             db.count_computer_mutations_for_agent_since("agent-1", now - 1000)
                 .expect("agent mutations"),
             2
+        );
+
+        // Unified computer_act rows carry the op in target_json: read-only ops
+        // must stay out of the mutation budget while input/window ops count.
+        for (op, outcome) in [
+            ("wait", "read"),
+            ("wait_for", "read"),
+            ("list_windows", "read"),
+            ("extract", "read"),
+            ("tabs", "read"),
+            ("find_text", "read"),
+            ("click", "once"),
+            ("minimize", "once"),
+        ] {
+            db.insert_computer_action(
+                &session.id,
+                Some("agent-1"),
+                "conv-1",
+                "turn-2",
+                "computer_act",
+                "computer_act",
+                &serde_json::json!({ "target": "desktop", "op": op }),
+                Some(outcome),
+                Some("allowed"),
+                "ok",
+                None,
+                None,
+                None,
+                now,
+            )
+            .expect("unified action");
+        }
+        assert_eq!(db.count_computer_actions_for_turn("turn-2").expect("all"), 8);
+        assert_eq!(
+            db.count_computer_mutations_for_turn("turn-2")
+                .expect("mutations"),
+            2
+        );
+        assert_eq!(
+            db.count_computer_mutations_for_agent_since("agent-1", now - 1000)
+                .expect("agent mutations"),
+            4
         );
     }
 

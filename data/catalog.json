@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-24T22:55:08.435Z",
+ "generatedAt": "2026-12-26T10:58:57.244Z",
  "sources": {
   "docs": [
    "https://opencode.ai/v2/docs/console/go/",
@@ -550,7 +550,7 @@
       "output": 0.5,
       "cache_read": 0.01
      },
-     "releaseDate": "2026-12-22",
+     "releaseDate": "2026-12-25",
      "knowledge": null,
      "openWeights": false,
      "description": "Subquadratic's long-context reasoning model that reads up to 4M tokens in one request, with tool calling, structured outputs, and image and PDF input",
@@ -643,7 +643,7 @@
       "output": 0.5,
       "cache_read": 0.01
      },
-     "releaseDate": "2026-12-22",
+     "releaseDate": "2026-12-25",
      "knowledge": null,
      "openWeights": false,
      "description": "Subquadratic's long-context reasoning model that reads up to 4M tokens in one request, with tool calling, structured outputs, and image and PDF input",
@@ -15613,11 +15613,11 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 262144,
+     "maxOutput": 384000,
      "cost": {
-      "input": 0.012,
-      "output": 0.12,
-      "cache_read": 0.01
+      "input": 0.02,
+      "output": 0.1,
+      "cache_read": 0.018
      },
      "releaseDate": "2026-12-14",
      "knowledge": "2025-05",
@@ -15764,40 +15764,6 @@
       "reasoning"
      ],
      "status": "free"
-    },
-    {
-     "id": "juice/juice-1",
-     "name": "Juice 1",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": false,
-     "reasoningOptions": [],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 32000,
-     "maxOutput": 32000,
-     "cost": {
-      "input": 4,
-      "output": 22
-     },
-     "releaseDate": "2026-12-04",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "MagicPath design model that turns a page brief and optional reference images into one complete HTML page",
-     "tags": [
-      "vision"
-     ],
-     "status": "stable"
     },
     {
      "id": "google/lyria-4",
@@ -16220,6 +16186,101 @@
      "status": "stable"
     },
     {
+     "id": "tencent/hy4.1-flash:tee",
+     "name": "Hy4.1 flash (TEE)",
+     "family": "hy",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "high"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 65536,
+     "cost": {
+      "input": 0.15,
+      "output": 0.6,
+      "cache_read": 0.015
+     },
+     "releaseDate": "2026-12-24",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Tencent Hy reasoning model for coding, instruction following, and agent tasks",
+     "tags": [
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "moonshotai/kimi-k3.2-flash",
+     "name": "Kimi K3.2 Flash",
+     "family": "kimi",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 1048576,
+     "cost": {
+      "input": 0.3,
+      "output": 1.2,
+      "cache_read": 0.006
+     },
+     "releaseDate": "2026-12-22",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Kimi multimodal agent model for visual understanding, coding, and planning",
+     "tags": [
+      "open-weights",
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "mistralai/mistral-5-flash",
      "name": "Mistral 5 Flash",
      "family": "mistral",
@@ -16306,57 +16367,6 @@
      "description": "Efficient Mistral model for fast chat, extraction, and production assistants",
      "tags": [
       "fast",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "meta/muse-ember-1.1",
-     "name": "Muse Ember 1.1",
-     "family": "muse",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "minimal",
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "video",
-       "pdf",
-       "audio"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 524288,
-     "cost": {
-      "input": 0.07,
-      "output": 0.35,
-      "cache_read": 0.002
-     },
-     "releaseDate": "2026-12-08",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Open Llama multimodal model for image understanding and text reasoning",
-     "tags": [
       "reasoning",
       "vision"
      ],
@@ -17125,9 +17135,9 @@
      "status": "stable"
     },
     {
-     "id": "minimax/minimax-m4",
-     "name": "MiniMax M4",
-     "family": "minimax",
+     "id": "moonshotai/kimi-k3.2-flash",
+     "name": "Kimi K3.2 Flash",
+     "family": "kimi",
      "protocols": [
       "openai-chat"
      ],
@@ -17155,17 +17165,19 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 262144,
+     "maxOutput": 1048576,
      "cost": {
-      "input": 0.8,
-      "output": 3.1,
-      "cache_read": 0.05
+      "input": 0.3,
+      "output": 1.2,
+      "cache_read": 0.006,
+      "cache_write": 0.3
      },
-     "releaseDate": "2026-12-03",
+     "releaseDate": "2026-12-22",
      "knowledge": null,
      "openWeights": false,
-     "description": "MiniMax flagship natively multimodal model for long-horizon coding and agentic tasks",
+     "description": "Smaller, faster multimodal Kimi model with a 1M-token context window and always-on reasoning for everyday coding, research, and agentic tasks",
      "tags": [
+      "open-weights",
       "fast",
       "reasoning",
       "vision"
@@ -18555,7 +18567,7 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "FIREWORKS_API_KEY",
-   "defaultModelId": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
+   "defaultModelId": "accounts/fireworks/models/hy4p1-flash",
    "models": [
     {
      "id": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
@@ -19147,6 +19159,52 @@
      "status": "stable"
     },
     {
+     "id": "accounts/fireworks/models/glm-5p4",
+     "name": "GLM-5.4",
+     "family": "glm",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048573,
+     "maxOutput": 131072,
+     "cost": {
+      "input": 1.4,
+      "output": 4.4,
+      "cache_read": 0.26
+     },
+     "releaseDate": "2026-11-23",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Multimodal GLM flagship model for coding, agents, and complex project delivery",
+     "tags": [
+      "open-weights",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "accounts/fireworks/models/hy4-flash",
      "name": "Hy4 flash",
      "family": "hy",
@@ -19243,6 +19301,54 @@
      "status": "stable"
     },
     {
+     "id": "accounts/fireworks/models/hy4p1-flash",
+     "name": "Hy4.1 flash",
+     "family": "hy",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "none",
+        "high"
+       ]
+      },
+      {
+       "type": "budget_tokens"
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 524283,
+     "maxOutput": 65536,
+     "cost": {
+      "input": 0.07,
+      "output": 0.281,
+      "cache_read": 0.003
+     },
+     "releaseDate": "2026-12-24",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Tencent's updated 220B-parameter (12B active) multimodal MoE model in the Hy flash line, with scaled-up post-training for knowledge work, frontend development, and computer use, image understanding, and a 1M-token context window.",
+     "tags": [
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
      "id": "accounts/fireworks/models/kimi-k3p1-pro",
      "name": "Kimi K3.1 Pro",
      "family": "kimi",
@@ -19280,106 +19386,6 @@
       "input": 2,
       "output": 10,
       "cache_read": 0.2
-     },
-     "releaseDate": "2026-10-23",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Multimodal Kimi model with a 1M-token context window and always-on reasoning, for coding, 3D creation and financial research",
-     "tags": [
-      "open-weights",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "accounts/fireworks/routers/kimi-k3p1-pro-spot",
-     "name": "Kimi K3.1 Pro Spot",
-     "family": "kimi",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "toggle"
-      },
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 1048576,
-     "cost": {
-      "input": 1,
-      "output": 5,
-      "cache_read": 0.1
-     },
-     "releaseDate": "2026-10-23",
-     "knowledge": null,
-     "openWeights": true,
-     "description": "Multimodal Kimi model with a 1M-token context window and always-on reasoning, for coding, 3D creation and financial research",
-     "tags": [
-      "open-weights",
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "accounts/fireworks/routers/kimi-k3p1-pro-ultrafast",
-     "name": "Kimi K3.1 Pro Ultra-fast",
-     "family": "kimi",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "toggle"
-      },
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1048576,
-     "maxOutput": 1048576,
-     "cost": {
-      "input": 5,
-      "output": 25,
-      "cache_read": 0.5
      },
      "releaseDate": "2026-10-23",
      "knowledge": null,
@@ -24583,72 +24589,6 @@
      "status": "stable"
     },
     {
-     "id": "openai-gpt-62-astra",
-     "name": "GPT-6.2 Astra",
-     "family": "gpt",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1050000,
-     "maxOutput": 128000,
-     "cost": {
-      "input": 8,
-      "output": 40,
-      "cache_read": 0.4,
-      "cache_write": 10,
-      "tiers": [
-       {
-        "input": 16,
-        "output": 60,
-        "cache_read": 0.8,
-        "cache_write": 20,
-        "tier": {
-         "type": "context",
-         "size": 272000
-        }
-       }
-      ],
-      "context_over_200k": {
-       "input": 16,
-       "output": 60,
-       "cache_read": 0.8,
-       "cache_write": 20
-      }
-     },
-     "releaseDate": "2026-11-17",
-     "knowledge": "2026-05-18",
-     "openWeights": false,
-     "description": "A frontier reasoning model for coding, computer use, and professional work such as slides, spreadsheets, and documents.",
-     "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
      "id": "openai-gpt-63-astra",
      "name": "GPT-6.3 Astra",
      "family": "gpt",
@@ -24709,6 +24649,55 @@
      "openWeights": false,
      "description": "OpenAI's flagship reasoning model for complex coding, visual design, research and professional work, with native audio understanding.",
      "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "kimi-k3-2-flash",
+     "name": "Kimi K3.2 Flash",
+     "family": "kimi",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "max"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1000000,
+     "maxOutput": 131072,
+     "cost": {
+      "input": 0.3,
+      "output": 1.2,
+      "cache_read": 0.006
+     },
+     "releaseDate": "2026-12-22",
+     "knowledge": null,
+     "openWeights": false,
+     "description": "Smaller, faster multimodal Kimi model with a 1M-token context window and always-on reasoning for everyday coding, research, and agentic tasks",
+     "tags": [
+      "open-weights",
+      "fast",
       "reasoning",
       "vision"
      ],

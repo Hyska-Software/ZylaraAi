@@ -129,6 +129,7 @@
     "budgetRange": "From {{min}} to {{max}} tokens reserved for reasoning.",
     "tokens": "{{value}} tokens",
     "sliderAria": "Thinking level",
+    "sliderLabel": "Reasoning",
     "resetAria": "Reset thinking level to the model default",
     "sliderModel": "{{model}}"
   },

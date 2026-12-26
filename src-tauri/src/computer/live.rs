@@ -322,6 +322,8 @@ mod tests {
         assert_eq!(target_for("computer_act", &json!({ "target": "browser" })), "browser");
         assert_eq!(target_for("computer_click", &json!({})), "desktop");
         assert_eq!(op_for("computer_act", &json!({ "op": "click" })).as_deref(), Some("click"));
+        assert_eq!(op_for("computer_act", &json!({ "op": "wait_for" })).as_deref(), Some("wait_for"));
+        assert_eq!(op_for("computer_act", &json!({ "op": "minimize" })).as_deref(), Some("minimize"));
         assert_eq!(op_for("browser_navigate", &json!({})).as_deref(), Some("navigate"));
         assert_eq!(op_for("computer_observe", &json!({})).as_deref(), Some("observe"));
     }

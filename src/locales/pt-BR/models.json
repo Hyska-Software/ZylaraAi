@@ -129,6 +129,7 @@
     "budgetRange": "De {{min}} a {{max}} tokens reservados para o raciocínio.",
     "tokens": "{{value}} tokens",
     "sliderAria": "Nível de pensamento",
+    "sliderLabel": "Raciocínio",
     "resetAria": "Redefinir o nível de pensamento para o padrão do modelo",
     "sliderModel": "{{model}}"
   },

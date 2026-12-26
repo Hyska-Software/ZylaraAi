@@ -956,84 +956,7 @@ impl BrowserManager {
             None => self.active_tab_id(conversation_id, port).await?,
         };
         let ws = self.tab_ws(port, Some(&tab)).await?;
-        cdp_call(&ws, "Accessibility.enable", json!({})).await?;
-        let tree = cdp_call(&ws, "Accessibility.getFullAXTree", json!({})).await?;
-        let nodes = tree
-            .get("nodes")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        let mut elements = Vec::new();
-        for node in nodes {
-            if elements.len() >= MAX_SNAPSHOT_ELEMENTS {
-                break;
-            }
-            if node.get("ignored").and_then(Value::as_bool) == Some(true) {
-                continue;
-            }
-            let role = node
-                .get("role")
-                .and_then(|value| value.get("value"))
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            let name = node
-                .get("name")
-                .and_then(|value| value.get("value"))
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            let Some(backend) = node.get("backendDOMNodeId").and_then(Value::as_i64) else {
-                continue;
-            };
-            let interactive = matches!(
-                role,
-                "button"
-                    | "link"
-                    | "textbox"
-                    | "searchbox"
-                    | "checkbox"
-                    | "radio"
-                    | "combobox"
-                    | "listbox"
-                    | "option"
-                    | "menuitem"
-                    | "tab"
-                    | "switch"
-                    | "slider"
-                    | "spinbutton"
-                    | "disclosure triangle"
-            );
-            if !interactive {
-                // Static text belongs to browser_extract; keeping it here used
-                // to fill the 200-node budget before the actual controls.
-                continue;
-            }
-            let value = node
-                .get("value")
-                .and_then(|value| value.get("value"))
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            let disabled = node
-                .get("properties")
-                .and_then(Value::as_array)
-                .is_some_and(|properties| {
-                    properties.iter().any(|property| {
-                        property.get("name").and_then(Value::as_str) == Some("disabled")
-                            && property
-                                .get("value")
-                                .and_then(|value| value.get("value"))
-                                .and_then(Value::as_bool)
-                                == Some(true)
-                    })
-                });
-            elements.push(BrowserElement {
-                reference: format!("e{}", elements.len() + 1),
-                role: role.to_string(),
-                name: name.chars().take(300).collect(),
-                value: value.chars().take(300).collect(),
-                disabled,
-                backend_node_id: backend,
-            });
-        }
+        let elements = collect_ax_elements(&ws).await?;
         let generation = uuid::Uuid::new_v4().to_string();
         if let Some(session) = self.sessions.lock().get(conversation_id) {
             session.refs.lock().insert(tab.clone(), elements.clone());
@@ -1061,6 +984,39 @@ impl BrowserManager {
             generation,
             captured_at: crate::domain::now_ms(),
         })
+    }
+
+    /// Lightweight URL/title probe used by `wait_for` polling (no screenshot
+    /// and no accessibility tree).
+    pub async fn wait_meta(
+        &self,
+        conversation_id: &str,
+        tab_id: Option<&str>,
+    ) -> Result<(String, String), String> {
+        let (port, _) = self.session_port(conversation_id).await?;
+        let tab = match tab_id {
+            Some(id) => id.to_string(),
+            None => self.active_tab_id(conversation_id, port).await?,
+        };
+        let ws = self.tab_ws(port, Some(&tab)).await?;
+        self.page_meta(&ws).await
+    }
+
+    /// Interactive accessibility elements without minting a generation or
+    /// taking a screenshot (`wait_for` polls this; `snapshot` mints the
+    /// generation on success).
+    pub async fn ax_elements(
+        &self,
+        conversation_id: &str,
+        tab_id: Option<&str>,
+    ) -> Result<Vec<BrowserElement>, String> {
+        let (port, _) = self.session_port(conversation_id).await?;
+        let tab = match tab_id {
+            Some(id) => id.to_string(),
+            None => self.active_tab_id(conversation_id, port).await?,
+        };
+        let ws = self.tab_ws(port, Some(&tab)).await?;
+        collect_ax_elements(&ws).await
     }
 
     /// Drops the current observation generation after a mutating action so the
@@ -1617,6 +1573,91 @@ impl BrowserManager {
         }
         Ok(())
     }
+}
+
+/// Interactive accessibility elements of the page's current AX tree. Shared by
+/// `snapshot` (which also takes a screenshot and mints the generation) and by
+/// `wait_for` polling (which must not mint a new generation on every poll).
+async fn collect_ax_elements(ws: &str) -> Result<Vec<BrowserElement>, String> {
+    cdp_call(ws, "Accessibility.enable", json!({})).await?;
+    let tree = cdp_call(ws, "Accessibility.getFullAXTree", json!({})).await?;
+    let nodes = tree
+        .get("nodes")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut elements = Vec::new();
+    for node in nodes {
+        if elements.len() >= MAX_SNAPSHOT_ELEMENTS {
+            break;
+        }
+        if node.get("ignored").and_then(Value::as_bool) == Some(true) {
+            continue;
+        }
+        let role = node
+            .get("role")
+            .and_then(|value| value.get("value"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let name = node
+            .get("name")
+            .and_then(|value| value.get("value"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let Some(backend) = node.get("backendDOMNodeId").and_then(Value::as_i64) else {
+            continue;
+        };
+        let interactive = matches!(
+            role,
+            "button"
+                | "link"
+                | "textbox"
+                | "searchbox"
+                | "checkbox"
+                | "radio"
+                | "combobox"
+                | "listbox"
+                | "option"
+                | "menuitem"
+                | "tab"
+                | "switch"
+                | "slider"
+                | "spinbutton"
+                | "disclosure triangle"
+        );
+        if !interactive {
+            // Static text belongs to browser_extract; keeping it here used
+            // to fill the 200-node budget before the actual controls.
+            continue;
+        }
+        let value = node
+            .get("value")
+            .and_then(|value| value.get("value"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let disabled = node
+            .get("properties")
+            .and_then(Value::as_array)
+            .is_some_and(|properties| {
+                properties.iter().any(|property| {
+                    property.get("name").and_then(Value::as_str) == Some("disabled")
+                        && property
+                            .get("value")
+                            .and_then(|value| value.get("value"))
+                            .and_then(Value::as_bool)
+                            == Some(true)
+                })
+            });
+        elements.push(BrowserElement {
+            reference: format!("e{}", elements.len() + 1),
+            role: role.to_string(),
+            name: name.chars().take(300).collect(),
+            value: value.chars().take(300).collect(),
+            disabled,
+            backend_node_id: backend,
+        });
+    }
+    Ok(elements)
 }
 
 pub fn validate_url(raw: &str) -> Result<String, String> {
