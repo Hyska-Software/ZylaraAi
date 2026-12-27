@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-26T10:58:57.244Z",
+ "generatedAt": "2026-12-27T18:58:33.589Z",
  "sources": {
   "docs": [
    "https://opencode.ai/v2/docs/console/go/",
@@ -4102,7 +4102,7 @@
       "cache_write": 1.375
      },
      "releaseDate": "2026-12-01",
-     "knowledge": "2026-05",
+     "knowledge": "2026-06",
      "openWeights": true,
      "description": "Open-weights agentic reasoning model for software engineering and long-running professional work",
      "tags": [
@@ -15613,11 +15613,11 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 384000,
+     "maxOutput": 393216,
      "cost": {
-      "input": 0.02,
-      "output": 0.1,
-      "cache_read": 0.018
+      "input": 0.15,
+      "output": 0.6,
+      "cache_read": 0.003
      },
      "releaseDate": "2026-12-14",
      "knowledge": "2025-05",
@@ -15796,52 +15796,6 @@
      "openWeights": false,
      "description": "Speech generation model for controllable voice, narration, and audio delivery",
      "tags": [
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "google/gemini-nano-banana-3",
-     "name": "Nano Banana 3",
-     "family": "default",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": true,
-     "reasoningOptions": [
-      {
-       "type": "effort",
-       "values": [
-        "none",
-        "minimal",
-        "high"
-       ]
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "image",
-       "text"
-      ],
-      "output": [
-       "text",
-       "image"
-      ]
-     },
-     "contextWindow": 131072,
-     "maxOutput": 65536,
-     "cost": {
-      "input": 1.5,
-      "output": 7.5
-     },
-     "releaseDate": "2026-12-08",
-     "knowledge": "2026-03",
-     "openWeights": false,
-     "description": "Image model for prompt-driven generation, editing, and visual design workflows",
-     "tags": [
-      "fast",
-      "reasoning",
       "vision"
      ],
      "status": "stable"
@@ -16215,9 +16169,9 @@
      "contextWindow": 1048576,
      "maxOutput": 65536,
      "cost": {
-      "input": 0.15,
-      "output": 0.6,
-      "cache_read": 0.015
+      "input": 0.6,
+      "output": 2.4,
+      "cache_read": 0.06
      },
      "releaseDate": "2026-12-24",
      "knowledge": null,
@@ -16403,16 +16357,63 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 1048576,
+     "maxOutput": 65536,
      "cost": {
-      "input": 0.3,
+      "input": 0.29,
       "output": 1.2,
-      "cache_read": 0.04
+      "cache_read": 0.039
      },
      "releaseDate": "2026-12-18",
      "knowledge": "2026-02-28",
      "openWeights": true,
      "description": "Muse Glimmer 1.5 is a 30-billion-parameter dense open-weight multimodal model from Meta Superintelligence Labs, distilled from Muse Wonder for local agentic and coding workflows with a 1M-token context window.",
+     "tags": [
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "meta/muse-glimmer-1.5:tee",
+     "name": "Muse Glimmer 1.5 (TEE)",
+     "family": "muse",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "effort",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+       ]
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 1048576,
+     "maxOutput": 65536,
+     "cost": {
+      "input": 0.3,
+      "output": 1.2,
+      "cache_read": 0.039
+     },
+     "releaseDate": "2026-12-18",
+     "knowledge": "2026-02-28",
+     "openWeights": true,
+     "description": "Open Llama multimodal model for image understanding and text reasoning",
      "tags": [
       "reasoning",
       "vision"
@@ -17116,12 +17117,12 @@
        "text"
       ]
      },
-     "contextWindow": 1024000,
-     "maxOutput": 64000,
+     "contextWindow": 1048576,
+     "maxOutput": 131072,
      "cost": {
-      "input": 0.07,
-      "output": 0.281,
-      "cache_read": 0.003
+      "input": 0.056,
+      "output": 0.2248,
+      "cache_read": 0.0024
      },
      "releaseDate": "2026-12-24",
      "knowledge": null,
@@ -20440,7 +20441,7 @@
     "openai-chat": "/chat/completions"
    },
    "authEnv": "DEEPINFRA_API_KEY",
-   "defaultModelId": "tencent/Hy4.1-flash",
+   "defaultModelId": "inclusionAI/Ling-3.3-flash",
    "models": [
     {
      "id": "deepseek-ai/DeepSeek-V4.1-Flash",
@@ -20767,6 +20768,48 @@
      "knowledge": null,
      "openWeights": true,
      "description": "Native multimodal MoE model with 560B total and 25B active parameters for complex visual understanding, multimodal agents, 3D interaction, and medical imaging",
+     "tags": [
+      "fast",
+      "reasoning",
+      "vision"
+     ],
+     "status": "stable"
+    },
+    {
+     "id": "inclusionAI/Ling-3.3-flash",
+     "name": "Ling 3.3 Flash",
+     "family": "default",
+     "protocols": [
+      "openai-chat"
+     ],
+     "reasoning": true,
+     "reasoningOptions": [
+      {
+       "type": "toggle"
+      }
+     ],
+     "attachment": true,
+     "modalities": {
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "contextWindow": 262144,
+     "maxOutput": 262144,
+     "cost": {
+      "input": 0.3,
+      "output": 0.9,
+      "cache_read": 0.06
+     },
+     "releaseDate": "2026-12-26",
+     "knowledge": null,
+     "openWeights": true,
+     "description": "Native multimodal hybrid-linear MoE model with 564B total and 25B active parameters for scientific reasoning, coding, document understanding, and agent workflows",
      "tags": [
       "fast",
       "reasoning",
@@ -21218,49 +21261,6 @@
      "openWeights": true,
      "description": "NVIDIA vision-language reasoning model for text, image, and video understanding and agentic tool use",
      "tags": [
-      "reasoning",
-      "vision"
-     ],
-     "status": "stable"
-    },
-    {
-     "id": "Qwen/Qwen3.8-Flash",
-     "name": "Qwen3.8 Flash",
-     "family": "qwen",
-     "protocols": [
-      "openai-chat"
-     ],
-     "reasoning": false,
-     "reasoningOptions": [
-      {
-       "type": "toggle"
-      }
-     ],
-     "attachment": true,
-     "modalities": {
-      "input": [
-       "text",
-       "image",
-       "video"
-      ],
-      "output": [
-       "text"
-      ]
-     },
-     "contextWindow": 1000000,
-     "maxOutput": 131072,
-     "cost": {
-      "input": 0.113,
-      "output": 0.382,
-      "cache_read": 0.0141
-     },
-     "releaseDate": "2026-08-26",
-     "knowledge": null,
-     "openWeights": false,
-     "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
-     "tags": [
-      "open-weights",
-      "fast",
       "reasoning",
       "vision"
      ],
@@ -24353,7 +24353,7 @@
       "cache_read": 0.03
      },
      "releaseDate": "2026-12-01",
-     "knowledge": "2026-05",
+     "knowledge": "2026-06",
      "openWeights": true,
      "description": "Open-weights agentic reasoning model for software engineering and long-running professional work",
      "tags": [],
@@ -24830,9 +24830,9 @@
      "contextWindow": 1000000,
      "maxOutput": 256000,
      "cost": {
-      "input": 0.084,
-      "output": 0.24,
-      "cache_read": 0.01
+      "input": 0.168,
+      "output": 0.48,
+      "cache_read": 0.02
      },
      "releaseDate": "2026-12-17",
      "knowledge": null,
@@ -24876,9 +24876,9 @@
      "contextWindow": 1000000,
      "maxOutput": 256000,
      "cost": {
-      "input": 0.042,
-      "output": 0.12,
-      "cache_read": 0.005
+      "input": 0.084,
+      "output": 0.24,
+      "cache_read": 0.01
      },
      "releaseDate": "2026-12-17",
      "knowledge": null,
