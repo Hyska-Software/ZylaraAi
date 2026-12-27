@@ -56,7 +56,11 @@ function MessageListHost({
           <Fragment key={message.id}>
             {switchedRoute ? <ModelSwitchDivider route={switchedRoute} /> : null}
             {liveIndex === index && liveState ? (
-              <CompactionDivider state={liveState} message={compactionWarning} />
+              <CompactionDivider
+                state={liveState}
+                message={compactionWarning}
+                turnActive={streaming !== null}
+              />
             ) : null}
             <MessageItem
               message={message}
@@ -77,7 +81,11 @@ function MessageListHost({
         );
       })}
       {liveIndex === messages.length && liveState ? (
-        <CompactionDivider state={liveState} message={compactionWarning} />
+        <CompactionDivider
+          state={liveState}
+          message={compactionWarning}
+          turnActive={streaming !== null}
+        />
       ) : null}
     </div>
   );

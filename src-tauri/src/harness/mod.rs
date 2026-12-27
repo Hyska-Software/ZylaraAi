@@ -2654,10 +2654,11 @@ pub async fn run_turn(
                 supports_images,
                 &stored_surface_items,
                 stored.cut.saturating_add(1),
+                stored.tail_step,
             );
             let mut compacted = vec![stored.head];
             compacted.extend(tail);
-            let mut anchors = vec![0];
+            let mut anchors = vec![compaction::HistoryAnchor::default()];
             anchors.extend(tail_anchors);
             (compacted, anchors)
         }
@@ -2678,6 +2679,7 @@ pub async fn run_turn(
                     supports_images,
                     &stored_surface_items,
                     visible_from.saturating_add(1),
+                    0,
                 )
             } else {
                 build_history(
@@ -2690,6 +2692,7 @@ pub async fn run_turn(
                     supports_images,
                     &stored_surface_items,
                     1,
+                    0,
                 )
             }
         }
@@ -3295,6 +3298,7 @@ pub async fn run_turn(
                 &runtime_text,
             ) {
                 history.push(render_surface_item(&item));
+                history_anchors.push(compaction::HistoryAnchor::default());
             }
         }
     }
@@ -3315,6 +3319,7 @@ pub async fn run_turn(
                     &shared_text,
                 ) {
                     history.push(render_surface_item(&item));
+                    history_anchors.push(compaction::HistoryAnchor::default());
                 }
             }
         }
@@ -3332,6 +3337,7 @@ pub async fn run_turn(
             &memory_text,
         ) {
             history.push(render_surface_item(&item));
+            history_anchors.push(compaction::HistoryAnchor::default());
         }
     }
     if let Some(event_context) = options
@@ -3348,6 +3354,7 @@ pub async fn run_turn(
             event_context,
         ) {
             history.push(render_surface_item(&item));
+            history_anchors.push(compaction::HistoryAnchor::default());
         }
     }
     if let Some(channel_context) = options
@@ -3364,6 +3371,7 @@ pub async fn run_turn(
             channel_context,
         ) {
             history.push(render_surface_item(&item));
+            history_anchors.push(compaction::HistoryAnchor::default());
         }
     }
     let reasoning = reasoning_request(
@@ -3537,6 +3545,10 @@ pub async fn run_turn(
     let mut acp_context_window: Option<(u32, u32)> = None;
     // One forced compaction retry per turn when the provider rejects the request.
     let mut overflow_recoveries = 0u32;
+    // Whether an overflow recovery really started a compaction (it may skip
+    // when there is no boundary): the "even after compacting" hint only applies
+    // when compaction ran. Also drives the "no boundary" failure event.
+    let mut overflow_compaction_attempted = false;
     // Suppress duplicate CompactionFailed events across the steps of one turn.
     let mut compaction_failure_emitted = false;
 
@@ -3655,18 +3667,22 @@ pub async fn run_turn(
     // formato que o loop em memória usa entre passos, então o contexto do
     // request continua idêntico ao do passo interrompido.
     if resume_state.is_some() && !replay_steps.is_empty() {
+        // O placeholder (última mensagem persistida) é o dono das âncoras dos
+        // passos em memória: ordinal = `messages.len()`.
         let tail = resume_history_tail(
             &assistant_message,
             &replay_steps,
             &provider,
             &model,
             supports_images,
+            messages.len(),
         );
-        for _ in 0..tail.len() {
-            history_anchors.push(0);
+        for (entry, anchor) in tail {
+            history.push(entry);
+            history_anchors.push(anchor);
         }
-        history.extend(tail);
         debug_assert_tool_results_are_paired(&history);
+        debug_assert_eq!(history.len(), history_anchors.len());
     }
 
     while options
@@ -3677,6 +3693,11 @@ pub async fn run_turn(
             cancelled = true;
             break;
         }
+        debug_assert_eq!(
+            history.len(),
+            history_anchors.len(),
+            "history anchors out of sync"
+        );
         // Contexto (Chat e Code): compacta antes de cada request quando a
         // pressão atinge 85% da janela. Falha não derruba o turno.
         if settings.auto_compact {
@@ -3705,7 +3726,9 @@ pub async fn run_turn(
             if let Some((name, value)) = compaction::anthropic_beta_header(&history) {
                 crate::providers::add_header(&mut summary_template.config, name, value);
             }
-            let compacted = compaction::maybe_compact(
+            // Boxed: o future da compactação (ladder de resumo + commit) é
+            // grande e não deve inflar o state machine de `run_turn`.
+            let compacted = Box::pin(compaction::maybe_compact(
                 &deps,
                 &conversation.id,
                 &tool_turn_id,
@@ -3724,9 +3747,9 @@ pub async fn run_turn(
                 &mut compaction_failure_emitted,
                 &on_event,
                 &cancel,
-            )
+            ))
             .await;
-            if let Some(outcome) = compacted {
+            if let compaction::CompactionRun::Compacted(outcome) = compacted {
                 // `covered` é o `to_seq` do resumo (mensagens cobertas, não
                 // índice do histórico neutro — D15 corrigido).
                 compacted_messages = outcome.covered_messages;
@@ -3772,6 +3795,7 @@ pub async fn run_turn(
                     supports_images,
                     &[],
                     visible_from.saturating_add(1),
+                    0,
                 );
                 history = rebuilt;
                 history_anchors = rebuilt_anchors;
@@ -3795,6 +3819,7 @@ pub async fn run_turn(
             if let Some(budget) = options.max_steps {
                 if let Some(note) = completion::budget_notice(step_number, budget) {
                     history.push(HistoryMessage::user(note));
+                    history_anchors.push(compaction::HistoryAnchor::default());
                 }
             }
         }
@@ -3838,6 +3863,7 @@ pub async fn run_turn(
                     insert_mode_surface_note(&deps.db, &conversation.id, &user_message.id, &note)
                 {
                     history.push(render_surface_item(&item));
+                    history_anchors.push(compaction::HistoryAnchor::default());
                 }
                 observed_plan_mode = live_plan_mode;
                 observed_permission_mode = live_permission_mode;
@@ -3957,7 +3983,7 @@ pub async fn run_turn(
                 if let Some((name, value)) = compaction::anthropic_beta_header(&history) {
                     crate::providers::add_header(&mut summary_template.config, name, value);
                 }
-                let compacted = compaction::maybe_compact(
+                let compacted = Box::pin(compaction::maybe_compact(
                     &deps,
                     &conversation.id,
                     &tool_turn_id,
@@ -3976,30 +4002,46 @@ pub async fn run_turn(
                     &mut compaction_failure_emitted,
                     &on_event,
                     &cancel,
-                )
+                ))
                 .await;
-                if compacted.is_some() {
-                    overflow_recoveries += 1;
-                    compacted_messages = compacted
-                        .as_ref()
-                        .map(|outcome| outcome.covered_messages)
-                        .unwrap_or(compacted_messages);
-                    chat_history_compacted = true;
-                    pressure_floor = None;
-                    cache_tracker.trigger_epoch_break(CacheBreakReason::Compaction);
-                    if profile == TurnProfile::Chat {
-                        chat_cut_seq = None;
-                        persist_chat_watermark(
-                            &deps.db,
-                            &conversation.id,
-                            persisted_cache_state.as_ref(),
-                            None,
-                        );
+                match compacted {
+                    compaction::CompactionRun::Compacted(outcome) => {
+                        overflow_recoveries += 1;
+                        overflow_compaction_attempted = true;
+                        compacted_messages = outcome.covered_messages;
+                        chat_history_compacted = true;
+                        pressure_floor = None;
+                        cache_tracker.trigger_epoch_break(CacheBreakReason::Compaction);
+                        if profile == TurnProfile::Chat {
+                            chat_cut_seq = None;
+                            persist_chat_watermark(
+                                &deps.db,
+                                &conversation.id,
+                                persisted_cache_state.as_ref(),
+                                None,
+                            );
+                        }
+                        // Re-run the same step number; the failed attempt did not
+                        // advance the resume checkpoint.
+                        step_number = step_number.saturating_sub(1);
+                        continue;
                     }
-                    // Re-run the same step number; the failed attempt did not
-                    // advance the resume checkpoint.
-                    step_number = step_number.saturating_sub(1);
-                    continue;
+                    compaction::CompactionRun::Failed => {
+                        // A compactação rodou e falhou (o evento foi emitido por
+                        // `maybe_compact`); o passo cai com o erro do provedor.
+                        overflow_compaction_attempted = true;
+                    }
+                    compaction::CompactionRun::Skipped => {
+                        // Sem fronteira de corte: nada foi compactado. Avisa o
+                        // transcript uma vez em vez de falhar em silêncio.
+                        if !compaction_failure_emitted {
+                            on_event.emit(TurnEvent::CompactionFailed {
+                                reason: "overflow".to_string(),
+                                message: crate::i18n::t("code.errors.compactionNoBoundary"),
+                            });
+                            compaction_failure_emitted = true;
+                        }
+                    }
                 }
             }
         }
@@ -4054,10 +4096,24 @@ pub async fn run_turn(
                 attempt.raw_usage,
                 attempt.context_window,
                 attempt.tool_calls,
-                Some(
-                    TurnFailure::from_anyhow(&error, &credential)
-                        .with_attempts(step_attempts, step_retry_after),
-                ),
+                Some({
+                    let mut failure = TurnFailure::from_anyhow(&error, &credential)
+                        .with_attempts(step_attempts, step_retry_after);
+                    // "even after compacting" só é verdade quando a recuperação
+                    // de overflow realmente compactou (ou tentou compactar).
+                    let context_overflow = error
+                        .downcast_ref::<ProviderError>()
+                        .is_some_and(ProviderError::is_context_overflow);
+                    if context_overflow
+                        && settings.auto_compact
+                        && !overflow_compaction_attempted
+                    {
+                        failure.hint = Some(crate::i18n::t(
+                            "harness.hints.contextOverflowUncompacted",
+                        ));
+                    }
+                    failure
+                }),
             ),
         };
         if let Some(context) = step_context_window {
@@ -4226,6 +4282,7 @@ pub async fn run_turn(
                         // sees what it said, but never in the final message or replay.
                         if !step_text.trim().is_empty() {
                             history.push(HistoryMessage::assistant(step_text.clone()));
+                            history_anchors.push(compaction::HistoryAnchor::default());
                         }
                         history.push(HistoryMessage::user(completion::continuation_prompt(
                             reason,
@@ -4233,6 +4290,7 @@ pub async fn run_turn(
                             &stop_progress,
                             stop_continuations,
                         )));
+                        history_anchors.push(compaction::HistoryAnchor::default());
                         push_trace_step(&mut trace, &step_reasoning, "", step_duration, 0);
                         continue;
                     }
@@ -4388,6 +4446,20 @@ pub async fn run_turn(
             })
             .collect();
         history.push(assistant_history);
+        // Âncora dos passos em memória: o placeholder (última mensagem
+        // persistida) vira o assistant do turno no fim; o índice do passo é a
+        // posição entre os passos não vazios (os mesmos que `wrap_provider_state`
+        // persiste e `replay_steps_history` renumera).
+        let step_anchor = compaction::HistoryAnchor {
+            ordinal: messages.len(),
+            step: u32::try_from(
+                replay_steps.iter().filter(|step| !step.is_empty()).count(),
+            )
+            .unwrap_or(compaction::UNREFERENCED_STEP - 1),
+        };
+        debug_assert_eq!(history_anchors.len() + 1, history.len());
+        history_anchors.truncate(history.len() - 1);
+        history_anchors.push(step_anchor);
         for (call, outcome) in &paired {
             let mut result = HistoryMessage::tool_result(
                 call.id.clone(),
@@ -4398,6 +4470,7 @@ pub async fn run_turn(
                 result.images = history_tool_images(&call.images);
             }
             history.push(result);
+            history_anchors.push(step_anchor);
         }
         if profile == TurnProfile::Code {
             let calls: Vec<ToolCallRecord> =
@@ -4413,6 +4486,7 @@ pub async fn run_turn(
                             history.push(HistoryMessage::user(
                                 crate::tools::pipeline::repeat_reminder(call, repeat_steps),
                             ));
+                            history_anchors.push(compaction::HistoryAnchor::default());
                         }
                         repeat_signature = None;
                         repeat_steps = 0;
@@ -5286,7 +5360,8 @@ fn resume_history_tail(
     provider: &ProviderInfo,
     model: &ModelInfo,
     supports_images: bool,
-) -> Vec<HistoryMessage> {
+    ordinal: usize,
+) -> Vec<(HistoryMessage, compaction::HistoryAnchor)> {
     // A failed request that streamed nothing leaves an empty replay step: it has
     // no text, no calls and no state, so it must not become an empty assistant
     // message in the request (providers reject it).
@@ -5296,7 +5371,7 @@ fn resume_history_tail(
     let same_route = message.provider_id.as_deref() == Some(provider.id.as_str())
         && message.model_id.as_deref() == Some(model.id.as_str());
     if same_route {
-        return replay_steps_history(message, steps, &HashMap::new(), supports_images);
+        return replay_steps_history(message, steps, &HashMap::new(), supports_images, ordinal, 0);
     }
     let mut assistant = HistoryMessage::assistant(message.content.clone());
     assistant.reasoning = message
@@ -5304,9 +5379,10 @@ fn resume_history_tail(
         .clone()
         .filter(|reasoning| !reasoning.trim().is_empty());
     assistant.tool_calls = message.tool_calls.iter().map(history_tool_call).collect();
-    let mut group = vec![assistant];
+    let anchor = compaction::HistoryAnchor { ordinal, step: 0 };
+    let mut group = vec![(assistant, anchor)];
     for call in &message.tool_calls {
-        group.push(tool_result_message(call, None, supports_images));
+        group.push((tool_result_message(call, None, supports_images), anchor));
     }
     group
 }
@@ -5463,7 +5539,7 @@ const MISSING_TOOL_RESULT: &str = "(sem resultado: a ferramenta não concluiu)";
 /// modelo/provedor: é exatamente o que o loop em memória empilha no histórico
 /// ao pedir o passo seguinte.
 #[derive(Default)]
-struct ReplayStep {
+pub(crate) struct ReplayStep {
     /// Texto visível emitido no passo (narração intermediária ou resposta final).
     text: String,
     /// Raciocínio emitido no passo; reenviado como `reasoning_content` no wire
@@ -5520,7 +5596,7 @@ fn is_provider_state_v2(state: &Value) -> bool {
 
 /// Lê o envelope v2 (`{"version":2,"steps":[…]}`); `None` quando não é v2 ou
 /// quando não há nenhum passo válido.
-fn parse_provider_state_v2(state: &Value) -> Option<Vec<ReplayStep>> {
+pub(crate) fn parse_provider_state_v2(state: &Value) -> Option<Vec<ReplayStep>> {
     if !is_provider_state_v2(state) {
         return None;
     }
@@ -5740,7 +5816,7 @@ fn tool_result_message(
 
 /// Textos podados congelados em `render_decisions` para uma mensagem assistant
 /// (mapa `call_id` → texto podado). Erros só logam: o replay cai no original.
-fn frozen_tool_result_prunes(db: &Db, message_id: &str) -> HashMap<String, String> {
+pub(crate) fn frozen_tool_result_prunes(db: &Db, message_id: &str) -> HashMap<String, String> {
     match db.get_render_decision(message_id, compaction::RENDER_KIND_TOOL_RESULT) {
         Ok(Some(decision)) => serde_json::from_str(&decision.payload).unwrap_or_default(),
         Ok(None) => HashMap::new(),
@@ -5755,10 +5831,17 @@ fn frozen_tool_result_prunes(db: &Db, message_id: &str) -> HashMap<String, Strin
 /* History                                                             */
 /* ------------------------------------------------------------------ */
 
-/// Constrói o histórico neutral e devolve também, para cada entrada, o ordinal
-/// **1-based da mensagem persistida** que a originou (`0` para `surface_item`).
-/// Esse mapa é o que permite à compactação gravar uma fronteira estável em
-/// mensagens (D15) e à poda remover a superfície coberta (F3b).
+/// Constrói o histórico neutral e devolve também, para cada entrada, a âncora
+/// de fronteira persistida que a originou: `ordinal` é o ordinal **1-based da
+/// mensagem persistida** (`0` para `surface_item`/notas transientes) e `step` o
+/// passo de replay do assistant (`0` = início da mensagem/entrada sem passo).
+/// Esse mapa permite à compactação gravar uma fronteira estável em mensagens
+/// (D15) ou em passos (compactação por passo) e à poda remover a superfície
+/// coberta (F3b).
+///
+/// `skip_steps` descarta os primeiros passos de replay da PRIMEIRA mensagem do
+/// slice (início de um assistant parcialmente coberto por um resumo salvo).
+#[allow(clippy::too_many_arguments)]
 fn build_history(
     deps: &HarnessDeps,
     messages: &[ChatMessage],
@@ -5769,22 +5852,26 @@ fn build_history(
     supports_images: bool,
     surface_items: &[crate::db::SurfaceItemRecord],
     first_message_seq: usize,
-) -> (Vec<HistoryMessage>, Vec<usize>) {
+    skip_steps: u32,
+) -> (Vec<HistoryMessage>, Vec<compaction::HistoryAnchor>) {
     let allowed_images = render::frozen_image_inclusions(
         deps.db.as_ref(),
         messages,
         supports_images,
         MAX_HISTORY_IMAGE_BASE64_CHARS,
     );
-    // Cada grupo guarda o id/ordinal da mensagem que o originou para posicionar
-    // os `surface_items` ancorados nela (F3a) e mapear o corte (F3b).
-    let mut groups: Vec<(Option<String>, usize, Vec<HistoryMessage>)> = Vec::new();
+    // Cada grupo guarda o id da mensagem que o originou para posicionar os
+    // `surface_items` ancorados nela (F3a); as entradas já carregam a âncora de
+    // fronteira (ordinal + passo de replay).
+    let mut groups: Vec<(Option<String>, Vec<(HistoryMessage, compaction::HistoryAnchor)>)> =
+        Vec::new();
 
     for (position, message) in messages.iter().enumerate() {
         if message.id == current_assistant_id {
             continue;
         }
         let ordinal = first_message_seq.saturating_add(position);
+        let skip = if position == 0 { skip_steps } else { 0 };
         match message.role {
             MessageRole::User => {
                 let mut history_message = HistoryMessage::user(message.content.clone());
@@ -5806,7 +5893,13 @@ fn build_history(
                 } else if history_message.text.trim().is_empty() {
                     history_message.text = "Analise o(s) anexo(s) a seguir.".to_string();
                 }
-                groups.push((Some(message.id.clone()), ordinal, vec![history_message]));
+                groups.push((
+                    Some(message.id.clone()),
+                    vec![(
+                        history_message,
+                        compaction::HistoryAnchor { ordinal, step: 0 },
+                    )],
+                ));
             }
             MessageRole::Assistant => {
                 // Ignore placeholders left behind by an interrupted run and
@@ -5832,7 +5925,6 @@ fn build_history(
                 };
                 groups.push((
                     Some(message.id.clone()),
-                    ordinal,
                     assistant_history_group(
                         deps.db.as_ref(),
                         message,
@@ -5840,14 +5932,18 @@ fn build_history(
                         &model.id,
                         &pruned,
                         supports_images,
+                        ordinal,
+                        skip,
                     ),
                 ));
             }
             MessageRole::System => {
                 groups.push((
                     Some(message.id.clone()),
-                    ordinal,
-                    vec![HistoryMessage::system(message.content.clone())],
+                    vec![(
+                        HistoryMessage::system(message.content.clone()),
+                        compaction::HistoryAnchor { ordinal, step: 0 },
+                    )],
                 ));
             }
         }
@@ -5868,19 +5964,21 @@ fn build_history(
         }
     }
     let mut history: Vec<HistoryMessage> = Vec::new();
-    let mut anchors: Vec<usize> = Vec::new();
+    let mut anchors: Vec<compaction::HistoryAnchor> = Vec::new();
     for item in unanchored {
         history.push(render_surface_item(item));
-        anchors.push(0);
+        anchors.push(compaction::HistoryAnchor::default());
     }
-    for (anchor, ordinal, group) in groups {
-        history.extend(group.iter().cloned());
-        anchors.extend(std::iter::repeat_n(ordinal, group.len()));
+    for (anchor, group) in groups {
+        for (entry, entry_anchor) in group {
+            history.push(entry);
+            anchors.push(entry_anchor);
+        }
         if let Some(anchor) = anchor {
             if let Some(items) = anchored.get(&anchor) {
                 for item in items {
                     history.push(render_surface_item(item));
-                    anchors.push(0);
+                    anchors.push(compaction::HistoryAnchor::default());
                 }
             }
         }
@@ -5900,6 +5998,7 @@ fn build_history(
 /// neutro (texto + tool calls + tool results) sem o payload bruto: o replay de
 /// outro modelo/protocolo é inválido e o estado legado não descreve as tool
 /// calls, o que produziria tool results órfãos no provedor.
+#[allow(clippy::too_many_arguments)]
 fn assistant_history_group(
     db: &Db,
     message: &ChatMessage,
@@ -5907,7 +6006,9 @@ fn assistant_history_group(
     model_id: &str,
     pruned: &HashMap<String, String>,
     supports_images: bool,
-) -> Vec<HistoryMessage> {
+    ordinal: usize,
+    skip_steps: u32,
+) -> Vec<(HistoryMessage, compaction::HistoryAnchor)> {
     // F6/B3: o modo de replay é decidido uma vez e congelado por mensagem;
     // troca de modelo cai no fallback neutro sem reescrever a decisão.
     let mode = render::frozen_replay_mode(db, message, provider_id, model_id);
@@ -5917,7 +6018,14 @@ fn assistant_history_group(
             .as_ref()
             .and_then(parse_provider_state_v2)
         {
-            return replay_steps_history(message, &steps, pruned, supports_images);
+            return replay_steps_history(
+                message,
+                &steps,
+                pruned,
+                supports_images,
+                ordinal,
+                skip_steps,
+            );
         }
     }
 
@@ -5935,62 +6043,100 @@ fn assistant_history_group(
     };
     history_message.tool_calls = message.tool_calls.iter().map(history_tool_call).collect();
 
-    let mut group = vec![history_message];
+    // Fallback neutro: um único grupo no início da mensagem (sem passos de
+    // replay, portanto nunca uma fronteira por passo).
+    let anchor = compaction::HistoryAnchor { ordinal, step: 0 };
+    let mut group = vec![(history_message, anchor)];
     for call in &message.tool_calls {
-        group.push(tool_result_message(
-            call,
-            pruned.get(&call.id),
-            supports_images,
+        group.push((
+            tool_result_message(call, pruned.get(&call.id), supports_images),
+            anchor,
         ));
     }
     group
 }
 
+/// Entradas neutras de um passo de replay: o assistant (texto, raciocínio,
+/// estado bruto e tool calls do passo) seguido dos tool results correspondentes
+/// — a mesma ordem que o loop em memória usa no passo seguinte.
+fn replay_step_entries(
+    step: &ReplayStep,
+    step_calls: &[&ToolCallRecord],
+    pruned: &HashMap<String, String>,
+    supports_images: bool,
+) -> Vec<HistoryMessage> {
+    let mut assistant = HistoryMessage::assistant(step.text.clone());
+    assistant.reasoning = (!step.reasoning.trim().is_empty()).then(|| step.reasoning.clone());
+    assistant.provider_state = step.state.clone();
+    assistant.tool_calls = step_calls.iter().map(|call| history_tool_call(call)).collect();
+    let mut entries = vec![assistant];
+    for call in step_calls {
+        entries.push(tool_result_message(call, pruned.get(&call.id), supports_images));
+    }
+    entries
+}
+
+/// Calls de um passo na ordem cronológica, ignorando ids desconhecidos ou já
+/// referenciados (envelope truncado/corrompido não duplica chamadas).
+fn step_calls_for<'a>(
+    step: &ReplayStep,
+    calls_by_id: &HashMap<&'a str, &'a ToolCallRecord>,
+    referenced: &mut HashSet<&'a str>,
+) -> Vec<&'a ToolCallRecord> {
+    let mut step_calls: Vec<&ToolCallRecord> = Vec::new();
+    for id in &step.call_ids {
+        let Some(call) = calls_by_id.get(id.as_str()) else {
+            continue;
+        };
+        if !referenced.insert(call.id.as_str()) {
+            continue;
+        }
+        step_calls.push(call);
+    }
+    step_calls
+}
+
 /// Reconstrói o turno multi-step a partir dos passos persistidos: um assistant
 /// por passo (texto + estado bruto + tool calls daquele passo) e, logo depois,
 /// os tool results correspondentes — a mesma ordem do loop em memória.
+///
+/// Cada entrada recebe a âncora `(ordinal, passo)`; com `skip_steps > 0` os
+/// primeiros passos (já cobertos por um resumo) são omitidos, mas as calls
+/// deles continuam marcadas como referenciadas para não renascerem no grupo
+/// final de não referenciadas.
 fn replay_steps_history(
     message: &ChatMessage,
     steps: &[ReplayStep],
     pruned: &HashMap<String, String>,
     supports_images: bool,
-) -> Vec<HistoryMessage> {
+    ordinal: usize,
+    skip_steps: u32,
+) -> Vec<(HistoryMessage, compaction::HistoryAnchor)> {
     let calls_by_id: HashMap<&str, &ToolCallRecord> = message
         .tool_calls
         .iter()
         .map(|call| (call.id.as_str(), call))
         .collect();
     let mut referenced: HashSet<&str> = HashSet::new();
-    let mut group: Vec<HistoryMessage> = Vec::new();
+    let mut group: Vec<(HistoryMessage, compaction::HistoryAnchor)> = Vec::new();
 
-    for step in steps {
+    for (position, step) in steps.iter().enumerate() {
         // Empty envelope blocks (a request that streamed nothing) carry no
         // information and would render as an empty assistant turn.
         if step.is_empty() {
             continue;
         }
-        let mut assistant = HistoryMessage::assistant(step.text.clone());
-        assistant.reasoning = (!step.reasoning.trim().is_empty()).then(|| step.reasoning.clone());
-        assistant.provider_state = step.state.clone();
-        let mut step_calls: Vec<&ToolCallRecord> = Vec::new();
-        for id in &step.call_ids {
-            // Ids desconhecidos (envelope truncado/corrompido) são ignorados.
-            let Some(call) = calls_by_id.get(id.as_str()) else {
-                continue;
-            };
-            if !referenced.insert(call.id.as_str()) {
-                continue;
-            }
-            assistant.tool_calls.push(history_tool_call(call));
-            step_calls.push(call);
+        let step_calls = step_calls_for(step, &calls_by_id, &mut referenced);
+        let step_index = u32::try_from(position).unwrap_or(compaction::UNREFERENCED_STEP - 1);
+        if step_index < skip_steps {
+            continue;
         }
-        group.push(assistant);
-        for call in step_calls {
-            group.push(tool_result_message(
-                call,
-                pruned.get(&call.id),
-                supports_images,
-            ));
+        let anchor = compaction::HistoryAnchor {
+            ordinal,
+            step: step_index,
+        };
+        for entry in replay_step_entries(step, &step_calls, pruned, supports_images) {
+            group.push((entry, anchor));
         }
     }
 
@@ -6008,16 +6154,45 @@ fn replay_steps_history(
             .iter()
             .map(|call| history_tool_call(call))
             .collect();
-        group.push(assistant);
+        let anchor = compaction::HistoryAnchor {
+            ordinal,
+            step: compaction::UNREFERENCED_STEP,
+        };
+        group.push((assistant, anchor));
         for call in unreferenced {
-            group.push(tool_result_message(
-                call,
-                pruned.get(&call.id),
-                supports_images,
+            group.push((
+                tool_result_message(call, pruned.get(&call.id), supports_images),
+                anchor,
             ));
         }
     }
     group
+}
+
+/// Entradas neutras dos primeiros `count` passos de replay de `message`: a
+/// região coberta de um corte por passo, renderizada como no replay. Usado no
+/// digest da fronteira persistida; imagens ficam de fora (o digest as ignora).
+pub(crate) fn covered_steps_history(
+    message: &ChatMessage,
+    steps: &[ReplayStep],
+    count: usize,
+    pruned: &HashMap<String, String>,
+) -> Vec<HistoryMessage> {
+    let calls_by_id: HashMap<&str, &ToolCallRecord> = message
+        .tool_calls
+        .iter()
+        .map(|call| (call.id.as_str(), call))
+        .collect();
+    let mut referenced: HashSet<&str> = HashSet::new();
+    let mut entries: Vec<HistoryMessage> = Vec::new();
+    for step in steps.iter().take(count) {
+        if step.is_empty() {
+            continue;
+        }
+        let step_calls = step_calls_for(step, &calls_by_id, &mut referenced);
+        entries.extend(replay_step_entries(step, &step_calls, pruned, false));
+    }
+    entries
 }
 
 /// Garantia (debug) do replay: todo tool result no histórico tem que vir de um
@@ -10092,6 +10267,7 @@ mod agent_loop_tests {
             false,
             &[],
             1,
+            0,
         );
 
         assert_eq!(
@@ -10156,6 +10332,7 @@ mod agent_loop_tests {
             false,
             &[],
             1,
+            0,
         );
 
         assert_eq!(
@@ -10220,6 +10397,7 @@ mod agent_loop_tests {
             false,
             &[],
             1,
+            0,
         );
 
         assert_eq!(history.len(), 2, "user + assistant: {history:?}");
@@ -10258,6 +10436,7 @@ mod agent_loop_tests {
             false,
             &[],
             1,
+            0,
         );
 
         assert_eq!(history.len(), 3, "fallback neutro: {history:?}");
@@ -10317,6 +10496,7 @@ mod agent_loop_tests {
             false,
             &[],
             1,
+            0,
         );
 
         assert_eq!(
@@ -16320,6 +16500,381 @@ mod agent_loop_tests {
         assert!(events
             .iter()
             .any(|event| event.contains("\"type\":\"compacted\"")));
+    }
+
+    /// Sessão Code de troca única: o turno em andamento acumula passos grandes
+    /// em memória, o provedor rejeita por overflow e a recuperação forçada corta
+    /// num limite de passo dentro do assistant âncora (não havia corte possível
+    /// só com fronteira de usuário).
+    #[tokio::test]
+    async fn overflow_recovery_compacts_a_single_exchange_at_a_step_boundary() {
+        let temp = TempDb::new();
+        let (workspace_dir, conversation) = code_workspace(&temp);
+        for index in 0..4usize {
+            // 400 linhas de ~40 chars: cada leitura passa de 4,5k tokens.
+            let content: String = (0..400)
+                .map(|line| format!("ARQUIVO-{index} linha {line:03} ....................\n"))
+                .collect();
+            std::fs::write(workspace_dir.join(format!("big{index}.txt")), content)
+                .expect("criar arquivo grande");
+        }
+
+        let requests: Arc<Mutex<Vec<CompletionRequest>>> = Arc::new(Mutex::new(Vec::new()));
+        let normal_calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let streamer: ProviderStreamer = {
+            let requests = requests.clone();
+            let normal_calls = normal_calls.clone();
+            Arc::new(move |request, sink| {
+                requests.lock().expect("requests").push(request.clone());
+                let is_summary = request.history.last().is_some_and(|message| {
+                    message
+                        .text
+                        .starts_with("Summarize the transcript of this same conversation")
+                });
+                let normal = (!is_summary).then(|| {
+                    normal_calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+                });
+                Box::pin(async move {
+                    if is_summary {
+                        text_stream(&sink, "## Main request\nResumo por passo de recuperação.");
+                        return Ok(());
+                    }
+                    let call = normal.expect("chamada normal contabilizada");
+                    if call == 4 {
+                        return Err(anyhow::Error::new(ProviderError::from_http(
+                            400,
+                            r#"{"error":{"code":"context_length_exceeded","message":"input exceeds the context window"}}"#,
+                        )));
+                    }
+                    if call < 4 {
+                        let arguments =
+                            serde_json::json!({ "path": format!("big{call}.txt") }).to_string();
+                        emit(
+                            &sink,
+                            ProviderEvent::ToolCallStart {
+                                index: 0,
+                                id: format!("call-read-{call}"),
+                                name: "read_file".to_string(),
+                            },
+                        );
+                        emit(
+                            &sink,
+                            ProviderEvent::ToolCallDone {
+                                index: 0,
+                                arguments,
+                            },
+                        );
+                        emit(&sink, ProviderEvent::Done);
+                        return Ok(());
+                    }
+                    text_stream(&sink, "Recuperado após cortar os primeiros passos.");
+                    Ok(())
+                })
+            })
+        };
+
+        let mut harness = deps(temp.db.clone(), streamer);
+        harness.observed = Some(Arc::new(code::observed::ObservedFiles::new()));
+        let (emitter, events) = channel();
+        let mut turn_payload = payload(&conversation, 8);
+        turn_payload.profile = TurnProfile::Code;
+        turn_payload.content = "Leia os quatro arquivos grandes.".to_string();
+        let result = run_turn(
+            harness,
+            turn_payload,
+            Settings::default(),
+            emitter,
+            CancellationToken::new(),
+        )
+        .await
+        .expect("turno recuperado pela compactação por passo");
+        assert!(result
+            .assistant_message
+            .content
+            .contains("Recuperado após cortar os primeiros passos."));
+
+        let requests = requests.lock().expect("requests").clone();
+        assert_eq!(
+            requests.len(),
+            7,
+            "4 passos + overflow + resumo + retry do mesmo passo"
+        );
+        let summary_request = requests
+            .iter()
+            .find(|request| {
+                request.history.last().is_some_and(|message| {
+                    message
+                        .text
+                        .starts_with("Summarize the transcript of this same conversation")
+                })
+            })
+            .expect("request de resumo");
+        assert!(
+            summary_request.system_prompt.len() < 100_000,
+            "resumo usa o prefixo normal do Code"
+        );
+        let retry = requests.last().expect("retry");
+        assert!(
+            retry.history[0]
+                .text
+                .contains("[Summary of the previous conversation"),
+            "o retry abre com o resumo"
+        );
+        assert_tool_results_are_paired(&retry.history);
+        assert_eq!(retry.history[1].role, HistoryRole::Assistant);
+        assert_eq!(retry.history[1].tool_calls[0].id, "call-read-3");
+        assert_eq!(
+            retry.history[2].tool_call_id.as_deref(),
+            Some("call-read-3")
+        );
+
+        let events = events.lock().expect("events").clone();
+        assert!(events
+            .iter()
+            .any(|event| event.contains("compaction_started") && event.contains("overflow")));
+        assert!(events
+            .iter()
+            .any(|event| event.contains("\"type\":\"compacted\"")));
+        assert!(
+            !events.iter().any(|event| event.contains("compaction_failed")),
+            "a compactação por passo não deve falhar"
+        );
+
+        // Fronteira persistida: covered = 1 (mensagem do usuário), tail_step = 3.
+        let summary = temp
+            .db
+            .latest_session_summary(&conversation.id)
+            .expect("ler resumo")
+            .expect("resumo persistido");
+        assert_eq!(summary.to_seq, 1);
+        assert_eq!(summary.tail_step, 3);
+        assert_eq!(summary.kind, "local");
+
+        // O resumo sobrevive ao rebuild do próximo turno: o hash dos passos
+        // cobertos casa com os passos persistidos e o replay pula os 3 primeiros.
+        let messages = temp
+            .db
+            .list_messages(&conversation.id)
+            .expect("mensagens finais");
+        assert_eq!(messages.len(), 2, "1 user + 1 assistant");
+        let stored = compaction::apply_stored_summary(
+            &temp.db,
+            &conversation.id,
+            &messages,
+            "opencode-go",
+            "deepseek-v4.1-flash",
+            crate::catalog::RequestProfile::Standard,
+        )
+        .expect("resumo válido após o fim do turno");
+        assert_eq!(stored.cut, 1);
+        assert_eq!(stored.tail_step, 3);
+        let history_deps = history_deps(temp.db.clone());
+        let model = catalog_model(&history_deps, "deepseek-v4.1-flash");
+        let (tail, tail_anchors) = build_history(
+            &history_deps,
+            &messages[stored.cut..],
+            "",
+            "opencode-go",
+            &Settings::default(),
+            &model,
+            false,
+            &[],
+            stored.cut.saturating_add(1),
+            stored.tail_step,
+        );
+        assert_tool_results_are_paired(&tail);
+        assert_eq!(tail.len(), 3, "passo 3 + tool result + resposta final");
+        assert_eq!(tail[0].role, HistoryRole::Assistant);
+        assert_eq!(tail[0].tool_calls[0].id, "call-read-3");
+        assert_eq!(tail[1].tool_call_id.as_deref(), Some("call-read-3"));
+        assert_eq!(
+            tail[2].text,
+            "Recuperado após cortar os primeiros passos."
+        );
+        assert_eq!(
+            tail_anchors[0],
+            compaction::HistoryAnchor { ordinal: 2, step: 3 }
+        );
+    }
+
+    /// Overflow sem nenhuma fronteira de corte: nada é compactado, o divisor
+    /// mostra `compaction_failed` e o hint não afirma "mesmo após compactar".
+    #[tokio::test]
+    async fn overflow_without_a_boundary_reports_uncompacted_hint() {
+        let temp = TempDb::new();
+        let conversation = temp
+            .db
+            .create_conversation("Nova conversa", "opencode-go", "deepseek-v4.1-flash")
+            .expect("conversation");
+        // Troca única e curta, sem passos de replay: não existe fronteira de corte.
+        seed_chat_history(&temp, &conversation, 1, 40);
+        let captured: Arc<Mutex<Vec<CompletionRequest>>> = Arc::new(Mutex::new(Vec::new()));
+        let streamer: ProviderStreamer = {
+            let captured = captured.clone();
+            Arc::new(move |request, _sink| {
+                captured.lock().expect("requests").push(request.clone());
+                Box::pin(async move {
+                    Err(anyhow::Error::new(ProviderError::from_http(
+                        400,
+                        r#"{"error":{"code":"context_length_exceeded","message":"input exceeds the context window"}}"#,
+                    )))
+                })
+            })
+        };
+        let (emitter, events) = channel();
+        let result = run_turn(
+            deps(temp.db.clone(), streamer),
+            payload(&conversation, 4),
+            Settings::default(),
+            emitter,
+            CancellationToken::new(),
+        )
+        .await
+        .expect("turno encerrado com erro");
+        let error = result.error.expect("erro do turno");
+        assert!(error.code.is_some());
+        assert_eq!(
+            error.hint.as_deref(),
+            Some(crate::i18n::t("harness.hints.contextOverflowUncompacted").as_str()),
+            "sem compactação o hint não pode dizer 'mesmo após compactar'"
+        );
+        assert_ne!(
+            error.hint.as_deref(),
+            Some(crate::i18n::t("harness.hints.contextOverflow").as_str())
+        );
+        let requests = captured.lock().expect("requests").clone();
+        assert_eq!(
+            requests.len(),
+            1,
+            "sem fronteira não há chamada de resumo nem retry"
+        );
+        let events = events.lock().expect("events").clone();
+        assert!(events
+            .iter()
+            .any(|event| event.contains("compaction_failed")));
+        assert!(!events
+            .iter()
+            .any(|event| event.contains("compaction_started")));
+        assert!(!events
+            .iter()
+            .any(|event| event.contains("\"type\":\"compacted\"")));
+    }
+
+    /// `/compact` manual numa conversa de 2 linhas (1 user + 1 assistant com
+    /// muitos passos grandes): o fallback por passo resume sem a antiga guarda
+    /// de contagem e persistir `tail_step` mantém o resumo válido no rebuild.
+    #[tokio::test]
+    async fn manual_compact_uses_a_step_boundary_in_a_single_exchange() {
+        let temp = TempDb::new();
+        let (_workspace_dir, conversation) = code_workspace(&temp);
+        let settings = Settings::default();
+        let deps_for_model = history_deps(temp.db.clone());
+        let model = catalog_model(&deps_for_model, "deepseek-v4.1-flash");
+
+        let mut user = ChatMessage::user(&conversation.id, "pedido único");
+        user.created_at = 1_700_000_000_000;
+        user.model_id = Some(model.id.clone());
+        user.provider_id = Some("opencode-go".to_string());
+        temp.db.insert_message(&user).expect("user");
+
+        let steps: Vec<Value> = (0..5)
+            .map(|index| {
+                serde_json::json!({
+                    "state": null,
+                    "text": format!("Passo {index} {}", "a".repeat(5_000)),
+                    "reasoning": "",
+                    "toolCallIds": [format!("call-{index}")],
+                })
+            })
+            .collect();
+        let results: Vec<String> = (0..5).map(|_| "r".repeat(5_000)).collect();
+        let mut assistant = ChatMessage::assistant(&conversation.id);
+        assistant.status = MessageStatus::Complete;
+        assistant.content = "Concluído.".to_string();
+        assistant.created_at = 1_700_000_000_001;
+        assistant.model_id = Some(model.id.clone());
+        assistant.provider_id = Some("opencode-go".to_string());
+        assistant.provider_state = Some(serde_json::json!({ "version": 2, "steps": steps }));
+        assistant.tool_calls = (0..5)
+            .map(|index| {
+                tool_call(
+                    &format!("call-{index}"),
+                    "write_file",
+                    &format!(
+                        "{{\"path\":\"f{index}.txt\",\"content\":\"{}\"}}",
+                        "z".repeat(5_000)
+                    ),
+                    Some(results[index].as_str()),
+                )
+            })
+            .collect();
+        temp.db.insert_message(&assistant).expect("assistant");
+
+        let summary_requests: Arc<Mutex<Vec<CompletionRequest>>> = Arc::new(Mutex::new(Vec::new()));
+        let summary_deps = deps(
+            temp.db.clone(),
+            capturing_streamer(
+                summary_requests.clone(),
+                "## Main request\nResumo manual por passo.",
+            ),
+        );
+        let outcome =
+            compaction::summarize_manual_for_conversation(&summary_deps, &conversation, &settings)
+                .await
+                .expect("helper do /compact manual")
+                .expect("conversa de 2 linhas com passos grandes é compactável");
+        assert_eq!(outcome.covered, 1);
+        assert_eq!(outcome.tail_step, 2);
+        assert!(outcome.tokens_freed > 0);
+        assert!(outcome.summary.contains("Resumo manual por passo."));
+        let captured = summary_requests.lock().expect("requests");
+        assert!(
+            captured
+                .last()
+                .expect("request de resumo")
+                .history
+                .last()
+                .is_some_and(|message| message
+                    .text
+                    .starts_with("Summarize the transcript of this same conversation")),
+            "resumo cache-safe com a instrução no fim"
+        );
+        drop(captured);
+
+        // Persistência como o comando faz: o hash usa o digest do prefixo coberto.
+        let messages = temp.db.list_messages(&conversation.id).expect("mensagens");
+        assert_eq!(messages.len(), 2, "1 user + 1 assistant");
+        let digest = compaction::persisted_tail_digest(&temp.db, &messages[1], outcome.tail_step)
+            .expect("digest do prefixo coberto");
+        let hash =
+            compaction::covered_hash_with_tail(&messages, 1, outcome.tail_step, Some(&digest));
+        compaction::persist_compaction(
+            &temp.db,
+            compaction::CompactionRecord {
+                conversation_id: &conversation.id,
+                covered: outcome.covered,
+                summary: &outcome.summary,
+                tokens_before: Some(outcome.tokens_before),
+                method: outcome.method,
+                provider_id: Some(&conversation.provider_id),
+                model_id: Some(&conversation.model_id),
+                native_payload: outcome.native_payload.as_ref(),
+                covered_hash: &hash,
+                tail_step: outcome.tail_step,
+            },
+        )
+        .expect("persistir resumo manual");
+        let stored = compaction::apply_stored_summary(
+            &temp.db,
+            &conversation.id,
+            &messages,
+            &conversation.provider_id,
+            &conversation.model_id,
+            crate::catalog::RequestProfile::Standard,
+        )
+        .expect("resumo manual válido no rebuild");
+        assert_eq!(stored.cut, 1);
+        assert_eq!(stored.tail_step, 2);
     }
 
     /* ---------------------------------------------------------------- */

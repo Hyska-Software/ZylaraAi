@@ -124,10 +124,51 @@ pub struct CompactionOutcome {
     pub covered_messages: u32,
 }
 
+/// Result of one automatic compaction attempt (threshold or overflow).
+#[derive(Debug, Clone)]
+pub enum CompactionRun {
+    /// Nothing ran: trigger not reached or no boundary to cut at.
+    Skipped,
+    /// A compaction started but did not commit (summary failure or no headroom).
+    Failed,
+    /// A compaction head was persisted and installed.
+    Compacted(CompactionOutcome),
+}
+
+/// Boundary of a neutral history entry in the persisted conversation.
+///
+/// `ordinal` is the 1-based ordinal of the persisted message that produced the
+/// entry (`0` for surface items and transient notes — never a cut boundary).
+/// `step` is the replay step of that assistant message; the boundary before an
+/// entry with `step > 0` covers the first `step` steps of the message
+/// (`0` = message start or non-step entry, `UNREFERENCED_STEP` = calls with no
+/// replay step).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HistoryAnchor {
+    pub ordinal: usize,
+    pub step: u32,
+}
+
+/// Replay step marker for tool calls without a replay step (never a boundary).
+pub const UNREFERENCED_STEP: u32 = u32::MAX;
+
+/// Step-boundary cut inside a persisted assistant message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StepCut {
+    /// Index into the neutral history of the first kept entry.
+    pub index: usize,
+    /// Persisted messages fully covered (the anchor ordinal minus one).
+    pub covered: usize,
+    /// Steps of the anchor assistant message already covered.
+    pub tail_step: u32,
+}
+
 /// Persisted compaction head applied when rebuilding the model history.
 pub struct StoredCompaction {
     pub head: HistoryMessage,
     pub cut: usize,
+    /// Covered replay steps of `messages[cut]` (`0` = message boundary).
+    pub tail_step: u32,
 }
 
 /* ------------------------------------------------------------------ */
@@ -182,13 +223,13 @@ fn prune_kept_tail_tool_results(
     db: &Db,
     messages: &[crate::domain::ChatMessage],
     history: &mut [HistoryMessage],
-    anchors: &[usize],
+    anchors: &[HistoryAnchor],
 ) {
     for (index, message) in history.iter_mut().enumerate() {
         if message.role != HistoryRole::Tool {
             continue;
         }
-        let ordinal = anchors.get(index).copied().unwrap_or(0);
+        let ordinal = anchors.get(index).map(|anchor| anchor.ordinal).unwrap_or(0);
         if ordinal == 0 || ordinal > messages.len() {
             continue;
         }
@@ -388,18 +429,34 @@ pub fn cut_index(history: &[HistoryMessage], keep_tokens: u32) -> Option<usize> 
     (cut > 0 && cut < history.len()).then_some(cut)
 }
 
+/// Whether the entry is a real user-message boundary (never a surface item and
+/// never inside an assistant replay step).
+fn is_user_boundary(history: &[HistoryMessage], anchors: &[HistoryAnchor], index: usize) -> bool {
+    let Some(anchor) = anchors.get(index).copied() else {
+        return false;
+    };
+    if anchor.ordinal == 0 || anchor.step != 0 {
+        return false;
+    }
+    let message = &history[index];
+    let group_start = index == 0
+        || anchors
+            .get(index - 1)
+            .is_none_or(|previous| previous.ordinal != anchor.ordinal);
+    group_start
+        && message.role == HistoryRole::User
+        && !message.text.starts_with(SURFACE_RENDER_PREFIX)
+}
+
 /// Snap the cut forward to the next real message group start (skip surface items).
-pub fn align_cut(history: &[HistoryMessage], anchors: &[usize], cut: usize) -> Option<usize> {
+pub fn align_cut(
+    history: &[HistoryMessage],
+    anchors: &[HistoryAnchor],
+    cut: usize,
+) -> Option<usize> {
     let mut index = cut.min(history.len());
     while index < history.len() {
-        let message = &history[index];
-        let known_message = anchors.get(index).copied().unwrap_or(0) > 0;
-        let group_start = index == 0 || anchors.get(index - 1) != anchors.get(index);
-        if known_message
-            && group_start
-            && message.role == HistoryRole::User
-            && !message.text.starts_with(SURFACE_RENDER_PREFIX)
-        {
+        if is_user_boundary(history, anchors, index) {
             return Some(index);
         }
         index += 1;
@@ -410,7 +467,7 @@ pub fn align_cut(history: &[HistoryMessage], anchors: &[usize], cut: usize) -> O
 /// Snap the cut backward to the previous real message group start.
 pub fn align_cut_backward(
     history: &[HistoryMessage],
-    anchors: &[usize],
+    anchors: &[HistoryAnchor],
     cut: usize,
 ) -> Option<usize> {
     if history.is_empty() {
@@ -418,14 +475,7 @@ pub fn align_cut_backward(
     }
     let mut index = cut.min(history.len().saturating_sub(1));
     loop {
-        let message = &history[index];
-        let known_message = anchors.get(index).copied().unwrap_or(0) > 0;
-        let group_start = index == 0 || anchors.get(index - 1) != anchors.get(index);
-        if known_message
-            && group_start
-            && message.role == HistoryRole::User
-            && !message.text.starts_with(SURFACE_RENDER_PREFIX)
-        {
+        if is_user_boundary(history, anchors, index) {
             return Some(index);
         }
         if index == 0 {
@@ -433,6 +483,48 @@ pub fn align_cut_backward(
         }
         index -= 1;
     }
+}
+
+/// Step-boundary fallback for exchanges whose tail does not fit the user
+/// boundary (long single-turn agent runs): the oldest real replay-step start
+/// whose suffix fits `keep_tokens`.
+///
+/// Covers the first `step` steps of the anchor assistant message; the kept
+/// tail still starts with an assistant entry, so tool_call ↔ tool_result pairs
+/// stay balanced.
+pub fn step_cut_index(
+    history: &[HistoryMessage],
+    anchors: &[HistoryAnchor],
+    keep_tokens: u32,
+) -> Option<StepCut> {
+    if history.len() != anchors.len() || history.len() < 2 {
+        return None;
+    }
+    let mut kept = 0u32;
+    let mut cut: Option<StepCut> = None;
+    for index in (0..history.len()).rev() {
+        kept = kept.saturating_add(message_tokens(&history[index]));
+        if kept > keep_tokens {
+            break;
+        }
+        let anchor = anchors[index];
+        if anchor.ordinal == 0
+            || anchor.step == 0
+            || anchor.step == UNREFERENCED_STEP
+            || history[index].role != HistoryRole::Assistant
+        {
+            continue;
+        }
+        let group_start = index == 0 || anchors[index - 1] != anchor;
+        if group_start {
+            cut = Some(StepCut {
+                index,
+                covered: anchor.ordinal.saturating_sub(1),
+                tail_step: anchor.step,
+            });
+        }
+    }
+    cut
 }
 
 /* ------------------------------------------------------------------ */
@@ -448,7 +540,9 @@ pub fn summary_instruction(transcript_text: &str) -> String {
          English, in Markdown, without opinion and without mentioning that compaction happened. \
          Preserve file paths, commands, symbol names and literal error messages. If the transcript \
          ends with an unanswered question or a request awaiting the user, preserve it verbatim in \
-         \"## Critical context\". Fixed structure:\n\
+         \"## Critical context\". If the transcript contains the user's current request for work \
+         that is still in progress, restate that request verbatim and in full in \
+         \"## Main request\" and keep its pending details in \"## Critical context\". Fixed structure:\n\
          {SUMMARY_SECTIONS}\n\
          Be specific and short; do not invent facts that are not in the transcript.\n\n\
          Transcript:\n\n{transcript_text}"
@@ -630,6 +724,8 @@ pub struct CompactionRecord<'a> {
     pub model_id: Option<&'a str>,
     pub native_payload: Option<&'a Value>,
     pub covered_hash: &'a str,
+    /// Covered replay steps of the anchor assistant message (`0` = message boundary).
+    pub tail_step: u32,
 }
 
 /// Persist one compaction head (text summary and/or native payload).
@@ -658,6 +754,7 @@ pub fn persist_compaction(db: &Db, record: CompactionRecord<'_>) -> anyhow::Resu
         model_id: record.model_id,
         payload: payload.as_deref(),
         covered_hash: Some(record.covered_hash),
+        tail_step: record.tail_step,
     })?;
     Ok(())
 }
@@ -693,6 +790,108 @@ pub fn covered_hash(messages: &[crate::domain::ChatMessage], covered: usize) -> 
     stable_hash_iter(parts)
 }
 
+fn history_role_key(role: &HistoryRole) -> &'static str {
+    match role {
+        HistoryRole::System => "system",
+        HistoryRole::User => "user",
+        HistoryRole::Assistant => "assistant",
+        HistoryRole::Tool => "tool",
+    }
+}
+
+/// Canonical digest of neutral history entries covered inside an anchor
+/// assistant message (step-boundary compaction). Images are ignored because a
+/// rebuild on another route may drop them.
+pub fn covered_prefix_digest(entries: &[HistoryMessage]) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for entry in entries {
+        parts.push(history_role_key(&entry.role).to_string());
+        parts.push(entry.text.clone());
+        parts.push(entry.reasoning.clone().unwrap_or_default());
+        parts.push(entry.reasoning_signature.clone().unwrap_or_default());
+        parts.push(
+            entry
+                .provider_state
+                .as_ref()
+                .map(Value::to_string)
+                .unwrap_or_default(),
+        );
+        for call in &entry.tool_calls {
+            parts.push(call.id.clone());
+            parts.push(call.name.clone());
+            parts.push(call.arguments.clone());
+        }
+        parts.push(entry.tool_call_id.clone().unwrap_or_default());
+        parts.push(entry.tool_name.clone().unwrap_or_default());
+        parts.push("\u{1f}".to_string());
+    }
+    let refs: Vec<&str> = parts.iter().map(String::as_str).collect();
+    stable_hash_iter(refs)
+}
+
+/// Digest of the first `tail_step` replay steps of a persisted assistant
+/// message, rendered exactly as the replay renders them.
+pub(crate) fn persisted_tail_digest(
+    db: &Db,
+    anchor: &crate::domain::ChatMessage,
+    tail_step: u32,
+) -> Option<String> {
+    if anchor.role != crate::domain::MessageRole::Assistant || tail_step == 0 {
+        return None;
+    }
+    let steps = anchor
+        .provider_state
+        .as_ref()
+        .and_then(crate::harness::parse_provider_state_v2)?;
+    let take = usize::try_from(tail_step).ok()?;
+    if take > steps.len() {
+        return None;
+    }
+    let pruned = crate::harness::frozen_tool_result_prunes(db, &anchor.id);
+    let entries = crate::harness::covered_steps_history(anchor, &steps, take, &pruned);
+    Some(covered_prefix_digest(&entries))
+}
+
+/// Digest of the in-memory entries covered inside the anchor message at a step
+/// boundary: `history[..cut]` restricted to `anchors[i].ordinal == anchor_ordinal`.
+/// Matches [`persisted_tail_digest`] once the anchor message is persisted.
+pub fn in_memory_tail_digest(
+    history: &[HistoryMessage],
+    anchors: &[HistoryAnchor],
+    cut: usize,
+    anchor_ordinal: usize,
+) -> String {
+    let entries: Vec<HistoryMessage> = history
+        .iter()
+        .zip(anchors.iter())
+        .take(cut.min(history.len()))
+        .filter(|(_, anchor)| anchor.ordinal == anchor_ordinal)
+        .map(|(entry, _)| entry.clone())
+        .collect();
+    covered_prefix_digest(&entries)
+}
+
+/// Combined hash of a summary boundary. A message boundary (`tail_step == 0`)
+/// reproduces [`covered_hash`] byte for byte.
+pub fn covered_hash_with_tail(
+    messages: &[crate::domain::ChatMessage],
+    covered: usize,
+    tail_step: u32,
+    tail_digest: Option<&str>,
+) -> String {
+    let base = covered_hash(messages, covered);
+    if tail_step == 0 {
+        return base;
+    }
+    let step = tail_step.to_string();
+    stable_hash_iter([
+        base.as_str(),
+        "\u{1e}tail",
+        step.as_str(),
+        tail_digest.unwrap_or_default(),
+    ])
+}
+
 /// Apply the newest readable compaction head to the rebuilt history.
 ///
 /// Candidates newer than `messages` are ignored; a mismatched `covered_hash`
@@ -713,8 +912,20 @@ pub fn apply_stored_summary(
         if cut == 0 || cut >= messages.len() {
             continue;
         }
+        let tail_step = summary.tail_step;
+        if tail_step > 0 && summary.covered_hash.is_none() {
+            continue;
+        }
+        let computed_hash = if tail_step == 0 {
+            covered_hash(messages, cut)
+        } else {
+            let Some(digest) = persisted_tail_digest(db, &messages[cut], tail_step) else {
+                continue;
+            };
+            covered_hash_with_tail(messages, cut, tail_step, Some(&digest))
+        };
         if let Some(expected) = summary.covered_hash.as_deref() {
-            if expected != covered_hash(messages, cut) {
+            if expected != computed_hash {
                 continue;
             }
         }
@@ -723,6 +934,7 @@ pub fn apply_stored_summary(
                 return Some(StoredCompaction {
                     head: summary_message(&summary.content),
                     cut,
+                    tail_step,
                 });
             }
             SUMMARY_KIND_OPENAI_RESPONSES => {
@@ -748,7 +960,11 @@ pub fn apply_stored_summary(
                 }
                 let mut head = HistoryMessage::assistant(String::new());
                 head.provider_state = Some(payload);
-                return Some(StoredCompaction { head, cut });
+                return Some(StoredCompaction {
+                    head,
+                    cut,
+                    tail_step,
+                });
             }
             SUMMARY_KIND_ANTHROPIC => {
                 let payload = summary
@@ -761,13 +977,18 @@ pub fn apply_stored_summary(
                     if let Some(payload) = payload {
                         let mut head = HistoryMessage::assistant(summary.content.clone());
                         head.provider_state = Some(payload);
-                        return Some(StoredCompaction { head, cut });
+                        return Some(StoredCompaction {
+                            head,
+                            cut,
+                            tail_step,
+                        });
                     }
                 }
                 if !summary.content.trim().is_empty() {
                     return Some(StoredCompaction {
                         head: summary_message(&summary.content),
                         cut,
+                        tail_step,
                     });
                 }
             }
@@ -824,9 +1045,11 @@ fn commit_compaction(
     request_template: &CompletionRequest,
     messages: &[crate::domain::ChatMessage],
     history: &mut Vec<HistoryMessage>,
-    anchors: &mut Vec<usize>,
+    anchors: &mut Vec<HistoryAnchor>,
     cut: usize,
     covered: u32,
+    tail_step: u32,
+    tail_digest: Option<&str>,
     transcript_anchor_id: Option<&str>,
     before: u32,
     head: HistoryMessage,
@@ -840,7 +1063,7 @@ fn commit_compaction(
 ) -> Option<CompactionOutcome> {
     let covered_ordinal = usize::try_from(covered).unwrap_or(usize::MAX);
     let mut next_history = compacted_history(head, history, cut);
-    let next_anchors: Vec<usize> = std::iter::once(0)
+    let next_anchors: Vec<HistoryAnchor> = std::iter::once(HistoryAnchor::default())
         .chain(anchors.iter().skip(cut).copied())
         .collect();
     prune_kept_tail_tool_results(
@@ -859,7 +1082,7 @@ fn commit_compaction(
         return None;
     }
     let tokens_freed = before.saturating_sub(after);
-    let hash = covered_hash(messages, covered_ordinal);
+    let hash = covered_hash_with_tail(messages, covered_ordinal, tail_step, tail_digest);
     if let Err(error) = persist_compaction(
         &deps.db,
         CompactionRecord {
@@ -872,6 +1095,7 @@ fn commit_compaction(
             model_id: Some(&request_template.config.model.id),
             native_payload,
             covered_hash: &hash,
+            tail_step,
         },
     ) {
         eprintln!("zylara: failed to persist context summary: {error:#}");
@@ -912,6 +1136,69 @@ fn commit_compaction(
     })
 }
 
+/// Candidate boundary of an automatic compaction attempt.
+#[derive(Debug, Clone, Copy)]
+struct CutCandidate {
+    /// Index into the neutral history of the first kept entry.
+    cut: usize,
+    /// Persisted messages fully covered.
+    covered: u32,
+    /// Covered replay steps of the anchor assistant message (`0` = message boundary).
+    tail_step: u32,
+    /// Native provider lanes only understand whole-message boundaries.
+    native_allowed: bool,
+    /// Persisted ordinal of the anchor assistant message (0 for message boundaries).
+    anchor_ordinal: usize,
+}
+
+/// Boundaries for one attempt, in preference order: the user-message boundary
+/// (never covers the last exchange) and, when it does not exist, a replay-step
+/// boundary inside the anchor assistant message.
+fn compaction_candidates(
+    history: &[HistoryMessage],
+    anchors: &[HistoryAnchor],
+    messages: &[crate::domain::ChatMessage],
+    keep: u32,
+) -> Vec<CutCandidate> {
+    let mut candidates = Vec::new();
+    let user_cut = cut_index(history, keep).and_then(|candidate| {
+        align_cut(history, anchors, candidate)
+            .or_else(|| align_cut_backward(history, anchors, candidate))
+    });
+    if let Some(cut) = user_cut {
+        let covered_ordinal = anchors
+            .get(cut)
+            .map(|anchor| anchor.ordinal)
+            .unwrap_or(0)
+            .saturating_sub(1);
+        if covered_ordinal > 0 && covered_ordinal < messages.len() {
+            candidates.push(CutCandidate {
+                cut,
+                covered: u32::try_from(covered_ordinal).unwrap_or(u32::MAX),
+                tail_step: 0,
+                native_allowed: true,
+                anchor_ordinal: 0,
+            });
+        }
+    }
+    if let Some(step_cut) = step_cut_index(history, anchors, keep) {
+        if step_cut.covered > 0 && step_cut.covered < messages.len() {
+            let anchor_ordinal = anchors
+                .get(step_cut.index)
+                .map(|anchor| anchor.ordinal)
+                .unwrap_or(0);
+            candidates.push(CutCandidate {
+                cut: step_cut.index,
+                covered: u32::try_from(step_cut.covered).unwrap_or(u32::MAX),
+                tail_step: step_cut.tail_step,
+                native_allowed: false,
+                anchor_ordinal,
+            });
+        }
+    }
+    candidates
+}
+
 /* ------------------------------------------------------------------ */
 /* Auto compaction                                                     */
 /* ------------------------------------------------------------------ */
@@ -919,8 +1206,10 @@ fn commit_compaction(
 /// Run automatic compaction when the pressure reaches the trigger.
 ///
 /// Native lanes are tried first when available; any native failure falls back to
-/// the local summarizer. `failure_emitted` suppresses duplicate failure events
-/// across the steps of one turn.
+/// the local summarizer. When the user boundary leaves no headroom (the last
+/// exchange alone is too large) a replay-step boundary inside the anchor
+/// assistant message is tried with the local ladder. `failure_emitted`
+/// suppresses duplicate failure events across the steps of one turn.
 #[allow(clippy::too_many_arguments)]
 pub async fn maybe_compact(
     deps: &HarnessDeps,
@@ -929,16 +1218,16 @@ pub async fn maybe_compact(
     request_template: &CompletionRequest,
     native_lane: Option<NativeLane>,
     history: &mut Vec<HistoryMessage>,
-    anchors: &mut Vec<usize>,
+    anchors: &mut Vec<HistoryAnchor>,
     messages: &[crate::domain::ChatMessage],
     transcript_anchor_id: Option<&str>,
     trigger: CompactionTrigger,
     failure_emitted: &mut bool,
     emit: &Arc<dyn EventEmitter>,
     cancel: &CancellationToken,
-) -> Option<CompactionOutcome> {
+) -> CompactionRun {
     if cancel.is_cancelled() {
-        return None;
+        return CompactionRun::Skipped;
     }
     let used = estimate_tokens(
         history_chars(history)
@@ -951,159 +1240,170 @@ pub async fn maybe_compact(
     if trigger.reason == CompactionReason::Threshold
         && !should_compact(used, trigger.window, trigger.threshold_percent)
     {
-        return None;
+        return CompactionRun::Skipped;
     }
     let threshold = compaction_threshold(trigger.window, trigger.threshold_percent);
     if threshold == 0 {
-        return None;
+        return CompactionRun::Skipped;
     }
     let forced = trigger.reason == CompactionReason::Overflow;
     let keep = tail_budget(trigger.window, forced, trigger.threshold_percent);
-    let cut = cut_index(history, keep)
-        .and_then(|candidate| {
-            align_cut(history, anchors, candidate)
-                .or_else(|| align_cut_backward(history, anchors, candidate))
-        })?;
-    let covered_ordinal = anchors.get(cut).copied().unwrap_or(0).saturating_sub(1);
-    if covered_ordinal == 0 || covered_ordinal >= messages.len() {
-        return None;
+    let candidates = compaction_candidates(history, anchors, messages, keep);
+    if candidates.is_empty() {
+        return CompactionRun::Skipped;
     }
-    let covered = u32::try_from(covered_ordinal).unwrap_or(u32::MAX);
+    let recovery_band = if forced {
+        FORCED_RECOVERY_BAND
+    } else {
+        RECOVERY_BAND
+    };
     let before = history_tokens(history);
-    let raw = history
-        .first()
-        .is_some_and(is_native_compaction_message)
-        .then_some((messages, covered_ordinal));
-
     emit.emit(TurnEvent::CompactionStarted {
         reason: trigger.reason.as_str().to_string(),
     });
 
-    // Native lane first (never on overflow: the input already did not fit).
-    if !forced {
-        if let Some(lane) = native_lane {
-            if !native::is_disabled(
-                lane,
-                &request_template.config.provider_id,
-                &request_template.config.model.id,
-            ) {
-                let mut native_request = request_template.clone();
-                native_request.history = history[..cut].to_vec();
-                match native::compact(deps, lane, &native_request).await {
-                    Ok(native) => {
-                        let head = native::head_message(&native);
-                        let summary = native.text.clone().unwrap_or_default();
-                        let outcome = commit_compaction(
-                            deps,
-                            conversation_id,
-                            turn_id,
-                            request_template,
-                            messages,
-                            history,
-                            anchors,
-                            cut,
-                            covered,
-                            transcript_anchor_id,
-                            before,
-                            head,
-                            &summary,
-                            lane.as_str(),
-                            Some(&native.payload),
-                            threshold,
-                            if forced {
-                                FORCED_RECOVERY_BAND
-                            } else {
-                                RECOVERY_BAND
-                            },
-                            emit,
-                            None,
-                        );
-                        if outcome.is_some() {
-                            *failure_emitted = false;
+    let mut tried = 0usize;
+    for candidate in candidates {
+        tried += 1;
+        let cut = candidate.cut;
+        let covered = candidate.covered;
+        let covered_ordinal = usize::try_from(covered).unwrap_or(usize::MAX);
+        let tail_digest = (candidate.tail_step > 0).then(|| {
+            in_memory_tail_digest(history, anchors, cut, candidate.anchor_ordinal)
+        });
+
+        // Native lane first (never on overflow: the input already did not fit;
+        // never on a step boundary: the native endpoints only take whole messages).
+        let mut fallback_from = None;
+        if !forced && candidate.native_allowed {
+            if let Some(lane) = native_lane {
+                if !native::is_disabled(
+                    lane,
+                    &request_template.config.provider_id,
+                    &request_template.config.model.id,
+                ) {
+                    fallback_from = Some(lane.as_str());
+                    let mut native_request = request_template.clone();
+                    native_request.history = history[..cut].to_vec();
+                    match native::compact(deps, lane, &native_request).await {
+                        Ok(native) => {
+                            let head = native::head_message(&native);
+                            let summary = native.text.clone().unwrap_or_default();
+                            let outcome = commit_compaction(
+                                deps,
+                                conversation_id,
+                                turn_id,
+                                request_template,
+                                messages,
+                                history,
+                                anchors,
+                                cut,
+                                covered,
+                                0,
+                                None,
+                                transcript_anchor_id,
+                                before,
+                                head,
+                                &summary,
+                                lane.as_str(),
+                                Some(&native.payload),
+                                threshold,
+                                recovery_band,
+                                emit,
+                                None,
+                            );
+                            if let Some(outcome) = outcome {
+                                *failure_emitted = false;
+                                return CompactionRun::Compacted(outcome);
+                            }
                         }
-                        if outcome.is_some() {
-                            return outcome;
-                        }
-                    }
-                    Err(error) => {
-                        eprintln!(
-                            "zylara: native compaction failed ({}): {error:#}",
-                            lane.as_str()
-                        );
-                        if let Some(provider_error) = error.downcast_ref::<ProviderError>() {
-                            if native::should_disable_after(provider_error) {
-                                native::mark_disabled(
-                                    lane,
-                                    &request_template.config.provider_id,
-                                    &request_template.config.model.id,
-                                );
+                        Err(error) => {
+                            eprintln!(
+                                "zylara: native compaction failed ({}): {error:#}",
+                                lane.as_str()
+                            );
+                            if let Some(provider_error) = error.downcast_ref::<ProviderError>() {
+                                if native::should_disable_after(provider_error) {
+                                    native::mark_disabled(
+                                        lane,
+                                        &request_template.config.provider_id,
+                                        &request_template.config.model.id,
+                                    );
+                                }
                             }
                         }
                     }
                 }
             }
         }
-    }
-    let fallback_from = native_lane.map(NativeLane::as_str);
 
-    // Local summary ladder.
-    let attempts = summary_attempts(
-        request_template,
-        history,
-        cut,
-        raw,
-        trigger.window,
-        request_template.max_output_tokens.unwrap_or(0),
-    );
-    let summary = match run_summary_attempts(deps, attempts, cancel).await {
-        Ok(summary) => summary,
-        Err(error) => {
-            eprintln!("zylara: context compaction failed: {error:#}");
-            if !*failure_emitted {
-                emit.emit(TurnEvent::CompactionFailed {
-                    reason: trigger.reason.as_str().to_string(),
-                    message: format!("{error:#}"),
-                });
-                *failure_emitted = true;
+        // Local summary ladder.
+        let raw = (candidate.tail_step == 0
+            && history
+                .first()
+                .is_some_and(is_native_compaction_message))
+        .then_some((messages, covered_ordinal));
+        let attempts = summary_attempts(
+            request_template,
+            history,
+            cut,
+            raw,
+            trigger.window,
+            request_template.max_output_tokens.unwrap_or(0),
+        );
+        let summary = match run_summary_attempts(deps, attempts, cancel).await {
+            Ok(summary) => summary,
+            Err(error) => {
+                eprintln!("zylara: context compaction failed: {error:#}");
+                if !*failure_emitted {
+                    emit.emit(TurnEvent::CompactionFailed {
+                        reason: trigger.reason.as_str().to_string(),
+                        message: format!("{error:#}"),
+                    });
+                    *failure_emitted = true;
+                }
+                return CompactionRun::Failed;
             }
-            return None;
+        };
+        let outcome = commit_compaction(
+            deps,
+            conversation_id,
+            turn_id,
+            request_template,
+            messages,
+            history,
+            anchors,
+            cut,
+            covered,
+            candidate.tail_step,
+            tail_digest.as_deref(),
+            transcript_anchor_id,
+            before,
+            summary_message(&summary),
+            &summary,
+            SUMMARY_KIND_LOCAL,
+            None,
+            threshold,
+            recovery_band,
+            emit,
+            fallback_from,
+        );
+        if let Some(outcome) = outcome {
+            *failure_emitted = false;
+            return CompactionRun::Compacted(outcome);
         }
-    };
-    let outcome = commit_compaction(
-        deps,
-        conversation_id,
-        turn_id,
-        request_template,
-        messages,
-        history,
-        anchors,
-        cut,
-        covered,
-        transcript_anchor_id,
-        before,
-        summary_message(&summary),
-        &summary,
-        SUMMARY_KIND_LOCAL,
-        None,
-        threshold,
-        if forced {
-            FORCED_RECOVERY_BAND
-        } else {
-            RECOVERY_BAND
-        },
-        emit,
-        fallback_from,
-    );
-    if outcome.is_some() {
-        *failure_emitted = false;
-    } else if !*failure_emitted {
+        if cancel.is_cancelled() {
+            return CompactionRun::Skipped;
+        }
+    }
+    if tried > 0 && !*failure_emitted {
         emit.emit(TurnEvent::CompactionFailed {
             reason: trigger.reason.as_str().to_string(),
             message: "compaction produced no headroom".to_string(),
         });
         *failure_emitted = true;
     }
-    outcome
+    CompactionRun::Failed
 }
 
 /* ------------------------------------------------------------------ */
@@ -1130,18 +1430,22 @@ pub struct ManualSummaryRequest<'a> {
 pub struct ManualSummaryOutcome {
     pub summary: String,
     pub covered: u32,
+    /// Covered replay steps of `messages[covered]` (`0` = message boundary).
+    pub tail_step: u32,
     pub tokens_freed: u32,
     pub tokens_before: u32,
     pub method: &'static str,
     pub native_payload: Option<Value>,
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn finish_manual_summary(
     deps: &HarnessDeps,
     completion: CompletionRequest,
     history: &[HistoryMessage],
     cut: usize,
     covered: u32,
+    tail_step: u32,
     raw: Option<(&[crate::domain::ChatMessage], usize)>,
     window: u32,
 ) -> anyhow::Result<ManualSummaryOutcome> {
@@ -1161,6 +1465,7 @@ async fn finish_manual_summary(
     Ok(ManualSummaryOutcome {
         summary,
         covered,
+        tail_step,
         tokens_freed: before.saturating_sub(after),
         tokens_before: before,
         method: SUMMARY_KIND_LOCAL,
@@ -1212,6 +1517,7 @@ pub async fn summarize_manual(
         request.history,
         request.cut,
         u32::try_from(request.cut).unwrap_or(u32::MAX),
+        0,
         None,
         model.context_window,
     )
@@ -1365,10 +1671,11 @@ pub async fn summarize_manual_for_conversation(
                 images,
                 &surface_items,
                 stored.cut.saturating_add(1),
+                stored.tail_step,
             );
             let mut compacted = vec![stored.head];
             compacted.extend(tail);
-            let mut anchors = vec![0];
+            let mut anchors = vec![HistoryAnchor::default()];
             anchors.extend(tail_anchors);
             (compacted, anchors)
         }
@@ -1382,25 +1689,37 @@ pub async fn summarize_manual_for_conversation(
             images,
             &surface_items,
             1,
+            0,
         ),
     };
-    let Some(cut) = cut_index(
-        &history,
-        tail_budget(
-            model.context_window,
-            false,
-            settings.compact_threshold_percent,
-        ),
-    )
-    .and_then(|candidate| {
+    let keep = tail_budget(
+        model.context_window,
+        false,
+        settings.compact_threshold_percent,
+    );
+    let user_cut = cut_index(&history, keep).and_then(|candidate| {
         align_cut(&history, &anchors, candidate)
             .or_else(|| align_cut_backward(&history, &anchors, candidate))
-    }) else {
+    });
+    let (cut, covered, tail_step) = if let Some(cut) = user_cut {
+        let covered = anchors
+            .get(cut)
+            .map(|anchor| anchor.ordinal)
+            .unwrap_or(0)
+            .saturating_sub(1);
+        (cut, covered, 0u32)
+    } else if history_tokens(&history) > keep {
+        // Troca única/última troca grande: fronteira por passo dentro do
+        // assistant âncora (só quando o histórico não cabe nem na cauda retida).
+        let Some(step_cut) = step_cut_index(&history, &anchors, keep) else {
+            eprintln!("zylara: /compact has no history large enough to summarize");
+            return Ok(None);
+        };
+        (step_cut.index, step_cut.covered, step_cut.tail_step)
+    } else {
         eprintln!("zylara: /compact has no history large enough to summarize");
         return Ok(None);
     };
-    let covered_ordinal = anchors.get(cut).copied().unwrap_or(0);
-    let covered = covered_ordinal.saturating_sub(1);
     if covered == 0 || covered >= messages.len() {
         eprintln!("zylara: /compact boundary is invalid ({covered})");
         return Ok(None);
@@ -1431,35 +1750,38 @@ pub async fn summarize_manual_for_conversation(
         &protocols,
         provider.request_profile(credential.auth_mode()),
     );
-    if let Some(lane) = native_lane {
-        if !native::is_disabled(lane, &provider.id, &model.id) {
-            let mut native_request = completion.clone();
-            native_request.history = history[..cut].to_vec();
-            match native::compact(deps, lane, &native_request).await {
-                Ok(native) => {
-                    let before = history_tokens(&history);
-                    let after = history_tokens(&compacted_history(
-                        native::head_message(&native),
-                        &history,
-                        cut,
-                    ));
-                    return Ok(Some(ManualSummaryOutcome {
-                        summary: native.text.clone().unwrap_or_default(),
-                        covered: u32::try_from(covered).unwrap_or(u32::MAX),
-                        tokens_freed: before.saturating_sub(after),
-                        tokens_before: before,
-                        method: lane.as_str(),
-                        native_payload: Some(native.payload),
-                    }));
-                }
-                Err(error) => {
-                    eprintln!(
-                        "zylara: native /compact failed ({}): {error:#}",
-                        lane.as_str()
-                    );
-                    if let Some(provider_error) = error.downcast_ref::<ProviderError>() {
-                        if native::should_disable_after(provider_error) {
-                            native::mark_disabled(lane, &provider.id, &model.id);
+    if tail_step == 0 {
+        if let Some(lane) = native_lane {
+            if !native::is_disabled(lane, &provider.id, &model.id) {
+                let mut native_request = completion.clone();
+                native_request.history = history[..cut].to_vec();
+                match native::compact(deps, lane, &native_request).await {
+                    Ok(native) => {
+                        let before = history_tokens(&history);
+                        let after = history_tokens(&compacted_history(
+                            native::head_message(&native),
+                            &history,
+                            cut,
+                        ));
+                        return Ok(Some(ManualSummaryOutcome {
+                            summary: native.text.clone().unwrap_or_default(),
+                            covered: u32::try_from(covered).unwrap_or(u32::MAX),
+                            tail_step: 0,
+                            tokens_freed: before.saturating_sub(after),
+                            tokens_before: before,
+                            method: lane.as_str(),
+                            native_payload: Some(native.payload),
+                        }));
+                    }
+                    Err(error) => {
+                        eprintln!(
+                            "zylara: native /compact failed ({}): {error:#}",
+                            lane.as_str()
+                        );
+                        if let Some(provider_error) = error.downcast_ref::<ProviderError>() {
+                            if native::should_disable_after(provider_error) {
+                                native::mark_disabled(lane, &provider.id, &model.id);
+                            }
                         }
                     }
                 }
@@ -1467,16 +1789,18 @@ pub async fn summarize_manual_for_conversation(
         }
     }
 
-    let raw = history
-        .first()
-        .is_some_and(is_native_compaction_message)
-        .then_some((messages.as_slice(), covered));
+    let raw = (tail_step == 0
+        && history
+            .first()
+            .is_some_and(is_native_compaction_message))
+    .then_some((messages.as_slice(), covered));
     finish_manual_summary(
         deps,
         completion,
         &history,
         cut,
         u32::try_from(covered).unwrap_or(u32::MAX),
+        tail_step,
         raw,
         model.context_window,
     )
@@ -1556,8 +1880,13 @@ mod tests {
         history
     }
 
-    fn anchors(history_len: usize) -> Vec<usize> {
-        (0..history_len).map(|index| index / 2 + 1).collect()
+    fn anchors(history_len: usize) -> Vec<HistoryAnchor> {
+        (0..history_len)
+            .map(|index| HistoryAnchor {
+                ordinal: index / 2 + 1,
+                step: 0,
+            })
+            .collect()
     }
 
     #[test]
@@ -1613,12 +1942,12 @@ mod tests {
             3,
             message(HistoryRole::User, "<contexto-da-sessao kind=\"runtime\">x"),
         );
-        anchors.insert(3, 0);
+        anchors.insert(3, HistoryAnchor::default());
         let cut = align_cut(&history, &anchors, 3).expect("fronteira");
-        assert!(anchors[cut] > 0);
+        assert!(anchors[cut].ordinal > 0);
         assert_eq!(history[cut].role, HistoryRole::User);
         assert!(!history[cut].text.starts_with("<contexto-da-sessao"));
-        assert!(cut == 0 || anchors[cut - 1] != anchors[cut]);
+        assert!(cut == 0 || anchors[cut - 1].ordinal != anchors[cut].ordinal);
     }
 
     #[test]
@@ -1787,6 +2116,7 @@ mod tests {
                 model_id: Some("gpt-6-luna"),
                 native_payload: Some(&payload),
                 covered_hash: &hash,
+                tail_step: 0,
             },
         )
         .expect("persist native");
@@ -1800,6 +2130,7 @@ mod tests {
         )
         .expect("native head");
         assert_eq!(stored.cut, 2);
+        assert_eq!(stored.tail_step, 0);
         assert_eq!(
             stored.head.provider_state.as_ref().expect("payload")["output"][0]["type"],
             "compaction"
@@ -1869,6 +2200,7 @@ mod tests {
                 model_id: Some("claude-haiku-5-5"),
                 native_payload: Some(&payload),
                 covered_hash: &hash,
+                tail_step: 0,
             },
         )
         .expect("persist native");
@@ -1894,5 +2226,279 @@ mod tests {
         .expect("text fallback");
         assert!(other.head.provider_state.is_none());
         assert!(other.head.text.contains("resumo"));
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Compactação por passo (fronteira dentro do assistant âncora)      */
+    /* ---------------------------------------------------------------- */
+
+    fn step_history() -> (Vec<HistoryMessage>, Vec<HistoryAnchor>) {
+        let mut history = vec![HistoryMessage::user("pedido atual")];
+        let mut anchors = vec![HistoryAnchor { ordinal: 1, step: 0 }];
+        for step in 0..4u32 {
+            let mut assistant = HistoryMessage::assistant(format!("passo {step}"));
+            assistant.tool_calls = vec![crate::providers::HistoryToolCall {
+                id: format!("call-{step}"),
+                name: "write_file".to_string(),
+                arguments: format!(
+                    "{{\"path\":\"f{step}.txt\",\"content\":\"{}\"}}",
+                    "z".repeat(400)
+                ),
+            }];
+            history.push(assistant);
+            anchors.push(HistoryAnchor { ordinal: 2, step });
+            history.push(HistoryMessage::tool_result(
+                format!("call-{step}"),
+                "write_file",
+                "r".repeat(400),
+            ));
+            anchors.push(HistoryAnchor { ordinal: 2, step });
+        }
+        (history, anchors)
+    }
+
+    #[test]
+    fn step_cut_index_selects_the_oldest_step_boundary_within_the_tail_budget() {
+        let (history, anchors) = step_history();
+        let cut = step_cut_index(&history, &anchors, 600).expect("corte por passo");
+        assert_eq!(
+            cut,
+            StepCut {
+                index: 5,
+                covered: 1,
+                tail_step: 2,
+            }
+        );
+        assert_eq!(history[cut.index].role, HistoryRole::Assistant);
+        assert_eq!(history[cut.index].tool_calls[0].id, "call-2");
+        // A cauda mantida começa num assistant e mantém o par call ↔ tool result.
+        assert_eq!(history[cut.index + 1].role, HistoryRole::Tool);
+        assert_eq!(
+            history[cut.index + 1].tool_call_id.as_deref(),
+            Some("call-2")
+        );
+        let tail: u32 = history[cut.index..].iter().map(message_tokens).sum();
+        assert!(tail <= 600, "cauda {tail} acima do orçamento");
+    }
+
+    #[test]
+    fn step_cut_index_ignores_message_boundaries_and_unreferenced_calls() {
+        let (mut history, mut anchors) = step_history();
+        // Orçamento menor que um passo: nada a cortar.
+        assert!(step_cut_index(&history, &anchors, 10).is_none());
+        // Chamadas sem passo de replay e notas transientes nunca são fronteira.
+        let mut orphan = HistoryMessage::assistant("");
+        orphan.tool_calls = vec![crate::providers::HistoryToolCall {
+            id: "call-x".to_string(),
+            name: "write_file".to_string(),
+            arguments: "{}".to_string(),
+        }];
+        history.push(orphan);
+        anchors.push(HistoryAnchor {
+            ordinal: 2,
+            step: UNREFERENCED_STEP,
+        });
+        history.push(HistoryMessage::tool_result("call-x", "write_file", "ok"));
+        anchors.push(HistoryAnchor {
+            ordinal: 2,
+            step: UNREFERENCED_STEP,
+        });
+        history.push(HistoryMessage::user("nota transiente"));
+        anchors.push(HistoryAnchor::default());
+        let cut = step_cut_index(&history, &anchors, 600).expect("corte por passo");
+        assert_eq!(cut.tail_step, 2);
+        assert_eq!(cut.index, 5);
+        // Âncoras dessincronizadas nunca produzem corte.
+        let (history, _) = step_history();
+        assert!(step_cut_index(&history, &[], 600).is_none());
+    }
+
+    #[test]
+    fn compaction_candidates_prefer_the_user_boundary_and_fall_back_to_the_step_boundary() {
+        // Duas trocas: fronteira de usuário tem preferência; o passo é alternativa.
+        let (mut history, mut anchors) = step_history();
+        history.push(HistoryMessage::user("segunda troca"));
+        anchors.push(HistoryAnchor { ordinal: 3, step: 0 });
+        let messages = vec![
+            chat("m1", crate::domain::MessageRole::User, "u1"),
+            chat("m2", crate::domain::MessageRole::Assistant, "a1"),
+            chat("m3", crate::domain::MessageRole::User, "u2"),
+        ];
+        let candidates = compaction_candidates(&history, &anchors, &messages, 300);
+        assert_eq!(candidates[0].cut, 9, "fronteira de usuário primeiro");
+        assert_eq!(candidates[0].tail_step, 0);
+        assert!(candidates[0].native_allowed);
+        assert!(candidates[1].tail_step > 0 && !candidates[1].native_allowed);
+
+        // Troca única: só a fronteira de passo.
+        let (history, anchors) = step_history();
+        let messages = vec![
+            chat("m1", crate::domain::MessageRole::User, "u1"),
+            chat("m2", crate::domain::MessageRole::Assistant, "a1"),
+        ];
+        let candidates = compaction_candidates(&history, &anchors, &messages, 600);
+        assert_eq!(candidates.len(), 1);
+        assert_eq!(candidates[0].tail_step, 2);
+        assert_eq!(candidates[0].covered, 1);
+        assert!(!candidates[0].native_allowed);
+        assert_eq!(candidates[0].anchor_ordinal, 2);
+    }
+
+    fn call_record(id: &str) -> crate::domain::ToolCallRecord {
+        crate::domain::ToolCallRecord {
+            id: id.to_string(),
+            name: "write_file".to_string(),
+            arguments: format!(
+                "{{\"path\":\"{id}.txt\",\"content\":\"{}\"}}",
+                "z".repeat(400)
+            ),
+            result: Some("r".repeat(400)),
+            status: crate::domain::ToolCallStatus::Done,
+            summary: None,
+            started_at: Some(0),
+            finished_at: Some(1),
+            presentation: None,
+            images: Vec::new(),
+        }
+    }
+
+    fn step_envelope(first_text: &str, second_text: &str) -> Value {
+        serde_json::json!({
+            "version": 2,
+            "steps": [
+                {"state": null, "text": first_text, "reasoning": "", "toolCallIds": ["call-0"]},
+                {"state": null, "text": second_text, "reasoning": "", "toolCallIds": ["call-1"]},
+            ],
+        })
+    }
+
+    fn steps_chat(first_text: &str, second_text: &str) -> crate::domain::ChatMessage {
+        let mut assistant = chat("m2", crate::domain::MessageRole::Assistant, "final");
+        assistant.provider_state = Some(step_envelope(first_text, second_text));
+        assistant.tool_calls = vec![call_record("call-0"), call_record("call-1")];
+        assistant
+    }
+
+    #[test]
+    fn step_boundary_hash_tracks_only_the_covered_steps() {
+        let db = Db::open_in_memory().expect("db");
+        let user = chat("m1", crate::domain::MessageRole::User, "pedido");
+        let base = vec![user.clone(), steps_chat("passo zero", "passo um")];
+        let digest = persisted_tail_digest(&db, &base[1], 1).expect("digest do passo");
+        let hash = covered_hash_with_tail(&base, 1, 1, Some(&digest));
+        // tail_step = 0 reproduz o hash de fronteira de mensagem.
+        assert_eq!(
+            covered_hash_with_tail(&base, 1, 0, None),
+            covered_hash(&base, 1)
+        );
+        assert_ne!(hash, covered_hash(&base, 1));
+
+        // Mudar o passo coberto muda o digest e o hash.
+        let changed_covered = vec![user.clone(), steps_chat("passo zero!", "passo um")];
+        let digest_changed =
+            persisted_tail_digest(&db, &changed_covered[1], 1).expect("digest do passo");
+        assert_ne!(digest, digest_changed);
+        assert_ne!(
+            hash,
+            covered_hash_with_tail(&changed_covered, 1, 1, Some(&digest_changed))
+        );
+
+        // Mudar um passo NÃO coberto não muda o hash do corte de 1 passo.
+        let changed_kept = vec![user, steps_chat("passo zero", "passo um!")];
+        let digest_kept =
+            persisted_tail_digest(&db, &changed_kept[1], 1).expect("digest do passo");
+        assert_eq!(digest, digest_kept);
+    }
+
+    #[test]
+    fn stored_summary_with_tail_step_validates_and_keeps_the_boundary() {
+        let db = Db::open_in_memory().expect("db");
+        let messages = vec![
+            chat("m1", crate::domain::MessageRole::User, "pedido"),
+            steps_chat("passo zero", "passo um"),
+        ];
+        let digest = persisted_tail_digest(&db, &messages[1], 1).expect("digest");
+        let hash = covered_hash_with_tail(&messages, 1, 1, Some(&digest));
+        persist_compaction(
+            &db,
+            CompactionRecord {
+                conversation_id: "conv-step",
+                covered: 1,
+                summary: "resumo do passo",
+                tokens_before: Some(10),
+                method: SUMMARY_KIND_LOCAL,
+                provider_id: None,
+                model_id: None,
+                native_payload: None,
+                covered_hash: &hash,
+                tail_step: 1,
+            },
+        )
+        .expect("persistir resumo por passo");
+        let stored = apply_stored_summary(
+            &db,
+            "conv-step",
+            &messages,
+            "opencode-go",
+            "deepseek-v4.1-flash",
+            crate::catalog::RequestProfile::Standard,
+        )
+        .expect("resumo por passo válido");
+        assert_eq!(stored.cut, 1);
+        assert_eq!(stored.tail_step, 1);
+        assert!(stored.head.text.contains("resumo do passo"));
+
+        // Editar o passo coberto invalida o resumo...
+        let mut edited_covered = messages.clone();
+        edited_covered[1].provider_state = Some(step_envelope("passo zero!", "passo um"));
+        assert!(apply_stored_summary(
+            &db,
+            "conv-step",
+            &edited_covered,
+            "opencode-go",
+            "deepseek-v4.1-flash",
+            crate::catalog::RequestProfile::Standard,
+        )
+        .is_none());
+        // ...editar só o passo mantido não invalida.
+        let mut edited_kept = messages.clone();
+        edited_kept[1].provider_state = Some(step_envelope("passo zero", "passo um!"));
+        assert!(apply_stored_summary(
+            &db,
+            "conv-step",
+            &edited_kept,
+            "opencode-go",
+            "deepseek-v4.1-flash",
+            crate::catalog::RequestProfile::Standard,
+        )
+        .is_some());
+
+        // tail_step maior que o número de passos da âncora é ignorado.
+        let over = covered_hash_with_tail(&messages, 1, 9, Some(&digest));
+        persist_compaction(
+            &db,
+            CompactionRecord {
+                conversation_id: "conv-over",
+                covered: 1,
+                summary: "resumo inválido",
+                tokens_before: Some(10),
+                method: SUMMARY_KIND_LOCAL,
+                provider_id: None,
+                model_id: None,
+                native_payload: None,
+                covered_hash: &over,
+                tail_step: 9,
+            },
+        )
+        .expect("persistir resumo inválido");
+        assert!(apply_stored_summary(
+            &db,
+            "conv-over",
+            &messages,
+            "opencode-go",
+            "deepseek-v4.1-flash",
+            crate::catalog::RequestProfile::Standard,
+        )
+        .is_none());
     }
 }

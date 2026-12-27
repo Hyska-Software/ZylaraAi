@@ -177,6 +177,7 @@
     "fallback": "Fallback local após falha do provedor",
     "failed": "Falha ao compactar o contexto",
     "failedHint": "O agente continua com o histórico completo",
+    "failedHintIdle": "O histórico não foi alterado",
     "failedAria": "Falha ao compactar o contexto: {{message}}"
   },
   "trace": {

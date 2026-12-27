@@ -1196,6 +1196,9 @@ pub struct SessionSummary {
     pub payload: Option<String>,
     /// Hash of the covered messages; `None` on legacy rows means "accept".
     pub covered_hash: Option<String>,
+    /// Replay steps of the covered assistant message already summarized
+    /// (step-boundary compaction); `0` means the boundary is before `to_seq`.
+    pub tail_step: u32,
 }
 
 /// Dados para criar um resumo de compactação; o `Db` gera `id` e `created_at`.
@@ -1211,6 +1214,8 @@ pub struct NewSessionSummary<'a> {
     pub model_id: Option<&'a str>,
     pub payload: Option<&'a str>,
     pub covered_hash: Option<&'a str>,
+    /// Covered replay steps inside `messages[to_seq]` (0 = message boundary).
+    pub tail_step: u32,
 }
 
 /// Dados para criar uma regra de aprovação; o `Db` gera `id` e `created_at`.
@@ -1516,6 +1521,13 @@ fn migrate_session_summaries_schema(conn: &Connection) -> Result<()> {
         "session_summaries",
         "covered_hash",
         "ALTER TABLE session_summaries ADD COLUMN covered_hash TEXT",
+    )?;
+    // Compactação por passo: nº de passos de replay já cobertos na mensagem-âncora.
+    ensure_column(
+        conn,
+        "session_summaries",
+        "tail_step",
+        "ALTER TABLE session_summaries ADD COLUMN tail_step INTEGER NOT NULL DEFAULT 0",
     )
 }
 
@@ -2745,13 +2757,14 @@ fn session_summary_from_row(row: &Row<'_>) -> rusqlite::Result<SessionSummary> {
         model_id: row.get(9)?,
         payload: row.get(10)?,
         covered_hash: row.get(11)?,
+        tail_step: u32_from_db(row.get(12)?).unwrap_or(0),
     })
 }
 
 /// Colunas de `session_summaries` lidas por [`session_summary_from_row`] (a
 /// ordem precisa bater com o mapper).
 const SESSION_SUMMARY_COLUMNS: &str = "id, conversation_id, from_seq, to_seq, content, tokens, \
-     created_at, kind, provider_id, model_id, payload, covered_hash";
+     created_at, kind, provider_id, model_id, payload, covered_hash, tail_step";
 
 /// Colunas de `cache_samples` lidas por [`cache_sample_from_row`] (a ordem
 /// precisa bater com o mapper).
@@ -9442,14 +9455,15 @@ impl Db {
             model_id: summary.model_id.map(str::to_string),
             payload: summary.payload.map(str::to_string),
             covered_hash: summary.covered_hash.map(str::to_string),
+            tail_step: summary.tail_step,
         };
         {
             let conn = self.conn.lock();
             conn.execute(
                 "INSERT INTO session_summaries \
                  (id, conversation_id, from_seq, to_seq, content, tokens, created_at, kind, \
-                  provider_id, model_id, payload, covered_hash) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                  provider_id, model_id, payload, covered_hash, tail_step) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 params![
                     &summary.id,
                     &summary.conversation_id,
@@ -9463,6 +9477,7 @@ impl Db {
                     &summary.model_id,
                     &summary.payload,
                     &summary.covered_hash,
+                    i64::from(summary.tail_step),
                 ],
             )
             .context("falha ao gravar o resumo da sessão")?;
@@ -11375,6 +11390,7 @@ mod tests {
             model_id: None,
             payload: None,
             covered_hash: None,
+            tail_step: 0,
         })
         .expect("insert session summary");
         db.record_usage(
@@ -14851,6 +14867,7 @@ mod tests {
             model_id: None,
             payload: None,
             covered_hash: None,
+            tail_step: 0,
         }
     }
 
@@ -14907,6 +14924,7 @@ mod tests {
                 model_id: Some("gpt-5"),
                 payload: Some(payload),
                 covered_hash: Some("abc123"),
+                tail_step: 3,
             })
             .expect("resumo nativo");
         assert_eq!(inserted.kind, "openai-responses");
@@ -14914,6 +14932,7 @@ mod tests {
         assert_eq!(inserted.model_id.as_deref(), Some("gpt-5"));
         assert_eq!(inserted.payload.as_deref(), Some(payload));
         assert_eq!(inserted.covered_hash.as_deref(), Some("abc123"));
+        assert_eq!(inserted.tail_step, 3);
 
         let stored = db
             .latest_session_summary("conv-native")
@@ -14922,6 +14941,7 @@ mod tests {
         assert_eq!(stored.kind, "openai-responses");
         assert_eq!(stored.provider_id.as_deref(), Some("openai"));
         assert_eq!(stored.model_id.as_deref(), Some("gpt-5"));
+        assert_eq!(stored.tail_step, 3);
         assert_eq!(stored.payload.as_deref(), Some(payload));
         assert_eq!(stored.covered_hash.as_deref(), Some("abc123"));
 
@@ -14999,6 +15019,7 @@ mod tests {
         assert_eq!(legacy.kind, "local");
         assert_eq!(legacy.provider_id, None);
         assert_eq!(legacy.covered_hash, None);
+        assert_eq!(legacy.tail_step, 0, "legado sem corte por passo");
         drop(db);
 
         let db = Db::open(&path).expect("segunda abertura idempotente");
@@ -15017,6 +15038,7 @@ mod tests {
             "model_id",
             "payload",
             "covered_hash",
+            "tail_step",
         ] {
             assert!(
                 columns.iter().any(|(name, _)| name == column),

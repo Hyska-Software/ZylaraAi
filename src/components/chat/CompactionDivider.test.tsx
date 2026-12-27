@@ -177,4 +177,15 @@ describe('CompactionDivider — apresentação', () => {
     expect(status.textContent).toContain('Falha ao compactar o contexto');
     expect(status.textContent).toContain('O agente continua com o histórico completo');
   });
+
+  it('falha sem turno ativo avisa que o histórico não mudou', () => {
+    render(<CompactionDivider state="failed" message="nada a compactar" turnActive={false} />);
+
+    const status = screen.getByRole('status', {
+      name: 'Falha ao compactar o contexto: nada a compactar',
+    });
+    expect(status.textContent).toContain('nada a compactar');
+    expect(status.textContent).toContain('O histórico não foi alterado');
+    expect(status.textContent).not.toContain('O agente continua com o histórico completo');
+  });
 });

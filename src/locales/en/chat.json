@@ -177,6 +177,7 @@
     "fallback": "Local fallback after provider failure",
     "failed": "Context compaction failed",
     "failedHint": "The agent continues with the full history",
+    "failedHintIdle": "The history was not changed",
     "failedAria": "Context compaction failed: {{message}}"
   },
   "trace": {

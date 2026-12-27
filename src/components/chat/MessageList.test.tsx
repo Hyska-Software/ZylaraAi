@@ -516,6 +516,31 @@ describe('MessageList — compactação de contexto no transcript', () => {
       name: 'Falha ao compactar o contexto: provedor indisponível',
     });
     expect(log.lastElementChild).toBe(status);
+    expect(status.textContent).toContain('O histórico não foi alterado');
+    expect(status.textContent).not.toContain('O agente continua com o histórico completo');
+  });
+
+  it('mostra a falha com dica de continuidade enquanto o turno está em streaming', () => {
+    render(
+      <MessageList
+        messages={thread()}
+        streaming={{
+          turnId: 'turn-1',
+          conversationId: CONVERSATION_ID,
+          assistantId: 'assistant-2',
+          userMessageId: 'user-2',
+          phase: 'tool',
+          step: 1,
+          startedAt: 5,
+          turnKind: 'user',
+        }}
+        compactionWarning="provedor indisponível"
+      />,
+    );
+
+    const status = screen.getByRole('status', {
+      name: 'Falha ao compactar o contexto: provedor indisponível',
+    });
     expect(status.textContent).toContain('O agente continua com o histórico completo');
   });
 

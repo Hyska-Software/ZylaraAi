@@ -1334,15 +1334,13 @@ pub async fn compact_session(
             "code.errors.conversationNotFound",
             &[("conversation_id", &conversation_id)],
         ))?;
-    // Guarda amigável antes de resolver provider/credencial (o harness também
-    // devolve `None` para histórico curto/inválido).
+    // Sem guarda por contagem de linhas: um turno Code com poucas mensagens
+    // persistidas pode ter dezenas de passos grandes. Quem decide se há o que
+    // compactar é o corte real (fronteira de usuário ou de passo) do harness.
     let messages = state
         .db
         .list_messages(&conversation_id)
         .map_err(map_err)?;
-    if messages.len() < 8 {
-        return Err("conversa curta demais para compactar".to_string());
-    }
     let deps = crate::harness::HarnessDeps {
         app: Some(app.clone()),
         db: state.db.clone(),
@@ -1370,13 +1368,39 @@ pub async fn compact_session(
         &settings,
     )
     .await
-    .map_err(|error| format!("falha ao compactar: {error:#}"))?
+    .map_err(|error| {
+        crate::i18n::t_args(
+            "code.errors.compactFailed",
+            &[("message", &format!("{error:#}"))],
+        )
+    })?
     .ok_or_else(|| crate::i18n::t("code.errors.nothingToCompact"))?;
 
     // `to_seq` = `outcome.covered` (ordinal estável de mensagens); o hash cobre
-    // as mensagens resumidas para invalidar o resumo em edição/revert.
+    // as mensagens resumidas (e os passos cobertos da mensagem-âncora, quando o
+    // corte é por passo) para invalidar o resumo em edição/revert.
     let covered = usize::try_from(outcome.covered).unwrap_or(usize::MAX);
-    let covered_hash = crate::harness::compaction::covered_hash(&messages, covered);
+    let tail_digest = if outcome.tail_step > 0 {
+        let anchor = messages
+            .get(covered)
+            .ok_or_else(|| crate::i18n::t("code.errors.nothingToCompact"))?;
+        Some(
+            crate::harness::compaction::persisted_tail_digest(
+                &state.db,
+                anchor,
+                outcome.tail_step,
+            )
+            .ok_or_else(|| crate::i18n::t("code.errors.nothingToCompact"))?,
+        )
+    } else {
+        None
+    };
+    let covered_hash = crate::harness::compaction::covered_hash_with_tail(
+        &messages,
+        covered,
+        outcome.tail_step,
+        tail_digest.as_deref(),
+    );
     crate::harness::compaction::persist_compaction(
         &state.db,
         crate::harness::compaction::CompactionRecord {
@@ -1389,6 +1413,7 @@ pub async fn compact_session(
             model_id: Some(&conversation.model_id),
             native_payload: outcome.native_payload.as_ref(),
             covered_hash: &covered_hash,
+            tail_step: outcome.tail_step,
         },
     )
     .map_err(map_err)?;
@@ -2238,6 +2263,7 @@ mod tests {
             model_id: None,
             payload: None,
             covered_hash: None,
+            tail_step: 0,
         })
         .expect("resumo");
         let latest = db

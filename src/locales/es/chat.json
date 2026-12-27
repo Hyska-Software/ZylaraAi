@@ -177,6 +177,7 @@
     "fallback": "Resumen local tras fallo del proveedor",
     "failed": "Error al compactar el contexto",
     "failedHint": "El agente continúa con el historial completo",
+    "failedHintIdle": "El historial no cambió",
     "failedAria": "Error al compactar el contexto: {{message}}"
   },
   "trace": {

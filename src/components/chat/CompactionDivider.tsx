@@ -29,6 +29,11 @@ export interface CompactionDividerProps {
   mark?: CompactionMark;
   /** Detalhe da falha (estado `failed`). */
   message?: string | null;
+  /**
+   * Há um turno em andamento (a compactação pode continuar com o histórico
+   * completo). Sem turno ativo, a falha só avisa que nada foi alterado.
+   */
+  turnActive?: boolean;
   className?: string;
 }
 
@@ -103,6 +108,7 @@ export function CompactionDivider({
   state,
   mark,
   message,
+  turnActive = true,
   className,
 }: CompactionDividerProps) {
   const { t } = useTranslation('chat');
@@ -211,7 +217,7 @@ export function CompactionDivider({
           </p>
         ) : null}
         <p className="text-[10.5px] leading-snug text-foreground-muted">
-          {t('compaction.failedHint')}
+          {turnActive ? t('compaction.failedHint') : t('compaction.failedHintIdle')}
         </p>
       </div>
     </TranscriptDivider>

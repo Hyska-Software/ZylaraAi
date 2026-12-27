@@ -629,7 +629,13 @@ pub struct ContextStats { pub used: u32, pub window: u32, pub output_cap: u32, p
   compacta (Chat e Code).
 - **Seleção da região**: a mais antiga possível, sempre balanceada (nunca corta par
   tool_call ↔ tool_result), nunca inclui a última mensagem do usuário; retém ~15k tokens verbatim
-  (recente), com banda de recuperação de 80% do gatilho.
+  (recente), com banda de recuperação de 80% do gatilho. **Fallback por passo**: quando a última
+  troca sozinha não cabe (execução agêntica longa numa única troca, ou o último turno já é maior que
+  a cauda retida), o corte pode cair no início de um passo de replay do assistant âncora — resume o
+  pedido do usuário e os primeiros passos, mantém os passos recentes verbatim (`tail_step` = nº de
+  passos cobertos). A lane nativa só entende fronteira de mensagem; o corte por passo usa o ladder
+  local. No `/compact` manual o fallback só vale quando o histórico não cabe na cauda retida (senão
+  segue "nada para compactar").
 - **Resumo**: lane nativa do provedor quando disponível (OpenAI `/responses/compact`; Anthropic
   on-demand) e, como fallback, request auxiliar não-streaming com template fixo de 8 seções
   (adaptado do DSH, prompt em inglês): *Main request · Decisions and architecture · Files and code ·
@@ -638,13 +644,20 @@ pub struct ContextStats { pub used: u32, pub window: u32, pub output_cap: u32, p
   o transcript como dado não confiável. Quando o histórico inteiro não cabe, uma escada de
   transcripts (completo → clipado → user-only) reduz da parte mais antiga.
 - **Persistência**: `session_summaries(conversation_id, from_seq, to_seq, content, tokens,
-  created_at, kind, provider_id, model_id, payload, covered_hash)` + evento `context/compacted`.
-  O `build_history` dos perfis Code e Chat insere o resumo/payload no lugar das mensagens cobertas
-  (as mensagens originais continuam no banco para a UI/transcript); `covered_hash` invalida resumos
-  após edição/revert.
+  created_at, kind, provider_id, model_id, payload, covered_hash, tail_step)` + evento
+  `context/compacted`. `to_seq` é o nº de mensagens totalmente cobertas; `tail_step` (default 0) é o
+  nº de passos de replay já cobertos dentro de `messages[to_seq]` (corte por passo). O
+  `build_history` dos perfis Code e Chat insere o resumo/payload no lugar das mensagens cobertas e
+  pula os primeiros `tail_step` passos da mensagem-âncora (as mensagens originais continuam no banco
+  para a UI/transcript); `covered_hash` cobre `messages[..to_seq]` e, quando `tail_step > 0`, o
+  digest dos passos cobertos, invalidando o resumo após edição/revert.
 - **Falha** (provider erro): não compacta, emite `compaction_failed`, tenta de novo no próximo passo;
-  um overflow do provedor dispara **uma** compactação forçada local e retry do mesmo passo.
-- `/compact` manual no composer (v1.5).
+  um overflow do provedor dispara **uma** compactação forçada local e retry do mesmo passo. Sem
+  fronteira de corte, o overflow emite `compaction_failed` (`code.errors.compactionNoBoundary`) e o
+  hint final diz que nada foi compactado (o hint "mesmo após compactar" só aparece quando a
+  compactação forçada realmente rodou).
+- `/compact` manual no composer (v1.5). Não há guarda por contagem de linhas: quem decide se há o que
+  compactar é o corte real (fronteira de usuário ou de passo).
 - **UI**: `CompactionDivider` no transcript (Chat, Code e Agentes) com três estados: **compactando** (spinner + dica, `role=status`, `aria-busy`, antes da resposta em streaming), **compactado** (“Contexto compactado — N mensagens resumidas · ~X tokens liberados”, selo de método e fallback; `role=separator`) e **falha** (aviso não bloqueante com a mensagem, `role=status`). As marcas concluídas são ancoradas após `afterMessageId` (eventos legados sem âncora caem para a contagem de mensagens cobertas quando cabe), persistem via `ConversationDetail.compactions`, fazem upsert por `id` e nunca deslocam o divisor quando a âncora some. O `/compact` manual usa o mesmo ciclo ativo/sucesso/falha; o transcript real permanece visível (só o modelo vê o resumo).
 
 ### 10.4 Prompt (orçamento e cache)
