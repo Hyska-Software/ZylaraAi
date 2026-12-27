@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" width="96" height="96" shape-rendering="crispEdges" role="img" aria-labelledby="agent-icon-ops-title agent-icon-ops-desc" data-agent-icon="ops" data-body="hex" data-expression="neutral" data-color="green">
+  <title id="agent-icon-ops-title">Operations — Zylara agent icon</title>
+  <desc id="agent-icon-ops-desc">12×12 pixel-art agent mascot: body hex, expression neutral, color green (#3ba55d).</desc>
+  <g data-part="base" fill="#3ba55d">
+    <rect x="3" y="1" width="6" height="1"/>
+    <rect x="2" y="2" width="8" height="1"/>
+    <rect x="2" y="3" width="8" height="1"/>
+    <rect x="1" y="4" width="10" height="1"/>
+    <rect x="1" y="5" width="10" height="1"/>
+    <rect x="1" y="6" width="10" height="1"/>
+    <rect x="1" y="7" width="10" height="1"/>
+    <rect x="1" y="8" width="10" height="1"/>
+    <rect x="2" y="9" width="8" height="1"/>
+    <rect x="3" y="10" width="6" height="1"/>
+  </g>
+  <g data-part="highlight" fill="#7ec494">
+    <rect x="3" y="0" width="6" height="1"/>
+    <rect x="2" y="1" width="1" height="1"/>
+    <rect x="9" y="1" width="1" height="1"/>
+    <rect x="1" y="2" width="1" height="1"/>
+    <rect x="10" y="2" width="1" height="1"/>
+    <rect x="1" y="3" width="1" height="1"/>
+    <rect x="0" y="4" width="1" height="1"/>
+    <rect x="11" y="4" width="1" height="1"/>
+    <rect x="0" y="5" width="1" height="1"/>
+    <rect x="0" y="6" width="1" height="1"/>
+    <rect x="0" y="7" width="1" height="1"/>
+    <rect x="0" y="8" width="1" height="1"/>
+    <rect x="1" y="9" width="1" height="1"/>
+    <rect x="2" y="10" width="1" height="1"/>
+    <rect x="3" y="11" width="1" height="1"/>
+  </g>
+  <g data-part="shade" fill="#2d7d47">
+    <rect x="10" y="3" width="1" height="1"/>
+    <rect x="11" y="5" width="1" height="1"/>
+    <rect x="11" y="6" width="1" height="1"/>
+    <rect x="11" y="7" width="1" height="1"/>
+    <rect x="11" y="8" width="1" height="1"/>
+    <rect x="10" y="9" width="1" height="1"/>
+    <rect x="9" y="10" width="1" height="1"/>
+    <rect x="4" y="11" width="5" height="1"/>
+  </g>
+  <g data-part="face" fill="#111114">
+    <rect x="3" y="4" width="2" height="1"/>
+    <rect x="7" y="4" width="2" height="1"/>
+    <rect x="3" y="5" width="2" height="1"/>
+    <rect x="7" y="5" width="2" height="1"/>
+    <rect x="4" y="7" width="4" height="1"/>
+  </g>
+</svg>

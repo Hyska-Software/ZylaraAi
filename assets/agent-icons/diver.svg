@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" width="96" height="96" shape-rendering="crispEdges" role="img" aria-labelledby="agent-icon-diver-title agent-icon-diver-desc" data-agent-icon="diver" data-body="fish" data-expression="curious" data-color="slate">
+  <title id="agent-icon-diver-title">Diver — Zylara agent icon</title>
+  <desc id="agent-icon-diver-desc">12×12 pixel-art agent mascot: body fish, expression curious, color slate (#64748b).</desc>
+  <g data-part="base" fill="#64748b">
+    <rect x="4" y="1" width="4" height="1"/>
+    <rect x="4" y="2" width="4" height="1"/>
+    <rect x="2" y="3" width="8" height="1"/>
+    <rect x="1" y="4" width="9" height="1"/>
+    <rect x="1" y="5" width="9" height="1"/>
+    <rect x="1" y="6" width="9" height="1"/>
+    <rect x="1" y="7" width="9" height="1"/>
+    <rect x="1" y="8" width="9" height="1"/>
+    <rect x="2" y="9" width="8" height="1"/>
+    <rect x="5" y="10" width="2" height="1"/>
+  </g>
+  <g data-part="highlight" fill="#99a3b2">
+    <rect x="4" y="0" width="4" height="1"/>
+    <rect x="3" y="1" width="1" height="1"/>
+    <rect x="8" y="1" width="1" height="1"/>
+    <rect x="2" y="2" width="2" height="1"/>
+    <rect x="8" y="2" width="2" height="1"/>
+    <rect x="1" y="3" width="1" height="1"/>
+    <rect x="10" y="3" width="1" height="1"/>
+    <rect x="0" y="4" width="1" height="1"/>
+    <rect x="0" y="5" width="1" height="1"/>
+    <rect x="10" y="5" width="2" height="1"/>
+    <rect x="0" y="6" width="1" height="1"/>
+    <rect x="0" y="7" width="1" height="1"/>
+    <rect x="0" y="8" width="1" height="1"/>
+    <rect x="1" y="9" width="1" height="1"/>
+    <rect x="10" y="9" width="1" height="1"/>
+    <rect x="3" y="10" width="2" height="1"/>
+    <rect x="7" y="10" width="2" height="1"/>
+  </g>
+  <g data-part="shade" fill="#4c586a">
+    <rect x="10" y="6" width="2" height="1"/>
+    <rect x="10" y="7" width="2" height="1"/>
+    <rect x="4" y="11" width="4" height="1"/>
+  </g>
+  <g data-part="face" fill="#ffffff">
+    <rect x="3" y="4" width="2" height="1"/>
+    <rect x="7" y="4" width="2" height="1"/>
+    <rect x="4" y="5" width="1" height="1"/>
+    <rect x="7" y="5" width="1" height="1"/>
+    <rect x="5" y="7" width="2" height="1"/>
+    <rect x="4" y="8" width="4" height="1"/>
+  </g>
+</svg>

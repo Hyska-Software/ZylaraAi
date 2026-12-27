@@ -1,0 +1,1401 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 848 1402" width="848" height="1402" role="img" aria-labelledby="agent-icons-preview-title agent-icons-preview-desc" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif">
+  <title id="agent-icons-preview-title">Zylara agent icons</title>
+  <desc id="agent-icons-preview-desc">Contact sheet of 26 pixel-art agent mascots generated from the Agents layout avatar engine.</desc>
+  <rect width="848" height="1402" fill="#f4f4f5"/>
+  <text x="32" y="44" font-size="20" font-weight="700" fill="#18181b">Zylara agent icons</text>
+  <text x="32" y="64" font-size="12" fill="#71717a">26 pixel-art mascots from the Agents layout avatar engine</text>
+  <g data-icon="assistant">
+    <rect x="32" y="88" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(76 104) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#5865f2">
+        <rect x="2" y="1" width="2" height="1"/>
+        <rect x="8" y="1" width="2" height="1"/>
+        <rect x="2" y="2" width="3" height="1"/>
+        <rect x="7" y="2" width="3" height="1"/>
+        <rect x="2" y="3" width="8" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="2" y="8" width="8" height="1"/>
+        <rect x="2" y="9" width="8" height="1"/>
+        <rect x="3" y="10" width="6" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#9199f6">
+        <rect x="2" y="0" width="2" height="1"/>
+        <rect x="8" y="0" width="2" height="1"/>
+        <rect x="1" y="1" width="1" height="1"/>
+        <rect x="4" y="1" width="1" height="1"/>
+        <rect x="7" y="1" width="1" height="1"/>
+        <rect x="10" y="1" width="1" height="1"/>
+        <rect x="1" y="2" width="1" height="1"/>
+        <rect x="5" y="2" width="2" height="1"/>
+        <rect x="1" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="1" y="8" width="1" height="1"/>
+        <rect x="1" y="9" width="1" height="1"/>
+        <rect x="2" y="10" width="1" height="1"/>
+        <rect x="3" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#434db8">
+        <rect x="10" y="2" width="1" height="1"/>
+        <rect x="10" y="3" width="1" height="1"/>
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="10" y="8" width="1" height="1"/>
+        <rect x="10" y="9" width="1" height="1"/>
+        <rect x="9" y="10" width="1" height="1"/>
+        <rect x="4" y="11" width="5" height="1"/>
+      </g>
+      <g data-part="face" fill="#ffffff">
+        <rect x="3" y="4" width="2" height="1"/>
+        <rect x="7" y="4" width="2" height="1"/>
+        <rect x="3" y="5" width="2" height="1"/>
+        <rect x="7" y="5" width="2" height="1"/>
+        <rect x="4" y="7" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="124" y="222" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Assistant</text>
+    <text x="124" y="240" text-anchor="middle" font-size="10.5" fill="#71717a">mascot · neutral · blue</text>
+  </g>
+  <g data-icon="researcher">
+    <rect x="232" y="88" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(276 104) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#1abc9c">
+        <rect x="4" y="1" width="4" height="1"/>
+        <rect x="2" y="2" width="8" height="1"/>
+        <rect x="2" y="3" width="8" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="1" y="8" width="10" height="1"/>
+        <rect x="2" y="9" width="8" height="1"/>
+        <rect x="4" y="10" width="4" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#68d3be">
+        <rect x="4" y="0" width="4" height="1"/>
+        <rect x="2" y="1" width="2" height="1"/>
+        <rect x="8" y="1" width="2" height="1"/>
+        <rect x="1" y="2" width="1" height="1"/>
+        <rect x="10" y="2" width="1" height="1"/>
+        <rect x="1" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="0" y="8" width="1" height="1"/>
+        <rect x="1" y="9" width="1" height="1"/>
+        <rect x="2" y="10" width="1" height="1"/>
+        <rect x="4" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#148f77">
+        <rect x="10" y="3" width="1" height="1"/>
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="11" y="8" width="1" height="1"/>
+        <rect x="10" y="9" width="1" height="1"/>
+        <rect x="3" y="10" width="1" height="1"/>
+        <rect x="8" y="10" width="2" height="1"/>
+        <rect x="5" y="11" width="3" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="3" y="4" width="1" height="1"/>
+        <rect x="8" y="4" width="1" height="1"/>
+        <rect x="2" y="5" width="1" height="1"/>
+        <rect x="4" y="5" width="1" height="1"/>
+        <rect x="7" y="5" width="1" height="1"/>
+        <rect x="9" y="5" width="1" height="1"/>
+        <rect x="3" y="7" width="1" height="1"/>
+        <rect x="8" y="7" width="1" height="1"/>
+        <rect x="4" y="8" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="324" y="222" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Researcher</text>
+    <text x="324" y="240" text-anchor="middle" font-size="10.5" fill="#71717a">circle · happy · teal</text>
+  </g>
+  <g data-icon="engineer">
+    <rect x="432" y="88" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(476 104) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#9b59b6">
+        <rect x="2" y="1" width="8" height="1"/>
+        <rect x="1" y="2" width="10" height="1"/>
+        <rect x="1" y="3" width="10" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="1" y="8" width="10" height="1"/>
+        <rect x="1" y="9" width="10" height="1"/>
+        <rect x="2" y="10" width="8" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#bd91cf">
+        <rect x="2" y="0" width="8" height="1"/>
+        <rect x="1" y="1" width="1" height="1"/>
+        <rect x="10" y="1" width="1" height="1"/>
+        <rect x="0" y="2" width="1" height="1"/>
+        <rect x="11" y="2" width="1" height="1"/>
+        <rect x="0" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="0" y="8" width="1" height="1"/>
+        <rect x="0" y="9" width="1" height="1"/>
+        <rect x="1" y="10" width="1" height="1"/>
+        <rect x="2" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#76448a">
+        <rect x="11" y="3" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="11" y="8" width="1" height="1"/>
+        <rect x="11" y="9" width="1" height="1"/>
+        <rect x="10" y="10" width="1" height="1"/>
+        <rect x="3" y="11" width="7" height="1"/>
+      </g>
+      <g data-part="face" fill="#ffffff">
+        <rect x="3" y="4" width="2" height="1"/>
+        <rect x="7" y="4" width="2" height="1"/>
+        <rect x="5" y="7" width="4" height="1"/>
+        <rect x="4" y="8" width="3" height="1"/>
+      </g>
+    </g>
+    <text x="524" y="222" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Engineer</text>
+    <text x="524" y="240" text-anchor="middle" font-size="10.5" fill="#71717a">rounded · smug · purple</text>
+  </g>
+  <g data-icon="reviewer">
+    <rect x="632" y="88" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(676 104) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#faa81a">
+        <rect x="5" y="1" width="2" height="1"/>
+        <rect x="4" y="2" width="4" height="1"/>
+        <rect x="3" y="3" width="6" height="1"/>
+        <rect x="2" y="4" width="8" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="2" y="7" width="8" height="1"/>
+        <rect x="3" y="8" width="6" height="1"/>
+        <rect x="4" y="9" width="4" height="1"/>
+        <rect x="5" y="10" width="2" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#fcc668">
+        <rect x="5" y="0" width="2" height="1"/>
+        <rect x="4" y="1" width="1" height="1"/>
+        <rect x="7" y="1" width="1" height="1"/>
+        <rect x="3" y="2" width="1" height="1"/>
+        <rect x="8" y="2" width="1" height="1"/>
+        <rect x="2" y="3" width="1" height="1"/>
+        <rect x="9" y="3" width="1" height="1"/>
+        <rect x="1" y="4" width="1" height="1"/>
+        <rect x="10" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="1" y="7" width="1" height="1"/>
+        <rect x="2" y="8" width="1" height="1"/>
+        <rect x="3" y="9" width="1" height="1"/>
+        <rect x="4" y="10" width="1" height="1"/>
+        <rect x="5" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#be8014">
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="10" y="7" width="1" height="1"/>
+        <rect x="9" y="8" width="1" height="1"/>
+        <rect x="8" y="9" width="1" height="1"/>
+        <rect x="7" y="10" width="1" height="1"/>
+        <rect x="6" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="3" y="4" width="2" height="1"/>
+        <rect x="7" y="4" width="2" height="1"/>
+        <rect x="3" y="5" width="2" height="1"/>
+        <rect x="7" y="5" width="2" height="1"/>
+        <rect x="4" y="7" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="724" y="222" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Reviewer</text>
+    <text x="724" y="240" text-anchor="middle" font-size="10.5" fill="#71717a">diamond · neutral · orange</text>
+  </g>
+  <g data-icon="writer">
+    <rect x="32" y="274" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(76 290) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#eb459e">
+        <rect x="5" y="1" width="2" height="1"/>
+        <rect x="5" y="2" width="2" height="1"/>
+        <rect x="4" y="3" width="4" height="1"/>
+        <rect x="3" y="4" width="6" height="1"/>
+        <rect x="3" y="5" width="6" height="1"/>
+        <rect x="2" y="6" width="8" height="1"/>
+        <rect x="2" y="7" width="8" height="1"/>
+        <rect x="1" y="8" width="10" height="1"/>
+        <rect x="2" y="9" width="8" height="1"/>
+        <rect x="3" y="10" width="6" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#f284bf">
+        <rect x="5" y="0" width="2" height="1"/>
+        <rect x="4" y="1" width="1" height="1"/>
+        <rect x="7" y="1" width="1" height="1"/>
+        <rect x="4" y="2" width="1" height="1"/>
+        <rect x="3" y="3" width="1" height="1"/>
+        <rect x="8" y="3" width="1" height="1"/>
+        <rect x="2" y="4" width="1" height="1"/>
+        <rect x="9" y="4" width="1" height="1"/>
+        <rect x="2" y="5" width="1" height="1"/>
+        <rect x="1" y="6" width="1" height="1"/>
+        <rect x="10" y="6" width="1" height="1"/>
+        <rect x="1" y="7" width="1" height="1"/>
+        <rect x="0" y="8" width="1" height="1"/>
+        <rect x="11" y="8" width="1" height="1"/>
+        <rect x="1" y="9" width="1" height="1"/>
+        <rect x="2" y="10" width="1" height="1"/>
+        <rect x="3" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#b33478">
+        <rect x="7" y="2" width="1" height="1"/>
+        <rect x="9" y="5" width="1" height="1"/>
+        <rect x="10" y="7" width="1" height="1"/>
+        <rect x="10" y="9" width="1" height="1"/>
+        <rect x="9" y="10" width="1" height="1"/>
+        <rect x="4" y="11" width="5" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="3" y="4" width="1" height="1"/>
+        <rect x="8" y="4" width="1" height="1"/>
+        <rect x="2" y="5" width="1" height="1"/>
+        <rect x="4" y="5" width="1" height="1"/>
+        <rect x="7" y="5" width="1" height="1"/>
+        <rect x="9" y="5" width="1" height="1"/>
+        <rect x="3" y="7" width="1" height="1"/>
+        <rect x="8" y="7" width="1" height="1"/>
+        <rect x="4" y="8" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="124" y="408" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Writer</text>
+    <text x="124" y="426" text-anchor="middle" font-size="10.5" fill="#71717a">drop · happy · pink</text>
+  </g>
+  <g data-icon="ops">
+    <rect x="232" y="274" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(276 290) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#3ba55d">
+        <rect x="3" y="1" width="6" height="1"/>
+        <rect x="2" y="2" width="8" height="1"/>
+        <rect x="2" y="3" width="8" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="1" y="8" width="10" height="1"/>
+        <rect x="2" y="9" width="8" height="1"/>
+        <rect x="3" y="10" width="6" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#7ec494">
+        <rect x="3" y="0" width="6" height="1"/>
+        <rect x="2" y="1" width="1" height="1"/>
+        <rect x="9" y="1" width="1" height="1"/>
+        <rect x="1" y="2" width="1" height="1"/>
+        <rect x="10" y="2" width="1" height="1"/>
+        <rect x="1" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="0" y="8" width="1" height="1"/>
+        <rect x="1" y="9" width="1" height="1"/>
+        <rect x="2" y="10" width="1" height="1"/>
+        <rect x="3" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#2d7d47">
+        <rect x="10" y="3" width="1" height="1"/>
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="11" y="8" width="1" height="1"/>
+        <rect x="10" y="9" width="1" height="1"/>
+        <rect x="9" y="10" width="1" height="1"/>
+        <rect x="4" y="11" width="5" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="3" y="4" width="2" height="1"/>
+        <rect x="7" y="4" width="2" height="1"/>
+        <rect x="3" y="5" width="2" height="1"/>
+        <rect x="7" y="5" width="2" height="1"/>
+        <rect x="4" y="7" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="324" y="408" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Operations</text>
+    <text x="324" y="426" text-anchor="middle" font-size="10.5" fill="#71717a">hex · neutral · green</text>
+  </g>
+  <g data-icon="analyst">
+    <rect x="432" y="274" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(476 290) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#fee75c">
+        <rect x="3" y="1" width="5" height="1"/>
+        <rect x="2" y="2" width="8" height="1"/>
+        <rect x="2" y="3" width="8" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="2" y="8" width="8" height="1"/>
+        <rect x="2" y="9" width="8" height="1"/>
+        <rect x="3" y="10" width="7" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#feef93">
+        <rect x="3" y="0" width="5" height="1"/>
+        <rect x="2" y="1" width="1" height="1"/>
+        <rect x="8" y="1" width="2" height="1"/>
+        <rect x="1" y="2" width="1" height="1"/>
+        <rect x="10" y="2" width="1" height="1"/>
+        <rect x="1" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="1" y="8" width="1" height="1"/>
+        <rect x="1" y="9" width="1" height="1"/>
+        <rect x="2" y="10" width="1" height="1"/>
+        <rect x="3" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#c1b046">
+        <rect x="10" y="3" width="1" height="1"/>
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="10" y="8" width="1" height="1"/>
+        <rect x="10" y="9" width="1" height="1"/>
+        <rect x="10" y="10" width="1" height="1"/>
+        <rect x="4" y="11" width="6" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="3" y="5" width="2" height="1"/>
+        <rect x="7" y="5" width="2" height="1"/>
+        <rect x="4" y="7" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="524" y="408" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Analyst</text>
+    <text x="524" y="426" text-anchor="middle" font-size="10.5" fill="#71717a">blob · sleepy · yellow</text>
+  </g>
+  <g data-icon="support">
+    <rect x="632" y="274" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(676 290) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#ff7a5c">
+        <rect x="2" y="1" width="8" height="1"/>
+        <rect x="1" y="2" width="10" height="1"/>
+        <rect x="1" y="3" width="10" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="2" y="8" width="8" height="1"/>
+        <rect x="7" y="9" width="3" height="1"/>
+        <rect x="8" y="10" width="1" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#ffa793">
+        <rect x="2" y="0" width="8" height="1"/>
+        <rect x="1" y="1" width="1" height="1"/>
+        <rect x="10" y="1" width="1" height="1"/>
+        <rect x="0" y="2" width="1" height="1"/>
+        <rect x="11" y="2" width="1" height="1"/>
+        <rect x="0" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="1" y="8" width="1" height="1"/>
+        <rect x="1" y="9" width="1" height="1"/>
+        <rect x="7" y="10" width="1" height="1"/>
+        <rect x="8" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#c25d46">
+        <rect x="11" y="3" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="10" y="8" width="1" height="1"/>
+        <rect x="2" y="9" width="5" height="1"/>
+        <rect x="10" y="9" width="1" height="1"/>
+        <rect x="9" y="10" width="1" height="1"/>
+        <rect x="9" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="3" y="4" width="2" height="1"/>
+        <rect x="7" y="4" width="2" height="1"/>
+        <rect x="3" y="5" width="2" height="1"/>
+        <rect x="7" y="5" width="2" height="1"/>
+        <rect x="3" y="7" width="6" height="1"/>
+        <rect x="4" y="8" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="724" y="408" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Support</text>
+    <text x="724" y="426" text-anchor="middle" font-size="10.5" fill="#71717a">bubble · grin · coral</text>
+  </g>
+  <g data-icon="designer">
+    <rect x="32" y="460" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(76 476) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#d946ef">
+        <rect x="2" y="1" width="3" height="1"/>
+        <rect x="7" y="1" width="3" height="1"/>
+        <rect x="2" y="2" width="8" height="1"/>
+        <rect x="2" y="3" width="8" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="2" y="8" width="8" height="1"/>
+        <rect x="3" y="9" width="6" height="1"/>
+        <rect x="2" y="10" width="3" height="1"/>
+        <rect x="7" y="10" width="3" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#e685f4">
+        <rect x="2" y="0" width="3" height="1"/>
+        <rect x="7" y="0" width="3" height="1"/>
+        <rect x="1" y="1" width="1" height="1"/>
+        <rect x="5" y="1" width="2" height="1"/>
+        <rect x="10" y="1" width="1" height="1"/>
+        <rect x="1" y="2" width="1" height="1"/>
+        <rect x="10" y="2" width="1" height="1"/>
+        <rect x="0" y="3" width="2" height="1"/>
+        <rect x="10" y="3" width="2" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="1" y="8" width="1" height="1"/>
+        <rect x="2" y="9" width="1" height="1"/>
+        <rect x="1" y="10" width="1" height="1"/>
+        <rect x="5" y="10" width="2" height="1"/>
+        <rect x="2" y="11" width="3" height="1"/>
+        <rect x="7" y="11" width="3" height="1"/>
+      </g>
+      <g data-part="shade" fill="#a535b6">
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="10" y="8" width="1" height="1"/>
+        <rect x="9" y="9" width="1" height="1"/>
+        <rect x="10" y="10" width="1" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="2" y="4" width="1" height="1"/>
+        <rect x="4" y="4" width="1" height="1"/>
+        <rect x="7" y="4" width="1" height="1"/>
+        <rect x="9" y="4" width="1" height="1"/>
+        <rect x="2" y="5" width="1" height="1"/>
+        <rect x="4" y="5" width="1" height="1"/>
+        <rect x="7" y="5" width="1" height="1"/>
+        <rect x="9" y="5" width="1" height="1"/>
+        <rect x="4" y="7" width="4" height="1"/>
+        <rect x="4" y="8" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="124" y="594" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Designer</text>
+    <text x="124" y="612" text-anchor="middle" font-size="10.5" fill="#71717a">flower · excited · magenta</text>
+  </g>
+  <g data-icon="translator">
+    <rect x="232" y="460" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(276 476) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#38bdf8">
+        <rect x="3" y="1" width="6" height="1"/>
+        <rect x="2" y="2" width="8" height="1"/>
+        <rect x="1" y="3" width="10" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="1" y="8" width="10" height="1"/>
+        <rect x="1" y="9" width="10" height="1"/>
+        <rect x="2" y="10" width="8" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#7cd3fa">
+        <rect x="3" y="0" width="6" height="1"/>
+        <rect x="2" y="1" width="1" height="1"/>
+        <rect x="9" y="1" width="1" height="1"/>
+        <rect x="1" y="2" width="1" height="1"/>
+        <rect x="10" y="2" width="1" height="1"/>
+        <rect x="0" y="3" width="1" height="1"/>
+        <rect x="11" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="0" y="8" width="1" height="1"/>
+        <rect x="11" y="8" width="1" height="1"/>
+        <rect x="0" y="9" width="1" height="1"/>
+        <rect x="11" y="9" width="1" height="1"/>
+        <rect x="1" y="10" width="1" height="1"/>
+        <rect x="10" y="10" width="1" height="1"/>
+        <rect x="2" y="11" width="8" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="3" y="4" width="2" height="1"/>
+        <rect x="7" y="4" width="2" height="1"/>
+        <rect x="4" y="5" width="1" height="1"/>
+        <rect x="7" y="5" width="1" height="1"/>
+        <rect x="5" y="7" width="2" height="1"/>
+        <rect x="4" y="8" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="324" y="594" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Translator</text>
+    <text x="324" y="612" text-anchor="middle" font-size="10.5" fill="#71717a">capsule · curious · sky</text>
+  </g>
+  <g data-icon="guardian">
+    <rect x="432" y="460" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(476 476) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#4f46e5">
+        <rect x="2" y="1" width="8" height="1"/>
+        <rect x="1" y="2" width="10" height="1"/>
+        <rect x="1" y="3" width="10" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="1" y="8" width="10" height="1"/>
+        <rect x="1" y="9" width="10" height="1"/>
+        <rect x="3" y="10" width="6" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#8b85ee">
+        <rect x="2" y="0" width="8" height="1"/>
+        <rect x="1" y="1" width="1" height="1"/>
+        <rect x="10" y="1" width="1" height="1"/>
+        <rect x="0" y="3" width="1" height="1"/>
+        <rect x="11" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="0" y="8" width="1" height="1"/>
+        <rect x="11" y="8" width="1" height="1"/>
+        <rect x="2" y="10" width="1" height="1"/>
+        <rect x="4" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#3c35ae">
+        <rect x="9" y="10" width="1" height="1"/>
+        <rect x="5" y="11" width="2" height="1"/>
+      </g>
+      <g data-part="face" fill="#ffffff">
+        <rect x="2" y="4" width="1" height="1"/>
+        <rect x="4" y="4" width="1" height="1"/>
+        <rect x="7" y="4" width="1" height="1"/>
+        <rect x="9" y="4" width="1" height="1"/>
+        <rect x="3" y="5" width="1" height="1"/>
+        <rect x="8" y="5" width="1" height="1"/>
+        <rect x="3" y="7" width="6" height="1"/>
+      </g>
+    </g>
+    <text x="524" y="594" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Guardian</text>
+    <text x="524" y="612" text-anchor="middle" font-size="10.5" fill="#71717a">shield · determined · indigo</text>
+  </g>
+  <g data-icon="mentor">
+    <rect x="632" y="460" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(676 476) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#f59e0b">
+        <rect x="3" y="1" width="6" height="1"/>
+        <rect x="2" y="2" width="8" height="1"/>
+        <rect x="1" y="3" width="10" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="1" y="8" width="10" height="1"/>
+        <rect x="1" y="9" width="10" height="1"/>
+        <rect x="3" y="10" width="6" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#f8bf5e">
+        <rect x="3" y="0" width="1" height="1"/>
+        <rect x="6" y="0" width="1" height="1"/>
+        <rect x="2" y="1" width="1" height="1"/>
+        <rect x="9" y="1" width="1" height="1"/>
+        <rect x="1" y="2" width="1" height="1"/>
+        <rect x="10" y="2" width="1" height="1"/>
+        <rect x="0" y="3" width="1" height="1"/>
+        <rect x="11" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="0" y="8" width="1" height="1"/>
+        <rect x="11" y="8" width="1" height="1"/>
+        <rect x="2" y="10" width="1" height="1"/>
+        <rect x="9" y="10" width="1" height="1"/>
+        <rect x="5" y="11" width="1" height="1"/>
+        <rect x="8" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="2" y="4" width="1" height="1"/>
+        <rect x="4" y="4" width="1" height="1"/>
+        <rect x="7" y="4" width="1" height="1"/>
+        <rect x="9" y="4" width="1" height="1"/>
+        <rect x="3" y="7" width="6" height="1"/>
+        <rect x="4" y="8" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="724" y="594" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Mentor</text>
+    <text x="724" y="612" text-anchor="middle" font-size="10.5" fill="#71717a">sun · laughing · amber</text>
+  </g>
+  <g data-icon="planner">
+    <rect x="32" y="646" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(76 662) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#c4b5fd">
+        <rect x="2" y="1" width="2" height="1"/>
+        <rect x="5" y="1" width="2" height="1"/>
+        <rect x="8" y="1" width="2" height="1"/>
+        <rect x="2" y="2" width="2" height="1"/>
+        <rect x="5" y="2" width="2" height="1"/>
+        <rect x="8" y="2" width="2" height="1"/>
+        <rect x="2" y="3" width="8" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="1" y="8" width="10" height="1"/>
+        <rect x="1" y="9" width="10" height="1"/>
+        <rect x="2" y="10" width="8" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#d8cefe">
+        <rect x="2" y="0" width="1" height="1"/>
+        <rect x="5" y="0" width="2" height="1"/>
+        <rect x="9" y="0" width="1" height="1"/>
+        <rect x="1" y="3" width="1" height="1"/>
+        <rect x="10" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="0" y="8" width="1" height="1"/>
+        <rect x="0" y="9" width="1" height="1"/>
+        <rect x="1" y="10" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#958ac0">
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="11" y="8" width="1" height="1"/>
+        <rect x="11" y="9" width="1" height="1"/>
+        <rect x="10" y="10" width="1" height="1"/>
+        <rect x="2" y="11" width="8" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="2" y="4" width="8" height="1"/>
+        <rect x="2" y="5" width="1" height="1"/>
+        <rect x="4" y="5" width="4" height="1"/>
+        <rect x="9" y="5" width="1" height="1"/>
+        <rect x="5" y="7" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="124" y="780" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Planner</text>
+    <text x="124" y="798" text-anchor="middle" font-size="10.5" fill="#71717a">crown · cool · lavender</text>
+  </g>
+  <g data-icon="coder">
+    <rect x="232" y="646" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(276 662) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#2ecc71">
+        <rect x="2" y="3" width="8" height="1"/>
+        <rect x="2" y="4" width="8" height="1"/>
+        <rect x="2" y="5" width="8" height="1"/>
+        <rect x="2" y="6" width="8" height="1"/>
+        <rect x="2" y="7" width="8" height="1"/>
+        <rect x="2" y="8" width="8" height="1"/>
+        <rect x="2" y="9" width="8" height="1"/>
+        <rect x="3" y="10" width="6" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#75dda1">
+        <rect x="5" y="0" width="2" height="1"/>
+        <rect x="5" y="1" width="2" height="1"/>
+        <rect x="1" y="2" width="10" height="1"/>
+        <rect x="1" y="3" width="1" height="1"/>
+        <rect x="10" y="3" width="1" height="1"/>
+        <rect x="1" y="4" width="1" height="1"/>
+        <rect x="10" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="2" height="1"/>
+        <rect x="10" y="5" width="2" height="1"/>
+        <rect x="0" y="6" width="2" height="1"/>
+        <rect x="10" y="6" width="2" height="1"/>
+        <rect x="0" y="7" width="2" height="1"/>
+        <rect x="1" y="8" width="1" height="1"/>
+        <rect x="1" y="9" width="1" height="1"/>
+        <rect x="2" y="10" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#239b56">
+        <rect x="10" y="7" width="2" height="1"/>
+        <rect x="10" y="8" width="1" height="1"/>
+        <rect x="10" y="9" width="1" height="1"/>
+        <rect x="9" y="10" width="1" height="1"/>
+        <rect x="3" y="11" width="6" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="3" y="4" width="2" height="1"/>
+        <rect x="8" y="4" width="1" height="1"/>
+        <rect x="3" y="5" width="2" height="1"/>
+        <rect x="8" y="5" width="1" height="1"/>
+        <rect x="3" y="7" width="6" height="1"/>
+        <rect x="5" y="8" width="2" height="1"/>
+      </g>
+    </g>
+    <text x="324" y="780" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Coder</text>
+    <text x="324" y="798" text-anchor="middle" font-size="10.5" fill="#71717a">robot · goofy · emerald</text>
+  </g>
+  <g data-icon="scout">
+    <rect x="432" y="646" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(476 662) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#b91c1c">
+        <rect x="1" y="1" width="2" height="1"/>
+        <rect x="1" y="2" width="6" height="1"/>
+        <rect x="2" y="3" width="8" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="1" y="8" width="10" height="1"/>
+        <rect x="1" y="9" width="10" height="1"/>
+        <rect x="3" y="10" width="6" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#d16969">
+        <rect x="0" y="0" width="2" height="1"/>
+        <rect x="0" y="1" width="1" height="1"/>
+        <rect x="3" y="1" width="1" height="1"/>
+        <rect x="7" y="2" width="1" height="1"/>
+        <rect x="1" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="0" y="8" width="1" height="1"/>
+        <rect x="11" y="8" width="1" height="1"/>
+        <rect x="2" y="10" width="1" height="1"/>
+        <rect x="3" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#8d1515">
+        <rect x="9" y="10" width="1" height="1"/>
+        <rect x="4" y="11" width="4" height="1"/>
+      </g>
+      <g data-part="face" fill="#ffffff">
+        <rect x="3" y="4" width="1" height="1"/>
+        <rect x="8" y="4" width="1" height="1"/>
+        <rect x="2" y="5" width="3" height="1"/>
+        <rect x="7" y="5" width="3" height="1"/>
+        <rect x="3" y="6" width="1" height="1"/>
+        <rect x="8" y="6" width="1" height="1"/>
+        <rect x="4" y="8" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="524" y="780" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Scout</text>
+    <text x="524" y="798" text-anchor="middle" font-size="10.5" fill="#71717a">comet · starstruck · crimson</text>
+  </g>
+  <g data-icon="companion">
+    <rect x="632" y="646" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(676 662) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#fb7185">
+        <rect x="3" y="1" width="2" height="1"/>
+        <rect x="7" y="1" width="2" height="1"/>
+        <rect x="2" y="2" width="8" height="1"/>
+        <rect x="1" y="3" width="10" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="1" y="8" width="10" height="1"/>
+        <rect x="1" y="9" width="10" height="1"/>
+        <rect x="3" y="10" width="6" height="1"/>
+        <rect x="5" y="11" width="2" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#fca1ae">
+        <rect x="3" y="0" width="2" height="1"/>
+        <rect x="7" y="0" width="2" height="1"/>
+        <rect x="2" y="1" width="1" height="1"/>
+        <rect x="5" y="1" width="2" height="1"/>
+        <rect x="9" y="1" width="1" height="1"/>
+        <rect x="1" y="2" width="1" height="1"/>
+        <rect x="10" y="2" width="1" height="1"/>
+        <rect x="0" y="3" width="1" height="1"/>
+        <rect x="11" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="0" y="8" width="1" height="1"/>
+        <rect x="11" y="8" width="1" height="1"/>
+        <rect x="2" y="10" width="1" height="1"/>
+        <rect x="9" y="10" width="1" height="1"/>
+        <rect x="4" y="11" width="1" height="1"/>
+        <rect x="7" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="2" y="4" width="1" height="1"/>
+        <rect x="4" y="4" width="2" height="1"/>
+        <rect x="7" y="4" width="2" height="1"/>
+        <rect x="2" y="5" width="2" height="1"/>
+        <rect x="7" y="5" width="2" height="1"/>
+        <rect x="5" y="7" width="2" height="1"/>
+        <rect x="4" y="8" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="724" y="780" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Companion</text>
+    <text x="724" y="798" text-anchor="middle" font-size="10.5" fill="#71717a">heart · love · rose</text>
+  </g>
+  <g data-icon="architect">
+    <rect x="32" y="832" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(76 848) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#1e3a8a">
+        <rect x="2" y="2" width="8" height="1"/>
+        <rect x="2" y="3" width="8" height="1"/>
+        <rect x="2" y="4" width="8" height="1"/>
+        <rect x="2" y="5" width="8" height="1"/>
+        <rect x="2" y="6" width="8" height="1"/>
+        <rect x="2" y="7" width="8" height="1"/>
+        <rect x="2" y="8" width="8" height="1"/>
+        <rect x="2" y="9" width="8" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#6b7db2">
+        <rect x="1" y="1" width="10" height="1"/>
+        <rect x="1" y="2" width="1" height="1"/>
+        <rect x="1" y="3" width="1" height="1"/>
+        <rect x="1" y="4" width="1" height="1"/>
+        <rect x="1" y="5" width="1" height="1"/>
+        <rect x="1" y="6" width="1" height="1"/>
+        <rect x="1" y="7" width="1" height="1"/>
+        <rect x="1" y="8" width="1" height="1"/>
+        <rect x="1" y="9" width="1" height="1"/>
+        <rect x="1" y="10" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#172c69">
+        <rect x="10" y="2" width="1" height="1"/>
+        <rect x="10" y="3" width="1" height="1"/>
+        <rect x="10" y="4" width="1" height="1"/>
+        <rect x="10" y="5" width="1" height="1"/>
+        <rect x="10" y="6" width="1" height="1"/>
+        <rect x="10" y="7" width="1" height="1"/>
+        <rect x="10" y="8" width="1" height="1"/>
+        <rect x="10" y="9" width="1" height="1"/>
+        <rect x="2" y="10" width="9" height="1"/>
+      </g>
+      <g data-part="face" fill="#ffffff">
+        <rect x="3" y="4" width="2" height="1"/>
+        <rect x="7" y="4" width="2" height="1"/>
+        <rect x="3" y="5" width="2" height="1"/>
+        <rect x="7" y="5" width="2" height="1"/>
+        <rect x="4" y="7" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="124" y="966" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Architect</text>
+    <text x="124" y="984" text-anchor="middle" font-size="10.5" fill="#71717a">square · neutral · navy</text>
+  </g>
+  <g data-icon="cloud">
+    <rect x="232" y="832" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(276 848) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#c7ccd1">
+        <rect x="2" y="1" width="3" height="1"/>
+        <rect x="7" y="1" width="3" height="1"/>
+        <rect x="1" y="2" width="10" height="1"/>
+        <rect x="1" y="3" width="10" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="1" y="8" width="10" height="1"/>
+        <rect x="1" y="9" width="10" height="1"/>
+        <rect x="2" y="10" width="8" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#dadde1">
+        <rect x="2" y="0" width="2" height="1"/>
+        <rect x="8" y="0" width="2" height="1"/>
+        <rect x="1" y="1" width="1" height="1"/>
+        <rect x="5" y="1" width="2" height="1"/>
+        <rect x="10" y="1" width="1" height="1"/>
+        <rect x="0" y="2" width="1" height="1"/>
+        <rect x="11" y="2" width="1" height="1"/>
+        <rect x="0" y="3" width="1" height="1"/>
+        <rect x="11" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="0" y="8" width="1" height="1"/>
+        <rect x="11" y="8" width="1" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="2" y="4" width="8" height="1"/>
+        <rect x="2" y="5" width="1" height="1"/>
+        <rect x="4" y="5" width="4" height="1"/>
+        <rect x="9" y="5" width="1" height="1"/>
+        <rect x="5" y="7" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="324" y="966" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Cloud</text>
+    <text x="324" y="984" text-anchor="middle" font-size="10.5" fill="#71717a">cloud · cool · gray</text>
+  </g>
+  <g data-icon="coach">
+    <rect x="432" y="832" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(476 848) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#6ee7b7">
+        <rect x="5" y="1" width="2" height="1"/>
+        <rect x="4" y="2" width="4" height="1"/>
+        <rect x="3" y="3" width="6" height="1"/>
+        <rect x="2" y="4" width="8" height="1"/>
+        <rect x="2" y="5" width="8" height="1"/>
+        <rect x="2" y="6" width="8" height="1"/>
+        <rect x="2" y="7" width="8" height="1"/>
+        <rect x="2" y="8" width="8" height="1"/>
+        <rect x="3" y="9" width="6" height="1"/>
+        <rect x="4" y="10" width="4" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#9fefcf">
+        <rect x="5" y="0" width="2" height="1"/>
+        <rect x="4" y="1" width="1" height="1"/>
+        <rect x="7" y="1" width="1" height="1"/>
+        <rect x="3" y="2" width="1" height="1"/>
+        <rect x="8" y="2" width="1" height="1"/>
+        <rect x="2" y="3" width="1" height="1"/>
+        <rect x="9" y="3" width="1" height="1"/>
+        <rect x="1" y="4" width="1" height="1"/>
+        <rect x="10" y="4" width="1" height="1"/>
+        <rect x="1" y="5" width="1" height="1"/>
+        <rect x="10" y="5" width="1" height="1"/>
+        <rect x="1" y="6" width="1" height="1"/>
+        <rect x="10" y="6" width="1" height="1"/>
+        <rect x="1" y="7" width="1" height="1"/>
+        <rect x="10" y="7" width="1" height="1"/>
+        <rect x="1" y="8" width="1" height="1"/>
+        <rect x="10" y="8" width="1" height="1"/>
+        <rect x="2" y="9" width="1" height="1"/>
+        <rect x="9" y="9" width="1" height="1"/>
+        <rect x="3" y="10" width="1" height="1"/>
+        <rect x="8" y="10" width="1" height="1"/>
+        <rect x="4" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#54b08b">
+        <rect x="5" y="11" width="2" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="3" y="4" width="2" height="1"/>
+        <rect x="8" y="4" width="1" height="1"/>
+        <rect x="3" y="5" width="2" height="1"/>
+        <rect x="7" y="5" width="1" height="1"/>
+        <rect x="9" y="5" width="1" height="1"/>
+        <rect x="3" y="7" width="1" height="1"/>
+        <rect x="8" y="7" width="1" height="1"/>
+        <rect x="4" y="8" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="524" y="966" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Coach</text>
+    <text x="524" y="984" text-anchor="middle" font-size="10.5" fill="#71717a">leaf · wink · mint</text>
+  </g>
+  <g data-icon="responder">
+    <rect x="632" y="832" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(676 848) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#ed4245">
+        <rect x="5" y="1" width="2" height="1"/>
+        <rect x="4" y="2" width="4" height="1"/>
+        <rect x="3" y="3" width="6" height="1"/>
+        <rect x="2" y="4" width="8" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="1" y="8" width="10" height="1"/>
+        <rect x="1" y="9" width="10" height="1"/>
+        <rect x="3" y="10" width="6" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#f38284">
+        <rect x="5" y="0" width="2" height="1"/>
+        <rect x="4" y="1" width="1" height="1"/>
+        <rect x="7" y="1" width="1" height="1"/>
+        <rect x="3" y="2" width="1" height="1"/>
+        <rect x="8" y="2" width="1" height="1"/>
+        <rect x="2" y="3" width="1" height="1"/>
+        <rect x="9" y="3" width="1" height="1"/>
+        <rect x="1" y="4" width="1" height="1"/>
+        <rect x="10" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="0" y="8" width="1" height="1"/>
+        <rect x="11" y="8" width="1" height="1"/>
+        <rect x="2" y="10" width="1" height="1"/>
+        <rect x="3" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#b43234">
+        <rect x="9" y="10" width="1" height="1"/>
+        <rect x="4" y="11" width="4" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="2" y="4" width="1" height="1"/>
+        <rect x="4" y="4" width="1" height="1"/>
+        <rect x="7" y="4" width="1" height="1"/>
+        <rect x="9" y="4" width="1" height="1"/>
+        <rect x="3" y="5" width="1" height="1"/>
+        <rect x="8" y="5" width="1" height="1"/>
+        <rect x="3" y="7" width="6" height="1"/>
+      </g>
+    </g>
+    <text x="724" y="966" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Responder</text>
+    <text x="724" y="984" text-anchor="middle" font-size="10.5" fill="#71717a">flame · determined · red</text>
+  </g>
+  <g data-icon="archivist">
+    <rect x="32" y="1018" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(76 1034) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#f8fafc">
+        <rect x="4" y="1" width="4" height="1"/>
+        <rect x="2" y="2" width="8" height="1"/>
+        <rect x="1" y="3" width="10" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="1" y="8" width="10" height="1"/>
+        <rect x="1" y="9" width="10" height="1"/>
+        <rect x="1" y="10" width="2" height="1"/>
+        <rect x="5" y="10" width="2" height="1"/>
+        <rect x="9" y="10" width="2" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#fafcfd">
+        <rect x="4" y="0" width="4" height="1"/>
+        <rect x="2" y="1" width="2" height="1"/>
+        <rect x="8" y="1" width="2" height="1"/>
+        <rect x="1" y="2" width="1" height="1"/>
+        <rect x="10" y="2" width="1" height="1"/>
+        <rect x="0" y="3" width="1" height="1"/>
+        <rect x="11" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="0" y="8" width="1" height="1"/>
+        <rect x="0" y="9" width="1" height="1"/>
+        <rect x="0" y="10" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#bcbec0">
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="11" y="8" width="1" height="1"/>
+        <rect x="11" y="9" width="1" height="1"/>
+        <rect x="3" y="10" width="1" height="1"/>
+        <rect x="7" y="10" width="1" height="1"/>
+        <rect x="11" y="10" width="1" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="3" y="4" width="2" height="1"/>
+        <rect x="7" y="4" width="2" height="1"/>
+        <rect x="3" y="5" width="2" height="1"/>
+        <rect x="7" y="5" width="2" height="1"/>
+        <rect x="4" y="7" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="124" y="1152" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Archivist</text>
+    <text x="124" y="1170" text-anchor="middle" font-size="10.5" fill="#71717a">ghost · neutral · silver</text>
+  </g>
+  <g data-icon="diver">
+    <rect x="232" y="1018" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(276 1034) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#64748b">
+        <rect x="4" y="1" width="4" height="1"/>
+        <rect x="4" y="2" width="4" height="1"/>
+        <rect x="2" y="3" width="8" height="1"/>
+        <rect x="1" y="4" width="9" height="1"/>
+        <rect x="1" y="5" width="9" height="1"/>
+        <rect x="1" y="6" width="9" height="1"/>
+        <rect x="1" y="7" width="9" height="1"/>
+        <rect x="1" y="8" width="9" height="1"/>
+        <rect x="2" y="9" width="8" height="1"/>
+        <rect x="5" y="10" width="2" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#99a3b2">
+        <rect x="4" y="0" width="4" height="1"/>
+        <rect x="3" y="1" width="1" height="1"/>
+        <rect x="8" y="1" width="1" height="1"/>
+        <rect x="2" y="2" width="2" height="1"/>
+        <rect x="8" y="2" width="2" height="1"/>
+        <rect x="1" y="3" width="1" height="1"/>
+        <rect x="10" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="10" y="5" width="2" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="0" y="8" width="1" height="1"/>
+        <rect x="1" y="9" width="1" height="1"/>
+        <rect x="10" y="9" width="1" height="1"/>
+        <rect x="3" y="10" width="2" height="1"/>
+        <rect x="7" y="10" width="2" height="1"/>
+      </g>
+      <g data-part="shade" fill="#4c586a">
+        <rect x="10" y="6" width="2" height="1"/>
+        <rect x="10" y="7" width="2" height="1"/>
+        <rect x="4" y="11" width="4" height="1"/>
+      </g>
+      <g data-part="face" fill="#ffffff">
+        <rect x="3" y="4" width="2" height="1"/>
+        <rect x="7" y="4" width="2" height="1"/>
+        <rect x="4" y="5" width="1" height="1"/>
+        <rect x="7" y="5" width="1" height="1"/>
+        <rect x="5" y="7" width="2" height="1"/>
+        <rect x="4" y="8" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="324" y="1152" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Diver</text>
+    <text x="324" y="1170" text-anchor="middle" font-size="10.5" fill="#71717a">fish · curious · slate</text>
+  </g>
+  <g data-icon="challenger">
+    <rect x="432" y="1018" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(476 1034) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#84cc16">
+        <rect x="4" y="1" width="4" height="1"/>
+        <rect x="4" y="2" width="4" height="1"/>
+        <rect x="4" y="3" width="4" height="1"/>
+        <rect x="3" y="4" width="6" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="2" y="8" width="8" height="1"/>
+        <rect x="3" y="9" width="6" height="1"/>
+        <rect x="4" y="10" width="4" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#aedd65">
+        <rect x="4" y="0" width="4" height="1"/>
+        <rect x="3" y="1" width="1" height="1"/>
+        <rect x="8" y="1" width="1" height="1"/>
+        <rect x="2" y="2" width="2" height="1"/>
+        <rect x="8" y="2" width="2" height="1"/>
+        <rect x="1" y="3" width="3" height="1"/>
+        <rect x="8" y="3" width="3" height="1"/>
+        <rect x="0" y="4" width="3" height="1"/>
+        <rect x="9" y="4" width="3" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="1" y="8" width="1" height="1"/>
+        <rect x="2" y="9" width="1" height="1"/>
+        <rect x="3" y="10" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#649b11">
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="10" y="8" width="1" height="1"/>
+        <rect x="9" y="9" width="1" height="1"/>
+        <rect x="8" y="10" width="1" height="1"/>
+        <rect x="4" y="11" width="4" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="3" y="4" width="2" height="1"/>
+        <rect x="8" y="4" width="2" height="1"/>
+        <rect x="6" y="5" width="1" height="1"/>
+        <rect x="5" y="7" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="524" y="1152" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Challenger</text>
+    <text x="524" y="1170" text-anchor="middle" font-size="10.5" fill="#71717a">cactus · skeptical · lime</text>
+  </g>
+  <g data-icon="concierge">
+    <rect x="632" y="1018" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(676 1034) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#8b5e34">
+        <rect x="1" y="1" width="3" height="1"/>
+        <rect x="8" y="1" width="3" height="1"/>
+        <rect x="1" y="2" width="4" height="1"/>
+        <rect x="7" y="2" width="4" height="1"/>
+        <rect x="1" y="3" width="10" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="6" width="10" height="1"/>
+        <rect x="1" y="7" width="10" height="1"/>
+        <rect x="1" y="8" width="10" height="1"/>
+        <rect x="2" y="9" width="8" height="1"/>
+        <rect x="3" y="10" width="6" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#b29579">
+        <rect x="1" y="0" width="2" height="1"/>
+        <rect x="9" y="0" width="2" height="1"/>
+        <rect x="0" y="1" width="1" height="1"/>
+        <rect x="4" y="1" width="1" height="1"/>
+        <rect x="7" y="1" width="1" height="1"/>
+        <rect x="11" y="1" width="1" height="1"/>
+        <rect x="0" y="2" width="1" height="1"/>
+        <rect x="5" y="2" width="2" height="1"/>
+        <rect x="11" y="2" width="1" height="1"/>
+        <rect x="0" y="3" width="1" height="1"/>
+        <rect x="11" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="1" height="1"/>
+        <rect x="0" y="7" width="1" height="1"/>
+        <rect x="0" y="8" width="1" height="1"/>
+        <rect x="1" y="9" width="1" height="1"/>
+        <rect x="2" y="10" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#6a4728">
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="11" y="6" width="1" height="1"/>
+        <rect x="11" y="7" width="1" height="1"/>
+        <rect x="11" y="8" width="1" height="1"/>
+        <rect x="10" y="9" width="1" height="1"/>
+        <rect x="9" y="10" width="1" height="1"/>
+        <rect x="3" y="11" width="6" height="1"/>
+      </g>
+      <g data-part="face" fill="#ffffff">
+        <rect x="3" y="4" width="2" height="1"/>
+        <rect x="8" y="4" width="1" height="1"/>
+        <rect x="3" y="5" width="2" height="1"/>
+        <rect x="7" y="5" width="1" height="1"/>
+        <rect x="9" y="5" width="1" height="1"/>
+        <rect x="3" y="7" width="1" height="1"/>
+        <rect x="8" y="7" width="1" height="1"/>
+        <rect x="4" y="8" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="724" y="1152" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Concierge</text>
+    <text x="724" y="1170" text-anchor="middle" font-size="10.5" fill="#71717a">cat · wink · brown</text>
+  </g>
+  <g data-icon="launcher">
+    <rect x="32" y="1204" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(76 1220) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#4f46e5">
+        <rect x="5" y="1" width="2" height="1"/>
+        <rect x="4" y="2" width="4" height="1"/>
+        <rect x="4" y="3" width="4" height="1"/>
+        <rect x="3" y="4" width="6" height="1"/>
+        <rect x="3" y="5" width="6" height="1"/>
+        <rect x="3" y="6" width="6" height="1"/>
+        <rect x="3" y="7" width="6" height="1"/>
+        <rect x="3" y="8" width="6" height="1"/>
+        <rect x="3" y="9" width="6" height="1"/>
+        <rect x="4" y="10" width="4" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#8b85ee">
+        <rect x="5" y="0" width="2" height="1"/>
+        <rect x="4" y="1" width="1" height="1"/>
+        <rect x="7" y="1" width="1" height="1"/>
+        <rect x="3" y="2" width="1" height="1"/>
+        <rect x="8" y="2" width="1" height="1"/>
+        <rect x="3" y="3" width="1" height="1"/>
+        <rect x="2" y="4" width="1" height="1"/>
+        <rect x="9" y="4" width="1" height="1"/>
+        <rect x="2" y="5" width="1" height="1"/>
+        <rect x="2" y="6" width="1" height="1"/>
+        <rect x="1" y="7" width="2" height="1"/>
+        <rect x="9" y="7" width="2" height="1"/>
+        <rect x="0" y="8" width="3" height="1"/>
+        <rect x="9" y="8" width="3" height="1"/>
+        <rect x="1" y="9" width="2" height="1"/>
+        <rect x="9" y="9" width="2" height="1"/>
+        <rect x="3" y="10" width="1" height="1"/>
+        <rect x="4" y="11" width="1" height="1"/>
+        <rect x="7" y="11" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#3c35ae">
+        <rect x="8" y="3" width="1" height="1"/>
+        <rect x="9" y="5" width="1" height="1"/>
+        <rect x="9" y="6" width="1" height="1"/>
+        <rect x="8" y="10" width="1" height="1"/>
+        <rect x="5" y="11" width="2" height="1"/>
+      </g>
+      <g data-part="face" fill="#ffffff">
+        <rect x="2" y="4" width="1" height="1"/>
+        <rect x="4" y="4" width="1" height="1"/>
+        <rect x="7" y="4" width="1" height="1"/>
+        <rect x="9" y="4" width="1" height="1"/>
+        <rect x="2" y="5" width="1" height="1"/>
+        <rect x="4" y="5" width="1" height="1"/>
+        <rect x="7" y="5" width="1" height="1"/>
+        <rect x="9" y="5" width="1" height="1"/>
+        <rect x="4" y="7" width="4" height="1"/>
+        <rect x="4" y="8" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="124" y="1338" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Launcher</text>
+    <text x="124" y="1356" text-anchor="middle" font-size="10.5" fill="#71717a">rocket · excited · indigo</text>
+  </g>
+  <g data-icon="explorer">
+    <rect x="232" y="1204" width="184" height="170" rx="18" fill="#ffffff" stroke="#e4e4e7"/>
+    <g transform="translate(276 1220) scale(8)" shape-rendering="crispEdges">
+      <g data-part="base" fill="#f59e0b">
+        <rect x="4" y="1" width="4" height="1"/>
+        <rect x="2" y="2" width="8" height="1"/>
+        <rect x="2" y="3" width="8" height="1"/>
+        <rect x="1" y="4" width="10" height="1"/>
+        <rect x="1" y="5" width="10" height="1"/>
+        <rect x="1" y="8" width="10" height="1"/>
+        <rect x="2" y="9" width="8" height="1"/>
+        <rect x="3" y="10" width="6" height="1"/>
+      </g>
+      <g data-part="highlight" fill="#f8bf5e">
+        <rect x="4" y="0" width="4" height="1"/>
+        <rect x="2" y="1" width="2" height="1"/>
+        <rect x="8" y="1" width="2" height="1"/>
+        <rect x="1" y="2" width="1" height="1"/>
+        <rect x="10" y="2" width="1" height="1"/>
+        <rect x="1" y="3" width="1" height="1"/>
+        <rect x="0" y="4" width="1" height="1"/>
+        <rect x="11" y="4" width="1" height="1"/>
+        <rect x="0" y="5" width="1" height="1"/>
+        <rect x="0" y="6" width="12" height="1"/>
+        <rect x="0" y="8" width="1" height="1"/>
+        <rect x="1" y="9" width="1" height="1"/>
+        <rect x="2" y="10" width="1" height="1"/>
+      </g>
+      <g data-part="shade" fill="#ba7808">
+        <rect x="10" y="3" width="1" height="1"/>
+        <rect x="11" y="5" width="1" height="1"/>
+        <rect x="0" y="7" width="12" height="1"/>
+        <rect x="11" y="8" width="1" height="1"/>
+        <rect x="10" y="9" width="1" height="1"/>
+        <rect x="9" y="10" width="1" height="1"/>
+        <rect x="4" y="11" width="4" height="1"/>
+      </g>
+      <g data-part="face" fill="#111114">
+        <rect x="3" y="4" width="1" height="1"/>
+        <rect x="8" y="4" width="1" height="1"/>
+        <rect x="2" y="5" width="3" height="1"/>
+        <rect x="7" y="5" width="3" height="1"/>
+        <rect x="3" y="6" width="1" height="1"/>
+        <rect x="8" y="6" width="1" height="1"/>
+        <rect x="4" y="8" width="4" height="1"/>
+      </g>
+    </g>
+    <text x="324" y="1338" text-anchor="middle" font-size="13" font-weight="600" fill="#18181b">Explorer</text>
+    <text x="324" y="1356" text-anchor="middle" font-size="10.5" fill="#71717a">planet · starstruck · amber</text>
+  </g>
+</svg>

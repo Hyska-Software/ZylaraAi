@@ -10,7 +10,7 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'assets/agent-icons/**/*.test.ts'],
     setupFiles: ['./vitest.setup.ts'],
     reporters: ['default'],
     // The UI suite uses jsdom + user-event; the default 5 s is too tight when

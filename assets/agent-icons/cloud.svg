@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" width="96" height="96" shape-rendering="crispEdges" role="img" aria-labelledby="agent-icon-cloud-title agent-icon-cloud-desc" data-agent-icon="cloud" data-body="cloud" data-expression="cool" data-color="gray">
+  <title id="agent-icon-cloud-title">Cloud — Zylara agent icon</title>
+  <desc id="agent-icon-cloud-desc">12×12 pixel-art agent mascot: body cloud, expression cool, color gray (#c7ccd1).</desc>
+  <g data-part="base" fill="#c7ccd1">
+    <rect x="2" y="1" width="3" height="1"/>
+    <rect x="7" y="1" width="3" height="1"/>
+    <rect x="1" y="2" width="10" height="1"/>
+    <rect x="1" y="3" width="10" height="1"/>
+    <rect x="1" y="4" width="10" height="1"/>
+    <rect x="1" y="5" width="10" height="1"/>
+    <rect x="1" y="6" width="10" height="1"/>
+    <rect x="1" y="7" width="10" height="1"/>
+    <rect x="1" y="8" width="10" height="1"/>
+    <rect x="1" y="9" width="10" height="1"/>
+    <rect x="2" y="10" width="8" height="1"/>
+  </g>
+  <g data-part="highlight" fill="#dadde1">
+    <rect x="2" y="0" width="2" height="1"/>
+    <rect x="8" y="0" width="2" height="1"/>
+    <rect x="1" y="1" width="1" height="1"/>
+    <rect x="5" y="1" width="2" height="1"/>
+    <rect x="10" y="1" width="1" height="1"/>
+    <rect x="0" y="2" width="1" height="1"/>
+    <rect x="11" y="2" width="1" height="1"/>
+    <rect x="0" y="3" width="1" height="1"/>
+    <rect x="11" y="3" width="1" height="1"/>
+    <rect x="0" y="4" width="1" height="1"/>
+    <rect x="11" y="4" width="1" height="1"/>
+    <rect x="0" y="5" width="1" height="1"/>
+    <rect x="11" y="5" width="1" height="1"/>
+    <rect x="0" y="6" width="1" height="1"/>
+    <rect x="11" y="6" width="1" height="1"/>
+    <rect x="0" y="7" width="1" height="1"/>
+    <rect x="11" y="7" width="1" height="1"/>
+    <rect x="0" y="8" width="1" height="1"/>
+    <rect x="11" y="8" width="1" height="1"/>
+  </g>
+  <g data-part="face" fill="#111114">
+    <rect x="2" y="4" width="8" height="1"/>
+    <rect x="2" y="5" width="1" height="1"/>
+    <rect x="4" y="5" width="4" height="1"/>
+    <rect x="9" y="5" width="1" height="1"/>
+    <rect x="5" y="7" width="4" height="1"/>
+  </g>
+</svg>
