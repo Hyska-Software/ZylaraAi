@@ -1,6 +1,6 @@
 # ZylaraAI — provedor nativo, créditos e API
 
-O **ZylaraAI** é o provedor nativo do Zylara: modelos de fronteira (OpenAI, Anthropic, Google) + DeepSeek e Kimi, pagos com créditos em dólar (1 crédito = US$ 1,00) pelo preço de tabela de cada modelo. A API Rust vive em [`zylara-api/`](../zylara-api/README.md) e o contrato HTTP em [`zylara-api/docs/API.md`](../zylara-api/docs/API.md).
+O **ZylaraAI** é o provedor nativo do Zylara: modelos de fronteira (OpenAI, Anthropic, Google) + DeepSeek e Kimi, pagos com créditos em dólar (1 crédito = US$ 1,00) pelo preço de tabela de cada modelo. A API Rust vive no repositório [`Hyska-Software/zylara-api`](https://github.com/Hyska-Software/zylara-api) (diretório local `zylara-api/`) e o contrato HTTP em [`docs/API.md`](https://github.com/Hyska-Software/zylara-api/blob/main/docs/API.md).
 
 ## 1. Como o app se integra
 
@@ -24,7 +24,7 @@ O **ZylaraAI** é o provedor nativo do Zylara: modelos de fronteira (OpenAI, Ant
 4. **Uso**: o usuário escolhe o ZylaraAI no seletor como qualquer provedor e conversa normalmente. O gateway debita créditos pelo uso real (input, cache, output) com o preço sincronizado; a aba Uso mostra gasto, requisições, tokens, falhas, gráfico diário e tabela com filtros de período/modelo/provedor/status.
 5. **Cota**: limite mensal (opcional) e alerta de saldo baixo são salvos no servidor (`PATCH /v1/account/quota`) e aplicados antes de cada requisição.
 
-## 2. API (`zylara-api/`)
+## 2. API (repositório [`zylara-api`](https://github.com/Hyska-Software/zylara-api))
 
 Crate Rust independente (Axum 0.8 + SQLx/Postgres 17). Ver README para Docker, Google OAuth, Stripe e sync.
 

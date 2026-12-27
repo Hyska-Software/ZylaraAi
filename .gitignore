@@ -37,4 +37,5 @@ ci-artifacts/
 dist-test/
 release-download/
 
-zylara-api/target
+# zylara-api é um repositório próprio (Hyska-Software/zylara-api)
+zylara-api/
