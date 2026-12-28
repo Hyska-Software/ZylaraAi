@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import type { McpStatus } from '@/lib/types';
 
@@ -97,14 +97,24 @@ describe('McpTab', () => {
       screen.getByText(/1 servidor configurado · 1 tool disponível · Atualizado às/),
     ).toBeTruthy();
     expect(screen.getByText('Conectado')).toBeTruthy();
-    expect(screen.getAllByText('1 tool')).toHaveLength(2);
+    expect(screen.getAllByText('1 tool')).toHaveLength(1);
     expect(screen.getByText('Protocolo 2025-06-18')).toBeTruthy();
     expect(
       screen.getByText('npx -y @modelcontextprotocol/server-filesystem'),
     ).toBeTruthy();
     expect(screen.getByText('Chaves de ambiente: API_KEY')).toBeTruthy();
-    expect(await screen.findByText('read_file')).toBeTruthy();
-    expect(screen.getByText('Read a file from disk')).toBeTruthy();
+    expect(screen.queryByText('read_file')).toBeNull();
+
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Ver tools disponíveis dos servidores MCP (1)',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    const panel = within(dialog);
+    expect(panel.getByText('Tools disponíveis')).toBeTruthy();
+    expect(panel.getByText('read_file')).toBeTruthy();
+    expect(panel.getByText('Read a file from disk')).toBeTruthy();
     expect(mocks.mcpRefresh).toHaveBeenCalledTimes(1);
   });
 
@@ -193,7 +203,7 @@ describe('McpTab', () => {
     expect(screen.queryByText('Atualizando conexões…')).toBeNull();
   });
 
-  it('agrupa e filtra tools descobertas por servidor', async () => {
+  it('agrupa e filtra tools disponíveis por servidor no modal', async () => {
     const full = status({
       servers: [fsServer, { ...fsServer, name: 'github' }],
       tools: [
@@ -216,28 +226,54 @@ describe('McpTab', () => {
 
     render(<McpTab />);
 
-    expect(await screen.findByText('read_file')).toBeTruthy();
-    expect(screen.getByText('create_issue')).toBeTruthy();
-    expect(screen.getByText('2 tools')).toBeTruthy();
-
-    const filter = screen.getByLabelText('Filtrar tools descobertas');
-    fireEvent.change(filter, { target: { value: 'issue' } });
-    expect(screen.getByText('create_issue')).toBeTruthy();
+    expect(await screen.findByText('Todos os servidores ativos estão conectados')).toBeTruthy();
     expect(screen.queryByText('read_file')).toBeNull();
-    expect(screen.getByText('1 de 2 tools')).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ver tools disponíveis dos servidores MCP (2)' }),
+    );
+    const panel = within(await screen.findByRole('dialog'));
+    expect(panel.getByText('Tools disponíveis')).toBeTruthy();
+    expect(panel.getByText('read_file')).toBeTruthy();
+    expect(panel.getByText('create_issue')).toBeTruthy();
+    expect(panel.getByRole('heading', { name: 'fs' })).toBeTruthy();
+    expect(panel.getByRole('heading', { name: 'github' })).toBeTruthy();
+    expect(panel.getByText('2 tools')).toBeTruthy();
+
+    const filter = panel.getByLabelText('Filtrar tools descobertas');
+    fireEvent.change(filter, { target: { value: 'issue' } });
+    expect(panel.getByText('create_issue')).toBeTruthy();
+    expect(panel.queryByText('read_file')).toBeNull();
+    expect(panel.queryByRole('heading', { name: 'fs' })).toBeNull();
+    expect(panel.getByText('1 de 2 tools')).toBeTruthy();
 
     fireEvent.change(filter, { target: { value: 'nothing-here' } });
     expect(
-      screen.getByText('Nenhuma tool corresponde a "nothing-here".'),
+      panel.getByText('Nenhuma tool corresponde a "nothing-here".'),
     ).toBeTruthy();
+  });
+
+  it('abre o modal de tools com estado vazio quando não há servidores', async () => {
+    render(<McpTab />);
+    await screen.findByText(/Nenhum servidor MCP configurado/);
+    expect(
+      screen.queryByText('Adicione um servidor MCP para descobrir e usar tools.'),
+    ).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ver tools disponíveis dos servidores MCP (0)' }),
+    );
+    const panel = within(await screen.findByRole('dialog'));
+    expect(panel.getByText('Tools disponíveis')).toBeTruthy();
+    expect(
+      panel.getByText('Adicione um servidor MCP para descobrir e usar tools.'),
+    ).toBeTruthy();
+    expect(panel.queryByLabelText('Filtrar tools descobertas')).toBeNull();
   });
 
   it('cria servidor com argumentos por linha e variáveis de ambiente', async () => {
     render(<McpTab />);
     await screen.findByText(/Nenhum servidor MCP configurado/);
-    expect(
-      screen.getByText('Adicione um servidor MCP para descobrir e usar tools.'),
-    ).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar servidor' }));
     fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'github' } });

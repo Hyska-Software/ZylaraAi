@@ -367,6 +367,8 @@
       "refresh": "Actualizar conexiones",
       "refreshAria": "Actualizar conexiones de los servidores MCP",
       "add": "Añadir servidor",
+      "viewTools": "Ver herramientas ({{count}})",
+      "viewToolsAria": "Ver herramientas disponibles de los servidores MCP ({{count}})",
       "empty": "Ningún servidor MCP configurado",
       "emptyHint": "Añade un servidor local (stdio) o remoto (HTTP) para exponer herramientas a Chat, Code y Agentes.",
       "loading": "Cargando servidores MCP…",
@@ -423,8 +425,8 @@
       "removeConfirmBody": "El servidor se elimina de mcp.json y sus credenciales guardadas se borran."
     },
     "tools": {
-      "title": "Herramientas descubiertas",
-      "description": "Herramientas expuestas actualmente a los agentes y a las sesiones por los servidores conectados.",
+      "title": "Herramientas disponibles",
+      "description": "Herramientas expuestas por los servidores MCP conectados, agrupadas por servidor.",
       "empty": "Ninguna herramienta expuesta por los servidores conectados.",
       "emptyNoServers": "Añade un servidor MCP para descubrir y usar herramientas.",
       "emptyAllDisabled": "Activa un servidor para descubrir y usar herramientas.",

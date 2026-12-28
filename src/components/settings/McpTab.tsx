@@ -11,6 +11,7 @@ import {
   Server,
   Trash2,
   TriangleAlert,
+  Wrench,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -22,6 +23,7 @@ import type {
   McpServerStatus,
   McpServerSummary,
   McpStatus,
+  McpToolSummary,
   McpTransportKind,
 } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -599,6 +601,202 @@ function McpServerDialog({
   );
 }
 
+function McpToolsDialog({
+  open,
+  onOpenChange,
+  servers,
+  tools,
+  refreshing,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  servers: McpServerSummary[];
+  tools: McpToolSummary[];
+  refreshing: boolean;
+}) {
+  const { t } = useTranslation('settings');
+  const [query, setQuery] = useState('');
+
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const filteredTools = normalizedQuery
+    ? tools.filter((tool) =>
+        [tool.name, tool.description, tool.server, tool.wireName]
+          .join(' ')
+          .toLocaleLowerCase()
+          .includes(normalizedQuery),
+      )
+    : tools;
+  const groupedTools = new Map<string, McpToolSummary[]>();
+  for (const tool of filteredTools) {
+    const group = groupedTools.get(tool.server);
+    if (group) group.push(tool);
+    else groupedTools.set(tool.server, [tool]);
+  }
+  const serverByName = new Map(servers.map((server) => [server.name, server]));
+  const orderedGroups: Array<[string, McpToolSummary[]]> = [];
+  for (const server of servers) {
+    const group = groupedTools.get(server.name);
+    if (group) orderedGroups.push([server.name, group]);
+  }
+  for (const [name, group] of groupedTools) {
+    if (!serverByName.has(name)) orderedGroups.push([name, group]);
+  }
+
+  const configuredCount = servers.length;
+  const activeCount = servers.filter((server) => server.enabled).length;
+  const connectedCount = servers.filter((server) => server.status === 'connected').length;
+  let emptyText = t('mcp.tools.empty');
+  if (refreshing) emptyText = t('mcp.tools.emptyRefreshing');
+  else if (configuredCount === 0) emptyText = t('mcp.tools.emptyNoServers');
+  else if (activeCount === 0) emptyText = t('mcp.tools.emptyAllDisabled');
+  else if (connectedCount === 0) emptyText = t('mcp.tools.emptyNotConnected');
+
+  const setOpen = (next: boolean) => {
+    if (!next) setQuery('');
+    onOpenChange(next);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent size="lg" className="p-0">
+        <DialogHeader className="gap-1 pr-12">
+          <DialogTitle>{t('mcp.tools.title')}</DialogTitle>
+          <DialogDescription>{t('mcp.tools.description')}</DialogDescription>
+        </DialogHeader>
+
+        {tools.length === 0 ? (
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+            <span
+              aria-hidden
+              className="flex size-10 items-center justify-center rounded-xl bg-surface-hover text-foreground-muted"
+            >
+              {refreshing ? (
+                <Spinner size="sm" />
+              ) : (
+                <Wrench className="size-4" strokeWidth={1.75} />
+              )}
+            </span>
+            <p className="max-w-[420px] text-xs leading-relaxed text-foreground-muted">
+              {emptyText}
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="flex shrink-0 items-center gap-2 px-6 pb-3 pt-1">
+              <div className="relative min-w-0 flex-1">
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-foreground-subtle"
+                />
+                <Input
+                  value={query}
+                  spellCheck={false}
+                  placeholder={t('mcp.tools.searchPlaceholder')}
+                  aria-label={t('mcp.tools.searchAria')}
+                  className="pl-9"
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </div>
+              <span className="shrink-0 text-[11px] tabular-nums text-foreground-subtle">
+                {normalizedQuery
+                  ? t('mcp.tools.filteredCount', {
+                      shown: filteredTools.length,
+                      total: tools.length,
+                    })
+                  : t('mcp.tools.count', { count: tools.length })}
+              </span>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-4">
+              {filteredTools.length === 0 ? (
+                <p className="py-6 text-center text-xs leading-relaxed text-foreground-muted">
+                  {t('mcp.tools.noResults', { query: query.trim() })}
+                </p>
+              ) : (
+                <div className="space-y-5">
+                  {orderedGroups.map(([serverName, groupTools]) => {
+                    const server = serverByName.get(serverName);
+                    const isHttp = (server?.transport ?? 'stdio') === 'http';
+                    const updating = refreshing && Boolean(server?.enabled);
+                    return (
+                      <section key={serverName} className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            aria-hidden
+                            className={cn(
+                              'flex size-6 shrink-0 items-center justify-center rounded-lg',
+                              updating
+                                ? 'bg-accent-soft text-accent'
+                                : statusTileTone(server?.status ?? 'idle'),
+                            )}
+                          >
+                            {isHttp ? (
+                              <Globe className="size-3.5" strokeWidth={1.75} />
+                            ) : (
+                              <Server className="size-3.5" strokeWidth={1.75} />
+                            )}
+                          </span>
+                          <h3 className="text-[13px] font-semibold tracking-tight text-foreground">
+                            {serverName}
+                          </h3>
+                          {server ? (
+                            <>
+                              {updating ? (
+                                <Badge tone="outline">
+                                  <Spinner size="xs" />
+                                  {t('mcp.servers.updating')}
+                                </Badge>
+                              ) : (
+                                <Badge tone={STATUS_TONE[server.status]}>
+                                  {t(`mcp.servers.status.${server.status}`)}
+                                </Badge>
+                              )}
+                              <Badge tone="neutral">
+                                {t(isHttp ? 'mcp.form.transportHttp' : 'mcp.form.transportStdio')}
+                              </Badge>
+                            </>
+                          ) : null}
+                          <Badge tone="neutral">
+                            {t('mcp.tools.count', { count: groupTools.length })}
+                          </Badge>
+                        </div>
+                        <ul className="divide-y divide-border">
+                          {groupTools.map((tool) => (
+                            <li key={tool.wireName} className="py-2.5">
+                              <code
+                                title={tool.wireName}
+                                className="block break-all font-mono text-[12px] font-medium text-foreground"
+                              >
+                                {tool.name}
+                              </code>
+                              <p
+                                title={tool.description}
+                                className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-foreground-muted"
+                              >
+                                {tool.description}
+                              </p>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        <DialogFooter>
+          <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+            {t('common:actions.close')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /**
  * Settings → MCP: configures stdio MCP servers without ever receiving env
  * values back from the backend. Discovery/status is cached; the page refreshes
@@ -610,7 +808,7 @@ export function McpTab() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
-  const [toolQuery, setToolQuery] = useState('');
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [busyServer, setBusyServer] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
@@ -796,27 +994,6 @@ export function McpTab() {
     summaryHint = parts.join(' · ');
   }
 
-  const normalizedQuery = toolQuery.trim().toLocaleLowerCase();
-  const filteredTools = normalizedQuery
-    ? tools.filter((tool) =>
-        [tool.name, tool.description, tool.server, tool.wireName]
-          .join(' ')
-          .toLocaleLowerCase()
-          .includes(normalizedQuery),
-      )
-    : tools;
-  const groupedTools = new Map<string, typeof tools>();
-  for (const tool of filteredTools) {
-    const group = groupedTools.get(tool.server);
-    if (group) group.push(tool);
-    else groupedTools.set(tool.server, [tool]);
-  }
-  let toolsEmptyText = t('mcp.tools.empty');
-  if (refreshing) toolsEmptyText = t('mcp.tools.emptyRefreshing');
-  else if (configuredCount === 0) toolsEmptyText = t('mcp.tools.emptyNoServers');
-  else if (activeCount === 0) toolsEmptyText = t('mcp.tools.emptyAllDisabled');
-  else if (connectedCount === 0) toolsEmptyText = t('mcp.tools.emptyNotConnected');
-
   return (
     <div className="flex flex-col gap-6">
       <SettingsSection
@@ -851,6 +1028,17 @@ export function McpTab() {
               </div>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                leftIcon={<Wrench aria-hidden className="size-4" />}
+                aria-label={t('mcp.servers.viewToolsAria', { count: tools.length })}
+                disabled={!status}
+                onClick={() => setToolsOpen(true)}
+              >
+                {t('mcp.servers.viewTools', { count: tools.length })}
+              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -1208,92 +1396,13 @@ export function McpTab() {
         </div>
       </SettingsSection>
 
-      {status ? (
-        <SettingsSection
-          title={t('mcp.tools.title')}
-          description={t('mcp.tools.description')}
-        >
-          <SettingsBlock className="py-3">
-            {tools.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 py-6 text-center">
-                <span
-                  aria-hidden
-                  className="flex size-9 items-center justify-center rounded-xl bg-surface-hover text-foreground-muted"
-                >
-                  {refreshing ? (
-                    <Spinner size="sm" />
-                  ) : (
-                    <Server className="size-4" strokeWidth={1.75} />
-                  )}
-                </span>
-                <p className="max-w-[460px] text-xs leading-relaxed text-foreground-muted">
-                  {toolsEmptyText}
-                </p>
-              </div>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center gap-2 pb-3">
-                  <div className="relative min-w-[200px] flex-1">
-                    <Search
-                      aria-hidden
-                      className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-foreground-subtle"
-                    />
-                    <Input
-                      value={toolQuery}
-                      spellCheck={false}
-                      placeholder={t('mcp.tools.searchPlaceholder')}
-                      aria-label={t('mcp.tools.searchAria')}
-                      className="h-8 pl-8 pr-3 text-[12px]"
-                      onChange={(event) => setToolQuery(event.target.value)}
-                    />
-                  </div>
-                  <span className="shrink-0 text-[11px] tabular-nums text-foreground-subtle">
-                    {normalizedQuery
-                      ? t('mcp.tools.filteredCount', {
-                          shown: filteredTools.length,
-                          total: tools.length,
-                        })
-                      : t('mcp.tools.count', { count: tools.length })}
-                  </span>
-                </div>
-                {filteredTools.length === 0 ? (
-                  <p className="py-3 text-xs leading-relaxed text-foreground-muted">
-                    {t('mcp.tools.noResults', { query: toolQuery.trim() })}
-                  </p>
-                ) : (
-                  <div className="space-y-4">
-                    {Array.from(groupedTools.entries()).map(([server, groupTools]) => (
-                      <div key={server} className="space-y-1">
-                        <div className="flex items-center gap-1.5">
-                          <h4 className="text-[12px] font-semibold tracking-tight text-foreground">
-                            {server}
-                          </h4>
-                          <Badge tone="neutral">{groupTools.length}</Badge>
-                        </div>
-                        <ul className="divide-y divide-border">
-                          {groupTools.map((tool) => (
-                            <li key={tool.wireName} className="py-2">
-                              <code className="block break-all font-mono text-[12px] font-medium text-foreground">
-                                {tool.name}
-                              </code>
-                              <p
-                                title={tool.description}
-                                className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-foreground-muted"
-                              >
-                                {tool.description}
-                              </p>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-          </SettingsBlock>
-        </SettingsSection>
-      ) : null}
+      <McpToolsDialog
+        open={toolsOpen}
+        onOpenChange={setToolsOpen}
+        servers={servers}
+        tools={tools}
+        refreshing={refreshing}
+      />
 
       <McpServerDialog
         open={dialogOpen}

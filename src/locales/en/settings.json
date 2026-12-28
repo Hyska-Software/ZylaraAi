@@ -367,6 +367,8 @@
       "refresh": "Refresh connections",
       "refreshAria": "Refresh MCP server connections",
       "add": "Add server",
+      "viewTools": "View tools ({{count}})",
+      "viewToolsAria": "View available MCP server tools ({{count}})",
       "empty": "No MCP servers configured",
       "emptyHint": "Add a local (stdio) or remote (HTTP) server to expose tools to Chat, Code and Agents.",
       "loading": "Loading MCP servers…",
@@ -423,8 +425,8 @@
       "removeConfirmBody": "The server is removed from mcp.json and its stored credentials are removed."
     },
     "tools": {
-      "title": "Discovered tools",
-      "description": "Tools currently exposed to agents and sessions by connected servers.",
+      "title": "Available tools",
+      "description": "Tools exposed by connected MCP servers, grouped by server.",
       "empty": "No tools exposed by the connected servers.",
       "emptyNoServers": "Add an MCP server to discover and use tools.",
       "emptyAllDisabled": "Enable a server to discover and use tools.",
