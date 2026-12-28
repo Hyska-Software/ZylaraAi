@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Check, Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { formatContextWindow, formatPrice } from '@/lib/catalog';
+import { formatContextWindow, formatPrice, isModelBlocked } from '@/lib/catalog';
 import { modelKey, type ModelListEntry } from '@/lib/modelMenu';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui';
@@ -60,7 +60,7 @@ export const ModelRow = React.forwardRef<HTMLDivElement, ModelRowProps>(function
   const { model } = entry;
   const { t } = useTranslation('models');
   const compact = variant === 'compact';
-  const unavailable = model.status === 'unavailable';
+  const unavailable = isModelBlocked(model);
 
   return (
     <div className={cn('group/row relative', className)}>
@@ -70,7 +70,13 @@ export const ModelRow = React.forwardRef<HTMLDivElement, ModelRowProps>(function
         role="option"
         aria-selected={selected}
         aria-disabled={unavailable || undefined}
-        title={unavailable ? t('detail.unavailableTitle') : undefined}
+        title={
+          unavailable
+            ? model.status === 'disabled'
+              ? t('detail.disabledTitle')
+              : t('detail.unavailableTitle')
+            : undefined
+        }
         data-active={active || undefined}
         data-selected={selected || undefined}
         onMouseEnter={onActivate}

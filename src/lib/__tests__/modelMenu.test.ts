@@ -353,6 +353,21 @@ describe('flattenGroups / firstSelectable', () => {
     expect(entry?.model.status).not.toBe('unavailable');
     expect(firstSelectable([])).toBeNull();
   });
+
+  it('hides disabled-provider models from the compact list and skips them as preferred', () => {
+    const disabled = syntheticModel({ id: 'modelo-desativado', status: 'disabled' });
+    const available = syntheticModel({ id: 'modelo-ativo' });
+    const provider = syntheticProvider([disabled, available]);
+    const groups = buildModelGroups([provider], {
+      providerId: provider.id,
+      includeUnavailable: true,
+    });
+    expect(groupIds(groups)).toEqual(['modelo-desativado', 'modelo-ativo']);
+    expect(firstSelectable(groups, 'teste:modelo-desativado')?.model.id).toBe('modelo-ativo');
+    const hidden = buildModelGroups([provider], { providerId: provider.id });
+    expect(groupIds(hidden)).toEqual(['modelo-ativo']);
+    expect(modelStatusNote(disabled)).toContain('desativado');
+  });
 });
 
 describe('thinkingOptions', () => {

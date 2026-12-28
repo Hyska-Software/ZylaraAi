@@ -45,6 +45,7 @@ const COMPACT_LINES: readonly ModelDetailLineId[] = [
 
 const STATUS_TONES: Record<string, string> = {
   unavailable: 'bg-danger-soft text-danger ring-1 ring-inset ring-danger/25',
+  disabled: 'bg-danger-soft text-danger ring-1 ring-inset ring-danger/25',
   beta: 'bg-warning-soft text-warning ring-1 ring-inset ring-warning/25',
   free: 'bg-success-soft text-success ring-1 ring-inset ring-success/25',
 };
@@ -199,11 +200,13 @@ export function ModelDetailPanel({
               )}
               title={details.statusNote}
             >
-              {model.status === 'unavailable'
-                ? translate('badges.unavailable')
-                : model.status === 'free'
-                  ? translate('badges.free')
-                  : translate('badges.preview')}
+              {model.status === 'disabled'
+                ? translate('badges.disabled')
+                : model.status === 'unavailable'
+                  ? translate('badges.unavailable')
+                  : model.status === 'free'
+                    ? translate('badges.free')
+                    : translate('badges.preview')}
             </span>
           ) : null}
         </div>

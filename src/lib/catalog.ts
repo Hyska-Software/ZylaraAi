@@ -302,6 +302,11 @@ export function formatPrice(cost?: ModelInfo['cost']): string {
   return t('models:price.pair', { input: fmt(cost.input), output: fmt(cost.output) });
 }
 
+/** Gateway models that cannot be selected/used (unavailable or provider disabled). */
+export function isModelBlocked(model: Pick<ModelInfo, 'status'>): boolean {
+  return model.status === 'unavailable' || model.status === 'disabled';
+}
+
 export function modelBadges(model: ModelInfo): string[] {
   const badges: string[] = [];
   if (model.status === 'free') badges.push(t('models:badges.free'));
@@ -309,7 +314,8 @@ export function modelBadges(model: ModelInfo): string[] {
   if (model.reasoningOptions.length) badges.push(t('models:badges.reasoning'));
   if (model.openWeights) badges.push(t('models:badges.open'));
   if (model.status === 'beta') badges.push(t('models:badges.preview'));
-  if (model.status === 'unavailable') badges.push(t('models:badges.unavailable'));
+  if (model.status === 'disabled') badges.push(t('models:badges.disabled'));
+  else if (model.status === 'unavailable') badges.push(t('models:badges.unavailable'));
   return badges;
 }
 

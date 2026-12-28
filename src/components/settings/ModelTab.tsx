@@ -5,6 +5,7 @@ import {
   defaultReasoningFor,
   formatContextWindow,
   formatPrice,
+  isModelBlocked,
   providerAuth,
   providers as catalogProviders,
 } from '@/lib/catalog';
@@ -64,7 +65,7 @@ export function ModelTab() {
   const activeProvider =
     providerList.find((provider) => provider.id === displayProviderId) ?? providerList[0];
   const availableModels = useMemo(
-    () => (activeProvider?.models ?? []).filter((entry) => entry.status !== 'unavailable'),
+    () => (activeProvider?.models ?? []).filter((entry) => !isModelBlocked(entry)),
     [activeProvider],
   );
   const resolvedModelId = availableModels.some((entry) => entry.id === displayModelId)
@@ -110,8 +111,8 @@ export function ModelTab() {
     const provider = providerList.find((entry) => entry.id === providerId);
     if (!provider) return;
     const preferred =
-      provider.models.find((entry) => entry.id === provider.defaultModelId && entry.status !== 'unavailable') ??
-      provider.models.find((entry) => entry.status !== 'unavailable') ??
+      provider.models.find((entry) => entry.id === provider.defaultModelId && !isModelBlocked(entry)) ??
+      provider.models.find((entry) => !isModelBlocked(entry)) ??
       provider.models[0];
     if (!preferred) return;
     commit(provider.id, preferred.id, defaultReasoningFor(preferred));

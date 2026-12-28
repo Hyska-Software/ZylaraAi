@@ -39,7 +39,8 @@
     "reasoning": "Reasoning",
     "open": "Open",
     "preview": "Preview",
-    "unavailable": "Unavailable"
+    "unavailable": "Unavailable",
+    "disabled": "Disabled"
   },
   "capabilities": {
     "free": "Free",
@@ -54,7 +55,9 @@
     "preview": "Preview",
     "previewTitle": "Preview model",
     "unavailable": "Unavailable",
-    "unavailableTitle": "This model is not available on the gateway"
+    "unavailableTitle": "This model is not available on the gateway",
+    "disabled": "Disabled",
+    "disabledTitle": "Provider disabled on the gateway"
   },
   "family": {
     "other": "Other"
@@ -158,6 +161,7 @@
   },
   "status": {
     "unavailable": "Unavailable on the gateway — it cannot be used.",
+    "disabled": "Provider disabled on the gateway — it cannot be used.",
     "beta": "Preview model: it may change or leave the catalog.",
     "free": "Free model on the gateway, with usage limits."
   },
@@ -192,7 +196,8 @@
     "missingKey": "No API key for {{provider}}. Configure it in Settings › Providers.",
     "configure": "Configure",
     "apiKeyNote": "You can also use this provider by pasting an OpenAI API key.",
-    "unavailableTitle": "Unavailable on the gateway — it cannot be used."
+    "unavailableTitle": "Unavailable on the gateway — it cannot be used.",
+    "disabledTitle": "Disabled on the gateway — it cannot be used."
   },
   "row": {
     "favoriteAdd": "Favorite {{name}}",

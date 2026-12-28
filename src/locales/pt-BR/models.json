@@ -39,7 +39,8 @@
     "reasoning": "Raciocínio",
     "open": "Open",
     "preview": "Preview",
-    "unavailable": "Indisponível"
+    "unavailable": "Indisponível",
+    "disabled": "Desativado"
   },
   "capabilities": {
     "free": "Grátis",
@@ -54,7 +55,9 @@
     "preview": "Preview",
     "previewTitle": "Modelo em prévia",
     "unavailable": "Indisponível",
-    "unavailableTitle": "Este modelo não está disponível no gateway"
+    "unavailableTitle": "Este modelo não está disponível no gateway",
+    "disabled": "Desativado",
+    "disabledTitle": "Provedor desativado no gateway"
   },
   "family": {
     "other": "Outros"
@@ -158,6 +161,7 @@
   },
   "status": {
     "unavailable": "Indisponível no gateway — não pode ser usado.",
+    "disabled": "Provedor desativado no gateway — não pode ser usado.",
     "beta": "Modelo em prévia: pode mudar ou sair do catálogo.",
     "free": "Modelo gratuito no gateway, com limites de uso."
   },
@@ -192,7 +196,8 @@
     "missingKey": "Sem chave de API para {{provider}}. Configure em Configurações › Provedores.",
     "configure": "Configurar",
     "apiKeyNote": "Você também pode usar este provedor colando uma API key da OpenAI.",
-    "unavailableTitle": "Indisponível no gateway — não pode ser usado."
+    "unavailableTitle": "Indisponível no gateway — não pode ser usado.",
+    "disabledTitle": "Desativado no gateway — não pode ser usado."
   },
   "row": {
     "favoriteAdd": "Favoritar {{name}}",

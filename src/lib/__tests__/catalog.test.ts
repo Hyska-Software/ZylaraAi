@@ -9,6 +9,7 @@ import {
   getModel,
   getProvider,
   groupByFamily,
+  isModelBlocked,
   modelBadges,
   modelDisplayName,
   providerLabel,
@@ -138,6 +139,14 @@ describe('formatting helpers', () => {
     expect(modelBadges(glm)).toContain('Raciocínio');
     expect(modelBadges(claude)).toContain('Visão');
     expect(modelBadges(gpt)).toContain('Visão');
+  });
+
+  it('labels disabled-provider models and treats them as blocked', () => {
+    const disabled = { ...glm, status: 'disabled' as const };
+    expect(modelBadges(disabled)).toContain('Desativado');
+    expect(isModelBlocked(disabled)).toBe(true);
+    expect(isModelBlocked(glm)).toBe(false);
+    expect(modelBadges({ ...glm, status: 'unavailable' })).toContain('Indisponível');
   });
 
   it('detects attachment support', () => {

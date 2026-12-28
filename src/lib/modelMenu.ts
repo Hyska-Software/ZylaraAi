@@ -15,6 +15,7 @@ import {
   formatContextWindow,
   formatPrice,
   isCuratedProvider,
+  isModelBlocked,
   modelBadges,
   reasoningUi,
 } from './catalog';
@@ -365,7 +366,7 @@ export function buildModelGroups(
       provider,
       models: provider.models.filter((model) => {
         if (hiddenModelKeys?.has(`${provider.id}:${model.id}`)) return false;
-        if (!includeUnavailable && model.status === 'unavailable') return false;
+        if (!includeUnavailable && isModelBlocked(model)) return false;
         if (!modelMatchesFilters(model, filters, favorites, (modelId) => favoriteMatch
           ? favoriteMatch(provider.id, modelId)
           : favoriteEntryMatches(favorites, provider.id, modelId))) {
@@ -440,11 +441,11 @@ export function firstSelectable(
   const entries = flattenGroups(groups);
   if (preferredKey) {
     const preferred = entries.find(
-      (entry) => entryKey(entry) === preferredKey && entry.model.status !== 'unavailable',
+      (entry) => entryKey(entry) === preferredKey && !isModelBlocked(entry.model),
     );
     if (preferred) return preferred;
   }
-  return entries.find((entry) => entry.model.status !== 'unavailable') ?? entries[0] ?? null;
+  return entries.find((entry) => !isModelBlocked(entry.model)) ?? entries[0] ?? null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -851,6 +852,9 @@ export function modelDetails(
 /** Short status note rendered as a warning/info box in the detail panel. */
 export function modelStatusNote(model?: ModelInfo | null): string | null {
   if (!model) return null;
+  if (model.status === 'disabled') {
+    return t('models:status.disabled');
+  }
   if (model.status === 'unavailable') {
     return t('models:status.unavailable');
   }

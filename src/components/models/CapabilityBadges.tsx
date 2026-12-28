@@ -60,7 +60,14 @@ export function capabilitiesOf(model: ModelInfo): Capability[] {
       title: t('models:capabilities.previewTitle'),
     });
   }
-  if (model.status === 'unavailable') {
+  if (model.status === 'disabled') {
+    capabilities.push({
+      id: 'disabled',
+      label: t('models:capabilities.disabled'),
+      tone: 'danger',
+      title: t('models:capabilities.disabledTitle'),
+    });
+  } else if (model.status === 'unavailable') {
     capabilities.push({
       id: 'unavailable',
       label: t('models:capabilities.unavailable'),

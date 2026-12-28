@@ -14,7 +14,7 @@ export type { EditorThemeMode } from './editorSettings';
 /* ------------------------------------------------------------------ */
 
 export type WireProtocol = 'openai-chat' | 'openai-responses' | 'anthropic' | 'google' | 'acp';
-export type ModelStatus = 'stable' | 'beta' | 'free' | 'unavailable';
+export type ModelStatus = 'stable' | 'beta' | 'free' | 'unavailable' | 'disabled';
 
 export interface ReasoningOptionToggle {
   type: 'toggle';

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import {
   defaultReasoningFor,
   findModelIn,
+  isModelBlocked,
   providerAuth,
   providers as catalogProviders,
   reasoningUi,
@@ -106,18 +107,18 @@ function cancelFrame(frame: number): void {
 function selectableIndex(entries: ModelListEntry[], from: number, delta: number): number {
   for (let offset = 1; offset <= entries.length; offset += 1) {
     const index = (((from + delta * offset) % entries.length) + entries.length) % entries.length;
-    if (entries[index].model.status !== 'unavailable') return index;
+    if (!isModelBlocked(entries[index].model)) return index;
   }
   return -1;
 }
 
 function firstSelectableIndex(entries: ModelListEntry[]): number {
-  return entries.findIndex((entry) => entry.model.status !== 'unavailable');
+  return entries.findIndex((entry) => !isModelBlocked(entry.model));
 }
 
 function lastSelectableIndex(entries: ModelListEntry[]): number {
   for (let index = entries.length - 1; index >= 0; index -= 1) {
-    if (entries[index].model.status !== 'unavailable') return index;
+    if (!isModelBlocked(entries[index].model)) return index;
   }
   return -1;
 }
@@ -600,7 +601,7 @@ export function ModelPill({
   };
 
   const handleModelPick = (entry: ModelListEntry) => {
-    if (entry.model.status === 'unavailable') return;
+    if (isModelBlocked(entry.model)) return;
     if (locked) return;
     hideDetails();
     const nextKey = entryKey(entry);

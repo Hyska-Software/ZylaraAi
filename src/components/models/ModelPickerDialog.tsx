@@ -13,6 +13,7 @@ import {
   defaultReasoningFor,
   findModelIn,
   findProviderIn,
+  isModelBlocked,
   providerAuth,
   providers as catalogProviders,
 } from '@/lib/catalog';
@@ -80,9 +81,9 @@ function defaultModelFor(provider?: ProviderInfo): ModelInfo | undefined {
   if (!provider) return undefined;
   return (
     provider.models.find(
-      (model) => model.id === provider.defaultModelId && model.status !== 'unavailable',
+      (model) => model.id === provider.defaultModelId && !isModelBlocked(model),
     ) ??
-    provider.models.find((model) => model.status !== 'unavailable') ??
+    provider.models.find((model) => !isModelBlocked(model)) ??
     provider.models[0]
   );
 }
@@ -260,7 +261,7 @@ function ModelPickerDialogBody({ onClose }: ModelPickerDialogBodyProps) {
     [previewProvider, previewModel, favorites],
   );
   const previewKeyStatus = keyStatusFor(keys, preview.providerId);
-  const previewUnavailable = previewModel?.status === 'unavailable';
+  const previewUnavailable = Boolean(previewModel && isModelBlocked(previewModel));
   const isCurrent =
     preview.providerId === selection.providerId && preview.modelId === selection.modelId;
   const selectedKey = selectionKey(selection);
@@ -359,7 +360,7 @@ function ModelPickerDialogBody({ onClose }: ModelPickerDialogBodyProps) {
   };
 
   const commitEntry = (entry: ModelListEntry) => {
-    if (entry.model.status === 'unavailable') return;
+    if (isModelBlocked(entry.model)) return;
     const same =
       preview.providerId === entry.providerId && preview.modelId === entry.model.id;
     void commitSelection({
