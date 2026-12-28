@@ -1,0 +1,7 @@
+# Overrides de desenvolvimento local (aplicados por qualquer processo que o Cargo
+# execute, inclusive `cargo run` usado por `pnpm app:dev`). Variáveis já presentes
+# no ambiente têm precedência. Builds release ignoram esses valores porque
+# `src-tauri/src/zylara/client.rs` só aceita overrides com `cfg!(debug_assertions)`.
+[env]
+ZYLARA_API_BASE_URL = "http://localhost:8080"
+ZYLARA_WEB_BASE_URL = "http://localhost:3000"

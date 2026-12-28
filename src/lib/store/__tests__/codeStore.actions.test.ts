@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   setCreatorMode: vi.fn(),
   setPermissionMode: vi.fn(),
   respondApproval: vi.fn(),
+  respondQuestion: vi.fn(),
   respondMcpSetup: vi.fn(),
   createGoal: vi.fn(),
   updateGoal: vi.fn(),
@@ -288,6 +289,61 @@ describe('codeStore — ações de plano/aprovação (Fase 0)', () => {
       expect.anything(),
     );
     expect(mocks.getCodeSessionState).toHaveBeenCalledWith('c-1');
+  });
+});
+
+describe('codeStore — respostas de ask_user', () => {
+  const question = {
+    id: 'ask-1',
+    conversationId: 'c-1',
+    toolCallId: 'call-1',
+    createdAt: 1,
+    questions: [
+      {
+        id: 'q1',
+        question: 'Qual banco?',
+        options: [{ label: 'SQLite' }],
+        multiSelect: false,
+      },
+    ],
+  };
+
+  function seedQuestion(): void {
+    useCodeStore.setState({
+      byConversation: {
+        'c-1': { ...emptyCodeSession('c-1'), questions: [question] },
+      },
+    });
+  }
+
+  it('remove o card quando o backend diz que a pergunta já foi resolvida', async () => {
+    seedQuestion();
+    mocks.respondQuestion.mockRejectedValue(
+      new Error('QUESTION_NOT_FOUND: esta pergunta já foi resolvida'),
+    );
+    mocks.getCodeSessionState.mockResolvedValue(sessionState());
+
+    const ok = await useCodeStore.getState().respondQuestion('c-1', 'ask-1', [], true);
+
+    expect(ok).toBe(true);
+    expect(useCodeStore.getState().byConversation['c-1'].questions).toEqual([]);
+    expect(useCodeStore.getState().byConversation['c-1'].questionAnswers['ask-1']).toEqual({
+      answers: [],
+      skipped: true,
+    });
+    expect(mocks.getCodeSessionState).toHaveBeenCalledWith('c-1');
+  });
+
+  it('mantém o card e avisa em falha real de IPC', async () => {
+    seedQuestion();
+    mocks.respondQuestion.mockRejectedValue(new Error('timeout de IPC'));
+
+    const ok = await useCodeStore.getState().respondQuestion('c-1', 'ask-1', [], true);
+
+    expect(ok).toBe(false);
+    expect(useCodeStore.getState().byConversation['c-1'].questions).toHaveLength(1);
+    expect(toast.error).toHaveBeenCalled();
+    expect(mocks.getCodeSessionState).not.toHaveBeenCalled();
   });
 });
 

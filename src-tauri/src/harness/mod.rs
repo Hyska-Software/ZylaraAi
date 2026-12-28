@@ -5046,6 +5046,11 @@ pub async fn run_turn(
             approvals.cancel_for_conversation(&conversation.id);
         }
     }
+    // Nenhuma pergunta (`ask_user`/elicitação ACP) pode sobreviver ao turno;
+    // sem isso um refresh depois do cancelamento ressuscita o card na UI.
+    if let Some(questions) = &deps.questions {
+        questions.cancel_for_conversation(&conversation.id);
+    }
 
     if cancelled {
         emit(&on_event, TurnEvent::Cancelled);

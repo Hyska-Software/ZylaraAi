@@ -49,10 +49,18 @@ impl QuestionRegistry {
     }
 
     /// Resolve um pedido pendente (resposta do usuário).
+    ///
+    /// Devolve `true` quando o pedido existia e foi removido, mesmo que o
+    /// receiver já tenha sido descartado (turno cancelado): nesse caso a
+    /// resposta não tem mais para quem ser entregue, mas o pedido obsoleto
+    /// precisa sumir do snapshot para o card não ficar preso na UI.
     pub fn resolve(&self, response: AskUserResponse) -> bool {
         let pending = self.pending.lock().remove(&response.request_id);
         match pending {
-            Some(entry) => entry.sender.send(response).is_ok(),
+            Some(entry) => {
+                let _ = entry.sender.send(response);
+                true
+            }
             None => false,
         }
     }
@@ -75,7 +83,6 @@ impl QuestionRegistry {
     }
 
     /// Cancela todos os pedidos de uma sessão (fim do turno Code).
-    #[allow(dead_code)]
     pub fn cancel_for_conversation(&self, conversation_id: &str) -> usize {
         let mut pending = self.pending.lock();
         let ids: Vec<String> = pending
@@ -131,7 +138,14 @@ pub async fn request_user_answers(
     }
     let response = tokio::select! {
         biased;
-        _ = cancel.cancelled() => AskUserResponse { request_id: id.clone(), answers: Vec::new(), skipped: true },
+        _ = cancel.cancelled() => {
+            // O `select!` descarta o receiver; removemos o pedido do registry
+            // para que um snapshot posterior (refresh do turno cancelado) não
+            // ressuscite o card de resposta.
+            let skipped = AskUserResponse { request_id: id.clone(), answers: Vec::new(), skipped: true };
+            let _ = registry.resolve(skipped.clone());
+            skipped
+        }
         result = tokio::time::timeout(timeout, receiver) => match result {
             Ok(Ok(response)) => response,
             Ok(Err(_)) => AskUserResponse { request_id: id.clone(), answers: Vec::new(), skipped: true },
@@ -306,6 +320,42 @@ mod tests {
         assert_eq!(registry.cancel_for_conversation("conv-1"), 1);
         let response = rx.await.expect("resposta");
         assert!(response.skipped);
+        assert!(registry.pending_requests().is_empty());
+        assert!(!registry.has_pending("ask-2"));
+    }
+
+    #[test]
+    fn resolve_removes_request_even_when_receiver_is_gone() {
+        let registry = QuestionRegistry::new();
+        let rx = registry.register_request(request("ask-3"));
+        drop(rx);
+        let skipped = AskUserResponse {
+            request_id: "ask-3".to_string(),
+            answers: Vec::new(),
+            skipped: true,
+        };
+        assert!(registry.resolve(skipped.clone()));
+        assert!(!registry.has_pending("ask-3"));
+        assert!(registry.pending_requests().is_empty());
+        assert!(!registry.resolve(skipped));
+    }
+
+    #[tokio::test]
+    async fn cancellation_removes_the_pending_request() {
+        let registry = QuestionRegistry::new();
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+        let response = request_user_answers(
+            &registry,
+            None,
+            request("ask-4"),
+            std::time::Duration::from_secs(60),
+            &cancel,
+        )
+        .await;
+        assert!(response.skipped);
+        assert!(!registry.has_pending("ask-4"));
+        assert!(registry.pending_requests().is_empty());
     }
 
     #[test]

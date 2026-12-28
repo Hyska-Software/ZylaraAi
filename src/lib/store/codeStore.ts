@@ -762,23 +762,36 @@ export const useCodeStore = create<CodeStoreState>()((set, get) => ({
   },
 
   respondQuestion: async (conversationId, requestId, answers, skipped = false) => {
+    const dropQuestion = (record: { answers: AskUserAnswer[]; skipped: boolean }) =>
+      set((state) => ({
+        byConversation: patch(state.byConversation, conversationId, (current) => ({
+          ...current,
+          questions: current.questions.filter((entry) => entry.id !== requestId),
+          questionAnswers: {
+            ...current.questionAnswers,
+            [requestId]: record,
+          },
+        })),
+      }));
     try {
       const ok = await api.respondQuestion(requestId, answers, skipped);
       if (ok) {
-        set((state) => ({
-          byConversation: patch(state.byConversation, conversationId, (current) => ({
-            ...current,
-            questions: current.questions.filter((entry) => entry.id !== requestId),
-            questionAnswers: {
-              ...current.questionAnswers,
-              [requestId]: { answers, skipped },
-            },
-          })),
-        }));
+        dropQuestion({ answers, skipped });
+        return true;
       }
-      return ok;
+      // A pergunta já não existe no backend (turno cancelado/expirado): o card
+      // não pode ficar preso na UI esperando uma resposta que nunca será aceita.
+      dropQuestion({ answers: [], skipped: true });
+      await get().refresh(conversationId);
+      return true;
     } catch (error) {
-      toast.error(t('code:store.answerError'), { description: String(error) });
+      const message = String(error);
+      if (message.includes('QUESTION_NOT_FOUND')) {
+        dropQuestion({ answers: [], skipped: true });
+        await get().refresh(conversationId);
+        return true;
+      }
+      toast.error(t('code:store.answerError'), { description: message });
       return false;
     }
   },
