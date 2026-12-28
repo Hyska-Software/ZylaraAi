@@ -29,11 +29,9 @@ const MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
 const MAX_SSE_BUFFER: usize = 4 * 1024 * 1024;
 const MAX_SSE_EVENTS: usize = 10_000;
 
-/// Dedicated client for MCP HTTP/OAuth:
-/// - installs the aws-lc-rs rustls provider (tests and release builds);
-/// - never follows redirects (bearer tokens must not leak cross-origin).
+/// Dedicated MCP HTTP/OAuth client. Never follows redirects so bearer tokens
+/// cannot leak cross-origin.
 pub(crate) fn build_http_client() -> reqwest::Client {
-    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     reqwest::Client::builder()
         .user_agent(concat!("Zylara/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(20))
@@ -610,6 +608,16 @@ impl HttpTransport {
         extra_headers: &[(String, String)],
         cancel: Option<&CancellationToken>,
     ) -> Result<Value, RpcCallError> {
+        let cancelled = || {
+            RpcCallError::Rpc(RpcFailure::Transport(
+                "MCP_CANCELLED: request cancelled".to_string(),
+            ))
+        };
+        // A tool call may have side effects as soon as the server receives it.
+        if cancel.is_some_and(CancellationToken::is_cancelled) {
+            return Err(cancelled());
+        }
+
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let body = json!({
             "jsonrpc": "2.0",
@@ -660,7 +668,8 @@ impl HttpTransport {
         };
         let result = match cancel {
             Some(cancel) => tokio::select! {
-                _ = cancel.cancelled() => return Err(RpcCallError::Rpc(RpcFailure::Transport("MCP_CANCELLED: request cancelled".to_string()))),
+                biased;
+                _ = cancel.cancelled() => return Err(cancelled()),
                 result = tokio::time::timeout(REQUEST_TIMEOUT, work) => match result {
                     Ok(result) => result,
                     Err(_) => return Err(RpcCallError::Timeout { method: method.to_string(), seconds: REQUEST_TIMEOUT.as_secs() }),
@@ -961,6 +970,37 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn startup_http_client_follows_redirects_but_mcp_client_does_not() {
+        use crate::mcp::test_support::{MockResponse, MockServer};
+
+        let startup_http = crate::http::client();
+        let mcp_http = build_http_client();
+        let server = MockServer::start(|request| match request.path.as_str() {
+            "/redirect" => MockResponse::empty(302).header("Location", "/target"),
+            "/target" => MockResponse::empty(200),
+            _ => MockResponse::empty(404),
+        })
+        .await;
+        let url = server.url("/redirect");
+        let response = startup_http
+            .get(&url)
+            .timeout(Duration::from_secs(2))
+            .send()
+            .await
+            .expect("shared HTTP request");
+        assert_eq!(response.status(), reqwest::StatusCode::OK);
+        assert_eq!(response.url().path(), "/target");
+
+        let response = mcp_http
+            .get(&url)
+            .timeout(Duration::from_secs(2))
+            .send()
+            .await
+            .expect("MCP HTTP request");
+        assert_eq!(response.status(), reqwest::StatusCode::FOUND);
+    }
+
+    #[tokio::test]
     async fn modern_http_manager_connects_lists_and_calls_with_required_headers() {
         use crate::mcp::test_support::{MockResponse, MockServer};
         use crate::mcp::{McpManager, McpServerInput, McpTransportKind};
@@ -1079,7 +1119,12 @@ mod tests {
             .call("mcp__remote__run", json!({ "region": "us-west1" }), Some(&cancelled))
             .await
             .expect_err("cancelled call");
-        assert!(error.contains("MCP_CANCELLED"), "{error}");
+        assert!(error.starts_with("MCP_CANCELLED:"), "{error}");
+        assert_eq!(
+            observed.lock().as_slice(),
+            recorded.as_slice(),
+            "a pre-cancelled tool call must not reach the server"
+        );
     }
 
     #[tokio::test]

@@ -34,7 +34,8 @@ getrandom = "0.2"
 tokio = { version = "1", features = ["full"] }
 futures-util = "0.3"
 reqwest = { version = "0.12", default-features = false, features = [
-  "rustls-tls-webpki-roots-no-provider",
+  # Default HTTP clients must work before any subsystem initializes.
+  "rustls-tls",
   "json",
   "stream",
   "blocking",
@@ -114,11 +115,6 @@ rubato = "5.1"
 audioadapter-buffers = "5.1"
 unicode-segmentation = "1"
 whisper-rs = "0.16"
-
-[dev-dependencies]
-# Process-wide test initializer for the rustls provider (reqwest is built with
-# `rustls-tls-webpki-roots-no-provider`; see lib.rs).
-ctor = "1"
 
 [profile.dev]
 incremental = true
