@@ -33,6 +33,9 @@ pub(crate) const AUTH_CONNECT_TIMEOUT: Duration = Duration::from_secs(180);
 /// Timeout for the modern `server/discover` backward-compatibility probe.
 const MODERN_PROBE_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_STDERR_LINES: usize = 40;
+/// Console children of the GUI binary must not allocate a visible window.
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 pub(crate) struct HandshakeResult {
     pub protocol: NegotiatedProtocol,
@@ -248,6 +251,10 @@ impl StdioTransport {
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .kill_on_drop(true);
+        #[cfg(windows)]
+        {
+            command.creation_flags(CREATE_NO_WINDOW);
+        }
         #[cfg(unix)]
         {
             command.process_group(0);
@@ -716,7 +723,6 @@ pub(crate) fn kill_child_tree(child: &mut tokio::process::Child) {
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             let mut command = std::process::Command::new("taskkill");
             command
                 .args(["/PID", &pid.to_string(), "/T", "/F"])

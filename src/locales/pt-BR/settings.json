@@ -362,13 +362,38 @@
   "mcp": {
     "servers": {
       "title": "Servidores MCP",
-      "description": "Servidores stdio do Model Context Protocol disponíveis no Chat, no Code e nos Agentes. Cada servidor roda como processo local e expõe as tools como mcp__<servidor>__<tool>.",
+      "description": "Servidores do Model Context Protocol (stdio local ou HTTP remoto) disponíveis no Chat, no Code e nos Agentes. Cada servidor expõe suas tools como mcp__<servidor>__<tool>.",
       "configPath": "Arquivo de configuração",
       "refresh": "Atualizar conexões",
       "refreshAria": "Atualizar conexões dos servidores MCP",
       "add": "Adicionar servidor",
-      "empty": "Nenhum servidor MCP configurado. Adicione um servidor para expor as tools aos agentes e às sessões.",
+      "empty": "Nenhum servidor MCP configurado",
+      "emptyHint": "Adicione um servidor local (stdio) ou remoto (HTTP) para expor tools ao Chat, ao Code e aos Agentes.",
       "loading": "Carregando servidores MCP…",
+      "updating": "Atualizando…",
+      "summary": {
+        "noServers": "Nenhum servidor configurado",
+        "allDisabled": "Todos os servidores estão desativados",
+        "ready": "Todos os servidores ativos estão conectados",
+        "partial": "{{connected}} de {{total}} servidores ativos conectados",
+        "noneConnected": "Nenhum servidor ativo conectado",
+        "refreshing": "Atualizando conexões…",
+        "refreshingHint": "Verificando processos locais e endpoints remotos. Pode levar alguns segundos.",
+        "lastUpdated": "Atualizado às {{time}}",
+        "loadFailed": "Não foi possível carregar o status",
+        "loadFailedHint": "Use Atualizar conexões para tentar novamente."
+      },
+      "configuredCount_one": "{{count}} servidor configurado",
+      "configuredCount_other": "{{count}} servidores configurados",
+      "toolsAvailable_one": "{{count}} tool disponível",
+      "toolsAvailable_other": "{{count}} tools disponíveis",
+      "hints": {
+        "disabled": "Desativado: não é iniciado e não expõe tools.",
+        "idle": "Ainda não testado. Atualize as conexões para conectar.",
+        "authRequired": "Faça login para autorizar este servidor e descobrir as tools.",
+        "errorTitle": "Falha ao conectar",
+        "error": "Verifique o comando, o diretório de trabalho e as credenciais; depois, use Atualizar conexões."
+      },
       "configError": "Não foi possível ler mcp.json: {{error}}. Ao salvar um servidor, uma cópia de segurança é gravada em mcp.json.bak antes da sobrescrita.",
       "status": {
         "idle": "Não testado",
@@ -393,12 +418,24 @@
       "editAria": "Editar servidor MCP {{name}}",
       "removeAria": "Remover servidor MCP {{name}}",
       "confirmRemove": "Confirmar remoção",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "removeConfirmTitle": "Remover {{name}}?",
+      "removeConfirmBody": "O servidor sai do mcp.json e as credenciais salvas dele são removidas."
     },
     "tools": {
       "title": "Tools descobertas",
       "description": "Tools expostas atualmente aos agentes e às sessões pelos servidores conectados.",
-      "empty": "Nenhuma tool descoberta ainda. Atualize as conexões depois de iniciar um servidor."
+      "empty": "Nenhuma tool exposta pelos servidores conectados.",
+      "emptyNoServers": "Adicione um servidor MCP para descobrir e usar tools.",
+      "emptyAllDisabled": "Ative um servidor para descobrir e usar tools.",
+      "emptyRefreshing": "Descobrindo tools dos servidores conectados…",
+      "emptyNotConnected": "Nenhum servidor conectado está expondo tools. Resolva os erros ou faça login e atualize as conexões.",
+      "searchPlaceholder": "Filtrar por nome ou descrição…",
+      "searchAria": "Filtrar tools descobertas",
+      "count_one": "{{count}} tool",
+      "count_other": "{{count}} tools",
+      "filteredCount": "{{shown}} de {{total}} tools",
+      "noResults": "Nenhuma tool corresponde a \"{{query}}\"."
     },
     "form": {
       "addTitle": "Adicionar servidor MCP",
@@ -465,7 +502,9 @@
     },
     "oauth": {
       "waiting": "Aguardando o login no navegador…",
+      "waitingFor": "Aguardando o login de {{name}} no navegador…",
       "openLink": "Abrir link de login",
+      "openFailed": "Não foi possível abrir o navegador automaticamente. Use o botão abaixo.",
       "connect": "Entrar com OAuth",
       "signOut": "Sair",
       "success": "Servidor MCP {{name}} autenticado."

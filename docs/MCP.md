@@ -14,7 +14,7 @@ Zylara targets the transports and protocol eras used by current agent-facing MCP
 | Modern protocol | `2026-07-28` stateless: no handshake, `server/discover` probe, per-request `_meta.io.modelcontextprotocol/{protocolVersion,clientInfo,clientCapabilities}`, `resultType`, `MCP-Protocol-Version`/`Mcp-Method`/`Mcp-Name`/`Mcp-Param-*` headers |
 | Auth | None, static secret headers (API keys/bearer), OAuth 2.1: Protected Resource Metadata (RFC 9728), AS metadata (RFC 8414 / OIDC discovery with exact `issuer` check), pre-registered client or Dynamic Client Registration (`application_type: "native"`), PKCE S256 (required), loopback redirect, RFC 8707 `resource`, RFC 9207 `iss`, refresh tokens, 401 retry once, `insufficient_scope` surfaces auth-required |
 | Tools | Pagination, JSON/SSE, `structuredContent` fallback, `isError`, `x-mcp-header` validation/extraction (invalid tools excluded on HTTP), Base64 header encoding sentinel, cancellation (`notifications/cancelled` on stdio; closing the response stream on HTTP), `notifications/tools/list_changed` cache invalidation |
-| UI / agent | Settings → MCP (stdio/HTTP, URL, secret headers, OAuth sign-in/sign-out, protocol/auth badges); `mcp_manage` (`transport`, `url`, `header_requirements`); setup card OAuth flow that keeps the pending request until login + save/test succeed |
+| UI / agent | Settings → MCP: connection summary (active/connected counts, status chips, last refresh), explicit refreshing state, per-server transport/status tiles, error and sign-in callouts with inline actions, disabled/untested hints, inline removal confirmation, config path, and discovered tools grouped by server with filter and contextual empty states; stdio/HTTP, URL, secret headers, OAuth sign-in/sign-out, protocol/auth badges; `mcp_manage` (`transport`, `url`, `header_requirements`); setup card OAuth flow that keeps the pending request until login + save/test succeed |
 
 ### Out of scope (first cycle)
 
@@ -65,7 +65,7 @@ Zylara targets the transports and protocol eras used by current agent-facing MCP
 
 ### stdio
 
-1. Spawn the process (Windows resolves bare commands to `.exe/.cmd/.bat/.com` shims first).
+1. Spawn the process (Windows resolves bare commands to `.exe/.cmd/.bat/.com` shims first) with stdio piped; on Windows the child console window is hidden (`CREATE_NO_WINDOW`). macOS and Linux spawn it directly in its own process group, with no terminal window.
 2. Probe with modern `server/discover` (15 s timeout):
    - `DiscoverResult` → modern `2026-07-28`.
    - `-32022 UnsupportedProtocolVersionError` → modern only; select a mutual modern version from

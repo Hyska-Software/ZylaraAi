@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import type { McpStatus } from '@/lib/types';
 
@@ -91,8 +91,13 @@ describe('McpTab', () => {
 
     expect(await screen.findByText('Servidores MCP')).toBeTruthy();
     expect((await screen.findAllByText('fs')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Todos os servidores ativos estão conectados')).toBeTruthy();
+    expect(screen.getByText('Conectado · 1')).toBeTruthy();
+    expect(
+      screen.getByText(/1 servidor configurado · 1 tool disponível · Atualizado às/),
+    ).toBeTruthy();
     expect(screen.getByText('Conectado')).toBeTruthy();
-    expect(screen.getByText('1 tool')).toBeTruthy();
+    expect(screen.getAllByText('1 tool')).toHaveLength(2);
     expect(screen.getByText('Protocolo 2025-06-18')).toBeTruthy();
     expect(
       screen.getByText('npx -y @modelcontextprotocol/server-filesystem'),
@@ -103,9 +108,136 @@ describe('McpTab', () => {
     expect(mocks.mcpRefresh).toHaveBeenCalledTimes(1);
   });
 
+  it('resume o estado geral e destaca servidores com erro, login e desativados', async () => {
+    const errorServer: McpStatus['servers'][number] = {
+      ...fsServer,
+      name: 'broken',
+      envKeys: [],
+      toolsCount: 0,
+      status: 'error',
+      error: 'MCP_SPAWN: server `broken` (node): not found',
+    };
+    const authServer: McpStatus['servers'][number] = {
+      ...fsServer,
+      name: 'stripe',
+      transport: 'http',
+      url: 'https://mcp.stripe.com/mcp',
+      command: '',
+      args: [],
+      envKeys: [],
+      headerKeys: ['Authorization'],
+      status: 'auth_required',
+      authState: 'signed-out',
+      toolsCount: 0,
+    };
+    const disabledServer: McpStatus['servers'][number] = {
+      ...fsServer,
+      name: 'off',
+      envKeys: [],
+      toolsCount: 0,
+      enabled: false,
+      status: 'disabled',
+    };
+    const full = status({
+      servers: [fsServer, errorServer, authServer, disabledServer],
+    });
+    mocks.mcpStatus.mockResolvedValue(full);
+    mocks.mcpRefresh.mockResolvedValue(full);
+
+    render(<McpTab />);
+
+    expect(await screen.findByText('1 de 3 servidores ativos conectados')).toBeTruthy();
+    expect(screen.getByText('Conectado · 1')).toBeTruthy();
+    expect(screen.getByText('Login necessário · 1')).toBeTruthy();
+    expect(screen.getByText('Erro · 1')).toBeTruthy();
+    expect(screen.getByText('Desativado · 1')).toBeTruthy();
+    expect(screen.getByText('Falha ao conectar')).toBeTruthy();
+    expect(
+      screen.getByText('MCP_SPAWN: server `broken` (node): not found'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Faça login para autorizar este servidor e descobrir as tools.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Entrar com OAuth' })).toBeTruthy();
+    expect(
+      screen.getByText('Desativado: não é iniciado e não expõe tools.'),
+    ).toBeTruthy();
+  });
+
+  it('mostra progresso enquanto atualiza as conexões e libera os status ao terminar', async () => {
+    let resolveRefresh!: (value: McpStatus) => void;
+    const pending = new Promise<McpStatus>((resolve) => {
+      resolveRefresh = resolve;
+    });
+    const full = status({ servers: [fsServer] });
+    mocks.mcpStatus.mockResolvedValue(full);
+    mocks.mcpRefresh.mockReturnValue(pending);
+
+    render(<McpTab />);
+
+    expect(await screen.findByText('Atualizando conexões…')).toBeTruthy();
+    expect(screen.getByText('Atualizando…')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Verificando processos locais e endpoints remotos. Pode levar alguns segundos.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('Conectado')).toBeNull();
+
+    await act(async () => {
+      resolveRefresh(full);
+    });
+
+    expect(await screen.findByText('Conectado')).toBeTruthy();
+    expect(screen.getByText('Conectado · 1')).toBeTruthy();
+    expect(screen.queryByText('Atualizando conexões…')).toBeNull();
+  });
+
+  it('agrupa e filtra tools descobertas por servidor', async () => {
+    const full = status({
+      servers: [fsServer, { ...fsServer, name: 'github' }],
+      tools: [
+        {
+          server: 'fs',
+          name: 'read_file',
+          wireName: 'mcp__fs__read_file',
+          description: 'Read a file from disk',
+        },
+        {
+          server: 'github',
+          name: 'create_issue',
+          wireName: 'mcp__github__create_issue',
+          description: 'Create an issue in a repository',
+        },
+      ],
+    });
+    mocks.mcpStatus.mockResolvedValue(full);
+    mocks.mcpRefresh.mockResolvedValue(full);
+
+    render(<McpTab />);
+
+    expect(await screen.findByText('read_file')).toBeTruthy();
+    expect(screen.getByText('create_issue')).toBeTruthy();
+    expect(screen.getByText('2 tools')).toBeTruthy();
+
+    const filter = screen.getByLabelText('Filtrar tools descobertas');
+    fireEvent.change(filter, { target: { value: 'issue' } });
+    expect(screen.getByText('create_issue')).toBeTruthy();
+    expect(screen.queryByText('read_file')).toBeNull();
+    expect(screen.getByText('1 de 2 tools')).toBeTruthy();
+
+    fireEvent.change(filter, { target: { value: 'nothing-here' } });
+    expect(
+      screen.getByText('Nenhuma tool corresponde a "nothing-here".'),
+    ).toBeTruthy();
+  });
+
   it('cria servidor com argumentos por linha e variáveis de ambiente', async () => {
     render(<McpTab />);
     await screen.findByText(/Nenhum servidor MCP configurado/);
+    expect(
+      screen.getByText('Adicione um servidor MCP para descobrir e usar tools.'),
+    ).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar servidor' }));
     fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'github' } });

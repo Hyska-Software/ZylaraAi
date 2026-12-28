@@ -362,13 +362,38 @@
   "mcp": {
     "servers": {
       "title": "MCP servers",
-      "description": "Stdio Model Context Protocol servers available to Chat, Code and Agents. Each server runs as a local process and exposes its tools under mcp__<server>__<tool>.",
+      "description": "Model Context Protocol servers (local stdio or remote HTTP) available to Chat, Code and Agents. Each server exposes its tools under mcp__<server>__<tool>.",
       "configPath": "Configuration file",
       "refresh": "Refresh connections",
       "refreshAria": "Refresh MCP server connections",
       "add": "Add server",
-      "empty": "No MCP server configured. Add a server to expose its tools to agents and sessions.",
+      "empty": "No MCP servers configured",
+      "emptyHint": "Add a local (stdio) or remote (HTTP) server to expose tools to Chat, Code and Agents.",
       "loading": "Loading MCP servers…",
+      "updating": "Refreshing…",
+      "summary": {
+        "noServers": "No server configured",
+        "allDisabled": "All servers are disabled",
+        "ready": "All active servers are connected",
+        "partial": "{{connected}} of {{total}} active servers connected",
+        "noneConnected": "No active server connected",
+        "refreshing": "Refreshing connections…",
+        "refreshingHint": "Checking local processes and remote endpoints. This may take a few seconds.",
+        "lastUpdated": "Updated at {{time}}",
+        "loadFailed": "Could not load status",
+        "loadFailedHint": "Use Refresh connections to try again."
+      },
+      "configuredCount_one": "{{count}} server configured",
+      "configuredCount_other": "{{count}} servers configured",
+      "toolsAvailable_one": "{{count}} tool available",
+      "toolsAvailable_other": "{{count}} tools available",
+      "hints": {
+        "disabled": "Disabled: not started and exposes no tools.",
+        "idle": "Not tested yet. Refresh connections to connect.",
+        "authRequired": "Sign in to authorize this server and discover its tools.",
+        "errorTitle": "Connection failed",
+        "error": "Check the command, working directory and credentials, then use Refresh connections."
+      },
       "configError": "Could not parse mcp.json: {{error}}. Saving a server keeps a backup at mcp.json.bak before overwriting it.",
       "status": {
         "idle": "Not tested",
@@ -393,12 +418,24 @@
       "editAria": "Edit MCP server {{name}}",
       "removeAria": "Remove MCP server {{name}}",
       "confirmRemove": "Confirm remove",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "removeConfirmTitle": "Remove {{name}}?",
+      "removeConfirmBody": "The server is removed from mcp.json and its stored credentials are removed."
     },
     "tools": {
       "title": "Discovered tools",
       "description": "Tools currently exposed to agents and sessions by connected servers.",
-      "empty": "No tools discovered yet. Refresh the connections after starting a server."
+      "empty": "No tools exposed by the connected servers.",
+      "emptyNoServers": "Add an MCP server to discover and use tools.",
+      "emptyAllDisabled": "Enable a server to discover and use tools.",
+      "emptyRefreshing": "Discovering tools from connected servers…",
+      "emptyNotConnected": "No connected server is exposing tools. Fix errors or sign in, then refresh connections.",
+      "searchPlaceholder": "Filter by name or description…",
+      "searchAria": "Filter discovered tools",
+      "count_one": "{{count}} tool",
+      "count_other": "{{count}} tools",
+      "filteredCount": "{{shown}} of {{total}} tools",
+      "noResults": "No tool matches \"{{query}}\"."
     },
     "form": {
       "addTitle": "Add MCP server",
@@ -465,7 +502,9 @@
     },
     "oauth": {
       "waiting": "Waiting for browser sign-in…",
+      "waitingFor": "Waiting for {{name}} sign-in in the browser…",
       "openLink": "Open sign-in link",
+      "openFailed": "Could not open the browser automatically. Use the button below.",
       "connect": "Sign in with OAuth",
       "signOut": "Sign out",
       "success": "MCP server {{name}} signed in."

@@ -362,13 +362,38 @@
   "mcp": {
     "servers": {
       "title": "Servidores MCP",
-      "description": "Servidores stdio del Model Context Protocol disponibles en Chat, Code y Agentes. Cada servidor se ejecuta como proceso local y expone sus herramientas como mcp__<servidor>__<herramienta>.",
+      "description": "Servidores del Model Context Protocol (stdio local o HTTP remoto) disponibles en Chat, Code y Agentes. Cada servidor expone sus herramientas como mcp__<servidor>__<herramienta>.",
       "configPath": "Archivo de configuración",
       "refresh": "Actualizar conexiones",
       "refreshAria": "Actualizar conexiones de los servidores MCP",
       "add": "Añadir servidor",
-      "empty": "Ningún servidor MCP configurado. Añade un servidor para exponer sus herramientas a los agentes y a las sesiones.",
+      "empty": "Ningún servidor MCP configurado",
+      "emptyHint": "Añade un servidor local (stdio) o remoto (HTTP) para exponer herramientas a Chat, Code y Agentes.",
       "loading": "Cargando servidores MCP…",
+      "updating": "Actualizando…",
+      "summary": {
+        "noServers": "Ningún servidor configurado",
+        "allDisabled": "Todos los servidores están desactivados",
+        "ready": "Todos los servidores activos están conectados",
+        "partial": "{{connected}} de {{total}} servidores activos conectados",
+        "noneConnected": "Ningún servidor activo conectado",
+        "refreshing": "Actualizando conexiones…",
+        "refreshingHint": "Comprobando procesos locales y endpoints remotos. Puede tardar unos segundos.",
+        "lastUpdated": "Actualizado a las {{time}}",
+        "loadFailed": "No se pudo cargar el estado",
+        "loadFailedHint": "Usa Actualizar conexiones para intentarlo de nuevo."
+      },
+      "configuredCount_one": "{{count}} servidor configurado",
+      "configuredCount_other": "{{count}} servidores configurados",
+      "toolsAvailable_one": "{{count}} herramienta disponible",
+      "toolsAvailable_other": "{{count}} herramientas disponibles",
+      "hints": {
+        "disabled": "Desactivado: no se inicia y no expone herramientas.",
+        "idle": "Aún sin probar. Actualiza las conexiones para conectar.",
+        "authRequired": "Inicia sesión para autorizar este servidor y descubrir sus herramientas.",
+        "errorTitle": "Error de conexión",
+        "error": "Revisa el comando, el directorio de trabajo y las credenciales; después, usa Actualizar conexiones."
+      },
       "configError": "No se pudo leer mcp.json: {{error}}. Al guardar un servidor se crea una copia de seguridad en mcp.json.bak antes de sobrescribirlo.",
       "status": {
         "idle": "Sin probar",
@@ -393,12 +418,24 @@
       "editAria": "Editar servidor MCP {{name}}",
       "removeAria": "Eliminar servidor MCP {{name}}",
       "confirmRemove": "Confirmar eliminación",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "removeConfirmTitle": "¿Eliminar {{name}}?",
+      "removeConfirmBody": "El servidor se elimina de mcp.json y sus credenciales guardadas se borran."
     },
     "tools": {
       "title": "Herramientas descubiertas",
       "description": "Herramientas expuestas actualmente a los agentes y a las sesiones por los servidores conectados.",
-      "empty": "Aún no se descubrieron herramientas. Actualiza las conexiones después de iniciar un servidor."
+      "empty": "Ninguna herramienta expuesta por los servidores conectados.",
+      "emptyNoServers": "Añade un servidor MCP para descubrir y usar herramientas.",
+      "emptyAllDisabled": "Activa un servidor para descubrir y usar herramientas.",
+      "emptyRefreshing": "Descubriendo herramientas de los servidores conectados…",
+      "emptyNotConnected": "Ningún servidor conectado está exponiendo herramientas. Resuelve los errores o inicia sesión y actualiza las conexiones.",
+      "searchPlaceholder": "Filtrar por nombre o descripción…",
+      "searchAria": "Filtrar herramientas descubiertas",
+      "count_one": "{{count}} herramienta",
+      "count_other": "{{count}} herramientas",
+      "filteredCount": "{{shown}} de {{total}} herramientas",
+      "noResults": "Ninguna herramienta coincide con \"{{query}}\"."
     },
     "form": {
       "addTitle": "Añadir servidor MCP",
@@ -465,7 +502,9 @@
     },
     "oauth": {
       "waiting": "Esperando el inicio de sesión en el navegador…",
+      "waitingFor": "Esperando el inicio de sesión de {{name}} en el navegador…",
       "openLink": "Abrir enlace de inicio de sesión",
+      "openFailed": "No se pudo abrir el navegador automáticamente. Usa el botón de abajo.",
       "connect": "Iniciar sesión con OAuth",
       "signOut": "Cerrar sesión",
       "success": "Servidor MCP {{name}} autenticado."

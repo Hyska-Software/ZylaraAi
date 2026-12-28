@@ -1,9 +1,13 @@
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Activity,
+  Globe,
+  KeyRound,
   Pencil,
   Plus,
   RefreshCw,
+  Search,
   Server,
   Trash2,
   TriangleAlert,
@@ -47,6 +51,27 @@ const STATUS_TONE: Record<McpServerStatus, BadgeTone> = {
   idle: 'outline',
   auth_required: 'warning',
 };
+
+const STATUS_ORDER: McpServerStatus[] = [
+  'connected',
+  'auth_required',
+  'error',
+  'idle',
+  'disabled',
+];
+
+function statusTileTone(status: McpServerStatus): string {
+  switch (status) {
+    case 'connected':
+      return 'bg-success-soft text-success';
+    case 'error':
+      return 'bg-danger-soft text-danger';
+    case 'auth_required':
+      return 'bg-warning-soft text-warning';
+    default:
+      return 'bg-surface-hover text-foreground-muted';
+  }
+}
 
 const HEADER_NAME_PATTERN = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/;
 
@@ -580,10 +605,12 @@ function McpServerDialog({
  * connections on mount when servers exist and exposes an explicit Refresh.
  */
 export function McpTab() {
-  const { t } = useTranslation('settings');
+  const { t, i18n } = useTranslation('settings');
   const [status, setStatus] = useState<McpStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  const [toolQuery, setToolQuery] = useState('');
   const [busyServer, setBusyServer] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
@@ -600,11 +627,13 @@ export function McpTab() {
         const cached = await api.mcpStatus();
         if (disposed) return;
         setStatus(cached);
-        if (cached.servers.length > 0) {
+        if (cached.servers.some((server) => server.enabled)) {
           setRefreshing(true);
           try {
             const fresh = await api.mcpRefresh();
-            if (!disposed) setStatus(fresh);
+            if (disposed) return;
+            setStatus(fresh);
+            setLastUpdated(Date.now());
           } catch (cause) {
             if (!disposed) setActionError(errorText(cause));
           } finally {
@@ -629,6 +658,7 @@ export function McpTab() {
     setActionError(null);
     try {
       setStatus(await api.mcpRefresh());
+      setLastUpdated(Date.now());
     } catch (cause) {
       setActionError(errorText(cause));
     } finally {
@@ -707,6 +737,85 @@ export function McpTab() {
 
   const servers = status?.servers ?? [];
   const tools = status?.tools ?? [];
+  const configuredCount = servers.length;
+  const activeCount = servers.filter((server) => server.enabled).length;
+  const connectedCount = servers.filter((server) => server.status === 'connected').length;
+  const statusCounts = STATUS_ORDER.map((state) => ({
+    state,
+    count: servers.filter((server) => server.status === state).length,
+  })).filter((entry) => entry.count > 0);
+  const initialLoading = loading && !status;
+  const loadFailed = !status && !loading;
+
+  let summaryHeadline: string;
+  let summaryHint: string | null = null;
+  let summaryTone = 'bg-surface-hover text-foreground-muted';
+  if (initialLoading) {
+    summaryHeadline = t('mcp.servers.loading');
+    summaryTone = 'bg-accent-soft text-accent';
+  } else if (loadFailed) {
+    summaryHeadline = t('mcp.servers.summary.loadFailed');
+    summaryHint = t('mcp.servers.summary.loadFailedHint');
+    summaryTone = 'bg-danger-soft text-danger';
+  } else if (refreshing) {
+    summaryHeadline = t('mcp.servers.summary.refreshing');
+    summaryHint = t('mcp.servers.summary.refreshingHint');
+    summaryTone = 'bg-accent-soft text-accent';
+  } else if (configuredCount === 0) {
+    summaryHeadline = t('mcp.servers.summary.noServers');
+  } else if (activeCount === 0) {
+    summaryHeadline = t('mcp.servers.summary.allDisabled');
+  } else if (connectedCount === activeCount) {
+    summaryHeadline = t('mcp.servers.summary.ready');
+    summaryTone = 'bg-success-soft text-success';
+  } else if (connectedCount === 0) {
+    summaryHeadline = t('mcp.servers.summary.noneConnected');
+    summaryTone = 'bg-warning-soft text-warning';
+  } else {
+    summaryHeadline = t('mcp.servers.summary.partial', {
+      connected: connectedCount,
+      total: activeCount,
+    });
+    summaryTone = 'bg-warning-soft text-warning';
+  }
+  if (!summaryHint && !initialLoading && !refreshing && configuredCount > 0) {
+    const parts = [t('mcp.servers.configuredCount', { count: configuredCount })];
+    if (tools.length > 0) {
+      parts.push(t('mcp.servers.toolsAvailable', { count: tools.length }));
+    }
+    if (lastUpdated) {
+      parts.push(
+        t('mcp.servers.summary.lastUpdated', {
+          time: new Date(lastUpdated).toLocaleTimeString(i18n.language, {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        }),
+      );
+    }
+    summaryHint = parts.join(' · ');
+  }
+
+  const normalizedQuery = toolQuery.trim().toLocaleLowerCase();
+  const filteredTools = normalizedQuery
+    ? tools.filter((tool) =>
+        [tool.name, tool.description, tool.server, tool.wireName]
+          .join(' ')
+          .toLocaleLowerCase()
+          .includes(normalizedQuery),
+      )
+    : tools;
+  const groupedTools = new Map<string, typeof tools>();
+  for (const tool of filteredTools) {
+    const group = groupedTools.get(tool.server);
+    if (group) group.push(tool);
+    else groupedTools.set(tool.server, [tool]);
+  }
+  let toolsEmptyText = t('mcp.tools.empty');
+  if (refreshing) toolsEmptyText = t('mcp.tools.emptyRefreshing');
+  else if (configuredCount === 0) toolsEmptyText = t('mcp.tools.emptyNoServers');
+  else if (activeCount === 0) toolsEmptyText = t('mcp.tools.emptyAllDisabled');
+  else if (connectedCount === 0) toolsEmptyText = t('mcp.tools.emptyNotConnected');
 
   return (
     <div className="flex flex-col gap-6">
@@ -714,202 +823,349 @@ export function McpTab() {
         title={t('mcp.servers.title')}
         description={t('mcp.servers.description')}
       >
-        <SettingsBlock>
-          <div className="flex flex-wrap items-center gap-2 py-2">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-foreground-subtle">
-                {t('mcp.servers.configPath')}
-              </p>
-              <code
-                title={status?.configPath}
-                className="mt-0.5 block truncate font-mono text-[11px] text-foreground-muted"
+        <SettingsBlock className="py-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <span
+                aria-hidden
+                className={cn(
+                  'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl',
+                  summaryTone,
+                )}
               >
-                {status?.configPath ?? 'mcp.json'}
-              </code>
+                {initialLoading || refreshing ? (
+                  <Spinner size="sm" />
+                ) : (
+                  <Activity className="size-4" strokeWidth={1.75} />
+                )}
+              </span>
+              <div className="min-w-0 flex-1" role="status" aria-live="polite">
+                <p className="text-[13px] font-semibold tracking-tight text-foreground">
+                  {summaryHeadline}
+                </p>
+                {summaryHint ? (
+                  <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">
+                    {summaryHint}
+                  </p>
+                ) : null}
+              </div>
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              loading={refreshing}
-              disabled={refreshing}
-              leftIcon={<RefreshCw aria-hidden className="size-4" />}
-              aria-label={t('mcp.servers.refreshAria')}
-              onClick={() => void refresh()}
-            >
-              {t('mcp.servers.refresh')}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="primary"
-              leftIcon={<Plus aria-hidden className="size-4" />}
-              onClick={() => {
-                setEditing(null);
-                setDialogOpen(true);
-              }}
-            >
-              {t('mcp.servers.add')}
-            </Button>
-          </div>
-
-          {status?.configError ? (
-            <p
-              role="alert"
-              className="mb-2 flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-[12px] leading-relaxed text-danger"
-            >
-              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-              <span>{t('mcp.servers.configError', { error: status.configError })}</span>
-            </p>
-          ) : null}
-
-          {actionError ? (
-            <p
-              role="alert"
-              className="mb-2 rounded-lg bg-danger-soft px-3 py-2 text-[12px] leading-relaxed text-danger"
-            >
-              {actionError}
-            </p>
-          ) : null}
-
-          {oauthChallenge ? (
-            <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-accent-soft px-3 py-2 text-[12px] text-accent">
-              <span className="min-w-0 flex-1">{t('mcp.oauth.waiting')}</span>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Button
                 type="button"
                 size="sm"
-                variant="ghost"
-                onClick={() => void openExternal(oauthChallenge.authUrl)}
+                variant="secondary"
+                loading={refreshing || initialLoading}
+                disabled={refreshing || loading}
+                leftIcon={<RefreshCw aria-hidden className="size-4" />}
+                aria-label={t('mcp.servers.refreshAria')}
+                onClick={() => void refresh()}
               >
-                {t('mcp.oauth.openLink')}
+                {t('mcp.servers.refresh')}
               </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => void cancelOAuth()}>
-                {t('mcp.servers.cancel')}
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                leftIcon={<Plus aria-hidden className="size-4" />}
+                onClick={() => {
+                  setEditing(null);
+                  setDialogOpen(true);
+                }}
+              >
+                {t('mcp.servers.add')}
               </Button>
+            </div>
+          </div>
+
+          {!initialLoading && !refreshing && status && statusCounts.length > 0 ? (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              {statusCounts.map(({ state, count }) => (
+                <Badge key={state} tone={STATUS_TONE[state]}>
+                  {`${t(`mcp.servers.status.${state}`)} · ${count}`}
+                </Badge>
+              ))}
             </div>
           ) : null}
+        </SettingsBlock>
 
-          {loading && !status ? (
-            <div className="flex items-center gap-2 py-4 text-xs text-foreground-muted">
-              <Spinner size="sm" />
-              <span>{t('mcp.servers.loading')}</span>
-            </div>
-          ) : servers.length === 0 ? (
-            <p className="py-4 text-xs leading-relaxed text-foreground-muted">
-              {t('mcp.servers.empty')}
-            </p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {servers.map((server) => {
-                const busy = busyServer === server.name;
-                const isHttp = (server.transport ?? 'stdio') === 'http';
-                const commandLine = isHttp
-                  ? server.url ?? ''
-                  : [server.command, ...server.args].join(' ');
-                return (
-                  <li key={server.name} className="flex flex-col gap-2 py-3">
-                    <div className="flex min-w-0 items-start gap-3">
-                      <span
-                        aria-hidden
-                        className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-hover text-foreground-muted"
-                      >
-                        <Server className="size-4" strokeWidth={1.75} />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <p className="truncate text-[13px] font-semibold text-foreground">
-                            {server.name}
-                          </p>
-                          <Badge tone={STATUS_TONE[server.status]}>
-                            {t(`mcp.servers.status.${server.status}`)}
-                          </Badge>
-                          <Badge tone="neutral">
-                            {t('mcp.servers.toolsCount', { count: server.toolsCount })}
-                          </Badge>
-                          {server.protocolVersion ? (
-                            <Badge tone="outline">
-                              {t('mcp.servers.protocol', { version: server.protocolVersion })}
-                            </Badge>
+        <div className="border-t border-border">
+          <SettingsBlock className="space-y-3 py-3">
+            {status?.configError ? (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2.5 text-[11px] leading-relaxed text-danger"
+              >
+                <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                <p className="min-w-0 flex-1 break-words">
+                  {t('mcp.servers.configError', { error: status.configError })}
+                </p>
+              </div>
+            ) : null}
+
+            {actionError ? (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2.5 text-[11px] leading-relaxed text-danger"
+              >
+                <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                <p className="min-w-0 flex-1 break-words">{actionError}</p>
+              </div>
+            ) : null}
+
+            {oauthChallenge ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl bg-accent-soft px-3 py-2.5 text-[11px] leading-relaxed text-accent"
+              >
+                <Spinner size="xs" />
+                <span className="min-w-0 flex-1">
+                  {oauthBusy
+                    ? t('mcp.oauth.waitingFor', { name: oauthBusy })
+                    : t('mcp.oauth.waiting')}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void openExternal(oauthChallenge.authUrl)}
+                >
+                  {t('mcp.oauth.openLink')}
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => void cancelOAuth()}>
+                  {t('mcp.servers.cancel')}
+                </Button>
+                {!oauthChallenge.browserOpened ? (
+                  <p className="basis-full pl-5 text-[11px] text-accent/80">
+                    {t('mcp.oauth.openFailed')}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {initialLoading || loadFailed ? null : configuredCount === 0 ? (
+              <div className="flex flex-col items-center gap-2 py-7 text-center">
+                <span
+                  aria-hidden
+                  className="flex size-10 items-center justify-center rounded-xl bg-surface-hover text-foreground-muted"
+                >
+                  <Server className="size-5" strokeWidth={1.75} />
+                </span>
+                <p className="text-[13px] font-semibold tracking-tight text-foreground">
+                  {t('mcp.servers.empty')}
+                </p>
+                <p className="max-w-[460px] text-xs leading-relaxed text-foreground-muted">
+                  {t('mcp.servers.emptyHint')}
+                </p>
+              </div>
+            ) : (
+              <ul className="divide-y divide-border" aria-busy={refreshing || undefined}>
+                {servers.map((server) => {
+                  const busy = busyServer === server.name;
+                  const isHttp = (server.transport ?? 'stdio') === 'http';
+                  const commandLine = isHttp
+                    ? server.url ?? ''
+                    : [server.command, ...server.args].join(' ');
+                  const updating = refreshing && server.enabled;
+                  const needsOAuth =
+                    isHttp &&
+                    server.enabled &&
+                    (server.authState === 'signed-out' || server.authState === 'reauth-required');
+                  const showAuthNotice = needsOAuth || server.status === 'auth_required';
+                  const canSignOut = isHttp && server.authState === 'signed-in';
+                  const showIdleHint = !updating && server.status === 'idle' && server.enabled;
+                  return (
+                    <li
+                      key={server.name}
+                      aria-busy={busy || undefined}
+                      className={cn(
+                        'py-3.5 first:pt-0 last:pb-0',
+                        !server.enabled && 'opacity-70',
+                      )}
+                    >
+                      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start">
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                          <span
+                            aria-hidden
+                            className={cn(
+                              'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl',
+                              updating
+                                ? 'bg-accent-soft text-accent'
+                                : statusTileTone(server.status),
+                            )}
+                          >
+                            {isHttp ? (
+                              <Globe className="size-4" strokeWidth={1.75} />
+                            ) : (
+                              <Server className="size-4" strokeWidth={1.75} />
+                            )}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="truncate text-[13px] font-semibold tracking-tight text-foreground">
+                                {server.name}
+                              </p>
+                              {updating ? (
+                                <Badge tone="outline">
+                                  <Spinner size="xs" />
+                                  {t('mcp.servers.updating')}
+                                </Badge>
+                              ) : (
+                                <Badge tone={STATUS_TONE[server.status]}>
+                                  {t(`mcp.servers.status.${server.status}`)}
+                                </Badge>
+                              )}
+                              <Badge tone="neutral">
+                                {t(isHttp ? 'mcp.form.transportHttp' : 'mcp.form.transportStdio')}
+                              </Badge>
+                              <Badge tone="neutral">
+                                {t('mcp.servers.toolsCount', { count: server.toolsCount })}
+                              </Badge>
+                              {server.protocolVersion ? (
+                                <Badge tone="outline">
+                                  {t('mcp.servers.protocol', { version: server.protocolVersion })}
+                                </Badge>
+                              ) : null}
+                              {isHttp && server.authState && server.authState !== 'none' ? (
+                                <Badge tone="outline">
+                                  {t(`mcp.servers.authState.${server.authState}`)}
+                                </Badge>
+                              ) : null}
+                            </div>
+                            <code
+                              title={commandLine}
+                              className="mt-1 block truncate font-mono text-[11px] text-foreground-muted"
+                            >
+                              {commandLine}
+                            </code>
+                            {!isHttp && server.envKeys.length > 0 ? (
+                              <p
+                                title={server.envKeys.join(', ')}
+                                className="mt-0.5 truncate text-[11px] text-foreground-subtle"
+                              >
+                                {t('mcp.servers.envKeys', { keys: server.envKeys.join(', ') })}
+                              </p>
+                            ) : null}
+                            {isHttp && (server.headerKeys ?? []).length > 0 ? (
+                              <p
+                                title={(server.headerKeys ?? []).join(', ')}
+                                className="mt-0.5 truncate text-[11px] text-foreground-subtle"
+                              >
+                                {t('mcp.servers.headerKeys', {
+                                  keys: (server.headerKeys ?? []).join(', '),
+                                })}
+                              </p>
+                            ) : null}
+                            {server.status === 'disabled' ? (
+                              <p className="mt-1.5 text-[11px] leading-relaxed text-foreground-subtle">
+                                {t('mcp.servers.hints.disabled')}
+                              </p>
+                            ) : null}
+                            {showIdleHint ? (
+                              <p className="mt-1.5 text-[11px] leading-relaxed text-foreground-muted">
+                                {t('mcp.servers.hints.idle')}
+                              </p>
+                            ) : null}
+                            {showAuthNotice ? (
+                              <div className="mt-2 space-y-1.5 rounded-xl bg-warning-soft px-3 py-2 text-[11px] leading-relaxed text-warning">
+                                <p className="flex items-start gap-1.5">
+                                  <KeyRound aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                                  <span className="min-w-0 flex-1">
+                                    {t('mcp.servers.hints.authRequired')}
+                                  </span>
+                                </p>
+                                {server.error ? (
+                                  <p className="break-words pl-5">{server.error}</p>
+                                ) : null}
+                                {needsOAuth ? (
+                                  <div className="pl-5">
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="secondary"
+                                      loading={oauthBusy === server.name}
+                                      disabled={oauthBusy !== null && oauthBusy !== server.name}
+                                      onClick={() => void connectOAuth(server)}
+                                    >
+                                      {t('mcp.oauth.connect')}
+                                    </Button>
+                                  </div>
+                                ) : null}
+                              </div>
+                            ) : server.status === 'error' ? (
+                              <div
+                                role="status"
+                                className="mt-2 space-y-1 rounded-xl bg-danger-soft px-3 py-2 text-[11px] leading-relaxed text-danger"
+                              >
+                                <p className="flex items-start gap-1.5 font-semibold">
+                                  <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                                  <span>{t('mcp.servers.hints.errorTitle')}</span>
+                                </p>
+                                <p className="break-words pl-5">
+                                  {server.error ?? t('mcp.servers.hints.error')}
+                                </p>
+                                {server.error ? (
+                                  <p className="pl-5">{t('mcp.servers.hints.error')}</p>
+                                ) : null}
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1 self-end sm:self-start">
+                          {canSignOut ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              disabled={oauthBusy !== null}
+                              onClick={() => void signOutOAuth(server)}
+                            >
+                              {t('mcp.oauth.signOut')}
+                            </Button>
                           ) : null}
-                          {isHttp && server.authState && server.authState !== 'none' ? (
-                            <Badge tone="outline">
-                              {t(`mcp.servers.authState.${server.authState}`)}
-                            </Badge>
+                          <Switch
+                            checked={server.enabled}
+                            disabled={busy}
+                            aria-label={t('mcp.servers.enableAria', { name: server.name })}
+                            onCheckedChange={(checked) => void toggleServer(server, checked)}
+                          />
+                          <IconButton
+                            type="button"
+                            size="sm"
+                            label={t('mcp.servers.editAria', { name: server.name })}
+                            disabled={busy}
+                            onClick={() => {
+                              setEditing(server);
+                              setDialogOpen(true);
+                            }}
+                          >
+                            <Pencil aria-hidden className="size-4" />
+                          </IconButton>
+                          {confirmRemove !== server.name ? (
+                            <IconButton
+                              type="button"
+                              size="sm"
+                              label={t('mcp.servers.removeAria', { name: server.name })}
+                              className={cn('hover:text-danger')}
+                              disabled={busy}
+                              onClick={() => setConfirmRemove(server.name)}
+                            >
+                              <Trash2 aria-hidden className="size-4" />
+                            </IconButton>
                           ) : null}
                         </div>
-                        <code
-                          title={commandLine}
-                          className="mt-1 block truncate font-mono text-[11px] text-foreground-muted"
-                        >
-                          {commandLine}
-                        </code>
-                        {!isHttp && server.envKeys.length > 0 ? (
-                          <p className="mt-0.5 truncate text-[11px] text-foreground-subtle">
-                            {t('mcp.servers.envKeys', { keys: server.envKeys.join(', ') })}
-                          </p>
-                        ) : null}
-                        {isHttp && (server.headerKeys ?? []).length > 0 ? (
-                          <p className="mt-0.5 truncate text-[11px] text-foreground-subtle">
-                            {t('mcp.servers.headerKeys', {
-                              keys: (server.headerKeys ?? []).join(', '),
-                            })}
-                          </p>
-                        ) : null}
-                        {server.error ? (
-                          <p
-                            role="status"
-                            className="mt-1 break-words text-[11px] leading-relaxed text-danger"
-                          >
-                            {server.error}
-                          </p>
-                        ) : null}
                       </div>
-                      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                        {isHttp &&
-                        server.enabled &&
-                        (server.authState === 'signed-out' || server.authState === 'reauth-required') ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            loading={oauthBusy === server.name}
-                            disabled={oauthBusy !== null && oauthBusy !== server.name}
-                            onClick={() => void connectOAuth(server)}
-                          >
-                            {t('mcp.oauth.connect')}
-                          </Button>
-                        ) : null}
-                        {isHttp && server.authState === 'signed-in' ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            disabled={oauthBusy !== null}
-                            onClick={() => void signOutOAuth(server)}
-                          >
-                            {t('mcp.oauth.signOut')}
-                          </Button>
-                        ) : null}
-                        <Switch
-                          checked={server.enabled}
-                          disabled={busy}
-                          aria-label={t('mcp.servers.enableAria', { name: server.name })}
-                          onCheckedChange={(checked) => void toggleServer(server, checked)}
-                        />
-                        <IconButton
-                          type="button"
-                          size="sm"
-                          label={t('mcp.servers.editAria', { name: server.name })}
-                          disabled={busy}
-                          onClick={() => {
-                            setEditing(server);
-                            setDialogOpen(true);
-                          }}
-                        >
-                          <Pencil aria-hidden className="size-4" />
-                        </IconButton>
-                        {confirmRemove === server.name ? (
-                          <>
+                      {confirmRemove === server.name ? (
+                        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-danger-soft px-3 py-2.5 text-[11px] leading-relaxed text-danger">
+                          <TriangleAlert aria-hidden className="size-4 shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold">
+                              {t('mcp.servers.removeConfirmTitle', { name: server.name })}
+                            </p>
+                            <p className="mt-0.5">{t('mcp.servers.removeConfirmBody')}</p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
                             <Button
                               type="button"
                               size="sm"
@@ -928,57 +1184,116 @@ export function McpTab() {
                             >
                               {t('mcp.servers.cancel')}
                             </Button>
-                          </>
-                        ) : (
-                          <IconButton
-                            type="button"
-                            size="sm"
-                            label={t('mcp.servers.removeAria', { name: server.name })}
-                            className={cn('hover:text-danger')}
-                            disabled={busy}
-                            onClick={() => setConfirmRemove(server.name)}
-                          >
-                            <Trash2 aria-hidden className="size-4" />
-                          </IconButton>
-                        )}
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </SettingsBlock>
+                          </div>
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </SettingsBlock>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border py-3">
+          <span className="shrink-0 text-[11px] font-medium text-foreground-subtle">
+            {t('mcp.servers.configPath')}
+          </span>
+          <code
+            title={status?.configPath}
+            className="min-w-0 flex-1 truncate font-mono text-[11px] text-foreground-muted"
+          >
+            {status?.configPath ?? 'mcp.json'}
+          </code>
+        </div>
       </SettingsSection>
 
-      <SettingsSection
-        title={t('mcp.tools.title')}
-        description={t('mcp.tools.description')}
-      >
-        <SettingsBlock>
-          {tools.length === 0 ? (
-            <p className="py-4 text-xs leading-relaxed text-foreground-muted">
-              {t('mcp.tools.empty')}
-            </p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {tools.map((tool) => (
-                <li key={tool.wireName} className="flex items-start gap-2 py-2.5">
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-medium text-foreground">
-                      <code className="font-mono">{tool.name}</code>
-                      <Badge tone="accent">{tool.server}</Badge>
-                    </p>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-muted">
-                      {tool.description}
-                    </p>
+      {status ? (
+        <SettingsSection
+          title={t('mcp.tools.title')}
+          description={t('mcp.tools.description')}
+        >
+          <SettingsBlock className="py-3">
+            {tools.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 py-6 text-center">
+                <span
+                  aria-hidden
+                  className="flex size-9 items-center justify-center rounded-xl bg-surface-hover text-foreground-muted"
+                >
+                  {refreshing ? (
+                    <Spinner size="sm" />
+                  ) : (
+                    <Server className="size-4" strokeWidth={1.75} />
+                  )}
+                </span>
+                <p className="max-w-[460px] text-xs leading-relaxed text-foreground-muted">
+                  {toolsEmptyText}
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-2 pb-3">
+                  <div className="relative min-w-[200px] flex-1">
+                    <Search
+                      aria-hidden
+                      className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-foreground-subtle"
+                    />
+                    <Input
+                      value={toolQuery}
+                      spellCheck={false}
+                      placeholder={t('mcp.tools.searchPlaceholder')}
+                      aria-label={t('mcp.tools.searchAria')}
+                      className="h-8 pl-8 pr-3 text-[12px]"
+                      onChange={(event) => setToolQuery(event.target.value)}
+                    />
                   </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </SettingsBlock>
-      </SettingsSection>
+                  <span className="shrink-0 text-[11px] tabular-nums text-foreground-subtle">
+                    {normalizedQuery
+                      ? t('mcp.tools.filteredCount', {
+                          shown: filteredTools.length,
+                          total: tools.length,
+                        })
+                      : t('mcp.tools.count', { count: tools.length })}
+                  </span>
+                </div>
+                {filteredTools.length === 0 ? (
+                  <p className="py-3 text-xs leading-relaxed text-foreground-muted">
+                    {t('mcp.tools.noResults', { query: toolQuery.trim() })}
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {Array.from(groupedTools.entries()).map(([server, groupTools]) => (
+                      <div key={server} className="space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <h4 className="text-[12px] font-semibold tracking-tight text-foreground">
+                            {server}
+                          </h4>
+                          <Badge tone="neutral">{groupTools.length}</Badge>
+                        </div>
+                        <ul className="divide-y divide-border">
+                          {groupTools.map((tool) => (
+                            <li key={tool.wireName} className="py-2">
+                              <code className="block break-all font-mono text-[12px] font-medium text-foreground">
+                                {tool.name}
+                              </code>
+                              <p
+                                title={tool.description}
+                                className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-foreground-muted"
+                              >
+                                {tool.description}
+                              </p>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </SettingsBlock>
+        </SettingsSection>
+      ) : null}
 
       <McpServerDialog
         open={dialogOpen}
