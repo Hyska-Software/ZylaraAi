@@ -9846,9 +9846,11 @@ impl Db {
                 .optional()?,
             None => conn
                 .query_row(
+                    // `id` is a random UUID, so it cannot break same-millisecond
+                    // ties; rowid preserves insertion/latest order.
                     "SELECT id FROM messages WHERE conversation_id = ?1 \
                      AND role = 'user' AND origin = 'user' \
-                     ORDER BY created_at DESC, id DESC LIMIT 1",
+                     ORDER BY created_at DESC, rowid DESC LIMIT 1",
                     [conversation_id],
                     |row| row.get(0),
                 )

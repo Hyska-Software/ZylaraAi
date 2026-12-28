@@ -10,7 +10,8 @@
 > Areas: `harness/tools/documents` (harness-dev), `documents/preview` + bundled
 > `skills/` (formats-dev), `commands/config/state` (storage-dev), renderer
 > `artifacts/` and `settings/` (ui-systems), renderer `chat/` (ui-core),
-> contracts/docs (Lead).
+> contracts/docs (Lead). MCP (stdio + Streamable HTTP, dual-era protocol and
+> OAuth 2.1) is documented in `docs/MCP.md`.
 
 ## 1. Goal
 

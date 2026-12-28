@@ -459,26 +459,33 @@ M  src/app.ts           (staged)
 
 #### Servidores MCP (`mcp__<servidor>__<tool>`)
 
-- Configuração em `<app-data>/mcp.json` (fora do repo): `{ "servers": [{ "name", "command", "args",
-  "env", "enabled", "cwd" }] }`. O app conecta sob demanda na primeira sessão Code, fala o
-  transporte oficial **stdio** (JSON-RPC 2.0 por linha), faz `initialize` →
-  `notifications/initialized` → `tools/list` e cacheia as tools descobertas.
-- **Handshake**: anuncia `2025-06-18` e aceita a versão mais antiga escolhida pelo servidor;
-  em rejeição de protocolo (`-32022`, inclusive embrulhada em `-32001` pelo `mcp-remote`),
-  tenta `2025-03-26` e `2024-11-05` em processos novos, respeitando `error.data.supported`.
-  No Windows, comandos sem caminho (`npx`, `pnpm`) resolvem `.exe/.cmd/.bat/.com` antes do
-  shim sem extensão. O `initialize` espera 60s e estende até 180s quando o stderr indica fluxo
-  OAuth em andamento. `mcp_status` expõe `protocolVersion` quando conectado.
+- Configuração em `<app-data>/mcp.json` (fora do repo): `{ "servers": [{ "name", "transport",
+  "command", "args", "env", "url", "headerKeys", "oauthClientId", "enabled", "cwd" }] }`; segredos
+  de headers e credenciais OAuth ficam em `secrets.json`. O app conecta sob demanda e fala
+  **stdio** e **Streamable HTTP** (JSON/SSE). Contrato completo: `docs/MCP.md`.
+- **Protocolo dual-era**: probe `server/discover` para `2026-07-28` (stateless, `_meta` por
+  request, `Mcp-Method`/`Mcp-Name`/`Mcp-Param-*`, `resultType`) com fallback para `initialize`
+  legacy (`2025-11-25` → `2025-06-18` → `2025-03-26` → `2024-11-05`), respeitando
+  `error.data.supported`. No Windows, comandos sem caminho (`npx`, `pnpm`) resolvem
+  `.exe/.cmd/.bat/.com` antes do shim sem extensão. O `initialize` espera 60s e estende até 180s
+  quando o stderr indica fluxo OAuth em andamento. `mcp_status` expõe `protocolVersion`,
+  `protocolEra` e `authState` quando conectado.
+- **Auth remota**: headers secretos ou OAuth 2.1 (PRM/AS discovery, DCR/pre-registrado, PKCE S256,
+  loopback, `resource`, `iss`, refresh; comandos `mcp_oauth_start/wait/cancel/sign_out`).
 - As tools entram no wire do perfil Code depois das 25 estáticas (`mcp__servidor__tool`, nomes
   sanitizados) com o `inputSchema` do servidor; o prompt lista nome/servidor/descrição.
+  `x-mcp-header` inválido exclui a tool no transporte HTTP.
 - **Aprovação explícita nos modos interativos** (o Autônomo executa direto; regras
   "sempre permitir/negar" do usuário com matcher exact/prefix/glob vencem); o card mostra
   servidor/ferramenta/argumentos. Timeout de 120 s; cancelamento do turno aborta; resultado extrai
-  `content[].text` (ou JSON) e marca `MCP_ERROR` quando `isError`.
-- Falhas por servidor não derrubam os demais (`MCP_SPAWN`/`MCP_INIT`/`MCP_TIMEOUT`/`MCP_PROTOCOL`,
-  logadas no stderr do app); `mcp_status` devolve servidores + tools para inspeção.
-- **Testes**: sanitização/config tolerante, manager vazio degradando honesto e handshake +
-  `tools/list` + `tools/call` contra um servidor MCP fake em Node (pulado sem Node).
+  `content[].text`, cai para `structuredContent`/JSON e marca `MCP_ERROR` quando `isError`.
+- Falhas por servidor não derrubam os demais (`MCP_SPAWN`/`MCP_INIT`/`MCP_TIMEOUT`/`MCP_PROTOCOL`/
+  `MCP_AUTH_REQUIRED`/`MCP_CAPABILITY_REQUIRED`/`MCP_INPUT_REQUIRED`, logadas no stderr do app);
+  `mcp_status` devolve servidores + tools para inspeção.
+- **Testes**: sanitização/config tolerante, manager vazio degradando honesto, handshake +
+  `tools/list` + `tools/call` contra servidor fake stdio em Node (pulado sem Node), servidor HTTP
+  fake local (moderno JSON/SSE, legacy com sessão/SSE, headers secretos/401, OAuth completo com
+  refresh) e testes de UI/card.
 
 #### `/test`, `/review`, `/init` (composer)
 

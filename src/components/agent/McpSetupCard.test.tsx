@@ -3,6 +3,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import type { McpSetupRequest } from '@/lib/types';
+
+const oauthMocks = vi.hoisted(() => ({
+  mcpOauthStart: vi.fn(),
+  mcpOauthWait: vi.fn(),
+}));
+vi.mock('@/lib/api', () => ({
+  api: {
+    mcpOauthStart: oauthMocks.mcpOauthStart,
+    mcpOauthWait: oauthMocks.mcpOauthWait,
+  },
+}));
+
 import { McpSetupCard } from './McpSetupCard';
 
 function request(overrides: Partial<McpSetupRequest['server']> = {}): McpSetupRequest {
@@ -81,12 +93,16 @@ describe('McpSetupCard', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit).toHaveBeenCalledWith({
       name: 'github',
+      transport: 'stdio',
+      url: null,
       command: 'npx',
       args: ['-y', '@modelcontextprotocol/server-github'],
       cwd: 'C:/projetos/mcp',
       enabled: true,
       env: { GITHUB_TOKEN: 'ghp_very-secret' },
       keepEnv: [],
+      headers: {},
+      keepHeaders: [],
     });
   });
 
@@ -179,5 +195,59 @@ describe('McpSetupCard', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1));
+  });
+
+  it('salva servidor HTTP, mantém o card para OAuth e reenvia após o login', async () => {
+    oauthMocks.mcpOauthStart.mockResolvedValue({
+      attemptId: 'att-1',
+      authUrl: 'https://auth.example.com/login',
+      expiresAt: 1,
+      browserOpened: true,
+      browserError: null,
+    });
+    oauthMocks.mcpOauthWait.mockResolvedValue({});
+    const onSubmit = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, authRequired: true, serverName: 'remote' })
+      .mockResolvedValueOnce({ ok: true });
+    render(
+      <McpSetupCard
+        request={request({
+          name: 'remote',
+          existing: false,
+          transport: 'http',
+          url: 'https://mcp.example.com/mcp',
+          command: '',
+          args: [],
+          envKeys: [],
+          envRequirements: [],
+          headerKeys: [],
+          headerRequirements: [
+            { key: 'X-API-Key', description: 'Chave da API', required: true, secret: true },
+          ],
+        })}
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/conecta o app ao endpoint remoto/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Valor para X-API-Key'), {
+      target: { value: 'key-123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar e testar' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      name: 'remote',
+      transport: 'http',
+      url: 'https://mcp.example.com/mcp',
+      headers: { 'X-API-Key': 'key-123' },
+      keepHeaders: [],
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Entrar com OAuth' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    expect(oauthMocks.mcpOauthStart).toHaveBeenCalledWith('remote');
+    expect(oauthMocks.mcpOauthWait).toHaveBeenCalledWith('att-1');
   });
 });

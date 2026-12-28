@@ -432,6 +432,8 @@ export interface McpEnvRequirement {
   secret?: boolean;
 }
 
+export type McpTransportKind = 'stdio' | 'http';
+
 export interface McpSetupDraft {
   name: string;
   existing: boolean;
@@ -441,6 +443,10 @@ export interface McpSetupDraft {
   enabled: boolean;
   envKeys: string[];
   envRequirements: McpEnvRequirement[];
+  transport?: McpTransportKind;
+  url?: string | null;
+  headerKeys?: string[];
+  headerRequirements?: McpEnvRequirement[];
   notes?: string | null;
   sourceUrl?: string | null;
 }
@@ -2194,9 +2200,9 @@ export interface AgentRoutineRun {
   scheduledFor?: number | null;
 }
 
-export type McpServerStatus = 'idle' | 'connected' | 'error' | 'disabled';
+export type McpServerStatus = 'idle' | 'connected' | 'error' | 'disabled' | 'auth_required';
 
-/** Redacted MCP server summary: env values never reach the renderer. */
+/** Redacted MCP server summary: env/header values and tokens never reach the renderer. */
 export interface McpServerSummary {
   name: string;
   enabled: boolean;
@@ -2204,11 +2210,18 @@ export interface McpServerSummary {
   args: string[];
   cwd: string | null;
   envKeys: string[];
+  transport?: McpTransportKind;
+  url?: string | null;
+  headerKeys?: string[];
   status: McpServerStatus;
   toolsCount: number;
   error: string | null;
-  /** Protocol version negotiated on initialize; absent while not connected. */
+  /** Protocol version negotiated on initialize/discover; absent while not connected. */
   protocolVersion?: string | null;
+  /** `modern` (2026-07-28) or `legacy` (initialize handshake). */
+  protocolEra?: string | null;
+  /** `none` | `headers` | `signed-in` | `signed-out` | `reauth-required`. */
+  authState?: string | null;
 }
 
 export interface McpToolSummary {
@@ -2234,6 +2247,12 @@ export interface McpServerInput {
   /** New or changed values only; existing values are kept via `keepEnv`. */
   env: Record<string, string>;
   keepEnv: string[];
+  transport?: McpTransportKind;
+  url?: string | null;
+  /** New or changed HTTP header values (stored in secrets.json). */
+  headers?: Record<string, string>;
+  keepHeaders?: string[];
+  oauthClientId?: string | null;
 }
 
 export interface ComposioStatus {

@@ -309,7 +309,10 @@ impl AppState {
             zylara: Arc::new(crate::zylara::ZylaraState::new()),
             approvals: Arc::new(ApprovalRegistry::new()),
             observed: Arc::new(crate::harness::code::observed::ObservedFiles::new()),
-            mcp: Arc::new(crate::mcp::McpManager::load(data_dir.as_path())),
+            mcp: Arc::new(crate::mcp::McpManager::load_with_http(
+                data_dir.as_path(),
+                crate::mcp::http::build_http_client(),
+            )),
             composio: Arc::new(crate::composio::ComposioManager::new(
                 db.clone(),
                 data_dir.as_path(),

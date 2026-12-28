@@ -374,12 +374,21 @@
         "idle": "Not tested",
         "connected": "Connected",
         "error": "Error",
-        "disabled": "Disabled"
+        "disabled": "Disabled",
+        "auth_required": "Sign-in required"
       },
       "toolsCount_one": "{{count}} tool",
       "toolsCount_other": "{{count}} tools",
       "envKeys": "Environment keys: {{keys}}",
+      "headerKeys": "Header keys: {{keys}}",
       "protocol": "Protocol {{version}}",
+      "authState": {
+        "none": "No auth",
+        "headers": "Custom headers",
+        "signed-in": "Signed in",
+        "signed-out": "Signed out",
+        "reauth-required": "Sign-in required"
+      },
       "enableAria": "Enable MCP server {{name}}",
       "editAria": "Edit MCP server {{name}}",
       "removeAria": "Remove MCP server {{name}}",
@@ -394,10 +403,29 @@
     "form": {
       "addTitle": "Add MCP server",
       "editTitle": "Edit {{name}}",
-      "description": "Stdio server started by the app. Secrets stay in mcp.json and are never sent back to the interface.",
+      "description": "Local stdio server or remote Streamable HTTP endpoint. Secret values stay in secrets.json and are never sent back to the interface.",
       "name": "Name",
       "namePlaceholder": "github",
       "nameHint": "Unique name. It prefixes tools as mcp__<name>__<tool> and cannot be changed later.",
+      "transport": "Transport",
+      "transportStdio": "Local (stdio)",
+      "transportHttp": "Remote (HTTP)",
+      "transportStdioHint": "Runs a local command such as npx and talks JSON-RPC over stdio.",
+      "transportHttpHint": "Connects to a Streamable HTTP endpoint. If the server requires OAuth, sign in after saving.",
+      "url": "Endpoint URL",
+      "urlPlaceholder": "https://mcp.example.com/mcp",
+      "urlHint": "HTTPS is required; plain HTTP is allowed only for localhost/127.0.0.1.",
+      "headers": "HTTP headers",
+      "headersHint": "Secret header values (for example Authorization or X-API-Key) are stored in secrets.json and never shown again.",
+      "headersExisting": "Saved headers",
+      "headersKeep": "Keep the saved value for {{key}}",
+      "headersKeepHint": "Turn off to remove this header when you save.",
+      "headerNewKey": "Header name",
+      "headerNewValue": "Value",
+      "headerAdd": "Add header",
+      "headerRemove": "Remove header",
+      "headerKeyAria": "Header name {{index}}",
+      "headerValueAria": "Header value {{index}}",
       "command": "Command",
       "commandPlaceholder": "npx",
       "args": "Arguments",
@@ -424,12 +452,23 @@
       "errors": {
         "name": "Enter a server name.",
         "command": "Enter the command.",
+        "url": "Enter an http(s) endpoint URL.",
         "envKey": "Use a valid environment variable name: letters, digits and underscore, not starting with a digit.",
         "envDuplicate": "The environment key {{key}} is already in use.",
-        "envValue": "Enter a value for {{key}} or remove the row."
+        "envValue": "Enter a value for {{key}} or remove the row.",
+        "headerName": "Use a valid HTTP header name.",
+        "headerDuplicate": "The header {{key}} is already listed.",
+        "headerValue": "Enter a value for {{key}} or remove the row."
       },
       "saved": "MCP server {{name}} saved.",
       "removed": "MCP server {{name}} removed."
+    },
+    "oauth": {
+      "waiting": "Waiting for browser sign-in…",
+      "openLink": "Open sign-in link",
+      "connect": "Sign in with OAuth",
+      "signOut": "Sign out",
+      "success": "MCP server {{name}} signed in."
     }
   },
   "design": {

@@ -528,7 +528,7 @@ interface CodeStoreState {
     requestId: string,
     action: 'save' | 'cancel',
     input?: McpServerInput,
-  ) => Promise<{ ok: boolean; error?: string }>;
+  ) => Promise<{ ok: boolean; error?: string; authRequired?: boolean; serverName?: string | null }>;
   setPermissionMode: (conversationId: string, mode: PermissionMode) => Promise<boolean>;
   /** Authoritative write, used only to release a committed Plan mode immediately. */
   setPlanMode: (conversationId: string, enabled: boolean) => Promise<boolean>;
@@ -794,6 +794,13 @@ export const useCodeStore = create<CodeStoreState>()((set, get) => ({
           })),
         }));
         return { ok: true };
+      }
+      if (outcome.action === 'auth_required') {
+        return {
+          ok: false,
+          authRequired: true,
+          serverName: outcome.server?.name ?? null,
+        };
       }
       return { ok: false };
     } catch (error) {

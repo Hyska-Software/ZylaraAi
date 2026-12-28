@@ -27,6 +27,8 @@ pub struct CallbackParams {
     /// Issued client id, present on first-time dynamic registration.
     pub client_id: Option<String>,
     pub scope: Option<String>,
+    /// RFC 9207 issuer identifier, when supplied by the authorization server.
+    pub iss: Option<String>,
 }
 
 impl CallbackParams {
@@ -39,6 +41,7 @@ impl CallbackParams {
             error_description: map.get("error_description").cloned(),
             client_id: map.get("client_id").cloned(),
             scope: map.get("scope").cloned(),
+            iss: map.get("iss").cloned(),
         }
     }
 }
@@ -68,6 +71,16 @@ pub async fn bind(host: &str) -> Result<(TcpListener, u16)> {
 /// Serves until one matching callback arrives (or the attempt is cancelled).
 pub async fn serve_once(
     listener: TcpListener,
+    cancel: CancellationToken,
+) -> Result<CallbackParams> {
+    serve_once_at(listener, CALLBACK_PATH, cancel).await
+}
+
+/// Same as [`serve_once`], with a configurable callback path (MCP OAuth uses
+/// `/callback` while Sign in with ChatGPT uses `/auth/callback`).
+pub async fn serve_once_at(
+    listener: TcpListener,
+    callback_path: &str,
     cancel: CancellationToken,
 ) -> Result<CallbackParams> {
     for _ in 0..MAX_CONNECTIONS {
@@ -101,7 +114,7 @@ pub async fn serve_once(
             continue;
         };
 
-        if path != CALLBACK_PATH {
+        if path != callback_path {
             respond(&mut stream, 404, &crate::i18n::t("oauth.callback.notFound"), None).await;
             continue;
         }

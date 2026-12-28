@@ -2433,7 +2433,7 @@ pub struct McpEnvRequirement {
 
 /// Rascunho seguro de servidor MCP exibido no card de configuração.
 /// Nunca contém valores de `env`; `env_keys` são apenas nomes de chaves salvas.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpSetupDraft {
     pub name: String,
@@ -2450,6 +2450,16 @@ pub struct McpSetupDraft {
     pub env_keys: Vec<String>,
     #[serde(default)]
     pub env_requirements: Vec<McpEnvRequirement>,
+    #[serde(default)]
+    pub transport: crate::mcp::McpTransportKind,
+    #[serde(default)]
+    pub url: Option<String>,
+    /// Existing secret header names (values never in events/cards).
+    #[serde(default)]
+    pub header_keys: Vec<String>,
+    /// New header names the user must fill in the setup card.
+    #[serde(default)]
+    pub header_requirements: Vec<McpEnvRequirement>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

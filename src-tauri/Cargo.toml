@@ -115,6 +115,11 @@ audioadapter-buffers = "5.1"
 unicode-segmentation = "1"
 whisper-rs = "0.16"
 
+[dev-dependencies]
+# Process-wide test initializer for the rustls provider (reqwest is built with
+# `rustls-tls-webpki-roots-no-provider`; see lib.rs).
+ctor = "1"
+
 [profile.dev]
 incremental = true
 # Debug info enxuto: sem isso cada build gera .pdb de ~500 MB e o target

@@ -499,23 +499,30 @@ Same loop as Chat, with `TurnPayload.profile = "code"` (only in a Code session).
    model/effort per delegation, up to 32 simultaneous delegations/128 per turn, children with no step or
    time ceiling, RAII cleanup and parent session id for cache),
    `validate_ui` (local validation of `ui` blocks; always available, except in the subagent)
-   and dynamic tools from **MCP** servers (mcp__server__tool, stdio JSON-RPC with protocol
-   negotiation 2025-06-18 → 2025-03-26 → 2024-11-05, accepting an older version chosen by the
-   server; on Windows bare commands such as `npx` resolve to `.exe/.cmd/.bat/.com` shims before
-   the extensionless script; `initialize` waits 60s and extends to 180s while stderr shows an
-   OAuth flow, covering `mcp-remote`; available in Chat, Code and Agents — including agent
-   threads without a workspace — configured in Settings → MCP and persisted in
-   `<app-data>/mcp.json`; explicit approval outside Autonomous with the standard persisted
-   scopes, and Chat always asks unless a persisted rule allows it; unavailable in subagents).
-   The runtime status never returns `env` values to the renderer, exposes the negotiated
-   `protocolVersion` when connected, and `tools/call` only accepts discovered tools of enabled
-   servers.
+   and dynamic tools from **MCP** servers (mcp__server__tool, stdio JSON-RPC **and** Streamable
+   HTTP (JSON/SSE), dual-era protocol: legacy handshake `2025-11-25 → 2025-06-18 → 2025-03-26 →
+   2024-11-05` and modern stateless `2026-07-28` via `server/discover` + per-request `_meta`
+   (`src-tauri/src/mcp/{protocol,stdio,http,client}.rs`); on Windows bare commands such as `npx`
+   resolve to `.exe/.cmd/.bat/.com` shims before the extensionless script; `initialize` waits 60s
+   and extends to 180s while stderr shows an OAuth flow, covering `mcp-remote`; remote servers
+   support static secret headers stored in `secrets.json` and OAuth 2.1 (`src-tauri/src/mcp/auth.rs`:
+   PRM/AS discovery, DCR/pre-registered client, PKCE S256, loopback, RFC 8707 `resource`, RFC 9207
+   `iss`, refresh, 401 retry); available in Chat, Code and Agents — including agent threads without
+   a workspace — configured in Settings → MCP and persisted in `<app-data>/mcp.json`; explicit
+   approval outside Autonomous with the standard persisted scopes, and Chat always asks unless a
+   persisted rule allows it; unavailable in subagents). The runtime status never returns `env`
+   values, header values or OAuth tokens to the renderer, exposes the negotiated
+   `protocolVersion`/`protocolEra`/`authState` when connected, and `tools/call` only accepts
+   discovered tools of enabled servers. Full contract: `docs/MCP.md`.
    `mcp_manage` (`list`/`configure`/`test`/`remove`) lets the agent manage those servers in
-   Chat, Code and Agents: it can research the official command/args/env keys with
-   `web_search`/`fetch_url` and propose a configuration, but `configure` never accepts secret
-   values and only opens a pending `McpSetupCard` (`mcp_setup_requested`, answered by
-   `respond_mcp_setup`). The user types env values in masked fields; the backend saves and tests
-   with `McpManager::save_server` and returns a redacted status/tools/error result. Pending
+   Chat, Code and Agents: it can research the official command/args/env keys or remote URL/header
+   names with `web_search`/`fetch_url` and propose a configuration, but `configure` never accepts
+   secret values and only opens a pending `McpSetupCard` (`mcp_setup_requested`, answered by
+   `respond_mcp_setup`). The user types env/header values in masked fields; the backend saves and
+   tests with `McpManager::save_server` and returns a redacted status/tools/error result. If the
+   remote server needs OAuth, `respond_mcp_setup` keeps the request pending with
+   `action: "auth_required"`, the card runs `mcp_oauth_start`/`mcp_oauth_wait` and resubmits.
+   Pending
    requests live in `McpManager`, appear in `CodeSessionState.mcpSetups`, and block goal
    continuation; when a request expires or is resolved elsewhere, the renderer drops the stale
    card with a clear notice instead of leaving a form that can never be saved. `remove` always

@@ -18259,6 +18259,7 @@ mod agent_loop_tests {
             env: std::collections::HashMap::new(),
             enabled: true,
             cwd: None,
+            ..Default::default()
         };
         let tool = |server: &str, name: &str| crate::mcp::McpToolInfo {
             server: server.to_string(),
@@ -18308,6 +18309,7 @@ mod agent_loop_tests {
                 env: std::collections::HashMap::new(),
                 enabled: true,
                 cwd: None,
+                ..Default::default()
             }],
             vec![crate::mcp::McpToolInfo {
                 server: "fs".to_string(),

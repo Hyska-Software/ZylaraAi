@@ -11,11 +11,14 @@ import {
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
+import { openExternal } from '@/lib/genui/open-external';
 import type {
+  LoginChallenge,
   McpServerInput,
   McpServerStatus,
   McpServerSummary,
   McpStatus,
+  McpTransportKind,
 } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import {
@@ -42,7 +45,10 @@ const STATUS_TONE: Record<McpServerStatus, BadgeTone> = {
   error: 'danger',
   disabled: 'neutral',
   idle: 'outline',
+  auth_required: 'warning',
 };
+
+const HEADER_NAME_PATTERN = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/;
 
 const ENV_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -69,12 +75,16 @@ function McpServerDialog({
   const { t } = useTranslation('settings');
   const formId = useId();
   const [name, setName] = useState('');
+  const [transport, setTransport] = useState<McpTransportKind>('stdio');
+  const [url, setUrl] = useState('');
   const [command, setCommand] = useState('');
   const [argsText, setArgsText] = useState('');
   const [cwd, setCwd] = useState('');
   const [enabled, setEnabled] = useState(true);
   const [keepEnv, setKeepEnv] = useState<string[]>([]);
   const [envRows, setEnvRows] = useState<EnvRow[]>([]);
+  const [keepHeaders, setKeepHeaders] = useState<string[]>([]);
+  const [headerRows, setHeaderRows] = useState<EnvRow[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,20 +94,27 @@ function McpServerDialog({
     setSaving(false);
     if (server) {
       setName(server.name);
+      setTransport(server.transport ?? 'stdio');
+      setUrl(server.url ?? '');
       setCommand(server.command);
       setArgsText(server.args.join('\n'));
       setCwd(server.cwd ?? '');
       setEnabled(server.enabled);
       setKeepEnv([...server.envKeys]);
+      setKeepHeaders([...(server.headerKeys ?? [])]);
     } else {
       setName('');
+      setTransport('stdio');
+      setUrl('');
       setCommand('');
       setArgsText('');
       setCwd('');
       setEnabled(true);
       setKeepEnv([]);
+      setKeepHeaders([]);
     }
     setEnvRows([]);
+    setHeaderRows([]);
   }, [open, server]);
 
   const toggleKeepEnv = (key: string, keep: boolean) => {
@@ -114,15 +131,34 @@ function McpServerDialog({
     );
   };
 
+  const updateHeaderRow = (index: number, patch: Partial<EnvRow>) => {
+    setError(null);
+    setHeaderRows((current) =>
+      current.map((row, at) => (at === index ? { ...row, ...patch } : row)),
+    );
+  };
+
+  const toggleKeepHeader = (key: string, keep: boolean) => {
+    setError(null);
+    setKeepHeaders((current) =>
+      keep ? [...current.filter((item) => item !== key), key] : current.filter((item) => item !== key),
+    );
+  };
+
   const submit = async () => {
     const trimmedName = name.trim();
     const trimmedCommand = command.trim();
+    const trimmedUrl = url.trim();
     if (!trimmedName) {
       setError(t('mcp.form.errors.name'));
       return;
     }
-    if (!trimmedCommand) {
+    if (transport === 'stdio' && !trimmedCommand) {
       setError(t('mcp.form.errors.command'));
+      return;
+    }
+    if (transport === 'http' && !/^https?:\/\//i.test(trimmedUrl)) {
+      setError(t('mcp.form.errors.url'));
       return;
     }
     const env: Record<string, string> = {};
@@ -145,17 +181,44 @@ function McpServerDialog({
       seenKeys.add(key);
       env[key] = row.value;
     }
+    const headers: Record<string, string> = {};
+    const seenHeaders = new Set(keepHeaders.map((key) => key.toLowerCase()));
+    for (const row of headerRows) {
+      const key = row.key.trim();
+      if (!key && !row.value) continue;
+      if (!HEADER_NAME_PATTERN.test(key)) {
+        setError(t('mcp.form.errors.headerName'));
+        return;
+      }
+      if (seenHeaders.has(key.toLowerCase())) {
+        setError(t('mcp.form.errors.headerDuplicate', { key }));
+        return;
+      }
+      if (!row.value) {
+        setError(t('mcp.form.errors.headerValue', { key }));
+        return;
+      }
+      seenHeaders.add(key.toLowerCase());
+      headers[key] = row.value;
+    }
     const input: McpServerInput = {
       name: trimmedName,
-      command: trimmedCommand,
-      args: argsText
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0),
-      cwd: cwd.trim() ? cwd.trim() : null,
+      transport,
+      url: transport === 'http' ? trimmedUrl : null,
+      command: transport === 'stdio' ? trimmedCommand : '',
+      args:
+        transport === 'stdio'
+          ? argsText
+              .split(/\r?\n/)
+              .map((line) => line.trim())
+              .filter((line) => line.length > 0)
+          : [],
+      cwd: transport === 'stdio' && cwd.trim() ? cwd.trim() : null,
       enabled,
-      env,
-      keepEnv: server ? keepEnv : [],
+      env: transport === 'stdio' ? env : {},
+      keepEnv: transport === 'stdio' && server ? keepEnv : [],
+      headers: transport === 'http' ? headers : {},
+      keepHeaders: transport === 'http' && server ? keepHeaders : [],
     };
     setSaving(true);
     setError(null);
@@ -209,62 +272,200 @@ function McpServerDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor={`${formId}-command`}>{t('mcp.form.command')}</Label>
-            <Input
-              id={`${formId}-command`}
-              value={command}
-              maxLength={512}
-              spellCheck={false}
-              placeholder={t('mcp.form.commandPlaceholder')}
-              onChange={(event) => {
-                setError(null);
-                setCommand(event.target.value);
-              }}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor={`${formId}-args`}>{t('mcp.form.args')}</Label>
-            <Textarea
-              id={`${formId}-args`}
-              value={argsText}
-              rows={3}
-              spellCheck={false}
-              placeholder={t('mcp.form.argsPlaceholder')}
-              aria-describedby={`${formId}-args-hint`}
-              onChange={(event) => {
-                setError(null);
-                setArgsText(event.target.value);
-              }}
-            />
-            <p
-              id={`${formId}-args-hint`}
-              className="text-xs leading-relaxed text-foreground-muted"
-            >
-              {t('mcp.form.argsHint')}
+            <Label>{t('mcp.form.transport')}</Label>
+            <div className="flex gap-2" role="group" aria-label={t('mcp.form.transport')}>
+              <Button
+                type="button"
+                size="sm"
+                variant={transport === 'stdio' ? 'primary' : 'secondary'}
+                aria-pressed={transport === 'stdio'}
+                onClick={() => {
+                  setError(null);
+                  setTransport('stdio');
+                }}
+              >
+                {t('mcp.form.transportStdio')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={transport === 'http' ? 'primary' : 'secondary'}
+                aria-pressed={transport === 'http'}
+                onClick={() => {
+                  setError(null);
+                  setTransport('http');
+                }}
+              >
+                {t('mcp.form.transportHttp')}
+              </Button>
+            </div>
+            <p className="text-xs leading-relaxed text-foreground-muted">
+              {transport === 'stdio'
+                ? t('mcp.form.transportStdioHint')
+                : t('mcp.form.transportHttpHint')}
             </p>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor={`${formId}-cwd`}>{t('mcp.form.cwd')}</Label>
-            <Input
-              id={`${formId}-cwd`}
-              value={cwd}
-              maxLength={1024}
-              spellCheck={false}
-              aria-describedby={`${formId}-cwd-hint`}
-              onChange={(event) => {
-                setError(null);
-                setCwd(event.target.value);
-              }}
-            />
-            <p
-              id={`${formId}-cwd-hint`}
-              className="text-xs leading-relaxed text-foreground-muted"
-            >
-              {t('mcp.form.cwdHint')}
-            </p>
-          </div>
+          {transport === 'stdio' ? (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${formId}-command`}>{t('mcp.form.command')}</Label>
+                <Input
+                  id={`${formId}-command`}
+                  value={command}
+                  maxLength={512}
+                  spellCheck={false}
+                  placeholder={t('mcp.form.commandPlaceholder')}
+                  onChange={(event) => {
+                    setError(null);
+                    setCommand(event.target.value);
+                  }}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor={`${formId}-args`}>{t('mcp.form.args')}</Label>
+                <Textarea
+                  id={`${formId}-args`}
+                  value={argsText}
+                  rows={3}
+                  spellCheck={false}
+                  placeholder={t('mcp.form.argsPlaceholder')}
+                  aria-describedby={`${formId}-args-hint`}
+                  onChange={(event) => {
+                    setError(null);
+                    setArgsText(event.target.value);
+                  }}
+                />
+                <p
+                  id={`${formId}-args-hint`}
+                  className="text-xs leading-relaxed text-foreground-muted"
+                >
+                  {t('mcp.form.argsHint')}
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor={`${formId}-cwd`}>{t('mcp.form.cwd')}</Label>
+                <Input
+                  id={`${formId}-cwd`}
+                  value={cwd}
+                  maxLength={1024}
+                  spellCheck={false}
+                  aria-describedby={`${formId}-cwd-hint`}
+                  onChange={(event) => {
+                    setError(null);
+                    setCwd(event.target.value);
+                  }}
+                />
+                <p
+                  id={`${formId}-cwd-hint`}
+                  className="text-xs leading-relaxed text-foreground-muted"
+                >
+                  {t('mcp.form.cwdHint')}
+                </p>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${formId}-url`}>{t('mcp.form.url')}</Label>
+                <Input
+                  id={`${formId}-url`}
+                  value={url}
+                  maxLength={2048}
+                  spellCheck={false}
+                  placeholder={t('mcp.form.urlPlaceholder')}
+                  aria-describedby={`${formId}-url-hint`}
+                  onChange={(event) => {
+                    setError(null);
+                    setUrl(event.target.value);
+                  }}
+                />
+                <p
+                  id={`${formId}-url-hint`}
+                  className="text-xs leading-relaxed text-foreground-muted"
+                >
+                  {t('mcp.form.urlHint')}
+                </p>
+              </div>
+
+              <div className="space-y-2 rounded-xl bg-surface px-3 py-3">
+                <div>
+                  <Label>{t('mcp.form.headers')}</Label>
+                  <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">
+                    {t('mcp.form.headersHint')}
+                  </p>
+                </div>
+                {server && (server.headerKeys ?? []).length > 0 ? (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle">
+                      {t('mcp.form.headersExisting')}
+                    </p>
+                    <div className="flex flex-col gap-2">
+                      {(server.headerKeys ?? []).map((key) => (
+                        <Switch
+                          key={key}
+                          checked={keepHeaders.includes(key)}
+                          label={<code className="font-mono text-[12px]">{key}</code>}
+                          description={t('mcp.form.headersKeepHint')}
+                          aria-label={t('mcp.form.headersKeep', { key })}
+                          onCheckedChange={(checked) => toggleKeepHeader(key, checked)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                {headerRows.length > 0 ? (
+                  <div className="space-y-2">
+                    {headerRows.map((row, index) => (
+                      <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+                        <Input
+                          value={row.key}
+                          spellCheck={false}
+                          placeholder={t('mcp.form.headerNewKey')}
+                          aria-label={t('mcp.form.headerKeyAria', { index: index + 1 })}
+                          onChange={(event) => updateHeaderRow(index, { key: event.target.value })}
+                        />
+                        <Input
+                          type="password"
+                          autoComplete="off"
+                          value={row.value}
+                          placeholder={t('mcp.form.headerNewValue')}
+                          aria-label={t('mcp.form.headerValueAria', { index: index + 1 })}
+                          onChange={(event) => updateHeaderRow(index, { value: event.target.value })}
+                        />
+                        <IconButton
+                          type="button"
+                          size="sm"
+                          label={t('mcp.form.headerRemove')}
+                          className="hover:text-danger"
+                          onClick={() => {
+                            setError(null);
+                            setHeaderRows((current) => current.filter((_, at) => at !== index));
+                          }}
+                        >
+                          <Trash2 aria-hidden className="size-4" />
+                        </IconButton>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  leftIcon={<Plus aria-hidden className="size-4" />}
+                  onClick={() => {
+                    setError(null);
+                    setHeaderRows((current) => [...current, { key: '', value: '' }]);
+                  }}
+                >
+                  {t('mcp.form.headerAdd')}
+                </Button>
+              </div>
+            </>
+          )}
 
           <Switch
             checked={enabled}
@@ -273,80 +474,82 @@ function McpServerDialog({
             onCheckedChange={(checked) => setEnabled(checked)}
           />
 
-          <div className="space-y-2 rounded-xl bg-surface px-3 py-3">
-            <div>
-              <Label>{t('mcp.form.env')}</Label>
-              <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">
-                {t('mcp.form.envHint')}
-              </p>
-            </div>
-            {server && server.envKeys.length > 0 ? (
-              <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle">
-                  {t('mcp.form.envExisting')}
+          {transport === 'stdio' ? (
+            <div className="space-y-2 rounded-xl bg-surface px-3 py-3">
+              <div>
+                <Label>{t('mcp.form.env')}</Label>
+                <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">
+                  {t('mcp.form.envHint')}
                 </p>
-                <div className="flex flex-col gap-2">
-                  {server.envKeys.map((key) => (
-                    <Switch
-                      key={key}
-                      checked={keepEnv.includes(key)}
-                      label={<code className="font-mono text-[12px]">{key}</code>}
-                      description={t('mcp.form.envKeepHint')}
-                      aria-label={t('mcp.form.envKeep', { key })}
-                      onCheckedChange={(checked) => toggleKeepEnv(key, checked)}
-                    />
+              </div>
+              {server && server.envKeys.length > 0 ? (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle">
+                    {t('mcp.form.envExisting')}
+                  </p>
+                  <div className="flex flex-col gap-2">
+                    {server.envKeys.map((key) => (
+                      <Switch
+                        key={key}
+                        checked={keepEnv.includes(key)}
+                        label={<code className="font-mono text-[12px]">{key}</code>}
+                        description={t('mcp.form.envKeepHint')}
+                        aria-label={t('mcp.form.envKeep', { key })}
+                        onCheckedChange={(checked) => toggleKeepEnv(key, checked)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              {envRows.length > 0 ? (
+                <div className="space-y-2">
+                  {envRows.map((row, index) => (
+                    <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+                      <Input
+                        value={row.key}
+                        spellCheck={false}
+                        placeholder={t('mcp.form.envNewKey')}
+                        aria-label={t('mcp.form.envKeyAria', { index: index + 1 })}
+                        onChange={(event) => updateEnvRow(index, { key: event.target.value })}
+                      />
+                      <Input
+                        type="password"
+                        autoComplete="off"
+                        value={row.value}
+                        placeholder={t('mcp.form.envNewValue')}
+                        aria-label={t('mcp.form.envValueAria', { index: index + 1 })}
+                        onChange={(event) => updateEnvRow(index, { value: event.target.value })}
+                      />
+                      <IconButton
+                        type="button"
+                        size="sm"
+                        label={t('mcp.form.envRemove')}
+                        className="hover:text-danger"
+                        onClick={() => {
+                          setError(null);
+                          setEnvRows((current) => current.filter((_, at) => at !== index));
+                        }}
+                      >
+                        <Trash2 aria-hidden className="size-4" />
+                      </IconButton>
+                    </div>
                   ))}
                 </div>
-              </div>
-            ) : null}
-            {envRows.length > 0 ? (
-              <div className="space-y-2">
-                {envRows.map((row, index) => (
-                  <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
-                    <Input
-                      value={row.key}
-                      spellCheck={false}
-                      placeholder={t('mcp.form.envNewKey')}
-                      aria-label={t('mcp.form.envKeyAria', { index: index + 1 })}
-                      onChange={(event) => updateEnvRow(index, { key: event.target.value })}
-                    />
-                    <Input
-                      type="password"
-                      autoComplete="off"
-                      value={row.value}
-                      placeholder={t('mcp.form.envNewValue')}
-                      aria-label={t('mcp.form.envValueAria', { index: index + 1 })}
-                      onChange={(event) => updateEnvRow(index, { value: event.target.value })}
-                    />
-                    <IconButton
-                      type="button"
-                      size="sm"
-                      label={t('mcp.form.envRemove')}
-                      className="hover:text-danger"
-                      onClick={() => {
-                        setError(null);
-                        setEnvRows((current) => current.filter((_, at) => at !== index));
-                      }}
-                    >
-                      <Trash2 aria-hidden className="size-4" />
-                    </IconButton>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              leftIcon={<Plus aria-hidden className="size-4" />}
-              onClick={() => {
-                setError(null);
-                setEnvRows((current) => [...current, { key: '', value: '' }]);
-              }}
-            >
-              {t('mcp.form.envAdd')}
-            </Button>
-          </div>
+              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                leftIcon={<Plus aria-hidden className="size-4" />}
+                onClick={() => {
+                  setError(null);
+                  setEnvRows((current) => [...current, { key: '', value: '' }]);
+                }}
+              >
+                {t('mcp.form.envAdd')}
+              </Button>
+            </div>
+          ) : null}
 
           {error ? (
             <p
@@ -386,6 +589,8 @@ export function McpTab() {
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<McpServerSummary | null>(null);
+  const [oauthBusy, setOauthBusy] = useState<string | null>(null);
+  const [oauthChallenge, setOauthChallenge] = useState<LoginChallenge | null>(null);
 
   useEffect(() => {
     let disposed = false;
@@ -459,6 +664,47 @@ export function McpTab() {
     }
   };
 
+  const connectOAuth = async (server: McpServerSummary) => {
+    if (oauthBusy) return;
+    setOauthBusy(server.name);
+    setActionError(null);
+    setOauthChallenge(null);
+    try {
+      const challenge = await api.mcpOauthStart(server.name);
+      setOauthChallenge(challenge);
+      const fresh = await api.mcpOauthWait(challenge.attemptId);
+      setStatus(fresh);
+      toast.success(t('mcp.oauth.success', { name: server.name }));
+    } catch (cause) {
+      setActionError(errorText(cause));
+    } finally {
+      setOauthBusy(null);
+      setOauthChallenge(null);
+    }
+  };
+
+  const cancelOAuth = async () => {
+    if (!oauthChallenge) return;
+    try {
+      await api.mcpOauthCancel(oauthChallenge.attemptId);
+    } catch (cause) {
+      setActionError(errorText(cause));
+    }
+  };
+
+  const signOutOAuth = async (server: McpServerSummary) => {
+    if (oauthBusy) return;
+    setOauthBusy(server.name);
+    setActionError(null);
+    try {
+      setStatus(await api.mcpOauthSignOut(server.name));
+    } catch (cause) {
+      setActionError(errorText(cause));
+    } finally {
+      setOauthBusy(null);
+    }
+  };
+
   const servers = status?.servers ?? [];
   const tools = status?.tools ?? [];
 
@@ -526,6 +772,23 @@ export function McpTab() {
             </p>
           ) : null}
 
+          {oauthChallenge ? (
+            <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-accent-soft px-3 py-2 text-[12px] text-accent">
+              <span className="min-w-0 flex-1">{t('mcp.oauth.waiting')}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => void openExternal(oauthChallenge.authUrl)}
+              >
+                {t('mcp.oauth.openLink')}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => void cancelOAuth()}>
+                {t('mcp.servers.cancel')}
+              </Button>
+            </div>
+          ) : null}
+
           {loading && !status ? (
             <div className="flex items-center gap-2 py-4 text-xs text-foreground-muted">
               <Spinner size="sm" />
@@ -539,7 +802,10 @@ export function McpTab() {
             <ul className="divide-y divide-border">
               {servers.map((server) => {
                 const busy = busyServer === server.name;
-                const commandLine = [server.command, ...server.args].join(' ');
+                const isHttp = (server.transport ?? 'stdio') === 'http';
+                const commandLine = isHttp
+                  ? server.url ?? ''
+                  : [server.command, ...server.args].join(' ');
                 return (
                   <li key={server.name} className="flex flex-col gap-2 py-3">
                     <div className="flex min-w-0 items-start gap-3">
@@ -565,6 +831,11 @@ export function McpTab() {
                               {t('mcp.servers.protocol', { version: server.protocolVersion })}
                             </Badge>
                           ) : null}
+                          {isHttp && server.authState && server.authState !== 'none' ? (
+                            <Badge tone="outline">
+                              {t(`mcp.servers.authState.${server.authState}`)}
+                            </Badge>
+                          ) : null}
                         </div>
                         <code
                           title={commandLine}
@@ -572,9 +843,16 @@ export function McpTab() {
                         >
                           {commandLine}
                         </code>
-                        {server.envKeys.length > 0 ? (
+                        {!isHttp && server.envKeys.length > 0 ? (
                           <p className="mt-0.5 truncate text-[11px] text-foreground-subtle">
                             {t('mcp.servers.envKeys', { keys: server.envKeys.join(', ') })}
+                          </p>
+                        ) : null}
+                        {isHttp && (server.headerKeys ?? []).length > 0 ? (
+                          <p className="mt-0.5 truncate text-[11px] text-foreground-subtle">
+                            {t('mcp.servers.headerKeys', {
+                              keys: (server.headerKeys ?? []).join(', '),
+                            })}
                           </p>
                         ) : null}
                         {server.error ? (
@@ -587,6 +865,31 @@ export function McpTab() {
                         ) : null}
                       </div>
                       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                        {isHttp &&
+                        server.enabled &&
+                        (server.authState === 'signed-out' || server.authState === 'reauth-required') ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            loading={oauthBusy === server.name}
+                            disabled={oauthBusy !== null && oauthBusy !== server.name}
+                            onClick={() => void connectOAuth(server)}
+                          >
+                            {t('mcp.oauth.connect')}
+                          </Button>
+                        ) : null}
+                        {isHttp && server.authState === 'signed-in' ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={oauthBusy !== null}
+                            onClick={() => void signOutOAuth(server)}
+                          >
+                            {t('mcp.oauth.signOut')}
+                          </Button>
+                        ) : null}
                         <Switch
                           checked={server.enabled}
                           disabled={busy}

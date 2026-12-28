@@ -374,12 +374,21 @@
         "idle": "Não testado",
         "connected": "Conectado",
         "error": "Erro",
-        "disabled": "Desativado"
+        "disabled": "Desativado",
+        "auth_required": "Login necessário"
       },
       "toolsCount_one": "{{count}} tool",
       "toolsCount_other": "{{count}} tools",
       "envKeys": "Chaves de ambiente: {{keys}}",
+      "headerKeys": "Chaves de header: {{keys}}",
       "protocol": "Protocolo {{version}}",
+      "authState": {
+        "none": "Sem auth",
+        "headers": "Headers personalizados",
+        "signed-in": "Autenticado",
+        "signed-out": "Desconectado",
+        "reauth-required": "Login necessário"
+      },
       "enableAria": "Ativar servidor MCP {{name}}",
       "editAria": "Editar servidor MCP {{name}}",
       "removeAria": "Remover servidor MCP {{name}}",
@@ -394,10 +403,29 @@
     "form": {
       "addTitle": "Adicionar servidor MCP",
       "editTitle": "Editar {{name}}",
-      "description": "Servidor stdio iniciado pelo app. Segredos ficam somente no mcp.json e nunca voltam para a interface.",
+      "description": "Servidor stdio local ou endpoint Streamable HTTP remoto. Segredos ficam em secrets.json e nunca voltam para a interface.",
       "name": "Nome",
       "namePlaceholder": "github",
       "nameHint": "Nome único. Ele prefixa as tools como mcp__<nome>__<tool> e não pode ser alterado depois.",
+      "transport": "Transporte",
+      "transportStdio": "Local (stdio)",
+      "transportHttp": "Remoto (HTTP)",
+      "transportStdioHint": "Executa um comando local como npx e conversa JSON-RPC por stdio.",
+      "transportHttpHint": "Conecta a um endpoint Streamable HTTP. Se o servidor exigir OAuth, faça login depois de salvar.",
+      "url": "URL do endpoint",
+      "urlPlaceholder": "https://mcp.example.com/mcp",
+      "urlHint": "HTTPS é obrigatório; HTTP sem TLS só é aceito em localhost/127.0.0.1.",
+      "headers": "Headers HTTP",
+      "headersHint": "Valores secretos de headers (por exemplo Authorization ou X-API-Key) ficam em secrets.json e nunca são exibidos novamente.",
+      "headersExisting": "Headers salvos",
+      "headersKeep": "Manter o valor salvo de {{key}}",
+      "headersKeepHint": "Desligue para remover este header ao salvar.",
+      "headerNewKey": "Nome do header",
+      "headerNewValue": "Valor",
+      "headerAdd": "Adicionar header",
+      "headerRemove": "Remover header",
+      "headerKeyAria": "Nome do header {{index}}",
+      "headerValueAria": "Valor do header {{index}}",
       "command": "Comando",
       "commandPlaceholder": "npx",
       "args": "Argumentos",
@@ -424,12 +452,23 @@
       "errors": {
         "name": "Informe um nome para o servidor.",
         "command": "Informe o comando.",
+        "url": "Informe uma URL de endpoint http(s).",
         "envKey": "Use um nome de variável de ambiente válido: letras, dígitos e underscore, sem começar por dígito.",
         "envDuplicate": "A chave de ambiente {{key}} já está em uso.",
-        "envValue": "Informe um valor para {{key}} ou remova a linha."
+        "envValue": "Informe um valor para {{key}} ou remova a linha.",
+        "headerName": "Use um nome de header HTTP válido.",
+        "headerDuplicate": "O header {{key}} já está listado.",
+        "headerValue": "Informe um valor para {{key}} ou remova a linha."
       },
       "saved": "Servidor MCP {{name}} salvo.",
       "removed": "Servidor MCP {{name}} removido."
+    },
+    "oauth": {
+      "waiting": "Aguardando o login no navegador…",
+      "openLink": "Abrir link de login",
+      "connect": "Entrar com OAuth",
+      "signOut": "Sair",
+      "success": "Servidor MCP {{name}} autenticado."
     }
   },
   "design": {

@@ -1154,6 +1154,7 @@ mod tests {
                 error_description: None,
                 client_id: client.map(str::to_string),
                 scope: None,
+                iss: None,
             }
         };
 

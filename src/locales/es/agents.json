@@ -1569,8 +1569,15 @@
     "newHint": "Revisa el comando y completa los valores obligatorios antes de guardar. Guardar también prueba la conexión.",
     "source": "Fuente",
     "warning": "Guardar inicia este comando como un proceso local en tu equipo. Continúa solo si confías en el comando y en su fuente.",
+    "httpWarning": "Guardar conecta la app al endpoint remoto y puede abrir el navegador para el inicio de sesión OAuth. Continúa solo si confías en la URL del servidor y en su origen.",
     "name": "Nombre del servidor",
     "namePlaceholder": "p. ej. github",
+    "transport": "Transporte",
+    "transportStdio": "Local (stdio)",
+    "transportHttp": "Remoto (HTTP)",
+    "url": "URL del endpoint",
+    "urlPlaceholder": "https://mcp.example.com/mcp",
+    "httpHint": "Se accede al servidor remoto por Streamable HTTP (HTTPS; HTTP sin TLS solo en loopback). Si requiere OAuth, inicia sesión después de guardar.",
     "command": "Comando",
     "commandPlaceholder": "p. ej. npx",
     "args": "Argumentos",
@@ -1579,6 +1586,25 @@
     "cwd": "Directorio de trabajo",
     "enabled": "Activado",
     "enabledDescription": "Iniciar este servidor cuando haya herramientas MCP disponibles.",
+    "headers": {
+      "title": "Cabeceras HTTP",
+      "hint": "Los valores secretos se guardan en secrets.json y nunca vuelven al agente. Deja un valor guardado vacío para mantenerlo.",
+      "keepAria": "Mantener el valor guardado de {{key}}",
+      "keepHint": "Deja el nuevo valor vacío para mantener el valor guardado.",
+      "existingValueAria": "Nuevo valor para {{key}}",
+      "requirementValueAria": "Valor para {{key}}",
+      "newKey": "Nombre de cabecera",
+      "newKeyAria": "Nombre de cabecera {{index}}",
+      "newValueAria": "Valor de cabecera {{index}}",
+      "remove": "Eliminar cabecera",
+      "add": "Añadir cabecera"
+    },
+    "oauth": {
+      "required": "Este servidor requiere inicio de sesión OAuth antes de descubrir las herramientas.",
+      "waiting": "Esperando el inicio de sesión en el navegador…",
+      "connect": "Iniciar sesión con OAuth",
+      "openLink": "Abrir enlace de inicio de sesión"
+    },
     "env": {
       "title": "Variables de entorno",
       "hint": "Los valores escritos aquí van solo al backend local; el agente nunca los ve. Deja un valor guardado vacío para conservarlo.",
@@ -1604,10 +1630,15 @@
     "errors": {
       "name": "Escribe un nombre para el servidor.",
       "command": "Escribe el comando del servidor.",
+      "url": "Introduce una URL de endpoint http(s).",
       "envRequired": "Escribe un valor para {{key}}.",
       "envKey": "Usa un nombre válido de variable de entorno (letras, números y guion bajo; no puede empezar por un número).",
       "envDuplicate": "La variable {{key}} ya está en la lista.",
       "envValue": "Escribe un valor para {{key}} o elimina la fila.",
+      "headerRequired": "Escribe un valor para la cabecera {{key}}.",
+      "headerName": "Usa un nombre válido de cabecera HTTP.",
+      "headerDuplicate": "La cabecera {{key}} ya está en la lista.",
+      "headerValue": "Escribe un valor para la cabecera {{key}} o elimina la fila.",
       "saveFailed": "No se pudo guardar el servidor MCP. Revisa los valores e inténtalo de nuevo."
     }
   },

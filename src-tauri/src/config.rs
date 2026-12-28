@@ -640,6 +640,111 @@ pub struct SecretsFile {
     /// returned to the renderer; the inference API key stays in `providers`.
     #[serde(default)]
     pub zylara: ZylaraSession,
+    /// Remote MCP servers: secret header values and OAuth credentials. Additive
+    /// block; values never reach the renderer, events or the model.
+    #[serde(default)]
+    pub mcp: McpSecrets,
+}
+
+/// Secret state for remote MCP servers stored in `secrets.json`.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct McpSecrets {
+    /// Server name -> lowercase header name -> value.
+    pub headers: BTreeMap<String, BTreeMap<String, String>>,
+    /// Server name -> authorization server issuer -> credential.
+    pub oauth: BTreeMap<String, BTreeMap<String, McpOAuthCredential>>,
+    /// Server name -> optional pre-registered confidential client secret.
+    pub oauth_client_secrets: BTreeMap<String, String>,
+}
+
+impl McpSecrets {
+    pub fn header(&self, server: &str, header: &str) -> Option<&str> {
+        let lower = header.to_ascii_lowercase();
+        self.headers
+            .get(server)?
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(&lower))
+            .map(|(_, value)| value.as_str())
+    }
+
+    pub fn header_names(&self, server: &str) -> Vec<String> {
+        self.headers
+            .get(server)
+            .map(|headers| {
+                let mut names: Vec<String> = headers.keys().cloned().collect();
+                names.sort();
+                names
+            })
+            .unwrap_or_default()
+    }
+
+    /// Most recently saved credential for one server (one issuer per server
+    /// config in practice; old issuers remain stored but inactive).
+    pub fn active_oauth(&self, server: &str) -> Option<&McpOAuthCredential> {
+        self.oauth
+            .get(server)?
+            .values()
+            .max_by_key(|credential| credential.saved_at)
+    }
+}
+
+/// OAuth 2.1 credential issued for one MCP server by one authorization server.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct McpOAuthCredential {
+    pub issuer: String,
+    pub client_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_secret: Option<String>,
+    pub token_endpoint: String,
+    pub access_token: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refresh_token: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<i64>,
+    pub scopes: Vec<String>,
+    pub resource: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token_endpoint_auth_method: Option<String>,
+    pub saved_at: i64,
+}
+
+impl McpOAuthCredential {
+    pub fn access_token_expired(&self, now_ms: i64) -> bool {
+        self.expires_at
+            .map(|expires| expires <= now_ms + 60_000)
+            .unwrap_or(false)
+    }
+}
+
+impl std::fmt::Debug for McpOAuthCredential {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("McpOAuthCredential")
+            .field("issuer", &self.issuer)
+            .field("client_id", &self.client_id)
+            .field("client_secret", &self.client_secret.as_ref().map(|_| REDACTED))
+            .field("token_endpoint", &self.token_endpoint)
+            .field("access_token", &REDACTED)
+            .field("refresh_token", &self.refresh_token.as_ref().map(|_| REDACTED))
+            .field("expires_at", &self.expires_at)
+            .field("scopes", &self.scopes)
+            .field("resource", &self.resource)
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for McpSecrets {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("McpSecrets")
+            .field("headers", &self.headers.keys().collect::<Vec<_>>())
+            .field("oauth", &self.oauth.keys().collect::<Vec<_>>())
+            .field(
+                "oauth_client_secrets",
+                &self.oauth_client_secrets.keys().collect::<Vec<_>>(),
+            )
+            .finish()
+    }
 }
 
 /// ZylaraAI account session persisted in `secrets.json`. Tokens are opaque and
@@ -707,6 +812,7 @@ impl Default for SecretsFile {
             acp: BTreeMap::new(),
             composio: None,
             zylara: ZylaraSession::default(),
+            mcp: McpSecrets::default(),
         }
     }
 }
@@ -725,6 +831,7 @@ impl std::fmt::Debug for SecretsFile {
             .field("acp", &self.acp.keys().collect::<Vec<_>>())
             .field("composio", &self.composio.as_ref().map(|_| REDACTED))
             .field("zylara", &self.zylara)
+            .field("mcp", &self.mcp)
             .finish()
     }
 }
@@ -1060,6 +1167,36 @@ fn update_oauth_at<T>(
 #[cfg(test)]
 pub(crate) fn test_oauth_snapshot_at(path: &Path) -> (OAuthStore, Option<String>) {
     oauth_snapshot_at(path)
+}
+
+/// Tolerant read of the MCP secrets block (missing/corrupt -> empty, never
+/// overwrites the corrupt file).
+pub fn mcp_secrets_at(data_dir: &Path) -> McpSecrets {
+    let path = secrets_path_at(data_dir);
+    match read_secrets_at(&path) {
+        Ok(Some(secrets)) => secrets.mcp,
+        Ok(None) => McpSecrets::default(),
+        Err(error) => {
+            remember_secrets_error(format!("{error:#}"));
+            backup_corrupt_at(&path);
+            McpSecrets::default()
+        }
+    }
+}
+
+/// Serialized read-modify-write of the `mcp` secrets block. Corrupt files are
+/// preserved and rejected, matching the OAuth/credentials writer semantics.
+pub fn update_mcp_secrets_at<T>(
+    data_dir: &Path,
+    f: impl FnOnce(&mut McpSecrets) -> anyhow::Result<T>,
+) -> anyhow::Result<T> {
+    let path = secrets_path_at(data_dir);
+    let _guard = credentials_lock().lock();
+    let mut secrets = read_secrets_for_write_at(&path)?;
+    let value = f(&mut secrets.mcp)?;
+    secrets.version = SECRETS_VERSION;
+    save_secrets_at(&path, &secrets)?;
+    Ok(value)
 }
 
 /// Serialized read-modify-write of the OAuth block.

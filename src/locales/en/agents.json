@@ -1569,8 +1569,15 @@
     "newHint": "Review the command and fill in the required values before saving. Saving also tests the connection.",
     "source": "Source",
     "warning": "Saving starts this command as a local process on your computer. Only continue if you trust the command and its source.",
+    "httpWarning": "Saving connects this app to the remote endpoint and may open your browser for OAuth sign-in. Only continue if you trust the server URL and its source.",
     "name": "Server name",
     "namePlaceholder": "e.g. github",
+    "transport": "Transport",
+    "transportStdio": "Local (stdio)",
+    "transportHttp": "Remote (HTTP)",
+    "url": "Endpoint URL",
+    "urlPlaceholder": "https://mcp.example.com/mcp",
+    "httpHint": "The remote server is reached over Streamable HTTP (HTTPS; plain HTTP only on loopback). If it requires OAuth, sign in after saving.",
     "command": "Command",
     "commandPlaceholder": "e.g. npx",
     "args": "Arguments",
@@ -1579,6 +1586,25 @@
     "cwd": "Working directory",
     "enabled": "Enabled",
     "enabledDescription": "Start this server when MCP tools are available.",
+    "headers": {
+      "title": "HTTP headers",
+      "hint": "Secret values are stored in secrets.json and never sent back to the agent. Leave a saved value empty to keep it.",
+      "keepAria": "Keep saved value for {{key}}",
+      "keepHint": "Leave the new value empty to keep the stored value.",
+      "existingValueAria": "New value for {{key}}",
+      "requirementValueAria": "Value for {{key}}",
+      "newKey": "Header name",
+      "newKeyAria": "Header name {{index}}",
+      "newValueAria": "Header value {{index}}",
+      "remove": "Remove header",
+      "add": "Add header"
+    },
+    "oauth": {
+      "required": "This server requires OAuth sign-in before its tools can be discovered.",
+      "waiting": "Waiting for browser sign-in…",
+      "connect": "Sign in with OAuth",
+      "openLink": "Open sign-in link"
+    },
     "env": {
       "title": "Environment variables",
       "hint": "Values typed here go only to the local backend; the agent never sees them. Leave a saved value empty to keep it.",
@@ -1604,10 +1630,15 @@
     "errors": {
       "name": "Enter a server name.",
       "command": "Enter the server command.",
+      "url": "Enter an http(s) endpoint URL.",
       "envRequired": "Enter a value for {{key}}.",
       "envKey": "Use a valid environment variable name (letters, numbers and underscore; it cannot start with a number).",
       "envDuplicate": "The variable {{key}} is already listed.",
       "envValue": "Enter a value for {{key}} or remove the row.",
+      "headerRequired": "Enter a value for the header {{key}}.",
+      "headerName": "Use a valid HTTP header name.",
+      "headerDuplicate": "The header {{key}} is already listed.",
+      "headerValue": "Enter a value for the header {{key}} or remove the row.",
       "saveFailed": "Could not save the MCP server. Check the values and try again."
     }
   },

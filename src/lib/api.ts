@@ -528,6 +528,13 @@ export const api = {
       action,
       input: input ?? null,
     }),
+  mcpOauthStart: (name: string) => invoke<LoginChallenge>('mcp_oauth_start', { name }),
+  mcpOauthWait: (attemptId: string) =>
+    invoke<McpStatus>('mcp_oauth_wait', { attemptId }),
+  mcpOauthCancel: (attemptId: string) =>
+    invoke<void>('mcp_oauth_cancel', { attemptId }),
+  mcpOauthSignOut: (name: string) =>
+    invoke<McpStatus>('mcp_oauth_sign_out', { name }),
   /* -------- Composio apps (F1) -------- */
   composioStatus: () => invoke<ComposioStatus>('composio_status'),
   composioSetKey: (key: string | null) =>

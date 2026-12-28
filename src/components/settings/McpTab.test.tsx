@@ -10,6 +10,10 @@ const mocks = vi.hoisted(() => ({
   mcpSaveServer: vi.fn(),
   mcpSetServerEnabled: vi.fn(),
   mcpRemoveServer: vi.fn(),
+  mcpOauthStart: vi.fn(),
+  mcpOauthWait: vi.fn(),
+  mcpOauthCancel: vi.fn(),
+  mcpOauthSignOut: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({ api: mocks }));
@@ -121,12 +125,16 @@ describe('McpTab', () => {
     await waitFor(() =>
       expect(mocks.mcpSaveServer).toHaveBeenCalledWith({
         name: 'github',
+        transport: 'stdio',
+        url: null,
         command: 'npx',
         args: ['-y', '@modelcontextprotocol/server-github'],
         cwd: null,
         enabled: true,
         env: { GITHUB_TOKEN: 'secret-value' },
         keepEnv: [],
+        headers: {},
+        keepHeaders: [],
       }),
     );
   });
@@ -154,14 +162,88 @@ describe('McpTab', () => {
     await waitFor(() =>
       expect(mocks.mcpSaveServer).toHaveBeenCalledWith({
         name: 'fs',
+        transport: 'stdio',
+        url: null,
         command: 'npx',
         args: ['-y', '@modelcontextprotocol/server-filesystem'],
         cwd: null,
         enabled: true,
         env: { NEW_KEY: 'new-value' },
         keepEnv: ['API_KEY'],
+        headers: {},
+        keepHeaders: [],
       }),
     );
+  });
+
+  it('cria servidor HTTP remoto com header secreto e conclui o login OAuth', async () => {
+    const remoteServer: McpStatus['servers'][number] = {
+      ...fsServer,
+      name: 'stripe',
+      transport: 'http',
+      url: 'https://mcp.stripe.com/mcp',
+      command: '',
+      args: [],
+      envKeys: [],
+      headerKeys: ['Authorization'],
+      status: 'auth_required',
+      authState: 'signed-out',
+      toolsCount: 0,
+    };
+    const connectedServer: McpStatus['servers'][number] = {
+      ...remoteServer,
+      status: 'connected',
+      authState: 'signed-in',
+      protocolVersion: '2026-07-28',
+      protocolEra: 'modern',
+    };
+    mocks.mcpSaveServer.mockResolvedValue(status({ servers: [remoteServer] }));
+    mocks.mcpOauthStart.mockResolvedValue({
+      attemptId: 'attempt-1',
+      authUrl: 'https://auth.example.com/authorize?state=1',
+      expiresAt: 999,
+      browserOpened: true,
+      browserError: null,
+    });
+    mocks.mcpOauthWait.mockResolvedValue(status({ servers: [connectedServer] }));
+
+    render(<McpTab />);
+    await screen.findByText(/Nenhum servidor MCP configurado/);
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar servidor' }));
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'stripe' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remoto (HTTP)' }));
+    fireEvent.change(screen.getByLabelText('URL do endpoint'), {
+      target: { value: 'https://mcp.stripe.com/mcp' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar header' }));
+    fireEvent.change(screen.getByLabelText('Nome do header 1'), {
+      target: { value: 'Authorization' },
+    });
+    fireEvent.change(screen.getByLabelText('Valor do header 1'), {
+      target: { value: 'Bearer sk-test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Criar' }));
+
+    await waitFor(() =>
+      expect(mocks.mcpSaveServer).toHaveBeenCalledWith({
+        name: 'stripe',
+        transport: 'http',
+        url: 'https://mcp.stripe.com/mcp',
+        command: '',
+        args: [],
+        cwd: null,
+        enabled: true,
+        env: {},
+        keepEnv: [],
+        headers: { Authorization: 'Bearer sk-test' },
+        keepHeaders: [],
+      }),
+    );
+
+    const signIn = await screen.findByRole('button', { name: 'Entrar com OAuth' });
+    fireEvent.click(signIn);
+    await waitFor(() => expect(mocks.mcpOauthWait).toHaveBeenCalledWith('attempt-1'));
+    expect(await screen.findByText('Autenticado')).toBeTruthy();
   });
 
   it('atualiza conexões, alterna habilitação e confirma a remoção', async () => {

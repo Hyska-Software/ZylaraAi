@@ -239,6 +239,7 @@ mod tests {
                 }],
                 notes: None,
                 source_url: None,
+                ..Default::default()
             },
             created_at: 1,
         }

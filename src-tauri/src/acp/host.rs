@@ -1185,6 +1185,7 @@ mod tests {
                 .collect(),
             enabled: true,
             cwd: None,
+            ..Default::default()
         };
         let value = mcp_server_value(&config, true).expect("stdio server");
         assert_eq!(value["env"], json!({}));

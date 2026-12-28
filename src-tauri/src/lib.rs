@@ -565,6 +565,10 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::mcp::mcp_set_server_enabled,
             commands::mcp::mcp_remove_server,
             commands::mcp::respond_mcp_setup,
+            commands::mcp::mcp_oauth_start,
+            commands::mcp::mcp_oauth_wait,
+            commands::mcp::mcp_oauth_cancel,
+            commands::mcp::mcp_oauth_sign_out,
             /* -------- Composio apps (F1) -------- */
             commands::composio::composio_status,
             commands::composio::composio_set_key,
@@ -718,4 +722,14 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
         }
         _ => {}
     });
+}
+
+/// `reqwest` is built with `rustls-tls-webpki-roots-no-provider`, so every
+/// process that creates a default `reqwest::Client` (including the test
+/// binary) needs a rustls CryptoProvider installed. Production installs it in
+/// the HTTP/MCP client builders; tests install it once before any test runs.
+#[cfg(test)]
+#[ctor::ctor(unsafe)]
+fn install_rustls_provider_for_tests() {
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 }

@@ -275,7 +275,7 @@ pub async fn run_mcp(ctx: &McpCallContext, wire: &str, args: Value) -> ToolOutco
         _ = ctx.cancel.cancelled() => {
             return err("MCP_CANCELLED", crate::i18n::t("tools.exec.turn.cancelled"))
         }
-        result = tokio::time::timeout(MCP_CALL_TIMEOUT, manager.call(wire, args)) => match result {
+        result = tokio::time::timeout(MCP_CALL_TIMEOUT, manager.call(wire, args, Some(&ctx.cancel))) => match result {
             Ok(Ok(value)) => value,
             Ok(Err(error)) => return map_manager_error(error),
             Err(_) => return err("MCP_TIMEOUT", crate::i18n::t("tools.exec.mcp.timeout")),
@@ -317,7 +317,13 @@ pub(crate) fn mcp_result_text(result: &Value) -> String {
         }
     }
     if parts.is_empty() {
-        parts.push(serde_json::to_string_pretty(result).unwrap_or_else(|_| result.to_string()));
+        if let Some(structured) = result.get("structuredContent") {
+            parts.push(
+                serde_json::to_string_pretty(structured).unwrap_or_else(|_| structured.to_string()),
+            );
+        } else {
+            parts.push(serde_json::to_string_pretty(result).unwrap_or_else(|_| result.to_string()));
+        }
     }
     let body = parts.join("\n");
     if is_error {
@@ -352,6 +358,14 @@ mod tests {
         assert!(mcp_result_text(&failed).starts_with("MCP_ERROR"));
         let raw = json!({ "foo": "bar" });
         assert!(mcp_result_text(&raw).contains("foo"));
+        let structured = json!({
+            "resultType": "complete",
+            "content": [],
+            "structuredContent": { "temperature": 22.5, "unit": "C" }
+        });
+        let text = mcp_result_text(&structured);
+        assert!(text.contains("22.5"));
+        assert!(text.contains("\"unit\": \"C\""));
         assert!(truncate_json(&raw, 100).contains("foo"));
         assert!(truncate_json(&raw, 3).ends_with('…'));
     }

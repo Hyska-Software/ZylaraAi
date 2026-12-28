@@ -105,6 +105,36 @@ describe('codeStore — ações de configuração MCP', () => {
     expect(useCodeStore.getState().byConversation['c-1'].mcpSetups).toHaveLength(0);
   });
 
+  it('mantém o card e sinaliza authRequired quando o servidor remoto exige OAuth', async () => {
+    useCodeStore.setState({
+      byConversation: {
+        'c-1': { ...emptyCodeSession('c-1'), mcpSetups: [setup] },
+      },
+    });
+    mocks.respondMcpSetup.mockResolvedValue({
+      action: 'auth_required',
+      server: { name: 'github' },
+      tools: [],
+    });
+    const result = await useCodeStore
+      .getState()
+      .respondMcpSetup('c-1', 'setup-1', 'save', {
+        name: 'github',
+        command: '',
+        args: [],
+        cwd: null,
+        enabled: true,
+        env: {},
+        keepEnv: [],
+        transport: 'http',
+        url: 'https://mcp.example.com/mcp',
+        headers: {},
+        keepHeaders: [],
+      });
+    expect(result).toMatchObject({ ok: false, authRequired: true, serverName: 'github' });
+    expect(useCodeStore.getState().byConversation['c-1'].mcpSetups).toHaveLength(1);
+  });
+
   it('mantém o card quando o salvamento falha', async () => {
     useCodeStore.setState({
       byConversation: {

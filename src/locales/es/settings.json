@@ -374,12 +374,21 @@
         "idle": "Sin probar",
         "connected": "Conectado",
         "error": "Error",
-        "disabled": "Desactivado"
+        "disabled": "Desactivado",
+        "auth_required": "Inicio de sesión requerido"
       },
       "toolsCount_one": "{{count}} herramienta",
       "toolsCount_other": "{{count}} herramientas",
       "envKeys": "Claves de entorno: {{keys}}",
+      "headerKeys": "Claves de cabecera: {{keys}}",
       "protocol": "Protocolo {{version}}",
+      "authState": {
+        "none": "Sin auth",
+        "headers": "Cabeceras personalizadas",
+        "signed-in": "Sesión iniciada",
+        "signed-out": "Sesión cerrada",
+        "reauth-required": "Inicio de sesión requerido"
+      },
       "enableAria": "Activar servidor MCP {{name}}",
       "editAria": "Editar servidor MCP {{name}}",
       "removeAria": "Eliminar servidor MCP {{name}}",
@@ -394,10 +403,29 @@
     "form": {
       "addTitle": "Añadir servidor MCP",
       "editTitle": "Editar {{name}}",
-      "description": "Servidor stdio iniciado por la app. Los secretos permanecen en mcp.json y nunca vuelven a la interfaz.",
+      "description": "Servidor stdio local o endpoint Streamable HTTP remoto. Los secretos permanecen en secrets.json y nunca vuelven a la interfaz.",
       "name": "Nombre",
       "namePlaceholder": "github",
       "nameHint": "Nombre único. Prefija las herramientas como mcp__<nombre>__<herramienta> y no se puede cambiar después.",
+      "transport": "Transporte",
+      "transportStdio": "Local (stdio)",
+      "transportHttp": "Remoto (HTTP)",
+      "transportStdioHint": "Ejecuta un comando local como npx y habla JSON-RPC por stdio.",
+      "transportHttpHint": "Conecta a un endpoint Streamable HTTP. Si el servidor requiere OAuth, inicia sesión después de guardar.",
+      "url": "URL del endpoint",
+      "urlPlaceholder": "https://mcp.example.com/mcp",
+      "urlHint": "Se requiere HTTPS; HTTP sin TLS solo se permite en localhost/127.0.0.1.",
+      "headers": "Cabeceras HTTP",
+      "headersHint": "Los valores secretos de cabeceras (por ejemplo Authorization o X-API-Key) se guardan en secrets.json y nunca se muestran de nuevo.",
+      "headersExisting": "Cabeceras guardadas",
+      "headersKeep": "Mantener el valor guardado de {{key}}",
+      "headersKeepHint": "Desactívalo para eliminar esta cabecera al guardar.",
+      "headerNewKey": "Nombre de cabecera",
+      "headerNewValue": "Valor",
+      "headerAdd": "Añadir cabecera",
+      "headerRemove": "Eliminar cabecera",
+      "headerKeyAria": "Nombre de cabecera {{index}}",
+      "headerValueAria": "Valor de cabecera {{index}}",
       "command": "Comando",
       "commandPlaceholder": "npx",
       "args": "Argumentos",
@@ -424,12 +452,23 @@
       "errors": {
         "name": "Introduce un nombre para el servidor.",
         "command": "Introduce el comando.",
+        "url": "Introduce una URL de endpoint http(s).",
         "envKey": "Usa un nombre de variable de entorno válido: letras, dígitos y guion bajo, sin empezar por un dígito.",
         "envDuplicate": "La clave de entorno {{key}} ya está en uso.",
-        "envValue": "Introduce un valor para {{key}} o elimina la fila."
+        "envValue": "Introduce un valor para {{key}} o elimina la fila.",
+        "headerName": "Usa un nombre de cabecera HTTP válido.",
+        "headerDuplicate": "La cabecera {{key}} ya está listada.",
+        "headerValue": "Introduce un valor para {{key}} o elimina la fila."
       },
       "saved": "Servidor MCP {{name}} guardado.",
       "removed": "Servidor MCP {{name}} eliminado."
+    },
+    "oauth": {
+      "waiting": "Esperando el inicio de sesión en el navegador…",
+      "openLink": "Abrir enlace de inicio de sesión",
+      "connect": "Iniciar sesión con OAuth",
+      "signOut": "Cerrar sesión",
+      "success": "Servidor MCP {{name}} autenticado."
     }
   },
   "design": {

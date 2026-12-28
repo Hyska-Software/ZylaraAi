@@ -1569,8 +1569,15 @@
     "newHint": "Revise o comando e preencha os valores obrigatórios antes de salvar. Salvar também testa a conexão.",
     "source": "Fonte",
     "warning": "Salvar inicia este comando como um processo local no seu computador. Só continue se você confiar no comando e na fonte dele.",
+    "httpWarning": "Salvar conecta o app ao endpoint remoto e pode abrir o navegador para login OAuth. Só continue se você confiar na URL do servidor e na origem dela.",
     "name": "Nome do servidor",
     "namePlaceholder": "ex.: github",
+    "transport": "Transporte",
+    "transportStdio": "Local (stdio)",
+    "transportHttp": "Remoto (HTTP)",
+    "url": "URL do endpoint",
+    "urlPlaceholder": "https://mcp.example.com/mcp",
+    "httpHint": "O servidor remoto é acessado por Streamable HTTP (HTTPS; HTTP puro só em loopback). Se exigir OAuth, faça login depois de salvar.",
     "command": "Comando",
     "commandPlaceholder": "ex.: npx",
     "args": "Argumentos",
@@ -1579,6 +1586,25 @@
     "cwd": "Diretório de trabalho",
     "enabled": "Ativado",
     "enabledDescription": "Iniciar este servidor quando ferramentas MCP estiverem disponíveis.",
+    "headers": {
+      "title": "Headers HTTP",
+      "hint": "Valores secretos ficam em secrets.json e nunca voltam para o agente. Deixe um valor salvo vazio para mantê-lo.",
+      "keepAria": "Manter o valor salvo de {{key}}",
+      "keepHint": "Deixe o novo valor vazio para manter o valor salvo.",
+      "existingValueAria": "Novo valor para {{key}}",
+      "requirementValueAria": "Valor para {{key}}",
+      "newKey": "Nome do header",
+      "newKeyAria": "Nome do header {{index}}",
+      "newValueAria": "Valor do header {{index}}",
+      "remove": "Remover header",
+      "add": "Adicionar header"
+    },
+    "oauth": {
+      "required": "Este servidor exige login OAuth antes de descobrir as ferramentas.",
+      "waiting": "Aguardando o login no navegador…",
+      "connect": "Entrar com OAuth",
+      "openLink": "Abrir link de login"
+    },
     "env": {
       "title": "Variáveis de ambiente",
       "hint": "Os valores digitados aqui vão apenas para o backend local; o agente nunca os vê. Deixe um valor salvo vazio para mantê-lo.",
@@ -1604,10 +1630,15 @@
     "errors": {
       "name": "Informe o nome do servidor.",
       "command": "Informe o comando do servidor.",
+      "url": "Informe uma URL de endpoint http(s).",
       "envRequired": "Informe um valor para {{key}}.",
       "envKey": "Use um nome válido para variável de ambiente (letras, números e sublinhado; não pode começar com número).",
       "envDuplicate": "A variável {{key}} já está listada.",
       "envValue": "Informe um valor para {{key}} ou remova a linha.",
+      "headerRequired": "Informe um valor para o header {{key}}.",
+      "headerName": "Use um nome válido de header HTTP.",
+      "headerDuplicate": "O header {{key}} já está listado.",
+      "headerValue": "Informe um valor para o header {{key}} ou remova a linha.",
       "saveFailed": "Não foi possível salvar o servidor MCP. Confira os valores e tente novamente."
     }
   },
