@@ -139,6 +139,14 @@ pub async fn zylara_create_checkout(
     crate::zylara::create_checkout(&app, &state, &pack_id).await
 }
 
+#[tauri::command]
+pub async fn zylara_billing_portal(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    crate::zylara::billing_portal(&app, &state).await
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -160,6 +168,7 @@ mod tests {
             "commands::zylara::zylara_api_keys_revoke",
             "commands::zylara::zylara_billing_packs",
             "commands::zylara::zylara_create_checkout",
+            "commands::zylara::zylara_billing_portal",
         ] {
             assert!(
                 lib.contains(command),

@@ -1607,7 +1607,7 @@
       "notConnected": "Não conectada",
       "signedInAs": "Conectado",
       "noName": "Conta ZylaraAI",
-      "loginHint": "Entre com Google ou e-mail e senha em zylara.dev. Depois de autorizar o acesso, o navegador volta para o app automaticamente.",
+      "loginHint": "Entre com Google ou e-mail e senha na página de login do ZylaraAI. Depois de autorizar o acesso, o navegador volta para o app automaticamente.",
       "login": "Entrar no ZylaraAI",
       "loggingIn": "Aguardando login…",
       "cancel": "Cancelar",
@@ -1638,7 +1638,8 @@
       "revoke": "Revogar",
       "revokeAria": "Revogar API key {{name}}",
       "lastUsed": "Último uso em {{date}}",
-      "neverUsed": "Ainda não usada"
+      "neverUsed": "Ainda não usada",
+      "expiresAt": "Expira em {{date}}"
     },
     "credits": {
       "title": "Créditos",
@@ -1649,6 +1650,8 @@
       "held": "Reservado",
       "lowBalance": "Seu saldo está baixo. Compre créditos para evitar requisições interrompidas.",
       "refresh": "Atualizar saldo",
+      "portal": "Portal de cobrança",
+      "openingPortal": "Abrindo…",
       "buyTitle": "Comprar créditos",
       "billingUnavailable": "A cobrança ainda não está configurada no servidor do ZylaraAI.",
       "packsEmpty": "Nenhum pacote de créditos disponível no momento.",

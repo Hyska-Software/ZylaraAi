@@ -13,6 +13,7 @@ import type {
   ZylaraLedgerItem,
   ZylaraLoginChallenge,
   ZylaraOverview,
+  ZylaraPortalResponse,
   ZylaraUsageItem,
   ZylaraUsageParams,
   ZylaraUsageSummary,
@@ -58,6 +59,7 @@ export interface ZylaraAiState {
   signOut: () => Promise<void>;
   loadPacks: () => Promise<void>;
   buyPack: (packId: string) => Promise<ZylaraCheckoutResponse | null>;
+  openBillingPortal: () => Promise<ZylaraPortalResponse | null>;
   saveQuota: (
     monthlyLimitMicros: number | null,
     lowBalanceThresholdMicros: number | null,
@@ -219,6 +221,18 @@ export const useZylaraAiStore = create<ZylaraAiState>()((set, get) => ({
     set({ busyAction: `checkout:${packId}`, error: null });
     try {
       const response = await api.zylaraCreateCheckout(packId);
+      set({ busyAction: null });
+      return response;
+    } catch (error) {
+      set({ busyAction: null, error: errorMessage(error) });
+      return null;
+    }
+  },
+
+  openBillingPortal: async () => {
+    set({ busyAction: 'portal', error: null });
+    try {
+      const response = await api.zylaraBillingPortal();
       set({ busyAction: null });
       return response;
     } catch (error) {

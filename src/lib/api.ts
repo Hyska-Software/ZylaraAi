@@ -160,6 +160,7 @@ import type {
   ZylaraLoginChallenge,
   ZylaraOverview,
   ZylaraPacksResponse,
+  ZylaraPortalResponse,
   ZylaraQuotaInput,
   ZylaraUsagePage,
   ZylaraUsageParams,
@@ -348,6 +349,7 @@ export const api = {
   zylaraBillingPacks: () => invoke<ZylaraPacksResponse>('zylara_billing_packs'),
   zylaraCreateCheckout: (packId: string) =>
     invoke<ZylaraCheckoutResponse>('zylara_create_checkout', { packId }),
+  zylaraBillingPortal: () => invoke<ZylaraPortalResponse>('zylara_billing_portal'),
 
   /* -------- conversations -------- */
   listConversations: () => invoke<Conversation[]>('list_conversations'),

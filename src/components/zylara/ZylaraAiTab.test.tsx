@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   apiKeysRevoke: vi.fn(),
   billingPacks: vi.fn(),
   createCheckout: vi.fn(),
+  billingPortal: vi.fn(),
   openExternal: vi.fn(async () => true),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
@@ -53,9 +54,14 @@ vi.mock('@/lib/api', () => ({
     zylaraApiKeysRevoke: mocks.apiKeysRevoke,
     zylaraBillingPacks: mocks.billingPacks,
     zylaraCreateCheckout: mocks.createCheckout,
+    zylaraBillingPortal: mocks.billingPortal,
   },
 }));
-vi.mock('@/lib/genui/open-external', () => ({ openExternal: mocks.openExternal }));
+vi.mock('@/lib/genui/open-external', () => ({
+  openExternal: mocks.openExternal,
+  isAllowedBillingUrl: (url: string) =>
+    /^https:\/\/(checkout|billing)\.stripe\.com\//.test(url),
+}));
 vi.mock('sonner', () => ({
   toast: { success: mocks.toastSuccess, error: mocks.toastError },
 }));
@@ -110,6 +116,7 @@ const signedOut: ZylaraAuthStatus = {
   hasRefreshToken: false,
   apiKeyConfigured: false,
   webBaseUrl: 'https://zylara.dev',
+  apiBaseUrl: 'https://api.zylara.dev',
   billingUrl: 'https://zylara.dev/billing',
   apiKeysUrl: 'https://zylara.dev/api-keys',
 };
@@ -287,11 +294,14 @@ beforeEach(async () => {
   mocks.createCheckout.mockResolvedValue({
     purchaseId: 'p-1',
     sessionId: 'cs_test_1',
-    url: 'https://checkout.stripe.test/cs_test_1',
+    url: 'https://checkout.stripe.com/cs_test_1',
     packId: 'credits-10',
     amountCents: 1000,
     creditsMicroUsd: 10_000_000,
     currency: 'usd',
+  });
+  mocks.billingPortal.mockResolvedValue({
+    url: 'https://billing.stripe.com/portal',
   });
   mocks.setQuota.mockResolvedValue({
     ...overview,
@@ -339,7 +349,7 @@ describe('ZylaraAiTab', () => {
 
     await waitFor(() => expect(mocks.createCheckout).toHaveBeenCalledWith('credits-10'));
     await waitFor(() =>
-      expect(mocks.openExternal).toHaveBeenCalledWith('https://checkout.stripe.test/cs_test_1'),
+      expect(mocks.openExternal).toHaveBeenCalledWith('https://checkout.stripe.com/cs_test_1'),
     );
     expect(mocks.toastSuccess).toHaveBeenCalled();
   });
@@ -398,6 +408,36 @@ describe('ZylaraAiTab', () => {
       expect(mocks.saveSettings).toHaveBeenLastCalledWith({
         zylaraAiDisabledModels: ['gpt-test'],
       }),
+    );
+  });
+
+  it('reflects disabled models and re-enables them from the settings list', async () => {
+    useAppStore.setState({
+      settings: {
+        ...useAppStore.getState().settings,
+        zylaraAiDisabledModels: ['claude-test'],
+      },
+    });
+    render(<ZylaraAiTab />);
+    const claudeSwitch = await screen.findByRole('switch', {
+      name: 'Show Claude Test in the model picker',
+    });
+    expect(claudeSwitch.getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText('1 of 2 models active in the picker')).toBeTruthy();
+
+    fireEvent.click(claudeSwitch);
+    await waitFor(() =>
+      expect(mocks.saveSettings).toHaveBeenCalledWith({ zylaraAiDisabledModels: [] }),
+    );
+  });
+
+  it('opens the Stripe Billing Portal from the credits section', async () => {
+    render(<ZylaraAiTab />);
+    await screen.findAllByText('$10.00');
+    fireEvent.click(screen.getByRole('button', { name: 'Billing portal' }));
+
+    await waitFor(() =>
+      expect(mocks.openExternal).toHaveBeenCalledWith('https://billing.stripe.com/portal'),
     );
   });
 

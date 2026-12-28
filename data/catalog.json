@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-27T18:58:33.589Z",
+ "generatedAt": "2026-12-28T01:10:47.519Z",
  "sources": {
   "docs": [
    "https://opencode.ai/v2/docs/console/go/",
@@ -15613,11 +15613,11 @@
       ]
      },
      "contextWindow": 1048576,
-     "maxOutput": 393216,
+     "maxOutput": 384000,
      "cost": {
-      "input": 0.15,
-      "output": 0.6,
-      "cache_read": 0.003
+      "input": 0.02,
+      "output": 0.1,
+      "cache_read": 0.018
      },
      "releaseDate": "2026-12-14",
      "knowledge": "2025-05",

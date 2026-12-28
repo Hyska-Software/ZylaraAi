@@ -2,6 +2,7 @@
 //! authenticated calls to the ZylaraAI API. No token or API key secret is ever
 //! returned to the renderer.
 
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -25,6 +26,65 @@ const SCOPES: &str =
     "account:read account:write usage:read billing:read keys:read keys:write offline_access";
 const LOGIN_TTL_MS: i64 = 10 * 60 * 1000;
 const REQUEST_TIMEOUT_SECS: u64 = 30;
+const STRIPE_CHECKOUT_HOST: &str = "checkout.stripe.com";
+const STRIPE_PORTAL_HOST: &str = "billing.stripe.com";
+
+/// Post-quantum hybrid TLS for every call to the ZylaraAI API. rustls offers
+/// `X25519MLKEM768` first and falls back to X25519/P-256 for older peers.
+fn zylara_tls_config() -> rustls::ClientConfig {
+    let mut roots = rustls::RootCertStore::empty();
+    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    let provider = rustls::crypto::aws_lc_rs::default_provider();
+    rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(provider))
+        .with_safe_default_protocol_versions()
+        .expect("rustls default TLS versions")
+        .with_root_certificates(roots)
+        .with_no_client_auth()
+}
+
+/// Dedicated client so bearer tokens never follow redirects and outbound TLS
+/// uses the post-quantum provider instead of `state.http` defaults.
+fn zylara_http_client() -> reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            reqwest::Client::builder()
+                .use_preconfigured_tls(zylara_tls_config())
+                .connect_timeout(Duration::from_secs(20))
+                .redirect(reqwest::redirect::Policy::none())
+                .user_agent(concat!("Zylara/", env!("CARGO_PKG_VERSION")))
+                .build()
+                .expect("invalid ZylaraAI TLS client")
+        })
+        .clone()
+}
+
+fn validate_hosted_billing_url(payload: Value) -> Result<Value, String> {
+    let raw = payload
+        .get("url")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "Billing response without URL.".to_string())?;
+    let parsed = url::Url::parse(raw).map_err(|_| {
+        crate::i18n::t_args(
+            "zylara.client.invalidResponse",
+            &[("error", "billing URL")],
+        )
+    })?;
+    let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
+    let allowed_host = host == STRIPE_CHECKOUT_HOST || host == STRIPE_PORTAL_HOST;
+    if parsed.scheme() != "https"
+        || !allowed_host
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.fragment().is_some()
+    {
+        return Err(crate::i18n::t_args(
+            "zylara.client.invalidResponse",
+            &[("error", "billing URL")],
+        ));
+    }
+    Ok(payload)
+}
 
 fn debug_base_override(var: &str) -> Option<String> {
     if !cfg!(debug_assertions) {
@@ -197,8 +257,8 @@ async fn refresh_access_token(
     else {
         return Err(crate::i18n::t("zylara.client.notSignedIn"));
     };
-    let response = state
-        .http
+    let http = zylara_http_client();
+    let response = http
         .post(&format!("{}/oauth/token", api_base()))
         .form(&[
             ("grant_type", "refresh_token"),
@@ -246,14 +306,13 @@ async fn ensure_access_token(app: &AppHandle, state: &AppState) -> Result<String
 }
 
 async fn send_with_token(
-    state: &AppState,
+    _state: &AppState,
     method: reqwest::Method,
     url: &str,
     access_token: &str,
     body: Option<&Value>,
 ) -> Result<reqwest::Response, String> {
-    let mut request = state
-        .http
+    let mut request = zylara_http_client()
         .request(method, url)
         .bearer_auth(access_token)
         .header("accept", "application/json")
@@ -432,7 +491,9 @@ pub async fn login_start(
     let oauth_state =
         pkce::generate_state().map_err(|error| format!("{error:#}"))?;
     let redirect_uri = format!("http://127.0.0.1:{port}/auth/callback");
-    let mut url = url::Url::parse(&format!("{}/oauth/authorize", web_base())).map_err(|error| {
+    // OAuth authorize/consent lives on the API origin (it owns the browser
+    // session cookie and CSRF state); `web_base()` is only the site console.
+    let mut url = url::Url::parse(&format!("{}/oauth/authorize", api_base())).map_err(|error| {
         crate::i18n::t_args(
             "zylara.client.invalidUrl",
             &[("error", &error.to_string())],
@@ -465,7 +526,7 @@ pub async fn login_start(
     });
 
     let task_app = app.clone();
-    let task_http = state.http.clone();
+    let task_http = zylara_http_client();
     let task_state = oauth_state;
     let task_verifier = pkce.verifier;
     let task_redirect = redirect_uri;
@@ -594,6 +655,7 @@ pub fn auth_status(app: &AppHandle) -> ZylaraAuthStatus {
         has_refresh_token: signed_in,
         api_key_configured: config::key_status(app, "zylara-ai").has_key,
         web_base_url: web,
+        api_base_url: api_base(),
         billing_url,
         api_keys_url,
     }
@@ -611,8 +673,7 @@ pub async fn sign_out(app: &AppHandle, state: &AppState) -> Result<ZylaraAuthSta
         .map(str::trim)
         .filter(|token| !token.is_empty())
     {
-        let _ = state
-            .http
+        let _ = zylara_http_client()
             .post(&format!("{}/oauth/revoke", api_base()))
             .form(&[("token", refresh_token)])
             .timeout(Duration::from_secs(8))
@@ -802,6 +863,21 @@ pub async fn billing_packs(app: &AppHandle, state: &AppState) -> Result<Value, S
     api_request(app, state, reqwest::Method::GET, "/v1/billing/packs", &[], None).await
 }
 
+/// Creates a Stripe Billing Portal session. The returned payload contains the
+/// hosted portal URL to be opened in the system browser.
+pub async fn billing_portal(app: &AppHandle, state: &AppState) -> Result<Value, String> {
+    let payload = api_request(
+        app,
+        state,
+        reqwest::Method::POST,
+        "/v1/billing/portal-sessions",
+        &[],
+        Some(serde_json::json!({})),
+    )
+    .await?;
+    validate_hosted_billing_url(payload)
+}
+
 /// Creates a Stripe Checkout Session for a credit pack. The returned payload
 /// contains the hosted Checkout URL to be opened in the system browser.
 pub async fn create_checkout(
@@ -813,7 +889,7 @@ pub async fn create_checkout(
     if pack_id.is_empty() {
         return Err(crate::i18n::t("zylara.client.selectPack"));
     }
-    api_request(
+    let payload = api_request(
         app,
         state,
         reqwest::Method::POST,
@@ -821,7 +897,8 @@ pub async fn create_checkout(
         &[],
         Some(serde_json::json!({ "packId": pack_id })),
     )
-    .await
+    .await?;
+    validate_hosted_billing_url(payload)
 }
 
 #[cfg(test)]
@@ -855,5 +932,38 @@ mod tests {
         assert!(url.contains("/v1/account/usage?"));
         assert!(url.contains("model=gpt-test"));
         assert!(url.contains("limit=10"));
+    }
+
+    #[test]
+    fn pq_tls_provider_includes_x25519_mlkem768() {
+        let groups = rustls::crypto::aws_lc_rs::DEFAULT_KX_GROUPS;
+        assert!(groups
+            .iter()
+            .any(|group| group.name() == rustls::NamedGroup::X25519MLKEM768));
+        let _ = zylara_tls_config();
+        let _ = zylara_http_client();
+    }
+
+    #[test]
+    fn hosted_billing_urls_must_be_https_stripe_hosts() {
+        for url in [
+            "https://checkout.stripe.com/c/pay/cs_1",
+            "https://billing.stripe.com/p/session/1",
+        ] {
+            assert!(validate_hosted_billing_url(serde_json::json!({ "url": url })).is_ok());
+        }
+        for url in [
+            "http://checkout.stripe.com/c/pay/cs_1",
+            "https://evil.test/c/pay/cs_1",
+            "https://checkout.stripe.com.evil.test/c/pay/cs_1",
+            "javascript:alert(1)",
+            "https://user:pass@checkout.stripe.com/c/pay/cs_1",
+        ] {
+            assert!(
+                validate_hosted_billing_url(serde_json::json!({ "url": url })).is_err(),
+                "{url}"
+            );
+        }
+        assert!(validate_hosted_billing_url(serde_json::json!({})).is_err());
     }
 }

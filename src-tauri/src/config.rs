@@ -649,6 +649,8 @@ pub struct SecretsFile {
 pub struct ZylaraSession {
     pub access_token: Option<String>,
     pub refresh_token: Option<String>,
+    // (tokens are stored in the OS keychain when available; the file fields
+    // remain as a fallback and are redacted from Debug.)
     /// Unix ms when the access token expires (`0`/`None` = unknown).
     pub access_expires_at: Option<i64>,
     pub account_email: Option<String>,
@@ -1073,11 +1075,57 @@ pub fn update_oauth<T>(
     update_oauth_at(&secrets_path(app), f)
 }
 
+#[derive(Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct ZylaraKeychainTokens {
+    access_token: Option<String>,
+    refresh_token: Option<String>,
+}
+
+fn keychain_zylara_tokens() -> Option<ZylaraKeychainTokens> {
+    match crate::keychain::get_zylara_tokens() {
+        Ok(Some(raw)) => serde_json::from_str(&raw).ok(),
+        _ => None,
+    }
+}
+
+fn merge_keychain_tokens(session: &mut ZylaraSession) {
+    if let Some(tokens) = keychain_zylara_tokens() {
+        if tokens.access_token.is_some() || tokens.refresh_token.is_some() {
+            session.access_token = tokens.access_token;
+            session.refresh_token = tokens.refresh_token;
+        }
+    }
+}
+
+/// Returns true when the tokens are safely stored outside `secrets.json`
+/// (keychain write or deletion succeeded), so the caller can blank the file.
+fn store_zylara_tokens_in_keychain(session: &ZylaraSession) -> bool {
+    let tokens = ZylaraKeychainTokens {
+        access_token: session
+            .access_token
+            .clone()
+            .filter(|value| !value.trim().is_empty()),
+        refresh_token: session
+            .refresh_token
+            .clone()
+            .filter(|value| !value.trim().is_empty()),
+    };
+    if tokens.access_token.is_none() && tokens.refresh_token.is_none() {
+        return crate::keychain::delete_zylara_tokens().is_ok();
+    }
+    serde_json::to_string(&tokens)
+        .ok()
+        .is_some_and(|raw| crate::keychain::set_zylara_tokens(&raw).is_ok())
+}
+
 fn zylara_session_at(path: &Path) -> ZylaraSession {
-    match read_secrets_at(path) {
+    let mut session = match read_secrets_at(path) {
         Ok(Some(secrets)) => secrets.zylara,
         _ => ZylaraSession::default(),
-    }
+    };
+    merge_keychain_tokens(&mut session);
+    session
 }
 
 fn update_zylara_at<T>(
@@ -1086,7 +1134,14 @@ fn update_zylara_at<T>(
 ) -> anyhow::Result<T> {
     let _guard = credentials_lock().lock();
     let mut secrets = read_secrets_for_write_at(path)?;
-    let value = f(&mut secrets.zylara)?;
+    let mut session = secrets.zylara.clone();
+    merge_keychain_tokens(&mut session);
+    let value = f(&mut session)?;
+    if store_zylara_tokens_in_keychain(&session) {
+        session.access_token = None;
+        session.refresh_token = None;
+    }
+    secrets.zylara = session;
     secrets.version = SECRETS_VERSION;
     save_secrets_at(path, &secrets)?;
     Ok(value)
@@ -3503,6 +3558,8 @@ mod tests {
 
     #[test]
     fn zylara_session_round_trips_redacts_and_preserves_providers() {
+        // Force the file fallback so the test never touches the host keychain.
+        crate::keychain::set_disabled_for_tests(true);
         let temp = TempDir::new();
         let path = temp.secrets();
         std::fs::write(

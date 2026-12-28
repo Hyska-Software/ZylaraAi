@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatContextWindow, formatPrice } from '@/lib/catalog';
-import { openExternal } from '@/lib/genui/open-external';
+import { isAllowedBillingUrl, openExternal } from '@/lib/genui/open-external';
 import { formatDate } from '@/lib/i18n/format';
 import {
   formatUsdMicros,
@@ -101,6 +101,7 @@ export function ZylaraAiTab() {
   const cancelLogin = useZylaraAiStore((state) => state.cancelLogin);
   const signOut = useZylaraAiStore((state) => state.signOut);
   const buyPack = useZylaraAiStore((state) => state.buyPack);
+  const openBillingPortal = useZylaraAiStore((state) => state.openBillingPortal);
   const saveQuota = useZylaraAiStore((state) => state.saveQuota);
   const createApiKey = useZylaraAiStore((state) => state.createApiKey);
   const revokeApiKey = useZylaraAiStore((state) => state.revokeApiKey);
@@ -121,13 +122,13 @@ export function ZylaraAiTab() {
     () => [...(settings.zylaraAiDisabledModels ?? [])],
     [settings.zylaraAiDisabledModels],
   );
-  // The settings list must reflect the real local preference (including the
-  // current conversation model). Only the model picker keeps the current
-  // selection visible when it is disabled; see hiddenZylaraModelKeys callers.
+  // The settings list stores bare model ids (`claude-…`); only the picker
+  // filtering helper turns them into `provider:model` keys. The settings list
+  // must reflect the real local preference (including the current conversation
+  // model); only the model picker keeps the current selection visible when it
+  // is disabled; see hiddenZylaraModelKeys callers.
   const disabledSet = useMemo(() => new Set(disabledModels), [disabledModels]);
-  const activeModelCount = models.filter(
-    (model) => !disabledSet.has(`${ZYLARA_PROVIDER_ID}:${model.id}`),
-  ).length;
+  const activeModelCount = models.filter((model) => !disabledSet.has(model.id)).length;
 
   const signedIn = status?.state === 'signed-in';
   const localKeyConfigured = Boolean(status?.apiKeyConfigured);
@@ -202,9 +203,15 @@ export function ZylaraAiTab() {
 
   const handleBuy = async (packId: string) => {
     const res = await buyPack(packId);
-    if (!res) return;
+    if (!res || !isAllowedBillingUrl(res.url)) return;
     await openExternal(res.url);
     toast.success(t('zylaraAi.credits.checkoutOpened'));
+  };
+
+  const handleOpenPortal = async () => {
+    const res = await openBillingPortal();
+    if (!res || !isAllowedBillingUrl(res.url)) return;
+    await openExternal(res.url);
   };
 
   const handleSavePastedKey = async () => {
@@ -408,9 +415,11 @@ export function ZylaraAiTab() {
                 </Button>
               ) : null}
             </div>
-            {status?.webBaseUrl ? (
+            {status?.apiBaseUrl || status?.webBaseUrl ? (
               <p className="mt-2 text-[11px] leading-relaxed text-foreground-subtle">
-                {t('zylaraAi.account.browserHint', { host: status.webBaseUrl.replace(/^https?:\/\//, '') })}
+                {t('zylaraAi.account.browserHint', {
+                  host: (status.apiBaseUrl || status.webBaseUrl).replace(/^https?:\/\//, ''),
+                })}
               </p>
             ) : null}
           </SettingsBlock>
@@ -515,6 +524,16 @@ export function ZylaraAiTab() {
                               }),
                             })
                           : t('zylaraAi.keys.neverUsed')}
+                        {key.expiresAt ? (
+                          <>
+                            {' · '}
+                            {t('zylaraAi.keys.expiresAt', {
+                              date: formatDate(new Date(key.expiresAt).getTime(), {
+                                dateStyle: 'medium',
+                              }),
+                            })}
+                          </>
+                        ) : null}
                       </p>
                     </div>
                     <Button
@@ -572,14 +591,29 @@ export function ZylaraAiTab() {
                     </p>
                   ) : null}
                 </div>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => void refreshOverview()}
-                  leftIcon={<RefreshCw className="size-3.5" />}
-                >
-                  {t('zylaraAi.credits.refresh')}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void refreshOverview()}
+                    leftIcon={<RefreshCw className="size-3.5" />}
+                  >
+                    {t('zylaraAi.credits.refresh')}
+                  </Button>
+                  {overview?.billingConfigured ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void handleOpenPortal()}
+                      loading={busyAction === 'portal'}
+                      leftIcon={<CreditCard className="size-3.5" />}
+                    >
+                      {busyAction === 'portal'
+                        ? t('zylaraAi.credits.openingPortal')
+                        : t('zylaraAi.credits.portal')}
+                    </Button>
+                  ) : null}
+                </div>
               </div>
 
               <div className="mt-4 border-t border-border pt-3">
@@ -739,7 +773,7 @@ export function ZylaraAiTab() {
           ) : (
             <ul className="mt-2 flex flex-col divide-y divide-border">
               {models.map((model) => {
-                const active = !disabledSet.has(`${ZYLARA_PROVIDER_ID}:${model.id}`);
+                const active = !disabledSet.has(model.id);
                 const switchId = `zylara-model-${model.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
                 return (
                   <li key={model.id} className="flex items-start gap-3 py-3">

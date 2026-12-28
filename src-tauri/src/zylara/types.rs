@@ -31,6 +31,8 @@ pub struct ZylaraAuthStatus {
     /// True when a `zylara-ai` inference API key is saved locally (or in env).
     pub api_key_configured: bool,
     pub web_base_url: String,
+    /// API origin where the OAuth login page and `/oauth/authorize` live.
+    pub api_base_url: String,
     pub billing_url: String,
     pub api_keys_url: String,
 }

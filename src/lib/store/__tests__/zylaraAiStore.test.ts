@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   apiKeysRevoke: vi.fn(),
   billingPacks: vi.fn(),
   createCheckout: vi.fn(),
+  billingPortal: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({
@@ -41,6 +42,7 @@ vi.mock('@/lib/api', () => ({
     zylaraApiKeysRevoke: mocks.apiKeysRevoke,
     zylaraBillingPacks: mocks.billingPacks,
     zylaraCreateCheckout: mocks.createCheckout,
+    zylaraBillingPortal: mocks.billingPortal,
   },
 }));
 
@@ -55,6 +57,7 @@ const signedInStatus: ZylaraAuthStatus = {
   hasRefreshToken: true,
   apiKeyConfigured: false,
   webBaseUrl: 'https://zylara.dev',
+  apiBaseUrl: 'https://api.zylara.dev',
   billingUrl: 'https://zylara.dev/billing',
   apiKeysUrl: 'https://zylara.dev/api-keys',
 };
@@ -357,6 +360,20 @@ describe('useZylaraAiStore', () => {
     const failed = await useZylaraAiStore.getState().buyPack('credits-10');
     expect(failed).toBeNull();
     expect(useZylaraAiStore.getState().error).toBe('billing offline');
+  });
+
+  it('openBillingPortal returns the hosted URL and surfaces errors', async () => {
+    mocks.billingPortal.mockResolvedValue({ url: 'https://billing.stripe.test/portal' });
+    const result = await useZylaraAiStore.getState().openBillingPortal();
+    expect(result).toEqual({ url: 'https://billing.stripe.test/portal' });
+    expect(mocks.billingPortal).toHaveBeenCalledTimes(1);
+    expect(useZylaraAiStore.getState().busyAction).toBeNull();
+
+    mocks.billingPortal.mockRejectedValueOnce(new Error('no billing customer'));
+    const failed = await useZylaraAiStore.getState().openBillingPortal();
+    expect(failed).toBeNull();
+    expect(useZylaraAiStore.getState().error).toBe('no billing customer');
+    expect(useZylaraAiStore.getState().busyAction).toBeNull();
   });
 
   it('signOut clears account data', async () => {

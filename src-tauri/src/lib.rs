@@ -383,6 +383,7 @@ fn run_app(context: tauri::Context<tauri::Wry>) {
             commands::zylara::zylara_api_keys_revoke,
             commands::zylara::zylara_billing_packs,
             commands::zylara::zylara_create_checkout,
+            commands::zylara::zylara_billing_portal,
             commands::agents::list_agents,
             commands::agents::get_agent,
             commands::agents::create_agent,

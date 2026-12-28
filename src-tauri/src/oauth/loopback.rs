@@ -197,29 +197,37 @@ fn percent_decode(value: &str) -> String {
     String::from_utf8_lossy(&out).to_string()
 }
 
+fn fresh_nonce() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
+
 async fn respond(stream: &mut TcpStream, status: u16, title: &str, message: Option<&str>) {
-    let body = page(title, message);
+    let nonce = fresh_nonce();
+    let body = page(title, message, &nonce);
     let reason = match status {
         200 => "OK",
         400 => "Bad Request",
         _ => "Not Found",
     };
+    let csp = format!(
+        "default-src 'none'; style-src 'nonce-{nonce}'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    );
     let response = format!(
-        "HTTP/1.1 {status} {reason}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        "HTTP/1.1 {status} {reason}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: {csp}\r\nConnection: close\r\n\r\n{body}",
         body.as_bytes().len()
     );
     let _ = stream.write_all(response.as_bytes()).await;
     let _ = stream.flush().await;
 }
 
-fn page(title: &str, message: Option<&str>) -> String {
+fn page(title: &str, message: Option<&str>, nonce: &str) -> String {
     let language = crate::i18n::language();
     let title = escape_html(title);
     let message = message
         .map(|message| format!("<p>{}</p>", escape_html(message)))
         .unwrap_or_default();
     format!(
-        "<!doctype html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title}</title><style>body{{font-family:system-ui,sans-serif;background:#0b0d12;color:#e6e8ee;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}}main{{max-width:420px;padding:32px;text-align:center}}h1{{font-size:20px;margin:0 0 12px}}p{{color:#9aa3b2;font-size:14px;line-height:1.5}}</style></head><body><main><h1>{title}</h1>{message}</main></body></html>"
+        "<!doctype html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title}</title><style nonce=\"{nonce}\">body{{font-family:system-ui,sans-serif;background:#0b0d12;color:#e6e8ee;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}}main{{max-width:420px;padding:32px;text-align:center}}h1{{font-size:20px;margin:0 0 12px}}p{{color:#9aa3b2;font-size:14px;line-height:1.5}}</style></head><body><main><h1>{title}</h1>{message}</main></body></html>"
     )
 }
 
@@ -257,10 +265,11 @@ mod tests {
 
     #[test]
     fn escapes_html_in_the_callback_page() {
-        let html = page("<script>", Some("a & b"));
+        let html = page("<script>", Some("a & b"), "nonce-123");
         assert!(html.contains("&lt;script&gt;"));
         assert!(html.contains("a &amp; b"));
         assert!(!html.contains("<script>"));
+        assert!(html.contains("<style nonce=\"nonce-123\">"));
     }
 
     #[tokio::test]

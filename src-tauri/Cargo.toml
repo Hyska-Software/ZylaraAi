@@ -34,13 +34,15 @@ getrandom = "0.2"
 tokio = { version = "1", features = ["full"] }
 futures-util = "0.3"
 reqwest = { version = "0.12", default-features = false, features = [
-  "rustls-tls",
+  "rustls-tls-webpki-roots-no-provider",
   "json",
   "stream",
   "blocking",
   "gzip",
   "brotli",
 ] }
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "aws_lc_rs", "prefer-post-quantum"] }
+webpki-roots = "1"
 
 rusqlite = { version = "0.40", features = ["bundled"] }
 

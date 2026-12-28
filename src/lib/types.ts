@@ -3264,6 +3264,8 @@ export interface ZylaraAuthStatus {
   /** True when a `zylara-ai` inference API key is saved locally (or in env). */
   apiKeyConfigured: boolean;
   webBaseUrl: string;
+  /** API origin where OAuth login and `/oauth/authorize` live. */
+  apiBaseUrl: string;
   billingUrl: string;
   apiKeysUrl: string;
 }
@@ -3315,6 +3317,8 @@ export interface ZylaraApiKey {
   scopes: string[];
   createdAt: string;
   lastUsedAt?: string | null;
+  /** Inference keys expire after 365 days (ISO timestamp). */
+  expiresAt?: string | null;
   revokedAt?: string | null;
 }
 
@@ -3412,6 +3416,10 @@ export interface ZylaraCheckoutResponse {
   amountCents: number;
   creditsMicroUsd: number;
   currency: string;
+}
+
+export interface ZylaraPortalResponse {
+  url: string;
 }
 
 export interface SettingsView {
