@@ -1,6 +1,6 @@
 [package]
 name = "zylara"
-version = "0.22.3"
+version = "0.22.4"
 description = "Zylara — desktop AI chat harness (OpenCode Go / Zen / OpenAI ChatGPT plan)"
 authors = ["Zylara"]
 edition = "2021"
