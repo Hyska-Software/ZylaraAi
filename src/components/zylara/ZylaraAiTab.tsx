@@ -13,6 +13,7 @@ import {
   CreditCard,
   ExternalLink,
   KeyRound,
+  List,
   LogIn,
   LogOut,
   Plus,
@@ -21,7 +22,6 @@ import {
   Wallet,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatContextWindow, formatPrice } from '@/lib/catalog';
 import { isAllowedBillingUrl, openExternal } from '@/lib/genui/open-external';
 import { formatDate } from '@/lib/i18n/format';
 import {
@@ -44,9 +44,9 @@ import {
   Label,
   NativeSelect,
   Spinner,
-  Switch,
 } from '@/components/ui';
 import { SettingRow, SettingsBlock, SettingsSection } from '@/components/settings/shared';
+import { ZylaraModelsDialog } from './ZylaraModelsDialog';
 
 function localeOf(language: string | undefined): string {
   if (language?.toLowerCase().startsWith('pt')) return 'pt-BR';
@@ -145,6 +145,7 @@ export function ZylaraAiTab() {
   const [providerFilter, setProviderFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [ledgerOpen, setLedgerOpen] = useState(false);
+  const [modelsOpen, setModelsOpen] = useState(false);
 
   // Load once on mount; the tab is only mounted while open in Settings.
   useEffect(() => {
@@ -740,25 +741,14 @@ export function ZylaraAiTab() {
                 total: models.length,
               })}
             </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={enableAllModels}
-                disabled={disabledModels.length === 0}
-              >
-                {t('zylaraAi.models.enableAll')}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => void handleRefreshModels()}
-                loading={refreshingModels}
-                leftIcon={<RefreshCw className="size-3.5" />}
-              >
-                {refreshingModels ? t('zylaraAi.models.refreshing') : t('zylaraAi.models.refresh')}
-              </Button>
-            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              leftIcon={<List aria-hidden className="size-3.5" />}
+              onClick={() => setModelsOpen(true)}
+            >
+              {t('zylaraAi.models.manage')}
+            </Button>
           </div>
 
           {models.length === 0 ? (
@@ -770,48 +760,20 @@ export function ZylaraAiTab() {
                 {t('zylaraAi.models.emptyHint')}
               </p>
             </div>
-          ) : (
-            <ul className="mt-2 flex flex-col divide-y divide-border">
-              {models.map((model) => {
-                const active = !disabledSet.has(model.id);
-                const switchId = `zylara-model-${model.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
-                return (
-                  <li key={model.id} className="flex items-start gap-3 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-foreground">
-                        {model.name}
-                        <Badge tone={active ? 'accent' : 'neutral'}>
-                          {active ? t('zylaraAi.models.active') : t('zylaraAi.models.inactive')}
-                        </Badge>
-                      </p>
-                      <p className="mt-0.5 break-all font-mono text-[11px] text-foreground-muted">
-                        {model.id}
-                      </p>
-                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-foreground-subtle">
-                        <span>{formatContextWindow(model.contextWindow)}</span>
-                        <span>·</span>
-                        <span>{formatPrice(model.cost ?? null)}</span>
-                        {model.protocols.length > 0 ? (
-                          <>
-                            <span>·</span>
-                            <span>{model.protocols.join(' / ')}</span>
-                          </>
-                        ) : null}
-                      </p>
-                    </div>
-                    <Switch
-                      id={switchId}
-                      checked={active}
-                      onCheckedChange={(checked) => toggleModelActive(model.id, checked)}
-                      aria-label={t('zylaraAi.models.toggleAria', { name: model.name })}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          ) : null}
         </SettingsBlock>
       </SettingsSection>
+
+      <ZylaraModelsDialog
+        open={modelsOpen}
+        onOpenChange={setModelsOpen}
+        models={models}
+        disabledModels={disabledModels}
+        refreshing={refreshingModels}
+        onToggle={toggleModelActive}
+        onEnableAll={enableAllModels}
+        onRefresh={() => void handleRefreshModels()}
+      />
 
       {/* ------------------------------ Quota -------------------------------- */}
       <SettingsSection

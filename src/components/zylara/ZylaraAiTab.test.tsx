@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type {
   ModelInfo,
   ProviderInfo,
@@ -386,8 +386,34 @@ describe('ZylaraAiTab', () => {
     expect(mocks.setQuota).not.toHaveBeenCalled();
   });
 
+  it('opens the full model list in a modal instead of rendering it inline', async () => {
+    render(<ZylaraAiTab />);
+
+    expect(
+      screen.queryByRole('switch', { name: 'Show Claude Test in the model picker' }),
+    ).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'View all models' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('All models')).toBeTruthy();
+    expect(within(dialog).getByText('Claude Test')).toBeTruthy();
+    expect(within(dialog).getByText('GPT Test')).toBeTruthy();
+    expect(within(dialog).getByText('2 of 2 models active in the picker')).toBeTruthy();
+
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Search models' }), {
+      target: { value: 'gpt' },
+    });
+    expect(within(dialog).queryByText('Claude Test')).toBeNull();
+    expect(within(dialog).getByText('GPT Test')).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Refresh models' }));
+    await waitFor(() => expect(mocks.refreshProviderModels).toHaveBeenCalledWith('zylara-ai'));
+  });
+
   it('toggles a model in the picker and hides it through settings', async () => {
     render(<ZylaraAiTab />);
+    fireEvent.click(screen.getByRole('button', { name: 'View all models' }));
     const claudeSwitch = await screen.findByRole('switch', {
       name: 'Show Claude Test in the model picker',
     });
@@ -419,13 +445,34 @@ describe('ZylaraAiTab', () => {
       },
     });
     render(<ZylaraAiTab />);
-    const claudeSwitch = await screen.findByRole('switch', {
+    expect(screen.getByText('1 of 2 models active in the picker')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'View all models' }));
+    const dialog = await screen.findByRole('dialog');
+    const claudeSwitch = await within(dialog).findByRole('switch', {
       name: 'Show Claude Test in the model picker',
     });
     expect(claudeSwitch.getAttribute('aria-checked')).toBe('false');
-    expect(screen.getByText('1 of 2 models active in the picker')).toBeTruthy();
 
     fireEvent.click(claudeSwitch);
+    await waitFor(() =>
+      expect(mocks.saveSettings).toHaveBeenCalledWith({ zylaraAiDisabledModels: [] }),
+    );
+  });
+
+  it('enables all models from the modal footer', async () => {
+    useAppStore.setState({
+      settings: {
+        ...useAppStore.getState().settings,
+        zylaraAiDisabledModels: ['claude-test'],
+      },
+    });
+    render(<ZylaraAiTab />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'View all models' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Enable all' }));
+
     await waitFor(() =>
       expect(mocks.saveSettings).toHaveBeenCalledWith({ zylaraAiDisabledModels: [] }),
     );
