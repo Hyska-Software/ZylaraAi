@@ -499,12 +499,17 @@ Same loop as Chat, with `TurnPayload.profile = "code"` (only in a Code session).
    model/effort per delegation, up to 32 simultaneous delegations/128 per turn, children with no step or
    time ceiling, RAII cleanup and parent session id for cache),
    `validate_ui` (local validation of `ui` blocks; always available, except in the subagent)
-   and dynamic tools from **MCP** servers (mcp__server__tool, stdio JSON-RPC, available in
-   Chat, Code and Agents — including agent threads without a workspace — configured in
-   Settings → MCP and persisted in `<app-data>/mcp.json`; explicit approval outside
-   Autonomous with the standard persisted scopes, and Chat always asks unless a persisted
-   rule allows it; unavailable in subagents). The runtime status never returns `env`
-   values to the renderer, and `tools/call` only accepts discovered tools of enabled servers.
+   and dynamic tools from **MCP** servers (mcp__server__tool, stdio JSON-RPC with protocol
+   negotiation 2025-06-18 → 2025-03-26 → 2024-11-05, accepting an older version chosen by the
+   server; on Windows bare commands such as `npx` resolve to `.exe/.cmd/.bat/.com` shims before
+   the extensionless script; `initialize` waits 60s and extends to 180s while stderr shows an
+   OAuth flow, covering `mcp-remote`; available in Chat, Code and Agents — including agent
+   threads without a workspace — configured in Settings → MCP and persisted in
+   `<app-data>/mcp.json`; explicit approval outside Autonomous with the standard persisted
+   scopes, and Chat always asks unless a persisted rule allows it; unavailable in subagents).
+   The runtime status never returns `env` values to the renderer, exposes the negotiated
+   `protocolVersion` when connected, and `tools/call` only accepts discovered tools of enabled
+   servers.
    `mcp_manage` (`list`/`configure`/`test`/`remove`) lets the agent manage those servers in
    Chat, Code and Agents: it can research the official command/args/env keys with
    `web_search`/`fetch_url` and propose a configuration, but `configure` never accepts secret
@@ -512,7 +517,9 @@ Same loop as Chat, with `TurnPayload.profile = "code"` (only in a Code session).
    `respond_mcp_setup`). The user types env values in masked fields; the backend saves and tests
    with `McpManager::save_server` and returns a redacted status/tools/error result. Pending
    requests live in `McpManager`, appear in `CodeSessionState.mcpSetups`, and block goal
-   continuation. `remove` always requires an explicit confirmation card. `mcp_manage` is
+   continuation; when a request expires or is resolved elsewhere, the renderer drops the stale
+   card with a clear notice instead of leaving a form that can never be saved. `remove` always
+   requires an explicit confirmation card. `mcp_manage` is
    excluded from subagents and can be restricted by the agent's `tools` allowlist.
    The model does **not** receive commit/push.
 4. **Policy and approval** (`policy/`): `read_only`/`review`/`edit`/`autonomous` modes + Plan overlay

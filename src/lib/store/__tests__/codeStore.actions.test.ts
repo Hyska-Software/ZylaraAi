@@ -127,6 +127,32 @@ describe('codeStore — ações de configuração MCP', () => {
     expect(result.error).toContain('MCP_SAVE_FAILED');
     expect(useCodeStore.getState().byConversation['c-1'].mcpSetups).toHaveLength(1);
   });
+
+  it('remove o card quando o pedido expirou ou já foi resolvido', async () => {
+    useCodeStore.setState({
+      byConversation: {
+        'c-1': { ...emptyCodeSession('c-1'), mcpSetups: [setup] },
+      },
+    });
+    mocks.respondMcpSetup.mockRejectedValue(
+      new Error('MCP_SETUP_ALREADY_RESOLVED: setup request is no longer pending'),
+    );
+    const result = await useCodeStore
+      .getState()
+      .respondMcpSetup('c-1', 'setup-1', 'save', {
+        name: 'github',
+        command: 'npx',
+        args: [],
+        cwd: null,
+        enabled: true,
+        env: {},
+        keepEnv: [],
+      });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('MCP_SETUP_ALREADY_RESOLVED');
+    expect(useCodeStore.getState().byConversation['c-1'].mcpSetups).toHaveLength(0);
+    expect(toast.error).toHaveBeenCalled();
+  });
 });
 
 describe('codeStore — ações de plano/aprovação (Fase 0)', () => {

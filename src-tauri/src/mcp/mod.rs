@@ -37,10 +37,19 @@ use tokio::task::JoinHandle;
 pub mod exec;
 pub mod setup;
 
-/// Versão do protocolo que o cliente fala (MCP 2024-11-05).
-pub const MCP_PROTOCOL_VERSION: &str = "2024-11-05";
+/// Revisões do protocolo MCP (handshake) que o cliente fala, da mais nova
+/// para a mais antiga. O `initialize` anuncia a primeira e faz downgrade
+/// quando o servidor rejeita a versão (ex.: `-32022` do Stripe via mcp-remote).
+pub const MCP_PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
+/// Versão anunciada por padrão no `initialize` (alias de compatibilidade).
+pub const MCP_PROTOCOL_VERSION: &str = MCP_PROTOCOL_VERSIONS[0];
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+/// Espera inicial pelo `initialize`: cobre cold start do `npx -y` e falhas
+/// silenciosas sem deixar o app preso por minutos.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(60);
+/// Espera máxima quando o stderr indica fluxo OAuth em andamento (o
+/// `mcp-remote` só responde ao `initialize` depois do login no navegador).
+const AUTH_CONNECT_TIMEOUT: Duration = Duration::from_secs(180);
 const MAX_TOOLS_LIST_PAGES: usize = 50;
 const MAX_STDERR_LINES: usize = 40;
 const MAX_SERVER_NAME_CHARS: usize = 64;
@@ -156,6 +165,9 @@ pub struct McpServerView {
     pub status: String,
     pub tools_count: usize,
     pub error: Option<String>,
+    /// Versão de protocolo negociada no `initialize` (presente quando conectado).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protocol_version: Option<String>,
 }
 
 /// Tool exposta no status (sem schema completo para manter o payload leve).
@@ -182,6 +194,7 @@ pub struct McpStatusView {
 struct ServerStatus {
     state: &'static str,
     error: Option<String>,
+    protocol_version: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -369,11 +382,227 @@ impl RpcRequest {
     }
 }
 
+/// Falha de uma chamada JSON-RPC: erro de protocolo devolvido pelo servidor
+/// (preservado estruturado para o handshake classificar versão) ou falha de
+/// transporte/processo.
+#[derive(Debug)]
+enum RpcFailure {
+    Protocol(Value),
+    Transport(String),
+}
+
+impl RpcFailure {
+    fn into_message(self) -> String {
+        match self {
+            RpcFailure::Protocol(error) => format!("MCP_PROTOCOL: {error}"),
+            RpcFailure::Transport(message) => message,
+        }
+    }
+}
+
+#[derive(Debug)]
+enum RpcCallError {
+    Rpc(RpcFailure),
+    Timeout,
+}
+
+enum ConnectError {
+    UnsupportedProtocol {
+        detail: String,
+        supported: Option<Vec<String>>,
+    },
+    Fatal(String),
+}
+
+/// Resolve o comando para o executável real que o `Command` consegue iniciar.
+///
+/// No Windows, gerenciadores de pacotes instalam shims sem extensão (script
+/// POSIX) ao lado da variante nativa (`npx` + `npx.cmd`). `Command::new` não
+/// executa o shim sem extensão, então procuramos `.exe`/`.cmd`/`.bat`/`.com`
+/// antes do nome puro, respeitando o `PATH` de `config.env` quando presente.
+fn resolve_spawn_program(command: &str, env: &HashMap<String, String>) -> PathBuf {
+    #[cfg(not(windows))]
+    {
+        let _ = env;
+        PathBuf::from(command)
+    }
+    #[cfg(windows)]
+    {
+        let trimmed = command.trim();
+        if trimmed.contains('\\') || trimmed.contains('/') || trimmed.contains(':') {
+            return PathBuf::from(trimmed);
+        }
+        let path_var = env
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case("PATH"))
+            .map(|(_, value)| value.clone())
+            .or_else(|| std::env::var("PATH").ok());
+        let has_extension = Path::new(trimmed).extension().is_some();
+        let names: Vec<String> = if has_extension {
+            vec![trimmed.to_string()]
+        } else {
+            vec![
+                format!("{trimmed}.exe"),
+                format!("{trimmed}.cmd"),
+                format!("{trimmed}.bat"),
+                format!("{trimmed}.com"),
+                trimmed.to_string(),
+            ]
+        };
+        if let Some(path_var) = path_var {
+            for dir in std::env::split_paths(&path_var) {
+                for name in &names {
+                    let candidate = dir.join(name);
+                    if candidate.is_file() {
+                        return candidate;
+                    }
+                }
+            }
+        }
+        PathBuf::from(trimmed)
+    }
+}
+
+/// Reconhece rejeição de versão de protocolo, inclusive quando o bridge
+/// (`mcp-remote`) embrulha o erro do servidor remoto em `-32001`.
+fn is_unsupported_protocol_error(error: &Value) -> bool {
+    if error.get("code").and_then(Value::as_i64) == Some(-32022) {
+        return true;
+    }
+    let message = error
+        .get("message")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if message.contains("unsupportedprotocolversion")
+        || message.contains("unrecognizedprotocolversion")
+    {
+        return true;
+    }
+    if message.contains("unsupported protocol")
+        || message.contains("unrecognized protocol")
+    {
+        return true;
+    }
+    message.contains("protocol version")
+        && ["unsupported", "unrecognized", "not supported", "invalid"]
+            .iter()
+            .any(|needle| message.contains(needle))
+}
+
+/// Versões que o servidor declarou suportar em `error.data.supported`.
+fn server_supported_versions(error: &Value) -> Option<Vec<String>> {
+    error
+        .get("data")
+        .and_then(|data| data.get("supported"))
+        .or_else(|| error.get("supported"))
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .filter(|versions| !versions.is_empty())
+}
+
+/// Próxima versão a tentar depois de uma rejeição: prefere a mais alta que o
+/// servidor declarou suportar entre as ainda não tentadas; sem essa lista,
+/// desce na ordem de `MCP_PROTOCOL_VERSIONS`.
+fn next_protocol_index(
+    current: usize,
+    server_supported: Option<&[String]>,
+    tried: &[&str],
+) -> Option<usize> {
+    if let Some(supported) = server_supported {
+        return MCP_PROTOCOL_VERSIONS
+            .iter()
+            .enumerate()
+            .find(|(_, version)| {
+                !tried.contains(*version)
+                    && supported.iter().any(|item| item.as_str() == **version)
+            })
+            .map(|(index, _)| index);
+    }
+    let next = current + 1;
+    (next < MCP_PROTOCOL_VERSIONS.len()).then_some(next)
+}
+
+/// Indícios no stderr de que o servidor está conduzindo um fluxo de
+/// autenticação (ex.: `mcp-remote` abrindo o navegador para OAuth).
+fn stderr_suggests_auth_flow<'a>(lines: impl IntoIterator<Item = &'a str>) -> bool {
+    const MARKERS: [&str; 7] = [
+        "oauth",
+        "authoriz",
+        "login",
+        "sign in",
+        "browser",
+        "http://",
+        "https://",
+    ];
+    lines.into_iter().any(|line| {
+        let lower = line.to_ascii_lowercase();
+        MARKERS.iter().any(|marker| lower.contains(marker))
+    })
+}
+
+/// Loga o final do stderr do servidor apenas no log local do app (nunca no
+/// status, nos eventos ou no resultado de tool).
+fn log_stderr_tail(server: &str, error: &str, tail: &[String]) {
+    if tail.is_empty() {
+        eprintln!("MCP `{server}`: {error}");
+        return;
+    }
+    let recent: Vec<String> = tail.iter().rev().take(8).cloned().collect::<Vec<_>>();
+    let recent: Vec<&str> = recent.iter().rev().map(String::as_str).collect();
+    eprintln!(
+        "MCP `{server}`: {error} (stderr: {})",
+        recent.join(" | ")
+    );
+}
+
+/// Encerra o processo e seus filhos (best effort) antes do `start_kill`.
+fn kill_child_tree(child: &mut tokio::process::Child) {
+    if let Some(pid) = child.id() {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            let mut command = std::process::Command::new("taskkill");
+            command
+                .args(["/PID", &pid.to_string(), "/T", "/F"])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null());
+            command.creation_flags(CREATE_NO_WINDOW);
+            let _ = command.status();
+        }
+        #[cfg(unix)]
+        {
+            let _ = std::process::Command::new("kill")
+                .args(["-KILL", &format!("-{pid}")])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+        }
+        #[cfg(not(any(windows, unix)))]
+        {
+            let _ = pid;
+        }
+    }
+    let _ = child.start_kill();
+}
+
 struct ClientInner {
     tx: mpsc::UnboundedSender<RpcRequest>,
-    pending: Mutex<HashMap<u64, oneshot::Sender<Result<Value, String>>>>,
+    pending: Mutex<HashMap<u64, oneshot::Sender<Result<Value, RpcFailure>>>>,
     next_id: AtomicU64,
     tools: RwLock<Vec<McpToolInfo>>,
+    negotiated_version: RwLock<String>,
     child: Mutex<Option<tokio::process::Child>>,
     alive: AtomicBool,
     stderr_tail: Mutex<VecDeque<String>>,
@@ -385,17 +614,31 @@ impl ClientInner {
         self.alive.load(Ordering::Relaxed)
     }
 
+    fn negotiated_version(&self) -> String {
+        self.negotiated_version.read().clone()
+    }
+
+    fn set_negotiated_version(&self, version: &str) {
+        *self.negotiated_version.write() = version.to_string();
+    }
+
+    fn stderr_suggests_auth_flow(&self) -> bool {
+        let tail = self.stderr_tail.lock();
+        stderr_suggests_auth_flow(tail.iter().map(String::as_str))
+    }
+
     fn fail_pending(&self, message: &str) {
         let mut pending = self.pending.lock();
         for (_, sender) in pending.drain() {
-            let _ = sender.send(Err(message.to_string()));
+            let _ = sender.send(Err(RpcFailure::Transport(message.to_string())));
         }
     }
 
     fn mark_disconnected(&self) {
         self.alive.store(false, Ordering::Relaxed);
-        if let Some(mut child) = self.child.lock().take() {
-            let _ = child.start_kill();
+        let child = self.child.lock().take();
+        if let Some(mut child) = child {
+            kill_child_tree(&mut child);
         }
         self.fail_pending("MCP_UNAVAILABLE: server connection closed");
     }
@@ -403,8 +646,9 @@ impl ClientInner {
     /// Kills the child, aborts reader/writer tasks and fails every pending call.
     fn shutdown(&self) {
         self.alive.store(false, Ordering::Relaxed);
-        if let Some(mut child) = self.child.lock().take() {
-            let _ = child.start_kill();
+        let child = self.child.lock().take();
+        if let Some(mut child) = child {
+            kill_child_tree(&mut child);
         }
         let handles: Vec<JoinHandle<()>> = self.tasks.lock().drain(..).collect();
         for handle in handles {
@@ -420,13 +664,105 @@ impl ClientInner {
         }
         tail.push_back(line);
     }
+
+    /// Envia uma requisição e aguarda a resposta. `should_extend` é consultado
+    /// ao fim de `initial_timeout`: se devolver `true`, estende a espera até
+    /// `max_timeout` (usado no `initialize` durante OAuth).
+    async fn request_rpc_extend(
+        &self,
+        method: &str,
+        params: Value,
+        initial_timeout: Duration,
+        max_timeout: Duration,
+        should_extend: impl Fn(&Self) -> bool,
+    ) -> Result<Value, RpcCallError> {
+        if !self.alive() {
+            return Err(RpcCallError::Rpc(RpcFailure::Transport(
+                "MCP_UNAVAILABLE: server is not running".to_string(),
+            )));
+        }
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let (reply_tx, mut reply_rx) = oneshot::channel();
+        self.pending.lock().insert(id, reply_tx);
+        // A guarda remove o `pending` se o future for cancelado por timeout do
+        // chamador antes de a resposta chegar.
+        struct PendingGuard<'a> {
+            pending: &'a Mutex<HashMap<u64, oneshot::Sender<Result<Value, RpcFailure>>>>,
+            id: u64,
+            armed: bool,
+        }
+        impl Drop for PendingGuard<'_> {
+            fn drop(&mut self) {
+                if self.armed {
+                    self.pending.lock().remove(&self.id);
+                }
+            }
+        }
+        let mut guard = PendingGuard {
+            pending: &self.pending,
+            id,
+            armed: true,
+        };
+        let payload = json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": method,
+            "params": params,
+        })
+        .to_string();
+        if self
+            .tx
+            .send(RpcRequest::Request { payload })
+            .is_err()
+        {
+            return Err(RpcCallError::Rpc(RpcFailure::Transport(
+                "MCP_UNAVAILABLE: write channel closed".to_string(),
+            )));
+        }
+        let started = tokio::time::Instant::now();
+        let max_deadline = started + max_timeout;
+        let mut deadline = started + initial_timeout;
+        loop {
+            let sleep = tokio::time::sleep_until(deadline);
+            tokio::pin!(sleep);
+            tokio::select! {
+                result = &mut reply_rx => {
+                    guard.armed = false;
+                    return match result {
+                        Ok(reply) => reply.map_err(RpcCallError::Rpc),
+                        Err(_) => Err(RpcCallError::Rpc(RpcFailure::Transport(
+                            "MCP_UNAVAILABLE: response lost".to_string(),
+                        ))),
+                    };
+                }
+                _ = &mut sleep => {
+                    if deadline < max_deadline && should_extend(self) {
+                        deadline = max_deadline;
+                        continue;
+                    }
+                    return Err(RpcCallError::Timeout);
+                }
+            }
+        }
+    }
+
+    async fn request_rpc(
+        &self,
+        method: &str,
+        params: Value,
+        timeout: Duration,
+    ) -> Result<Value, RpcCallError> {
+        self.request_rpc_extend(method, params, timeout, timeout, |_| false)
+            .await
+    }
 }
 
 impl Drop for ClientInner {
     fn drop(&mut self) {
         self.alive.store(false, Ordering::Relaxed);
-        if let Some(mut child) = self.child.lock().take() {
-            let _ = child.start_kill();
+        let child = self.child.lock().take();
+        if let Some(mut child) = child {
+            kill_child_tree(&mut child);
         }
         for handle in self.tasks.lock().drain(..) {
             handle.abort();
@@ -441,31 +777,72 @@ pub struct McpClient {
 }
 
 impl McpClient {
+    /// Conecta anunciando a revisão mais nova e negocia para baixo conforme a
+    /// resposta/erro do servidor. Cada tentativa usa um processo novo.
     async fn connect(config: &McpServerConfig) -> Result<Self, String> {
-        let mut command = tokio::process::Command::new(&config.command);
+        let mut index = 0usize;
+        let mut tried: Vec<&'static str> = Vec::new();
+        let mut last_protocol_error: Option<String> = None;
+        while index < MCP_PROTOCOL_VERSIONS.len() {
+            let version = MCP_PROTOCOL_VERSIONS[index];
+            tried.push(version);
+            match Self::connect_once(config, version).await {
+                Ok(client) => return Ok(client),
+                Err(ConnectError::Fatal(message)) => return Err(message),
+                Err(ConnectError::UnsupportedProtocol { detail, supported }) => {
+                    last_protocol_error = Some(detail);
+                    if let Some(next) = next_protocol_index(index, supported.as_deref(), &tried) {
+                        index = next;
+                        continue;
+                    }
+                    break;
+                }
+            }
+        }
+        Err(format!(
+            "MCP_INIT: `{}`: MCP_PROTOCOL: no mutually supported protocol version (client: {}; tried: {}): {}",
+            config.name,
+            MCP_PROTOCOL_VERSIONS.join(", "),
+            tried.join(", "),
+            last_protocol_error.unwrap_or_else(|| "server rejected initialize".to_string()),
+        ))
+    }
+
+    async fn connect_once(
+        config: &McpServerConfig,
+        protocol_version: &'static str,
+    ) -> Result<Self, ConnectError> {
+        let program = resolve_spawn_program(&config.command, &config.env);
+        let mut command = tokio::process::Command::new(&program);
         command
             .args(&config.args)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .kill_on_drop(true);
+        #[cfg(unix)]
+        {
+            command.process_group(0);
+        }
         if let Some(cwd) = &config.cwd {
             command.current_dir(cwd);
         }
         for (key, value) in &config.env {
             command.env(key, value);
         }
-        let mut child = command
-            .spawn()
-            .map_err(|error| format!("MCP_SPAWN: server `{}`: {error}", config.name))?;
-        let stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| crate::i18n::t("mcp.errors.stdinUnavailable"))?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| crate::i18n::t("mcp.errors.stdoutUnavailable"))?;
+        let mut child = command.spawn().map_err(|error| {
+            ConnectError::Fatal(format!(
+                "MCP_SPAWN: server `{}` (`{}`): {error}",
+                config.name,
+                program.display()
+            ))
+        })?;
+        let stdin = child.stdin.take().ok_or_else(|| {
+            ConnectError::Fatal(crate::i18n::t("mcp.errors.stdinUnavailable"))
+        })?;
+        let stdout = child.stdout.take().ok_or_else(|| {
+            ConnectError::Fatal(crate::i18n::t("mcp.errors.stdoutUnavailable"))
+        })?;
         let stderr = child.stderr.take();
 
         let (request_tx, mut request_rx) = mpsc::unbounded_channel::<RpcRequest>();
@@ -474,6 +851,7 @@ impl McpClient {
             pending: Mutex::new(HashMap::new()),
             next_id: AtomicU64::new(1),
             tools: RwLock::new(Vec::new()),
+            negotiated_version: RwLock::new(String::new()),
             child: Mutex::new(Some(child)),
             alive: AtomicBool::new(true),
             stderr_tail: Mutex::new(VecDeque::new()),
@@ -539,7 +917,7 @@ impl McpClient {
                     continue;
                 };
                 if let Some(error) = message.get("error") {
-                    let _ = sender.send(Err(format!("MCP_PROTOCOL: {error}")));
+                    let _ = sender.send(Err(RpcFailure::Protocol(error.clone())));
                 } else {
                     let _ = sender.send(Ok(message.get("result").cloned().unwrap_or(Value::Null)));
                 }
@@ -568,37 +946,82 @@ impl McpClient {
         }
 
         let client = Self { inner };
-        let initialized = tokio::time::timeout(
-            CONNECT_TIMEOUT,
-            client.request(
+        let initialized = client
+            .inner
+            .request_rpc_extend(
                 "initialize",
                 json!({
-                    "protocolVersion": MCP_PROTOCOL_VERSION,
+                    "protocolVersion": protocol_version,
                     "capabilities": {},
                     "clientInfo": { "name": "zylara", "version": env!("CARGO_PKG_VERSION") }
                 }),
-            ),
-        )
-        .await;
-        match initialized {
-            Ok(Ok(_)) => {
-                // The initialized notification is required after a successful
-                // initialize handshake; servers may wait for it before tools/list.
-                client.notify("notifications/initialized", json!({}));
-                Ok(client)
-            }
-            Ok(Err(error)) => {
+                CONNECT_TIMEOUT,
+                AUTH_CONNECT_TIMEOUT,
+                |inner| inner.stderr_suggests_auth_flow(),
+            )
+            .await;
+        let result = match initialized {
+            Ok(result) => result,
+            Err(RpcCallError::Rpc(RpcFailure::Protocol(error)))
+                if is_unsupported_protocol_error(&error) =>
+            {
+                let supported = server_supported_versions(&error);
+                let detail = error.to_string();
                 client.shutdown();
-                Err(format!("MCP_INIT: `{}`: {error}", config.name))
+                return Err(ConnectError::UnsupportedProtocol { detail, supported });
             }
-            Err(_) => {
+            Err(RpcCallError::Rpc(failure)) => {
+                let message = failure.into_message();
+                log_stderr_tail(&config.name, &message, &client.stderr_tail());
                 client.shutdown();
-                Err(crate::i18n::t_args(
+                return Err(ConnectError::Fatal(format!(
+                    "MCP_INIT: `{}`: {message}",
+                    config.name
+                )));
+            }
+            Err(RpcCallError::Timeout) => {
+                let timeout_error = crate::i18n::t_args(
                     "mcp.errors.initializeTimeout",
                     &[("server", &config.name)],
-                ))
+                );
+                log_stderr_tail(&config.name, &timeout_error, &client.stderr_tail());
+                client.shutdown();
+                return Err(ConnectError::Fatal(timeout_error));
             }
-        }
+        };
+
+        let selected = match result.get("protocolVersion") {
+            Some(Value::String(version)) => Some(version.trim().to_string()),
+            Some(Value::Null) | None => None,
+            Some(_) => {
+                client.shutdown();
+                return Err(ConnectError::Fatal(format!(
+                    "MCP_INIT: `{}`: MCP_PROTOCOL: initialize returned an invalid protocolVersion",
+                    config.name
+                )));
+            }
+        };
+        let negotiated = match selected {
+            Some(version) if MCP_PROTOCOL_VERSIONS.contains(&version.as_str()) => version,
+            Some(version) => {
+                client.shutdown();
+                return Err(ConnectError::Fatal(format!(
+                    "MCP_INIT: `{}`: MCP_PROTOCOL: server selected unsupported protocol version `{version}` (client supports: {})",
+                    config.name,
+                    MCP_PROTOCOL_VERSIONS.join(", "),
+                )));
+            }
+            None => protocol_version.to_string(),
+        };
+        client.inner.set_negotiated_version(&negotiated);
+        // The initialized notification is required after a successful
+        // initialize handshake; servers may wait for it before tools/list.
+        client.notify("notifications/initialized", json!({}));
+        Ok(client)
+    }
+
+    fn protocol_version(&self) -> String {
+        self.inner.negotiated_version()
     }
 
     fn is_alive(&self) -> bool {
@@ -622,56 +1045,14 @@ impl McpClient {
     }
 
     async fn request(&self, method: &str, params: Value) -> Result<Value, String> {
-        if !self.inner.alive() {
-            return Err("MCP_UNAVAILABLE: server is not running".to_string());
-        }
-        let id = self.inner.next_id.fetch_add(1, Ordering::Relaxed);
-        let (reply_tx, reply_rx) = oneshot::channel();
-        self.inner.pending.lock().insert(id, reply_tx);
-        // A guarda remove o `pending` se o future for cancelado por timeout do
-        // chamador antes de a resposta chegar.
-        struct PendingGuard<'a> {
-            pending: &'a Mutex<HashMap<u64, oneshot::Sender<Result<Value, String>>>>,
-            id: u64,
-            armed: bool,
-        }
-        impl Drop for PendingGuard<'_> {
-            fn drop(&mut self) {
-                if self.armed {
-                    self.pending.lock().remove(&self.id);
-                }
-            }
-        }
-        let mut guard = PendingGuard {
-            pending: &self.inner.pending,
-            id,
-            armed: true,
-        };
-        let payload = json!({
-            "jsonrpc": "2.0",
-            "id": id,
-            "method": method,
-            "params": params,
-        })
-        .to_string();
-        if self
+        match self
             .inner
-            .tx
-            .send(RpcRequest::Request { payload })
-            .is_err()
+            .request_rpc(method, params, REQUEST_TIMEOUT)
+            .await
         {
-            return Err("MCP_UNAVAILABLE: write channel closed".to_string());
-        }
-        match tokio::time::timeout(REQUEST_TIMEOUT, reply_rx).await {
-            Ok(Ok(result)) => {
-                guard.armed = false;
-                result
-            }
-            Ok(Err(_)) => {
-                guard.armed = false;
-                Err("MCP_UNAVAILABLE: response lost".to_string())
-            }
-            Err(_) => Err(format!(
+            Ok(result) => Ok(result),
+            Err(RpcCallError::Rpc(failure)) => Err(failure.into_message()),
+            Err(RpcCallError::Timeout) => Err(format!(
                 "MCP_TIMEOUT: `{method}` exceeded {}s",
                 REQUEST_TIMEOUT.as_secs()
             )),
@@ -840,17 +1221,22 @@ impl McpManager {
         };
         let mut servers = Vec::with_capacity(config.servers.len());
         for server in &config.servers {
-            let (status, error) = if !server.enabled {
-                ("disabled".to_string(), None)
+            let (status, error, protocol_version) = if !server.enabled {
+                ("disabled".to_string(), None, None)
             } else if server.command.trim().is_empty() {
                 (
                     "error".to_string(),
                     Some("MCP_INVALID: command is empty".to_string()),
+                    None,
                 )
             } else {
                 match statuses.get(&server.name) {
-                    Some(entry) => (entry.state.to_string(), entry.error.clone()),
-                    None => ("idle".to_string(), None),
+                    Some(entry) => (
+                        entry.state.to_string(),
+                        entry.error.clone(),
+                        entry.protocol_version.clone(),
+                    ),
+                    None => ("idle".to_string(), None, None),
                 }
             };
             let mut env_keys: Vec<String> = server.env.keys().cloned().collect();
@@ -865,6 +1251,7 @@ impl McpManager {
                 tools_count: tools_counts.get(&server.name).copied().unwrap_or(0),
                 status,
                 error,
+                protocol_version,
             });
         }
         let flat_tools = self.cached_tools();
@@ -885,9 +1272,24 @@ impl McpManager {
     }
 
     fn set_status(&self, name: &str, state: &'static str, error: Option<String>) {
-        self.statuses
-            .write()
-            .insert(name.to_string(), ServerStatus { state, error });
+        self.set_status_with_protocol(name, state, error, None);
+    }
+
+    fn set_status_with_protocol(
+        &self,
+        name: &str,
+        state: &'static str,
+        error: Option<String>,
+        protocol_version: Option<String>,
+    ) {
+        self.statuses.write().insert(
+            name.to_string(),
+            ServerStatus {
+                state,
+                error,
+                protocol_version,
+            },
+        );
     }
 
     fn remove_client(&self, name: &str) {
@@ -933,32 +1335,30 @@ impl McpManager {
         }
         let result = match self.client_locked(server).await {
             Ok(client) => match client.list_tools(&server.name).await {
-                Ok(tools) => Ok(tools),
+                Ok(tools) => Ok((tools, client.protocol_version())),
                 Err(error) => {
-                    let tail = client.stderr_tail();
-                    if let Some(last) = tail.last() {
-                        eprintln!("MCP `{}`: {error} (stderr: {last})", server.name);
-                    } else {
-                        eprintln!("MCP `{}`: {error}", server.name);
-                    }
+                    log_stderr_tail(&server.name, &error, &client.stderr_tail());
                     Err(error)
                 }
             },
-            Err(error) => {
-                eprintln!("MCP `{}`: {error}", server.name);
-                Err(error)
-            }
+            Err(error) => Err(error),
         };
         match result {
-            Ok(tools) => {
+            Ok((tools, protocol_version)) => {
                 self.tools
                     .write()
                     .by_server
                     .insert(server.name.clone(), tools);
-                self.set_status(&server.name, "connected", None);
+                self.set_status_with_protocol(
+                    &server.name,
+                    "connected",
+                    None,
+                    Some(protocol_version),
+                );
                 Ok(())
             }
             Err(error) => {
+                eprintln!("MCP `{}`: {error}", server.name);
                 // A failed server must not keep stale tools or a dead client.
                 self.remove_client(&server.name);
                 self.tools.write().by_server.remove(&server.name);
@@ -1558,9 +1958,16 @@ mod tests {
     }
 
     /// Servidor MCP fake em Node (apenas stdio JSON-RPC por linha).
+    /// `FAKE_PROTOCOL` altera o handshake: `echo` (padrão), `older`,
+    /// `reject-new`, `wrapped-reject` (erro aninhado estilo mcp-remote) ou
+    /// `reject-all`.
     const FAKE_SERVER: &str = r#"
 const readline = require('readline');
+const mode = process.env.FAKE_PROTOCOL || 'echo';
 const rl = readline.createInterface({ input: process.stdin });
+function fail(id, error) {
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, error }) + '\n');
+}
 rl.on('line', (line) => {
   let message;
   try { message = JSON.parse(line); } catch { return; }
@@ -1568,7 +1975,37 @@ rl.on('line', (line) => {
   if (message.method === 'notifications/initialized') { return; }
   let result;
   if (message.method === 'initialize') {
-    result = { protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'fake', version: '1' } };
+    const requested = (message.params && message.params.protocolVersion) || '2024-11-05';
+    if (mode === 'wrapped-reject' && requested !== '2025-03-26') {
+      const inner = JSON.stringify({
+        jsonrpc: '2.0',
+        error: { code: -32022, message: 'Unsupported/unrecognized protocol version' }
+      });
+      fail(message.id, {
+        code: -32001,
+        message: 'mcp-remote: Error POSTing to endpoint: ' + inner
+      });
+      return;
+    }
+    if (mode === 'reject-new' && requested !== '2024-11-05') {
+      fail(message.id, {
+        code: -32022,
+        message: 'Unsupported/unrecognized protocol version'
+      });
+      return;
+    }
+    if (mode === 'reject-all') {
+      fail(message.id, {
+        code: -32022,
+        message: 'Unsupported/unrecognized protocol version'
+      });
+      return;
+    }
+    result = {
+      protocolVersion: mode === 'older' ? '2024-11-05' : requested,
+      capabilities: { tools: {} },
+      serverInfo: { name: 'fake', version: '1' }
+    };
   } else if (message.method === 'tools/list') {
     if (message.params && message.params.cursor) {
       result = { tools: [{ name: 'echo_two', description: 'Second echo', inputSchema: { type: 'object', properties: {}, additionalProperties: false } }] };
@@ -1591,6 +2028,78 @@ rl.on('line', (line) => {
         crate::workspace::exec::find_executable("node").is_some()
     }
 
+    fn fake_server_config(
+        dir: &std::path::Path,
+        extra_env: &[(&str, &str)],
+    ) -> McpServerConfig {
+        let script = dir.join("fake-mcp.js");
+        std::fs::write(&script, FAKE_SERVER).expect("write server");
+        let mut env = HashMap::new();
+        for (key, value) in extra_env {
+            env.insert((*key).to_string(), (*value).to_string());
+        }
+        McpServerConfig {
+            name: "fake".to_string(),
+            command: "node".to_string(),
+            args: vec![script.to_string_lossy().to_string()],
+            env,
+            enabled: true,
+            cwd: None,
+        }
+    }
+
+    #[test]
+    fn classifies_wrapped_and_official_protocol_errors_without_retrying_auth() {
+        let wrapped = json!({
+            "code": -32001,
+            "message": "mcp-remote: Error POSTing to endpoint: {\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32022,\"message\":\"Unsupported/unrecognized protocol version\"}}"
+        });
+        assert!(is_unsupported_protocol_error(&wrapped));
+        let official = json!({
+            "code": -32602,
+            "message": "Unsupported protocol version",
+            "data": { "supported": ["2024-11-05"] }
+        });
+        assert!(is_unsupported_protocol_error(&official));
+        assert_eq!(
+            server_supported_versions(&official),
+            Some(vec!["2024-11-05".to_string()])
+        );
+        let auth = json!({ "code": -32001, "message": "401 missing_api_key" });
+        assert!(!is_unsupported_protocol_error(&auth));
+    }
+
+    #[test]
+    fn protocol_fallback_respects_server_supported_versions() {
+        let supported = vec!["2024-11-05".to_string()];
+        assert_eq!(
+            next_protocol_index(0, Some(&supported), &["2025-06-18"]),
+            Some(2)
+        );
+        assert_eq!(
+            next_protocol_index(1, None, &["2025-06-18", "2025-03-26"]),
+            Some(2)
+        );
+        assert_eq!(
+            next_protocol_index(2, None, &["2025-06-18", "2025-03-26", "2024-11-05"]),
+            None
+        );
+    }
+
+    #[test]
+    fn stderr_auth_hints_are_detected() {
+        assert!(!stderr_suggests_auth_flow(
+            ["MCP server listening on stdio"].into_iter()
+        ));
+        assert!(stderr_suggests_auth_flow(
+            ["Please authorize this client by visiting https://example.com/oauth"]
+                .into_iter()
+        ));
+        assert!(stderr_suggests_auth_flow(
+            ["Opening browser for login..."].into_iter()
+        ));
+    }
+
     #[tokio::test]
     async fn client_performs_the_stdio_handshake_lists_and_calls_tools() {
         if !node_available() {
@@ -1598,17 +2107,9 @@ rl.on('line', (line) => {
             return;
         }
         let dir = tempfile::tempdir().expect("tempdir");
-        let script = dir.path().join("fake-mcp.js");
-        std::fs::write(&script, FAKE_SERVER).expect("write server");
-        let server = McpServerConfig {
-            name: "fake".to_string(),
-            command: "node".to_string(),
-            args: vec![script.to_string_lossy().to_string()],
-            env: HashMap::new(),
-            enabled: true,
-            cwd: None,
-        };
+        let server = fake_server_config(dir.path(), &[]);
         let client = McpClient::connect(&server).await.expect("handshake");
+        assert_eq!(client.protocol_version(), MCP_PROTOCOL_VERSION);
         let tools = client.list_tools("fake").await.expect("tools/list");
         assert_eq!(tools.len(), 1);
         assert_eq!(tools[0].wire_name, "mcp__fake__echo");
@@ -1621,6 +2122,159 @@ rl.on('line', (line) => {
             .expect("text")
             .contains("olá"));
         client.shutdown();
+    }
+
+    #[tokio::test]
+    async fn client_accepts_an_older_protocol_selected_by_the_server() {
+        if !node_available() {
+            eprintln!("node missing: MCP test skipped");
+            return;
+        }
+        let dir = tempfile::tempdir().expect("tempdir");
+        let server = fake_server_config(dir.path(), &[("FAKE_PROTOCOL", "older")]);
+        let client = McpClient::connect(&server).await.expect("handshake");
+        assert_eq!(client.protocol_version(), "2024-11-05");
+        let tools = client.list_tools("fake").await.expect("tools/list");
+        assert_eq!(tools.len(), 1);
+        client.shutdown();
+    }
+
+    #[tokio::test]
+    async fn client_falls_back_when_server_rejects_newer_protocol() {
+        if !node_available() {
+            eprintln!("node missing: MCP test skipped");
+            return;
+        }
+        let dir = tempfile::tempdir().expect("tempdir");
+        let server = fake_server_config(dir.path(), &[("FAKE_PROTOCOL", "reject-new")]);
+        let client = McpClient::connect(&server).await.expect("handshake");
+        assert_eq!(client.protocol_version(), "2024-11-05");
+        client.shutdown();
+    }
+
+    #[tokio::test]
+    async fn client_retries_when_bridge_wraps_protocol_version_error() {
+        if !node_available() {
+            eprintln!("node missing: MCP test skipped");
+            return;
+        }
+        let dir = tempfile::tempdir().expect("tempdir");
+        let server = fake_server_config(dir.path(), &[("FAKE_PROTOCOL", "wrapped-reject")]);
+        let client = McpClient::connect(&server).await.expect("handshake");
+        assert_eq!(client.protocol_version(), "2025-03-26");
+        client.shutdown();
+    }
+
+    #[tokio::test]
+    async fn client_reports_all_tried_versions_when_protocol_is_rejected() {
+        if !node_available() {
+            eprintln!("node missing: MCP test skipped");
+            return;
+        }
+        let dir = tempfile::tempdir().expect("tempdir");
+        let server = fake_server_config(dir.path(), &[("FAKE_PROTOCOL", "reject-all")]);
+        let error = McpClient::connect(&server)
+            .await
+            .expect_err("protocol rejected");
+        assert!(error.contains("MCP_PROTOCOL"), "{error}");
+        assert!(error.contains("tried:"), "{error}");
+        for version in MCP_PROTOCOL_VERSIONS {
+            assert!(error.contains(version), "{error}");
+        }
+    }
+
+    #[test]
+    fn spawn_resolver_prefers_windows_shims_over_extensionless_scripts() {
+        #[cfg(windows)]
+        {
+            let dir = tempfile::tempdir().expect("tempdir");
+            std::fs::write(dir.path().join("npx"), "#!/bin/sh\n").expect("decoy");
+            std::fs::write(dir.path().join("npx.cmd"), "@echo off\n").expect("cmd shim");
+            let mut env = HashMap::new();
+            env.insert(
+                "PATH".to_string(),
+                dir.path().to_string_lossy().to_string(),
+            );
+            let resolved = resolve_spawn_program("npx", &env);
+            assert_eq!(
+                resolved.file_name().and_then(|name| name.to_str()),
+                Some("npx.cmd")
+            );
+
+            std::fs::write(dir.path().join("tool.exe"), "MZ").expect("exe");
+            std::fs::write(dir.path().join("tool.cmd"), "@echo off\n").expect("cmd");
+            std::fs::write(dir.path().join("tool"), "#!/bin/sh\n").expect("bare");
+            let resolved = resolve_spawn_program("tool", &env);
+            assert_eq!(
+                resolved.file_name().and_then(|name| name.to_str()),
+                Some("tool.exe")
+            );
+
+            let explicit = r"C:\Program Files\nodejs\node.exe";
+            assert_eq!(
+                resolve_spawn_program(explicit, &env),
+                PathBuf::from(explicit)
+            );
+        }
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn windows_spawn_runs_cmd_shim_even_with_extensionless_decoy() {
+        if !node_available() {
+            eprintln!("node missing: MCP test skipped");
+            return;
+        }
+        let dir = tempfile::tempdir().expect("tempdir");
+        let script = dir.path().join("fake-mcp.js");
+        std::fs::write(&script, FAKE_SERVER).expect("write server");
+        std::fs::write(
+            dir.path().join("zylara-fake-mcp"),
+            "#!/bin/sh\nexit 1\n",
+        )
+        .expect("decoy");
+        let shim = dir.path().join("zylara-fake-mcp.cmd");
+        let node = crate::workspace::exec::find_executable("node").expect("node path");
+        std::fs::write(
+            &shim,
+            format!(
+                "@echo off\r\n\"{}\" \"{}\"\r\n",
+                node.display(),
+                script.display()
+            ),
+        )
+        .expect("cmd shim");
+        let mut env = HashMap::new();
+        let existing_path = std::env::var("PATH").unwrap_or_default();
+        env.insert(
+            "PATH".to_string(),
+            format!("{};{}", dir.path().display(), existing_path),
+        );
+        let manager = McpManager::load(dir.path());
+        let status = manager
+            .save_server(McpServerInput {
+                name: "shim".to_string(),
+                command: "zylara-fake-mcp".to_string(),
+                args: vec![],
+                cwd: None,
+                enabled: true,
+                env,
+                keep_env: vec![],
+            })
+            .await
+            .expect("save");
+        let server = status
+            .servers
+            .iter()
+            .find(|server| server.name == "shim")
+            .expect("shim status");
+        assert_eq!(server.status, "connected", "{:?}", server.error);
+        assert_eq!(
+            server.protocol_version.as_deref(),
+            Some(MCP_PROTOCOL_VERSION)
+        );
+        assert_eq!(status.tools.len(), 1);
+        manager.shutdown();
     }
 
     #[tokio::test]

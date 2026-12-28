@@ -39,6 +39,7 @@ const fsServer: McpStatus['servers'][number] = {
   status: 'connected',
   toolsCount: 1,
   error: null,
+  protocolVersion: '2025-06-18',
 };
 
 beforeEach(() => {
@@ -88,6 +89,7 @@ describe('McpTab', () => {
     expect((await screen.findAllByText('fs')).length).toBeGreaterThan(0);
     expect(screen.getByText('Conectado')).toBeTruthy();
     expect(screen.getByText('1 tool')).toBeTruthy();
+    expect(screen.getByText('Protocolo 2025-06-18')).toBeTruthy();
     expect(
       screen.getByText('npx -y @modelcontextprotocol/server-filesystem'),
     ).toBeTruthy();

@@ -560,6 +560,11 @@ export function McpTab() {
                           <Badge tone="neutral">
                             {t('mcp.servers.toolsCount', { count: server.toolsCount })}
                           </Badge>
+                          {server.protocolVersion ? (
+                            <Badge tone="outline">
+                              {t('mcp.servers.protocol', { version: server.protocolVersion })}
+                            </Badge>
+                          ) : null}
                         </div>
                         <code
                           title={commandLine}

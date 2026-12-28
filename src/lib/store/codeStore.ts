@@ -797,8 +797,20 @@ export const useCodeStore = create<CodeStoreState>()((set, get) => ({
       }
       return { ok: false };
     } catch (error) {
+      const message = String(error);
+      if (message.includes('MCP_SETUP_ALREADY_RESOLVED')) {
+        // The pending setup expired or was resolved elsewhere; keeping the
+        // card would leave a form that can never be saved again.
+        set((state) => ({
+          byConversation: patch(state.byConversation, conversationId, (current) => ({
+            ...current,
+            mcpSetups: current.mcpSetups.filter((entry) => entry.id !== requestId),
+          })),
+        }));
+        toast.error(t('code:store.mcpSetupExpired'));
+      }
       // Keep the card open so the user can fix the form and retry.
-      return { ok: false, error: String(error) };
+      return { ok: false, error: message };
     }
   },
 

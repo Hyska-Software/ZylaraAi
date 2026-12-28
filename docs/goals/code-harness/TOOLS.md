@@ -463,6 +463,12 @@ M  src/app.ts           (staged)
   "env", "enabled", "cwd" }] }`. O app conecta sob demanda na primeira sessão Code, fala o
   transporte oficial **stdio** (JSON-RPC 2.0 por linha), faz `initialize` →
   `notifications/initialized` → `tools/list` e cacheia as tools descobertas.
+- **Handshake**: anuncia `2025-06-18` e aceita a versão mais antiga escolhida pelo servidor;
+  em rejeição de protocolo (`-32022`, inclusive embrulhada em `-32001` pelo `mcp-remote`),
+  tenta `2025-03-26` e `2024-11-05` em processos novos, respeitando `error.data.supported`.
+  No Windows, comandos sem caminho (`npx`, `pnpm`) resolvem `.exe/.cmd/.bat/.com` antes do
+  shim sem extensão. O `initialize` espera 60s e estende até 180s quando o stderr indica fluxo
+  OAuth em andamento. `mcp_status` expõe `protocolVersion` quando conectado.
 - As tools entram no wire do perfil Code depois das 25 estáticas (`mcp__servidor__tool`, nomes
   sanitizados) com o `inputSchema` do servidor; o prompt lista nome/servidor/descrição.
 - **Aprovação explícita nos modos interativos** (o Autônomo executa direto; regras

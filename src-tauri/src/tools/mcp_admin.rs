@@ -797,6 +797,7 @@ mod tests {
             status: "connected".to_string(),
             tools_count: 1,
             error: None,
+            protocol_version: None,
         };
         let tool = McpToolView {
             server: "existing".to_string(),

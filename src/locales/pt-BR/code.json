@@ -1269,6 +1269,7 @@
     "refreshing": "Atualizando o estado da sessão…",
     "approvalError": "Não foi possível responder à aprovação",
     "answerError": "Não foi possível enviar a resposta",
+    "mcpSetupExpired": "Este pedido de configuração MCP expirou. Peça ao agente para abrir o card novamente ou edite o servidor em Configurações.",
     "permissionError": "Não foi possível alterar o modo de permissão",
     "planModeError": "Não foi possível alterar o modo Plano",
     "creatorModeError": "Não foi possível alterar o modo Criador de plugins",

@@ -1269,6 +1269,7 @@
     "refreshing": "Updating the session state…",
     "approvalError": "Could not respond to the approval",
     "answerError": "Could not send the answer",
+    "mcpSetupExpired": "This MCP setup request expired. Ask the agent to open the setup card again or edit the server in Settings.",
     "permissionError": "Could not change the permission mode",
     "planModeError": "Could not change Plan mode",
     "creatorModeError": "Could not change Plugin Creator mode",

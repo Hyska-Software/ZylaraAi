@@ -1269,6 +1269,7 @@
     "refreshing": "Actualizando el estado de la sesión…",
     "approvalError": "No se pudo responder a la aprobación",
     "answerError": "No se pudo enviar la respuesta",
+    "mcpSetupExpired": "Esta solicitud de configuración de MCP caducó. Pide al agente que abra la tarjeta de nuevo o edita el servidor en Configuración.",
     "permissionError": "No se pudo cambiar el modo de permiso",
     "planModeError": "No se pudo cambiar el modo Plan",
     "creatorModeError": "No se pudo cambiar el modo Creador de plugins",

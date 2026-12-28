@@ -2207,6 +2207,8 @@ export interface McpServerSummary {
   status: McpServerStatus;
   toolsCount: number;
   error: string | null;
+  /** Protocol version negotiated on initialize; absent while not connected. */
+  protocolVersion?: string | null;
 }
 
 export interface McpToolSummary {

@@ -379,6 +379,7 @@
       "toolsCount_one": "{{count}} herramienta",
       "toolsCount_other": "{{count}} herramientas",
       "envKeys": "Claves de entorno: {{keys}}",
+      "protocol": "Protocolo {{version}}",
       "enableAria": "Activar servidor MCP {{name}}",
       "editAria": "Editar servidor MCP {{name}}",
       "removeAria": "Eliminar servidor MCP {{name}}",
