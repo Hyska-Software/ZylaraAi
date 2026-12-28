@@ -1,12 +1,7 @@
 {
   "queue": {
     "aria": "Message queue",
-    "title": "Queued · {{count}}",
-    "titlePaused": "Queued · {{count}} · paused",
-    "resume": "Resume queue",
-    "pause": "Pause queue",
     "sendNow": "Send now",
-    "clear": "Clear queue",
     "remove": "Remove from queue",
     "attachments": "{{count}} attachment(s)",
     "more": "+{{count}} message(s)"

@@ -1,12 +1,7 @@
 {
   "queue": {
     "aria": "Fila de mensagens",
-    "title": "Na fila · {{count}}",
-    "titlePaused": "Na fila · {{count}} · pausada",
-    "resume": "Retomar fila",
-    "pause": "Pausar fila",
     "sendNow": "Enviar agora",
-    "clear": "Limpar fila",
     "remove": "Remover da fila",
     "attachments": "{{count}} anexo(s)",
     "more": "+{{count}} mensagem(ns)"

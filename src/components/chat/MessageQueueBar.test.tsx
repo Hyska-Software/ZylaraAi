@@ -63,6 +63,9 @@ describe('MessageQueueBar', () => {
 
     expect(screen.getByLabelText('Fila de mensagens')).toBeTruthy();
     expect(screen.getByText('Mensagem na fila')).toBeTruthy();
+    // The queue has no header bar: the list is the whole component.
+    expect(screen.queryByRole('button', { name: 'Pausar fila' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Limpar fila' })).toBeNull();
   });
 
   it('interrupts the running turn when the item is sent now', async () => {
@@ -86,9 +89,8 @@ describe('MessageQueueBar', () => {
 
     render(<MessageQueueBar conversationId="conv-1" />);
 
-    const buttons = screen.getAllByRole('button', { name: 'Enviar agora' });
-    expect(buttons.length).toBeGreaterThanOrEqual(2);
-    fireEvent.click(buttons[buttons.length - 1]);
+    const button = screen.getByRole('button', { name: 'Enviar agora' });
+    fireEvent.click(button);
 
     await waitFor(() => expect(mocks.cancelTurn).toHaveBeenCalledWith('turn-1'));
   });

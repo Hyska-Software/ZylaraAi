@@ -1,12 +1,7 @@
 {
   "queue": {
     "aria": "Cola de mensajes",
-    "title": "En cola · {{count}}",
-    "titlePaused": "En cola · {{count}} · en pausa",
-    "resume": "Reanudar cola",
-    "pause": "Pausar cola",
     "sendNow": "Enviar ahora",
-    "clear": "Vaciar cola",
     "remove": "Quitar de la cola",
     "attachments": "{{count}} adjunto(s)",
     "more": "+{{count}} mensaje(s)"
