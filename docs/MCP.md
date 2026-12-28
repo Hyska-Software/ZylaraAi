@@ -87,6 +87,8 @@ Zylara targets the transports and protocol eras used by current agent-facing MCP
 4. Modern responses may be JSON or SSE; notifications on the stream (`notifications/tools/list_changed`)
    invalidate the cached tool list. `resultType: "input_required"` is surfaced as
    `MCP_INPUT_REQUIRED`.
+5. A tool call already cancelled before HTTP dispatch returns `MCP_CANCELLED` without posting to
+   the server. While reading the response, cancellation takes priority over a ready result.
 
 ## OAuth 2.1 flow
 
